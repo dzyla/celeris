@@ -1,0 +1,356 @@
+Celeris
+Copyright (c) 2026 Dawid Zyla (https://github.com/dzyla/celeris)
+
+Celeris is licensed under the terms in the LICENSE file (PolyForm Noncommercial License 1.0.0; commercial use
+requires a licence from CU Anschutz Innovations), except the files listed below under their own licence. This file
+lists those files and the third-party work Celeris contains or reimplements, with the notices their licences ask for.
+
+
+1. Reduce and Probe (Richardson Laboratory, Duke University) - Apache License 2.0
+--------------------------------------------------------------------------------
+
+Files under the Apache License, Version 2.0 (celeris/licenses/Apache-2.0.txt), not under the Celeris licence:
+
+    celeris/modelh.py
+        Copyright (c) 2026 Dawid Zyla. Hydrogen placement and all-atom contacts written anew in Python / NumPy;
+        it follows the placement and scoring rules and parameters of Reduce 4.16 and the contact rules of Probe 2.26
+        (Word et al. 1999, J. Mol. Biol. 285:1735 and 285:1711) so that its clashscore reproduces MolProbity's.
+    celeris/restraint_data/reduce_het_codes.txt.gz
+        The residue names of Reduce's reduce_wwPDB_het_dict.txt (https://github.com/rlabduke/reduce, commit
+        0ff2dc5e9116ef464d996a2db6596d86ace2c33d); the names are the wwPDB Chemical Component Dictionary's.
+
+Reduce's NOTICE (https://github.com/rlabduke/reduce/blob/master/NOTICE):
+
+    Reduce
+    Copyright (c) 1997-2016 J. Michael Word
+    Copyright (c) 1997-2026 David C. Richardson, Jane S. Richardson, and contributors
+
+    This product includes software developed in the Richardson Lab at
+    Duke University (http://kinemage.biochem.duke.edu).
+
+    Licensed under the Apache License, Version 2.0; see the LICENSE file.
+    The free-software notice that appears in individual source files is the
+    original 1999 notice by J. Michael Word; with the authors' agreement it is
+    superseded by the LICENSE file for this distribution.
+
+Probe (https://github.com/rlabduke/probe, Apache License 2.0):
+
+    Probe
+    Copyright (C) 1996-2013 J. Michael Word
+    Richardson Laboratory, Duke University (http://kinemage.biochem.duke.edu)
+
+
+2. AreTomo2 (Chan Zuckerberg Institute for Advanced Biological Imaging) - BSD 3-Clause
+-------------------------------------------------------------------------------------
+
+celeris/tomo_engines.py, engine "progressive": AreTomo's projection matching (Zheng et al. 2022, J. Struct. Biol. X
+6:100068) reimplemented from its description and the AreTomo2 sources (https://github.com/czimaginginstitute/AreTomo2).
+Licence text with its copyright notice: celeris/licenses/BSD-3-Clause-AreTomo2.txt.
+celeris/tomo_external.py reads AreTomo3's .aln files with its section numbering (AreTomo3,
+https://github.com/czimaginginstitute/AreTomo3, BSD 3-Clause, the same institute's notice); no AreTomo3 code is used.
+
+    Copyright 2023 Chan Zuckerberg Institute for Advanced Biological Imaging
+
+
+2a. morphosamplers (Kevin Yamauchi) - BSD 3-Clause
+--------------------------------------------------
+
+celeris/tomo_pick.py fibonacci_sphere and n_on_sphere: the offset Fibonacci lattice (offset 0.36) and the fitted
+point-density constants A = 0.07726122, B = 0.02657319 of morphosamplers' sphere sampler
+(https://github.com/morphometrics/morphosamplers, src/morphosamplers/samplers/sphere_samplers/_sphere_utils.py, commit
+0f349bf08f00e80b5337b6a5172021e7895890d6), which RELION 5's sphere picker uses. Licence text with its copyright notice:
+celeris/licenses/BSD-3-Clause-morphosamplers.txt.
+
+
+2b. Atkinson Hyperlegible Next (The Atkinson Hyperlegible Next Project Authors) - SIL Open Font License 1.1
+-----------------------------------------------------------------------------------------------------------
+
+The figure fonts in the repository (records/figures/fonts/; not part of the installed package):
+AtkinsonHyperlegibleNext.ttf, unmodified, and CelerisFigureSans.ttf / CelerisFigureSans-Bold.ttf, a Modified Version of
+it that we made (records/figures/make_font.py: the wght 400 and 700 instances, a plain zero instead of
+the slashed one, renamed). The licence declares no Reserved Font Name; the modified fonts are renamed anyway, keep the
+original copyright notice (in the font files and in OFL.txt) and remain under the SIL Open Font License 1.1, not the
+Celeris licence. Licence text with its copyright notice: records/figures/fonts/OFL.txt (a copy:
+celeris/licenses/OFL-1.1-AtkinsonHyperlegibleNext.txt).
+
+    Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors
+    (https://github.com/googlefonts/atkinson-hyperlegible-next)
+
+2c. ProteinMPNN (Justas Dauparas) - MIT License
+----------------------------------------------
+
+celeris/structor_mpnn.py: a message-passing network after ProteinMPNN's C-alpha-only architecture (Dauparas et al.
+2022, Science 378:49), written for Celeris from the publication so that it can read checkpoints in ProteinMPNN's
+published C-alpha-only checkpoint format (the keys "model_state_dict", with ProteinMPNN's tensor names and shapes, and
+"num_edges"); it gives Structor's optional residue-type profile when the user supplies such a weight file. No weights
+for it are distributed with Celeris. ProteinMPNN (https://github.com/dauparas/ProteinMPNN) is under the
+MIT License:
+
+    MIT License
+
+    Copyright (c) 2022 Justas Dauparas
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+
+3. Restraint and reference data in celeris/restraint_data (see SOURCES.json there; built by scripts/build_*.py)
+-------------------------------------------------------------------------------------------------------------
+
+Files below that come from other sources are modified, reduced forms of them: values were read from the source files and
+written into compact JSON / NumPy archives in Celeris's own layout; nothing is shipped in its source format.
+
+    monomers.json.gz (Celeris's own part)
+                                          The entries of the 20 standard amino acids, MSE, SEP and PSU, the RNA
+                                          nucleotides A, C, G and U, 2MG, the ligands AMP, ADP and BCL, the polymer link
+                                          blocks (peptide TRANS / PTRANS / CIS / PCIS, phosphodiester p / rna3p / rna2p)
+                                          and the modifications (COO, the sugar-pucker mods) are our
+                                          own work, under the Celeris licence. Built by
+                                          scripts/make_monomer_restraints.py from wwPDB data (CC0 1.0) only: topology,
+                                          chirality and planes from the PDB Chemical Component Dictionary, target values
+                                          and spreads measured in PDB entries (listed in monomer_entries.txt.gz);
+                                          hydrogen lengths as celeris/modelh.py's, names as Reduce places them. No
+                                          restraint library (CCP4 Monomer Library, geostd) was read for them.
+    monomers.json.gz (the other entries)
+                                          geostd (https://github.com/phenix-project/geostd), BSD-style licence of The
+                                          Regents of the University of California, through Lawrence Berkeley National
+                                          Laboratory: LICENSE.geostd.txt. Built by scripts/build_restraints.py. This
+                                          licence covers only the following 180 entries, each marked in geostd as made
+                                          with eLBOW ("Directly from eLBOW using geometry from QM", some "CIF prepared
+                                          directly in eLBOW"): 1MA, 2MA, 4SU, 5BU, 5MC, 5MU, 6MZ, 7MG, A2G, A2M, ABA,
+                                          ACE, ACO, ACP, ACT, AGM, AGS, AHR, AIB, ALY, ANP, ARA, ATP, BDP, BGC, BMA,
+                                          BME, BOG, BRU, BTN, CAS, CDL, CDP, CGU, CHD, CIT, CLA, CLR, CME, COA, CSD,
+                                          CSO, CSX, CTP, DA, DAB, DAL, DAR, DAS, DC, DCP, DCY, DG, DGA, DGL, DGN, DHI,
+                                          DI, DIL, DLE, DLY, DMS, DPN, DPR, DSG, DSN, DT, DTH, DTP, DTR, DTT, DTY, DU,
+                                          DVA, EDO, EPE, FAD, FME, FMN, FMT, FOR, FRU, FUC, FUL, GAL, GCP, GCS, GCU,
+                                          GL0, GLA, GLC, GMP, GNP, GOL, GSH, H2U, HIC, HYP, I, IDR, IDS, IMD, KCX, LAT,
+                                          LHG, LLP, LMN, LMT, M2G, M3L, MA6, MAN, MES, MHS, MLY, MLZ, MPD, MYR, N, NAD,
+                                          NAG, NAI, NAP, NDG, NDP, NEP, NGA, NH2, NLE, NME, NO3, OCS, OLA, OLC, OMC,
+                                          OMG, OMU, ORN, P6G, PC1, PCA, PCW, PEE, PEG, PG4, PGE, PGV, PLC, PLM, PLP,
+                                          PO4, POV, PSC, PTR, PTY, QUO, RAM, RHA, SAH, SAM, SCY, SEC, SIA, SLB, SO4,
+                                          STE, TDP, TPO, TPP, TRS, TTP, TYS, UDP, UMP, UTP, XYL, XYP, XYS, Y01, YG.
+                                          geostd's entries copied from or generated with the CCP4 Monomer Library (the
+                                          amino acids, MSE, PSU, TRP, SEP), its entries without a source note (A, C, G,
+                                          U, AMP, ADP, 2MG, BCL) and its link / modification blocks are not used.
+    monomer_entries.txt.gz, monomer_revisions.txt.gz
+                                          the PDB entries (wwPDB, CC0 1.0) the Celeris entries were measured in, and
+                                          each entry's revision.
+    na_templates.json   B-DNA and A-RNA step and base-pair templates averaged by Celeris from PDB entries 1BNA and
+                        1RNA (wwPDB, CC0 1.0); Celeris licence.
+    cdl.npz             The conformation-dependent library of backbone geometry, CDL v1.2 (Berkholz et al. 2009,
+                        Structure 17:1316; Moriarty et al. 2014), from cctbx's mmtbx/conformation_dependent_library/
+                        cdl_database.py (https://github.com/cctbx/cctbx_project, commit
+                        6a84e062cd60e71bfa2d01b011e5c089178ab6b3), BSD-style licence of LBNL: LICENSE.cctbx.txt (the
+                        repository's LICENSE.txt). Changed: the table read as data (scripts/build_cdl.py) and written
+                        as one array (8 classes x 36 x 36 phi / psi bins x 12 terms x mean, esd).
+    (celeris/modelval.py MASK_VDW)
+                        The van der Waals radii of the molecular mask behind CC_mask: the values of cctbx's element
+                        table (cctbx/eltbx/van_der_waals_radii.py, https://github.com/cctbx/cctbx_project; mostly Bondi
+                        1964), BSD-style licence of LBNL: LICENSE.cctbx.txt.
+    top8000.npz         Top8000 rotamer and Ramachandran tables, Richardson Laboratory, Duke University
+                        (https://github.com/rlabduke/reference_data, commit 5ee6875fc29eccc3c9dc7cbe705ff9fd1b505d7d;
+                        Williams et al. 2018, Hintze et al. 2016), Creative Commons Attribution 4.0:
+                        LICENSE.reference_data.txt (the repository's LICENSE). Changed: percentiles log-quantised to 8
+                        bits, arrays reshaped (scripts/build_restraints.py).
+    cablam.npz, cablam_entities.txt.gz
+                        Built by Celeris (scripts/build_cablam.py) from PDB entries (wwPDB, CC0 1.0) listed in
+                        cablam_entities.txt.gz; definitions of Williams et al. 2018 and Prisant et al. 2020; no
+                        MolProbity or Phenix data used. Celeris licence.
+    denmod_histograms.npz
+                        Built by Celeris (scripts/denmod_histograms.py): standardised quantiles of model maps computed
+                        from PDB entries 1AKE, 4LZT, 1UBQ, 5P21, 1EMA, 7RSA, 1C3W, 2PTC, 1TIM, 3PGK, 2LZM and 1A28
+                        (wwPDB, CC0 1.0); no coordinates kept. Celeris licence.
+    reduce_het_codes.txt.gz
+                        see section 1 (Apache License 2.0).
+    SOURCES.json        the record of these sources (commits, licences, build commands).
+
+
+4. Data fetched at run time (not distributed with Celeris)
+---------------------------------------------------------
+
+    AlphaFold DB predictions (https://alphafold.ebi.ac.uk)   CC-BY 4.0; models Celeris writes from them carry the
+                                                             notice in their headers (seqfind.LICENSE_NOTE).
+    UniProt (https://www.uniprot.org)                        CC-BY 4.0.
+    PDB entries and the Chemical Component Dictionary (wwPDB), EMDB maps, EMPIAR data sets   CC0 1.0.
+    Atkinson Hyperlegible Next (Braille Institute; Google Fonts)   the dashboard's typeface, loaded by the browser from
+                                                             https://fonts.googleapis.com (SIL Open Font License 1.1);
+                                                             no font file is distributed with Celeris.
+
+
+4a. Network weights and fitted models (distributed with Celeris)
+----------------------------------------------------------------
+
+Every network below is an architecture written for Celeris (the module named) and was trained de novo, from random
+initialisation, by us; no pretrained third-party weights were used, tomopicknet.pt included. The weights are under the
+Celeris licence. The data they were trained on:
+
+    The training code, the data recipe with its accession numbers and the training / held-out split of each network are
+    in training/ (one folder per network); docs/training.md describes them. The shipped picknet.pt and regions.pt were
+    trained partly on our own data sets, which are not distributed; the recipes in training/picknet and
+    training/regions train on public data only and give comparable results (docs/training.md).
+
+    celeris/tomopicknet.pt   the pretrained tomogram picker (celeris/tomonet_multi.py; TomoPick mode pretrained),
+                             9.1 MB, trained by us on annotated tomograms of the CryoET Data Portal (Chan
+                             Zuckerberg Imaging Institute; Ermel et al. 2024, Nat. Methods 21:2200), all released
+                             under CC0 1.0: datasets 10439 and 10441 (simulated; Martinez-Sanchez et al. 2024, IEEE
+                             Trans. Med. Imaging 43:3742), 10440 (the CZII object-identification challenge phantom,
+                             public training runs; Peck et al. 2024, bioRxiv 10.1101/2024.11.04.621686), 10004, 10007,
+                             10008, 10442, 10455, 10493 and 10494 (cellular tomograms; each dataset's publications are
+                             listed on the portal). Datasets 10445 and 10426 chose the network; the per-class
+                             thresholds stored in the file were set on 24 runs of 10445 and 6 of 10426. No test set of
+                             its evaluation (the challenge's private test runs; portal depositions 10000, 10003, 10300,
+                             10334) was used for training (training/tomopick). With
+                             thanks to everyone who deposited them.
+    celeris/picknet.pt       DeepPick's general particle picker (celeris/picknet.py, a U-Net), 2.1 MB, trained by
+                             us (training/picknet) on micrographs of EMPIAR entries 10028,
+                             10075, 10077, 10093, 10005, 10240, 10289 and 10017 (CC0 1.0) with the curated particle
+                             coordinates of CryoPPP (CC BY 4.0; attribution below; training/picknet/
+                             fetch_cryoppp.py), EMPIAR-10025 (T20S proteasome, CC0 1.0), and 100 micrographs of
+                             our own data sets. The file records this list ("trained_on").
+    celeris/regions.pt       the micrograph region network (celeris/regions.py: ice, film, thick, edge, contamination),
+                             383 kB, trained by us (training/regions) without hand labels (labels derived
+                             from particle positions and image statistics) on micrographs of the CryoPPP entries
+                             EMPIAR-10017, 10005, 10075, 10077, 10093 and 10240 (CC0 1.0; CryoPPP coordinates as
+                             above), EMPIAR-10025 (T20S) and our own data sets. The file records this
+                             list ("data"); the list also names EMPIAR-10028, whose micrographs did not load in that
+                             training run, so it did not contribute (training/regions).
+    celeris/denoise.pt       the Denoise job's general network (celeris/denoise.py, a U-Net with a Wiener-filtered
+                             input), 3.7 MB, trained by us (training/denoise) on the even / odd
+                             frame sums of 182 micrographs of EMPIAR entries 10204, 10025, 10288, 10673, 10031, 10146
+                             and 10389 (CC0 1.0), motion-corrected by Celeris. The file records this list
+                             ("trained_on_entries").
+    celeris/structor_data/structor-w2.pt   the Structor map-to-model networks, 16.9 MB (17,690,220 bytes): the
+                             C-alpha detector (a 3D U-Net), the second-stage graph network that keeps, moves and links
+                             the detector's candidates (celeris/structor_stage2.py) and the first-stage chain linker,
+                             which only the map's hand check uses (celeris/structor.py). Trained by us on public
+                             EMDB maps and the PDB models deposited with them (wwPDB / EMDB, CC0 1.0): the detector and
+                             the linker on 650 training entries, the second stage on 2,315 further entries (331 of them
+                             also as whole maps). The 25 validation and 40 test entries share no 30 % sequence-identity
+                             cluster with any training entry; no ModelAngelo or other third-party weights or code are
+                             in the file. The training code, the data recipe and the lists of entries (training /
+                             validation / test) are in training/structor/ (docs/training.md, "Structor"). With thanks
+                             to everyone who deposited them.
+    celeris/structor_data/nucleotides.npz
+                             the nucleotide conformer library of Structor's nucleic-acid step
+                             (celeris/structor_nucleic.py), 14 kB: nucleotide steps (a residue and the phosphorus of
+                             the next) from the X-ray structures of PDB entries 4YBB (RNA), 1KX5 and 3LZ0 (DNA) (wwPDB,
+                             CC0 1.0), clustered by k-means on their sugar-phosphate backbone atoms and the glycosidic
+                             nitrogen; for each cluster and base the
+                             step nearest the cluster centre is kept with its atom coordinates as deposited, in a
+                             frame of its own. We made the library by this procedure; it has no trained
+                             parameters. Celeris licence.
+    celeris/data/class_quality.json
+                             the 2D class-quality model (celeris/classquality.py): 23 logistic-regression weights fitted
+                             by us (scripts/good2d_eval.py --train) to features of Celeris's own Class2D runs on
+                             public EMPIAR / CryoPPP data sets (reference particles as labels) and on our own
+                             data sets (our class selections as labels). Celeris licence.
+
+CryoPPP attribution (its curated particle coordinates are training labels of picknet.pt, regions.pt and
+class_quality.json above): "A large expert-curated cryo-EM image dataset for machine learning protein particle picking",
+Dhakal A, Gyawali R, Wang L, Cheng J, Scientific Data 10:392 (2023), https://doi.org/10.1038/s41597-023-02280-2; data:
+https://github.com/BioinfoMachineLearning/cryoppp (files at https://calla.rnet.missouri.edu/cryoppp/). The data and
+labels are licensed under the Creative Commons Attribution 4.0 International licence (CC BY 4.0,
+https://creativecommons.org/licenses/by/4.0/); CryoPPP's code is under the MIT licence, and none of it is included in
+Celeris. Changes: the coordinates were rescaled to the micrographs Fourier-cropped to at most 4 Å/px
+(training/picknet/fetch_cryoppp.py), not otherwise changed; no CryoPPP file is distributed with Celeris. No endorsement
+by the CryoPPP authors is implied.
+
+
+4b. Other data files made by Celeris (Celeris licence)
+------------------------------------------------------
+
+    celeris/web/icon.svg, celeris.ico, celeris.png
+                                             the Celeris icon, drawn by us (with an AI assistant): our own
+                                             work, under the Celeris licence; .ico and .png rendered from icon.svg.
+    celeris/web/charts.json                  the descriptions of the dashboard's charts, written for Celeris.
+    celeris/web/*.js, *.html, *.css          written for Celeris; no third-party JavaScript library, stylesheet or
+                                             font is included.
+
+
+4c. The installer's picture
+---------------------------
+
+    celeris/web/installmap.bin   atoms of PDB entry 1BL8 (the potassium channel KcsA; Doyle et al. 1998, Science
+                                 280:69), CC0 1.0; written by scripts/make_installer_map.py.
+
+
+5. Test data
+------------
+
+    tests/data/empiar_deposition.schema.json   EMBL-EBI (https://github.com/emdb-empiar/empiar-depositor); terms in
+                                               tests/data/empiar_deposition.schema.LICENSE.
+    tests/data/*.pdb, tests/data/ccd/*.cif     fragments of PDB entries and wwPDB Chemical Component Dictionary
+                                               entries (CC0 1.0).
+    tests/data/sample/uniprot_P00698.json,     UniProtKB entries P00698 and P00722, from UniProt (the UniProt
+    tests/data/sample/uniprot_P00722.json      Consortium, https://www.uniprot.org): answers of its REST API, trimmed
+                                               to the fields the tests read. CC BY 4.0
+                                               (https://creativecommons.org/licenses/by/4.0/).
+    tests/data/sample/alphafold_P00722.json    AlphaFold DB entry AF-P00722-F1 (Google DeepMind and EMBL-EBI,
+                                               https://alphafold.ebi.ac.uk): the answer of its API, trimmed to the
+                                               fields the tests read. CC BY 4.0
+                                               (https://creativecommons.org/licenses/by/4.0/).
+    tests/data/sample/rcsb_*.json,             PDB entry 6CVM (RCSB PDB API) and EMDB entry EMD-7770: answers of
+    tests/data/sample/emdb_EMD-7770.json       their APIs, trimmed (CC0 1.0).
+
+
+
+6. Optional dependencies (installed separately; not distributed with Celeris)
+------------------------------------------------------------------------------
+
+    pdb_align (https://github.com/dzyla/pdb_align)   GPL-3.0-or-later; Copyright (c) 2026 Dawid Zyla. The Studio's alignments
+                                                     and their metrics use it when it is installed
+                                                     (celeris/studio_align.py imports it; the extra `align`); none of
+                                                     its code is copied into Celeris (the port in celeris/superpose.py:
+                                                     section 7).
+    ANARCI, HMMER                                    used by pdb_align for antibody CDRs when installed.
+
+
+7. Ports of our own work
+------------------------
+
+    fastPISA (https://github.com/dzyla/fastPISA)     Copyright (c) 2026 Dawid Zyla. Upstream fastPISA is licensed
+                                                     GPL-3.0-or-later; those terms apply to upstream fastPISA, not to
+                                                     the port.
+                                                     celeris/interfaces.py is a port of its interface analysis (buried
+                                                     area, solvation energy, P-value, CSS, bond rules, COCOMAPS 2.0
+                                                     classes; fastPISA 0.5.0) onto Celeris's model reader, made by us
+                                                     (we wrote fastPISA and hold its copyright), under the Celeris licence;
+                                                     fastPISA itself is not a dependency.
+    pdb_align (https://github.com/dzyla/pdb_align)   Copyright (c) 2026 Dawid Zyla. Upstream pdb_align is licensed
+                                                     GPL-3.0-or-later; those terms apply to upstream pdb_align, not to
+                                                     the port.
+                                                     celeris/superpose.py ports its sequence pairing and iterative
+                                                     least-squares fit, made by us (we wrote pdb_align and hold its
+                                                     copyright), under the Celeris licence. studio_align.py calls an installed
+                                                     pdb_align (optional) and copies none of it.
+
+8. Fonts of the website (docs/assets/fonts) - SIL Open Font License 1.1
+-------------------------------------------------------------------------
+
+The website's pages (docs/*.html) use subsets of two typefaces, converted to WOFF2; they are under the
+SIL Open Font License 1.1 (celeris/licenses/OFL-1.1.txt, also docs/assets/fonts/OFL.txt), not under the Celeris
+licence:
+
+    docs/assets/fonts/atkinson-next.woff2, atkinson-next-italic.woff2
+        Atkinson Hyperlegible Next 2.001 (upright and italic, variable weight), Latin subset. Copyright 2020-2024 The
+        Atkinson Hyperlegible Next Project Authors (https://github.com/googlefonts/atkinson-hyperlegible-next).
+    docs/assets/fonts/noto-sans-greek-regular.woff2, noto-sans-greek-bold.woff2
+        Noto Sans 2.004 (Regular, Bold), Greek letters and arrows only. Copyright 2015 Google LLC
+        (https://github.com/notofonts/latin-greek-cyrillic).
+
+Libraries Celeris depends on (PyTorch, NumPy, SciPy, FastAPI, mrcfile and others) are installed separately and come
+under their own licences; Celeris does not include their code.

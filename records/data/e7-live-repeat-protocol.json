@@ -1,0 +1,58 @@
+{
+  "record": "pre-registration: the long simulated Live session repeated on frozen code with no interventions",
+  "written": "Before the session started (no movie copied, no job made)",
+  "question": "The first simulated collection (live-sim.json) needed operator actions (a restart after an out-of-memory kill, two memory-limit raises) and ran with fixes deployed during the run. On frozen code that includes those fixes and the review gate, does the same collection at the same pace run from the first movie to the final map with no intervention, and how good is the final map?",
+  "code": {
+    "package": "tag bench-2026-11-30 (1dd9c9fb): the celeris package exactly as tagged, no change during the run",
+    "why_not_bench-2026-11-27": "bench-2026-11-27 (348ada74) does not include the review gate (7a281e84 'needs review' state and 99a699cb, Live pauses its 3D stages on a flagged result: both merged after that tag). bench-2026-11-30 was already made on main for the same reason (the E2 panel); main after it changes only tomography code and documentation (tomo_refine.py, uimeta.py), so the Live single-particle path is that of current main. No new tag made, no tag moved.",
+    "harness": "the live harness and the record writer of this test: the harness records the review step (a review hold = a decision; the unattended retry is the session's own) and takes --unattended; the record takes the classified list of interventions needed. Harness changes do not touch the package.",
+    "harness_scripts": [
+      "scripts/e2e_bench.py",
+      "scripts/live_sim_record.py"
+    ]
+  },
+  "data_and_pace": {
+    "same_as_first_session": true,
+    "data": "EMPIAR-10288 (CB1-Gi), all 2,756 TIFF movies (config cb1_all: both gain segments), gain 'estimate' (one gain per detected segment), 0.86 A per pixel, 300 kV, Cs 2.7 mm, amplitude contrast 0.1, 50 electrons per A2",
+    "user_statements": "particle diameter 100 A (Pick waits without it), symmetry C1 (the user's choice), as in the first session",
+    "pace": "400 movies per hour (one every 9 s), each copied under a temporary name and renamed when complete (live_replay.py --mode rename), 2 movies there before the session starts",
+    "session": "the Live page's Start all on every stage; all settings the Live page's defaults (select rule 'resolution', continuous 2D and refinement); the harness polls the session's status every 30 s"
+  },
+  "declared_differences_from_first_session": [
+    "the review gate exists; the Live page's Unattended switch is turned on at the start (a setup choice, like the symmetry: it is the setting for a session nobody watches). With it on, the first flagged result is retried with the automatic select rule by the session itself; anything flagged after that pauses ab initio and refine until a person answers",
+    "two GPUs instead of four: one RTX PRO 6000 Blackwell Max-Q (96 GB) and one RTX PRO 4000 Blackwell (24 GB). The machine's other two GPUs run another benchmark throughout (refinements of another program, at most two at a time, about 33 GB host memory each). The two GPUs are reserved for the session in the machine's GPU ledger; the session's own jobs run with the ledger off (CELERIS_GPU_LOCKS=off) and its queue limited to these two (CELERIS_QUEUE_GPUS by UUID)",
+    "host memory: the whole session (harness, dashboard, every job) in one systemd scope with MemoryMax 44 GB and no swap, fixed for the run (first session: 90 GB, then 70, 85, 92 GB, raised during the run)",
+    "harness: --stall-min 60 and --max-h 30 from the start (first session: 45 then 60 min, 6 then 14 h on its resume)"
+  ],
+  "interventions": {
+    "rule": "Nobody acts on the session, its jobs, its dashboard, its memory limit or its code from the start until the end. Every point where a person would have had to act is recorded instead, with its time and evidence, and counted as an intervention needed.",
+    "counted_as_needed": [
+      "a stage the session has given up on: a failed stage job it does not start again (a non-transient error, or its retries given up), or a stage stopped with a reason, that does not recover by itself before the end",
+      "a stall the session reports (queued > 5 min with inputs done, log silent > 15 min, retries given up, movies waiting on a paused stage) that is not resolved by the session itself within 60 min",
+      "a review hold that waits for a person's answer (a flagged selection or map after the one unattended retry), from the time it appears",
+      "a process killed (out of memory or otherwise) that the session does not bring back by itself",
+      "the end: the refine stage without a finished round on the collection's particles after the collection is over (the harness ends on 60 min without change, or at 30 h)",
+      "any action the operator of the first session took that would again be required (session restart, memory limit raised, dashboard restart)"
+    ],
+    "not_counted": [
+      "the user's statements at the start: diameter, symmetry, acquisition values, gain 'estimate', the Unattended switch",
+      "warnings on cards or job pages that ask for no action",
+      "retries, restarts and yields the session makes by itself (transient errors, out-of-memory waits, GPU turn-taking), the unattended automatic re-selection",
+      "a worse refinement round the session keeps apart by itself"
+    ],
+    "host_events": "a failure outside the session (host reboot, power, the harness killed by something outside its scope) is recorded as a host event, not as an intervention; the session is then resumed with e2e_bench.py live --resume and the gap recorded. The global out-of-memory killer acting on a session process because of another tenant's memory is a host event only when the kernel log shows the session's scope below its own limit."
+  },
+  "success": {
+    "S1_operation": "zero interventions needed (as defined above) from the start to the end",
+    "S2_quality": "the final map (the refine stage's job at the end: the round the job keeps as its map) scored by the benchmark scoring script (S2_script) alone (its own automatic mask, the deposited model 6N4B docked into it, map-model band 4.5-3.6 A), the way the first session's final map was scored: map-model band mean >= 0.673 (first session: 0.693, minus 0.02) and masked map-model FSC 0.5 no worse than 3.23 A by more than one Fourier shell (box 360 x 0.86 A: 3.26 A)",
+    "comparison_with_first_session": "the first session's final map's half maps were deleted after that run (only its scores were kept), so the comparison is with its recorded numbers from the same script and model: map-model FSC 0.5 3.23 A, band mean 0.693, half-map FSC 0.143 2.95 A (2.949 A by csbench_score), cFAR 0.046",
+    "secondary": "half-map resolution (corrected masked FSC 0.143), cFAR / sphericity, the hand; timeline of first outputs; per-movie lag of motion / pick / extract behind arrival (median, p90, max, by hour); 2D and refinement rounds against movies collected; descriptive only, since the hardware differs (two GPUs instead of four)",
+    "batch_reference": "the first session's record's batch Refine3D on the same movies: map-model FSC 0.5 3.6 A, band mean 0.632 (scored with the first session's Live round 6)",
+    "S2_script": "scripts/csbench_score.py"
+  },
+  "end": "the harness ends when the refine stage's job has finished after the collection is over, or nothing changed for 60 min after the last movie arrived, or after 30 h; a refinement still running then is left to finish and its map is the final map. Then the session is stopped, the record written with live_sim_record.py, and the final map scored.",
+  "report": "interventions needed (count, what, when), failures, lag, final map vs the first session, every number with its conditions; a negative result is reported as such",
+  "wording_notes": [
+    "(After the run, for the public-record check): script names inside prose moved to their own fields (code.harness_scripts, success.S2_script) and two unit slashes written in words; the content is unchanged"
+  ]
+}

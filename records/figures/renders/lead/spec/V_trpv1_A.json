@@ -1,0 +1,91 @@
+{
+ "objects": [
+  {
+   "map": {
+    "job": "38"
+   },
+   "level": {
+    "sigma": 2
+   },
+   "color": "#d9d3c9",
+   "color_by": "model",
+   "model_radius": 3,
+   "size": 384,
+   "dust": true,
+   "smooth": false
+  },
+  {
+   "model": {
+    "job": "36"
+   },
+   "visible": false,
+   "color_by": "single",
+   "color": "#d9d3c9"
+  }
+ ],
+ "reps": [
+  {
+   "select": "A",
+   "style": "keep",
+   "color": "#3CCFE0",
+   "object": 1
+  },
+  {
+   "select": "B",
+   "style": "keep",
+   "color": "#F2B33D",
+   "object": 1
+  },
+  {
+   "select": "C",
+   "style": "keep",
+   "color": "#DE6FB6",
+   "object": 1
+  },
+  {
+   "select": "D",
+   "style": "keep",
+   "color": "#4D8FF0",
+   "object": 1
+  }
+ ],
+ "camera": {
+  "axis": "z",
+  "turn_deg": [
+   180,
+   0,
+   0
+  ],
+  "zoom": 1.9
+ },
+ "graphics": {
+  "raytrace": "off",
+  "quality": "ultra",
+  "ao": 1.0,
+  "radius": 1.6,
+  "shadow": 0,
+  "softness": 1.5,
+  "azimuth": 30,
+  "elevation": 45,
+  "ambient": 1.1,
+  "key": 0.55,
+  "specular": 0,
+  "outlineWidth": 1.25,
+  "outlineSensitivity": 0.012,
+  "outlineColor": "#1a1f26",
+  "outlineTint": 0,
+  "exposure": 0,
+  "contrast": 1,
+  "saturation": 1,
+  "fov": 24,
+  "projection": "perspective",
+  "dof": 0,
+  "blur": 0,
+  "fog": 0,
+  "bloom": 0
+ },
+ "background": "transparent",
+ "style": "paper",
+ "lighting": "soft",
+ "outlines": true
+}

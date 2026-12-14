@@ -1,0 +1,21 @@
+
+ ++++ Executing new job on Sat Mar 16 12:16:41 2024
+ ++++ with the following command(s): 
+`which relion_python_tomo_get_particle_poses` particles-from-star --tomograms-file Denoise/job008/tomograms.star --annotations-directory Picks/job019/annotations --in-star-file Select/job018/particles.star  --pipeline_control Picks/job019/
+`which relion_python_tomo_pick`  particles --tilt-series-star-file Denoise/job008/tomograms.star --output-directory Picks/job019/  --pipeline_control Picks/job019/
+`which relion_python_tomo_get_particle_poses` particles --tilt-series-star-file Denoise/job008/tomograms.star --annotations-directory Picks/job019/annotations --output-directory Picks/job019/  --pipeline_control Picks/job019/
+ ++++ 
+
+ ++++ Executing new job on Mon Mar 18 11:05:26 2024
+ ++++ with the following command(s): 
+`which relion_python_tomo_get_particle_poses` particles-from-star --tomograms-file Denoise/job008/tomograms.star --annotations-directory Picks/job019/annotations --in-star-file Select/job018/particles.star  --pipeline_control Picks/job019/
+`which relion_python_tomo_pick`  particles --tilt-series-star-file Denoise/job008/tomograms.star --output-directory Picks/job019/  --pipeline_control Picks/job019/
+`which relion_python_tomo_get_particle_poses` particles --tilt-series-star-file Denoise/job008/tomograms.star --annotations-directory Picks/job019/annotations --output-directory Picks/job019/  --pipeline_control Picks/job019/
+ ++++ 
+
+ ++++ Executing new job on Tue Mar 26 19:16:00 2024
+ ++++ with the following command(s): 
+`which relion_python_tomo_get_particle_poses` particles-from-star --tomograms-file Denoise/job008/tomograms.star --annotations-directory Picks/job019/annotations --in-star-file Select/job018/particles.star  --pipeline_control Picks/job019/
+`which relion_python_tomo_pick`  particles --tilt-series-star-file Denoise/job008/tomograms.star --output-directory Picks/job019/  --pipeline_control Picks/job019/
+`which relion_python_tomo_get_particle_poses` particles --tilt-series-star-file Denoise/job008/tomograms.star --annotations-directory Picks/job019/annotations --output-directory Picks/job019/  --pipeline_control Picks/job019/
+ ++++ 

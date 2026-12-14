@@ -1,0 +1,92 @@
+{
+ "objects": [
+  {
+   "map": {
+    "job": "60",
+    "which": "map"
+   },
+   "level": {
+    "sigma": 3.0
+   },
+   "color": "#3CCFE0",
+   "color_by": "model",
+   "model_radius": 2.5,
+   "size": 384,
+   "dust": true,
+   "smooth": false,
+   "zone": {
+    "select": "*",
+    "radius": 2.6,
+    "object": 1
+   }
+  },
+  {
+   "model": {
+    "path": "figs/seg120.cif"
+   },
+   "visible": false,
+   "color_by": "single",
+   "color": "#3CCFE0"
+  }
+ ],
+ "reps": [
+  {
+   "select": "A321,A323,A325,A327,A329,A331,A333,A335,A337,A339,A341,A343,A345,A347,A349,A351,A353,A355,A357,A359,A361,A363,A365,A367,A369,A371,A373,A375,A377,A379,A381,A383,A385,A387,A389,A391,A393,A395,A397,A399,A401,A403,A405",
+   "style": "keep",
+   "color": "#3CCFE0",
+   "object": 1
+  },
+  {
+   "select": "A322,A324,A326,A328,A330,A332,A334,A336,A338,A340,A342,A344,A346,A348,A350,A352,A354,A356,A358,A360,A362,A364,A366,A368,A370,A372,A374,A376,A378,A380,A382,A384,A386,A388,A390,A392,A394,A396,A398,A400,A402,A404,A406",
+   "style": "keep",
+   "color": "#A6E8F0",
+   "object": 1
+  },
+  {
+   "select": "nucleic",
+   "style": "keep",
+   "color": "#DE6FB6",
+   "object": 1
+  }
+ ],
+ "camera": {
+  "axis": "z",
+  "turn_deg": [
+   -50,
+   0,
+   0
+  ],
+  "residue": "A363:100",
+  "span_a": 235
+ },
+ "graphics": {
+  "raytrace": "off",
+  "quality": "ultra",
+  "ao": 1.0,
+  "radius": 1.6,
+  "shadow": 0,
+  "softness": 1.5,
+  "azimuth": 30,
+  "elevation": 45,
+  "ambient": 1.1,
+  "key": 0.55,
+  "specular": 0,
+  "outlineWidth": 1.25,
+  "outlineSensitivity": 0.012,
+  "outlineColor": "#1a1f26",
+  "outlineTint": 0,
+  "exposure": 0,
+  "contrast": 1,
+  "saturation": 1,
+  "fov": 24,
+  "projection": "perspective",
+  "dof": 0,
+  "blur": 0,
+  "fog": 0,
+  "bloom": 0
+ },
+ "background": "transparent",
+ "style": "paper",
+ "lighting": "soft",
+ "outlines": true
+}

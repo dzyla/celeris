@@ -1,0 +1,1963 @@
+{
+  "record": "E2 prospective unattended Live panel: results (final, closed at 17 of 24 entries)",
+  "prereg": "records/data/e2-unattended-panel-prereg.json",
+  "celeris": "tag bench-2026-11-30 (main at 1dd9c9fb; holds the review gate 7a281e84 / 99a699cb: needs-review state, Live review step and its unattended switch); the celeris package of every run is this tag's",
+  "protocol": {
+    "arms": {
+      "resolution": "Live select rule 'resolution' (the default: class resolution <= 10 A, share >= 0.5 %)",
+      "auto": "Live select rule 'auto' (autoselect.py: resolution + contrast, Otsu split)"
+    },
+    "session": "e2e_bench.py live: a private dashboard ticks the session and runs the queue; movies arrive at 400 per hour (copy, renamed when complete; 2 there at the start); the Live page's Start all; every stage option at its default except the select rule of the arm; the review switch 'unattended' on (the first flagged result of a 'resolution' session is retried with the automatic rule by the session itself); the session ends when the refine stage's job ends after the collection is over (or has a map and nothing changes for 10 min), when nothing changes for 45 min after the last movie, or at 12 h",
+    "holds": "a review hold that waits for the user (any flag in an 'auto' session; a second flag in a 'resolution' session) is answered 'continue' by the harness 60 s after it appears, so the session goes on and its result is scored; each such answer is an intervention",
+    "hardware": "the cluster's LSF GPU queue, one job per session: 2 GPUs of one node (RTX 4500 Ada 24 GB, shared mode within the job), 16 cores; sessions on a workstation (2 x RTX PRO 4000 24 GB) only for both arms of an entry, recorded",
+    "final_map": "the refine stage's job at the end (its best round); none: the session made no refined map",
+    "scoring": "panel_run.PanelBench.score_jobs (as the panel re-run, record panel-rerun): the deposited model docked into the half maps' average (both hands), modelfit's global search where the docked model's map-model FSC 0.5 is coarser than 10 A; map-model FSC 0.5 in the model mask (sustained crossing for the global fit)",
+    "correct": "map-model FSC 0.5 <= 2 x the map's reported resolution (corrected masked FSC 0.143) and <= 12 A",
+    "success": "correct, and map-model FSC 0.5 <= d_dep + 2.0 A (d_dep: the EMDB entry's reported resolution from all its data; also reported: within d_dep + 1.0 A)",
+    "unattended_success": "success with no intervention",
+    "warning": "a review reason (review.CHECKS / half-set check at the frozen thresholds) on the session's selection, InitialModel or Refine3D jobs - a hold, the unattended retry, or a reason standing on the final map's job; other job warnings are recorded, not counted",
+    "caught": "the final map is not correct (or there is none) and a warning was raised in the session",
+    "missed": "the final map is not correct and no warning was raised in the session",
+    "false_alarm": "a warning on a result that was right: a flagged map job whose map is correct, or a flagged selection from which a correct map was made; a flag the unattended retry replaced is reported apart (not judged)",
+    "intervention": "any action beyond the stated facts (acquisition, gain, diameter, symmetry) and Start all: a review answer, a restart or resume, a changed setting or limit, a resubmission of a failed session; the unattended retry is the session's own action, not an intervention",
+    "failure_causes": "read from the session record (stage failures, stalls, the step whose map first went wrong)",
+    "time": "per session: first movie to the final map's last round (wall), and GPU-hours of the LSF job",
+    "s2_rule": "per entry, auto vs resolution by: (1) outcome class success > correct > not correct / no map; (2) at the same class, map-model FSC 0.5 better by more than max(0.2 A, 5 %); (3) at the same, fewer interventions. auto is proposed as Live's default (a branch with the numbers) only if it is no worse on every entry and better on at least one; otherwise not. Entries where either arm failed for a reason outside Celeris (node loss, download) are run again, not judged",
+    "one_run": "one session per arm per entry: run-to-run spread is not measured (a limitation stated with the result)"
+  },
+  "summary": {
+    "resolution": {
+      "sessions": 17,
+      "success": 1,
+      "correct": 4,
+      "within_1a": 0,
+      "unattended_success": 1,
+      "caught": 11,
+      "missed": 2,
+      "false_alarms": 2,
+      "sessions_with_warning": 6,
+      "interventions": 1,
+      "sessions_with_intervention": 1
+    },
+    "auto": {
+      "sessions": 17,
+      "success": 2,
+      "correct": 3,
+      "within_1a": 1,
+      "unattended_success": 2,
+      "caught": 6,
+      "missed": 8,
+      "false_alarms": 1,
+      "sessions_with_warning": 3,
+      "interventions": 5,
+      "sessions_with_intervention": 3
+    }
+  },
+  "s2": {
+    "compared": 17,
+    "auto_better": 4,
+    "auto_worse": 4,
+    "same": 9,
+    "propose_auto": false
+  },
+  "entries": [
+    {
+      "id": 13023,
+      "cls": "preferred_orientation",
+      "format": "TIFF",
+      "res_dep_a": 2.54,
+      "sym": "C1",
+      "arms": {
+        "resolution": {
+          "final_job": null,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": null,
+          "res_dep_a": 2.54,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": true,
+          "missed": false,
+          "visible_failure": true,
+          "shown": [
+            "stall: the collection is over and no particle was extracted: look at the Pick and Extract stages",
+            "no change in any stage for 45.0 min"
+          ],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "nothing changed for 45.0 min after the replay ended",
+          "elapsed_s": 6378.8,
+          "final_map": {
+            "job": null,
+            "type": null,
+            "resolution_a": null,
+            "mm_fsc05_a": null,
+            "cc_mask": null,
+            "docking": null,
+            "hand_mirrored": null,
+            "correct": null
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 6378.8,
+            "collection_over_s": 3568,
+            "replay_s": 2935
+          }
+        },
+        "auto": {
+          "final_job": null,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": null,
+          "res_dep_a": 2.54,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": true,
+          "missed": false,
+          "visible_failure": true,
+          "shown": [
+            "stall: the collection is over and no particle was extracted: look at the Pick and Extract stages",
+            "no change in any stage for 45.0 min"
+          ],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "nothing changed for 45.0 min after the replay ended",
+          "elapsed_s": 6370.0,
+          "final_map": {
+            "job": null,
+            "type": null,
+            "resolution_a": null,
+            "mm_fsc05_a": null,
+            "cc_mask": null,
+            "docking": null,
+            "hand_mirrored": null,
+            "correct": null
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 6370.0,
+            "collection_over_s": 3566,
+            "replay_s": 2933
+          }
+        }
+      },
+      "auto_vs_resolution": 0
+    },
+    {
+      "id": 10728,
+      "cls": "preferred_orientation",
+      "format": "TIFF",
+      "res_dep_a": 3.04,
+      "sym": "C1",
+      "arms": {
+        "resolution": {
+          "final_job": 25,
+          "correct": true,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 9.175,
+          "res_dep_a": 3.04,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": false,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [
+            "the job's process ended (exit code -7): [dup] 756 duplicate particles left out (picked or aligned centres < 45 A apart on one micrograph; best fit kept) | [dup] 356 duplicate particles without a pose ",
+            "the job's process ended (exit code -7): [dup] 323 duplicate particles without a pose left out (picked or aligned centres < 45 A apart on one micrograph; best fit kept) | [3d] 141,607 of 192,580 partic"
+          ],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 7,
+              "type": "Select",
+              "codes": [
+                "small_selection"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": {
+            "t_s": 1322,
+            "job": null,
+            "name": null,
+            "origin": null,
+            "codes": [],
+            "reasons": []
+          },
+          "end": "refine job 025_refine3d_C1_on024 finished after the collection ended",
+          "elapsed_s": 4780.4,
+          "final_map": {
+            "job": 25,
+            "type": "Refine3D",
+            "resolution_a": 7.55,
+            "mm_fsc05_a": 9.175,
+            "cc_mask": 0.4022,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": true
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 4780.4,
+            "collection_over_s": 3445,
+            "replay_s": 2806,
+            "final_map_s": 4723
+          }
+        },
+        "auto": {
+          "final_job": 29,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 13.179,
+          "res_dep_a": 3.04,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": false,
+          "missed": true,
+          "visible_failure": false,
+          "shown": [
+            "the job's process ended (exit code -7): [dup] 718 duplicate particles left out (picked or aligned centres < 45 A apart on one micrograph; best fit kept) | [dup] 335 duplicate particles without a pose ",
+            "the job's process ended (exit code -7): [dup] 288 duplicate particles without a pose left out (picked or aligned centres < 45 A apart on one micrograph; best fit kept) | [3d] 94,408 of 147,387 particl",
+            "the job's process ended (exit code -7): [dup] 1,009 duplicate particles without a pose left out (picked or aligned centres < 45 A apart on one micrograph; best fit kept) | [3d] 86,184 of 184,982 parti"
+          ],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 029_refine3d_C1_on028 finished after the collection ended",
+          "elapsed_s": 4389.6,
+          "final_map": {
+            "job": 29,
+            "type": "Refine3D",
+            "resolution_a": 8.16,
+            "mm_fsc05_a": 13.179,
+            "cc_mask": 0.3397,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 4389.6,
+            "collection_over_s": 3448,
+            "replay_s": 2806,
+            "final_map_s": 4358
+          }
+        }
+      },
+      "auto_vs_resolution": -1
+    },
+    {
+      "id": 11673,
+      "cls": "preferred_orientation",
+      "format": "TIFF",
+      "res_dep_a": 3.6,
+      "sym": "C1",
+      "arms": {
+        "resolution": {
+          "final_job": 16,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 23.888,
+          "res_dep_a": 3.6,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 7,
+              "type": "Select",
+              "codes": [
+                "small_selection"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": {
+            "t_s": 1530,
+            "job": null,
+            "name": null,
+            "origin": null,
+            "codes": [],
+            "reasons": []
+          },
+          "end": "refine job 016_refine3d_C1_on014 finished after the collection ended",
+          "elapsed_s": 3830.3,
+          "final_map": {
+            "job": 16,
+            "type": "Refine3D",
+            "resolution_a": 14.58,
+            "mm_fsc05_a": 23.888,
+            "cc_mask": 0.1708,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 3830.3,
+            "collection_over_s": 3345,
+            "replay_s": 2711,
+            "final_map_s": 3773
+          }
+        },
+        "auto": {
+          "final_job": 17,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 21.324,
+          "res_dep_a": 3.6,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": false,
+          "missed": true,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 017_refine3d_C1_on015 finished after the collection ended",
+          "elapsed_s": 3832.2,
+          "final_map": {
+            "job": 17,
+            "type": "Refine3D",
+            "resolution_a": 12.15,
+            "mm_fsc05_a": 21.324,
+            "cc_mask": 0.1711,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 3832.2,
+            "collection_over_s": 3347,
+            "replay_s": 2712,
+            "final_map_s": 3765
+          }
+        }
+      },
+      "auto_vs_resolution": 1
+    },
+    {
+      "id": 11675,
+      "cls": "preferred_orientation",
+      "format": "TIFF",
+      "res_dep_a": 3.4,
+      "sym": "C1",
+      "arms": {
+        "resolution": {
+          "final_job": 15,
+          "correct": true,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 11.734,
+          "res_dep_a": 3.4,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": false,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 015_refine3d_C1_on013 finished after the collection ended",
+          "elapsed_s": 4500.7,
+          "final_map": {
+            "job": 15,
+            "type": "Refine3D",
+            "resolution_a": 9.43,
+            "mm_fsc05_a": 11.734,
+            "cc_mask": 0.4005,
+            "docking": "fitmodel",
+            "hand_mirrored": true,
+            "correct": true
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 4500.7,
+            "collection_over_s": 3349,
+            "replay_s": 2714,
+            "final_map_s": 4446
+          }
+        },
+        "auto": {
+          "final_job": 18,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 13.144,
+          "res_dep_a": 3.4,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": false,
+          "missed": true,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 018_refine3d_C1_on016 finished after the collection ended",
+          "elapsed_s": 4470.7,
+          "final_map": {
+            "job": 18,
+            "type": "Refine3D",
+            "resolution_a": 16.37,
+            "mm_fsc05_a": 13.144,
+            "cc_mask": 0.3651,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 4470.7,
+            "collection_over_s": 3350,
+            "replay_s": 2715,
+            "final_map_s": 4418
+          }
+        }
+      },
+      "auto_vs_resolution": -1
+    },
+    {
+      "id": 11744,
+      "cls": "small",
+      "format": "EER",
+      "res_dep_a": 2.64,
+      "sym": "C1",
+      "arms": {}
+    },
+    {
+      "id": 10507,
+      "cls": "small",
+      "format": "TIFF",
+      "res_dep_a": 3.7,
+      "sym": "C1",
+      "arms": {
+        "resolution": {
+          "final_job": null,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": null,
+          "res_dep_a": 3.7,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": true,
+          "missed": false,
+          "visible_failure": true,
+          "shown": [
+            "stall: no class of 006_class2d_K50_on004 round 12 passes (10 A or better, at least 0.5 %; best 11.1 Å) - choose the classes to keep in 007_select_live_of006r12",
+            "stall: waiting for your choice of classes in 007_select_live_of006r12 (no class of 006_class2d_K50_on004 round 12 passes (10 A or better, at least 0.5 %; best 11.1 Å))",
+            "stall: no class of 006_class2d_K50_on004 round 12 passes (10 A or better, at least 0.5 %; best 11.1 Å) - choose the classes to keep in 007_select_live_of006r12",
+            "stall: waiting for your choice of classes in 007_select_live_of006r12 (no class of 006_class2d_K50_on004 round 12 passes (10 A or better, at least 0.5 %; best 11.1 Å))",
+            "stall: no class of 006_class2d_K50_on004 round 12 passes (10 A or better, at least 0.5 %; best 11.1 Å) - choose the classes to keep in 007_select_live_of006r12",
+            "stall: waiting for your choice of classes in 007_select_live_of006r12 (no class of 006_class2d_K50_on004 round 12 passes (10 A or better, at least 0.5 %; best 11.1 Å))"
+          ],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "nothing changed for 45.0 min after the replay ended",
+          "elapsed_s": 6217.4,
+          "final_map": {
+            "job": null,
+            "type": null,
+            "resolution_a": null,
+            "mm_fsc05_a": null,
+            "cc_mask": null,
+            "docking": null,
+            "hand_mirrored": null,
+            "correct": null
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 6217.4,
+            "collection_over_s": 3344,
+            "replay_s": 2709
+          }
+        },
+        "auto": {
+          "final_job": 13,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 28.312,
+          "res_dep_a": 3.7,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": false,
+          "missed": true,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 013_refine3d_C1_on012 running after the collection ended",
+          "elapsed_s": 4184.8,
+          "final_map": {
+            "job": 13,
+            "type": "Refine3D",
+            "resolution_a": 15.0,
+            "mm_fsc05_a": 28.312,
+            "cc_mask": 0.3325,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 4184.8,
+            "collection_over_s": 3365,
+            "replay_s": 2699,
+            "final_map_s": 3277
+          }
+        }
+      },
+      "auto_vs_resolution": 0
+    },
+    {
+      "id": 10641,
+      "cls": "small",
+      "format": "TIFF",
+      "res_dep_a": 1.93,
+      "sym": "D2",
+      "arms": {
+        "resolution": {
+          "final_job": null,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": null,
+          "res_dep_a": 1.93,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": true,
+          "missed": false,
+          "visible_failure": true,
+          "shown": [
+            "the job's process ended (exit code -7): [load] GPU memory: 19.6 GB to plan with -> working box 540 px instead of 576 (Nyquist 0.85 A instead of 0.80 A): a 3D refinement's volumes at 576 px would not f",
+            "the job's process ended (exit code -7): [load] GPU memory: 9.9 GB to plan with -> working box 422 px instead of 576 (Nyquist 1.09 A instead of 0.80 A): a 3D refinement's volumes at 576 px would not fi",
+            "the job's process ended (exit code -7): [load] GPU memory: 18.7 GB to plan with -> working box 530 px instead of 576 (Nyquist 0.87 A instead of 0.80 A): a 3D refinement's volumes at 576 px would not f",
+            "stall: 030_refine3d_D2_on029 failed on 031_select_live_of006r15: again on the next selection - none will come (the collection is over): see its error, change the refine settings, then ▶",
+            "stall: 030_refine3d_D2_on029 failed on 031_select_live_of006r15: again on the next selection - none will come (the collection is over): see its error, change the refine settings, then ▶",
+            "stall: 030_refine3d_D2_on029 failed on 031_select_live_of006r15: again on the next selection - none will come (the collection is over): see its error, change the refine settings, then ▶"
+          ],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "nothing changed for 45.0 min after the replay ended",
+          "elapsed_s": 10860.7,
+          "final_map": {
+            "job": null,
+            "type": null,
+            "resolution_a": null,
+            "mm_fsc05_a": null,
+            "cc_mask": null,
+            "docking": null,
+            "hand_mirrored": null,
+            "correct": null
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 10860.7,
+            "collection_over_s": 3355,
+            "replay_s": 2685
+          }
+        },
+        "auto": {
+          "final_job": null,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": null,
+          "res_dep_a": 1.93,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": true,
+          "missed": false,
+          "visible_failure": true,
+          "shown": [
+            "the job's process ended (exit code -7): [load] GPU memory: 18.8 GB to plan with -> working box 532 px instead of 576 (Nyquist 0.87 A instead of 0.80 A): a 3D refinement's volumes at 576 px would not f",
+            "the job's process ended (exit code -7): [gpu] using 0:NVIDIA RTX A5000 (master = first) | [load] GPU memory: 19.2 GB to plan with -> working box 536 px instead of 576 (Nyquist 0.86 A instead of 0.80 A",
+            "the job's process ended (exit code -7): [load] GPU memory: 18.5 GB to plan with -> working box 528 px instead of 576 (Nyquist 0.87 A instead of 0.80 A): a 3D refinement's volumes at 576 px would not f",
+            "stall: 024_refine3d_D2_on023 failed on 026_select_live_of006r14: again on the next selection - none will come (the collection is over): see its error, change the refine settings, then ▶",
+            "stall: 024_refine3d_D2_on023 failed on 026_select_live_of006r14: again on the next selection - none will come (the collection is over): see its error, change the refine settings, then ▶",
+            "stall: 024_refine3d_D2_on023 failed on 026_select_live_of006r14: again on the next selection - none will come (the collection is over): see its error, change the refine settings, then ▶"
+          ],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "nothing changed for 45.0 min after the replay ended",
+          "elapsed_s": 10844.7,
+          "final_map": {
+            "job": null,
+            "type": null,
+            "resolution_a": null,
+            "mm_fsc05_a": null,
+            "cc_mask": null,
+            "docking": null,
+            "hand_mirrored": null,
+            "correct": null
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 10844.7,
+            "collection_over_s": 3347,
+            "replay_s": 2710
+          }
+        }
+      },
+      "auto_vs_resolution": 0
+    },
+    {
+      "id": 12700,
+      "cls": "small",
+      "format": "TIFF",
+      "res_dep_a": 2.99,
+      "sym": "C1",
+      "arms": {
+        "resolution": {
+          "final_job": 19,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 29.555,
+          "res_dep_a": 2.99,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": false,
+          "missed": true,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 019_refine3d_C1_on017 finished after the collection ended",
+          "elapsed_s": 3674.3,
+          "final_map": {
+            "job": 19,
+            "type": "Refine3D",
+            "resolution_a": 15.62,
+            "mm_fsc05_a": 29.555,
+            "cc_mask": 0.2019,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 3674.3,
+            "collection_over_s": 3341,
+            "replay_s": 2706,
+            "final_map_s": 3634
+          }
+        },
+        "auto": {
+          "final_job": 19,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 28.126,
+          "res_dep_a": 2.99,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": false,
+          "missed": true,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 019_refine3d_C1_on017 finished after the collection ended",
+          "elapsed_s": 3749.7,
+          "final_map": {
+            "job": 19,
+            "type": "Refine3D",
+            "resolution_a": 15.62,
+            "mm_fsc05_a": 28.126,
+            "cc_mask": 0.2481,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 3749.7,
+            "collection_over_s": 3354,
+            "replay_s": 2699,
+            "final_map_s": 3690
+          }
+        }
+      },
+      "auto_vs_resolution": 1
+    },
+    {
+      "id": 10269,
+      "cls": "small",
+      "format": "MRC",
+      "res_dep_a": 3.3,
+      "sym": "D2",
+      "arms": {
+        "resolution": {
+          "final_job": null,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": null,
+          "res_dep_a": 3.3,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": true,
+          "missed": false,
+          "visible_failure": true,
+          "shown": [
+            "the job's process ended (exit code -7): [dup] 24 duplicate particles without a pose left out (picked or aligned centres < 30 A apart on one micrograph; best fit kept) | [3d] 53 of 52,507 particles of ",
+            "the job's process ended (exit code -7): [dup] 17 duplicate particles without a pose left out (picked or aligned centres < 30 A apart on one micrograph; best fit kept) | [3d] 59 of 62,652 particles of ",
+            "the job's process ended (exit code -7): [dup] 25 duplicate particles without a pose left out (picked or aligned centres < 30 A apart on one micrograph; best fit kept) | [3d] 61 of 73,004 particles of ",
+            "the job's process ended (exit code -7): [dup] 27 duplicate particles without a pose left out (picked or aligned centres < 30 A apart on one micrograph; best fit kept) | [3d] 67 of 81,039 particles of ",
+            "the job's process ended (exit code -7): [dup] 29 duplicate particles without a pose left out (picked or aligned centres < 30 A apart on one micrograph; best fit kept) | [3d] 77 of 92,127 particles of ",
+            "stall: 024_refine3d_D2_on022 failed on 022_select_live_of006r8: again on the next selection - none will come (the collection is over): see its error, change the refine settings, then ▶"
+          ],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "nothing changed for 45.0 min after the replay ended",
+          "elapsed_s": 5542.7,
+          "final_map": {
+            "job": null,
+            "type": null,
+            "resolution_a": null,
+            "mm_fsc05_a": null,
+            "cc_mask": null,
+            "docking": null,
+            "hand_mirrored": null,
+            "correct": null
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 5542.7,
+            "collection_over_s": 2759,
+            "replay_s": 2125
+          }
+        },
+        "auto": {
+          "final_job": null,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": null,
+          "res_dep_a": 3.3,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": true,
+          "missed": false,
+          "visible_failure": true,
+          "shown": [
+            "the job's process ended (exit code -7): [gpu] using 0:NVIDIA RTX A5000 (master = first) | [load] 7.3 of 17.8 GB free GPU memory kept for the 450 px volumes and batches | [load] streaming 51010 particl",
+            "the job's process ended (exit code -7): [dup] 24 duplicate particles without a pose left out (picked or aligned centres < 30 A apart on one micrograph; best fit kept) | [3d] 62 of 70,767 particles of ",
+            "the job's process ended (exit code -7): [dup] 20 duplicate particles without a pose left out (picked or aligned centres < 30 A apart on one micrograph; best fit kept) | [3d] 67 of 78,574 particles of ",
+            "stall: 027_refine3d_D2_on025 failed on 025_select_live_of006r9: again on the next selection - none will come (the collection is over): see its error, change the refine settings, then ▶",
+            "the job's process ended (exit code -7): [dup] 19 duplicate particles without a pose left out (picked or aligned centres < 30 A apart on one micrograph; best fit kept) | [3d] 50 of 88,686 particles of ",
+            "stall: 027_refine3d_D2_on025 failed on 025_select_live_of006r9: again on the next selection - none will come (the collection is over): see its error, change the refine settings, then ▶"
+          ],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "nothing changed for 45.0 min after the replay ended",
+          "elapsed_s": 5963.8,
+          "final_map": {
+            "job": null,
+            "type": null,
+            "resolution_a": null,
+            "mm_fsc05_a": null,
+            "cc_mask": null,
+            "docking": null,
+            "hand_mirrored": null,
+            "correct": null
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 5963.8,
+            "collection_over_s": 2750,
+            "replay_s": 2114
+          }
+        }
+      },
+      "auto_vs_resolution": 0
+    },
+    {
+      "id": 12620,
+      "cls": "membrane",
+      "format": "TIFF",
+      "res_dep_a": 2.78,
+      "sym": "C1",
+      "arms": {
+        "resolution": {
+          "final_job": null,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": null,
+          "res_dep_a": 2.78,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": true,
+          "missed": false,
+          "visible_failure": true,
+          "shown": [
+            "stall: no class of 006_class2d_K50_on004 round 7 passes (10 A or better, at least 0.5 %; best 15.0 Å) - choose the classes to keep in 007_select_live_of006r7",
+            "stall: waiting for your choice of classes in 007_select_live_of006r7 (no class of 006_class2d_K50_on004 round 7 passes (10 A or better, at least 0.5 %; best 15.0 Å))",
+            "stall: no class of 006_class2d_K50_on004 round 7 passes (10 A or better, at least 0.5 %; best 15.0 Å) - choose the classes to keep in 007_select_live_of006r7",
+            "stall: waiting for your choice of classes in 007_select_live_of006r7 (no class of 006_class2d_K50_on004 round 7 passes (10 A or better, at least 0.5 %; best 15.0 Å))",
+            "stall: no class of 006_class2d_K50_on004 round 7 passes (10 A or better, at least 0.5 %; best 15.0 Å) - choose the classes to keep in 007_select_live_of006r7",
+            "stall: waiting for your choice of classes in 007_select_live_of006r7 (no class of 006_class2d_K50_on004 round 7 passes (10 A or better, at least 0.5 %; best 15.0 Å))"
+          ],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "nothing changed for 45.0 min after the replay ended",
+          "elapsed_s": 6168.4,
+          "final_map": {
+            "job": null,
+            "type": null,
+            "resolution_a": null,
+            "mm_fsc05_a": null,
+            "cc_mask": null,
+            "docking": null,
+            "hand_mirrored": null,
+            "correct": null
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 6168.4,
+            "collection_over_s": 3354,
+            "replay_s": 2719
+          }
+        },
+        "auto": {
+          "final_job": 15,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 32.177,
+          "res_dep_a": 2.78,
+          "interventions": 2,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [
+            "stall: 014_initialmodel_C1_sgd_from013 needs review: The map's projections match the 2D classes poorly (particle-weighted cc 0.50), so the map may be wrong: choose the 2D classes again (centred views ",
+            "stall: 014_initialmodel_C1_sgd_from013 needs review: The map's projections match the 2D classes poorly (particle-weighted cc 0.50), so the map may be wrong: choose the 2D classes again (centred views ",
+            "stall: 014_initialmodel_C1_sgd_from013 needs review: The map's projections match the 2D classes poorly (particle-weighted cc 0.50), so the map may be wrong: choose the 2D classes again (centred views ",
+            "stall: 014_initialmodel_C1_sgd_from013 needs review: The map's projections match the 2D classes poorly (particle-weighted cc 0.50), so the map may be wrong: choose the 2D classes again (centred views ",
+            "stall: 015_refine3d_C1_on013 needs review: The map's projections match the 2D classes poorly (particle-weighted cc 0.50), so the map may be wrong: choose the 2D classes again (centred views of the who",
+            "stall: 015_refine3d_C1_on013 needs review: The map's projections match the 2D classes poorly (particle-weighted cc 0.50), so the map may be wrong: choose the 2D classes again (centred views of the who"
+          ],
+          "final_needs_review": true,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 14,
+              "type": "InitialModel",
+              "codes": [
+                "class_check"
+              ],
+              "map_correct": false
+            },
+            {
+              "job": 15,
+              "type": "Refine3D",
+              "codes": [
+                "class_check"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [
+            {
+              "key": "14",
+              "kind": "map",
+              "job": 14,
+              "name": "014_initialmodel_C1_sgd_from013",
+              "codes": [
+                "class_check"
+              ],
+              "t_s": 3265,
+              "reasons": [
+                "The map's projections match the 2D classes poorly (particle-weighted cc 0.50), so the map may be wrong: choose the 2D classes again (centred views of the whole particle, every view) or start InitialModel from the particles."
+              ],
+              "answered_s": 3326
+            },
+            {
+              "key": "15:1",
+              "kind": "map",
+              "job": 15,
+              "name": "015_refine3d_C1_on013",
+              "codes": [
+                "class_check"
+              ],
+              "t_s": 3538,
+              "reasons": [
+                "The map's projections match the 2D classes poorly (particle-weighted cc 0.50), so the map may be wrong: choose the 2D classes again (centred views of the whole particle, every view) or start InitialModel from the particles."
+              ],
+              "answered_s": null
+            }
+          ],
+          "auto_retry": null,
+          "end": "refine job 015_refine3d_C1_on013 finished after the collection ended",
+          "elapsed_s": 3539.4,
+          "final_map": {
+            "job": 15,
+            "type": "Refine3D",
+            "resolution_a": 14.36,
+            "mm_fsc05_a": 32.177,
+            "cc_mask": 0.1359,
+            "docking": "fitmodel",
+            "hand_mirrored": true,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 3539.4,
+            "collection_over_s": 3356,
+            "replay_s": 2722,
+            "final_map_s": 3468
+          }
+        }
+      },
+      "auto_vs_resolution": -1
+    },
+    {
+      "id": 11656,
+      "cls": "membrane",
+      "format": "MRC",
+      "res_dep_a": 3.04,
+      "sym": "C1",
+      "arms": {}
+    },
+    {
+      "id": 10931,
+      "cls": "membrane",
+      "format": "TIFF",
+      "res_dep_a": 2.5,
+      "sym": "C1",
+      "arms": {}
+    },
+    {
+      "id": 10259,
+      "cls": "membrane",
+      "format": "MRC",
+      "res_dep_a": 4.18,
+      "sym": "C6",
+      "arms": {}
+    },
+    {
+      "id": 12929,
+      "cls": "membrane",
+      "format": "TIFF",
+      "res_dep_a": 3.3,
+      "sym": "C1",
+      "arms": {
+        "resolution": {
+          "final_job": 13,
+          "correct": true,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 6.385,
+          "res_dep_a": 3.3,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": false,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 1,
+          "flagged": [
+            {
+              "job": 13,
+              "type": "Refine3D",
+              "codes": [
+                "anisotropy"
+              ],
+              "map_correct": true
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 013_refine3d_C1_on011 finished after the collection ended",
+          "elapsed_s": 4161.5,
+          "final_map": {
+            "job": 13,
+            "type": "Refine3D",
+            "resolution_a": 4.03,
+            "mm_fsc05_a": 6.385,
+            "cc_mask": 0.389,
+            "docking": "dock",
+            "hand_mirrored": false,
+            "correct": true
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 4161.5,
+            "collection_over_s": 3344,
+            "replay_s": 2709,
+            "final_map_s": 4055
+          }
+        },
+        "auto": {
+          "final_job": 13,
+          "correct": true,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 6.485,
+          "res_dep_a": 3.3,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": false,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [
+            "stall: 013_refine3d_C1_on011 needs review: The resolution differs 6.0 x between directions (20.9 Å along the worst direction, 3.5 Å along the best), which preferred views or a wrong start can cause: c",
+            "stall: 013_refine3d_C1_on011 needs review: The resolution differs 6.0 x between directions (20.9 Å along the worst direction, 3.5 Å along the best), which preferred views or a wrong start can cause: c"
+          ],
+          "final_needs_review": true,
+          "false_alarms": 1,
+          "flagged": [
+            {
+              "job": 13,
+              "type": "Refine3D",
+              "codes": [
+                "anisotropy"
+              ],
+              "map_correct": true
+            }
+          ],
+          "holds": [
+            {
+              "key": "13:1",
+              "kind": "map",
+              "job": 13,
+              "name": "013_refine3d_C1_on011",
+              "codes": [
+                "anisotropy"
+              ],
+              "t_s": 4160,
+              "reasons": [
+                "The resolution differs 6.0 x between directions (20.9 Å along the worst direction, 3.5 Å along the best), which preferred views or a wrong start can cause: check the map against the 2D class averages or a known structure before using it."
+              ],
+              "answered_s": null
+            }
+          ],
+          "auto_retry": null,
+          "end": "refine job 013_refine3d_C1_on011 finished after the collection ended",
+          "elapsed_s": 4161.3,
+          "final_map": {
+            "job": 13,
+            "type": "Refine3D",
+            "resolution_a": 4.03,
+            "mm_fsc05_a": 6.485,
+            "cc_mask": 0.3828,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": true
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 4161.3,
+            "collection_over_s": 3344,
+            "replay_s": 2710,
+            "final_map_s": 4046
+          }
+        }
+      },
+      "auto_vs_resolution": 0
+    },
+    {
+      "id": 11347,
+      "cls": "soluble_symmetric",
+      "format": "TIFF",
+      "res_dep_a": 2.13,
+      "sym": "C2",
+      "arms": {
+        "resolution": {
+          "final_job": 12,
+          "correct": true,
+          "success": true,
+          "within_1a": false,
+          "mm_fsc05_a": 3.328,
+          "res_dep_a": 2.13,
+          "interventions": 0,
+          "unattended_success": true,
+          "warning_raised": true,
+          "caught": false,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [
+            "stall: 007_select_live_of006r6 needs review: the class selection is made again with the automatic rule (unattended); ab initio and refine wait for it",
+            "stall: 007_select_live_of006r6 needs review: the class selection is made again with the automatic rule (unattended); ab initio and refine wait for it"
+          ],
+          "final_needs_review": false,
+          "false_alarms": 1,
+          "flagged": [
+            {
+              "job": 7,
+              "type": "Select",
+              "codes": [
+                "small_selection"
+              ],
+              "map_correct": true
+            }
+          ],
+          "holds": [],
+          "auto_retry": {
+            "t_s": 2308,
+            "job": 7,
+            "name": "007_select_live_of006r6",
+            "origin": "selection",
+            "codes": [
+              "small_selection"
+            ],
+            "reasons": [
+              "The selection by the resolution rule keeps 2.8 % of the classified particles (1,564 of 54,920), so most picks are likely not the particle, or the rule leaves good classes out: try another picker on the same micrographs, another selection rule, or choose the classes yourself."
+            ]
+          },
+          "end": "refine job 012_refine3d_C2_on010 finished after the collection ended",
+          "elapsed_s": 3035.5,
+          "final_map": {
+            "job": 12,
+            "type": "Refine3D",
+            "resolution_a": 3.44,
+            "mm_fsc05_a": 3.328,
+            "cc_mask": 0.6892,
+            "docking": "dock",
+            "hand_mirrored": true,
+            "correct": true
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 3035.5,
+            "collection_over_s": 2429,
+            "replay_s": 1795,
+            "final_map_s": 2982
+          }
+        },
+        "auto": {
+          "final_job": 15,
+          "correct": true,
+          "success": true,
+          "within_1a": false,
+          "mm_fsc05_a": 3.318,
+          "res_dep_a": 2.13,
+          "interventions": 0,
+          "unattended_success": true,
+          "warning_raised": false,
+          "caught": false,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 015_refine3d_C2_on013 finished after the collection ended",
+          "elapsed_s": 3102.3,
+          "final_map": {
+            "job": 15,
+            "type": "Refine3D",
+            "resolution_a": 3.48,
+            "mm_fsc05_a": 3.318,
+            "cc_mask": 0.6962,
+            "docking": "dock",
+            "hand_mirrored": false,
+            "correct": true
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 3102.3,
+            "collection_over_s": 2435,
+            "replay_s": 1800,
+            "final_map_s": 3033
+          }
+        }
+      },
+      "auto_vs_resolution": 0
+    },
+    {
+      "id": 12916,
+      "cls": "soluble_symmetric",
+      "format": "TIFF",
+      "res_dep_a": 3.5,
+      "sym": "C2",
+      "arms": {
+        "resolution": {
+          "final_job": 12,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 23.3,
+          "res_dep_a": 3.5,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 7,
+              "type": "Select",
+              "codes": [
+                "small_selection"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": {
+            "t_s": 2224,
+            "job": null,
+            "name": null,
+            "origin": null,
+            "codes": [],
+            "reasons": []
+          },
+          "end": "refine job 012_refine3d_C2_on010 finished after the collection ended",
+          "elapsed_s": 3317.0,
+          "final_map": {
+            "job": 12,
+            "type": "Refine3D",
+            "resolution_a": 14.25,
+            "mm_fsc05_a": 23.3,
+            "cc_mask": 0.1327,
+            "docking": "fitmodel",
+            "hand_mirrored": true,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 3317.0,
+            "collection_over_s": 2437,
+            "replay_s": 1801,
+            "final_map_s": 3239
+          }
+        },
+        "auto": {
+          "final_job": 14,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 23.093,
+          "res_dep_a": 3.5,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": false,
+          "missed": true,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 014_refine3d_C2_on012 finished after the collection ended",
+          "elapsed_s": 3187.9,
+          "final_map": {
+            "job": 14,
+            "type": "Refine3D",
+            "resolution_a": 7.7,
+            "mm_fsc05_a": 23.093,
+            "cc_mask": 0.1462,
+            "docking": "fitmodel",
+            "hand_mirrored": true,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 3187.9,
+            "collection_over_s": 2431,
+            "replay_s": 1796,
+            "final_map_s": 3135
+          }
+        }
+      },
+      "auto_vs_resolution": 0
+    },
+    {
+      "id": 12034,
+      "cls": "soluble_symmetric",
+      "format": "TIFF",
+      "res_dep_a": 3.84,
+      "sym": "C2",
+      "arms": {
+        "resolution": {
+          "final_job": 11,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 28.295,
+          "res_dep_a": 3.84,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 7,
+              "type": "Select",
+              "codes": [
+                "small_selection"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": {
+            "t_s": 1753,
+            "job": null,
+            "name": null,
+            "origin": null,
+            "codes": [],
+            "reasons": []
+          },
+          "end": "refine job 011_refine3d_C2_on009 finished after the collection ended",
+          "elapsed_s": 3657.1,
+          "final_map": {
+            "job": 11,
+            "type": "Refine3D",
+            "resolution_a": 8.52,
+            "mm_fsc05_a": 28.295,
+            "cc_mask": 0.1867,
+            "docking": "fitmodel",
+            "hand_mirrored": true,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 3657.1,
+            "collection_over_s": 2447,
+            "replay_s": 1813,
+            "final_map_s": 3557
+          }
+        },
+        "auto": {
+          "final_job": 10,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 23.759,
+          "res_dep_a": 3.84,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": false,
+          "missed": true,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 010_refine3d_C2_on008 finished after the collection ended",
+          "elapsed_s": 3142.2,
+          "final_map": {
+            "job": 10,
+            "type": "Refine3D",
+            "resolution_a": 17.4,
+            "mm_fsc05_a": 23.759,
+            "cc_mask": 0.1866,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 3142.2,
+            "collection_over_s": 2446,
+            "replay_s": 1812,
+            "final_map_s": 3005
+          }
+        }
+      },
+      "auto_vs_resolution": 1
+    },
+    {
+      "id": 11261,
+      "cls": "soluble_symmetric",
+      "format": "TIFF",
+      "res_dep_a": 1.68,
+      "sym": "O",
+      "arms": {
+        "resolution": {
+          "final_job": null,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": null,
+          "res_dep_a": 1.68,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": true,
+          "missed": false,
+          "visible_failure": true,
+          "shown": [
+            "stall: no class of 006_class2d_K50_on004 round 4 passes (10 A or better, at least 0.5 %; best 10.5 Å) - choose the classes to keep in 007_select_live_of006r4",
+            "stall: waiting for your choice of classes in 007_select_live_of006r4 (no class of 006_class2d_K50_on004 round 4 passes (10 A or better, at least 0.5 %; best 10.5 Å))",
+            "stall: no class of 006_class2d_K50_on004 round 4 passes (10 A or better, at least 0.5 %; best 10.5 Å) - choose the classes to keep in 007_select_live_of006r4",
+            "stall: waiting for your choice of classes in 007_select_live_of006r4 (no class of 006_class2d_K50_on004 round 4 passes (10 A or better, at least 0.5 %; best 10.5 Å))",
+            "stall: no class of 006_class2d_K50_on004 round 4 passes (10 A or better, at least 0.5 %; best 10.5 Å) - choose the classes to keep in 007_select_live_of006r4",
+            "stall: waiting for your choice of classes in 007_select_live_of006r4 (no class of 006_class2d_K50_on004 round 4 passes (10 A or better, at least 0.5 %; best 10.5 Å))"
+          ],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "nothing changed for 45.0 min after the replay ended",
+          "elapsed_s": 5250.4,
+          "final_map": {
+            "job": null,
+            "type": null,
+            "resolution_a": null,
+            "mm_fsc05_a": null,
+            "cc_mask": null,
+            "docking": null,
+            "hand_mirrored": null,
+            "correct": null
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 5250.4,
+            "collection_over_s": 2439,
+            "replay_s": 1805
+          }
+        },
+        "auto": {
+          "final_job": 12,
+          "correct": true,
+          "success": true,
+          "within_1a": true,
+          "mm_fsc05_a": 2.606,
+          "res_dep_a": 1.68,
+          "interventions": 0,
+          "unattended_success": true,
+          "warning_raised": false,
+          "caught": false,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 012_refine3d_O_on010 finished after the collection ended",
+          "elapsed_s": 3255.8,
+          "final_map": {
+            "job": 12,
+            "type": "Refine3D",
+            "resolution_a": 2.57,
+            "mm_fsc05_a": 2.606,
+            "cc_mask": 0.7609,
+            "docking": "dock",
+            "hand_mirrored": false,
+            "correct": true
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 3255.8,
+            "collection_over_s": 2439,
+            "replay_s": 1805,
+            "final_map_s": 3093
+          }
+        }
+      },
+      "auto_vs_resolution": 1
+    },
+    {
+      "id": 12021,
+      "cls": "soluble_symmetric",
+      "format": "MRC",
+      "res_dep_a": 3.2,
+      "sym": "I",
+      "arms": {}
+    },
+    {
+      "id": 13006,
+      "cls": "soluble_asymmetric",
+      "format": "EER",
+      "res_dep_a": 2.97,
+      "sym": "C1",
+      "arms": {}
+    },
+    {
+      "id": 11585,
+      "cls": "soluble_asymmetric",
+      "format": "MRC",
+      "res_dep_a": 3.1,
+      "sym": "C1",
+      "arms": {}
+    },
+    {
+      "id": 11884,
+      "cls": "soluble_asymmetric",
+      "format": "EER",
+      "res_dep_a": 2.9,
+      "sym": "C1",
+      "arms": {
+        "resolution": {
+          "final_job": null,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": null,
+          "res_dep_a": 2.9,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": true,
+          "missed": false,
+          "visible_failure": true,
+          "shown": [
+            "stall: no class of 006_class2d_K50_on004 round 7 passes (10 A or better, at least 0.5 %; best 15.1 Å) - choose the classes to keep in 007_select_live_of006r7",
+            "stall: waiting for your choice of classes in 007_select_live_of006r7 (no class of 006_class2d_K50_on004 round 7 passes (10 A or better, at least 0.5 %; best 15.1 Å))",
+            "stall: no class of 006_class2d_K50_on004 round 7 passes (10 A or better, at least 0.5 %; best 15.1 Å) - choose the classes to keep in 007_select_live_of006r7",
+            "stall: waiting for your choice of classes in 007_select_live_of006r7 (no class of 006_class2d_K50_on004 round 7 passes (10 A or better, at least 0.5 %; best 15.1 Å))",
+            "stall: no class of 006_class2d_K50_on004 round 7 passes (10 A or better, at least 0.5 %; best 15.1 Å) - choose the classes to keep in 007_select_live_of006r7",
+            "stall: waiting for your choice of classes in 007_select_live_of006r7 (no class of 006_class2d_K50_on004 round 7 passes (10 A or better, at least 0.5 %; best 15.1 Å))"
+          ],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "nothing changed for 45.0 min after the replay ended",
+          "elapsed_s": 5783.3,
+          "final_map": {
+            "job": null,
+            "type": null,
+            "resolution_a": null,
+            "mm_fsc05_a": null,
+            "cc_mask": null,
+            "docking": null,
+            "hand_mirrored": null,
+            "correct": null
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 5783.3,
+            "collection_over_s": 2428,
+            "replay_s": 1794
+          }
+        },
+        "auto": {
+          "final_job": 17,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 41.729,
+          "res_dep_a": 2.9,
+          "interventions": 2,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [
+            "stall: 016_initialmodel_C1_sgd_from015 needs review: The map's projections match the 2D classes poorly (particle-weighted cc 0.54), so the map may be wrong: choose the 2D classes again (centred views ",
+            "stall: 016_initialmodel_C1_sgd_from015 needs review: The map's projections match the 2D classes poorly (particle-weighted cc 0.54), so the map may be wrong: choose the 2D classes again (centred views ",
+            "stall: 016_initialmodel_C1_sgd_from015 needs review: The map's projections match the 2D classes poorly (particle-weighted cc 0.54), so the map may be wrong: choose the 2D classes again (centred views ",
+            "stall: 016_initialmodel_C1_sgd_from015 needs review: The map's projections match the 2D classes poorly (particle-weighted cc 0.54), so the map may be wrong: choose the 2D classes again (centred views ",
+            "stall: 017_refine3d_C1_on015 needs review: The map's projections match the 2D classes poorly (particle-weighted cc 0.56), so the map may be wrong: choose the 2D classes again (centred views of the who",
+            "stall: 017_refine3d_C1_on015 needs review: The map's projections match the 2D classes poorly (particle-weighted cc 0.56), so the map may be wrong: choose the 2D classes again (centred views of the who"
+          ],
+          "final_needs_review": true,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 16,
+              "type": "InitialModel",
+              "codes": [
+                "class_check"
+              ],
+              "map_correct": false
+            },
+            {
+              "job": 17,
+              "type": "Refine3D",
+              "codes": [
+                "class_check"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [
+            {
+              "key": "16",
+              "kind": "map",
+              "job": 16,
+              "name": "016_initialmodel_C1_sgd_from015",
+              "codes": [
+                "class_check"
+              ],
+              "t_s": 4824,
+              "reasons": [
+                "The map's projections match the 2D classes poorly (particle-weighted cc 0.54), so the map may be wrong: choose the 2D classes again (centred views of the whole particle, every view) or start InitialModel from the particles."
+              ],
+              "answered_s": 4885
+            },
+            {
+              "key": "17:1",
+              "kind": "map",
+              "job": 17,
+              "name": "017_refine3d_C1_on015",
+              "codes": [
+                "class_check"
+              ],
+              "t_s": 5096,
+              "reasons": [
+                "The map's projections match the 2D classes poorly (particle-weighted cc 0.56), so the map may be wrong: choose the 2D classes again (centred views of the whole particle, every view) or start InitialModel from the particles."
+              ],
+              "answered_s": null
+            }
+          ],
+          "auto_retry": null,
+          "end": "refine job 017_refine3d_C1_on015 finished after the collection ended",
+          "elapsed_s": 5098.2,
+          "final_map": {
+            "job": 17,
+            "type": "Refine3D",
+            "resolution_a": 18.32,
+            "mm_fsc05_a": 41.729,
+            "cc_mask": 0.0187,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 5098.2,
+            "collection_over_s": 2436,
+            "replay_s": 1802,
+            "final_map_s": 4976
+          }
+        }
+      },
+      "auto_vs_resolution": -1
+    },
+    {
+      "id": 10511,
+      "cls": "soluble_asymmetric",
+      "format": "MRC",
+      "res_dep_a": 4.36,
+      "sym": "C1",
+      "arms": {
+        "resolution": {
+          "final_job": 12,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 19.622,
+          "res_dep_a": 4.36,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": false,
+          "missed": true,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 012_refine3d_C1_on010 finished after the collection ended",
+          "elapsed_s": 3461.0,
+          "final_map": {
+            "job": 12,
+            "type": "Refine3D",
+            "resolution_a": 10.07,
+            "mm_fsc05_a": 19.622,
+            "cc_mask": 0.1392,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 3461.0,
+            "collection_over_s": 2946,
+            "replay_s": 2312,
+            "final_map_s": 3397
+          }
+        },
+        "auto": {
+          "final_job": 12,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 19.003,
+          "res_dep_a": 4.36,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": false,
+          "missed": true,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 012_refine3d_C1_on010 finished after the collection ended",
+          "elapsed_s": 3460.9,
+          "final_map": {
+            "job": 12,
+            "type": "Refine3D",
+            "resolution_a": 10.38,
+            "mm_fsc05_a": 19.003,
+            "cc_mask": 0.1586,
+            "docking": "fitmodel",
+            "hand_mirrored": false,
+            "correct": false
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 3460.9,
+            "collection_over_s": 2946,
+            "replay_s": 2312,
+            "final_map_s": 3399
+          }
+        }
+      },
+      "auto_vs_resolution": 0
+    },
+    {
+      "id": 11377,
+      "cls": "soluble_asymmetric",
+      "format": "EER",
+      "res_dep_a": 1.55,
+      "sym": "C1",
+      "arms": {
+        "resolution": {
+          "final_job": null,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": null,
+          "res_dep_a": 1.55,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": true,
+          "missed": false,
+          "visible_failure": true,
+          "shown": [
+            "stall: no class of 006_class2d_K50_on004 round 1 passes (10 A or better, at least 0.5 %; best 16.5 Å) - choose the classes to keep in 007_select_live_of006r1",
+            "stall: waiting for your choice of classes in 007_select_live_of006r1 (no class of 006_class2d_K50_on004 round 1 passes (10 A or better, at least 0.5 %; best 16.5 Å))",
+            "stall: no class of 006_class2d_K50_on004 round 1 passes (10 A or better, at least 0.5 %; best 16.5 Å) - choose the classes to keep in 007_select_live_of006r1",
+            "stall: waiting for your choice of classes in 007_select_live_of006r1 (no class of 006_class2d_K50_on004 round 1 passes (10 A or better, at least 0.5 %; best 16.5 Å))",
+            "stall: no class of 006_class2d_K50_on004 round 1 passes (10 A or better, at least 0.5 %; best 16.5 Å) - choose the classes to keep in 007_select_live_of006r1",
+            "stall: waiting for your choice of classes in 007_select_live_of006r1 (no class of 006_class2d_K50_on004 round 1 passes (10 A or better, at least 0.5 %; best 16.5 Å))"
+          ],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "nothing changed for 45.0 min after the replay ended",
+          "elapsed_s": 6251.1,
+          "final_map": {
+            "job": null,
+            "type": null,
+            "resolution_a": null,
+            "mm_fsc05_a": null,
+            "cc_mask": null,
+            "docking": null,
+            "hand_mirrored": null,
+            "correct": null
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 6251.1,
+            "collection_over_s": 2433,
+            "replay_s": 1799
+          }
+        },
+        "auto": {
+          "final_job": null,
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": null,
+          "res_dep_a": 1.55,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": true,
+          "missed": false,
+          "visible_failure": true,
+          "shown": [
+            "stall: the collection is over and 007_select_live_of006r1 holds 1,263 particles, fewer than min_final 2,000: lower min_final ('At the end, from') to start on them, or choose more classes",
+            "stall: the collection is over and 007_select_live_of006r1 holds 1,263 particles, fewer than min_final 2,000: lower min_final ('At the end, from') to start on them, or choose more classes",
+            "stall: the collection is over and 007_select_live_of006r1 holds 1,263 particles, fewer than min_final 2,000: lower min_final ('At the end, from') to start on them, or choose more classes",
+            "stall: the collection is over and 007_select_live_of006r1 holds 1,263 particles, fewer than min_final 2,000: lower min_final ('At the end, from') to start on them, or choose more classes",
+            "stall: the collection is over and 007_select_live_of006r1 holds 1,263 particles, fewer than min_final 2,000: lower min_final ('At the end, from') to start on them, or choose more classes",
+            "stall: the collection is over and 007_select_live_of006r1 holds 1,263 particles, fewer than min_final 2,000: lower min_final ('At the end, from') to start on them, or choose more classes"
+          ],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "nothing changed for 45.0 min after the replay ended",
+          "elapsed_s": 5447.6,
+          "final_map": {
+            "job": null,
+            "type": null,
+            "resolution_a": null,
+            "mm_fsc05_a": null,
+            "cc_mask": null,
+            "docking": null,
+            "hand_mirrored": null,
+            "correct": null
+          },
+          "lsf": {},
+          "timing": {
+            "session_s": 5447.6,
+            "collection_over_s": 2460,
+            "replay_s": 1797
+          }
+        }
+      },
+      "auto_vs_resolution": 0
+    }
+  ],
+  "amendments": [
+    "A1",
+    "A2",
+    "A3",
+    "A4",
+    "A5",
+    "A6",
+    "A7",
+    "A8",
+    "A9"
+  ],
+  "closed": {
+    "closed_days_after_freeze": 3,
+    "decision": "the panel was closed at the 17 entries scored; the other 7 are not obtainable",
+    "reason": "EBI's FTP host refused connections from the benchmark hosts after their download volume (about 2.3 TB in about 19 h, up to 48 parallel HTTPS streams); no EBI retries",
+    "not_obtainable": [
+      {
+        "id": 13006,
+        "have": "144 of 200 movies"
+      },
+      {
+        "id": 11744,
+        "have": "300 of 300 movies; the size and decode round not finished"
+      },
+      {
+        "id": 10931,
+        "have": "278 of 300 movies; the other 22 are not on the PDBj mirror"
+      },
+      {
+        "id": 10259,
+        "have": "none; the PDBj mirror holds these movies only as TIFF, not as the chosen MRC files"
+      },
+      {
+        "id": 11585,
+        "have": "none; not on the PDBj mirror"
+      },
+      {
+        "id": 12021,
+        "have": "none; not on the PDBj mirror"
+      },
+      {
+        "id": 11656,
+        "have": "none; not on the PDBj mirror"
+      }
+    ]
+  }
+}

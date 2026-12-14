@@ -1,0 +1,79 @@
+# Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+# terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "docs/*.html"
+      - "docs/assets/**"
+      - "pyproject.toml"
+      - "docs/wiki/**"
+      - "celeris/**"
+      - "scripts/build_site_wiki.py"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    if: github.repository == 'dzyla/celeris'    # the public repository's site only (the development copy has none)
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Site files only (the site's pages and their assets, not the rest of docs/)
+        run: |
+          mkdir -p _site
+          cp docs/*.html _site/
+          cp -r docs/assets _site/
+          python3 - <<'PY'
+          from html import escape
+          from pathlib import Path
+          import tomllib
+
+          with Path("pyproject.toml").open("rb") as project:
+              version = escape(tomllib.load(project)["project"]["version"])
+          for page in sorted(Path("_site").glob("*.html")):
+              text = page.read_text(encoding="utf-8")
+              text = text.replace("<!-- package-version -->", f" {version}")
+              text = text.replace("<!-- package-version-detail -->", f" (version {version})")
+              page.write_text(text, encoding="utf-8")
+          PY
+          touch _site/.nojekyll
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The wiki (docs/wiki as the dashboard shows it, interactive figures included) under _site/wiki
+        # the {{code}} blocks read the package's source with inspect, so the package and its dependencies are installed
+        # (PyTorch's CPU build: nothing here runs on a GPU)
+        env:
+          CELERIS_DEVICE: cpu
+        run: |
+          python -m pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --quiet .
+          python scripts/build_site_wiki.py _site --commit "$GITHUB_SHA"
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "./_site"
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

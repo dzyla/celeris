@@ -1,0 +1,2 @@
+{"model": "104", "model_mode": "off", "surface": "solid", "color_by": "q", "map_by_model": true, "style": "paper", "lighting": "simple",
+ "level": {"sigma": 3}, "size": 384, "background": "white", "camera": {"zoom": 1.35, "turn_deg": [20, 0, 0]}}

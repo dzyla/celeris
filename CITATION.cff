@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "Work that uses Celeris should cite it as below (README.md, Citing Celeris), together with the methods behind the jobs that produced the result (`celeris cite`)."
+type: software
+title: "Celeris: GPU cryo-EM processing in PyTorch"
+authors:
+  - family-names: Zyla
+    given-names: Dawid S.
+version: 0.4.0
+repository-code: "https://github.com/dzyla/celeris"
+url: "https://dzyla.github.io/celeris"
+license: PolyForm-Noncommercial-1.0.0
+keywords:
+  - cryo-EM
+  - single-particle analysis
+  - cryo-electron tomography
+  - GPU

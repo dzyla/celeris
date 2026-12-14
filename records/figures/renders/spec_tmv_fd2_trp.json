@@ -1,0 +1,1 @@
+{"model": {"path": "figs/tmv_sub_centre_nomg.cif", "map": "figs/tmv100_sharpened_flip.mrc"}, "model_mode": "sticks", "surface": "transparent", "style": "paper", "lighting": "soft", "colors": {"base": "#3CCFE0"}, "material": "matte", "level": {"sigma": 2.4}, "size": 384, "smooth": false, "background": "white", "camera": {"residue": "A608:17", "span_a": 15}, "transparency": 0.7}

@@ -1,0 +1,1725 @@
+{
+  "record": "arm64-gb10",
+  "question": "Does Celeris install and run on 64-bit ARM with an NVIDIA GPU (GB10), and how fast is it there?",
+  "machine": {
+    "kind": "rented GB10 (DGX Spark chip), one container",
+    "arch": "aarch64",
+    "cpu": "Cortex-X925 + Cortex-A725, 20 cores (cgroup quota 19.2)",
+    "memory_gb": 121.7,
+    "gpu": "NVIDIA GB10, compute capability 12.1, integrated (memory shared with the CPU)",
+    "driver": "580.178.04",
+    "cuda": "13.0",
+    "image": "NVIDIA PyTorch container 25.10: torch 2.9.0a0+145a3a7bda.nv25.10, Triton 3.4.0, Python 3.12.3",
+    "torch_arch_list": [
+      "sm_80",
+      "sm_86",
+      "sm_90",
+      "sm_100",
+      "sm_110",
+      "sm_120",
+      "compute_120"
+    ],
+    "also_tested": "PyTorch's own wheel 2.14.1+cu130 (Triton 3.8.0; arch list to sm_120) in a venv: matmul, 256^3 FFT, test_splat + test_engine_scores 34 passed with the fixes"
+  },
+  "install": {
+    "pip": "pip install --no-deps -e . then the dependencies by name: torch kept",
+    "snag": "the image's Debian PyJWT blocks mcp: pip install --ignore-installed 'PyJWT>=2.10' first",
+    "doctor": "passed (GPU test 0.69 s)",
+    "triton": "3.4.0 imports, a test kernel compiles (0.73 s) and is right",
+    "installer_build": "cu130 (origin / main and fix / edge-install alike)"
+  },
+  "memory_facts": {
+    "cuda_free_gb_at_start": 82.1,
+    "mem_available_gb_at_start": 114.2,
+    "page_cache_gb": 33.4,
+    "note": "cudaMemGetInfo free = MemFree; a 20 GiB torch allocation lowered MemAvailable by ~20 GB and was not charged to the container's cgroup (memory.current unchanged)"
+  },
+  "findings": [
+    "integrated GPU: cudaMemGetInfo free leaves out the page cache -> gpu.mem_get_info uses MemAvailable (fixed)",
+    "nvidia-smi memory [N / A]: run log GPU line raised ValueError (caught; line missing) (fixed)",
+    "NVIDIA container sets TORCH_ALLOW_TF32_CUBLAS_OVERRIDE=1: float32 GEMMs in TF32; test_engine_scores 12 / 15 failed, test_tm2d svd sieve failed (fixed: removed on import)",
+    "Triton 3.4: splat _moments_kernel CompilationError (mask rank > pointer rank); silent fallback to the torch path, Refine3D +30 s (fixed; fallbacks now a WARNING in the run log)",
+    "installer: CPU name empty on ARM, GB10 GPU memory 0 GB, memory not labelled shared (fixed)",
+    "NVIDIA's container sets ENV= / etc / shinit_v2 (runs nvidia-smi in every sh): the tests' shell stand-ins for nvidia-smi started themselves without end until the container's pids.max (4864) stopped every fork, ssh included (tests / conftest.py drops ENV / BASH_ENV, 7b13d1d5)",
+    "torch 2.11.0+cu128 does not run on compute capability 12.1 (NVRTC); the installer now requires cu130 there (742d22ab)",
+    "blob picking depends on the GPU model: its phase-randomised null is drawn with torch.randn on the CUDA device, whose stream for a fixed seed depends on the SM count (not changed)",
+    "edge_bench recorded the CPU as 'aarch64': lscpu fallback (e0b0462e)"
+  ],
+  "benchmark": {
+    "script": "scripts/edge_bench.py (7e13e926)",
+    "set": "4,452 beta-galactosidase particles (EMPIAR-10204 subset), box 256 at 1.2445 A / px, D2, Class2D K 25, 4 movies for motion; model PDB 6CVM; defaults otherwise",
+    "conditions": "one job at a time; CPU test run paused during the GB10 runs; x86 reference on an idle RTX PRO 4000 (GPU ledger on)",
+    "runs": [
+      {
+        "case": "edge_gb10_main",
+        "label": "GB10, origin / main (before the fixes); cold Triton cache",
+        "commit": "c3932c39",
+        "profile": "gb10-ngc2510",
+        "device": {
+          "machine": "aarch64",
+          "system": "Linux",
+          "cpu": "aarch64",
+          "cores_usable": 19,
+          "cores_machine": 20,
+          "memory_gb": 116.8,
+          "cgroup_memory_max": "125433806848",
+          "cgroup_swap_max": "0",
+          "jetson": false,
+          "torch": "2.9.0a0+145a3a7bda.nv25.10",
+          "torch_threads": 20,
+          "celeris_device": "",
+          "vram_cap_gb": "",
+          "python": "3.12.3",
+          "gpu_kind": "cuda",
+          "gpu": "NVIDIA GB10",
+          "gpu_memory_gb": 121.7,
+          "gpu_integrated": true,
+          "gpu_free_gb": 67.53,
+          "memory_available_gb": 112.29
+        },
+        "cgroup_memory_peak_gb": 9.03,
+        "stages": [
+          {
+            "stage": "class2d",
+            "status": "finished",
+            "seconds": 50.4,
+            "wall_s": 54.9,
+            "peak_rss_gb": 2.55,
+            "peak_gpu_alloc_gb": 1.96,
+            "peak_gpu_reserved_gb": 2.19
+          },
+          {
+            "stage": "initialmodel",
+            "status": "finished",
+            "seconds": 111.2,
+            "wall_s": 114.3,
+            "peak_rss_gb": 2.52,
+            "peak_gpu_alloc_gb": 10.99,
+            "peak_gpu_reserved_gb": 12.87,
+            "resolution_a": 5.79,
+            "box": 112,
+            "apix": 2.845
+          },
+          {
+            "stage": "refine3d",
+            "status": "finished",
+            "seconds": 116.1,
+            "wall_s": 119.3,
+            "peak_rss_gb": 3.44,
+            "peak_gpu_alloc_gb": 6.96,
+            "peak_gpu_reserved_gb": 7.41,
+            "resolution_a": 3.03,
+            "resolution_interp_a": 3.008,
+            "box": 256,
+            "apix": 1.2445
+          },
+          {
+            "stage": "motion",
+            "status": "finished",
+            "seconds": 21.6,
+            "wall_s": 24.8,
+            "peak_rss_gb": 3.62,
+            "peak_gpu_alloc_gb": 2.96,
+            "peak_gpu_reserved_gb": 3.32,
+            "apix": 0.885,
+            "micrographs": 4
+          },
+          {
+            "stage": "score",
+            "status": "finished",
+            "seconds": 42.8,
+            "wall_s": 46.1,
+            "peak_rss_gb": 2.55,
+            "peak_gpu_alloc_gb": 3.82,
+            "peak_gpu_reserved_gb": 3.96,
+            "scores": {
+              "cc_mask": 0.8528,
+              "mm_fsc05_a": 3.004,
+              "hand_mirrored": false,
+              "mm_8_5": 0.8897,
+              "mm_5_4": 0.9156,
+              "mm_4_3.5": 0.8317,
+              "mm_3.5_3": 0.6358
+            }
+          }
+        ]
+      },
+      {
+        "case": "edge_gb10_fix",
+        "label": "GB10, fix / arm64-gb10",
+        "commit": "e603c50b",
+        "profile": "gb10-ngc2510",
+        "device": {
+          "machine": "aarch64",
+          "system": "Linux",
+          "cpu": "aarch64",
+          "cores_usable": 19,
+          "cores_machine": 20,
+          "memory_gb": 116.8,
+          "cgroup_memory_max": "125433806848",
+          "cgroup_swap_max": "0",
+          "jetson": false,
+          "torch": "2.9.0a0+145a3a7bda.nv25.10",
+          "torch_threads": 20,
+          "celeris_device": "",
+          "vram_cap_gb": "",
+          "python": "3.12.3",
+          "gpu_kind": "cuda",
+          "gpu": "NVIDIA GB10",
+          "gpu_memory_gb": 121.7,
+          "gpu_integrated": true,
+          "gpu_free_gb": 112.68,
+          "memory_available_gb": 112.92
+        },
+        "cgroup_memory_peak_gb": 9.89,
+        "stages": [
+          {
+            "stage": "class2d",
+            "status": "finished",
+            "seconds": 51.1,
+            "wall_s": 57.4,
+            "peak_rss_gb": 2.55,
+            "peak_gpu_alloc_gb": 1.92,
+            "peak_gpu_reserved_gb": 2.12
+          },
+          {
+            "stage": "initialmodel",
+            "status": "finished",
+            "seconds": 129.3,
+            "wall_s": 132.5,
+            "peak_rss_gb": 2.42,
+            "peak_gpu_alloc_gb": 10.99,
+            "peak_gpu_reserved_gb": 12.87,
+            "resolution_a": 5.79,
+            "box": 112,
+            "apix": 2.845
+          },
+          {
+            "stage": "refine3d",
+            "status": "finished",
+            "seconds": 87.1,
+            "wall_s": 90.3,
+            "peak_rss_gb": 3.36,
+            "peak_gpu_alloc_gb": 6.96,
+            "peak_gpu_reserved_gb": 7.41,
+            "resolution_a": 3.03,
+            "resolution_interp_a": 3.007,
+            "box": 256,
+            "apix": 1.2445
+          },
+          {
+            "stage": "motion",
+            "status": "finished",
+            "seconds": 21.1,
+            "wall_s": 24.5,
+            "peak_rss_gb": 3.59,
+            "peak_gpu_alloc_gb": 2.96,
+            "peak_gpu_reserved_gb": 3.32,
+            "apix": 0.885,
+            "micrographs": 4
+          },
+          {
+            "stage": "score",
+            "status": "finished",
+            "seconds": 41.3,
+            "wall_s": 44.6,
+            "peak_rss_gb": 2.51,
+            "peak_gpu_alloc_gb": 3.82,
+            "peak_gpu_reserved_gb": 3.96,
+            "scores": {
+              "cc_mask": 0.8528,
+              "mm_fsc05_a": 3.004,
+              "hand_mirrored": false,
+              "mm_8_5": 0.8897,
+              "mm_5_4": 0.9156,
+              "mm_4_3.5": 0.8317,
+              "mm_3.5_3": 0.6364
+            }
+          }
+        ]
+      },
+      {
+        "case": "edge_x86_c393",
+        "label": "x86-64 workstation, one RTX PRO 4000 Blackwell (reference, same commit)",
+        "commit": "c3932c39",
+        "profile": "rtxpro4000-c393",
+        "device": {
+          "machine": "x86_64",
+          "system": "Linux",
+          "cpu": "AMD Ryzen Threadripper PRO 9955WX 16-Cores",
+          "cores_usable": 32,
+          "cores_machine": 32,
+          "memory_gb": 122.9,
+          "cgroup_memory_max": "max",
+          "cgroup_swap_max": "max",
+          "jetson": false,
+          "torch": "2.11.0+cu128",
+          "torch_threads": 16,
+          "celeris_device": "",
+          "vram_cap_gb": "",
+          "python": "3.12.16",
+          "gpu_kind": "cuda",
+          "gpu": "NVIDIA RTX PRO 4000 Blackwell",
+          "gpu_memory_gb": 23.5,
+          "gpu_integrated": false,
+          "gpu_free_gb": 23.28,
+          "memory_available_gb": 109.55
+        },
+        "cgroup_memory_peak_gb": 8.04,
+        "stages": [
+          {
+            "stage": "class2d",
+            "status": "finished",
+            "seconds": 31.9,
+            "wall_s": 37.9,
+            "peak_rss_gb": 3.02,
+            "peak_gpu_alloc_gb": 1.99,
+            "peak_gpu_reserved_gb": 2.41
+          },
+          {
+            "stage": "initialmodel",
+            "status": "finished",
+            "seconds": 88.0,
+            "wall_s": 90.9,
+            "peak_rss_gb": 2.87,
+            "peak_gpu_alloc_gb": 6.85,
+            "peak_gpu_reserved_gb": 9.51,
+            "resolution_a": 5.79,
+            "box": 112,
+            "apix": 2.845
+          },
+          {
+            "stage": "refine3d",
+            "status": "finished",
+            "seconds": 44.5,
+            "wall_s": 47.5,
+            "peak_rss_gb": 3.89,
+            "peak_gpu_alloc_gb": 4.84,
+            "peak_gpu_reserved_gb": 5.79,
+            "resolution_a": 3.03,
+            "resolution_interp_a": 3.009,
+            "box": 256,
+            "apix": 1.2445
+          },
+          {
+            "stage": "motion",
+            "status": "finished",
+            "seconds": 20.9,
+            "wall_s": 24.3,
+            "peak_rss_gb": 4.19,
+            "peak_gpu_alloc_gb": 3.19,
+            "peak_gpu_reserved_gb": 3.56,
+            "apix": 0.885,
+            "micrographs": 4
+          },
+          {
+            "stage": "score",
+            "status": "finished",
+            "seconds": 27.9,
+            "wall_s": 30.7,
+            "peak_rss_gb": 2.85,
+            "peak_gpu_alloc_gb": 3.82,
+            "peak_gpu_reserved_gb": 3.96,
+            "scores": {
+              "cc_mask": 0.8529,
+              "mm_fsc05_a": 3.003,
+              "hand_mirrored": false,
+              "mm_8_5": 0.8897,
+              "mm_5_4": 0.9155,
+              "mm_4_3.5": 0.8318,
+              "mm_3.5_3": 0.6359
+            }
+          }
+        ]
+      }
+    ],
+    "refine3d_repeats_warm_cache": [
+      {
+        "code": "main",
+        "commit": "c3932c39",
+        "seconds": 116.1,
+        "resolution_a": 3.03,
+        "peak_gpu_reserved_gb": 7.41
+      },
+      {
+        "code": "main",
+        "commit": "c3932c39",
+        "seconds": 116.9,
+        "resolution_a": 3.03,
+        "peak_gpu_reserved_gb": 7.41
+      },
+      {
+        "code": "fix",
+        "commit": "e603c50b",
+        "seconds": 85.1,
+        "resolution_a": 3.03,
+        "peak_gpu_reserved_gb": 7.41
+      },
+      {
+        "code": "fix",
+        "commit": "e603c50b",
+        "seconds": 86.9,
+        "resolution_a": 3.03,
+        "peak_gpu_reserved_gb": 7.41
+      }
+    ]
+  },
+  "tests": {
+    "cpu_lists": {
+      "how": "the CI cpu and cpu-orchestration lists (c3932c39, CELERIS_DEVICE=cpu, OMP 4) split into 6 + 4 chunks, one chunk at a time, NVIDIA container 25.10 python; the code a git archive (the internal folder export-ignored), run as root",
+      "cpu_part_00": {
+        "passed": 696,
+        "failed": 4,
+        "skipped": 48,
+        "failures": {
+          "test_issue_report::test_report_is_scrubbed": "environment: the tests ran as user root, a word the scrub test looks for",
+          "test_public_record::test_committed_records_are_clean, ::test_repository_files_may_be_cited": "environment: the internal folder is export-ignored, so the git archive copy lacks the cited files",
+          "test_subtract::test_writers_rows_in_micrograph_order_and_errors": "passed alone (load)"
+        }
+      },
+      "cpu_part_01": {
+        "passed": 584,
+        "failed": 0,
+        "skipped": 60
+      },
+      "cpu_part_04": {
+        "passed": 654,
+        "failed": 1,
+        "skipped": 141,
+        "failures": {
+          "test_amyloid2d::test_turn_shift_and_empty_rows": "an exact tie between a class and its 180-degree turn, broken by FFT rounding differently on aarch64: fixed in the test (376a207d), passes on aarch64 and x86"
+        }
+      },
+      "cpu_part_05": {
+        "passed": 663,
+        "failed": 13,
+        "skipped": 49,
+        "failures": {
+          "test_install_cluster::test_probe_script_runs_in_sh": "the container's ENV= / etc / shinit_v2 runs nvidia-smi in every sh; the test's shell stand-in for nvidia-smi started itself without end (fork bomb up to pids.max 4864): fixed in tests / conftest.py (7b13d1d5), passes in 0.14 s",
+          "test_projection_oracle (1), test_jobreport::test_api_route (1), test_dashboard_open (10)": "\"can't start new thread\" while the fork bomb above held every task slot; all pass alone"
+        }
+      },
+      "orch_part_01": {
+        "passed": 495,
+        "failed": 0,
+        "skipped": 44
+      },
+      "not_run": [
+        "cpu_part_02 (stopped at 45 %, no failure before)",
+        "cpu_part_03",
+        "orch_part_00",
+        "orch_part_02",
+        "orch_part_03"
+      ],
+      "first_parallel_attempt": "10 chunks at once hit the container's task limit (the same fork bomb) and cut ssh; discarded"
+    },
+    "gpu": {
+      "core_list": "test_engine, engine_scores, refine_core, splat, tm2d, tm2d_noncubic, specstore, class2d_repro / search / seeds / support, device_launch, reconstruct, abinitio, chain_gpu_memory",
+      "core_origin_main_c3932c39": {
+        "passed": 210,
+        "failed": 22,
+        "skipped": 2,
+        "causes": "12 test_engine_scores + test_tm2d svd sieve: NVIDIA's TF32 override; 2 test_splat soft moments: Triton 3.4 CompilationError; 7 test_splat: the override"
+      },
+      "core_fix_branch": {
+        "passed": 232,
+        "failed": 0,
+        "skipped": 2
+      },
+      "full_suite": "not run (627 files): credit; the files touching the branch's changes ran instead (fix_touching)",
+      "fix_touching": {
+        "files": "test_splat, tm2d, tomo_tm, engine_scores, device_launch, run_fixes, gb10, amyloid2d, edge_bench, install_build, install_survey, installer_screens, installer_steps, portability, install_cluster (GPU, fix branch 742d22ab tree)",
+        "passed": 379,
+        "failed": 0,
+        "skipped": 3
+      }
+    }
+  },
+  "e2e_chain": {
+    "config": "scripts / e2e_configs / betagal.json, --select auto (24 movies of EMPIAR-10204, the RELION tutorial subset; D2; model 6CVM)",
+    "runs": [
+      {
+        "label": "GB10 run 1, cold (Triton cache emptied, movies out of the page cache)",
+        "card": "GB10",
+        "commit": "e0b0462e",
+        "totals": {
+          "job_seconds": 1465.3,
+          "gpu_hours": 0.407,
+          "wall_s": 1579.5,
+          "jobs": 12,
+          "failures": 0,
+          "waits": 0
+        },
+        "stages": [
+          {
+            "stage": "import",
+            "type": "Import",
+            "seconds": 0.0,
+            "queue_wait_s": null,
+            "numbers": {}
+          },
+          {
+            "stage": "motion",
+            "type": "MotionCtf",
+            "seconds": 78.5,
+            "queue_wait_s": 0.3,
+            "numbers": {
+              "micrographs": 24,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "pick",
+            "type": "Pick",
+            "seconds": 6.9,
+            "queue_wait_s": 0.1,
+            "numbers": {
+              "micrographs": 24,
+              "picks": 5918
+            }
+          },
+          {
+            "stage": "extract",
+            "type": "Extract",
+            "seconds": 13.7,
+            "queue_wait_s": 1.2,
+            "numbers": {
+              "micrographs": 24,
+              "particles": 5918,
+              "box": 450,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "class2d",
+            "type": "Class2D",
+            "seconds": 100.9,
+            "queue_wait_s": 0.1,
+            "numbers": {
+              "particles": 5918,
+              "classes": 23
+            }
+          },
+          {
+            "stage": "select_auto",
+            "type": "Select",
+            "seconds": 1.4,
+            "queue_wait_s": 0.1,
+            "numbers": {
+              "particles": 4706
+            }
+          },
+          {
+            "stage": "initialmodel_auto",
+            "type": "InitialModel",
+            "seconds": 185.3,
+            "queue_wait_s": 2.3,
+            "numbers": {
+              "particles": 4698,
+              "resolution_a": 5.86,
+              "box": 138,
+              "apix": 2.886
+            }
+          },
+          {
+            "stage": "refine3d_auto",
+            "type": "Refine3D",
+            "seconds": 313.4,
+            "queue_wait_s": 0.1,
+            "numbers": {
+              "particles": 4698,
+              "resolution_a": 2.99,
+              "resolution_interp_a": 2.973,
+              "box": 450,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "ctfrefine_auto_2",
+            "type": "CtfRefine",
+            "seconds": 86.0,
+            "queue_wait_s": 0.2,
+            "numbers": {
+              "particles": 4706
+            }
+          },
+          {
+            "stage": "refine3d_auto_3",
+            "type": "Refine3D",
+            "seconds": 298.0,
+            "queue_wait_s": 0.1,
+            "numbers": {
+              "particles": 4695,
+              "resolution_a": 2.93,
+              "resolution_interp_a": 2.921,
+              "box": 450,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "polish_auto_4",
+            "type": "Polish",
+            "seconds": 80.9,
+            "queue_wait_s": 1.1,
+            "numbers": {
+              "micrographs": 24,
+              "particles": 4695,
+              "box": 450,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "refine3d_auto_5",
+            "type": "Refine3D",
+            "seconds": 300.3,
+            "queue_wait_s": 0.1,
+            "numbers": {
+              "particles": 4695,
+              "resolution_a": 2.91,
+              "resolution_interp_a": 2.896,
+              "box": 450,
+              "apix": 0.885
+            }
+          }
+        ],
+        "scores": [
+          {
+            "job": 9,
+            "type": "Refine3D",
+            "resolution_a": 2.99,
+            "resolution_interp_a": 2.973,
+            "apix": 0.885,
+            "box": 450,
+            "cc_mask": 0.758,
+            "mm_fsc05_a": 3.0,
+            "hand_mirrored": false,
+            "mm_8_5": 0.8908,
+            "mm_5_4": 0.9176,
+            "mm_4_3.5": 0.8471,
+            "mm_3.5_3": 0.6633
+          },
+          {
+            "job": 13,
+            "type": "Refine3D",
+            "resolution_a": 2.91,
+            "resolution_interp_a": 2.896,
+            "apix": 0.885,
+            "box": 450,
+            "cc_mask": 0.7562,
+            "mm_fsc05_a": 2.86,
+            "hand_mirrored": false,
+            "mm_8_5": 0.8878,
+            "mm_5_4": 0.9206,
+            "mm_4_3.5": 0.8628,
+            "mm_3.5_3": 0.7148
+          }
+        ]
+      },
+      {
+        "label": "GB10 run 2, warm",
+        "card": "GB10",
+        "commit": "e0b0462e",
+        "totals": {
+          "job_seconds": 1455.8,
+          "gpu_hours": 0.404,
+          "wall_s": 1568.6,
+          "jobs": 12,
+          "failures": 0,
+          "waits": 0
+        },
+        "stages": [
+          {
+            "stage": "import",
+            "type": "Import",
+            "seconds": 0.0,
+            "queue_wait_s": null,
+            "numbers": {}
+          },
+          {
+            "stage": "motion",
+            "type": "MotionCtf",
+            "seconds": 79.2,
+            "queue_wait_s": 0.2,
+            "numbers": {
+              "micrographs": 24,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "pick",
+            "type": "Pick",
+            "seconds": 6.8,
+            "queue_wait_s": 0.1,
+            "numbers": {
+              "micrographs": 24,
+              "picks": 5918
+            }
+          },
+          {
+            "stage": "extract",
+            "type": "Extract",
+            "seconds": 12.5,
+            "queue_wait_s": 0.2,
+            "numbers": {
+              "micrographs": 24,
+              "particles": 5918,
+              "box": 450,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "class2d",
+            "type": "Class2D",
+            "seconds": 101.0,
+            "queue_wait_s": 0.1,
+            "numbers": {
+              "particles": 5918,
+              "classes": 23
+            }
+          },
+          {
+            "stage": "select_auto",
+            "type": "Select",
+            "seconds": 1.4,
+            "queue_wait_s": 0.1,
+            "numbers": {
+              "particles": 4706
+            }
+          },
+          {
+            "stage": "initialmodel_auto",
+            "type": "InitialModel",
+            "seconds": 182.1,
+            "queue_wait_s": 2.2,
+            "numbers": {
+              "particles": 4699,
+              "resolution_a": 5.86,
+              "box": 138,
+              "apix": 2.886
+            }
+          },
+          {
+            "stage": "refine3d_auto",
+            "type": "Refine3D",
+            "seconds": 310.3,
+            "queue_wait_s": 1.2,
+            "numbers": {
+              "particles": 4698,
+              "resolution_a": 2.99,
+              "resolution_interp_a": 2.984,
+              "box": 450,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "ctfrefine_auto_2",
+            "type": "CtfRefine",
+            "seconds": 84.3,
+            "queue_wait_s": 1.2,
+            "numbers": {
+              "particles": 4706
+            }
+          },
+          {
+            "stage": "refine3d_auto_3",
+            "type": "Refine3D",
+            "seconds": 307.5,
+            "queue_wait_s": 0.2,
+            "numbers": {
+              "particles": 4694,
+              "resolution_a": 2.91,
+              "resolution_interp_a": 2.902,
+              "box": 450,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "polish_auto_4",
+            "type": "Polish",
+            "seconds": 78.3,
+            "queue_wait_s": 1.2,
+            "numbers": {
+              "micrographs": 24,
+              "particles": 4694,
+              "box": 450,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "refine3d_auto_5",
+            "type": "Refine3D",
+            "seconds": 292.4,
+            "queue_wait_s": 0.1,
+            "numbers": {
+              "particles": 4694,
+              "resolution_a": 2.91,
+              "resolution_interp_a": 2.887,
+              "box": 450,
+              "apix": 0.885
+            }
+          }
+        ],
+        "scores": [
+          {
+            "job": 9,
+            "type": "Refine3D",
+            "resolution_a": 2.99,
+            "resolution_interp_a": 2.984,
+            "apix": 0.885,
+            "box": 450,
+            "cc_mask": 0.7578,
+            "mm_fsc05_a": 2.998,
+            "hand_mirrored": true,
+            "mm_8_5": 0.8905,
+            "mm_5_4": 0.9177,
+            "mm_4_3.5": 0.8468,
+            "mm_3.5_3": 0.6639
+          },
+          {
+            "job": 13,
+            "type": "Refine3D",
+            "resolution_a": 2.91,
+            "resolution_interp_a": 2.887,
+            "apix": 0.885,
+            "box": 450,
+            "cc_mask": 0.7552,
+            "mm_fsc05_a": 2.869,
+            "hand_mirrored": true,
+            "mm_8_5": 0.8875,
+            "mm_5_4": 0.9201,
+            "mm_4_3.5": 0.8621,
+            "mm_3.5_3": 0.7163
+          }
+        ]
+      },
+      {
+        "label": "GB10 run 3, warm",
+        "card": "GB10",
+        "commit": "e0b0462e",
+        "totals": {
+          "job_seconds": 1449.8,
+          "gpu_hours": 0.403,
+          "wall_s": 1563.7,
+          "jobs": 12,
+          "failures": 0,
+          "waits": 0
+        },
+        "stages": [
+          {
+            "stage": "import",
+            "type": "Import",
+            "seconds": 0.0,
+            "queue_wait_s": null,
+            "numbers": {}
+          },
+          {
+            "stage": "motion",
+            "type": "MotionCtf",
+            "seconds": 80.4,
+            "queue_wait_s": 0.3,
+            "numbers": {
+              "micrographs": 24,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "pick",
+            "type": "Pick",
+            "seconds": 6.7,
+            "queue_wait_s": 1.1,
+            "numbers": {
+              "micrographs": 24,
+              "picks": 5918
+            }
+          },
+          {
+            "stage": "extract",
+            "type": "Extract",
+            "seconds": 14.1,
+            "queue_wait_s": 0.1,
+            "numbers": {
+              "micrographs": 24,
+              "particles": 5918,
+              "box": 450,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "class2d",
+            "type": "Class2D",
+            "seconds": 100.8,
+            "queue_wait_s": 1.1,
+            "numbers": {
+              "particles": 5918,
+              "classes": 23
+            }
+          },
+          {
+            "stage": "select_auto",
+            "type": "Select",
+            "seconds": 1.4,
+            "queue_wait_s": 0.1,
+            "numbers": {
+              "particles": 4706
+            }
+          },
+          {
+            "stage": "initialmodel_auto",
+            "type": "InitialModel",
+            "seconds": 181.8,
+            "queue_wait_s": 2.3,
+            "numbers": {
+              "particles": 4699,
+              "resolution_a": 5.86,
+              "box": 138,
+              "apix": 2.886
+            }
+          },
+          {
+            "stage": "refine3d_auto",
+            "type": "Refine3D",
+            "seconds": 315.5,
+            "queue_wait_s": 0.1,
+            "numbers": {
+              "particles": 4698,
+              "resolution_a": 2.99,
+              "resolution_interp_a": 2.975,
+              "box": 450,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "ctfrefine_auto_2",
+            "type": "CtfRefine",
+            "seconds": 84.5,
+            "queue_wait_s": 0.1,
+            "numbers": {
+              "particles": 4706
+            }
+          },
+          {
+            "stage": "refine3d_auto_3",
+            "type": "Refine3D",
+            "seconds": 297.8,
+            "queue_wait_s": 1.1,
+            "numbers": {
+              "particles": 4695,
+              "resolution_a": 2.91,
+              "resolution_interp_a": 2.9,
+              "box": 450,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "polish_auto_4",
+            "type": "Polish",
+            "seconds": 79.1,
+            "queue_wait_s": 0.1,
+            "numbers": {
+              "micrographs": 24,
+              "particles": 4695,
+              "box": 450,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "refine3d_auto_5",
+            "type": "Refine3D",
+            "seconds": 287.7,
+            "queue_wait_s": 0.2,
+            "numbers": {
+              "particles": 4695,
+              "resolution_a": 2.89,
+              "resolution_interp_a": 2.884,
+              "box": 450,
+              "apix": 0.885
+            }
+          }
+        ],
+        "scores": [
+          {
+            "job": 9,
+            "type": "Refine3D",
+            "resolution_a": 2.99,
+            "resolution_interp_a": 2.975,
+            "apix": 0.885,
+            "box": 450,
+            "cc_mask": 0.758,
+            "mm_fsc05_a": 2.998,
+            "hand_mirrored": true,
+            "mm_8_5": 0.8906,
+            "mm_5_4": 0.9178,
+            "mm_4_3.5": 0.8469,
+            "mm_3.5_3": 0.6642
+          },
+          {
+            "job": 13,
+            "type": "Refine3D",
+            "resolution_a": 2.89,
+            "resolution_interp_a": 2.884,
+            "apix": 0.885,
+            "box": 450,
+            "cc_mask": 0.755,
+            "mm_fsc05_a": 2.87,
+            "hand_mirrored": true,
+            "mm_8_5": 0.8875,
+            "mm_5_4": 0.9201,
+            "mm_4_3.5": 0.8623,
+            "mm_3.5_3": 0.7161
+          }
+        ]
+      },
+      {
+        "label": "RTX PRO 4000 run 1 (workstation; its other GPUs busy with other jobs, not the idle protocol; wall time holds queue waits)",
+        "card": "RTX PRO 4000 Blackwell",
+        "commit": "e0b0462e",
+        "totals": {
+          "job_seconds": 552.9,
+          "gpu_hours": 0.153,
+          "wall_s": 1165.6,
+          "jobs": 12,
+          "failures": 0,
+          "waits": 0
+        },
+        "stages": [
+          {
+            "stage": "import",
+            "type": "Import",
+            "seconds": 0.0,
+            "queue_wait_s": null,
+            "numbers": {}
+          },
+          {
+            "stage": "motion",
+            "type": "MotionCtf",
+            "seconds": 51.9,
+            "queue_wait_s": 149.9,
+            "numbers": {
+              "micrographs": 24,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "pick",
+            "type": "Pick",
+            "seconds": 8.3,
+            "queue_wait_s": 199.8,
+            "numbers": {
+              "micrographs": 24,
+              "picks": 4907
+            }
+          },
+          {
+            "stage": "extract",
+            "type": "Extract",
+            "seconds": 7.9,
+            "queue_wait_s": 194.6,
+            "numbers": {
+              "micrographs": 24,
+              "particles": 4907,
+              "box": 450,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "class2d",
+            "type": "Class2D",
+            "seconds": 28.5,
+            "queue_wait_s": 1.3,
+            "numbers": {
+              "particles": 4907,
+              "classes": 19
+            }
+          },
+          {
+            "stage": "select_auto",
+            "type": "Select",
+            "seconds": 1.5,
+            "queue_wait_s": 0.3,
+            "numbers": {
+              "particles": 3504
+            }
+          },
+          {
+            "stage": "initialmodel_auto",
+            "type": "InitialModel",
+            "seconds": 71.0,
+            "queue_wait_s": 2.4,
+            "numbers": {
+              "particles": 3498,
+              "resolution_a": 5.86,
+              "box": 138,
+              "apix": 2.886
+            }
+          },
+          {
+            "stage": "refine3d_auto",
+            "type": "Refine3D",
+            "seconds": 101.9,
+            "queue_wait_s": 1.2,
+            "numbers": {
+              "particles": 3495,
+              "resolution_a": 3.09,
+              "resolution_interp_a": 3.081,
+              "box": 450,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "ctfrefine_auto_2",
+            "type": "CtfRefine",
+            "seconds": 39.2,
+            "queue_wait_s": 0.2,
+            "numbers": {
+              "particles": 3504
+            }
+          },
+          {
+            "stage": "refine3d_auto_3",
+            "type": "Refine3D",
+            "seconds": 106.3,
+            "queue_wait_s": 1.2,
+            "numbers": {
+              "particles": 3486,
+              "resolution_a": 2.95,
+              "resolution_interp_a": 2.945,
+              "box": 450,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "polish_auto_4",
+            "type": "Polish",
+            "seconds": 39.2,
+            "queue_wait_s": 1.3,
+            "numbers": {
+              "micrographs": 24,
+              "particles": 3486,
+              "box": 450,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "refine3d_auto_5",
+            "type": "Refine3D",
+            "seconds": 97.2,
+            "queue_wait_s": 1.2,
+            "numbers": {
+              "particles": 3483,
+              "resolution_a": 2.95,
+              "resolution_interp_a": 2.94,
+              "box": 450,
+              "apix": 0.885
+            }
+          }
+        ],
+        "scores": [
+          {
+            "job": 9,
+            "type": "Refine3D",
+            "resolution_a": 3.09,
+            "resolution_interp_a": 3.081,
+            "apix": 0.885,
+            "box": 450,
+            "cc_mask": 0.7084,
+            "mm_fsc05_a": 3.079,
+            "hand_mirrored": true,
+            "mm_8_5": 0.8852,
+            "mm_5_4": 0.9082,
+            "mm_4_3.5": 0.8188,
+            "mm_3.5_3": 0.6068
+          },
+          {
+            "job": 13,
+            "type": "Refine3D",
+            "resolution_a": 2.95,
+            "resolution_interp_a": 2.94,
+            "apix": 0.885,
+            "box": 450,
+            "cc_mask": 0.7057,
+            "mm_fsc05_a": 2.982,
+            "hand_mirrored": true,
+            "mm_8_5": 0.8824,
+            "mm_5_4": 0.9115,
+            "mm_4_3.5": 0.8378,
+            "mm_3.5_3": 0.6641
+          }
+        ]
+      },
+      {
+        "label": "RTX PRO 4000 run 2 (same conditions)",
+        "card": "RTX PRO 4000 Blackwell",
+        "commit": "e0b0462e",
+        "totals": {
+          "job_seconds": 547.8,
+          "gpu_hours": 0.152,
+          "wall_s": 614.7,
+          "jobs": 12,
+          "failures": 0,
+          "waits": 0
+        },
+        "stages": [
+          {
+            "stage": "import",
+            "type": "Import",
+            "seconds": 0.0,
+            "queue_wait_s": null,
+            "numbers": {}
+          },
+          {
+            "stage": "motion",
+            "type": "MotionCtf",
+            "seconds": 44.0,
+            "queue_wait_s": 0.3,
+            "numbers": {
+              "micrographs": 24,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "pick",
+            "type": "Pick",
+            "seconds": 12.3,
+            "queue_wait_s": 1.3,
+            "numbers": {
+              "micrographs": 24,
+              "picks": 4907
+            }
+          },
+          {
+            "stage": "extract",
+            "type": "Extract",
+            "seconds": 9.3,
+            "queue_wait_s": 0.2,
+            "numbers": {
+              "micrographs": 24,
+              "particles": 4907,
+              "box": 450,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "class2d",
+            "type": "Class2D",
+            "seconds": 36.0,
+            "queue_wait_s": 0.2,
+            "numbers": {
+              "particles": 4907,
+              "classes": 19
+            }
+          },
+          {
+            "stage": "select_auto",
+            "type": "Select",
+            "seconds": 1.5,
+            "queue_wait_s": 0.3,
+            "numbers": {
+              "particles": 3504
+            }
+          },
+          {
+            "stage": "initialmodel_auto",
+            "type": "InitialModel",
+            "seconds": 72.8,
+            "queue_wait_s": 1.2,
+            "numbers": {
+              "particles": 3498,
+              "resolution_a": 5.86,
+              "box": 138,
+              "apix": 2.886
+            }
+          },
+          {
+            "stage": "refine3d_auto",
+            "type": "Refine3D",
+            "seconds": 104.2,
+            "queue_wait_s": 0.3,
+            "numbers": {
+              "particles": 3495,
+              "resolution_a": 3.11,
+              "resolution_interp_a": 3.091,
+              "box": 450,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "ctfrefine_auto_2",
+            "type": "CtfRefine",
+            "seconds": 33.9,
+            "queue_wait_s": 1.3,
+            "numbers": {
+              "particles": 3504
+            }
+          },
+          {
+            "stage": "refine3d_auto_3",
+            "type": "Refine3D",
+            "seconds": 99.2,
+            "queue_wait_s": 1.4,
+            "numbers": {
+              "particles": 3487,
+              "resolution_a": 2.97,
+              "resolution_interp_a": 2.956,
+              "box": 450,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "polish_auto_4",
+            "type": "Polish",
+            "seconds": 32.3,
+            "queue_wait_s": 0.2,
+            "numbers": {
+              "micrographs": 24,
+              "particles": 3487,
+              "box": 450,
+              "apix": 0.885
+            }
+          },
+          {
+            "stage": "refine3d_auto_5",
+            "type": "Refine3D",
+            "seconds": 102.3,
+            "queue_wait_s": 0.2,
+            "numbers": {
+              "particles": 3484,
+              "resolution_a": 2.95,
+              "resolution_interp_a": 2.946,
+              "box": 450,
+              "apix": 0.885
+            }
+          }
+        ],
+        "scores": [
+          {
+            "job": 9,
+            "type": "Refine3D",
+            "resolution_a": 3.11,
+            "resolution_interp_a": 3.091,
+            "apix": 0.885,
+            "box": 450,
+            "cc_mask": 0.7078,
+            "mm_fsc05_a": 3.081,
+            "hand_mirrored": true,
+            "mm_8_5": 0.885,
+            "mm_5_4": 0.9084,
+            "mm_4_3.5": 0.8188,
+            "mm_3.5_3": 0.6063
+          },
+          {
+            "job": 13,
+            "type": "Refine3D",
+            "resolution_a": 2.95,
+            "resolution_interp_a": 2.946,
+            "apix": 0.885,
+            "box": 450,
+            "cc_mask": 0.706,
+            "mm_fsc05_a": 2.985,
+            "hand_mirrored": true,
+            "mm_8_5": 0.8825,
+            "mm_5_4": 0.9116,
+            "mm_4_3.5": 0.837,
+            "mm_3.5_3": 0.6609
+          }
+        ]
+      }
+    ],
+    "reference": "records / benchmarks / benchmark-e2e.md: RTX PRO 4000, 9 runs at 40d947af, job / wall median 482.9 / 531.9 s, final 2.97 A, map-model 3.5-3.0 A 0.657",
+    "pick_differs_by_gpu": "same commit and movies: 10,517 candidates / 5,918 picks on the GB10, 11,542 / 4,907 on the RTX PRO 4000 (MotionCtf identical): picking.blob_auto_candidates draws its phase-randomised null with torch.randn on the CUDA device, whose stream for a fixed seed depends on the SM count (48 / 70 / 188 SMs give different values); not changed",
+    "pick_differs_by_gpu_later": "fixed on main afterwards (588e739f: seeded draws on a CPU generator, moved to the device; tests / test_device_rng.py): the pick counts above are of the older code"
+  },
+  "gpu_scaling": {
+    "harness": "scripts / gpu_scaling_bench.py series (main 0189bce4), the 43 GB bundle copied from the workstation and checked against its manifest (1,554 files); --host-gb 64; no idle gate (one container, no other GPU process); a warm-up pass not counted",
+    "environment": "the record's aarch64 lock (CPython 3.12.13, triton 3.6.0, numpy 2.5.5) with torch 2.11.0+cu130 instead of +cu128: torch 2.11.0+cu128 fails on the GB10 (its NVRTC refuses compute capability 12.1: 'invalid value for --gpu-architecture', Class2D at once)",
+    "reference_commit_673eec85": {
+      "runs": "one after the warm-up (refine_A: 1), TORCH_ALLOW_TF32_CUBLAS_OVERRIDE removed",
+      "jobs": {
+        "refine_A": {
+          "seconds": [
+            263.5
+          ],
+          "median_s": 263.5,
+          "quality": {
+            "resolution_a": 3.78,
+            "resolution_interp_a": 3.762,
+            "particles": 39352
+          },
+          "torch_peak_reserved_gib": 8.88,
+          "gpu_util_mean": 87.5,
+          "gpu_power_mean_w": 27.0,
+          "load1_mean": 1.01,
+          "relative_to_pro4000": 0.43
+        },
+        "motionctf_E": {
+          "seconds": [
+            85.2
+          ],
+          "median_s": 85.2,
+          "quality": {
+            "micrographs": 24
+          },
+          "torch_peak_reserved_gib": 3.36,
+          "gpu_util_mean": 78.3,
+          "gpu_power_mean_w": 22.0,
+          "load1_mean": 1.55,
+          "relative_to_pro4000": 0.52
+        },
+        "class2d_A": {
+          "seconds": [
+            229.1
+          ],
+          "median_s": 229.1,
+          "quality": {
+            "classes": 50,
+            "particles": 39352
+          },
+          "torch_peak_reserved_gib": 4.01,
+          "gpu_util_mean": 93.6,
+          "gpu_power_mean_w": 37.6,
+          "load1_mean": 1.5,
+          "relative_to_pro4000": 0.46
+        },
+        "class2d_B": {
+          "seconds": [
+            51.1
+          ],
+          "median_s": 51.1,
+          "quality": {
+            "classes": 17,
+            "particles": 4452
+          },
+          "torch_peak_reserved_gib": 2.12,
+          "gpu_util_mean": 78.5,
+          "gpu_power_mean_w": 33.7,
+          "load1_mean": 1.09,
+          "relative_to_pro4000": 0.65
+        },
+        "initmodel_B": {
+          "seconds": [
+            166.7
+          ],
+          "median_s": 166.7,
+          "quality": {
+            "resolution_a": 5.79,
+            "particles": 4452
+          },
+          "torch_peak_reserved_gib": 9.07,
+          "gpu_util_mean": 67.6,
+          "gpu_power_mean_w": 47.2,
+          "load1_mean": 1.17,
+          "relative_to_pro4000": 0.56
+        },
+        "refine_C": {
+          "seconds": [
+            994.4
+          ],
+          "median_s": 994.4,
+          "quality": {
+            "resolution_a": 2.67,
+            "resolution_interp_a": 2.664,
+            "particles": 153345
+          },
+          "torch_peak_reserved_gib": 9.11,
+          "gpu_util_mean": 85.9,
+          "gpu_power_mean_w": 28.9,
+          "load1_mean": 1.16,
+          "relative_to_pro4000": 0.42
+        },
+        "class3d_D": {
+          "seconds": [
+            321.9
+          ],
+          "median_s": 321.9,
+          "quality": {
+            "classes": 5,
+            "particles": 80509,
+            "ari": 0.8087,
+            "class_sizes": [
+              20676,
+              26901,
+              11101,
+              19974,
+              1857
+            ],
+            "recall": [
+              0.9144,
+              0.969,
+              0.9401,
+              0.9274,
+              0.8856
+            ],
+            "precision": [
+              0.7135,
+              0.7892,
+              0.9326,
+              0.9156,
+              0.9809
+            ]
+          },
+          "torch_peak_reserved_gib": 4.37,
+          "gpu_util_mean": 88.2,
+          "gpu_power_mean_w": 25.0,
+          "load1_mean": 1.3,
+          "relative_to_pro4000": 0.39
+        }
+      }
+    },
+    "reference_commit_673eec85_with_tf32_override": {
+      "runs": "refine_A, NVIDIA's override left set",
+      "jobs": {
+        "refine_A": {
+          "seconds": [
+            263.7
+          ],
+          "median_s": 263.7,
+          "quality": {
+            "resolution_a": 3.78,
+            "resolution_interp_a": 3.754,
+            "particles": 39352
+          },
+          "torch_peak_reserved_gib": 8.47,
+          "gpu_util_mean": 85.8,
+          "gpu_power_mean_w": 26.9,
+          "load1_mean": 1.19,
+          "relative_to_pro4000": 0.43
+        }
+      }
+    },
+    "fix_branch": {
+      "commit": "0d22e009 (fix / arm64-gb10 with main 0189bce4; harness as in 742d22ab)",
+      "runs": "median of 3 after the warm-up; refine_C not run (about 2 h for 4 passes)",
+      "note": "newer Refine3D defaults than 673eec85 (late rescues, soft final iteration): refine_A 563 s against 264 s at 673eec85, so this column does not compare with the record's table",
+      "jobs": {
+        "class2d_B": {
+          "seconds": [
+            51.2,
+            51.0,
+            51.2
+          ],
+          "median_s": 51.2,
+          "quality": {
+            "classes": 17,
+            "particles": 4452
+          },
+          "torch_peak_reserved_gib": 2.12,
+          "gpu_util_mean": 87.7,
+          "gpu_power_mean_w": 33.6,
+          "load1_mean": 1.15,
+          "relative_to_pro4000": 0.65
+        },
+        "initmodel_B": {
+          "seconds": [
+            131.6,
+            131.7,
+            131.9
+          ],
+          "median_s": 131.7,
+          "quality": {
+            "resolution_a": 5.79,
+            "particles": 4452
+          },
+          "torch_peak_reserved_gib": 12.87,
+          "gpu_util_mean": 86.5,
+          "gpu_power_mean_w": 57.1,
+          "load1_mean": 1.16,
+          "relative_to_pro4000": 0.71
+        },
+        "class3d_D": {
+          "seconds": [
+            189.6,
+            190.0,
+            190.0
+          ],
+          "median_s": 190.0,
+          "quality": {
+            "classes": 5,
+            "particles": 80509,
+            "ari": 0.8158,
+            "class_sizes": [
+              20053,
+              20662,
+              10865,
+              26829,
+              2100
+            ],
+            "recall": [
+              0.9275,
+              0.9723,
+              0.9445,
+              0.9346,
+              0.8841
+            ],
+            "precision": [
+              0.64,
+              0.8091,
+              0.9332,
+              0.9232,
+              0.9818
+            ]
+          },
+          "torch_peak_reserved_gib": 7.22,
+          "gpu_util_mean": 79.9,
+          "gpu_power_mean_w": 23.7,
+          "load1_mean": 1.19,
+          "relative_to_pro4000": 0.65
+        },
+        "class2d_A": {
+          "seconds": [
+            228.9,
+            228.6,
+            228.6
+          ],
+          "median_s": 228.6,
+          "quality": {
+            "classes": 50,
+            "particles": 39352
+          },
+          "torch_peak_reserved_gib": 4.01,
+          "gpu_util_mean": 95.0,
+          "gpu_power_mean_w": 37.9,
+          "load1_mean": 1.31,
+          "relative_to_pro4000": 0.46
+        },
+        "refine_A": {
+          "seconds": [
+            562.8,
+            564.5,
+            563.2
+          ],
+          "median_s": 563.2,
+          "quality": {
+            "resolution_a": 3.7,
+            "resolution_interp_a": 3.694,
+            "particles": 39352
+          },
+          "torch_peak_reserved_gib": 16.81,
+          "gpu_util_mean": 92.3,
+          "gpu_power_mean_w": 32.8,
+          "load1_mean": 1.05,
+          "relative_to_pro4000": 0.2
+        },
+        "motionctf_E": {
+          "seconds": [
+            85.0,
+            86.4,
+            85.5
+          ],
+          "median_s": 85.5,
+          "quality": {
+            "micrographs": 24
+          },
+          "torch_peak_reserved_gib": 3.36,
+          "gpu_util_mean": 69.1,
+          "gpu_power_mean_w": 21.6,
+          "load1_mean": 2.4,
+          "relative_to_pro4000": 0.52
+        }
+      }
+    },
+    "pro4000_medians_s": {
+      "class2d_A": 105.0,
+      "class2d_B": 33.1,
+      "initmodel_B": 93.6,
+      "refine_A": 113.7,
+      "refine_C": 415.1,
+      "class3d_D": 124.0,
+      "motionctf_E": 44.2
+    },
+    "map_scores": {
+      "refine_A": {
+        "GB10 673eec85": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.782,
+          "res_05_a": 4.437,
+          "res_unmasked_a": 4.437,
+          "b_auto": -90.3,
+          "res_0143_interp_a": 3.771,
+          "fsc_band_mean": 0.2905,
+          "cfar": 0.815,
+          "sphericity": 0.982,
+          "map_model_masked_05_a": 3.74,
+          "map_model_05_a": 110.93,
+          "map_model_band_mean": 0.6625,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.576
+        },
+        "GB10": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "align_angle_deg": 0.0,
+          "flipped": false,
+          "align_score": 0.9696,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.698,
+          "res_05_a": 4.267,
+          "res_unmasked_a": 4.109,
+          "b_auto": -101.4,
+          "res_0143_interp_a": 3.687,
+          "fsc_band_mean": 0.3354,
+          "cfar": 0.776,
+          "sphericity": 0.982,
+          "map_model_masked_05_a": 3.7,
+          "map_model_05_a": 110.93,
+          "map_model_band_mean": 0.677,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.6084
+        },
+        "GB10 673eec85 TF32 override": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "align_angle_deg": 0.14,
+          "flipped": false,
+          "align_score": 0.9807,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.782,
+          "res_05_a": 4.437,
+          "res_unmasked_a": 4.437,
+          "b_auto": -90.3,
+          "res_0143_interp_a": 3.757,
+          "fsc_band_mean": 0.2922,
+          "cfar": 0.788,
+          "sphericity": 0.976,
+          "map_model_masked_05_a": 3.7,
+          "map_model_05_a": 110.93,
+          "map_model_band_mean": 0.6632,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.5771
+        },
+        "dock_once": {
+          "into": "mean of the matched-B sharpened maps",
+          "cc": 0.6349,
+          "res_a": 3.75
+        }
+      },
+      "refine_C": {
+        "GB10 673eec85": {
+          "box": 320,
+          "apix": 1.2445309162139893,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 2.673,
+          "res_05_a": 2.95,
+          "res_unmasked_a": 3.264,
+          "b_auto": -94.8,
+          "res_0143_interp_a": 2.665,
+          "fsc_band_mean": 0.4018,
+          "cfar": 0.768,
+          "sphericity": 0.992,
+          "map_model_masked_05_a": 2.77,
+          "map_model_05_a": 3.37,
+          "map_model_band_mean": 0.5963,
+          "map_model_common_mask_05_a": 2.8,
+          "map_model_band_mean_common_mask": 0.5622
+        },
+        "dock_once": {
+          "into": "mean of the matched-B sharpened maps",
+          "cc": 0.7537,
+          "res_a": 2.67
+        }
+      }
+    },
+    "map_scores_note": "scored on the GB10 maps alone (csbench_score.py --no-refine --dock-once; the PRO 4000 and other maps were no longer on disk), so the dock-once values are of another session than the record's eleven-map session (refine_C model-mask band 3.2-2.6 A 0.5809-0.5812, FSC 0.5 2.77 A; refine_A 4.5-3.6 A 0.6614-0.6646); the per-map docking values compare: refine_C 0.5963 / 2.77 A",
+    "transfer": "bundle copy workstation -> instance: single ssh streams 1-6 MB / s, 8 parallel rsync streams ~6-10 MB / s, about 1.5 h; class2d_A, refine_A and motionctf_E of the fix branch ran while the case-C copy and one checksum pass ran (refine_A 562.8 / 564.5 / 563.2 s, with and without)"
+  }
+}

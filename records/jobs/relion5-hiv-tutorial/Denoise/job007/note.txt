@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Fri Mar 15 14:41:07 2024
+ ++++ with the following command(s): 
+`which relion_python_tomo_denoise`  cryoCARE:train  --tomogram-star-file Tomograms/job006/tomograms.star --cryocare-path /public/EM/cryoCARE --output-directory Denoise/job007/ --gpu 1  --training-tomograms TS_01:TS_03:TS_43:TS_45:TS_54 --number-training-subvolumes 1200 --subvolume-sidelength 72  --pipeline_control Denoise/job007/
+ ++++ 

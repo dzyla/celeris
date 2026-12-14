@@ -1,0 +1,51 @@
+# Test files that no CI list (tests/ci_cpu.txt, tests/ci_cpu_orchestration.txt, tests/ci_browser.txt) runs, one per line:
+# `test_x.py  reason`. tests/test_ci_coverage.py fails when a tests/test_*.py file is in neither a list nor this file.
+# Reasons: gpu (meant for a GPU), slow (on the CI's CPU), needs data, browser, fails on CPU: <what>.
+# Times: CELERIS_DEVICE=cpu, 2 threads, 8 files at once on a workstation (2026-11-25).
+
+# slow on CPU: passes, but over ~60 s
+test_beamtilt_groups.py  slow: passes on CPU in 116 s
+test_ctf_ewald.py  slow: passes on CPU in 104 s
+test_engine.py  slow, gpu: 2D engine end to end; passes on CPU in 410 s
+test_filament_pick.py  slow: passes on CPU in 82 s
+test_manualpick.py  slow: passes on CPU in 68 s
+test_mapscore.py  slow, gpu: passes on CPU in 548 s
+test_modes_frames.py  slow: passes on CPU in 125 s
+test_polish_doming.py  slow: passes on CPU in 74 s
+test_polish_memory.py  slow: passes on CPU in 66 s
+test_preprocess.py  slow: passes on CPU in 167 s
+test_steep_planes.py  slow: passes on CPU in 80 s
+test_symexpand.py  slow, gpu: passes on CPU in 483 s
+test_tm2d.py  slow, gpu: passes on CPU in 464 s
+test_tomo_align.py  slow: passes on CPU in 292 s
+test_tomo_exclude.py  slow: passes on CPU in 171 s
+test_tomo_particle_motion.py  slow: passes on CPU in 454 s
+test_tomo_reconstruct.py  slow: passes on CPU in 193 s
+test_tomo_sta_fixes.py  slow: passes on CPU in 342 s
+test_tomo_particle_scale.py  slow: refinements on the simulated tilt series, ~100 s on CPU (the fits alone: test_tomo_particle_scale_fits.py, in CI)
+test_tomo_warp.py  slow: passes on CPU in 520 s
+test_wpg_deeppick.py  slow, gpu: passes on CPU in 427 s
+test_wpg_junk.py  slow: passes on CPU in 213 s
+test_cluster.py  slow: 371 s on CPU (fake schedulers, real waits)
+
+# gpu: did not finish within 600 s on CPU
+test_abinitio.py  gpu: > 600 s on CPU
+test_abinitio_particles.py  gpu: > 600 s on CPU
+test_ctf_local.py  gpu: > 600 s on CPU
+test_helical_refine.py  gpu: > 600 s on CPU
+test_initial_model_filaments.py  gpu: > 600 s on CPU
+test_modelfit.py  gpu: > 600 s on CPU
+test_modes.py  gpu: > 600 s on CPU
+test_optics_on_the_fly.py  gpu: > 600 s on CPU
+test_cryosparc_optics_gpu.py  gpu: 6,000 simulated particles through CtfRefine, Reconstruct and Refine3D
+test_class3d_weight.py  gpu: 4,000 simulated symmetry copies through focused Class3D runs and the half-set check
+test_refine_honesty.py  gpu: > 600 s on CPU (run by scripts/regression_guard.py; its CPU-sized noise case is test_refine_honesty_cpu.py)
+test_tomo_refine.py  gpu: > 600 s on CPU
+test_wph_jobs.py  gpu: > 600 s on CPU
+test_wph_multibody.py  gpu: > 600 s on CPU
+test_wph_voltools.py  gpu: > 600 s on CPU
+test_symframe_job.py  gpu (Refine3D on simulated particles, three jobs)
+test_tomo_auto_box.py  slow: phantom refinements, passes on CPU in 77 s with 8 files at once (13 tests)
+test_tomo_volume_warp.py  slow: two TomoPolish job tests, passes on CPU in 225-438 s
+test_tomo_pick_hand_tm.py  gpu (template searches on planted chiral particles; slow on the CPU)
+test_slabproj.py  gpu: Triton kernels (the CPU wheels carry no Triton; on a CPU with Triton the interpreter runs them)

@@ -1,0 +1,78 @@
+{
+ "objects": [
+  {
+   "map": {
+    "job": "61",
+    "which": "sharpened"
+   },
+   "level": {
+    "sigma": 4.0
+   },
+   "color": "#4D8FF0",
+   "surface": "mesh",
+   "transparency": 0.5,
+   "size": 384,
+   "dust": false,
+   "smooth": false,
+   "zone": {
+    "select": "A:35-48",
+    "radius": 2.2,
+    "object": 1
+   }
+  },
+  {
+   "model": {
+    "job": "63"
+   },
+   "style": "sticks",
+   "color_by": "element",
+   "color": "#F2B33D"
+  }
+ ],
+ "coloring": {
+  "elements": {
+   "carbon": "#F2B33D"
+  }
+ },
+ "reps": [
+  {
+   "select": "~A:35-48",
+   "style": "hidden",
+   "object": 1
+  }
+ ],
+ "camera": {
+  "residue": "A:42",
+  "span_a": 30,
+  "turn_deg": [
+   0,
+   0,
+   40
+  ]
+ },
+ "render_mode": "soft_studio",
+ "graphics": {
+  "raytrace": "progressive",
+  "rtLights": "sun",
+  "rtRoughness": 0.55,
+  "rtReflectivity": 0.03,
+  "specular": 0.25,
+  "rtLightSize": 0.3,
+  "rtEnvironment": 0.95,
+  "rtAoRadius": 20,
+  "rtAoStrength": 1.0,
+  "rtBounces": 2,
+  "rtDenoise": 0.5,
+  "rtTone": "filmic",
+  "exposure": 0.45,
+  "contrast": 1.1,
+  "saturation": 1.05,
+  "fov": 24,
+  "projection": "perspective",
+  "azimuth": 35,
+  "elevation": 40,
+  "dof": 0,
+  "fog": 0
+ },
+ "background": "transparent"
+}

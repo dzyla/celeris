@@ -1,0 +1,7 @@
+*.sh text eol=lf
+*.command text eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+# Self-hosted GPU runner files of the development repository; never part of an archive of this one either.
+.github/workflows/tests-self-hosted.yml export-ignore
+.github/actions/job-sandbox/ export-ignore

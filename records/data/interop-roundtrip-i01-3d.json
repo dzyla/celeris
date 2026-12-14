@@ -1,0 +1,418 @@
+{
+  "case": "i01",
+  "arm": "cs3d",
+  "t_h": 8.31,
+  "time_note": "t_h: hours after the first of the three interop-roundtrip runs (c03)",
+  "original_maps": [
+    {
+      "shape": [
+        288,
+        288,
+        288
+      ],
+      "header_voxel": [
+        1.315000057220459,
+        1.315000057220459,
+        1.315000057220459
+      ],
+      "celeris_apix": 1.315000057220459,
+      "axes": [
+        1,
+        2,
+        3
+      ],
+      "nstart": [
+        0,
+        0,
+        0
+      ],
+      "origin_a": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rewritten_apix_same": true,
+      "rewritten_origin_same": true,
+      "rewritten_data_same": true
+    },
+    {
+      "shape": [
+        288,
+        288,
+        288
+      ],
+      "header_voxel": [
+        1.315000057220459,
+        1.315000057220459,
+        1.315000057220459
+      ],
+      "celeris_apix": 1.315000057220459,
+      "axes": [
+        1,
+        2,
+        3
+      ],
+      "nstart": [
+        0,
+        0,
+        0
+      ],
+      "origin_a": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rewritten_apix_same": true,
+      "rewritten_origin_same": true,
+      "rewritten_data_same": true
+    }
+  ],
+  "particles": 4000,
+  "particles_in_file": 47846,
+  "box": 288,
+  "apix": 1.315000057220459,
+  "compared_box": 96,
+  "compared_apix": 3.945,
+  "compared_nyquist_a": 7.89,
+  "import_s": 70.4,
+  "metadata_relion_export": {
+    "matched": 4000,
+    "missing": 0,
+    "defocus_u_a": 5.000001692678779e-07,
+    "defocus_v_a": 5.000001692678779e-07,
+    "defocus_angle_deg": 3.094921873980638e-05,
+    "phase_deg": 0.0,
+    "apix": 5.7220459037665705e-08,
+    "voltage_kv": 0.0,
+    "cs_mm": 4.7683715642676816e-08,
+    "q0": 1.4901161138336505e-09,
+    "rotation_deg_max": 1.5649929441225564e-05,
+    "rotation_deg_median": 4.00455336570039e-06,
+    "shift_a_max": 2.3645144153761066e-06,
+    "half_same": 1.0,
+    "image_max_abs_diff": 0.0,
+    "image_sign_cc": 1.0
+  },
+  "metadata_cryosparc_export": {
+    "matched": 4000,
+    "missing": 0,
+    "defocus_u_a": 0.0,
+    "defocus_v_a": 0.0,
+    "defocus_angle_deg": 3.0517578125e-05,
+    "phase_deg": 0.0,
+    "apix": 0.0,
+    "voltage_kv": 0.0,
+    "cs_mm": 0.0,
+    "q0": 0.0,
+    "rotation_deg_max": 2.366046933553774e-05,
+    "rotation_deg_median": 5.663293681020318e-06,
+    "shift_a_max": 2.5081635612878017e-06,
+    "half_same": 1.0,
+    "image_max_abs_diff": 0.0,
+    "image_sign_cc": 1.0
+  },
+  "celeris_reconstruct_s": 148.5,
+  "celeris_map_header": {
+    "shape": [
+      288,
+      288,
+      288
+    ],
+    "header_voxel": [
+      1.315000057220459,
+      1.315000057220459,
+      1.315000057220459
+    ],
+    "celeris_apix": 1.315000057220459,
+    "axes": [
+      1,
+      2,
+      3
+    ],
+    "nstart": [
+      0,
+      0,
+      0
+    ],
+    "origin_a": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "rewritten_apix_same": true,
+    "rewritten_origin_same": true,
+    "rewritten_data_same": true
+  },
+  "maps": {
+    "independent_original": {
+      "vs_original_half1": {
+        "cc": 0.54619,
+        "fsc05_a": 8.80744224370912,
+        "fsc0143_a": null,
+        "fsc_outer": 0.567,
+        "fsc_min": 0.3652
+      },
+      "vs_original_half2": {
+        "cc": 0.55049,
+        "fsc05_a": 8.80744224370912,
+        "fsc0143_a": null,
+        "fsc_outer": 0.574,
+        "fsc_min": 0.3841
+      },
+      "sum_vs_original_sum": {
+        "cc": 0.6762,
+        "fsc05_a": 7.890000343322754,
+        "fsc0143_a": null,
+        "fsc_outer": 0.6938,
+        "fsc_min": 0.494
+      },
+      "own_halves": {
+        "cc": 0.31308,
+        "fsc05_a": 18.93600082397461,
+        "fsc0143_a": null,
+        "fsc_outer": 0.3351,
+        "fsc_min": 0.1438
+      },
+      "vs_relion_reconstruct_original": {
+        "cc": 0.77575,
+        "fsc05_a": null,
+        "fsc0143_a": null,
+        "fsc_outer": 0.9613,
+        "fsc_min": 0.6342
+      }
+    },
+    "independent_relion_export": {
+      "vs_original_half1": {
+        "cc": 0.54619,
+        "fsc05_a": 8.80744224370912,
+        "fsc0143_a": null,
+        "fsc_outer": 0.567,
+        "fsc_min": 0.3652
+      },
+      "vs_original_half2": {
+        "cc": 0.55049,
+        "fsc05_a": 8.80744224370912,
+        "fsc0143_a": null,
+        "fsc_outer": 0.574,
+        "fsc_min": 0.3841
+      },
+      "sum_vs_original_sum": {
+        "cc": 0.6762,
+        "fsc05_a": 7.890000343322754,
+        "fsc0143_a": null,
+        "fsc_outer": 0.6938,
+        "fsc_min": 0.494
+      },
+      "own_halves": {
+        "cc": 0.31308,
+        "fsc05_a": 18.93600082397461,
+        "fsc0143_a": null,
+        "fsc_outer": 0.3351,
+        "fsc_min": 0.1438
+      },
+      "vs_independent_original": {
+        "cc": 1.0,
+        "fsc05_a": null,
+        "fsc0143_a": null,
+        "fsc_outer": 1.0,
+        "fsc_min": 1.0
+      },
+      "vs_relion_reconstruct_original": {
+        "cc": 0.77575,
+        "fsc05_a": null,
+        "fsc0143_a": null,
+        "fsc_outer": 0.9613,
+        "fsc_min": 0.6342
+      }
+    },
+    "independent_cryosparc_export": {
+      "vs_original_half1": {
+        "cc": 0.54619,
+        "fsc05_a": 8.80744224370912,
+        "fsc0143_a": null,
+        "fsc_outer": 0.567,
+        "fsc_min": 0.3652
+      },
+      "vs_original_half2": {
+        "cc": 0.55049,
+        "fsc05_a": 8.80744224370912,
+        "fsc0143_a": null,
+        "fsc_outer": 0.574,
+        "fsc_min": 0.3841
+      },
+      "sum_vs_original_sum": {
+        "cc": 0.6762,
+        "fsc05_a": 7.890000343322754,
+        "fsc0143_a": null,
+        "fsc_outer": 0.6938,
+        "fsc_min": 0.494
+      },
+      "own_halves": {
+        "cc": 0.31308,
+        "fsc05_a": 18.93600082397461,
+        "fsc0143_a": null,
+        "fsc_outer": 0.3351,
+        "fsc_min": 0.1438
+      },
+      "vs_independent_original": {
+        "cc": 1.0,
+        "fsc05_a": null,
+        "fsc0143_a": null,
+        "fsc_outer": 1.0,
+        "fsc_min": 1.0
+      },
+      "vs_relion_reconstruct_original": {
+        "cc": 0.77575,
+        "fsc05_a": null,
+        "fsc0143_a": null,
+        "fsc_outer": 0.9613,
+        "fsc_min": 0.6342
+      }
+    },
+    "celeris_reconstruct": {
+      "vs_original_half1": {
+        "cc": 0.56494,
+        "fsc05_a": 8.80744224370912,
+        "fsc0143_a": null,
+        "fsc_outer": 0.567,
+        "fsc_min": 0.38
+      },
+      "vs_original_half2": {
+        "cc": 0.56756,
+        "fsc05_a": 8.80744224370912,
+        "fsc0143_a": null,
+        "fsc_outer": 0.5738,
+        "fsc_min": 0.3964
+      },
+      "sum_vs_original_sum": {
+        "cc": 0.69528,
+        "fsc05_a": null,
+        "fsc0143_a": null,
+        "fsc_outer": 0.6937,
+        "fsc_min": 0.5092
+      },
+      "own_halves": {
+        "cc": 0.32086,
+        "fsc05_a": 18.93600082397461,
+        "fsc0143_a": null,
+        "fsc_outer": 0.3349,
+        "fsc_min": 0.1528
+      },
+      "vs_independent_original": {
+        "cc": 0.81126,
+        "fsc05_a": null,
+        "fsc0143_a": null,
+        "fsc_outer": 0.9956,
+        "fsc_min": 0.9466
+      },
+      "vs_relion_reconstruct_original": {
+        "cc": 0.77318,
+        "fsc05_a": null,
+        "fsc0143_a": null,
+        "fsc_outer": 0.9619,
+        "fsc_min": 0.6309
+      }
+    },
+    "relion_reconstruct_original": {
+      "vs_original_half1": {
+        "cc": 0.6819,
+        "fsc05_a": 9.468000411987305,
+        "fsc0143_a": null,
+        "fsc_outer": 0.5372,
+        "fsc_min": 0.2424
+      },
+      "vs_original_half2": {
+        "cc": 0.68415,
+        "fsc05_a": 9.017143249511719,
+        "fsc0143_a": null,
+        "fsc_outer": 0.543,
+        "fsc_min": 0.2521
+      },
+      "sum_vs_original_sum": {
+        "cc": 0.78296,
+        "fsc05_a": 7.890000343322754,
+        "fsc0143_a": null,
+        "fsc_outer": 0.6638,
+        "fsc_min": 0.3346
+      },
+      "own_halves": {
+        "cc": 0.52381,
+        "fsc05_a": 18.93600082397461,
+        "fsc0143_a": 7.890000343322754,
+        "fsc_outer": 0.3033,
+        "fsc_min": 0.0865
+      },
+      "vs_independent_original": {
+        "cc": 0.77575,
+        "fsc05_a": null,
+        "fsc0143_a": null,
+        "fsc_outer": 0.9613,
+        "fsc_min": 0.6342
+      }
+    },
+    "relion_reconstruct_relion_export": {
+      "vs_original_half1": {
+        "cc": 0.67431,
+        "fsc05_a": 9.468000411987305,
+        "fsc0143_a": null,
+        "fsc_outer": 0.5417,
+        "fsc_min": 0.378
+      },
+      "vs_original_half2": {
+        "cc": 0.67678,
+        "fsc05_a": 9.017143249511719,
+        "fsc0143_a": null,
+        "fsc_outer": 0.5477,
+        "fsc_min": 0.3962
+      },
+      "sum_vs_original_sum": {
+        "cc": 0.77865,
+        "fsc05_a": null,
+        "fsc0143_a": null,
+        "fsc_outer": 0.6697,
+        "fsc_min": 0.5075
+      },
+      "own_halves": {
+        "cc": 0.50666,
+        "fsc05_a": 18.93600082397461,
+        "fsc0143_a": null,
+        "fsc_outer": 0.305,
+        "fsc_min": 0.154
+      },
+      "vs_independent_original": {
+        "cc": 0.78513,
+        "fsc05_a": null,
+        "fsc0143_a": null,
+        "fsc_outer": 0.9727,
+        "fsc_min": 0.8865
+      },
+      "vs_relion_reconstruct_original": {
+        "cc": 0.97717,
+        "fsc05_a": null,
+        "fsc0143_a": null,
+        "fsc_outer": 0.9831,
+        "fsc_min": 0.6548
+      }
+    }
+  },
+  "hand_control": {
+    "cc": 0.38818,
+    "fsc05_a": 22.277648028205423,
+    "fsc0143_a": 13.059310913085938,
+    "fsc_outer": 0.0612,
+    "fsc_min": -0.0987
+  },
+  "seconds": 720.6,
+  "arguments": {
+    "case": "i01",
+    "cmd": "cs3d",
+    "work": "<private>",
+    "cs": "<private>",
+    "project_dir": "<private>",
+    "half1": "<private>",
+    "half2": "<private>",
+    "relion_bin": "<private>",
+    "crop": 96,
+    "subset": 4000
+  }
+}

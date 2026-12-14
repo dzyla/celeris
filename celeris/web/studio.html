@@ -1,0 +1,607 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+  SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+  Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+  terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+-->
+
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Celeris Studio</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* the dashboard's colours and type (project.html), dark by default; light from the system or the theme button */
+  :root {
+    --plane: #0E1014; --surface: #161920; --well: #1D212A; --raise: #242833; --line: #272C36; --axis: #3A404C;
+    --ink: #ECEEF1; --ink2: #A3A9B5; --ink3: #8A919E; --data: #3CCFE0; --data-dim: #0F2E35; --you: #F2B33D;
+    --good: #3FB37F; --bad: #EE6267; --font: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, monospace; --glass: rgba(22,25,32,.86); color-scheme: dark;
+  }
+  @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
+    --plane: #F4F6F8; --surface: #FFFFFF; --well: #EEF1F4; --raise: #E6EAEE; --line: #D5DAE0; --axis: #B9C0C9;
+    --ink: #161A20; --ink2: #4A5260; --ink3: #5E6673; --data: #0E8C9B; --data-dim: #D5F3F6; --you: #A86D00; --glass: rgba(255,255,255,.9); color-scheme: light; } }
+  :root[data-theme="light"] {
+    --plane: #F4F6F8; --surface: #FFFFFF; --well: #EEF1F4; --raise: #E6EAEE; --line: #D5DAE0; --axis: #B9C0C9;
+    --ink: #161A20; --ink2: #4A5260; --ink3: #5E6673; --data: #0E8C9B; --data-dim: #D5F3F6; --you: #A86D00; --glass: rgba(255,255,255,.9); color-scheme: light; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--plane); color: var(--ink); font: 13.5px/1.45 var(--font); font-variant-numeric: tabular-nums; overflow: hidden; }
+  a { color: var(--data); text-decoration: none; } a:hover { text-decoration: underline; }
+  :focus-visible { outline: 2px solid var(--data); outline-offset: 2px; }
+  button, input, select, textarea { font: inherit; font-size: 13px; color: var(--ink); background: var(--well); border: 1px solid var(--line); border-radius: 7px; }
+  button { padding: 5px 10px; cursor: pointer; white-space: nowrap; } button:hover:not(:disabled) { border-color: var(--ink3); }
+  button.go { background: var(--data); border-color: var(--data); color: #062227; font-weight: 700; }
+  button.quiet { background: transparent; border-color: transparent; color: var(--ink2); }
+  button.on, button[aria-pressed="true"] { border-color: var(--data); color: var(--data); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  input, select { padding: 4px 7px; min-width: 0; } input[type=range] { padding: 0; accent-color: var(--data); } input[type=checkbox] { accent-color: var(--data); }
+  input[type=color] { padding: 1px; width: 32px; height: 26px; flex: none; }
+  textarea { padding: 6px; width: 100%; font-family: var(--mono); font-size: 11.5px; resize: vertical; }
+  :where(body.studio-page) .top { display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 12px; border-bottom: 1px solid var(--line); background: var(--surface); }
+  :where(body.studio-page) .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; color: var(--ink); white-space: nowrap; }
+  .brand b { color: var(--data); } .brand svg { width: 20px; height: 20px; }
+  .top .proj { color: var(--ink2); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 26vw; }
+  .top .proj b { color: var(--ink); font-weight: 600; }
+  #status { flex: 1; min-width: 0; color: var(--ink2); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+  #status.err { color: var(--bad); }
+  .tb { display: flex; gap: 4px; align-items: center; }
+  .tb button { padding: 4px 9px; }
+  .studio { --sl0: 300px; --sr0: 340px; display: grid; grid-template-columns: var(--sl, var(--sl0)) minmax(0, 1fr) var(--sr, var(--sr0)); height: calc(100dvh - 46px); position: relative; }
+  /* the handle lies on its panel's side of the edge (left panel: its last 7 px; right panel: its first 7 px), so the
+     view keeps every pixel - a box select started at the view's edge resized the panel */
+  .rtrow { align-items: center; gap: 10px; margin-top: 6px; }
+  .rtsw { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; cursor: pointer; }
+  #vtrace[aria-pressed="true"] { color: var(--data); }
+  #focuschip { position: absolute; left: 12px; top: 54px; z-index: 5;   /* (below the view's toolbar: it reaches across a narrow view) */ background: rgba(14,16,20,.82); color: #ECEEF1; border: 1px solid #3A404C; border-radius: 8px; padding: 3px 4px 3px 9px; font-size: 12px; display: flex; gap: 8px; align-items: center; }
+  #focuschip[hidden] { display: none; }
+  #focuschip button { font-size: 11.5px; padding: 1px 7px; }
+  .sizer { position: absolute; top: 0; bottom: 0; width: 7px; cursor: col-resize; z-index: 6; touch-action: none; }
+  .sizer[data-side="left"] { margin-left: -7px; }
+  .sizer::after { content: ''; position: absolute; top: 0; bottom: 0; width: 2px; background: transparent; transition: background .12s; }
+  .sizer[data-side="left"]::after { right: 0; }
+  .sizer[data-side="right"]::after { left: 0; }
+  .sizer:hover::after, .sizer.drag::after { background: var(--data); }
+  body.sizing, body.sizing * { cursor: col-resize !important; user-select: none !important; }
+  .side { background: var(--surface); border-right: 1px solid var(--line); overflow-y: auto; padding: 10px 12px 18px; }
+  .side.right { border-right: 0; border-left: 1px solid var(--line); padding-top: 0; }
+  h2 { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink3); margin: 14px 0 6px; }
+  h2:first-child { margin-top: 2px; }
+  .row { display: flex; gap: 6px; align-items: center; margin: 5px 0; flex-wrap: wrap; }
+  .row > label:first-child, .row > .lab { color: var(--ink2); font-size: 12px; min-width: 84px; }
+  .row input:not([type=checkbox]):not([type=color]):not([type=range]), .row select { flex: 1; }
+  .row.stack > label:first-child { min-width: 100%; margin-bottom: -2px; }
+  :where(body.studio-page) .muted { color: var(--ink3); font-size: 12px; }
+  .note { color: var(--ink3); font-size: 12px; margin: 4px 0; }
+  .ptype { border-bottom: 1px solid var(--line); padding: 4px 0; }
+  .ptype:last-of-type { border-bottom: 0; }
+  .ptype .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ptype input[type=color] { width: 22px; height: 18px; padding: 0; border: 0; background: none; flex: none; }
+  .note.warn { color: #b3261e; }
+  .card h3.sub { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink3); margin: 12px 0 4px; display: flex; align-items: center; gap: 6px; }
+  .card .badge { font-size: 10.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink2); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; }
+  .stlights { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 6px; }
+  .stlrow { display: grid; grid-template-columns: 18px 14px minmax(0, 1fr) auto 22px 22px; gap: 6px; align-items: center; padding: 3px 5px; border-radius: 6px; border: 1px solid transparent; cursor: pointer; font-size: 12.5px; }
+  .stlrow.sel { border-color: var(--data); background: var(--data-dim); } .stlrow:hover { background: var(--well); }
+  .stlrow button { padding: 0 4px; } .stlsw { width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--line); }
+  .stlname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card.stlight { margin-top: 4px; } button.on { border-color: var(--data); color: var(--data); background: var(--data-dim); }
+  #vp.arming canvas { cursor: crosshair; }
+  #vp.movemodel canvas { cursor: move; }
+  .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: middle; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
+  .msegt tr.sel td, .fcands tr.sel td { background: color-mix(in srgb, var(--data) 18%, transparent); }
+  #vp.iflabhover canvas { cursor: move; }
+  .iflabedit { border: 1px solid var(--accent, #3b82f6); border-radius: 3px; padding: 0 4px; background: #fff; color: #111; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+  td.iflab { white-space: nowrap; } td.iflab input[type=checkbox] { margin: 0 4px 0 0; vertical-align: middle; }
+  .stlayers { display: flex; flex-direction: column; gap: 3px; }
+  .stlayer { display: grid; grid-template-columns: 20px 20px minmax(0, 1fr) 14px 22px; gap: 4px; align-items: center; background: var(--well); border: 1px solid var(--line); border-radius: 7px; padding: 3px 4px; font-size: 12px; }
+  .stlayer button { padding: 0 4px; } .stlayer .sw { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--line); }
+  .stlayer input { font-size: 12px; padding: 1px 4px; border: 0; background: transparent; min-width: 0; } .stlayer .sub { color: var(--ink3); font-size: 11px; grid-column: 3 / 6; margin-top: -2px; }
+  .stchains { width: 100%; font-size: 12px; border-collapse: collapse; } .stchains td { padding: 2px 3px; border-bottom: 1px solid var(--line); }
+  .stchains select { font-size: 11.5px; padding: 1px 2px; max-width: 92px; } .stchains input[type=color] { width: 24px; height: 20px; }
+  .stchains tr[data-ch] td { border-bottom: 0; } .stchains .chsrow { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .stchains .chsrow label { display: flex; align-items: center; gap: 3px; min-width: 0; } .stchains .chsrow input[type=range] { flex: 1 1 60px; min-width: 50px; }
+  .stchains .chsrow button { padding: 0 4px; font-size: 11px; }
+  canvas.mhist { width: 100%; height: 70px; display: block; background: var(--well); border-radius: 6px; cursor: ew-resize; touch-action: none; }
+  :where(body.studio-page) .err { color: var(--bad); }
+  .objs { list-style: none; margin: 0; padding: 0; }
+  .objs li { display: grid; grid-template-columns: 26px 14px minmax(0, 1fr) auto 22px; gap: 6px; align-items: center; padding: 5px 6px; border-radius: 7px; cursor: pointer; border: 1px solid transparent; }
+  .objs li:hover { background: var(--well); } .objs li:focus-visible { outline: 2px solid var(--data); outline-offset: -1px; } .objs li.sel { border-color: var(--data); background: var(--data-dim); }
+  .objs .eye { padding: 0; width: 24px; height: 22px; font-size: 13px; line-height: 1; }
+  .objs .eye.off { opacity: .45; }
+  .objs .sw { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--axis); }
+  .objs .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .objs .kd { font-size: 10.5px; color: var(--ink3); text-transform: uppercase; letter-spacing: .05em; }
+  .objs .x { padding: 0; width: 20px; height: 20px; font-size: 13px; line-height: 1; }
+  .objs .stbar { grid-column: 2 / -1; display: flex; gap: 4px; align-items: center; min-width: 0; }   /* a multi-model object's states (studiostates.js) */
+  .objs .stbar input[type=range] { flex: 1; min-width: 40px; }
+  .objs .stbar button { padding: 0 5px; height: 20px; font-size: 11px; line-height: 1; }
+  .objs .stbar .stn { font-size: 11px; color: var(--ink3); font-variant-numeric: tabular-nums; min-width: 4.5em; text-align: right; }
+  :where(body.studio-page) .card { border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; margin-top: 10px; background: var(--plane); }
+  .card h2 { margin-top: 0; }
+  .drop { border: 1px dashed var(--axis); border-radius: 8px; padding: 8px; text-align: center; color: var(--ink3); font-size: 12px; cursor: pointer; }
+  .drop:hover { border-color: var(--data); color: var(--ink2); }
+  .center { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; min-width: 0; }
+  #seqstrip { border-top: 1px solid var(--line); background: var(--surface); max-height: 132px; overflow: auto; padding: 4px 8px; }
+  #seqrows { font: 12px/1.5 var(--mono); white-space: nowrap; user-select: none; }
+  #seqstrip.aligned { max-height: 42vh; overflow: hidden; padding: 2px 0 4px; }
+  .sqv { display: flex; flex-direction: column; max-height: calc(42vh - 8px); }
+  .sqbar { display: flex; gap: 10px; align-items: center; padding: 0 8px 2px; font-size: 12px; min-height: 20px; }
+  .sqbar .sqt { font-weight: 600; white-space: nowrap; } .sqbar .sqnote { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sqbar .sqhover { white-space: nowrap; font-variant-numeric: tabular-nums; } .sqbar .sqx { padding: 0 6px; }
+  .sqbody { display: flex; overflow-y: auto; overflow-x: hidden; min-height: 0; }
+  .sqbody canvas.sqlab { flex: none; position: sticky; left: 0; }
+  .sqscroll { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; position: relative; }
+  .sqscroll canvas.sqcan { position: absolute; top: 0; left: 0; cursor: pointer; touch-action: none; }
+  .sqspacer { height: 1px; }
+  .anlrow { display: grid; grid-template-columns: 18px auto minmax(0, 1fr) 24px 22px; gap: 1px 5px; align-items: center; padding: 3px 4px; border-radius: 6px; border: 1px solid transparent; font-size: 12px; cursor: pointer; }
+  .anlrow .anlval { grid-column: 2 / 6; grid-row: 2; white-space: normal !important; color: var(--ink); }
+  .anlrow:hover { background: var(--well); } .anlrow.on { border-color: var(--data); background: var(--data-dim); }
+  .anlrow .anlof { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink2); } .anlrow .anlval { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .anlrow input[type=color] { width: 22px; height: 18px; padding: 0; border: 0; background: none; } .anlrow button { padding: 0 4px; }
+  .anltbl { max-height: 300px; overflow: auto; } .anltbl td { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .seqrow { display: flex; align-items: baseline; gap: 8px; }
+  .seqlab { min-width: 3.2em; color: var(--ink2); cursor: pointer; font-weight: 600; } .seqlab:hover { color: var(--data); }
+  .seqres i { font-style: normal; cursor: pointer; padding: 0 0.5px; border-radius: 2px; }
+  .seqres i.h { box-shadow: inset 0 -3px 0 color-mix(in srgb, #e0708a 70%, transparent); }
+  .seqres i.s { box-shadow: inset 0 -3px 0 color-mix(in srgb, #e8b04a 75%, transparent); }
+  .seqres i.on { background: var(--data); color: var(--plane); } .seqres i.pre { background: var(--data-dim); }
+  .seqres b { font-weight: 400; font-size: 9.5px; color: var(--ink3); margin: 0 2px 0 6px; vertical-align: 2px; }
+  #lassosvg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+  #lassosvg polygon { fill: color-mix(in srgb, var(--data) 14%, transparent); stroke: var(--data); stroke-width: 1.5; stroke-dasharray: 5 3; }
+  .view { position: relative; background: var(--plane); overflow: hidden; }
+  #vp { position: absolute; inset: 0; margin: auto; }
+  #clgauge { position: absolute; left: 10px; bottom: 44px; z-index: 5; border: 1px solid var(--line); border-radius: 8px; pointer-events: none; }
+  #clgauge[hidden] { display: none; }
+  #hint { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink3); font-size: 14px; pointer-events: none; text-align: center; padding: 20px; }
+  #hint b { color: var(--ink); }
+  #tool { position: absolute; left: 10px; top: 10px; background: var(--glass); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; font-size: 12.5px; z-index: 4; }
+  #tool:empty { display: none; }
+  .vtools { position: absolute; right: 10px; top: 10px; display: flex; gap: 2px; background: var(--glass); border: 1px solid var(--line); border-radius: 9px; padding: 3px; z-index: 4; }
+  .vtools button { background: transparent; border: 1px solid transparent; padding: 3px 8px; font-size: 12.5px; color: var(--ink); }
+  .vtools button:hover { border-color: var(--line); }
+  #selbar { position: absolute; left: 10px; bottom: 10px; max-width: calc(100% - 20px); background: var(--glass); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px 4px 10px; font-size: 12.5px; z-index: 4; display: flex; gap: 8px; align-items: center; }
+  #selbar button { padding: 1px 7px; font-size: 12px; }
+  #workchip { position: absolute; left: 50%; transform: translateX(-50%); bottom: 42px; z-index: 5; background: rgba(14,16,20,.82); color: #ECEEF1; border: 1px solid #3A404C; border-radius: 8px; padding: 3px 10px; font-size: 12px; pointer-events: none; display: flex; align-items: center; max-width: 80%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #workchip[hidden] { display: none; }
+  #busy { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 5; }
+  #busy > div { background: var(--glass); border: 1px solid var(--line); border-radius: 10px; padding: 12px 18px; display: flex; gap: 10px; align-items: center; font-size: 13px; }
+  .spin { width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--data); border-radius: 50%; animation: sp 0.8s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  #toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); max-width: 70%; background: var(--surface); border: 1px solid var(--bad); color: var(--ink); border-radius: 9px; padding: 8px 12px; font-size: 13px; z-index: 6; display: flex; gap: 10px; align-items: flex-start; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+  #toast button { padding: 0 6px; }
+  #prog { position: absolute; left: 10px; bottom: 44px; right: 10px; height: 4px; background: rgba(128,128,128,.25); border-radius: 2px; display: none; z-index: 4; }
+  #prog > i { display: block; height: 100%; width: 0; background: var(--data); border-radius: 2px; }
+  #dropzone { position: absolute; inset: 8px; border: 2px dashed var(--data); border-radius: 12px; background: color-mix(in srgb, var(--plane) 70%, transparent); display: grid; place-items: center; font-size: 16px; z-index: 7; pointer-events: none; }
+  #femdb { margin: 2px 0 8px; display: flex; flex-direction: column; gap: 2px; }
+  #femdb .emf { display: grid; grid-template-columns: 18px auto auto minmax(0, 1fr); gap: 0 6px; align-items: baseline; font-size: 12.5px; padding: 2px 4px; border-radius: 5px; cursor: pointer; min-width: 0; }
+  #femdb .emf:hover { background: var(--well); }
+  #femdb .emf .emd { color: var(--ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; }
+  /* the command panel (studio.js cmdPanel): a log of a fixed height (--cmdh, its top edge dragged; kept in this browser)
+     that scrolls inside its box - lines coming in never push the view -, collapsed to the input line, large (half the
+     page's height) or closed (the view's Log button or L / Shift+L / / bring it back) */
+  .cmd { --cmdh: 96px; border-top: 1px solid var(--line); background: var(--surface); padding: 6px 10px 8px; }
+  #cmdlog { height: var(--cmdh); overflow-y: auto; overscroll-behavior: contain; font: 12px/1.45 var(--mono); color: var(--ink2); margin-bottom: 4px; white-space: pre-wrap; }
+  #cmdlog:empty::before { content: 'The commands run and their results.'; color: var(--ink3); }
+  .cmd[data-mode="collapsed"] #cmdlog { display: none; }
+  .cmd[data-mode="large"] #cmdlog { height: max(120px, calc((100dvh - 46px) * 0.5 - 48px)); }
+  .cmd[data-mode="closed"] { display: none; }
+  .cmdsizer { position: absolute; left: 0; right: 0; top: -4px; height: 8px; cursor: row-resize; z-index: 6; touch-action: none; }
+  .cmdsizer:hover, .cmdsizer.drag { background: color-mix(in srgb, var(--data) 35%, transparent); }
+  .cmdrow .cmdb { padding: 2px 7px; font-size: 12px; flex: none; }
+  .cmdrow .cmdb[aria-pressed="true"] { border-color: var(--data); color: var(--data); }
+  body.vsizing, body.vsizing * { cursor: row-resize !important; user-select: none; }
+  #cmdlog .in { color: var(--ink); } #cmdlog .bad { color: var(--bad); } #cmdlog .ok { color: var(--ink2); }
+  #cmdlog .tr { color: var(--data); }
+  .cmdrow { display: flex; gap: 6px; align-items: center; }
+  .cmdrow span { font: 600 12px var(--mono); color: var(--data); }
+  #cmd { flex: 1; font-family: var(--mono); font-size: 12.5px; padding: 5px 8px; }
+  .cmd { position: relative; }
+  #cmdsug { position: absolute; left: 84px; right: 10px; bottom: 100%; margin-bottom: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px color-mix(in srgb, var(--ink) 14%, transparent); padding: 4px; z-index: 8; }
+  #cmdsug .sg { display: flex; justify-content: space-between; gap: 12px; padding: 4px 8px; border-radius: 5px; cursor: pointer; font-size: 12px; }
+  #cmdsug .sg code { font-family: var(--mono); color: var(--ink); }
+  #cmdsug .sg span { color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #cmdsug .sg.on, #cmdsug .sg:hover { background: color-mix(in srgb, var(--data) 14%, transparent); }
+  #cmdsug .ug { padding: 4px 8px 6px; border-bottom: 1px solid var(--line); margin-bottom: 3px; font-size: 12px; }
+  #cmdsug .ug:last-child { border-bottom: 0; margin-bottom: 0; }
+  #cmdsug .ugs { font-family: var(--mono); color: var(--data); white-space: pre-wrap; }
+  #cmdsug .uga { color: var(--ink2); margin-top: 2px; }
+  #cmdsug .ugu { color: var(--ink3); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--ink3) 60%, transparent); }
+  #cmdsug .ugn { color: var(--you); font-weight: 700; }
+  #cmdsug .ugw { margin-top: 3px; color: var(--ink); font-size: 12px; }
+  #cmdsug .ugw b { color: var(--you); }
+  #cmdsug .ugx { color: var(--ink3); margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  #cmdsug .ugx .ex { font: 11.5px var(--mono); padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); }
+  #cmdsug .ugx .ex:hover { border-color: var(--data); }
+  #cmdsug .ugt { margin-top: 3px; color: var(--ink); } #cmdsug .ugt code { font-family: var(--mono); color: var(--data); } #cmdsug .ugt.bad { color: var(--bad); }
+  #cmdsug .ugk { font: 11px var(--mono); color: var(--ink3); margin-right: 6px; }
+  #cmdsug .ugp { color: var(--ink3); margin-top: 4px; font-size: 11.5px; }
+  :where(body.studio-page) .tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 2px; border-bottom: 1px solid var(--line); margin: 0 -12px 8px; padding: 6px 8px 0; position: sticky; top: 0; background: var(--surface); z-index: 3; }
+  .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--ink2); padding: 6px 2px; font-size: 12px; white-space: nowrap; }
+  .tabs button.on { color: var(--ink); border-bottom-color: var(--data); font-weight: 600; }
+  .pane[hidden] { display: none; }
+  details.grp { border-bottom: 1px solid var(--line); padding: 4px 0 6px; }
+  details.grp > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 12.5px; padding: 4px 0; }
+  details.grp > summary::-webkit-details-marker { display: none; }
+  details.grp > summary::before { content: '▸'; color: var(--ink3); font-size: 11px; width: 10px; }
+  details.grp[open] > summary::before { content: '▾'; }
+  details.grp > summary .rst { margin-left: auto; font-size: 11.5px; padding: 0 6px; color: var(--ink3); background: transparent; border-color: transparent; }
+  details.grp > summary .rst:hover { color: var(--data); }
+  /* label columns follow the panel's width (its handle): a share of the row between a floor and a ceiling - rows stay
+     aligned, a wider panel shows labels whole, a narrow one wraps them (never cut off with an ellipsis) */
+  .g { display: grid; grid-template-columns: clamp(92px, 34%, 200px) minmax(0, 1fr) 60px; gap: 6px; align-items: center; margin: 4px 0; }
+  .g > label { color: var(--ink2); font-size: 12px; overflow-wrap: break-word; line-height: 1.25; min-width: 0; }
+  .g > input[type=number] { padding: 2px 4px; font-size: 12px; width: 60px; }
+  .g > select, .g > .wide { grid-column: 2 / 4; }
+  .g.dim { opacity: .45; }
+  :where(body.studio-page) .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; padding: 4px 9px; background: var(--well); }
+  .seg button[aria-pressed="true"] { background: var(--data-dim); color: var(--data); }
+  .seg button + button { border-left: 1px solid var(--line); }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  th { text-align: left; color: var(--ink3); font-weight: 600; padding: 3px 4px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface); }
+  td { padding: 3px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  tr.click { cursor: pointer; } tr.click:focus-visible { outline: 2px solid var(--data); outline-offset: -2px; } tr.click:hover td { background: var(--well); } tr.on td { background: var(--data-dim); }
+  .tbl { max-height: 240px; overflow: auto; border: 1px solid var(--line); border-radius: 7px; }
+  :where(body.studio-page) .chips { display: flex; flex-direction: column; gap: 4px; }
+  :where(body.studio-page) .chip { display: flex; gap: 6px; align-items: center; background: var(--well); border: 1px solid var(--line); border-radius: 7px; padding: 3px 4px 3px 8px; font-size: 12px; }
+  .chip span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip button { padding: 0 6px; font-size: 12px; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 12.5px; }
+  .kv b { font-weight: 600; }
+  .kv.almetrics { gap: 5px 10px; } .kv.almetrics small { font-size: 11.5px; line-height: 1.3; }
+  :where(body.studio-page) .dot { display: inline-block; width: 18px; border-top: 2px dashed; vertical-align: middle; margin-right: 4px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 4px; }
+  /* the Colours tab (web/studiocolour.js panel) */
+  .colstack { list-style: none; margin: 4px 0; padding: 0; font-size: 12px; }
+  .colstack li { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border: 1px solid var(--line); border-left-width: 3px; border-radius: 6px; margin: 3px 0; background: var(--well); }
+  .colstack li span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .colstack li button { padding: 0 6px; font-size: 12px; }
+  .colstack li.cs-base { border-left-color: var(--data); } .colstack li.cs-scene { border-left-color: var(--ink3); } .colstack li.cs-modifier { border-left-color: var(--you); }
+  .colchains { width: 100%; font-size: 12px; border-collapse: collapse; } .colchains td { padding: 2px 3px; border-bottom: 1px solid var(--line); }
+  .colchains input[type=color] { width: 28px; height: 20px; cursor: grab; }
+  .pals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin: 4px 0; }
+  .cpal { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 3px 5px; font-size: 11px; text-align: left; cursor: grab; min-width: 0; }
+  .cpal > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cpal .strip { display: flex; height: 9px; border-radius: 3px; overflow: hidden; } .cpal .strip i { flex: 1; }
+  .cpal.on { outline: 2px solid var(--data); outline-offset: -1px; }
+  .elgrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; font-size: 11px; margin: 4px 0; }
+  .elgrid label { display: flex; flex-direction: column; align-items: center; min-width: 0; gap: 1px; } .elgrid input[type=color] { width: 26px; height: 20px; }
+  button[aria-pressed="true"] { background: var(--data-dim); color: var(--data); }
+  .btns button { flex: 1 1 auto; }
+  #shot { max-width: 100%; border: 1px solid var(--line); border-radius: 6px; margin-top: 8px; display: none; background: repeating-conic-gradient(#888 0 25%, #bbb 0 50%) 0 0 / 12px 12px; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: center; z-index: 20; }
+  .modal > div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; width: min(640px, 92vw); max-height: 86vh; overflow: auto; }
+  .modal h3 { margin: 0 0 8px; font-size: 15px; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; font-size: 13px; }
+  kbd { font: 12px var(--mono); background: var(--well); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; }
+  code { font: 12px var(--mono); }
+  @media (max-width: 1400px) { .studio { --sl0: 280px; --sr0: 320px; } .g { grid-template-columns: clamp(88px, 34%, 200px) minmax(0, 1fr) 58px; } .g > input[type=number] { width: 58px; } }
+  .rtspin { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; border: 2px solid rgba(236,238,241,.25); border-top-color: #ECEEF1; border-radius: 50%; animation: rtspin .8s linear infinite; }
+  @keyframes rtspin { to { transform: rotate(360deg); } }
+  #rtbadge { position: absolute; left: 50%; transform: translateX(-50%); bottom: 10px; z-index: 4; background: rgba(14,16,20,.82); color: #ECEEF1; border: 1px solid #3A404C; border-radius: 8px; padding: 3px 9px; font-size: 12px; pointer-events: none; }
+  details.rg { border-top: 1px solid var(--line); padding: 2px 0; }
+  details.rg > summary { cursor: pointer; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink3); padding: 7px 0 5px; list-style: none; display: flex; align-items: center; gap: 6px; }
+  details.rg > summary::before { content: "▸"; font-size: 10px; } details.rg[open] > summary::before { content: "▾"; }
+  details.rg > summary .own { color: var(--you); font-weight: 600; letter-spacing: 0; text-transform: none; }
+  .rc { display: grid; grid-template-columns: var(--rcl, clamp(96px, 38%, 220px)) minmax(0, 1fr) 46px 14px; gap: 6px; align-items: center; margin: 3px 0; }
+  .rc > label { color: var(--ink2); font-size: 12px; overflow-wrap: break-word; line-height: 1.25; min-width: 0; }
+  input[type=color] { cursor: pointer; } input[type=color].unset { opacity: .45; }   /* (a colour not in use yet: picking it sets it) */
+  .rc > label .rt { color: var(--data); font-size: 9.5px; font-weight: 700; margin-left: 3px; }
+  .rc input[type=range] { width: 100%; } .rc select, .rc input[type=number] { width: 100%; }
+  .rc .v { font-size: 11.5px; color: var(--ink3); text-align: right; }
+  .rc .ov { padding: 0; width: 14px; height: 14px; border: 0; background: transparent; color: var(--you); font-size: 12px; line-height: 1; visibility: hidden; }
+  .rc.own .ov { visibility: visible; } .rc.own > label { color: var(--ink); }
+  #rver.ok { color: var(--good); } #rver.warn { color: var(--you); }
+  .rc.wide { grid-template-columns: var(--rcl, clamp(96px, 38%, 220px)) minmax(0, 1fr); }
+  /* annotations and measurements (web/studioannot.js) */
+  .annrow { display: flex; gap: 5px; align-items: center; background: var(--well); border: 1px solid var(--line); border-radius: 7px; padding: 2px 4px; font-size: 12px; margin: 3px 0; }
+  .annrow > b { font-weight: 600; } .annrow .annof { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink2); }
+  .annrow .annof.bad { color: var(--you); } .annrow .annval { font: 12px var(--mono); color: var(--ink); }
+  .annrow input[type=color] { width: 22px; height: 18px; padding: 0; border: 0; flex: none; } .annrow button { padding: 0 6px; font-size: 12px; } .annrow label { min-width: 0; }
+</style>
+</head>
+<body class="studio-page">
+<header class="top">
+  <a class="brand" id="home" href="/project" title="the project's dashboard"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--data)"/><path d="M21.9 10.6A8 8 0 1 0 21.9 21.4" fill="none" stroke="var(--plane)" stroke-width="4" stroke-linecap="round"/><circle cx="16" cy="16" r="2.6" fill="var(--plane)"/></svg><span>Celeris <b>Studio</b></span></a>
+  <span class="proj" id="proj"></span>
+  <span id="status" role="status" aria-live="polite"></span>
+  <span class="tb">
+    <button id="undo" title="Undo the last change (Ctrl+Z)" aria-label="undo" disabled>↶ Undo</button>
+    <button id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="redo" disabled>↷</button>
+    <button class="quiet" id="helpb" title="Mouse, keys and commands (?)">?</button>
+    <button class="quiet" id="theme" title="Light or dark page">◐</button>
+  </span>
+</header>
+<main class="studio">
+  <div class="sizer" data-side="left" role="separator" aria-orientation="vertical" aria-label="the left panel's width" title="drag to change the panel's width; double-click: as it was"></div>
+  <div class="sizer" data-side="right" role="separator" aria-orientation="vertical" aria-label="the right panel's width" title="drag to change the panel's width; double-click: as it was"></div>
+  <aside class="side" aria-label="models and maps">
+    <h2>Open</h2>
+    <div class="row"><input id="fid" placeholder="PDB, AlphaFold DB or EMDB id (7A4M, EMD-11638)" aria-label="entry id" spellcheck="false"><button id="fetch" class="go" title="Download the entry and add it to the scene">Fetch</button></div>
+    <div class="row" id="fmaprow"><label class="muted" style="min-width:0"><input type="checkbox" id="fmap"> with the entry's map</label></div>
+    <div id="femdb" hidden aria-label="the EMDB entry's maps"></div>
+    <div class="drop" id="pick" tabindex="0" role="button" title="Model (.cif, .pdb), map (.mrc, .map) or alignment (.fasta, .a3m, .sto) files">Open files… or drop them on the window</div>
+    <input type="file" id="files" multiple hidden accept=".cif,.mmcif,.pdb,.ent,.mrc,.map,.ccp4,.fasta,.fa,.faa,.a3m,.sto,.stockholm,.aln,.cxc,.txt">
+    <div id="fromprj" hidden>
+      <div class="row"><select id="src" aria-label="a model or map of the project"></select><button id="add" title="Add it to the scene">Add</button></div>
+    </div>
+    <h2>Models and maps</h2>
+    <ul class="objs" id="objs" role="listbox" aria-label="models and maps of the scene"></ul>
+    <div id="objset"></div>
+  </aside>
+  <section class="center">
+    <div class="view" aria-label="the scene">
+      <div id="vp"></div>
+      <div id="hint"><div>Fetch an entry (for example <b>1BRS</b>), open or drop a file, or type <b>open 7A4M</b> in the command line.<br>Press <b>?</b> for the mouse controls and keys.</div></div>
+      <div id="tool"></div>
+      <div class="vtools" role="toolbar" aria-label="view">
+        <button id="fit" title="Fit the drawn models in the window (F)">Fit</button>
+        <button id="vreset" title="Look along z again and fit">Reset</button>
+        <button id="vcentre" title="Centre on the selection">Centre</button>
+        <button id="vproj" title="Orthographic or perspective projection" aria-pressed="false">Ortho</button>
+        <button id="vtrace" title="Path tracing on or off (the command raytrace on | off; samples and quality: Graphics, Path tracing)" aria-pressed="false">Trace</button>
+        <button id="vcopy" title="Copy the picture as shown to the clipboard">Copy image</button>
+        <button id="vsave" title="Save the picture as a PNG file with the Export tab's size, shape and dpi">Save PNG</button>
+        <button id="vseq" title="The sequence of each chain under the view: click or drag to select" aria-pressed="false">Sequence</button>
+        <button id="vcmd" title="The command line and its log, shown or closed (L: the log; Shift+L: a large log; /: type a command)" aria-pressed="true">Log</button>
+        <button id="vhelp" title="Mouse and keys (?)">?</button>
+      </div>
+      <div id="focuschip" hidden title="A residue in focus: its neighbours in sticks, the rest faded (the command focus off; Esc, Fit or Reset leave it too)">Focus: <b id="focust"></b><button id="focusx">Leave (Esc)</button></div>
+      <div id="selbar" hidden><span id="seltext"></span><button id="selclr" title="Clear the selection (Esc)">Clear</button></div>
+      <div id="busy" hidden><div><span class="spin"></span><span id="busyt">Loading…</span><span id="busysec" class="muted"></span></div></div>
+      <div id="workchip" hidden role="status" aria-live="polite"><span class="rtspin"></span><span id="workt"></span></div>
+      <div id="toast" hidden role="alert"><span id="toastt"></span><button class="quiet" id="toastx" aria-label="close">×</button></div>
+      <div id="prog"><i></i></div>
+      <div id="rtbadge" hidden></div>
+      <div id="dropzone" hidden>Drop model, map or alignment files to open them</div>
+    </div>
+    <div id="seqstrip" hidden aria-label="sequences"><div id="seqrows"></div><div id="seqaln" hidden></div></div>
+    <div class="cmd" id="cmdpanel" data-mode="normal">
+      <div class="cmdsizer" role="separator" aria-orientation="horizontal" aria-label="the command log's height" title="drag: the log's height; double-click: as it was"></div>
+      <div id="cmdlog" aria-live="polite"></div>
+      <div id="cmdsug" role="listbox" aria-label="suggested commands" hidden></div>
+      <div class="cmdrow"><span>Command</span><input id="cmd" placeholder="for example: open 1BRS · color byhydrophobicity · surface · lighting full · help" aria-label="command" spellcheck="false" autocomplete="off">
+        <button class="quiet cmdb" id="cmdcol" title="The log hidden: the input line alone (L)" aria-label="collapse the log" aria-pressed="false">▾</button><button class="quiet cmdb" id="cmdbig" title="A large log: half the page's height (Shift+L)" aria-label="large log" aria-pressed="false">⇕</button><button class="quiet cmdb" id="cmdx" title="Close the command line (the view's Log button, L or / bring it back)" aria-label="close the command line">×</button></div>
+    </div>
+  </section>
+  <aside class="side right" aria-label="tools">
+    <div class="tabs" role="tablist">
+      <button data-t="gfx" class="on" role="tab">Graphics</button><button data-t="col" role="tab">Colours</button><button data-t="sel" role="tab">Selection</button><button data-t="exp" role="tab">Export</button>
+      <button data-t="ann" role="tab">Labels</button><button data-t="ifc" role="tab">Interfaces</button><button data-t="anl" role="tab">Analysis</button><button data-t="cmp" role="tab">Compare</button><button data-t="scn" role="tab">Scenes</button><button data-t="mov" role="tab">Movie</button>
+    </div>
+    <div class="pane" data-p="gfx" id="gfx">
+      <h2>Look</h2>
+      <div class="row"><select id="rmode" aria-label="render preset" title="A complete look: every setting below; your own changes go over it"></select><button id="rreset" title="Drop your own changes: every setting back to the preset's">Reset to preset</button><button id="rresetall" title="Every graphics setting as a new scene has it: the default preset, no added lights, no volumetric media or path tracing, the default colours (the models keep their styles and colours; Undo brings it back) - graphics reset all">Reset all</button></div>
+      <div class="row rtrow"><label class="rtsw" title="Trace light physically: shadows, occlusion and light between objects; the view refines while it rests (the command raytrace on | off)"><input type="checkbox" id="rtsw"> Path tracing</label><span class="note" id="rtswnote"></span></div>
+      <div class="note" id="rdesc"></div>
+      <div class="note" id="rown"></div>
+      <div id="rctl"></div>
+      <div id="lightsbox"></div>
+      <p class="note">Every setting is saved with the scene. The picture refines while the view rests.</p>
+    </div>
+    <div class="pane" data-p="col" hidden><div id="colours"></div></div>
+    <div class="pane" data-p="sel" hidden>
+      <div class="note">Click a residue in the view to select it; Shift-click adds, Ctrl-click adds or removes, a double-click takes the chain, Ctrl-drag a box, Alt-drag a lasso. The buttons act on the selection.</div>
+      <div class="btns" id="selquick" role="group" aria-label="select by kind"><button data-q="protein">Protein</button><button data-q="nucleic">Nucleic acid</button><button data-q="ligands">Ligands</button><button data-q="ions">Ions</button><button data-q="waters">Waters</button><button data-q="glycans" title="carbohydrate residues (the SNFG table's sugars)">Glycans</button><button data-q="glycosites" title="protein residues bonded to a sugar: N- and O-glycosylation sites">Glycosylation sites</button><button data-q="peptides" title="protein chains shorter than 30 residues">Peptides</button></div>
+      <div class="row"><button id="selnear" title="the residues within this distance of the selection">Near the selection</button><input id="selnearr" type="number" min="1" max="30" step="0.5" value="5" style="width:56px;flex:none" aria-label="distance (Å)"><span class="muted">Å</span></div>
+      <h2>Ligand site</h2>
+      <div class="row" id="lsrow" title="the ligand as ball and stick, the residues within the distance as sticks, its hydrogen bonds with lengths and contacts, the rest faded, the view centred and clipped about it (ligand site: one undo step; the log shows each command)"><select id="lslig" aria-label="ligand" style="min-width:0"></select><input id="lsd" type="number" min="1" max="15" step="0.5" value="5" style="width:52px;flex:none" aria-label="within (Å)"><span class="muted">Å</span>
+        <select id="lssurf" aria-label="pocket surface" style="flex:none;width:auto"><option value="off">no surface</option><option value="hydrophobicity">surface by hydrophobicity</option><option value="coulombic">surface by Coulombic potential</option></select></div>
+      <div class="btns"><button id="lsgo" title="ligand site">Show the ligand site</button><button id="lsoff" title="ligand site off: the preset's layers, bonds, fade, clip and map zone removed">Remove it</button></div>
+      <div class="card" style="margin-top:6px">
+        <div id="selsum" class="muted">Nothing selected.</div>
+        <div id="selins" class="note" hidden></div>
+        <h2 style="margin-top:8px">Draw as</h2>
+        <div class="btns" id="selstyles"><button data-st="cartoon" title="the cartoon drawn, the atoms kept">Cartoon</button><button data-st="sticks" title="the atoms as sticks, the cartoon kept: a residue on it shows its side chain">Sticks</button><button data-st="ball">Ball and stick</button><button data-st="spheres">Spheres</button><button data-st="surface" title="the molecular surface over the selection (its own colour; transparency in the layer list)">Surface</button><button data-st="snfg" title="sugars as 3D-SNFG symbols (the Symbol Nomenclature for Glycans), linked by sticks">SNFG symbols</button><button data-st="snfg_sticks" title="sugars as sticks with their SNFG symbols in the rings">Symbols + sticks</button><button data-st="hide_atoms" title="the atoms hidden, the cartoon and surface kept">Hide atoms</button><button data-st="hide_cartoon" title="the cartoon hidden, the atoms kept (a residue off the cartoon: its whole backbone)">Hide cartoon</button><button data-st="hidden" title="nothing of it drawn">Hide all</button></div>
+        <h2>Colour</h2>
+        <div class="row"><input type="color" id="selcol" value="#f2b33d" aria-label="colour for the selection"><button id="selcolgo">Colour the selection</button></div>
+        <h2>View</h2>
+        <div class="btns"><button id="selfocus" title="Centre the view on the selection">Centre on it</button><button id="sellabel" title="Label the selected residues">Label</button><button id="selzone" title="Show the visible map only within 3 Å of the selection">Map around it</button></div>
+      </div>
+      <div class="btns" id="selext" role="group" aria-label="change the selection"><button data-op="grow" data-arg="1" title="add the residue before and after each (select grow)">+1 residue</button><button data-op="shrink" data-arg="1" title="drop the residues at each end (select shrink)">−1 residue</button><button data-op="chains" title="the whole chains of the selection">Whole chains</button><button data-op="entity" title="every chain of the same entity (the same sequence)">Same entity</button><button data-op="invert" title="everything not selected (select invert)">Invert</button></div>
+      <div class="row" id="selss" role="group" aria-label="secondary structure of the selection"><label style="min-width:0" title="draw the selection's residues as this secondary structure (ss sel helix); the model's Cartoon shape resets it">Draw as</label><button data-ss="helix">Helix</button><button data-ss="strand">Strand</button><button data-ss="coil">Coil</button></div>
+      <h2>Roving detail</h2>
+      <div class="row" id="rovrow"><label class="muted" style="min-width:0" title="the residues near the centre of rotation drawn in atoms, following the view as it moves (roving)"><input type="checkbox" id="rovon"> Atoms near the centre</label>
+        <input id="rovr" type="number" min="3" max="20" step="1" value="8" style="width:52px;flex:none" aria-label="radius (Å)"><span class="muted">Å</span>
+        <select id="rovst" style="flex:none;width:auto" aria-label="style"><option value="sticks">sticks</option><option value="ball">ball and stick</option><option value="spheres">spheres</option></select></div>
+      <div class="row"><label class="muted" style="min-width:0" title="with a map: the map only within the radius of the centre"><input type="checkbox" id="rovmap"> The map only near the centre</label></div>
+      <div class="row" id="rdrow"><label class="muted" style="min-width:0" title="a middle click on a residue (and the centre's moves after it) shows the residues about it in sticks with their hydrogen bonds and salt bridges, labelled - a view of the page, not saved with the scene (Esc ends; Keep writes it into the scene)"><input type="checkbox" id="rdon"> Roving detail</label>
+        <input id="rdr" type="number" min="3" max="20" step="1" value="8" style="width:52px;flex:none" aria-label="detail radius (Å)"><span class="muted">Å</span>
+        <select id="rdint" style="flex:none;width:auto" aria-label="interactions"><option value="hb">H-bonds, salt bridges</option><option value="salt">salt bridges</option><option value="all">and contacts</option></select>
+        <label class="muted" style="min-width:0" title="the rest of the scene faded toward the background"><input type="checkbox" id="rdfade"> fade the rest</label><button id="rdkeep" title="write the residues' bonds into the scene as an analysis (roving detail keep)" disabled>Keep</button></div>
+      <div class="row" id="rdlab" hidden><label for="rdstyle">Labels</label><select id="rdstyle" aria-label="residue label form" style="flex:none;width:auto"><option value="res3">Arg256</option><option value="res1">R256</option><option value="chain-num-res">B 256 ARG</option><option value="res3-chain">Arg256 (B)</option><option value="chain-res1">B:R256</option></select>
+        <select id="rdwhich" aria-label="which residues are labelled" style="flex:none;width:auto"><option value="bonded">with bonds</option><option value="all">all shown</option><option value="off">none</option></select>
+        <label class="muted" style="min-width:0" title="the bonded atoms' names at the bonds' ends"><input type="checkbox" id="rdatoms" checked> atoms</label><label class="muted" style="min-width:0"><input type="checkbox" id="rdlen" checked> lengths</label></div>
+      <div class="note" id="rdnote"></div>
+      <div class="tbl" id="rdbonds" hidden></div>
+      <div class="row"><label for="selbyf" style="min-width:0">By value</label><select id="selbyf" style="flex:none;width:auto"><option value="b">B-factor</option><option value="q">Q-score</option><option value="cc">CC</option><option value="hydrophobicity">hydrophobicity</option><option value="charge">charge</option></select><select id="selbyop" style="flex:none;width:auto"><option>&gt;</option><option>&lt;</option><option>&gt;=</option><option>&lt;=</option></select><input id="selbyv" type="number" step="any" value="60" style="width:62px;flex:none" aria-label="value"><button id="selbygo">Select</button></div>
+      <h2>Saved selections</h2>
+      <div class="row"><input id="selname" placeholder="name" aria-label="name of the selection" style="max-width:150px"><button id="selsave" title="keep the selection under this name (in the scene)">Save selection</button></div>
+      <div class="chips" id="selsaved"></div>
+      <h2>Select by text</h2>
+      <div class="row"><input id="selq" placeholder="A:30-40, B, ligands, A:ATP, #2/A" aria-label="selection text" spellcheck="false" title="A chain (A), a range (A:30-40), a residue (A:161), a residue name (A:ATP), ligands, waters, protein, nucleic or all; #2/ before an item: the second model"><button id="selgo">Select</button></div>
+      <h2>One click</h2>
+      <div class="btns" id="selex"><button data-ex="snfg">Glycans as symbols</button><button data-ex="gsurf">Glycans as surface</button><button data-ex="gsym">Symbols in a glycan surface</button><button data-ex="pepred">Peptides red</button><button data-ex="ligsticks">Ligands as sticks by element</button><button data-ex="ifsticks">Interface residues as sticks</button></div>
+      <h2>Layers <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">later ones over earlier</span></h2><div id="reps" class="stlayers"></div>
+      <div class="row"><button id="colcopy" title="copy this scene's colours (chain palette, colour layers, each object's colouring) to the clipboard">Copy colours</button><button id="colpaste" title="give this scene the colours copied from another">Paste colours</button></div>
+    </div>
+    <div class="pane" data-p="exp" hidden>
+      <h2>Image</h2>
+      <div class="row"><label for="rsize">Size</label><select id="rsize" title="Journal column widths at print resolution (about 89 mm single, 183 mm double column)">
+        <option value="custom">custom (pixels)</option><option value="view:2">2 × the view</option><option value="view:4">4 × the view</option><option value="89:300">single column 89 mm · 300 dpi</option><option value="89:600">single column 89 mm · 600 dpi</option>
+        <option value="120:300">1.5 columns 120 mm · 300 dpi</option><option value="183:300">double column 183 mm · 300 dpi</option><option value="183:600">double column 183 mm · 600 dpi</option></select></div>
+      <div class="row"><label for="rasp">Shape</label><select id="rasp" title="The picture's width : height"><option value="view">as the view</option><option value="1">1 : 1</option><option value="1.3333">4 : 3</option><option value="1.5">3 : 2</option><option value="1.7778">16 : 9</option><option value="0.75">3 : 4</option></select></div>
+      <div class="row"><label>Pixels</label><input id="rw" type="number" min="64" max="8192" value="2400" style="max-width:86px" aria-label="width (px)"><span class="muted">×</span><input id="rh" type="number" min="64" max="8192" value="1600" style="max-width:86px" aria-label="height (px)"><input id="rdpi" type="number" min="72" max="2400" value="300" style="max-width:66px" aria-label="dpi" title="Dots per inch, written into the PNG (its print size)"><span class="muted">dpi</span></div>
+      <div class="note" id="rphys"></div>
+      <div class="row"><label for="rsamp">Ray samples</label><input id="rsamp" type="number" min="1" max="16384" step="1" placeholder="the look's" style="max-width:90px" title="Path-traced samples of the export (empty: the look's own count); more samples, less noise"><span class="muted" id="rsampnote"></span></div>
+      <div class="row"><label for="rexbg">Background</label><select id="rexbg"><option value="">the look's</option><option value="shown">as shown</option><option value="white">white</option><option value="transparent">transparent</option></select></div>
+      <div class="row"><label class="muted" style="min-width:0" title="Frame the drawn models for the picture's shape (5 % margins); off: the view exactly as shown"><input type="checkbox" id="rfit" checked> Fit the models to the picture</label></div>
+      <div class="row"><label class="muted" style="min-width:0" title="Path trace the export even when the look draws the view interactively"><input type="checkbox" id="rtrace"> Path trace the export</label></div>
+      <div class="row"><label class="muted" style="min-width:0" title="The colour key: the scale (bar, values, unit) of each numeric colouring - local resolution, B-factor, Q-score, a map's distance colouring - in a free corner of the picture or a band added below it (Annotate: Colour key)"><input type="checkbox" id="rscale" checked> Include colour scale</label></div>
+      <div class="row"><button id="rexport" class="go">Export PNG</button><button id="rcopy">Copy</button><button id="rcancel" hidden>Cancel</button></div>
+      <div class="note" id="rver" role="status"></div>
+      <img id="shot" alt="the last export">
+      <div class="note" id="rnote"></div>
+    </div>
+    <div class="pane" data-p="ann" hidden>
+      <h2>Labels</h2>
+      <div class="row"><input id="labq" placeholder="A:161 or a chain (A)" aria-label="what to label" spellcheck="false"><input id="labt" placeholder="text (optional)" aria-label="label text" style="max-width:110px"></div>
+      <div class="row"><input type="color" id="labc" value="#ffffff" aria-label="label colour"><button id="labadd" class="go">Add label</button><button id="labclick" title="Click residues in the view to label them">Label on click</button></div>
+      <div class="chips" id="labs"></div>
+      <h2>Distances</h2>
+      <div class="row"><button id="measure" title="Click two atoms in the view">Measure on click</button><button id="mangle" title="Click three atoms: the angle at the second (measure angle)">Angle</button><button id="mdihed" title="Click four atoms: the dihedral (measure dihedral)">Dihedral</button><span class="muted" id="mnote"></span></div>
+      <div class="row"><label class="muted" style="min-width:0"><input type="checkbox" id="dlab" checked> Lengths on distances and bonds</label></div>
+      <div class="chips" id="dists"></div>
+      <div id="annot"></div>
+      <h2>Colour key</h2>
+      <div class="row"><label for="keypos">Position</label><select id="keypos"><option value="bottom-right">Bottom right</option><option value="bottom-left">Bottom left</option><option value="top-right">Top right</option><option value="top-left">Top left</option><option value="false">None</option></select></div>
+    </div>
+    <div class="pane" data-p="anl" hidden>
+      <div id="analysis"></div>
+    </div>
+    <div class="pane" data-p="ifc" hidden>
+      <div class="row"><select id="ifmodel" aria-label="model"></select><button id="iffind" class="go">Find interfaces</button></div>
+      <div class="row"><label for="ifjoin" title="Chains joined into one side each, so they meet the rest together: an antibody's heavy and light chains against an antigen of three chains is H+L, A+B+C (contacts within a side are no interface)">Join chains</label><input id="ifjoin" placeholder="e.g. H+L, A+B+C" spellcheck="false"></div>
+      <div class="note" id="ifnote">Buried surface, hydrogen bonds and salt bridges between chains and ligands (PISA's rules, as the Interfaces job).</div>
+      <div class="tbl" id="iflist" hidden></div>
+      <div id="ifdetail" hidden>
+        <h2 id="iftitle">Interface</h2>
+        <div class="kv" id="ifkv"></div>
+        <div class="row"><label class="muted" style="min-width:0"><input type="checkbox" id="ifres" checked> residues as sticks</label><label class="muted" style="min-width:0"><input type="checkbox" id="ifbonds" checked> bonds</label><label class="muted" style="min-width:0"><input type="checkbox" id="iflen" checked> lengths</label></div>
+        <div class="row muted"><span><i class="dot" style="color:#3CCFE0"></i>hydrogen bond</span><span><i class="dot" style="color:#F2B33D"></i>salt bridge</span></div>
+        <h2>Labels</h2>
+        <div class="row"><label class="muted" style="min-width:0"><input type="checkbox" id="ifl-on"> Labels</label><select id="ifl-style" aria-label="label form" title="the label's form">
+          <option value="res3">Arg256</option><option value="res1">R256</option><option value="chain-num-res">B 256 ARG</option><option value="res3-chain">Arg256 (B)</option><option value="chain-res1">B:R256</option></select></div>
+        <div class="row"><label for="ifl-which">Residues</label><select id="ifl-which"><option value="bonded">with bonds</option><option value="all">all</option><option value="bsa">buried area at least</option></select><input type="number" id="ifl-bsa" min="0" max="1000" step="5" value="20" style="max-width:64px;min-width:52px" aria-label="buried area, square angstroms" title="buried surface area, Å²"></div>
+        <div class="row"><label for="ifl-sides">Sides</label><select id="ifl-sides"><option value="both">both</option><option value="1">side 1</option><option value="2">side 2</option></select><label class="muted" style="min-width:0" title="also each bonded atom's name (NZ, OD1)"><input type="checkbox" id="ifl-atoms"> bonded atoms</label></div>
+        <div class="row"><label for="ifl-color">Colour</label><select id="ifl-color"><option value="chain">each chain's</option><option value="side">by side</option><option value="one">one colour</option></select><input type="color" id="ifl-col" value="#222222" aria-label="label colour"></div>
+        <div class="row"><label for="ifl-size">Size</label><input type="number" id="ifl-size" min="6" max="72" step="1" value="11" style="max-width:64px;min-width:52px"><label class="muted" style="min-width:0"><input type="checkbox" id="ifl-bold"> bold</label><label class="muted" style="min-width:0"><input type="checkbox" id="ifl-box"> box</label><label class="muted" style="min-width:0" title="a line from a label moved away to its atom"><input type="checkbox" id="ifl-lead"> leaders</label></div>
+        <div class="row"><button id="ifl-reset" title="every label's text, place and style as made">Reset labels</button></div>
+        <div class="note">Click a label in the view (or its text in the residue table below) to edit it; drag it to move it.</div>
+        <h2>View</h2>
+        <div class="row"><button id="ifv-edge" title="centred, the interface plane seen edge-on along the picture's long side: side 1 above (landscape) or left (portrait)">Edge-on</button><button id="ifv-face" title="centred, looking through the interface plane">Face-on</button><button id="iffocus" title="edge-on, a slab about the interface and focus fog about it: the Graphics settings view camera, clip front / back, fog focus (and graphics focusA with depth of field), shown in the log and the Graphics panel; one undo">Focus</button></div>
+        <div class="row"><label for="ifv-clip">Slab</label><input type="number" id="ifv-clip" min="1" max="500" step="1" value="16" style="max-width:64px;min-width:52px" aria-label="slab thickness, angstroms" title="Å, through the interface's centre"><button id="ifv-clipon" title="the view centred on the interface, front and back clip planes this far apart about it (clip front / back)">Clip</button><button id="ifv-cliparound" title="front and back clip planes at the interface residues' extent along the view, 3 Å outside it (clip around interface pad 3)">Fit</button><button id="ifv-clipoff" class="quiet">Off</button></div>
+        <div class="row"><label for="ifv-fog">Fog</label><input type="range" id="ifv-fog" min="0" max="1" step="0.05" value="0.6" aria-label="fog strength"><select id="ifv-fade" aria-label="fog fade"><option value="background">fade</option><option value="desaturate">grey out</option><option value="transparent">transparent</option></select><button id="ifv-fogoff" class="quiet">Off</button></div>
+        <div class="row"><label class="muted" style="min-width:0" title="depth fog from the interface's centre backward"><input type="checkbox" id="ifv-depth"> depth fog behind it</label></div>
+        <div class="row"><label for="ifv-ctx">The rest</label><select id="ifv-ctx"><option value="keep">as it is</option><option value="fade">faded</option><option value="grey">greyed</option><option value="hide">hidden</option><option value="cartoon">as cartoon</option></select></div>
+        <div class="row"><label class="muted" style="min-width:0"><input type="checkbox" id="ifv-sides"> side colours</label><input type="color" id="ifv-c1" value="#4d8ff0" aria-label="side 1 colour"><input type="color" id="ifv-c2" value="#f2b33d" aria-label="side 2 colour"></div>
+        <h2>Bonds</h2><div class="tbl" id="ifbondt"></div>
+        <h2>Residues</h2><div class="tbl" id="ifrest"></div>
+      </div>
+    </div>
+    <div class="pane" data-p="cmp" hidden>
+      <h2>Align</h2>
+      <div class="row"><label for="almob">Move</label><select id="almob" aria-label="mobile model"></select><input id="almch" placeholder="chains: auto" aria-label="mobile chains" spellcheck="false" style="max-width:92px" title="chains of the mobile model (A,B or A:10-150); empty: matched automatically"></div>
+      <div class="row"><label for="alref">onto</label><select id="alref" aria-label="reference model"></select><input id="alrch" placeholder="chains: auto" aria-label="reference chains" spellcheck="false" style="max-width:92px" title="chains of the reference (A,B or A:10-150); empty: matched automatically"></div>
+      <div class="row"><label for="almode">Match</label><select id="almode">
+        <option value="auto">Automatic (sequence or structure)</option><option value="sequence">Sequence-guided</option><option value="structure">Sequence-free (structure only)</option><option value="flexible">Flexible (rigid domains)</option></select></div>
+      <details class="grp"><summary>Complexes and antibodies</summary>
+        <div class="row"><label for="alrec">DockQ</label><input id="alrec" placeholder="receptor A,B" aria-label="receptor chains" spellcheck="false"><input id="allig" placeholder="ligand C" aria-label="ligand chains" spellcheck="false"></div>
+        <div class="row"><label for="alab">Antibody</label><input id="alab" placeholder="H,L" aria-label="antibody chains" spellcheck="false"><input id="alag" placeholder="antigen G" aria-label="antigen chains" spellcheck="false"></div>
+        <div class="note">Reference chain ids. A reference of two chains gives DockQ without them; antibody chains give the CDR RMSD (needs ANARCI), with an antigen also epitope and paratope scores.</div>
+      </details>
+      <div class="row"><label class="muted" style="min-width:0"><input type="checkbox" id="almove" checked> move it</label><label class="muted" style="min-width:0"><input type="checkbox" id="alcol" checked> colour it by deviation</label></div>
+      <div class="row"><button id="alrun" class="go">Align</button><button id="alreset" title="the mobile model back where its file puts it">Reset position</button></div>
+      <div class="note" id="alnote"></div>
+      <div class="note" id="alengine"></div>
+      <div id="alout"></div>
+      <h2>Attributes</h2>
+      <div class="note">Per-residue values to colour by (a model's Colour by: Attribute; color byattribute) and size by (size byattribute). Click one to colour its model.</div>
+      <div id="alattrs"></div>
+      <div class="row"><button id="alattrfile" title="CSV (chain, residue, value [, model]) or a file in ChimeraX's defattr format">Load attribute file…</button><input type="file" id="alattrin" accept=".csv,.tsv,.txt,.defattr" hidden></div>
+    </div>
+    <div class="pane" data-p="mov" hidden><div id="movie"></div></div>
+    <div class="pane" data-p="scn" hidden>
+      <div class="row"><input id="scname" placeholder="scene name" aria-label="scene name"><button id="scsave" class="go" title="Save the camera and every style in the project (studio/scenes/)">Save</button></div>
+      <div class="chips" id="scenes"></div>
+      <h2>Command scripts</h2>
+      <div class="chips" id="scripts"></div>
+      <div class="row"><input id="scrname" placeholder="script name" aria-label="script name"><button id="scrsave" title="The commands run so far in this page (typed, from the panels, the view's mouse moves) as a script in the project (studio/scripts/NAME.cxc): save script NAME">Save the log</button></div>
+      <div class="row" id="startuprow"></div>
+      <div class="note">A script is a text file of Studio commands, one a line (# starts a comment; <code>wait</code> waits for timed commands). <code>run NAME</code> runs one; a .cxc or .txt file dropped on the window runs too. The startup script runs when a scene gets its first model.</div>
+      <h2>Scene file</h2>
+      <div class="row"><button id="spdown" title="The scene as a JSON file (cel.render and celeris render take it)">Download</button><button id="spcopy">Copy</button><label class="muted" style="cursor:pointer;min-width:0"><input type="file" id="spfile" accept=".json,application/json" hidden><u>Open a file…</u></label></div>
+      <div class="note">A saved scene renders from a script: <code>celeris render PROJECT studio/scenes/NAME.json -o fig.png --width 3000</code>.</div>
+      <h2>View</h2>
+      <div id="vmat"></div>
+      <div class="note">The camera, field of view, centre of rotation and slab as one line in the structure's own coordinates (Å): Set view on another computer with the same structure shows the same picture at any window size (the height of the view is kept). ChimeraX's <code>view matrix camera …</code> is read too.</div>
+    </div>
+  </aside>
+</main>
+<div class="modal" id="helpm" hidden role="dialog" aria-modal="true" aria-labelledby="helpt"><div>
+  <h3 id="helpt">Mouse, keys and commands</h3>
+  <div class="keys">
+    <span>Drag</span><span>turn the view</span>
+    <span>Right-drag or Shift-drag</span><span>move the view</span>
+    <span>Wheel, pinch</span><span>zoom</span>
+    <span>Shift + wheel</span><span>front clip plane</span>
+    <span>Ctrl + Shift + wheel</span><span>back clip plane</span>
+    <span>Click a residue</span><span>select it (Shift-click: add; Ctrl-click: add or remove)</span>
+    <span>Double-click a residue</span><span>select its chain</span>
+    <span>Middle click a residue</span><span>centre on it</span>
+    <span>Ctrl-drag, Alt-drag</span><span>select in a box, in a lasso (with Shift: add)</span>
+    <span>Click on empty space</span><span>clear the selection</span>
+    <span><kbd>?</kbd></span><span>this help</span>
+    <span><kbd>/</kbd></span><span>the command line (brought back when closed)</span>
+    <span><kbd>L</kbd>, <kbd>Shift</kbd>+<kbd>L</kbd></span><span>the command log: shown or collapsed to the input line; large (half the page) or as before. Drag its top edge for its height</span>
+    <span><kbd>F</kbd></span><span>fit the models in the window</span>
+    <span><kbd>Ctrl</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></span><span>undo, redo</span>
+    <span><kbd>Esc</kbd></span><span>clear the selection, end a click tool</span>
+  </div>
+  <h3 style="margin-top:14px">Commands</h3>
+  <div class="note">Type <code>help</code> in the command line for the list, <code>help color</code> for one command. Examples: <code>open 1BRS</code>, <code>color #1 byhydrophobicity</code>, <code>coulombic #1</code>, <code>show /A:30-40 atoms</code>, <code>lighting full</code>, <code>graphics silhouettes true width 2</code>, <code>set bgColor white</code>, <code>turn y 90</code>, <code>zoom 1.5</code>, <code>save figure.png width 3000 transparentBackground true</code>.</div>
+  <div class="note">Each turn, move or zoom made with the mouse is logged as one command (<code>turn x 12.5 y -30.2</code>, <code>move x 4 y -2</code>, <code>zoom 1.25</code>), which typed again from the view before it gives the same view.</div>
+  <div class="note">Every panel, colour scheme and command is described on the <a href="/docs/studio" target="_blank" rel="noopener">Studio page</a> of the documentation.</div>
+  <div class="row" style="justify-content:flex-end;margin-top:12px"><button id="helpx" class="go">Close</button></div>
+</div></div>
+<div class="modal" id="alnm" hidden role="dialog" aria-modal="true" aria-labelledby="alnt"><div>
+  <h3 id="alnt">Add a sequence alignment</h3>
+  <div class="note">FASTA (aligned), A3M or Stockholm. The model's chains are aligned to the first sequence; the alignment stays in the project and is not sent anywhere.</div>
+  <div class="row"><label for="alnname">Name</label><input id="alnname" placeholder="for example kinase_family" spellcheck="false"></div>
+  <div class="row"><label for="alnfile">File</label><input type="file" id="alnfile" accept=".fasta,.fa,.faa,.a3m,.sto,.stockholm,.aln,.txt"></div>
+  <div class="row"><label for="alnfmt">Format</label><select id="alnfmt"><option value="">From the file name, else the text</option><option value="fasta">Aligned FASTA (lower case: residues)</option><option value="a3m">A3M (lower case: insertions, left out)</option><option value="stockholm">Stockholm</option></select></div>
+  <textarea id="alntext" rows="10" placeholder="or paste the alignment here" spellcheck="false"></textarea>
+  <div class="note err" id="alnerr"></div>
+  <div class="row" style="justify-content:flex-end"><button id="alncancel">Cancel</button><button id="alnsave" class="go">Save and colour</button></div>
+</div></div>
+<script src="/web/volume.js"></script>
+<script src="/web/colourscale.js"></script>
+<script src="/web/mapmesh.js"></script>
+<script src="/web/sugars.js"></script>
+<script src="/web/modelgeom.js"></script>
+<script src="/web/modelview.js"></script>
+<script src="/web/viewmatrix.js"></script>
+<script src="/web/lightpad.js"></script>
+<script src="/web/v3geom.js"></script>
+<script src="/web/snfg.js"></script>
+<script src="/web/placegeom.js"></script>
+<script src="/web/placescene.js"></script>
+<script src="/web/studioplace.js"></script>
+<script src="/web/studioiflabels.js"></script>
+<script src="/web/studiogeom.js"></script>
+<script src="/web/studioscene.js"></script>
+<script src="/web/studiocmd.js"></script>
+<script src="/web/studioannot.js"></script>
+<script src="/web/studioanalysis.js"></script>
+<script src="/web/studioseq.js"></script>
+<script src="/web/studiosentence.js"></script>
+<script src="/web/studiosuggest.js"></script>
+<script src="/web/studiocolour.js"></script>
+<script src="/web/studioattr.js"></script>
+<script src="/web/studiosym.js"></script>
+<script src="/web/studioligsite.js"></script>
+<script src="/web/studioalign.js"></script>
+<script src="/web/studiomorph.js"></script>
+<script src="/web/studiomovie.js"></script>
+<script src="/web/studiostates.js"></script>
+<script src="/web/studioscript.js"></script>
+<script src="/web/studiomaps.js"></script>
+<script src="/web/studiofit.js"></script>
+<script src="/web/studio.js"></script>
+</body>
+</html>

@@ -1,0 +1,2467 @@
+{
+"categories": [
+"audit_author",
+"em_3d_fitting",
+"em_3d_fitting_list",
+"em_3d_reconstruction",
+"em_buffer",
+"em_ctf_correction",
+"em_entity_assembly",
+"em_entity_assembly_molwt",
+"em_entity_assembly_naturalsource",
+"em_entity_assembly_recombinant",
+"em_euler_angle_assignment",
+"em_experiment",
+"em_helical_entity",
+"em_image_processing",
+"em_image_recording",
+"em_imaging",
+"em_motion_correction",
+"em_particle_selection",
+"em_sample_support",
+"em_single_particle_entity",
+"em_software",
+"em_specimen",
+"em_staining",
+"em_start_model",
+"em_vitrification",
+"entry",
+"exptl",
+"struct"
+],
+"dictionary": "mmcif_pdbx.dic",
+"items": {
+"_audit_author.address": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_audit_author.identifier_ORCID": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_audit_author.name": {
+"deposition": true,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_audit_author.pdbx_ordinal": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_3d_fitting.details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_3d_fitting.entry_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_3d_fitting.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_3d_fitting.initial_refinement_model_id": {
+"deposition": false,
+"deprecated": true,
+"enum": [],
+"key": false
+},
+"_em_3d_fitting.method": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_3d_fitting.overall_b_value": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_3d_fitting.ref_protocol": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"RIGID BODY FIT",
+"FLEXIBLE FIT",
+"BACKBONE TRACE",
+"AB INITIO MODEL",
+"OTHER"
+],
+"key": false
+},
+"_em_3d_fitting.ref_space": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"REAL",
+"RECIPROCAL"
+],
+"key": false
+},
+"_em_3d_fitting.software_name": {
+"deposition": false,
+"deprecated": true,
+"enum": [],
+"key": false
+},
+"_em_3d_fitting.target_criteria": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_3d_fitting_list.3d_fitting_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_3d_fitting_list.accession_code": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_3d_fitting_list.chain_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_3d_fitting_list.chain_residue_range": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_3d_fitting_list.details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_3d_fitting_list.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_3d_fitting_list.initial_refinement_model_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_3d_fitting_list.pdb_chain_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_3d_fitting_list.pdb_chain_residue_range": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_3d_fitting_list.pdb_entry_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_3d_fitting_list.source_name": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"PDB",
+"AlphaFold",
+"RoseTTAFold",
+"ModelAngelo",
+"ModelArchive",
+"SwissModel",
+"Modeller",
+"ITasser",
+"Other"
+],
+"key": false
+},
+"_em_3d_fitting_list.type": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"in silico model",
+"experimental model",
+"integrative model",
+"other"
+],
+"key": false
+},
+"_em_3d_reconstruction.actual_pixel_size": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_3d_reconstruction.algorithm": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"ALGEBRAIC (ARTS)",
+"SIMULTANEOUS ITERATIVE (SIRT)",
+"BACK PROJECTION",
+"EXACT BACK PROJECTION",
+"FOURIER SPACE"
+],
+"key": false
+},
+"_em_3d_reconstruction.citation_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_3d_reconstruction.ctf_correction_method": {
+"deposition": false,
+"deprecated": true,
+"enum": [],
+"key": false
+},
+"_em_3d_reconstruction.details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_3d_reconstruction.entry_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_3d_reconstruction.euler_angles_details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_3d_reconstruction.fsc_type": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"EVEN/ODD MAPS REFINED TOTALLY INDEPENDENT (GOLD STANDARD)",
+"EVEN/ODD MAPS REFINED AGAINST THE SAME MODEL (SEMI-INDEPENDENT)"
+],
+"key": false
+},
+"_em_3d_reconstruction.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_3d_reconstruction.image_processing_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_3d_reconstruction.magnification_calibration": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_3d_reconstruction.method": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_3d_reconstruction.nominal_pixel_size": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_3d_reconstruction.num_class_averages": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_3d_reconstruction.num_particles": {
+"deposition": true,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_3d_reconstruction.refinement_type": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"HALF-MAPS REFINED AGAINST SAME DATA",
+"HALF-MAPS REFINED INDEPENDENTLY",
+"HALF-MAPS REFINED WITH FREQUENCY RANGE OMITTED",
+"HALF-MAPS REFINED INDEPENDENTLY WITH FREQUENCY RANGE OMITTED",
+"OTHER"
+],
+"key": false
+},
+"_em_3d_reconstruction.resolution": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_3d_reconstruction.resolution_method": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"FSC 0.5 CUT-OFF",
+"FSC 0.33 CUT-OFF",
+"FSC 0.143 CUT-OFF",
+"FSC 3 SIGMA CUT-OFF",
+"FSC 1/2 BIT CUT-OFF",
+"DIFFRACTION PATTERN/LAYERLINES",
+"OTHER"
+],
+"key": false
+},
+"_em_3d_reconstruction.software": {
+"deposition": false,
+"deprecated": true,
+"enum": [],
+"key": false
+},
+"_em_3d_reconstruction.symmetry_type": {
+"deposition": true,
+"deprecated": false,
+"enum": [
+"POINT",
+"HELICAL",
+"2D CRYSTAL",
+"3D CRYSTAL"
+],
+"key": false
+},
+"_em_buffer.details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_buffer.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_buffer.name": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_buffer.pH": {
+"deposition": true,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_buffer.specimen_id": {
+"deposition": true,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_ctf_correction.amplitude_correction": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"YES",
+"NO"
+],
+"key": false
+},
+"_em_ctf_correction.amplitude_correction_factor": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_ctf_correction.amplitude_correction_space": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"REAL",
+"RECIPROCAL"
+],
+"key": false
+},
+"_em_ctf_correction.correction_operation": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"MULTIPLICATION",
+"DIVISION"
+],
+"key": false
+},
+"_em_ctf_correction.details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_ctf_correction.em_image_processing_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_ctf_correction.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_ctf_correction.phase_reversal": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"YES",
+"NO"
+],
+"key": false
+},
+"_em_ctf_correction.phase_reversal_anisotropic": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"YES",
+"NO"
+],
+"key": false
+},
+"_em_ctf_correction.phase_reversal_correction_space": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"REAL",
+"RECIPROCAL"
+],
+"key": false
+},
+"_em_ctf_correction.type": {
+"deposition": true,
+"deprecated": false,
+"enum": [
+"PHASE FLIPPING ONLY",
+"PHASE FLIPPING AND AMPLITUDE CORRECTION",
+"NONE"
+],
+"key": false
+},
+"_em_entity_assembly.assembly_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly.chimera": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"YES",
+"NO"
+],
+"key": false
+},
+"_em_entity_assembly.details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly.ebi_cell": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly.ebi_cellular_location": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly.ebi_engineered": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"YES",
+"NO"
+],
+"key": false
+},
+"_em_entity_assembly.ebi_expression_system": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly.ebi_expression_system_plasmid": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly.ebi_organelle": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly.ebi_organism_common": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly.ebi_organism_scientific": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly.ebi_strain": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly.ebi_tissue": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly.entity_id_list": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly.go_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_entity_assembly.ipr_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly.mutant_flag": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"YES",
+"NO"
+],
+"key": false
+},
+"_em_entity_assembly.name": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_entity_assembly.number_of_copies": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly.oligomeric_details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly.parent_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_entity_assembly.source": {
+"deposition": true,
+"deprecated": false,
+"enum": [
+"NATURAL",
+"RECOMBINANT",
+"MULTIPLE SOURCES",
+"SYNTHETIC"
+],
+"key": false
+},
+"_em_entity_assembly.synonym": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly.type": {
+"deposition": true,
+"deprecated": false,
+"enum": [
+"TISSUE",
+"CELL",
+"ORGANELLE OR CELLULAR COMPONENT",
+"COMPLEX",
+"VIRUS",
+"RIBOSOME"
+],
+"key": false
+},
+"_em_entity_assembly_molwt.entity_assembly_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_entity_assembly_molwt.experimental_flag": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"YES",
+"NO"
+],
+"key": false
+},
+"_em_entity_assembly_molwt.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_entity_assembly_molwt.method": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly_molwt.units": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"MEGADALTONS",
+"KILODALTONS/NANOMETER"
+],
+"key": false
+},
+"_em_entity_assembly_molwt.value": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly_naturalsource.cell": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly_naturalsource.cellular_location": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly_naturalsource.details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly_naturalsource.entity_assembly_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_entity_assembly_naturalsource.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_entity_assembly_naturalsource.ncbi_tax_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_entity_assembly_naturalsource.organ": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly_naturalsource.organelle": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly_naturalsource.organism": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_entity_assembly_naturalsource.strain": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly_naturalsource.tissue": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly_recombinant.cell": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly_recombinant.entity_assembly_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_entity_assembly_recombinant.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_entity_assembly_recombinant.ncbi_tax_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_entity_assembly_recombinant.organism": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_entity_assembly_recombinant.plasmid": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_entity_assembly_recombinant.strain": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_euler_angle_assignment.details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_euler_angle_assignment.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_euler_angle_assignment.image_processing_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_euler_angle_assignment.order": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"INITIAL",
+"FINAL"
+],
+"key": true
+},
+"_em_euler_angle_assignment.proj_matching_angular_sampling": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_euler_angle_assignment.proj_matching_merit_function": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_euler_angle_assignment.proj_matching_num_projections": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_euler_angle_assignment.type": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"PROJECTION MATCHING",
+"COMMON LINE",
+"ANGULAR RECONSTITUTION",
+"COMMON LINE",
+"RANDOM ASSIGNMENT",
+"NOT APPLICABLE",
+"MAXIMUM LIKELIHOOD",
+"OTHER"
+],
+"key": true
+},
+"_em_experiment.aggregation_state": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"2D ARRAY",
+"3D ARRAY",
+"HELICAL ARRAY",
+"FILAMENT",
+"PARTICLE",
+"TISSUE",
+"CELL"
+],
+"key": true
+},
+"_em_experiment.entity_assembly_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_experiment.entry_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_experiment.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_experiment.reconstruction_method": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"SINGLE PARTICLE",
+"HELICAL",
+"CRYSTALLOGRAPHY",
+"SUBTOMOGRAM AVERAGING",
+"TOMOGRAPHY"
+],
+"key": true
+},
+"_em_experiment.specimen_type": {
+"deposition": false,
+"deprecated": true,
+"enum": [],
+"key": false
+},
+"_em_helical_entity.angular_rotation_per_subunit": {
+"deposition": true,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_helical_entity.axial_rise_per_subunit": {
+"deposition": true,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_helical_entity.axial_symmetry": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_helical_entity.details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_helical_entity.dyad": {
+"deposition": false,
+"deprecated": true,
+"enum": [
+"YES",
+"NO"
+],
+"key": false
+},
+"_em_helical_entity.entity_assembly_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_helical_entity.hand": {
+"deposition": false,
+"deprecated": true,
+"enum": [],
+"key": false
+},
+"_em_helical_entity.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_helical_entity.image_processing_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_image_processing.details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_image_processing.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_image_processing.image_recording_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_image_recording.average_exposure_time": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_image_recording.avg_electron_dose_per_image": {
+"deposition": true,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_image_recording.avg_electron_dose_per_subtomogram": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_image_recording.details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_image_recording.detector_mode": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"COUNTING",
+"INTEGRATING",
+"SUPER-RESOLUTION",
+"OTHER"
+],
+"key": false
+},
+"_em_image_recording.film_or_detector_model": {
+"deposition": true,
+"deprecated": false,
+"enum": [
+"AGFA SCIENTA FILM",
+"KODAK 4489 FILM",
+"KODAK SO-163 FILM",
+"GENERIC FILM",
+"GENERIC IMAGE PLATES",
+"DECTRIS ARINA (0.2k x 0.2k)",
+"DECTRIS ELA (1k x 0.5k)",
+"DECTRIS SINGLA (1k x 1k)",
+"DIRECT ELECTRON APOLLO (4k x 4k)",
+"DIRECT ELECTRON DE-10 (5k x 4k)",
+"DIRECT ELECTRON DE-12 (4k x 3k)",
+"DIRECT ELECTRON DE-16 (4k x 4k)",
+"DIRECT ELECTRON DE-20 (5k x 3k)",
+"DIRECT ELECTRON DE-64 (8k x 8k)",
+"FEI CETA (4k x 4k)",
+"FEI EAGLE (2k x 2k)",
+"FEI EAGLE (4k x 4k)",
+"FEI FALCON I (4k x 4k)",
+"FEI FALCON II (4k x 4k)",
+"FEI FALCON III (4k x 4k)",
+"FEI FALCON IV (4k x 4k)",
+"GATAN ALPINE (2.3k x 3.2k)",
+"GATAN ALPINE VISTA (5.7k x 4k)",
+"GATAN CLEARVIEW (4k x 4k)",
+"GATAN K2 (4k x 4k)",
+"GATAN K2 BASE (4k x 4k)",
+"GATAN K2 IS (4k x 4k)",
+"GATAN K2 QUANTUM (4k x 4k)",
+"GATAN K2 SUMMIT (4k x 4k)",
+"GATAN K3 (6k x 4k)",
+"GATAN K3 BIOCONTINUUM (6k x 4k)",
+"GATAN K3 BIOQUANTUM (6k x 4k)",
+"GATAN K3 IS BASE (3.4k x 4k)",
+"GATAN K3 IS (5.7k x 4k)",
+"GATAN METRO (2k x 2k)",
+"GATAN MULTISCAN",
+"GATAN ONEVIEW (4k x 4k)",
+"GATAN ORIUS SC200 (2k x 2k)",
+"GATAN ORIUS SC600 (2.7k x 2.7k)",
+"GATAN ORIUS SC1000 (4k x 2.7k)",
+"GATAN RIO16 (4k x 4k)",
+"GATAN RIO 9 (3k x 3k)",
+"GATAN RIO 4 (2k x 2k)",
+"GATAN ULTRASCAN 1000 (2k x 2k)",
+"GATAN ULTRASCAN 4000 (4k x 4k)",
+"GATAN ULTRASCAN 10000 (10k x 10k)",
+"GATAN STELLA (0.5k x 0.5k)",
+"GATAN STELLA (1k x 0.5k)",
+"GENERIC GATAN (2k x 2k)",
+"GENERIC GATAN (4k x 4k)",
+"GENERIC GATAN",
+"PROSCAN TEM-PIV (2k x 2k)",
+"SIA 15C (3k x 3k)",
+"TFS FALCON 4i (4k x 4k)",
+"TFS FALCON C (2k x 2k)",
+"TVIPS TEMCAM-F816 (8k x 8k)",
+"TVIPS TEMCAM-F415 (4k x 4k)",
+"TVIPS TEMCAM-F416 (4k x 4k)",
+"TVIPS TEMCAM-F216 (2k x 2k)",
+"TVIPS TEMCAM-F224 (2k x 2k)",
+"GENERIC TVIPS (2k x 2k)",
+"GENERIC TVIPS (4k x 4k)",
+"GENERIC TVIPS",
+"GENERIC CCD (2k x 2k)",
+"GENERIC CCD (4k x 4k)",
+"GENERIC CCD",
+"OTHER"
+],
+"key": false
+},
+"_em_image_recording.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_image_recording.imaging_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_image_recording.num_diffraction_images": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_image_recording.num_grids_imaged": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_image_recording.num_real_images": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.accelerating_voltage": {
+"deposition": true,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.alignment_procedure": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"NONE",
+"BASIC",
+"ZEMLIN TABLEAU",
+"COMA FREE",
+"OTHER"
+],
+"key": false
+},
+"_em_imaging.astigmatism": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.c2_aperture_diameter": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.calibrated_defocus_max": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.calibrated_defocus_min": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.calibrated_magnification": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.citation_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.cryogen": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"NITROGEN",
+"HELIUM"
+],
+"key": false
+},
+"_em_imaging.date": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.detector_distance": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.detector_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.electron_beam_tilt_params": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.electron_dose": {
+"deposition": false,
+"deprecated": true,
+"enum": [],
+"key": false
+},
+"_em_imaging.electron_source": {
+"deposition": true,
+"deprecated": false,
+"enum": [
+"FIELD EMISSION GUN",
+"LAB6",
+"TUNGSTEN HAIRPIN",
+"OTHER"
+],
+"key": false
+},
+"_em_imaging.energy_filter": {
+"deposition": false,
+"deprecated": true,
+"enum": [],
+"key": false
+},
+"_em_imaging.energy_window": {
+"deposition": false,
+"deprecated": true,
+"enum": [],
+"key": false
+},
+"_em_imaging.entry_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_imaging.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_imaging.illumination_mode": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"FLOOD BEAM",
+"SPOT SCAN",
+"OTHER"
+],
+"key": true
+},
+"_em_imaging.microscope_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.microscope_model": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"FEI MORGAGNI",
+"FEI POLARA 300",
+"FEI TALOS ARCTICA",
+"FEI TECNAI 10",
+"FEI TECNAI 12",
+"FEI TECNAI 20",
+"FEI TECNAI F20",
+"FEI TECNAI F30",
+"FEI TECNAI ARCTICA",
+"FEI TECNAI SPHERA",
+"FEI TECNAI SPIRIT",
+"FEI/PHILIPS CM10",
+"FEI/PHILIPS CM12",
+"FEI/PHILIPS CM120T",
+"FEI/PHILIPS CM200FEG",
+"FEI/PHILIPS CM200FEG/SOPHIE",
+"FEI/PHILIPS CM200FEG/ST",
+"FEI/PHILIPS CM200FEG/UT",
+"FEI/PHILIPS CM200T",
+"FEI/PHILIPS CM300FEG/HE",
+"FEI/PHILIPS CM300FEG/ST",
+"FEI/PHILIPS CM300FEG/T",
+"FEI/PHILIPS EM400",
+"FEI/PHILIPS EM420",
+"HITACHI EF2000",
+"HITACHI EF3000",
+"HITACHI H7600",
+"HITACHI HF2000",
+"HITACHI HF3000",
+"HITACHI H3000 UHVEM",
+"HITACHI H-9500SD",
+"JEOL 100B",
+"JEOL 100CX",
+"JEOL 1000EES",
+"JEOL 1010",
+"JEOL 1200",
+"JEOL 1200EX",
+"JEOL 1200EXII",
+"JEOL 1230",
+"JEOL 1400",
+"JEOL 1400/HR + YPS FEG",
+"JEOL 2000EX",
+"JEOL 2000EXII",
+"JEOL 2010",
+"JEOL 2010F",
+"JEOL 2010HT",
+"JEOL 2010HC",
+"JEOL 2010UHR",
+"JEOL 2011",
+"JEOL 2100",
+"JEOL 2100F",
+"JEOL 2200FS",
+"JEOL 2200FSC",
+"JEOL 3000SFF",
+"JEOL 3100FEF",
+"JEOL 3100FFC",
+"JEOL 3200FS",
+"JEOL 3200FSC",
+"JEOL JEM-F200",
+"JEOL KYOTO-3000SFF",
+"JEOL 3200FSC",
+"JEOL 4000",
+"JEOL 4000EX",
+"JEOL CRYO ARM 200",
+"JEOL CRYO ARM 300",
+"SHUIMU TOTEM 120S",
+"SHUIMU TOTEM 200S",
+"SHUIMU TOTEM 300S",
+"SIEMENS SULEIKA",
+"TFS GLACIOS",
+"TFS KRIOS",
+"TFS TALOS",
+"TFS TALOS F200C",
+"TFS TALOS L120C",
+"TFS TITAN THEMIS",
+"TFS TUNDRA",
+"ZEISS LEO912",
+"ZEISS LIBRA120PLUS"
+],
+"key": true
+},
+"_em_imaging.microscope_serial_number": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.microscope_version": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.mode": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"4D-STEM",
+"BRIGHT FIELD",
+"DARK FIELD",
+"DIFFRACTION",
+"OTHER"
+],
+"key": true
+},
+"_em_imaging.nominal_cs": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.nominal_defocus_max": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.nominal_defocus_min": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.nominal_magnification": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.objective_aperture": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.recording_temperature_maximum": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.recording_temperature_minimum": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.residual_tilt": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.sample_support_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.scans_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.specimen_holder_model": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"FEI TITAN KRIOS AUTOGRID HOLDER",
+"FISCHIONE 2550",
+"FISCHIONE INSTRUMENTS DUAL AXIS TOMOGRAPHY HOLDER",
+"GATAN 626 SINGLE TILT LIQUID NITROGEN CRYO TRANSFER HOLDER",
+"GATAN 910 MULTI-SPECIMEN SINGLE TILT CRYO TRANSFER HOLDER",
+"GATAN 914 HIGH TILT LIQUID NITROGEN CRYO TRANSFER TOMOGRAPHY HOLDER",
+"GATAN 915 DOUBLE TILT LIQUID NITROGEN CRYO TRANSFER HOLDER",
+"GATAN CHDT 3504 DOUBLE TILT HIGH RESOLUTION NITROGEN COOLING HOLDER",
+"GATAN CT3500 SINGLE TILT LIQUID NITROGEN CRYO TRANSFER HOLDER",
+"GATAN CT3500TR SINGLE TILT ROTATION LIQUID NITROGEN CRYO TRANSFER HOLDER",
+"GATAN ELSA 698 SINGLE TILT LIQUID NITROGEN CRYO TRANSFER HOLDER",
+"GATAN HC 3500 SINGLE TILT HEATING/NITROGEN COOLING HOLDER",
+"GATAN HCHDT 3010 DOUBLE TILT HIGH RESOLUTION HELIUM COOLING HOLDER",
+"GATAN HCHST 3008 SINGLE TILT HIGH RESOLUTION HELIUM COOLING HOLDER",
+"GATAN HELIUM",
+"GATAN LIQUID NITROGEN",
+"GATAN UHRST 3500 SINGLE TILT ULTRA HIGH RESOLUTION NITROGEN COOLING HOLDER",
+"GATAN ULTDT ULTRA LOW TEMPERATURE DOUBLE TILT HELIUM COOLING HOLDER",
+"GATAN ULTST ULTRA LOW TEMPERATURE SINGLE TILT HELIUM COOLING HOLDER",
+"HOME BUILD",
+"JEOL",
+"JEOL CRYOSPECPORTER",
+"JEOL 3200FSC CRYOHOLDER",
+"PHILIPS ROTATION HOLDER",
+"SIDE ENTRY, EUCENTRIC",
+"OTHER"
+],
+"key": false
+},
+"_em_imaging.specimen_holder_type": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.specimen_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_imaging.temperature": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.tilt_angle_max": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_imaging.tilt_angle_min": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_motion_correction.details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_motion_correction.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_motion_correction.image_processing_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_motion_correction.type": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"NONE",
+"WHOLE MICROGRAPH",
+"MICROGRAPH PATCHES",
+"PER PARTICLE"
+],
+"key": false
+},
+"_em_particle_selection.details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_particle_selection.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_particle_selection.image_processing_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_particle_selection.method": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_particle_selection.num_particles_selected": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_particle_selection.reference_model": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_sample_support.citation_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_sample_support.details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_sample_support.film_material": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"CARBON",
+"FORMVAR PLUS CARBON",
+"CELLULOSE ACETATE PLUS CARBON",
+"PARLODION PLUS CARBON",
+"HOLEY CARBON",
+"SILICON DIOXIDE"
+],
+"key": false
+},
+"_em_sample_support.grid_material": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"COPPER",
+"COPPER/PALLADIUM",
+"COPPER/RHODIUM",
+"GOLD",
+"GRAPHENE OXIDE",
+"NICKEL",
+"NICKEL/TITANIUM",
+"PLATINUM",
+"SILICON NITRIDE",
+"TUNGSTEN",
+"TITANIUM",
+"MOLYBDENUM"
+],
+"key": false
+},
+"_em_sample_support.grid_mesh_size": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_sample_support.grid_type": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"PELCO Ultrathin Carbon with Lacey Carbon",
+"Quantifoil",
+"Quantifoil R0.6/1",
+"Quantifoil R1/1",
+"Quantifoil R1/2",
+"Quantifoil R1/4",
+"Quantifoil R2/1",
+"Quantifoil R2/2",
+"Quantifoil R2/4",
+"Quantifoil R3/3",
+"Quantifoil R3/5",
+"Quantifoil R3.5/1",
+"Quantifoil R1.2/1.3",
+"Quantifoil R1.2/20",
+"Quantifoil Active R2/1",
+"Quantifoil Active R1.6/0.9",
+"Quantifoil Active R1.2/0.8",
+"HexAuFoil",
+"UltrAuFoil",
+"UltrAuFoil R0./1",
+"UltrAuFoil R1.2/1.3",
+"UltrAuFoil R2/2",
+"Au-flat 1.2/1.3",
+"C-flat",
+"C-flat-1.2/1.3",
+"C-flat-2/1",
+"C-flat-1/1",
+"C-flat-2/2",
+"EMS Formvar Carbon",
+"EMS Lacey Carbon",
+"SPT Labtech self-wicking R1.2/0.8",
+"ANTcryo ANTA Au300 R1.2/1.3",
+"ANTcryo ANTA Cu300 R1.2/1.3",
+"ANTcryo ANTA Au400 R1.2/1.3",
+"ANTcryo ANTA Au300 R2.0/1.0",
+"Homemade"
+],
+"key": false
+},
+"_em_sample_support.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_sample_support.method": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_sample_support.pretreatment": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_sample_support.specimen_id": {
+"deposition": true,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_single_particle_entity.entry_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_single_particle_entity.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_single_particle_entity.image_processing_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_single_particle_entity.point_symmetry": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_single_particle_entity.symmetry_type": {
+"deposition": false,
+"deprecated": true,
+"enum": [
+"ASYMMETRIC",
+"CYCLIC",
+"DIHEDRAL",
+"TETRAHEDRAL",
+"OCTAHEDRAL",
+"ICOSAHEDRAL",
+"MIXED SYMMETRY"
+],
+"key": false
+},
+"_em_software.category": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"IMAGE ACQUISITION",
+"PARTICLE SELECTION",
+"VOLUME SELECTION",
+"CLASSIFICATION",
+"MASKING",
+"RECONSTRUCTION",
+"INITIAL EULER ASSIGNMENT",
+"FINAL EULER ASSIGNMENT",
+"CTF CORRECTION",
+"LAYERLINE INDEXING",
+"DIFFRACTION INDEXING",
+"MODEL FITTING",
+"MODEL REFINEMENT",
+"SERIES ALIGNMENT",
+"MOLECULAR REPLACEMENT",
+"LATTICE DISTORTION CORRECTION",
+"SYMMETRY DETERMINATION",
+"CRYSTALLOGRAPHY MERGING",
+"EWALD SPHERE CORRECTION",
+"OTHER"
+],
+"key": false
+},
+"_em_software.details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_software.fitting_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_software.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_software.image_processing_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_software.imaging_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_software.name": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"2dx",
+"3dmod",
+"ACE",
+"ADP_EM",
+"AIMLESS",
+"Amber",
+"AmiraFPM",
+"Appion",
+"Arachnid",
+"AreTomo",
+"ARP/wARP",
+"ASTRA-TOOLBOX",
+"Auto3DEM",
+"AV3",
+"Brandeis Helical Package",
+"Buccaneer",
+"BUSTER",
+"Bsoft",
+"Build_Fspace",
+"CCP4 package",
+"CHARMM",
+"cisTEM",
+"CNS",
+"COMET",
+"Confidence Maps",
+"Coot",
+"Cow",
+"crYOLO",
+"cryoDRGN",
+"cryoDRGN2",
+"CryoCloud",
+"CryoSMART",
+"cryoSPARC",
+"CrystFEL",
+"CTFFIND",
+"ctfit",
+"CTFPHASEFLIP",
+"CTFTILT",
+"DataSMART",
+"DE-IM",
+"DeepEMhancer",
+"DIALS",
+"DigitalMicrograph",
+"DireX",
+"DockEM",
+"DoG Picker",
+"Dynamo",
+"eLite3D",
+"emClarity",
+"EM-Menu",
+"EM-Tools",
+"EM3DR",
+"EMAN",
+"EMAN2",
+"EMIRA",
+"EMPFT",
+"EMfit",
+"EMReady",
+"EOS",
+"EPU",
+"EPU-D",
+"ERRASER",
+"eTasED",
+"ETHAN",
+"eTomo",
+"FEI tomography",
+"FindEM",
+"FitCTF2",
+"Flex-EM",
+"FOCUS",
+"FREALIGN",
+"FREALIX",
+"GAPSTOP_TM",
+"Gautomatch",
+"Gctf",
+"gEMfitter",
+"GisSPA",
+"Gorgon",
+"HADDOCK",
+"HARUSPEX",
+"Helicon",
+"HHPred",
+"hsearch_lorentz",
+"I3",
+"I-TASSER",
+"ICON",
+"IHRSR",
+"IMAGIC",
+"IMIRS",
+"IMOD",
+"iMODFIT",
+"IMP",
+"IPET",
+"IPLT",
+"ISOLDE",
+"J3DR",
+"JADAS",
+"JALIGN",
+"jspr",
+"JSUBTOMO",
+"LAFTER",
+"LIBG",
+"Latitude",
+"Leginon",
+"M",
+"MATLAB",
+"MDFF",
+"MemBrain",
+"ModelAngelo",
+"MODELLER",
+"MOLREP",
+"MPSA",
+"MRC IMAGE PROCESSING PACKAGE",
+"MotionCorr2",
+"NAMD",
+"NOVACTF",
+"novaSTA",
+"O",
+"PACEtomo",
+"Panta Rhei",
+"Pathwalking",
+"PEET",
+"PHENIX",
+"PHOELIX",
+"POINTLESS",
+"PowerFit",
+"PRIISM/IVE",
+"PRIME",
+"PROTOMO",
+"PyMOL",
+"PyTo",
+"PyTom",
+"RAPTOR",
+"Refine_Fspace",
+"REFMAC",
+"ResMap",
+"RELION",
+"RSRef",
+"RobEM",
+"Rosetta",
+"RosettaEM",
+"ROTAN",
+"Ruby-Helix",
+"Scipion",
+"Sculptor",
+"Servalcat",
+"SerialEM",
+"SHELXD",
+"Signature",
+"SIMPLE",
+"Situs",
+"SmartScope",
+"SPARX",
+"SPHIRE",
+"SPIDER",
+"SPRING",
+"subTOM",
+"STOPGAP",
+"SUPER",
+"Super-sampling SART",
+"SUPRIM",
+"TEMPy",
+"TIGRIS",
+"TOM",
+"TOM Toolbox",
+"TOMO3D",
+"TOMOCTF",
+"TomoAlign",
+"TOMOMAN",
+"Topaz",
+"UCSF Chimera",
+"UCSF ChimeraX",
+"UCSF Tomography",
+"UCSFImage",
+"UCSFImage4",
+"URO",
+"Velox",
+"VMD",
+"Warp",
+"X-PLOR",
+"X3D",
+"Xmipp",
+"YUP"
+],
+"key": false
+},
+"_em_software.reference_DOI": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_software.version": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_specimen.concentration": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_specimen.details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_specimen.embedding_applied": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"YES",
+"NO"
+],
+"key": true
+},
+"_em_specimen.experiment_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_specimen.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_specimen.shadowing_applied": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"YES",
+"NO"
+],
+"key": true
+},
+"_em_specimen.staining_applied": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"YES",
+"NO"
+],
+"key": true
+},
+"_em_specimen.vitrification_applied": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"YES",
+"NO"
+],
+"key": true
+},
+"_em_staining.details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_staining.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_staining.material": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_staining.specimen_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_staining.type": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"NEGATIVE",
+"POSITIVE",
+"NONE"
+],
+"key": true
+},
+"_em_start_model.details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_start_model.emdb_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_start_model.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_start_model.image_processing_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_start_model.insilico_model": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_start_model.orthogonal_tilt_angle1": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_start_model.orthogonal_tilt_angle2": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_start_model.orthogonal_tilt_num_images": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_start_model.other": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_start_model.pdb_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_start_model.random_conical_tilt_angle": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_start_model.random_conical_tilt_num_images": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_start_model.type": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"RANDOM CONICAL TILT",
+"ORTHOGONAL TILT",
+"EMDB MAP",
+"PDB ENTRY",
+"INSILICO MODEL",
+"NONE",
+"OTHER"
+],
+"key": true
+},
+"_em_vitrification.chamber_temperature": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_vitrification.citation_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_vitrification.cryogen_name": {
+"deposition": true,
+"deprecated": false,
+"enum": [
+"HELIUM",
+"NITROGEN",
+"PROPANE",
+"ETHANE",
+"ETHANE-PROPANE",
+"METHANE",
+"FREON 22",
+"FREON 12",
+"OTHER"
+],
+"key": false
+},
+"_em_vitrification.details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_vitrification.entry_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_vitrification.humidity": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_vitrification.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_vitrification.instrument": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"CHAMELEON",
+"CRYOGENIUM",
+"CRYOSOL VITROJET",
+"CRYOWRITER",
+"EMS-002 RAPID IMMERSION FREEZER",
+"FEI VITROBOT MARK I",
+"FEI VITROBOT MARK II",
+"FEI VITROBOT MARK III",
+"FEI VITROBOT MARK IV",
+"GATAN CRYOPLUNGE 3",
+"HOMEMADE PLUNGER",
+"LEICA PLUNGER",
+"LEICA EM GP",
+"LEICA EM GP2",
+"LEICA EM CPC",
+"LEICA KF80",
+"REICHERT-JUNG PLUNGER",
+"SPOTITON",
+"SPT LABTECH CHAMELEON",
+"ZEISS PLUNGE FREEZER CRYOBOX"
+],
+"key": false
+},
+"_em_vitrification.method": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_vitrification.sample_preparation_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_vitrification.specimen_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_em_vitrification.temp": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_em_vitrification.time_resolved_state": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_entry.id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_entry.pdbx_DOI": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_exptl.absorpt_coefficient_mu": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_exptl.absorpt_correction_T_max": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_exptl.absorpt_correction_T_min": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_exptl.absorpt_correction_type": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"analytical",
+"cylinder",
+"empirical",
+"gaussian",
+"integration",
+"multi-scan",
+"none",
+"numerical",
+"psi-scan",
+"refdelf",
+"sphere"
+],
+"key": false
+},
+"_exptl.absorpt_process_details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_exptl.crystals_number": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_exptl.details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_exptl.entry_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_exptl.method": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"X-RAY DIFFRACTION",
+"NEUTRON DIFFRACTION",
+"FIBER DIFFRACTION",
+"ELECTRON CRYSTALLOGRAPHY",
+"ELECTRON MICROSCOPY",
+"SOLUTION NMR",
+"SOLID-STATE NMR",
+"SOLUTION SCATTERING",
+"POWDER DIFFRACTION",
+"INFRARED SPECTROSCOPY",
+"EPR",
+"FLUORESCENCE TRANSFER",
+"THEORETICAL MODEL"
+],
+"key": true
+},
+"_exptl.method_details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_struct.entry_id": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": true
+},
+"_struct.pdbx_CASP_flag": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"Y",
+"N"
+],
+"key": false
+},
+"_struct.pdbx_center_of_mass_x": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_struct.pdbx_center_of_mass_y": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_struct.pdbx_center_of_mass_z": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_struct.pdbx_descriptor": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_struct.pdbx_details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_struct.pdbx_formula_weight": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_struct.pdbx_formula_weight_method": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_struct.pdbx_model_details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_struct.pdbx_model_type_details": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_struct.pdbx_structure_determination_methodology": {
+"deposition": false,
+"deprecated": false,
+"enum": [
+"experimental",
+"integrative",
+"computational"
+],
+"key": false
+},
+"_struct.pdbx_title_text": {
+"deposition": false,
+"deprecated": false,
+"enum": [],
+"key": false
+},
+"_struct.title": {
+"deposition": true,
+"deprecated": false,
+"enum": [],
+"key": false
+}
+},
+"source": "https://mmcif.wwpdb.org/dictionaries/ascii/mmcif_pdbx_v50.dic",
+"version": "5.419"
+}

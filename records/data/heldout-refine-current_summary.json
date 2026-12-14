@@ -1,0 +1,3055 @@
+{
+ "summary": {
+  "fas": {
+   "development": false,
+   "medians": {
+    "RELION": 0.6242,
+    "cryoSPARC": 0.6526,
+    "Celeris": 0.6599,
+    "RELION mask Blush": 0.6565,
+    "RELION mask": 0.6372,
+    "Celeris current": 0.6711
+   },
+   "spreads": {
+    "RELION": 0.0036,
+    "cryoSPARC": 0.0029,
+    "Celeris": 0.0002,
+    "RELION mask Blush": 0.0075,
+    "RELION mask": 0.0042,
+    "Celeris current": 0.0002
+   },
+   "values": {
+    "RELION": [
+     0.6242,
+     0.6256,
+     0.622
+    ],
+    "cryoSPARC": [
+     0.6526,
+     0.6548,
+     0.6519
+    ],
+    "Celeris": [
+     0.6601,
+     0.6599,
+     0.6599
+    ],
+    "RELION mask Blush": [
+     0.6522,
+     0.6565,
+     0.6597
+    ],
+    "RELION mask": [
+     0.64,
+     0.6358,
+     0.6372
+    ],
+    "Celeris current": [
+     0.6711,
+     0.6712,
+     0.671
+    ]
+   },
+   "best_configured": "RELION mask Blush",
+   "pairs": {
+    "Celeris current vs Celeris": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "Celeris current ahead",
+     "floor": 0.0004,
+     "median_diff": 0.0112,
+     "median_diff_per_map": 0.0125
+    },
+    "Celeris current vs cryoSPARC": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.0058,
+     "median_diff": 0.0185,
+     "median_diff_per_map": 0.0163
+    },
+    "Celeris current vs RELION": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "Celeris current ahead",
+     "floor": 0.0072,
+     "median_diff": 0.0469,
+     "median_diff_per_map": 0.0425
+    },
+    "Celeris current vs RELION best configured": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.015,
+     "median_diff": 0.0146,
+     "median_diff_per_map": 0.0113,
+     "best": "RELION mask Blush"
+    },
+    "Celeris vs cryoSPARC": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.0058,
+     "median_diff": 0.0073,
+     "median_diff_per_map": 0.0038
+    },
+    "Celeris vs RELION": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.0072,
+     "median_diff": 0.0357,
+     "median_diff_per_map": 0.03
+    },
+    "Celeris vs RELION best configured": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.015,
+     "median_diff": 0.0034,
+     "median_diff_per_map": -0.0012,
+     "best": "RELION mask Blush"
+    }
+   },
+   "time": {
+    "per_seed": [
+     {
+      "seed": 1,
+      "old_s": 531.5,
+      "new_s": 1063.5,
+      "old_card": "RTX 4500 Ada Generation",
+      "new_card": "RTX 4500 Ada Generation",
+      "ratio": 2.0
+     },
+     {
+      "seed": 2,
+      "old_s": 318.6,
+      "new_s": 548.7,
+      "old_card": "RTX PRO 4500 Blackwell",
+      "new_card": "RTX PRO 4500 Blackwell",
+      "ratio": 1.72
+     },
+     {
+      "seed": 3,
+      "old_s": 316.4,
+      "new_s": 553.7,
+      "old_card": "RTX PRO 4500 Blackwell",
+      "new_card": "RTX PRO 4500 Blackwell",
+      "ratio": 1.75
+     }
+    ],
+    "same_card_seeds": 3,
+    "ratio_same_card": 1.74
+   }
+  },
+  "rool": {
+   "development": false,
+   "medians": {
+    "RELION": 0.171,
+    "cryoSPARC": 0.2328,
+    "Celeris": 0.2254,
+    "RELION mask Blush": 0.2317,
+    "RELION mask": 0.2041,
+    "Celeris current": 0.2218
+   },
+   "spreads": {
+    "RELION": 0.0018,
+    "cryoSPARC": 0.0006,
+    "Celeris": 0.0014,
+    "RELION mask Blush": 0.0007,
+    "RELION mask": 0.0011,
+    "Celeris current": 0.0007
+   },
+   "values": {
+    "RELION": [
+     0.1724,
+     0.171,
+     0.1706
+    ],
+    "cryoSPARC": [
+     0.2326,
+     0.2328,
+     0.2332
+    ],
+    "Celeris": [
+     0.2254,
+     0.2261,
+     0.2247
+    ],
+    "RELION mask Blush": [
+     0.2313,
+     0.2317,
+     0.232
+    ],
+    "RELION mask": [
+     0.2045,
+     0.2034,
+     0.2041
+    ],
+    "Celeris current": [
+     0.2222,
+     0.2218,
+     0.2215
+    ]
+   },
+   "best_configured": "RELION mask Blush",
+   "pairs": {
+    "Celeris current vs Celeris": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.0028,
+     "median_diff": -0.0036,
+     "median_diff_per_map": -0.0001
+    },
+    "Celeris current vs cryoSPARC": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "cryoSPARC ahead",
+     "floor": 0.0014,
+     "median_diff": -0.011,
+     "median_diff_per_map": -0.0077
+    },
+    "Celeris current vs RELION": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "Celeris current ahead",
+     "floor": 0.0036,
+     "median_diff": 0.0508,
+     "median_diff_per_map": 0.0493
+    },
+    "Celeris current vs RELION best configured": {
+     "frozen": "RELION best configured ahead",
+     "with_floor": "RELION best configured ahead",
+     "floor": 0.0014,
+     "median_diff": -0.0099,
+     "median_diff_per_map": -0.0056,
+     "best": "RELION mask Blush"
+    },
+    "Celeris vs cryoSPARC": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "cryoSPARC ahead",
+     "floor": 0.0028,
+     "median_diff": -0.0074,
+     "median_diff_per_map": -0.0076
+    },
+    "Celeris vs RELION": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.0036,
+     "median_diff": 0.0544,
+     "median_diff_per_map": 0.0494
+    },
+    "Celeris vs RELION best configured": {
+     "frozen": "RELION best configured ahead",
+     "with_floor": "RELION best configured ahead",
+     "floor": 0.0028,
+     "median_diff": -0.0063,
+     "median_diff_per_map": -0.0055,
+     "best": "RELION mask Blush"
+    }
+   },
+   "time": {
+    "per_seed": [
+     {
+      "seed": 1,
+      "old_s": 257.2,
+      "new_s": 504.8,
+      "old_card": "RTX PRO 4500 Blackwell",
+      "new_card": "RTX PRO 4500 Blackwell",
+      "ratio": 1.96
+     },
+     {
+      "seed": 2,
+      "old_s": 247.5,
+      "new_s": 476.5,
+      "old_card": "RTX PRO 4500 Blackwell",
+      "new_card": "RTX PRO 4500 Blackwell",
+      "ratio": 1.93
+     },
+     {
+      "seed": 3,
+      "old_s": 251.2,
+      "new_s": 505.2,
+      "old_card": "RTX PRO 4500 Blackwell",
+      "new_card": "RTX PRO 4500 Blackwell",
+      "ratio": 2.01
+     }
+    ],
+    "same_card_seeds": 3,
+    "ratio_same_card": 2.01
+   }
+  },
+  "cnga1": {
+   "development": false,
+   "medians": {
+    "RELION": 0.3907,
+    "cryoSPARC": -0.0737,
+    "Celeris": 0.4611,
+    "RELION mask Blush": 0.403,
+    "RELION mask": 0.4123,
+    "Celeris current": 0.5188
+   },
+   "spreads": {
+    "RELION": 0.0018,
+    "cryoSPARC": 0.0002,
+    "Celeris": 0.0011,
+    "RELION mask Blush": 0.0117,
+    "RELION mask": 0.0145,
+    "Celeris current": 0.0014
+   },
+   "values": {
+    "RELION": [
+     0.3907,
+     0.3901,
+     0.3919
+    ],
+    "cryoSPARC": [
+     -0.0738,
+     -0.0737,
+     -0.0736
+    ],
+    "Celeris": [
+     0.4601,
+     0.4612,
+     0.4611
+    ],
+    "RELION mask Blush": [
+     0.403,
+     0.3922,
+     0.4039
+    ],
+    "RELION mask": [
+     0.4197,
+     0.4123,
+     0.4052
+    ],
+    "Celeris current": [
+     0.5188,
+     0.5198,
+     0.5184
+    ]
+   },
+   "best_configured": "RELION mask",
+   "pairs": {
+    "Celeris current vs Celeris": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "Celeris current ahead",
+     "floor": 0.0028,
+     "median_diff": 0.0577,
+     "median_diff_per_map": 0.0573
+    },
+    "Celeris current vs cryoSPARC": {
+     "frozen": "not read",
+     "with_floor": "not read"
+    },
+    "Celeris current vs RELION": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "Celeris current ahead",
+     "floor": 0.0036,
+     "median_diff": 0.1281,
+     "median_diff_per_map": 0.1348
+    },
+    "Celeris current vs RELION best configured": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "Celeris current ahead",
+     "floor": 0.029,
+     "median_diff": 0.1065,
+     "median_diff_per_map": 0.1109,
+     "best": "RELION mask"
+    },
+    "Celeris vs cryoSPARC": {
+     "frozen": "not read",
+     "with_floor": "not read"
+    },
+    "Celeris vs RELION": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.0036,
+     "median_diff": 0.0704,
+     "median_diff_per_map": 0.0775
+    },
+    "Celeris vs RELION best configured": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.029,
+     "median_diff": 0.0488,
+     "median_diff_per_map": 0.0536,
+     "best": "RELION mask"
+    }
+   },
+   "time": {
+    "per_seed": [
+     {
+      "seed": 1,
+      "old_s": 304.8,
+      "new_s": 487.1,
+      "old_card": "RTX PRO 4500 Blackwell",
+      "new_card": "RTX PRO 4500 Blackwell",
+      "ratio": 1.6
+     },
+     {
+      "seed": 2,
+      "old_s": 564.4,
+      "new_s": 954.4,
+      "old_card": "RTX 4500 Ada Generation",
+      "new_card": "RTX 4500 Ada Generation",
+      "ratio": 1.69
+     },
+     {
+      "seed": 3,
+      "old_s": 559.7,
+      "new_s": 938.1,
+      "old_card": "RTX 4500 Ada Generation",
+      "new_card": "RTX 4500 Ada Generation",
+      "ratio": 1.68
+     }
+    ],
+    "same_card_seeds": 3,
+    "ratio_same_card": 1.68
+   }
+  },
+  "a2a": {
+   "development": false,
+   "medians": {
+    "RELION": 0.2377,
+    "Celeris main": 0.2446,
+    "cryoSPARC": 0.0066,
+    "Celeris": 0.0075,
+    "RELION mask Blush": 0.0308,
+    "RELION mask": 0.3248,
+    "Celeris current": 0.2669
+   },
+   "spreads": {
+    "RELION": 0.016,
+    "Celeris main": 0.016,
+    "cryoSPARC": 0.0407,
+    "Celeris": 0.0083,
+    "RELION mask Blush": 0.0095,
+    "RELION mask": 0.0111,
+    "Celeris current": 0.0083
+   },
+   "values": {
+    "RELION": [
+     0.2377,
+     0.2363,
+     0.2523
+    ],
+    "Celeris main": [
+     0.2446,
+     0.24,
+     0.256
+    ],
+    "cryoSPARC": [
+     0.0361,
+     -0.0046,
+     0.0066
+    ],
+    "Celeris": [
+     0.0102,
+     0.0075,
+     0.0019
+    ],
+    "RELION mask Blush": [
+     0.0308,
+     0.0328,
+     0.0233
+    ],
+    "RELION mask": [
+     0.3265,
+     0.3248,
+     0.3154
+    ],
+    "Celeris current": [
+     0.2669,
+     0.2728,
+     0.2645
+    ]
+   },
+   "best_configured": "RELION mask",
+   "pairs": {
+    "Celeris current vs Celeris": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "Celeris current ahead",
+     "floor": 0.0166,
+     "median_diff": 0.2594,
+     "median_diff_per_map": 0.4104
+    },
+    "Celeris current vs cryoSPARC": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "Celeris current ahead",
+     "floor": 0.0814,
+     "median_diff": 0.2603,
+     "median_diff_per_map": 0.4041
+    },
+    "Celeris current vs RELION": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "within the floor",
+     "floor": 0.032,
+     "median_diff": 0.0292,
+     "median_diff_per_map": 0.0772
+    },
+    "Celeris current vs RELION best configured": {
+     "frozen": "RELION best configured ahead",
+     "with_floor": "RELION best configured ahead",
+     "floor": 0.0222,
+     "median_diff": -0.0579,
+     "median_diff_per_map": -0.0477,
+     "best": "RELION mask"
+    },
+    "Celeris vs cryoSPARC": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.0814,
+     "median_diff": 0.0009,
+     "median_diff_per_map": -0.0063
+    },
+    "Celeris vs RELION": {
+     "frozen": "RELION ahead",
+     "with_floor": "RELION ahead",
+     "floor": 0.032,
+     "median_diff": -0.2302,
+     "median_diff_per_map": -0.3332
+    },
+    "Celeris vs RELION best configured": {
+     "frozen": "RELION best configured ahead",
+     "with_floor": "RELION best configured ahead",
+     "floor": 0.0222,
+     "median_diff": -0.3173,
+     "median_diff_per_map": -0.4581,
+     "best": "RELION mask"
+    }
+   },
+   "time": {
+    "per_seed": [
+     {
+      "seed": 1,
+      "old_s": 96.7,
+      "new_s": 604.4,
+      "old_card": "RTX 4500 Ada Generation",
+      "new_card": "RTX 4500 Ada Generation",
+      "ratio": 6.25
+     },
+     {
+      "seed": 2,
+      "old_s": 139.7,
+      "new_s": 611.0,
+      "old_card": "RTX 4500 Ada Generation",
+      "new_card": "RTX 4500 Ada Generation",
+      "ratio": 4.37
+     },
+     {
+      "seed": 3,
+      "old_s": 138.7,
+      "new_s": 617.5,
+      "old_card": "RTX 4500 Ada Generation",
+      "new_card": "RTX 4500 Ada Generation",
+      "ratio": 4.45
+     }
+    ],
+    "same_card_seeds": 3,
+    "ratio_same_card": 4.41
+   }
+  },
+  "p26s": {
+   "development": false,
+   "medians": {
+    "RELION": 0.2912,
+    "cryoSPARC": 0.4809,
+    "Celeris": 0.5155,
+    "RELION mask": 0.4184,
+    "RELION mask Blush": 0.4546,
+    "Celeris current": 0.5592
+   },
+   "spreads": {
+    "RELION": 0.0121,
+    "cryoSPARC": 0.0123,
+    "Celeris": 0.0004,
+    "RELION mask": 0.0082,
+    "RELION mask Blush": 0.0245,
+    "Celeris current": 0.0017
+   },
+   "values": {
+    "RELION": [
+     0.2843,
+     0.2912,
+     0.2964
+    ],
+    "cryoSPARC": [
+     0.4928,
+     0.4805,
+     0.4809
+    ],
+    "Celeris": [
+     0.5154,
+     0.5158,
+     0.5155
+    ],
+    "RELION mask": [
+     0.4223,
+     0.4184,
+     0.4141
+    ],
+    "RELION mask Blush": [
+     0.4546,
+     0.472,
+     0.4475
+    ],
+    "Celeris current": [
+     0.5603,
+     0.5586,
+     0.5592
+    ]
+   },
+   "best_configured": "RELION mask Blush",
+   "pairs": {
+    "Celeris current vs Celeris": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "Celeris current ahead",
+     "floor": 0.0034,
+     "median_diff": 0.0437,
+     "median_diff_per_map": 0.0477
+    },
+    "Celeris current vs cryoSPARC": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "Celeris current ahead",
+     "floor": 0.0246,
+     "median_diff": 0.0783,
+     "median_diff_per_map": 0.0778
+    },
+    "Celeris current vs RELION": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "Celeris current ahead",
+     "floor": 0.0242,
+     "median_diff": 0.268,
+     "median_diff_per_map": 0.2073
+    },
+    "Celeris current vs RELION best configured": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "within the floor",
+     "floor": 0.049,
+     "median_diff": 0.1046,
+     "median_diff_per_map": 0.0239,
+     "best": "RELION mask Blush"
+    },
+    "Celeris vs cryoSPARC": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.0246,
+     "median_diff": 0.0346,
+     "median_diff_per_map": 0.0301
+    },
+    "Celeris vs RELION": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.0242,
+     "median_diff": 0.2243,
+     "median_diff_per_map": 0.1596
+    },
+    "Celeris vs RELION best configured": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.049,
+     "median_diff": 0.0609,
+     "median_diff_per_map": -0.0238,
+     "best": "RELION mask Blush"
+    }
+   },
+   "time": {
+    "per_seed": [
+     {
+      "seed": 1,
+      "old_s": 1065.8,
+      "new_s": 2026.7,
+      "old_card": "RTX 4500 Ada Generation",
+      "new_card": "RTX 4500 Ada Generation",
+      "ratio": 1.9
+     },
+     {
+      "seed": 2,
+      "old_s": 590.0,
+      "new_s": 989.0,
+      "old_card": "RTX PRO 4500 Blackwell",
+      "new_card": "RTX PRO 4500 Blackwell",
+      "ratio": 1.68
+     },
+     {
+      "seed": 3,
+      "old_s": 582.6,
+      "new_s": 997.6,
+      "old_card": "RTX PRO 4500 Blackwell",
+      "new_card": "RTX PRO 4500 Blackwell",
+      "ratio": 1.71
+     }
+    ],
+    "same_card_seeds": 3,
+    "ratio_same_card": 1.69
+   }
+  },
+  "iswi": {
+   "development": false,
+   "medians": {
+    "RELION": 0.3185,
+    "cryoSPARC": 0.3627,
+    "Celeris": 0.3983,
+    "RELION mask Blush": 0.3931,
+    "RELION mask": 0.3672,
+    "Celeris current": 0.434
+   },
+   "spreads": {
+    "RELION": 0.0021,
+    "cryoSPARC": 0.0115,
+    "Celeris": 0.0018,
+    "RELION mask Blush": 0.0024,
+    "RELION mask": 0.0019,
+    "Celeris current": 0.0012
+   },
+   "values": {
+    "RELION": [
+     0.3185,
+     0.3179,
+     0.32
+    ],
+    "cryoSPARC": [
+     0.3624,
+     0.3627,
+     0.3739
+    ],
+    "Celeris": [
+     0.3983,
+     0.3993,
+     0.3975
+    ],
+    "RELION mask Blush": [
+     0.3937,
+     0.3913,
+     0.3931
+    ],
+    "RELION mask": [
+     0.3655,
+     0.3674,
+     0.3672
+    ],
+    "Celeris current": [
+     0.4329,
+     0.434,
+     0.4341
+    ]
+   },
+   "best_configured": "RELION mask Blush",
+   "pairs": {
+    "Celeris current vs Celeris": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "Celeris current ahead",
+     "floor": 0.0036,
+     "median_diff": 0.0357,
+     "median_diff_per_map": 0.0361
+    },
+    "Celeris current vs cryoSPARC": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "Celeris current ahead",
+     "floor": 0.023,
+     "median_diff": 0.0713,
+     "median_diff_per_map": 0.069
+    },
+    "Celeris current vs RELION": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "Celeris current ahead",
+     "floor": 0.0042,
+     "median_diff": 0.1155,
+     "median_diff_per_map": 0.1137
+    },
+    "Celeris current vs RELION best configured": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "Celeris current ahead",
+     "floor": 0.0048,
+     "median_diff": 0.0409,
+     "median_diff_per_map": 0.0306,
+     "best": "RELION mask Blush"
+    },
+    "Celeris vs cryoSPARC": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.023,
+     "median_diff": 0.0356,
+     "median_diff_per_map": 0.0329
+    },
+    "Celeris vs RELION": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.0042,
+     "median_diff": 0.0798,
+     "median_diff_per_map": 0.0776
+    },
+    "Celeris vs RELION best configured": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.0048,
+     "median_diff": 0.0052,
+     "median_diff_per_map": -0.0055,
+     "best": "RELION mask Blush"
+    }
+   },
+   "time": {
+    "per_seed": [
+     {
+      "seed": 1,
+      "old_s": 177.2,
+      "new_s": 291.7,
+      "old_card": "RTX PRO 4500 Blackwell",
+      "new_card": "RTX PRO 4500 Blackwell",
+      "ratio": 1.65
+     },
+     {
+      "seed": 2,
+      "old_s": 255.9,
+      "new_s": 533.1,
+      "old_card": "RTX 4500 Ada Generation",
+      "new_card": "RTX 4500 Ada Generation",
+      "ratio": 2.08
+     },
+     {
+      "seed": 3,
+      "old_s": 251.8,
+      "new_s": 531.4,
+      "old_card": "RTX 4500 Ada Generation",
+      "new_card": "RTX 4500 Ada Generation",
+      "ratio": 2.11
+     }
+    ],
+    "same_card_seeds": 3,
+    "ratio_same_card": 2.11
+   }
+  },
+  "trpv5": {
+   "development": false,
+   "medians": {
+    "RELION": 0.0364,
+    "cryoSPARC": 0.1904,
+    "Celeris": 0.2373,
+    "RELION mask Blush": 0.0788,
+    "RELION mask": 0.0792,
+    "Celeris current": 0.2978
+   },
+   "spreads": {
+    "RELION": 0.0171,
+    "cryoSPARC": 0.0073,
+    "Celeris": 0.0018,
+    "RELION mask Blush": 0.0025,
+    "RELION mask": 0.0096,
+    "Celeris current": 0.0055
+   },
+   "values": {
+    "RELION": [
+     0.0529,
+     0.0358,
+     0.0364
+    ],
+    "cryoSPARC": [
+     0.1926,
+     0.1904,
+     0.1853
+    ],
+    "Celeris": [
+     0.2373,
+     0.2388,
+     0.237
+    ],
+    "RELION mask Blush": [
+     0.0804,
+     0.0788,
+     0.0779
+    ],
+    "RELION mask": [
+     0.0841,
+     0.0745,
+     0.0792
+    ],
+    "Celeris current": [
+     0.2937,
+     0.2978,
+     0.2992
+    ]
+   },
+   "best_configured": "RELION mask",
+   "pairs": {
+    "Celeris current vs Celeris": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "Celeris current ahead",
+     "floor": 0.011,
+     "median_diff": 0.0605,
+     "median_diff_per_map": 0.0554
+    },
+    "Celeris current vs cryoSPARC": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "Celeris current ahead",
+     "floor": 0.0146,
+     "median_diff": 0.1074,
+     "median_diff_per_map": 0.1138
+    },
+    "Celeris current vs RELION": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "Celeris current ahead",
+     "floor": 0.0342,
+     "median_diff": 0.2614,
+     "median_diff_per_map": 0.2431
+    },
+    "Celeris current vs RELION best configured": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "Celeris current ahead",
+     "floor": 0.0192,
+     "median_diff": 0.2186,
+     "median_diff_per_map": 0.1842,
+     "best": "RELION mask"
+    },
+    "Celeris vs cryoSPARC": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.0146,
+     "median_diff": 0.0469,
+     "median_diff_per_map": 0.0584
+    },
+    "Celeris vs RELION": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.0342,
+     "median_diff": 0.2009,
+     "median_diff_per_map": 0.1877
+    },
+    "Celeris vs RELION best configured": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.0192,
+     "median_diff": 0.1581,
+     "median_diff_per_map": 0.1288,
+     "best": "RELION mask"
+    }
+   },
+   "time": {
+    "per_seed": [
+     {
+      "seed": 1,
+      "old_s": 352.1,
+      "new_s": 1130.8,
+      "old_card": "RTX PRO 4500 Blackwell",
+      "new_card": "RTX PRO 4500 Blackwell",
+      "ratio": 3.21
+     },
+     {
+      "seed": 2,
+      "old_s": 351.8,
+      "new_s": 1112.0,
+      "old_card": "RTX PRO 4500 Blackwell",
+      "new_card": "RTX PRO 4500 Blackwell",
+      "ratio": 3.16
+     },
+     {
+      "seed": 3,
+      "old_s": 269.9,
+      "new_s": 1109.1,
+      "old_card": "RTX PRO 4500 Blackwell",
+      "new_card": "RTX PRO 4500 Blackwell",
+      "ratio": 4.11
+     }
+    ],
+    "same_card_seeds": 3,
+    "ratio_same_card": 3.16
+   }
+  },
+  "sir": {
+   "development": true,
+   "medians": {
+    "RELION": 0.0468,
+    "cryoSPARC": 0.2589,
+    "Celeris": 0.2092,
+    "RELION mask Blush": 0.1317,
+    "RELION mask": 0.1107,
+    "Celeris current": 0.258
+   },
+   "spreads": {
+    "RELION": 0.0036,
+    "cryoSPARC": 0.0094,
+    "Celeris": 0.0095,
+    "RELION mask Blush": 0.0157,
+    "RELION mask": 0.0055,
+    "Celeris current": 0.0015
+   },
+   "values": {
+    "RELION": [
+     0.0434,
+     0.0468,
+     0.047
+    ],
+    "cryoSPARC": [
+     0.2672,
+     0.2589,
+     0.2578
+    ],
+    "Celeris": [
+     0.2105,
+     0.2092,
+     0.201
+    ],
+    "RELION mask Blush": [
+     0.1317,
+     0.1201,
+     0.1358
+    ],
+    "RELION mask": [
+     0.1107,
+     0.1073,
+     0.1128
+    ],
+    "Celeris current": [
+     0.2587,
+     0.2572,
+     0.258
+    ]
+   },
+   "best_configured": "RELION mask Blush",
+   "pairs": {
+    "Celeris current vs Celeris": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "Celeris current ahead",
+     "floor": 0.019,
+     "median_diff": 0.0488,
+     "median_diff_per_map": 0.0462
+    },
+    "Celeris current vs cryoSPARC": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.0188,
+     "median_diff": -0.0009,
+     "median_diff_per_map": -0.0118
+    },
+    "Celeris current vs RELION": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "Celeris current ahead",
+     "floor": 0.0072,
+     "median_diff": 0.2112,
+     "median_diff_per_map": 0.2034
+    },
+    "Celeris current vs RELION best configured": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "Celeris current ahead",
+     "floor": 0.0314,
+     "median_diff": 0.1263,
+     "median_diff_per_map": 0.0911,
+     "best": "RELION mask Blush"
+    },
+    "Celeris vs cryoSPARC": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "cryoSPARC ahead",
+     "floor": 0.019,
+     "median_diff": -0.0497,
+     "median_diff_per_map": -0.058
+    },
+    "Celeris vs RELION": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.019,
+     "median_diff": 0.1624,
+     "median_diff_per_map": 0.1572
+    },
+    "Celeris vs RELION best configured": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.0314,
+     "median_diff": 0.0775,
+     "median_diff_per_map": 0.0449,
+     "best": "RELION mask Blush"
+    }
+   },
+   "time": {
+    "per_seed": [
+     {
+      "seed": 1,
+      "old_s": 366.2,
+      "new_s": 714.3,
+      "old_card": "RTX 4500 Ada Generation",
+      "new_card": "RTX 4500 Ada Generation",
+      "ratio": 1.95
+     },
+     {
+      "seed": 2,
+      "old_s": 367.1,
+      "new_s": 678.8,
+      "old_card": "RTX 4500 Ada Generation",
+      "new_card": "RTX 4500 Ada Generation",
+      "ratio": 1.85
+     },
+     {
+      "seed": 3,
+      "old_s": 431.3,
+      "new_s": 682.7,
+      "old_card": "RTX 4500 Ada Generation",
+      "new_card": "RTX 4500 Ada Generation",
+      "ratio": 1.58
+     }
+    ],
+    "same_card_seeds": 3,
+    "ratio_same_card": 1.86
+   },
+   "earlier_adopted": {
+    "values": [
+     0.258,
+     0.258,
+     0.256
+    ],
+    "source": "refine-po-small-2026-11 (quick scorer)",
+    "diff": [
+     0.0007,
+     -0.0008,
+     0.002
+    ]
+   }
+  },
+  "rnap0": {
+   "development": true,
+   "medians": {
+    "RELION": 0.1207,
+    "cryoSPARC": 0.1852,
+    "Celeris": 0.1459,
+    "RELION mask Blush": 0.1417,
+    "RELION mask": 0.1508,
+    "Celeris current": 0.1659
+   },
+   "spreads": {
+    "RELION": 0.0143,
+    "cryoSPARC": 0.0131,
+    "Celeris": 0.0028,
+    "RELION mask Blush": 0.0099,
+    "RELION mask": 0.0083,
+    "Celeris current": 0.0062
+   },
+   "values": {
+    "RELION": [
+     0.1328,
+     0.1207,
+     0.1185
+    ],
+    "cryoSPARC": [
+     0.1825,
+     0.1956,
+     0.1852
+    ],
+    "Celeris": [
+     0.1459,
+     0.1468,
+     0.144
+    ],
+    "RELION mask Blush": [
+     0.138,
+     0.1417,
+     0.1479
+    ],
+    "RELION mask": [
+     0.1472,
+     0.1508,
+     0.1555
+    ],
+    "Celeris current": [
+     0.1603,
+     0.1665,
+     0.1659
+    ]
+   },
+   "best_configured": "RELION mask",
+   "pairs": {
+    "Celeris current vs Celeris": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "Celeris current ahead",
+     "floor": 0.0124,
+     "median_diff": 0.02,
+     "median_diff_per_map": 0.0139
+    },
+    "Celeris current vs cryoSPARC": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "within the floor",
+     "floor": 0.0262,
+     "median_diff": -0.0193,
+     "median_diff_per_map": -0.0197
+    },
+    "Celeris current vs RELION": {
+     "frozen": "Celeris current ahead",
+     "with_floor": "Celeris current ahead",
+     "floor": 0.0286,
+     "median_diff": 0.0452,
+     "median_diff_per_map": 0.0473
+    },
+    "Celeris current vs RELION best configured": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.0166,
+     "median_diff": 0.0151,
+     "median_diff_per_map": -0.0139,
+     "best": "RELION mask"
+    },
+    "Celeris vs cryoSPARC": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "cryoSPARC ahead",
+     "floor": 0.0262,
+     "median_diff": -0.0393,
+     "median_diff_per_map": -0.0336
+    },
+    "Celeris vs RELION": {
+     "frozen": "Celeris ahead",
+     "with_floor": "within the floor",
+     "floor": 0.0286,
+     "median_diff": 0.0252,
+     "median_diff_per_map": 0.0334
+    },
+    "Celeris vs RELION best configured": {
+     "frozen": "RELION best configured ahead",
+     "with_floor": "within the floor",
+     "floor": 0.0166,
+     "median_diff": -0.0049,
+     "median_diff_per_map": -0.0278,
+     "best": "RELION mask"
+    }
+   },
+   "time": {
+    "per_seed": [
+     {
+      "seed": 1,
+      "old_s": 317.3,
+      "new_s": 485.9,
+      "old_card": "RTX PRO 4500 Blackwell",
+      "new_card": "RTX PRO 4500 Blackwell",
+      "ratio": 1.53
+     },
+     {
+      "seed": 2,
+      "old_s": 276.3,
+      "new_s": 443.2,
+      "old_card": "RTX PRO 4500 Blackwell",
+      "new_card": "RTX PRO 4500 Blackwell",
+      "ratio": 1.6
+     },
+     {
+      "seed": 3,
+      "old_s": 276.3,
+      "new_s": 449.6,
+      "old_card": "RTX PRO 4500 Blackwell",
+      "new_card": "RTX PRO 4500 Blackwell",
+      "ratio": 1.63
+     }
+    ],
+    "same_card_seeds": 3,
+    "ratio_same_card": 1.63
+   },
+   "earlier_adopted": {
+    "values": [
+     0.157,
+     0.154,
+     0.154
+    ],
+    "source": "refine-po-small-2026-11 (quick scorer)",
+    "diff": [
+     0.0033,
+     0.0125,
+     0.0119
+    ]
+   }
+  }
+ },
+ "tally": {
+  "not used to choose the change (7 sets)": {
+   "Celeris current vs Celeris": {
+    "frozen": {
+     "Celeris current ahead": 6,
+     "within the spread": 1
+    },
+    "with_floor": {
+     "Celeris current ahead": 6,
+     "within the spread": 1
+    }
+   },
+   "Celeris current vs cryoSPARC": {
+    "frozen": {
+     "within the spread": 1,
+     "cryoSPARC ahead": 1,
+     "not read": 1,
+     "Celeris current ahead": 4
+    },
+    "with_floor": {
+     "within the spread": 1,
+     "cryoSPARC ahead": 1,
+     "not read": 1,
+     "Celeris current ahead": 4
+    }
+   },
+   "Celeris current vs RELION": {
+    "frozen": {
+     "Celeris current ahead": 7
+    },
+    "with_floor": {
+     "Celeris current ahead": 6,
+     "within the floor": 1
+    }
+   },
+   "Celeris current vs RELION best configured": {
+    "frozen": {
+     "within the spread": 1,
+     "RELION best configured ahead": 2,
+     "Celeris current ahead": 4
+    },
+    "with_floor": {
+     "within the spread": 1,
+     "RELION best configured ahead": 2,
+     "Celeris current ahead": 3,
+     "within the floor": 1
+    }
+   },
+   "Celeris vs cryoSPARC": {
+    "frozen": {
+     "within the spread": 2,
+     "cryoSPARC ahead": 1,
+     "not read": 1,
+     "Celeris ahead": 3
+    },
+    "with_floor": {
+     "within the spread": 2,
+     "cryoSPARC ahead": 1,
+     "not read": 1,
+     "Celeris ahead": 3
+    }
+   },
+   "Celeris vs RELION": {
+    "frozen": {
+     "Celeris ahead": 6,
+     "RELION ahead": 1
+    },
+    "with_floor": {
+     "Celeris ahead": 6,
+     "RELION ahead": 1
+    }
+   },
+   "Celeris vs RELION best configured": {
+    "frozen": {
+     "within the spread": 3,
+     "RELION best configured ahead": 2,
+     "Celeris ahead": 2
+    },
+    "with_floor": {
+     "within the spread": 3,
+     "RELION best configured ahead": 2,
+     "Celeris ahead": 2
+    }
+   }
+  },
+  "development (sir, rnap0)": {
+   "Celeris current vs Celeris": {
+    "frozen": {
+     "Celeris current ahead": 2
+    },
+    "with_floor": {
+     "Celeris current ahead": 2
+    }
+   },
+   "Celeris current vs cryoSPARC": {
+    "frozen": {
+     "within the spread": 1,
+     "cryoSPARC ahead": 1
+    },
+    "with_floor": {
+     "within the spread": 1,
+     "within the floor": 1
+    }
+   },
+   "Celeris current vs RELION": {
+    "frozen": {
+     "Celeris current ahead": 2
+    },
+    "with_floor": {
+     "Celeris current ahead": 2
+    }
+   },
+   "Celeris current vs RELION best configured": {
+    "frozen": {
+     "Celeris current ahead": 1,
+     "within the spread": 1
+    },
+    "with_floor": {
+     "Celeris current ahead": 1,
+     "within the spread": 1
+    }
+   },
+   "Celeris vs cryoSPARC": {
+    "frozen": {
+     "cryoSPARC ahead": 2
+    },
+    "with_floor": {
+     "cryoSPARC ahead": 2
+    }
+   },
+   "Celeris vs RELION": {
+    "frozen": {
+     "Celeris ahead": 2
+    },
+    "with_floor": {
+     "Celeris ahead": 1,
+     "within the floor": 1
+    }
+   },
+   "Celeris vs RELION best configured": {
+    "frozen": {
+     "Celeris ahead": 1,
+     "RELION best configured ahead": 1
+    },
+    "with_floor": {
+     "Celeris ahead": 1,
+     "within the floor": 1
+    }
+   }
+  }
+ },
+ "control": [
+  {
+   "set": "fas",
+   "map": "RELION seed 1",
+   "placement": "docked once",
+   "diff": -0.004
+  },
+  {
+   "set": "fas",
+   "map": "RELION seed 1",
+   "placement": "per map",
+   "diff": -0.0108
+  },
+  {
+   "set": "fas",
+   "map": "RELION seed 2",
+   "placement": "docked once",
+   "diff": -0.0039
+  },
+  {
+   "set": "fas",
+   "map": "RELION seed 2",
+   "placement": "per map",
+   "diff": -0.0092
+  },
+  {
+   "set": "fas",
+   "map": "RELION seed 3",
+   "placement": "docked once",
+   "diff": -0.0041
+  },
+  {
+   "set": "fas",
+   "map": "RELION seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "fas",
+   "map": "cryoSPARC seed 1",
+   "placement": "docked once",
+   "diff": 0.0023
+  },
+  {
+   "set": "fas",
+   "map": "cryoSPARC seed 1",
+   "placement": "per map",
+   "diff": -0.008
+  },
+  {
+   "set": "fas",
+   "map": "cryoSPARC seed 2",
+   "placement": "docked once",
+   "diff": 0.0032
+  },
+  {
+   "set": "fas",
+   "map": "cryoSPARC seed 2",
+   "placement": "per map",
+   "diff": 0.0017
+  },
+  {
+   "set": "fas",
+   "map": "cryoSPARC seed 3",
+   "placement": "docked once",
+   "diff": 0.0018
+  },
+  {
+   "set": "fas",
+   "map": "cryoSPARC seed 3",
+   "placement": "per map",
+   "diff": 0.02
+  },
+  {
+   "set": "fas",
+   "map": "Celeris seed 1",
+   "placement": "docked once",
+   "diff": -0.0035
+  },
+  {
+   "set": "fas",
+   "map": "Celeris seed 1",
+   "placement": "per map",
+   "diff": 0.0001
+  },
+  {
+   "set": "fas",
+   "map": "Celeris seed 3",
+   "placement": "docked once",
+   "diff": -0.0034
+  },
+  {
+   "set": "fas",
+   "map": "Celeris seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "fas",
+   "map": "Celeris seed 2",
+   "placement": "docked once",
+   "diff": -0.0035
+  },
+  {
+   "set": "fas",
+   "map": "Celeris seed 2",
+   "placement": "per map",
+   "diff": -0.0001
+  },
+  {
+   "set": "fas",
+   "map": "RELION mask Blush seed 1",
+   "placement": "docked once",
+   "diff": -0.003
+  },
+  {
+   "set": "fas",
+   "map": "RELION mask Blush seed 1",
+   "placement": "per map",
+   "diff": -0.0163
+  },
+  {
+   "set": "fas",
+   "map": "RELION mask Blush seed 2",
+   "placement": "docked once",
+   "diff": -0.0031
+  },
+  {
+   "set": "fas",
+   "map": "RELION mask Blush seed 2",
+   "placement": "per map",
+   "diff": 0.022
+  },
+  {
+   "set": "fas",
+   "map": "RELION mask seed 1",
+   "placement": "docked once",
+   "diff": -0.0036
+  },
+  {
+   "set": "fas",
+   "map": "RELION mask seed 1",
+   "placement": "per map",
+   "diff": 0.0001
+  },
+  {
+   "set": "fas",
+   "map": "RELION mask Blush seed 3",
+   "placement": "docked once",
+   "diff": -0.003
+  },
+  {
+   "set": "fas",
+   "map": "RELION mask Blush seed 3",
+   "placement": "per map",
+   "diff": 0.0001
+  },
+  {
+   "set": "fas",
+   "map": "RELION mask seed 2",
+   "placement": "docked once",
+   "diff": -0.0036
+  },
+  {
+   "set": "fas",
+   "map": "RELION mask seed 2",
+   "placement": "per map",
+   "diff": 0.0154
+  },
+  {
+   "set": "fas",
+   "map": "RELION mask seed 3",
+   "placement": "docked once",
+   "diff": -0.0037
+  },
+  {
+   "set": "fas",
+   "map": "RELION mask seed 3",
+   "placement": "per map",
+   "diff": 0.0094
+  },
+  {
+   "set": "rool",
+   "map": "RELION seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rool",
+   "map": "RELION seed 2",
+   "placement": "per map",
+   "diff": 0.0002
+  },
+  {
+   "set": "rool",
+   "map": "RELION seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rool",
+   "map": "RELION seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "rool",
+   "map": "RELION seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rool",
+   "map": "RELION seed 1",
+   "placement": "per map",
+   "diff": 0.0002
+  },
+  {
+   "set": "rool",
+   "map": "cryoSPARC seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rool",
+   "map": "cryoSPARC seed 2",
+   "placement": "per map",
+   "diff": -0.0001
+  },
+  {
+   "set": "rool",
+   "map": "cryoSPARC seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rool",
+   "map": "cryoSPARC seed 1",
+   "placement": "per map",
+   "diff": -0.0002
+  },
+  {
+   "set": "rool",
+   "map": "cryoSPARC seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rool",
+   "map": "cryoSPARC seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "rool",
+   "map": "Celeris seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rool",
+   "map": "Celeris seed 1",
+   "placement": "per map",
+   "diff": -0.0013
+  },
+  {
+   "set": "rool",
+   "map": "Celeris seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rool",
+   "map": "Celeris seed 2",
+   "placement": "per map",
+   "diff": 0.0012
+  },
+  {
+   "set": "rool",
+   "map": "Celeris seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rool",
+   "map": "Celeris seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "rool",
+   "map": "RELION mask Blush seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rool",
+   "map": "RELION mask Blush seed 1",
+   "placement": "per map",
+   "diff": 0.0007
+  },
+  {
+   "set": "rool",
+   "map": "RELION mask Blush seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rool",
+   "map": "RELION mask Blush seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "rool",
+   "map": "RELION mask seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rool",
+   "map": "RELION mask seed 3",
+   "placement": "per map",
+   "diff": -0.0009
+  },
+  {
+   "set": "rool",
+   "map": "RELION mask seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rool",
+   "map": "RELION mask seed 2",
+   "placement": "per map",
+   "diff": -0.0006
+  },
+  {
+   "set": "rool",
+   "map": "RELION mask seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rool",
+   "map": "RELION mask seed 1",
+   "placement": "per map",
+   "diff": 0.001
+  },
+  {
+   "set": "rool",
+   "map": "RELION mask Blush seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rool",
+   "map": "RELION mask Blush seed 3",
+   "placement": "per map",
+   "diff": 0.0005
+  },
+  {
+   "set": "cnga1",
+   "map": "RELION seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "RELION seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "RELION seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "RELION seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "RELION seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "RELION seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "cryoSPARC seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "cryoSPARC seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "cryoSPARC seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "cryoSPARC seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "cryoSPARC seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "cryoSPARC seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "Celeris seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "Celeris seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "Celeris seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "Celeris seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "Celeris seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "Celeris seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "RELION mask Blush seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "RELION mask Blush seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "RELION mask Blush seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "RELION mask Blush seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "RELION mask seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "RELION mask seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "RELION mask seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "RELION mask seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "RELION mask Blush seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "RELION mask Blush seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "RELION mask seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "cnga1",
+   "map": "RELION mask seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "RELION seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "RELION seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "RELION seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "RELION seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "RELION seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "RELION seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "Celeris main seed 3",
+   "placement": "docked once",
+   "diff": -0.0001
+  },
+  {
+   "set": "a2a",
+   "map": "Celeris main seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "Celeris main seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "Celeris main seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "Celeris main seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "Celeris main seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "cryoSPARC seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "cryoSPARC seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "cryoSPARC seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "cryoSPARC seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "cryoSPARC seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "cryoSPARC seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "Celeris seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "Celeris seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "Celeris seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "Celeris seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "Celeris seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "Celeris seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "RELION mask Blush seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "RELION mask Blush seed 1",
+   "placement": "per map",
+   "diff": 0.0001
+  },
+  {
+   "set": "a2a",
+   "map": "RELION mask seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "RELION mask seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "RELION mask seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "RELION mask seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "RELION mask Blush seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "RELION mask Blush seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "RELION mask Blush seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "RELION mask Blush seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "RELION mask seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "a2a",
+   "map": "RELION mask seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "RELION seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "RELION seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "RELION seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "RELION seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "RELION seed 3",
+   "placement": "docked once",
+   "diff": 0.0001
+  },
+  {
+   "set": "p26s",
+   "map": "RELION seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "cryoSPARC seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "cryoSPARC seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "cryoSPARC seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "cryoSPARC seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "cryoSPARC seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "cryoSPARC seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "Celeris seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "Celeris seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "Celeris seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "Celeris seed 2",
+   "placement": "per map",
+   "diff": -0.0001
+  },
+  {
+   "set": "p26s",
+   "map": "Celeris seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "Celeris seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "RELION mask seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "RELION mask seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "RELION mask seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "RELION mask seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "RELION mask Blush seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "RELION mask Blush seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "RELION mask seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "RELION mask seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "RELION mask Blush seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "RELION mask Blush seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "RELION mask Blush seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "p26s",
+   "map": "RELION mask Blush seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "RELION seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "RELION seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "RELION seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "RELION seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "RELION seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "RELION seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "cryoSPARC seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "cryoSPARC seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "cryoSPARC seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "cryoSPARC seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "cryoSPARC seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "cryoSPARC seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "Celeris seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "Celeris seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "Celeris seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "Celeris seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "Celeris seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "Celeris seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "RELION mask Blush seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "RELION mask Blush seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "RELION mask seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "RELION mask seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "RELION mask seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "RELION mask seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "RELION mask Blush seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "RELION mask Blush seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "RELION mask Blush seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "RELION mask Blush seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "RELION mask seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "iswi",
+   "map": "RELION mask seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "RELION seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "RELION seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "RELION seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "RELION seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "RELION seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "RELION seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "cryoSPARC seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "cryoSPARC seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "cryoSPARC seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "cryoSPARC seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "cryoSPARC seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "cryoSPARC seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "Celeris seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "Celeris seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "Celeris seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "Celeris seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "Celeris seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "Celeris seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "RELION mask Blush seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "RELION mask Blush seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "RELION mask Blush seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "RELION mask Blush seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "RELION mask seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "RELION mask seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "RELION mask seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "RELION mask seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "RELION mask seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "RELION mask seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "RELION mask Blush seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "trpv5",
+   "map": "RELION mask Blush seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "RELION seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "RELION seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "RELION seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "RELION seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "RELION seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "RELION seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "cryoSPARC seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "cryoSPARC seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "cryoSPARC seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "cryoSPARC seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "cryoSPARC seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "cryoSPARC seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "Celeris seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "Celeris seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "Celeris seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "Celeris seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "Celeris seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "Celeris seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "RELION mask Blush seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "RELION mask Blush seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "RELION mask Blush seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "RELION mask Blush seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "RELION mask Blush seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "RELION mask Blush seed 3",
+   "placement": "per map",
+   "diff": -0.0007
+  },
+  {
+   "set": "sir",
+   "map": "RELION mask seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "RELION mask seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "RELION mask seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "RELION mask seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "RELION mask seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "sir",
+   "map": "RELION mask seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "RELION seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "RELION seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "RELION seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "RELION seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "RELION seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "RELION seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "cryoSPARC seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "cryoSPARC seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "cryoSPARC seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "cryoSPARC seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "cryoSPARC seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "cryoSPARC seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "Celeris seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "Celeris seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "Celeris seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "Celeris seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "Celeris seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "Celeris seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "RELION mask Blush seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "RELION mask Blush seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "RELION mask Blush seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "RELION mask Blush seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "RELION mask seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "RELION mask seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "RELION mask seed 1",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "RELION mask seed 1",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "RELION mask seed 2",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "RELION mask seed 2",
+   "placement": "per map",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "RELION mask Blush seed 3",
+   "placement": "docked once",
+   "diff": 0.0
+  },
+  {
+   "set": "rnap0",
+   "map": "RELION mask Blush seed 3",
+   "placement": "per map",
+   "diff": 0.0
+  }
+ ]
+}

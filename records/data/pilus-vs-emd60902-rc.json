@@ -1,0 +1,10 @@
+{
+  "flipped": false,
+  "score": 0.6789,
+  "angle_deg": 180.0,
+  "fsc05_unmasked_a": 100.26666323343913,
+  "fsc05_job_mask_a": 2.088888817363315,
+  "map": "EMPIAR-13411 helical Refine3D 070 map.mrc (2.06 A, 809,282 segments)",
+  "reference": "EMD-60902",
+  "apix": 0.7519999742507935
+}

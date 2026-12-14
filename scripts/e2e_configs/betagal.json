@@ -1,0 +1,52 @@
+{
+ "name": "betagal",
+ "title": "beta-galactosidase, RELION tutorial (EMPIAR-10204 subset, 24 movies)",
+ "source": "RELION 3.0 / 5.0 SPA tutorial movies (Kato, Namba group): JEOL CRYO ARM 200 kV, 0.885 A/px, 24 frames x 1.277 e/A2",
+ "movies": "$CELERIS_E2E_DATA/betagal/*.tiff",
+ "gain": "$CELERIS_E2E_DATA/betagal/gain.mrc",
+ "acquisition": {
+  "apix": 0.885,
+  "kv": 200.0,
+  "cs_mm": 1.4,
+  "amp_contrast": 0.1,
+  "dose_total": 30.6
+ },
+ "sym": "D2",
+ "diameter_a": 150.0,
+ "model": "6CVM",
+ "model_dir": "$CELERIS_E2E_DATA/models",
+ "bands": [
+  [
+   8,
+   5
+  ],
+  [
+   5,
+   4
+  ],
+  [
+   4,
+   3.5
+  ],
+  [
+   3.5,
+   3.0
+  ]
+ ],
+ "post": [
+  "CtfRefine",
+  "Refine3D",
+  "Polish",
+  "Refine3D"
+ ],
+ "reference": "RELION 5 tutorial on the same movies (precalculated PostProcess jobs): 2.92 - 3.39 A",
+ "deposited_picks": {
+  "path": "$CELERIS_E2E_DATA/relion50/Tutorial5.0/Refine3D/job019/run_data.star",
+  "note": "RELION 5 tutorial: the particles of its first Refine3D (same 24 movies)"
+ },
+ "template": {
+  "emdb": "7770",
+  "res_a": 6.0,
+  "note": "beta-gal from another deposition (Bartesaghi et al. 2018, EMD-7770), low-passed to 6 A for the search; the 20 A omit sphere chosen automatically"
+ }
+}

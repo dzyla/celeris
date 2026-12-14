@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Fri Mar 15 14:29:29 2024
+ ++++ with the following command(s): 
+`which relion_tomo_reconstruct_tomogram_mpi` --t AlignTiltSeries/job005/aligned_tilt_series.star --o Tomograms/job006/ --generate_split_tomograms  --w 4000 --h 4000 --d 2000 --binned_angpix 10 --j 12  --pipeline_control Tomograms/job006/
+ ++++ 

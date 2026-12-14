@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Thu Oct 19 11:23:22 2023
+ ++++ with the following command(s): 
+`which relion_preprocess_mpi` --i CtfFind/job003/micrographs_ctf.star --coord_list AutoPick/job011/autopick.star --part_star Extract/job012/particles.star --part_dir Extract/job012/ --extract --extract_size 256 --minimum_pick_fom -3 --float16  --scale 64 --norm --bg_radius 25 --white_dust -1 --black_dust -1 --invert_contrast   --pipeline_control Extract/job012/
+ ++++ 

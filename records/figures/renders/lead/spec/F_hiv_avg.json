@@ -1,0 +1,68 @@
+{
+ "objects": [
+  {
+   "map": {
+    "path": "figs/j094s_disc.mrc"
+   },
+   "level": {
+    "sigma": 3
+   },
+   "color": "#dfe2e7",
+   "color_by": "model",
+   "model_radius": 3,
+   "size": 384,
+   "dust": true,
+   "smooth": false
+  },
+  {
+   "model": {
+    "path": "jobs/102_fitmodel_5L93_in094/models/j102_fitted.cif"
+   },
+   "visible": false,
+   "color_by": "single",
+   "color": "#dfe2e7"
+  }
+ ],
+ "reps": [
+  {
+   "select": "A,D,G,J,M,P",
+   "style": "keep",
+   "color": "#F2B33D",
+   "object": 1
+  }
+ ],
+ "camera": {
+  "axis": "z",
+  "turn_deg": [
+   190,
+   0,
+   0
+  ],
+  "zoom": 1.2
+ },
+ "render_mode": "soft_studio",
+ "graphics": {
+  "raytrace": "progressive",
+  "rtLights": "sun",
+  "rtRoughness": 0.55,
+  "rtReflectivity": 0.03,
+  "specular": 0.25,
+  "rtLightSize": 0.3,
+  "rtEnvironment": 0.95,
+  "rtAoRadius": 20,
+  "rtAoStrength": 1.0,
+  "rtBounces": 2,
+  "rtDenoise": 0.5,
+  "rtTone": "filmic",
+  "exposure": 0.45,
+  "contrast": 1.1,
+  "saturation": 1.05,
+  "fov": 24,
+  "projection": "perspective",
+  "azimuth": 35,
+  "elevation": 40,
+  "dof": 0,
+  "fog": 0
+ },
+ "background": "transparent"
+}

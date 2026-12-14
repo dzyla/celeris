@@ -1,0 +1,11 @@
+{
+ "measure": "share of a chain's protein residues in low-density stretches (residuetrim.DEFAULT_RULE: backbone density < 0.2 of the model's median above solvent, runs >= 5)",
+ "chain_min_residues": 50,
+ "chain_share_threshold": 0.25,
+ "model_flag": "any chain of >= 50 residues at or above the threshold",
+ "truth": "an entry is misplaced when some chain of >= 50 residues has >= 20 % of its C-alphas > 5 A from the deposited ones (refined model vs deposited, positions both have); held-out also scored against the four entries added to the set (9zkw, 9syt, 9edr, 9u9j)",
+ "grid": {"measure": ["share", "long_share (stretches >= 20 residues)"], "threshold": [0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40]},
+ "choice": "highest entry-level hits - false alarms on the development entries; ties by chain-level TP - FP, then the larger threshold",
+ "development": {"misplaced": ["9odm", "9qo0", "9jrg"], "flagged": ["9odm", "9qo0"], "hits": 2, "false_alarms": 0, "chain_tp": 2, "chain_fp": 1,
+                 "note": "9jrg (four chains 6-13 A off) is not flagged: its misplaced parts sit in density (chain shares 0.01 - 0.04); 9qo0 chain L (well placed, 0.44) is the chain-level false alarm"}
+}

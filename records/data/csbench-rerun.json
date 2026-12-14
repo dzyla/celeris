@@ -1,0 +1,5045 @@
+{
+  "arguments": {
+    "case": "csbench_rerun",
+    "script": "scripts csbench_celeris + csbench_score + csbench_abinitio + evaluate_cs",
+    "score_args": "--no-refine --dock-once",
+    "star": "<private>",
+    "project_dir": "<private>",
+    "map": "<private>"
+  },
+  "date": "2026-11-17",
+  "celeris": {
+    "version_now": "02a07ebf (defaults identical to main c404000d: the commits between add only active_set, off)",
+    "version_earlier": "5443bdc (the benchmark's version, run again here as a same-conditions control)"
+  },
+  "conditions": {
+    "gpu": "one RTX PRO 4000 Blackwell (24 GB) per job, GPU ledger on, 64 GB memory cap",
+    "cpu": "32 hardware threads; 1-minute load average sampled every 10 s from other jobs on the machine",
+    "note": "every job ran with a 1-minute load of 74-114; no other program on the job's GPU during the job"
+  },
+  "rows": {
+    "C2D": "2D classification, K as in the benchmark",
+    "AB": "ab initio (InitialModel) at defaults",
+    "REF": "refinement with the row's preset",
+    "DEF": "refinement at defaults"
+  },
+  "jobs": [
+    {
+      "row": "C2D-1",
+      "run": "first",
+      "code": "02a07ebf",
+      "type": "Class2D",
+      "status": "finished",
+      "process_s": 43.8,
+      "summary_seconds": 43.8,
+      "internal_s": 36.8,
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "gpu": 3,
+      "load1_mean": 76.7,
+      "load1_max": 77.64,
+      "load_samples": 4,
+      "other_gpu_programs": null,
+      "classes": "17 of 20",
+      "started": "2026-11-17 22:50:40",
+      "arm": "defaults"
+    },
+    {
+      "row": "AB-1",
+      "run": "first",
+      "code": "02a07ebf",
+      "type": "InitialModel",
+      "status": "finished",
+      "process_s": 149.7,
+      "summary_seconds": 149.7,
+      "internal_s": 132.0,
+      "resolution_a": 5.79,
+      "resolution_interp_a": null,
+      "gpu": 2,
+      "load1_mean": 79.1,
+      "load1_max": 82.39,
+      "load_samples": 15,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-17 22:51:31",
+      "arm": "defaults"
+    },
+    {
+      "row": "DEF-1",
+      "run": "first",
+      "code": "02a07ebf",
+      "type": "Refine3D",
+      "status": "finished",
+      "process_s": 79.0,
+      "summary_seconds": 79.0,
+      "internal_s": 42.0,
+      "resolution_a": 3.06,
+      "resolution_interp_a": 3.046,
+      "gpu": 2,
+      "load1_mean": 79.6,
+      "load1_max": 80.88,
+      "load_samples": 8,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-17 22:54:08",
+      "arm": "defaults"
+    },
+    {
+      "row": "REF-1",
+      "run": "first",
+      "code": "02a07ebf",
+      "type": "Refine3D",
+      "status": "finished",
+      "process_s": 89.0,
+      "summary_seconds": 89.0,
+      "internal_s": 60.0,
+      "resolution_a": 2.95,
+      "resolution_interp_a": 2.95,
+      "gpu": 2,
+      "load1_mean": 80.0,
+      "load1_max": 82.0,
+      "load_samples": 9,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-17 22:55:35",
+      "arm": "High resolution"
+    },
+    {
+      "row": "C2D-4",
+      "run": "p",
+      "code": "02a07ebf",
+      "type": "Class2D",
+      "status": "finished",
+      "process_s": 525.2,
+      "summary_seconds": 525.2,
+      "internal_s": 501.1,
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "gpu": 0,
+      "load1_mean": 88.6,
+      "load1_max": 97.93,
+      "load_samples": 51,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 00:41:38",
+      "arm": "defaults"
+    },
+    {
+      "row": "C2D-4",
+      "run": "quiet",
+      "code": "02a07ebf",
+      "type": "Class2D",
+      "status": "finished",
+      "process_s": 456.1,
+      "summary_seconds": 456.1,
+      "internal_s": 439.8,
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "gpu": 0,
+      "load1_mean": 4.0,
+      "load1_max": 6.11,
+      "load_samples": 46,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 12:03:46",
+      "arm": "defaults"
+    },
+    {
+      "row": "C2D-1",
+      "run": "old",
+      "code": "5443bdc",
+      "type": "Class2D",
+      "status": "finished",
+      "process_s": 85.6,
+      "summary_seconds": 85.8,
+      "internal_s": 74.0,
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "gpu": 2,
+      "load1_mean": 104.9,
+      "load1_max": 111.51,
+      "load_samples": 9,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-17 23:25:13",
+      "arm": "defaults"
+    },
+    {
+      "row": "AB-1",
+      "run": "old",
+      "code": "5443bdc",
+      "type": "InitialModel",
+      "status": "finished",
+      "process_s": 116.4,
+      "summary_seconds": 116.5,
+      "internal_s": 98.0,
+      "resolution_a": 6.26,
+      "resolution_interp_a": null,
+      "gpu": 2,
+      "load1_mean": 114.3,
+      "load1_max": 118.03,
+      "load_samples": 12,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-17 23:26:47",
+      "arm": "defaults"
+    },
+    {
+      "row": "DEF-1",
+      "run": "old",
+      "code": "5443bdc",
+      "type": "Refine3D",
+      "status": "finished",
+      "process_s": 69.7,
+      "summary_seconds": 69.8,
+      "internal_s": 51.0,
+      "resolution_a": 3.15,
+      "resolution_interp_a": 3.126,
+      "gpu": 2,
+      "load1_mean": 92.1,
+      "load1_max": 92.98,
+      "load_samples": 7,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-17 23:29:50",
+      "arm": "defaults"
+    },
+    {
+      "row": "REF-1",
+      "run": "old",
+      "code": "5443bdc",
+      "type": "Refine3D",
+      "status": "finished",
+      "process_s": 105.1,
+      "summary_seconds": 105.2,
+      "internal_s": 83.0,
+      "resolution_a": 3.01,
+      "resolution_interp_a": 2.989,
+      "gpu": 2,
+      "load1_mean": 86.9,
+      "load1_max": 88.23,
+      "load_samples": 11,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 00:05:59",
+      "arm": "High resolution"
+    },
+    {
+      "row": "C2D-1",
+      "run": "old_quiet",
+      "code": "5443bdc",
+      "type": "Class2D",
+      "status": "finished",
+      "process_s": 31.9,
+      "summary_seconds": 31.9,
+      "internal_s": 29.1,
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "gpu": 0,
+      "load1_mean": 2.8,
+      "load1_max": 2.91,
+      "load_samples": 3,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 11:27:49",
+      "arm": "defaults"
+    },
+    {
+      "row": "AB-1",
+      "run": "old_quiet",
+      "code": "5443bdc",
+      "type": "InitialModel",
+      "status": "finished",
+      "process_s": 28.9,
+      "summary_seconds": 29.0,
+      "internal_s": 18.0,
+      "resolution_a": 6.26,
+      "resolution_interp_a": null,
+      "gpu": 0,
+      "load1_mean": 2.9,
+      "load1_max": 3.36,
+      "load_samples": 3,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 11:28:24",
+      "arm": "defaults"
+    },
+    {
+      "row": "DEF-1",
+      "run": "old_quiet",
+      "code": "5443bdc",
+      "type": "Refine3D",
+      "status": "finished",
+      "process_s": 44.9,
+      "summary_seconds": 45.0,
+      "internal_s": 36.0,
+      "resolution_a": 3.15,
+      "resolution_interp_a": 3.126,
+      "gpu": 0,
+      "load1_mean": 3.5,
+      "load1_max": 3.58,
+      "load_samples": 4,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 11:28:56",
+      "arm": "defaults"
+    },
+    {
+      "row": "REF-1",
+      "run": "old_quiet",
+      "code": "5443bdc",
+      "type": "Refine3D",
+      "status": "finished",
+      "process_s": 74.3,
+      "summary_seconds": 74.4,
+      "internal_s": 67.0,
+      "resolution_a": 3.01,
+      "resolution_interp_a": 2.989,
+      "gpu": 0,
+      "load1_mean": 3.6,
+      "load1_max": 3.89,
+      "load_samples": 7,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 11:29:44",
+      "arm": "High resolution"
+    },
+    {
+      "row": "C2D-1",
+      "run": "quiet",
+      "code": "02a07ebf",
+      "type": "Class2D",
+      "status": "finished",
+      "process_s": 33.3,
+      "summary_seconds": 33.3,
+      "internal_s": 28.4,
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "gpu": 0,
+      "load1_mean": 6.4,
+      "load1_max": 6.58,
+      "load_samples": 3,
+      "other_gpu_programs": null,
+      "classes": "17 of 20",
+      "started": "2026-11-18 09:53:53",
+      "arm": "defaults"
+    },
+    {
+      "row": "AB-1",
+      "run": "quiet",
+      "code": "02a07ebf",
+      "type": "InitialModel",
+      "status": "finished",
+      "process_s": 95.4,
+      "summary_seconds": 95.4,
+      "internal_s": 76.0,
+      "resolution_a": 5.79,
+      "resolution_interp_a": null,
+      "gpu": 0,
+      "load1_mean": 12.7,
+      "load1_max": 16.13,
+      "load_samples": 10,
+      "other_gpu_programs": [
+        "another program"
+      ],
+      "classes": null,
+      "started": "2026-11-18 09:57:01",
+      "arm": "defaults"
+    },
+    {
+      "row": "DEF-1",
+      "run": "quiet",
+      "code": "02a07ebf",
+      "type": "Refine3D",
+      "status": "finished",
+      "process_s": 37.2,
+      "summary_seconds": 37.2,
+      "internal_s": 25.0,
+      "resolution_a": 3.06,
+      "resolution_interp_a": 3.046,
+      "gpu": 3,
+      "load1_mean": 7.1,
+      "load1_max": 7.3,
+      "load_samples": 3,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 10:22:20",
+      "arm": "defaults"
+    },
+    {
+      "row": "REF-1",
+      "run": "quiet",
+      "code": "02a07ebf",
+      "type": "Refine3D",
+      "status": "finished",
+      "process_s": 47.6,
+      "summary_seconds": 47.6,
+      "internal_s": 36.0,
+      "resolution_a": 2.95,
+      "resolution_interp_a": 2.95,
+      "gpu": 0,
+      "load1_mean": 7.4,
+      "load1_max": 8.17,
+      "load_samples": 5,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 10:23:10",
+      "arm": "High resolution"
+    },
+    {
+      "row": "C2D-2",
+      "run": "first",
+      "code": "02a07ebf",
+      "type": "Class2D",
+      "status": "finished",
+      "process_s": 121.5,
+      "summary_seconds": 121.5,
+      "internal_s": 106.3,
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "gpu": 2,
+      "load1_mean": 77.5,
+      "load1_max": 80.99,
+      "load_samples": 12,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-17 23:08:38",
+      "arm": "defaults"
+    },
+    {
+      "row": "AB-2",
+      "run": "first",
+      "code": "02a07ebf",
+      "type": "InitialModel",
+      "status": "finished",
+      "process_s": 249.2,
+      "summary_seconds": 249.2,
+      "internal_s": 202.0,
+      "resolution_a": 5.94,
+      "resolution_interp_a": null,
+      "gpu": 2,
+      "load1_mean": 84.1,
+      "load1_max": 92.98,
+      "load_samples": 25,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-17 23:10:49",
+      "arm": "defaults"
+    },
+    {
+      "row": "DEF-3",
+      "run": "first",
+      "code": "02a07ebf",
+      "type": "Refine3D",
+      "status": "finished",
+      "process_s": 250.6,
+      "summary_seconds": 250.7,
+      "internal_s": 211.0,
+      "resolution_a": 3.78,
+      "resolution_interp_a": 3.78,
+      "gpu": 2,
+      "load1_mean": 97.3,
+      "load1_max": 102.69,
+      "load_samples": 25,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-17 23:15:05",
+      "arm": "defaults"
+    },
+    {
+      "row": "REF-3",
+      "run": "first",
+      "code": "02a07ebf",
+      "type": "Refine3D",
+      "status": "finished",
+      "process_s": 327.0,
+      "summary_seconds": 327.0,
+      "internal_s": 290.0,
+      "resolution_a": 3.66,
+      "resolution_interp_a": 3.62,
+      "gpu": 2,
+      "load1_mean": 97.3,
+      "load1_max": 101.57,
+      "load_samples": 32,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-17 23:19:24",
+      "arm": "Membrane or flexible"
+    },
+    {
+      "row": "C2D-2",
+      "run": "old",
+      "code": "5443bdc",
+      "type": "Class2D",
+      "status": "finished",
+      "process_s": 96.8,
+      "summary_seconds": 96.8,
+      "internal_s": 91.9,
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "gpu": 0,
+      "load1_mean": 11.0,
+      "load1_max": 12.54,
+      "load_samples": 10,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 07:48:12",
+      "arm": "defaults"
+    },
+    {
+      "row": "AB-2",
+      "run": "old",
+      "code": "5443bdc",
+      "type": "InitialModel",
+      "status": "finished",
+      "process_s": 108.3,
+      "summary_seconds": 108.5,
+      "internal_s": 96.0,
+      "resolution_a": 6.31,
+      "resolution_interp_a": null,
+      "gpu": 0,
+      "load1_mean": 11.7,
+      "load1_max": 13.04,
+      "load_samples": 10,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 07:50:08",
+      "arm": "defaults"
+    },
+    {
+      "row": "DEF-3",
+      "run": "old",
+      "code": "5443bdc",
+      "type": "Refine3D",
+      "status": "finished",
+      "process_s": 209.9,
+      "summary_seconds": 209.9,
+      "internal_s": 199.0,
+      "resolution_a": 4.32,
+      "resolution_interp_a": 4.277,
+      "gpu": 2,
+      "load1_mean": 11.3,
+      "load1_max": 11.88,
+      "load_samples": 20,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 07:51:59",
+      "arm": "defaults"
+    },
+    {
+      "row": "REF-3",
+      "run": "old",
+      "code": "5443bdc",
+      "type": "Refine3D",
+      "status": "finished",
+      "process_s": 462.4,
+      "summary_seconds": 462.4,
+      "internal_s": 451.0,
+      "resolution_a": 4.01,
+      "resolution_interp_a": 3.978,
+      "gpu": 0,
+      "load1_mean": 7.2,
+      "load1_max": 9.6,
+      "load_samples": 46,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 08:53:20",
+      "arm": "Membrane or flexible"
+    },
+    {
+      "row": "C2D-2",
+      "run": "old_quiet",
+      "code": "5443bdc",
+      "type": "Class2D",
+      "status": "finished",
+      "process_s": 94.2,
+      "summary_seconds": 94.2,
+      "internal_s": 90.4,
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "gpu": 0,
+      "load1_mean": 5.9,
+      "load1_max": 6.55,
+      "load_samples": 10,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 11:40:14",
+      "arm": "defaults"
+    },
+    {
+      "row": "AB-2",
+      "run": "old_quiet",
+      "code": "5443bdc",
+      "type": "InitialModel",
+      "status": "finished",
+      "process_s": 109.1,
+      "summary_seconds": 109.2,
+      "internal_s": 92.0,
+      "resolution_a": 6.31,
+      "resolution_interp_a": null,
+      "gpu": 0,
+      "load1_mean": 8.1,
+      "load1_max": 9.72,
+      "load_samples": 11,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 11:41:52",
+      "arm": "defaults"
+    },
+    {
+      "row": "DEF-3",
+      "run": "old_quiet",
+      "code": "5443bdc",
+      "type": "Refine3D",
+      "status": "finished",
+      "process_s": 204.9,
+      "summary_seconds": 204.9,
+      "internal_s": 194.0,
+      "resolution_a": 4.32,
+      "resolution_interp_a": 4.298,
+      "gpu": 2,
+      "load1_mean": 6.1,
+      "load1_max": 9.22,
+      "load_samples": 20,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 11:44:19",
+      "arm": "defaults"
+    },
+    {
+      "row": "REF-3",
+      "run": "old_quiet",
+      "code": "5443bdc",
+      "type": "Refine3D",
+      "status": "finished",
+      "process_s": 464.9,
+      "summary_seconds": 465.0,
+      "internal_s": 453.0,
+      "resolution_a": 4.01,
+      "resolution_interp_a": 3.986,
+      "gpu": 0,
+      "load1_mean": 10.7,
+      "load1_max": 18.01,
+      "load_samples": 46,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 11:47:50",
+      "arm": "Membrane or flexible"
+    },
+    {
+      "row": "C2D-2",
+      "run": "quiet",
+      "code": "02a07ebf",
+      "type": "Class2D",
+      "status": "finished",
+      "process_s": 112.1,
+      "summary_seconds": 112.1,
+      "internal_s": 101.2,
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "gpu": 0,
+      "load1_mean": 4.0,
+      "load1_max": 4.77,
+      "load_samples": 12,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 10:42:49",
+      "arm": "defaults"
+    },
+    {
+      "row": "AB-2",
+      "run": "quiet",
+      "code": "02a07ebf",
+      "type": "InitialModel",
+      "status": "finished",
+      "process_s": 135.7,
+      "summary_seconds": 135.7,
+      "internal_s": 111.0,
+      "resolution_a": 5.84,
+      "resolution_interp_a": null,
+      "gpu": 0,
+      "load1_mean": 7.1,
+      "load1_max": 8.92,
+      "load_samples": 13,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 10:44:44",
+      "arm": "defaults"
+    },
+    {
+      "row": "DEF-3",
+      "run": "quiet",
+      "code": "02a07ebf",
+      "type": "Refine3D",
+      "status": "finished",
+      "process_s": 107.8,
+      "summary_seconds": 107.8,
+      "internal_s": 98.0,
+      "resolution_a": 3.78,
+      "resolution_interp_a": 3.78,
+      "gpu": 0,
+      "load1_mean": 9.7,
+      "load1_max": 12.32,
+      "load_samples": 10,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 10:47:05",
+      "arm": "defaults"
+    },
+    {
+      "row": "REF-3",
+      "run": "quiet",
+      "code": "02a07ebf",
+      "type": "Refine3D",
+      "status": "finished",
+      "process_s": 223.6,
+      "summary_seconds": 223.6,
+      "internal_s": 210.0,
+      "resolution_a": 3.62,
+      "resolution_interp_a": 3.617,
+      "gpu": 0,
+      "load1_mean": 6.8,
+      "load1_max": 8.87,
+      "load_samples": 22,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 10:48:56",
+      "arm": "Membrane or flexible"
+    },
+    {
+      "row": "C2D-3",
+      "run": "first",
+      "code": "02a07ebf",
+      "type": "Class2D",
+      "status": "finished",
+      "process_s": 156.1,
+      "summary_seconds": 156.1,
+      "internal_s": 139.1,
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "gpu": 2,
+      "load1_mean": 75.7,
+      "load1_max": 79.21,
+      "load_samples": 15,
+      "other_gpu_programs": null,
+      "classes": "40 of 50",
+      "started": "2026-11-17 22:57:32",
+      "arm": "defaults"
+    },
+    {
+      "row": "AB-3",
+      "run": "first",
+      "code": "02a07ebf",
+      "type": "InitialModel",
+      "status": "finished",
+      "process_s": 229.9,
+      "summary_seconds": 229.9,
+      "internal_s": 190.0,
+      "resolution_a": 5.83,
+      "resolution_interp_a": null,
+      "gpu": 2,
+      "load1_mean": 76.2,
+      "load1_max": 78.36,
+      "load_samples": 22,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-17 23:00:14",
+      "arm": "defaults"
+    },
+    {
+      "row": "DEF-2",
+      "run": "first",
+      "code": "02a07ebf",
+      "type": "Refine3D",
+      "status": "finished",
+      "process_s": 109.7,
+      "summary_seconds": 109.7,
+      "internal_s": 85.0,
+      "resolution_a": 3.08,
+      "resolution_interp_a": 3.063,
+      "gpu": 2,
+      "load1_mean": 77.0,
+      "load1_max": 79.34,
+      "load_samples": 11,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-17 23:04:12",
+      "arm": "defaults"
+    },
+    {
+      "row": "REF-2",
+      "run": "first",
+      "code": "02a07ebf",
+      "type": "Refine3D",
+      "status": "finished",
+      "process_s": 123.3,
+      "summary_seconds": 123.3,
+      "internal_s": 101.0,
+      "resolution_a": 2.94,
+      "resolution_interp_a": 2.929,
+      "gpu": 2,
+      "load1_mean": 73.8,
+      "load1_max": 77.05,
+      "load_samples": 12,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-17 23:06:10",
+      "arm": "High resolution"
+    },
+    {
+      "row": "C2D-3",
+      "run": "old",
+      "code": "5443bdc",
+      "type": "Class2D",
+      "status": "finished",
+      "process_s": 233.6,
+      "summary_seconds": 233.7,
+      "internal_s": 226.8,
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "gpu": 2,
+      "load1_mean": 89.8,
+      "load1_max": 97.93,
+      "load_samples": 23,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 00:41:36",
+      "arm": "defaults"
+    },
+    {
+      "row": "AB-3",
+      "run": "old",
+      "code": "5443bdc",
+      "type": "InitialModel",
+      "status": "finished",
+      "process_s": 136.2,
+      "summary_seconds": 136.4,
+      "internal_s": 110.0,
+      "resolution_a": 6.31,
+      "resolution_interp_a": null,
+      "gpu": 2,
+      "load1_mean": 47.6,
+      "load1_max": 49.74,
+      "load_samples": 14,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 03:29:20",
+      "arm": "defaults"
+    },
+    {
+      "row": "DEF-2",
+      "run": "old",
+      "code": "5443bdc",
+      "type": "Refine3D",
+      "status": "finished",
+      "process_s": 116.7,
+      "summary_seconds": 116.7,
+      "internal_s": 100.0,
+      "resolution_a": 3.1,
+      "resolution_interp_a": 3.088,
+      "gpu": 0,
+      "load1_mean": 8.5,
+      "load1_max": 10.97,
+      "load_samples": 12,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 07:03:01",
+      "arm": "defaults"
+    },
+    {
+      "row": "REF-2",
+      "run": "old",
+      "code": "5443bdc",
+      "type": "Refine3D",
+      "status": "finished",
+      "process_s": 167.9,
+      "summary_seconds": 168.1,
+      "internal_s": 155.0,
+      "resolution_a": 2.96,
+      "resolution_interp_a": 2.948,
+      "gpu": 0,
+      "load1_mean": 11.3,
+      "load1_max": 12.44,
+      "load_samples": 17,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 07:45:03",
+      "arm": "High resolution"
+    },
+    {
+      "row": "C2D-3",
+      "run": "old_quiet",
+      "code": "5443bdc",
+      "type": "Class2D",
+      "status": "finished",
+      "process_s": 133.1,
+      "summary_seconds": 133.2,
+      "internal_s": 130.2,
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "gpu": 0,
+      "load1_mean": 4.9,
+      "load1_max": 7.57,
+      "load_samples": 13,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 11:31:08",
+      "arm": "defaults"
+    },
+    {
+      "row": "AB-3",
+      "run": "old_quiet",
+      "code": "5443bdc",
+      "type": "InitialModel",
+      "status": "finished",
+      "process_s": 93.9,
+      "summary_seconds": 94.1,
+      "internal_s": 80.0,
+      "resolution_a": 7.01,
+      "resolution_interp_a": null,
+      "gpu": 0,
+      "load1_mean": 4.3,
+      "load1_max": 5.17,
+      "load_samples": 9,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 11:33:24",
+      "arm": "defaults"
+    },
+    {
+      "row": "DEF-2",
+      "run": "old_quiet",
+      "code": "5443bdc",
+      "type": "Refine3D",
+      "status": "finished",
+      "process_s": 106.1,
+      "summary_seconds": 106.2,
+      "internal_s": 95.0,
+      "resolution_a": 3.1,
+      "resolution_interp_a": 3.09,
+      "gpu": 2,
+      "load1_mean": 3.7,
+      "load1_max": 4.31,
+      "load_samples": 11,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 11:35:01",
+      "arm": "defaults"
+    },
+    {
+      "row": "REF-2",
+      "run": "old_quiet",
+      "code": "5443bdc",
+      "type": "Refine3D",
+      "status": "finished",
+      "process_s": 170.7,
+      "summary_seconds": 170.8,
+      "internal_s": 155.0,
+      "resolution_a": 2.96,
+      "resolution_interp_a": 2.948,
+      "gpu": 0,
+      "load1_mean": 6.0,
+      "load1_max": 7.91,
+      "load_samples": 17,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 11:36:51",
+      "arm": "High resolution"
+    },
+    {
+      "row": "C2D-3",
+      "run": "quiet",
+      "code": "02a07ebf",
+      "type": "Class2D",
+      "status": "finished",
+      "process_s": 144.3,
+      "summary_seconds": 144.3,
+      "internal_s": 129.4,
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "gpu": 0,
+      "load1_mean": 6.0,
+      "load1_max": 12.98,
+      "load_samples": 14,
+      "other_gpu_programs": null,
+      "classes": "40 of 50",
+      "started": "2026-11-18 10:27:29",
+      "arm": "defaults"
+    },
+    {
+      "row": "AB-3",
+      "run": "quiet",
+      "code": "02a07ebf",
+      "type": "InitialModel",
+      "status": "finished",
+      "process_s": 155.6,
+      "summary_seconds": 155.6,
+      "internal_s": 133.0,
+      "resolution_a": 5.83,
+      "resolution_interp_a": null,
+      "gpu": 0,
+      "load1_mean": 5.4,
+      "load1_max": 7.95,
+      "load_samples": 16,
+      "other_gpu_programs": [
+        "another program"
+      ],
+      "classes": null,
+      "started": "2026-11-18 10:30:54",
+      "arm": "defaults"
+    },
+    {
+      "row": "DEF-2",
+      "run": "quiet",
+      "code": "02a07ebf",
+      "type": "Refine3D",
+      "status": "finished",
+      "process_s": 65.3,
+      "summary_seconds": 65.3,
+      "internal_s": 51.0,
+      "resolution_a": 3.08,
+      "resolution_interp_a": 3.063,
+      "gpu": 0,
+      "load1_mean": 8.2,
+      "load1_max": 9.12,
+      "load_samples": 7,
+      "other_gpu_programs": [
+        "another program"
+      ],
+      "classes": null,
+      "started": "2026-11-18 10:33:34",
+      "arm": "defaults"
+    },
+    {
+      "row": "REF-2",
+      "run": "quiet",
+      "code": "02a07ebf",
+      "type": "Refine3D",
+      "status": "finished",
+      "process_s": 97.1,
+      "summary_seconds": 97.1,
+      "internal_s": 85.0,
+      "resolution_a": 2.94,
+      "resolution_interp_a": 2.929,
+      "gpu": 3,
+      "load1_mean": 3.8,
+      "load1_max": 4.1,
+      "load_samples": 9,
+      "other_gpu_programs": null,
+      "classes": null,
+      "started": "2026-11-18 10:41:00",
+      "arm": "High resolution"
+    }
+  ],
+  "refinement_scores": {
+    "DEF-1": {
+      "band_a": [
+        4.0,
+        3.0
+      ],
+      "sym": "D2",
+      "model": "6CVM",
+      "reference": "cryoSPARC homo J60",
+      "mask": {
+        "volume_nm3": 1376.0,
+        "fraction": 0.0425
+      },
+      "b_matched": -59.0,
+      "hand_check": {
+        "cc": 0.9136,
+        "cc_other_hand": 0.3456723392009735,
+        "flipped": false
+      },
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.8009,
+        "res_a": 3.09
+      },
+      "maps": {
+        "cryoSPARC homo J60": {
+          "box": 256,
+          "apix": 1.2445310354232788,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.034,
+          "res_05_a": 3.62,
+          "res_unmasked_a": 4.138,
+          "b_auto": -59.4,
+          "res_0143_interp_a": 3.027,
+          "fsc_band_mean": 0.3984,
+          "cfar": 0.679,
+          "sphericity": 0.973,
+          "dock": {
+            "cc": 0.7934,
+            "seconds": 7.8
+          },
+          "map_model_masked_05_a": 3.15,
+          "map_model_05_a": 4.31,
+          "map_model_band_mean": 0.6516,
+          "map_model_common_mask_05_a": 3.19,
+          "map_model_band_mean_common_mask": 0.6133,
+          "dock_once": {
+            "map_model_masked_05_a": 3.15,
+            "map_model_05_a": 4.31,
+            "map_model_band_mean": 0.6411,
+            "map_model_common_mask_05_a": 3.22,
+            "map_model_band_mean_common_mask": 0.6035
+          }
+        },
+        "Celeris default 008": {
+          "box": 256,
+          "apix": 1.2445310354232788,
+          "align_angle_deg": 0.223,
+          "align_shift_a": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "flipped": false,
+          "align_score": 0.9392,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.154,
+          "res_05_a": 3.54,
+          "res_unmasked_a": 3.982,
+          "b_auto": -58.6,
+          "res_0143_interp_a": 3.126,
+          "fsc_band_mean": 0.4002,
+          "cfar": 0.743,
+          "sphericity": 0.98,
+          "dock": {
+            "cc": 0.8012,
+            "seconds": 8.2
+          },
+          "map_model_masked_05_a": 3.15,
+          "map_model_05_a": 4.14,
+          "map_model_band_mean": 0.6689,
+          "map_model_common_mask_05_a": 3.19,
+          "map_model_band_mean_common_mask": 0.633,
+          "dock_once": {
+            "map_model_masked_05_a": 3.15,
+            "map_model_05_a": 4.14,
+            "map_model_band_mean": 0.6483,
+            "map_model_common_mask_05_a": 3.19,
+            "map_model_band_mean_common_mask": 0.6137
+          }
+        }
+      }
+    },
+    "REF-1": {
+      "band_a": [
+        4.0,
+        3.0
+      ],
+      "sym": "D2",
+      "model": "6CVM",
+      "reference": "cryoSPARC NU J59",
+      "mask": {
+        "volume_nm3": 1375.0,
+        "fraction": 0.0425
+      },
+      "b_matched": -62.2,
+      "hand_check": {
+        "cc": 0.9137,
+        "cc_other_hand": 0.34587612748146057,
+        "flipped": false
+      },
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.7928,
+        "res_a": 3.02
+      },
+      "maps": {
+        "cryoSPARC NU J59": {
+          "box": 256,
+          "apix": 1.2445310354232788,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.034,
+          "res_05_a": 3.54,
+          "res_unmasked_a": 3.982,
+          "b_auto": -62.1,
+          "res_0143_interp_a": 3.013,
+          "fsc_band_mean": 0.4261,
+          "cfar": 0.687,
+          "sphericity": 0.968,
+          "dock": {
+            "cc": 0.7928,
+            "seconds": 7.9
+          },
+          "map_model_masked_05_a": 3.15,
+          "map_model_05_a": 4.14,
+          "map_model_band_mean": 0.6509,
+          "map_model_common_mask_05_a": 3.19,
+          "map_model_band_mean_common_mask": 0.6176,
+          "dock_once": {
+            "map_model_masked_05_a": 3.15,
+            "map_model_05_a": 4.14,
+            "map_model_band_mean": 0.6506,
+            "map_model_common_mask_05_a": 3.19,
+            "map_model_band_mean_common_mask": 0.6174
+          }
+        },
+        "Celeris High resolution 009": {
+          "box": 256,
+          "apix": 1.2445310354232788,
+          "align_angle_deg": 0.0,
+          "align_shift_a": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "flipped": false,
+          "align_score": 0.9687,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.006,
+          "res_05_a": 3.501,
+          "res_unmasked_a": 3.793,
+          "b_auto": -62.3,
+          "res_0143_interp_a": 2.981,
+          "fsc_band_mean": 0.4356,
+          "cfar": 0.735,
+          "sphericity": 0.969,
+          "dock": {
+            "cc": 0.7994,
+            "seconds": 7.6
+          },
+          "map_model_masked_05_a": 3.15,
+          "map_model_05_a": 3.93,
+          "map_model_band_mean": 0.6609,
+          "map_model_common_mask_05_a": 3.19,
+          "map_model_band_mean_common_mask": 0.6294,
+          "dock_once": {
+            "map_model_masked_05_a": 3.15,
+            "map_model_05_a": 3.93,
+            "map_model_band_mean": 0.6627,
+            "map_model_common_mask_05_a": 3.19,
+            "map_model_band_mean_common_mask": 0.6312
+          }
+        }
+      }
+    },
+    "DEF-2": {
+      "band_a": [
+        3.6,
+        2.9
+      ],
+      "sym": "D7",
+      "model": "3J9I",
+      "reference": "Celeris default 008",
+      "mask": {
+        "volume_nm3": 4434.6,
+        "fraction": 0.0816
+      },
+      "b_matched": -81.2,
+      "hand_check": {
+        "cc": 0.8443,
+        "cc_other_hand": 0.41874873638153076,
+        "flipped": false
+      },
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.7369,
+        "res_a": 3.16
+      },
+      "maps": {
+        "Celeris default 008": {
+          "box": 288,
+          "apix": 1.315000057220459,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.156,
+          "res_05_a": 3.539,
+          "res_unmasked_a": 3.677,
+          "b_auto": -80.5,
+          "res_0143_interp_a": 3.133,
+          "fsc_band_mean": 0.2385,
+          "cfar": 0.782,
+          "sphericity": 0.994,
+          "dock": {
+            "cc": 0.7353,
+            "seconds": 5.1
+          },
+          "map_model_masked_05_a": 3.51,
+          "map_model_05_a": 4.16,
+          "map_model_band_mean": 0.3752,
+          "map_model_common_mask_05_a": 3.54,
+          "map_model_band_mean_common_mask": 0.3049,
+          "dock_once": {
+            "map_model_masked_05_a": 3.51,
+            "map_model_05_a": 4.16,
+            "map_model_band_mean": 0.3738,
+            "map_model_common_mask_05_a": 3.54,
+            "map_model_band_mean_common_mask": 0.3038
+          }
+        },
+        "cryoSPARC homo J78": {
+          "box": 288,
+          "apix": 1.315000057220459,
+          "align_angle_deg": 179.978,
+          "align_shift_a": [
+            0.0,
+            0.0,
+            0.01
+          ],
+          "flipped": false,
+          "align_score": 0.9851,
+          "moved": "rotated (interpolated)",
+          "final_exact_zero_frac": 0.0054,
+          "res_0143_a": 3.156,
+          "res_05_a": 3.539,
+          "res_unmasked_a": 3.787,
+          "b_auto": -82.0,
+          "res_0143_interp_a": 3.154,
+          "fsc_band_mean": 0.2208,
+          "cfar": 0.745,
+          "sphericity": 0.989,
+          "dock": {
+            "cc": 0.7368,
+            "seconds": 5.0
+          },
+          "map_model_masked_05_a": 3.41,
+          "map_model_05_a": 4.16,
+          "map_model_band_mean": 0.381,
+          "map_model_common_mask_05_a": 3.54,
+          "map_model_band_mean_common_mask": 0.3032,
+          "dock_once": {
+            "map_model_masked_05_a": 3.41,
+            "map_model_05_a": 4.16,
+            "map_model_band_mean": 0.381,
+            "map_model_common_mask_05_a": 3.54,
+            "map_model_band_mean_common_mask": 0.3032
+          }
+        }
+      }
+    },
+    "REF-2": {
+      "band_a": [
+        3.6,
+        2.9
+      ],
+      "sym": "D7",
+      "model": "3J9I",
+      "reference": "Celeris High resolution 009",
+      "mask": {
+        "volume_nm3": 4399.3,
+        "fraction": 0.081
+      },
+      "b_matched": -89.0,
+      "hand_check": {
+        "cc": 0.8449,
+        "cc_other_hand": 0.4205988049507141,
+        "flipped": false
+      },
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.7278,
+        "res_a": 3.12
+      },
+      "maps": {
+        "Celeris High resolution 009": {
+          "box": 288,
+          "apix": 1.315000057220459,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.104,
+          "res_05_a": 3.412,
+          "res_unmasked_a": 3.381,
+          "b_auto": -89.1,
+          "res_0143_interp_a": 3.079,
+          "fsc_band_mean": 0.3351,
+          "cfar": 0.733,
+          "sphericity": 0.992,
+          "dock": {
+            "cc": 0.7254,
+            "seconds": 5.0
+          },
+          "map_model_masked_05_a": 3.44,
+          "map_model_05_a": 3.83,
+          "map_model_band_mean": 0.3907,
+          "map_model_common_mask_05_a": 3.54,
+          "map_model_band_mean_common_mask": 0.35,
+          "dock_once": {
+            "map_model_masked_05_a": 3.44,
+            "map_model_05_a": 3.83,
+            "map_model_band_mean": 0.3895,
+            "map_model_common_mask_05_a": 3.54,
+            "map_model_band_mean_common_mask": 0.3491
+          }
+        },
+        "cryoSPARC NU J77": {
+          "box": 288,
+          "apix": 1.315000057220459,
+          "align_angle_deg": 179.978,
+          "align_shift_a": [
+            0.0,
+            0.0,
+            0.01
+          ],
+          "flipped": false,
+          "align_score": 0.9937,
+          "moved": "rotated (interpolated)",
+          "final_exact_zero_frac": 0.0054,
+          "res_0143_a": 3.13,
+          "res_05_a": 3.443,
+          "res_unmasked_a": 3.607,
+          "b_auto": -88.9,
+          "res_0143_interp_a": 3.117,
+          "fsc_band_mean": 0.2742,
+          "cfar": 0.741,
+          "sphericity": 0.992,
+          "dock": {
+            "cc": 0.7286,
+            "seconds": 5.0
+          },
+          "map_model_masked_05_a": 3.35,
+          "map_model_05_a": 4.12,
+          "map_model_band_mean": 0.3862,
+          "map_model_common_mask_05_a": 3.54,
+          "map_model_band_mean_common_mask": 0.3302,
+          "dock_once": {
+            "map_model_masked_05_a": 3.35,
+            "map_model_05_a": 4.12,
+            "map_model_band_mean": 0.3862,
+            "map_model_common_mask_05_a": 3.54,
+            "map_model_band_mean_common_mask": 0.3302
+          }
+        }
+      }
+    },
+    "DEF-3": {
+      "band_a": [
+        4.5,
+        3.6
+      ],
+      "sym": "C4",
+      "model": "5U6O",
+      "reference": "cryoSPARC homo J56",
+      "mask": {
+        "volume_nm3": 1548.0,
+        "fraction": 0.042
+      },
+      "b_matched": -109.7,
+      "hand_check": {
+        "cc": 0.7653,
+        "cc_other_hand": 0.276556134223938,
+        "flipped": true
+      },
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.7378,
+        "res_a": 4.05
+      },
+      "maps": {
+        "cryoSPARC homo J56": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 4.267,
+          "res_05_a": 6.933,
+          "res_unmasked_a": 6.656,
+          "b_auto": -130.8,
+          "res_0143_interp_a": 4.247,
+          "fsc_band_mean": 0.0962,
+          "cfar": 0.336,
+          "sphericity": 0.872,
+          "dock": {
+            "cc": 0.7382,
+            "seconds": 3.6
+          },
+          "map_model_masked_05_a": 4.06,
+          "map_model_05_a": 110.93,
+          "map_model_band_mean": 0.5094,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.3549,
+          "dock_once": {
+            "map_model_masked_05_a": 4.01,
+            "map_model_05_a": 110.93,
+            "map_model_band_mean": 0.5164,
+            "map_model_common_mask_05_a": 110.93,
+            "map_model_band_mean_common_mask": 0.3596
+          }
+        },
+        "Celeris default 008": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "align_angle_deg": 0.813,
+          "align_shift_a": [
+            -0.04,
+            -0.04,
+            0.2
+          ],
+          "flipped": false,
+          "align_score": 0.9223,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.825,
+          "res_05_a": 4.322,
+          "res_unmasked_a": 4.437,
+          "b_auto": -88.5,
+          "res_0143_interp_a": 3.786,
+          "fsc_band_mean": 0.3039,
+          "cfar": 0.802,
+          "sphericity": 0.977,
+          "dock": {
+            "cc": 0.5977,
+            "seconds": 3.6
+          },
+          "map_model_masked_05_a": 3.74,
+          "map_model_05_a": 110.93,
+          "map_model_band_mean": 0.655,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.5683,
+          "dock_once": {
+            "map_model_masked_05_a": 3.74,
+            "map_model_05_a": 110.93,
+            "map_model_band_mean": 0.6657,
+            "map_model_common_mask_05_a": 110.93,
+            "map_model_band_mean_common_mask": 0.5793
+          }
+        }
+      }
+    },
+    "REF-3": {
+      "band_a": [
+        4.5,
+        3.6
+      ],
+      "sym": "C4",
+      "model": "5U6O",
+      "reference": "cryoSPARC NU J41",
+      "mask": {
+        "volume_nm3": 1550.1,
+        "fraction": 0.0421
+      },
+      "b_matched": -121.3,
+      "hand_check": {
+        "cc": 0.7667,
+        "cc_other_hand": 0.2744031250476837,
+        "flipped": true
+      },
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.6344,
+        "res_a": 3.7
+      },
+      "maps": {
+        "cryoSPARC NU J41": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.739,
+          "res_05_a": 4.213,
+          "res_unmasked_a": 4.267,
+          "b_auto": -145.7,
+          "res_0143_interp_a": 3.725,
+          "fsc_band_mean": 0.3518,
+          "cfar": 0.84,
+          "sphericity": 0.965,
+          "dock": {
+            "cc": 0.6367,
+            "seconds": 4.1
+          },
+          "map_model_masked_05_a": 3.7,
+          "map_model_05_a": 110.93,
+          "map_model_band_mean": 0.6795,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.609,
+          "dock_once": {
+            "map_model_masked_05_a": 3.7,
+            "map_model_05_a": 110.93,
+            "map_model_band_mean": 0.6797,
+            "map_model_common_mask_05_a": 110.93,
+            "map_model_band_mean_common_mask": 0.6091
+          }
+        },
+        "Celeris Membrane-or-flexible 009": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "align_angle_deg": 0.665,
+          "align_shift_a": [
+            -0.01,
+            -0.01,
+            0.11
+          ],
+          "flipped": false,
+          "align_score": 0.9806,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.657,
+          "res_05_a": 4.213,
+          "res_unmasked_a": 4.109,
+          "b_auto": -97.0,
+          "res_0143_interp_a": 3.632,
+          "fsc_band_mean": 0.3981,
+          "cfar": 0.807,
+          "sphericity": 0.983,
+          "dock": {
+            "cc": 0.5577,
+            "seconds": 3.9
+          },
+          "map_model_masked_05_a": 3.62,
+          "map_model_05_a": 110.93,
+          "map_model_band_mean": 0.7005,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.6347,
+          "dock_once": {
+            "map_model_masked_05_a": 3.66,
+            "map_model_05_a": 110.93,
+            "map_model_band_mean": 0.6943,
+            "map_model_common_mask_05_a": 110.93,
+            "map_model_band_mean_common_mask": 0.6302
+          }
+        }
+      }
+    },
+    "REF-3 with the recorded map": {
+      "band_a": [
+        4.5,
+        3.6
+      ],
+      "sym": "C4",
+      "model": "5U6O",
+      "reference": "cryoSPARC NU J41",
+      "mask": {
+        "volume_nm3": 1546.1,
+        "fraction": 0.0419
+      },
+      "b_matched": -115.9,
+      "hand_check": {
+        "cc": 0.7667,
+        "cc_other_hand": 0.27440306544303894,
+        "flipped": true
+      },
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.6432,
+        "res_a": 3.71
+      },
+      "maps": {
+        "cryoSPARC NU J41": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.739,
+          "res_05_a": 4.213,
+          "res_unmasked_a": 4.267,
+          "b_auto": -145.7,
+          "res_0143_interp_a": 3.725,
+          "fsc_band_mean": 0.3521,
+          "cfar": 0.84,
+          "sphericity": 0.965,
+          "dock": {
+            "cc": 0.6465,
+            "seconds": 3.6
+          },
+          "map_model_masked_05_a": 3.7,
+          "map_model_05_a": 110.93,
+          "map_model_band_mean": 0.6797,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.6093,
+          "dock_once": {
+            "map_model_masked_05_a": 3.7,
+            "map_model_05_a": 110.93,
+            "map_model_band_mean": 0.6802,
+            "map_model_common_mask_05_a": 110.93,
+            "map_model_band_mean_common_mask": 0.6095
+          }
+        },
+        "Celeris Membrane-or-flexible 009": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "align_angle_deg": 0.665,
+          "align_shift_a": [
+            -0.01,
+            -0.01,
+            0.11
+          ],
+          "flipped": false,
+          "align_score": 0.9806,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.657,
+          "res_05_a": 4.213,
+          "res_unmasked_a": 4.109,
+          "b_auto": -97.0,
+          "res_0143_interp_a": 3.631,
+          "fsc_band_mean": 0.3984,
+          "cfar": 0.807,
+          "sphericity": 0.983,
+          "dock": {
+            "cc": 0.5713,
+            "seconds": 3.7
+          },
+          "map_model_masked_05_a": 3.62,
+          "map_model_05_a": 110.93,
+          "map_model_band_mean": 0.7007,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.635,
+          "dock_once": {
+            "map_model_masked_05_a": 3.66,
+            "map_model_05_a": 110.93,
+            "map_model_band_mean": 0.695,
+            "map_model_common_mask_05_a": 110.93,
+            "map_model_band_mean_common_mask": 0.631
+          }
+        },
+        "Celeris Membrane or flexible, recorded (2026-11-06 version)": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "align_angle_deg": 0.657,
+          "align_shift_a": [
+            0.02,
+            0.02,
+            0.12
+          ],
+          "flipped": false,
+          "align_score": 0.9811,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.739,
+          "res_05_a": 4.213,
+          "res_unmasked_a": 4.213,
+          "b_auto": -104.9,
+          "res_0143_interp_a": 3.714,
+          "fsc_band_mean": 0.3732,
+          "cfar": 0.834,
+          "sphericity": 0.992,
+          "dock": {
+            "cc": 0.58,
+            "seconds": 3.8
+          },
+          "map_model_masked_05_a": 3.7,
+          "map_model_05_a": 110.93,
+          "map_model_band_mean": 0.6582,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.5827,
+          "dock_once": {
+            "map_model_masked_05_a": 3.74,
+            "map_model_05_a": 110.93,
+            "map_model_band_mean": 0.6527,
+            "map_model_common_mask_05_a": 110.93,
+            "map_model_band_mean_common_mask": 0.579
+          }
+        }
+      }
+    },
+    "REF-1 with the benchmark version run again": {
+      "band_a": [
+        4.0,
+        3.0
+      ],
+      "sym": "D2",
+      "model": "6CVM",
+      "reference": "cryoSPARC NU J59",
+      "mask": {
+        "volume_nm3": 1369.6,
+        "fraction": 0.0423
+      },
+      "b_matched": -61.7,
+      "hand_check": {
+        "cc": 0.9137,
+        "cc_other_hand": 0.3431691527366638,
+        "flipped": false
+      },
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.7943,
+        "res_a": 3.02
+      },
+      "maps": {
+        "cryoSPARC NU J59": {
+          "box": 256,
+          "apix": 1.2445310354232788,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.034,
+          "res_05_a": 3.54,
+          "res_unmasked_a": 3.982,
+          "b_auto": -62.2,
+          "res_0143_interp_a": 3.011,
+          "fsc_band_mean": 0.4269,
+          "cfar": 0.686,
+          "sphericity": 0.968,
+          "dock": {
+            "cc": 0.7939,
+            "seconds": 8.3
+          },
+          "map_model_masked_05_a": 3.15,
+          "map_model_05_a": 4.14,
+          "map_model_band_mean": 0.6512,
+          "map_model_common_mask_05_a": 3.19,
+          "map_model_band_mean_common_mask": 0.6183,
+          "dock_once": {
+            "map_model_masked_05_a": 3.15,
+            "map_model_05_a": 4.14,
+            "map_model_band_mean": 0.651,
+            "map_model_common_mask_05_a": 3.19,
+            "map_model_band_mean_common_mask": 0.6181
+          }
+        },
+        "Celeris High resolution now": {
+          "box": 256,
+          "apix": 1.2445310354232788,
+          "align_angle_deg": 0.0,
+          "align_shift_a": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "flipped": false,
+          "align_score": 0.9687,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.006,
+          "res_05_a": 3.501,
+          "res_unmasked_a": 3.793,
+          "b_auto": -62.4,
+          "res_0143_interp_a": 2.98,
+          "fsc_band_mean": 0.4363,
+          "cfar": 0.735,
+          "sphericity": 0.969,
+          "dock": {
+            "cc": 0.8005,
+            "seconds": 8.1
+          },
+          "map_model_masked_05_a": 3.15,
+          "map_model_05_a": 3.93,
+          "map_model_band_mean": 0.6613,
+          "map_model_common_mask_05_a": 3.19,
+          "map_model_band_mean_common_mask": 0.6301,
+          "dock_once": {
+            "map_model_masked_05_a": 3.15,
+            "map_model_05_a": 3.93,
+            "map_model_band_mean": 0.6631,
+            "map_model_common_mask_05_a": 3.19,
+            "map_model_band_mean_common_mask": 0.6319
+          }
+        },
+        "Celeris High resolution, benchmark version (2026-11-03) run again": {
+          "box": 256,
+          "apix": 1.2445310354232788,
+          "align_angle_deg": 0.0,
+          "align_shift_a": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "flipped": false,
+          "align_score": 0.9799,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.034,
+          "res_05_a": 3.54,
+          "res_unmasked_a": 3.705,
+          "b_auto": -60.6,
+          "res_0143_interp_a": 3.007,
+          "fsc_band_mean": 0.4256,
+          "cfar": 0.736,
+          "sphericity": 0.973,
+          "dock": {
+            "cc": 0.7922,
+            "seconds": 8.0
+          },
+          "map_model_masked_05_a": 3.15,
+          "map_model_05_a": 3.89,
+          "map_model_band_mean": 0.6646,
+          "map_model_common_mask_05_a": 3.19,
+          "map_model_band_mean_common_mask": 0.6343,
+          "dock_once": {
+            "map_model_masked_05_a": 3.15,
+            "map_model_05_a": 3.93,
+            "map_model_band_mean": 0.6537,
+            "map_model_common_mask_05_a": 3.19,
+            "map_model_band_mean_common_mask": 0.624
+          }
+        }
+      }
+    },
+    "DEF-1 with the benchmark version run again": {
+      "band_a": [
+        4.0,
+        3.0
+      ],
+      "sym": "D2",
+      "model": "6CVM",
+      "reference": "cryoSPARC homo J60",
+      "mask": {
+        "volume_nm3": 1369.4,
+        "fraction": 0.0423
+      },
+      "b_matched": -58.9,
+      "hand_check": {
+        "cc": 0.9136,
+        "cc_other_hand": 0.3438553214073181,
+        "flipped": false
+      },
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.8022,
+        "res_a": 3.11
+      },
+      "maps": {
+        "cryoSPARC homo J60": {
+          "box": 256,
+          "apix": 1.2445310354232788,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.034,
+          "res_05_a": 3.62,
+          "res_unmasked_a": 4.138,
+          "b_auto": -59.5,
+          "res_0143_interp_a": 3.026,
+          "fsc_band_mean": 0.3995,
+          "cfar": 0.679,
+          "sphericity": 0.973,
+          "dock": {
+            "cc": 0.7934,
+            "seconds": 8.1
+          },
+          "map_model_masked_05_a": 3.15,
+          "map_model_05_a": 4.31,
+          "map_model_band_mean": 0.6516,
+          "map_model_common_mask_05_a": 3.19,
+          "map_model_band_mean_common_mask": 0.6138,
+          "dock_once": {
+            "map_model_masked_05_a": 3.15,
+            "map_model_05_a": 4.31,
+            "map_model_band_mean": 0.6418,
+            "map_model_common_mask_05_a": 3.22,
+            "map_model_band_mean_common_mask": 0.6046
+          }
+        },
+        "Celeris default now": {
+          "box": 256,
+          "apix": 1.2445310354232788,
+          "align_angle_deg": 0.223,
+          "align_shift_a": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "flipped": false,
+          "align_score": 0.9392,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.154,
+          "res_05_a": 3.54,
+          "res_unmasked_a": 3.982,
+          "b_auto": -58.7,
+          "res_0143_interp_a": 3.125,
+          "fsc_band_mean": 0.401,
+          "cfar": 0.737,
+          "sphericity": 0.98,
+          "dock": {
+            "cc": 0.8013,
+            "seconds": 7.9
+          },
+          "map_model_masked_05_a": 3.15,
+          "map_model_05_a": 4.14,
+          "map_model_band_mean": 0.6689,
+          "map_model_common_mask_05_a": 3.19,
+          "map_model_band_mean_common_mask": 0.6335,
+          "dock_once": {
+            "map_model_masked_05_a": 3.15,
+            "map_model_05_a": 4.14,
+            "map_model_band_mean": 0.6489,
+            "map_model_common_mask_05_a": 3.19,
+            "map_model_band_mean_common_mask": 0.6147
+          }
+        },
+        "Celeris default, benchmark version (2026-11-03) run again": {
+          "box": 256,
+          "apix": 1.2445310354232788,
+          "align_angle_deg": 0.14,
+          "align_shift_a": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "flipped": false,
+          "align_score": 0.9474,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.154,
+          "res_05_a": 3.62,
+          "res_unmasked_a": 3.885,
+          "b_auto": -58.6,
+          "res_0143_interp_a": 3.127,
+          "fsc_band_mean": 0.3896,
+          "cfar": 0.728,
+          "sphericity": 0.97,
+          "dock": {
+            "cc": 0.807,
+            "seconds": 8.0
+          },
+          "map_model_masked_05_a": 3.19,
+          "map_model_05_a": 4.03,
+          "map_model_band_mean": 0.628,
+          "map_model_common_mask_05_a": 3.25,
+          "map_model_band_mean_common_mask": 0.5933,
+          "dock_once": {
+            "map_model_masked_05_a": 3.19,
+            "map_model_05_a": 4.03,
+            "map_model_band_mean": 0.6281,
+            "map_model_common_mask_05_a": 3.25,
+            "map_model_band_mean_common_mask": 0.5935
+          }
+        }
+      }
+    },
+    "DEF-3 quiet run": {
+      "band_a": [
+        4.5,
+        3.6
+      ],
+      "sym": "C4",
+      "model": "5U6O",
+      "reference": "cryoSPARC homo J56",
+      "mask": {
+        "volume_nm3": 1548.0,
+        "fraction": 0.042
+      },
+      "b_matched": -109.5,
+      "hand_check": {
+        "cc": 0.7653,
+        "cc_other_hand": 0.2765560746192932,
+        "flipped": true
+      },
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.738,
+        "res_a": 4.05
+      },
+      "maps": {
+        "cryoSPARC homo J56": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 4.267,
+          "res_05_a": 6.933,
+          "res_unmasked_a": 6.656,
+          "b_auto": -130.8,
+          "res_0143_interp_a": 4.247,
+          "fsc_band_mean": 0.0962,
+          "cfar": 0.336,
+          "sphericity": 0.872,
+          "dock": {
+            "cc": 0.7383,
+            "seconds": 4.4
+          },
+          "map_model_masked_05_a": 4.06,
+          "map_model_05_a": 110.93,
+          "map_model_band_mean": 0.5094,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.3549,
+          "dock_once": {
+            "map_model_masked_05_a": 4.01,
+            "map_model_05_a": 110.93,
+            "map_model_band_mean": 0.5164,
+            "map_model_common_mask_05_a": 110.93,
+            "map_model_band_mean_common_mask": 0.3596
+          }
+        },
+        "Celeris default quiet": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "align_angle_deg": 0.813,
+          "align_shift_a": [
+            0.04,
+            0.04,
+            0.2
+          ],
+          "flipped": false,
+          "align_score": 0.9223,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.825,
+          "res_05_a": 4.322,
+          "res_unmasked_a": 4.437,
+          "b_auto": -88.1,
+          "res_0143_interp_a": 3.783,
+          "fsc_band_mean": 0.3055,
+          "cfar": 0.8,
+          "sphericity": 0.978,
+          "dock": {
+            "cc": 0.5975,
+            "seconds": 4.4
+          },
+          "map_model_masked_05_a": 3.74,
+          "map_model_05_a": 110.93,
+          "map_model_band_mean": 0.6521,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.5664,
+          "dock_once": {
+            "map_model_masked_05_a": 3.74,
+            "map_model_05_a": 110.93,
+            "map_model_band_mean": 0.6628,
+            "map_model_common_mask_05_a": 110.93,
+            "map_model_band_mean_common_mask": 0.5775
+          }
+        }
+      }
+    },
+    "REF-3 quiet run": {
+      "band_a": [
+        4.5,
+        3.6
+      ],
+      "sym": "C4",
+      "model": "5U6O",
+      "reference": "cryoSPARC NU J41",
+      "mask": {
+        "volume_nm3": 1550.1,
+        "fraction": 0.0421
+      },
+      "b_matched": -121.2,
+      "hand_check": {
+        "cc": 0.7667,
+        "cc_other_hand": 0.27440306544303894,
+        "flipped": true
+      },
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.6346,
+        "res_a": 3.7
+      },
+      "maps": {
+        "cryoSPARC NU J41": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.739,
+          "res_05_a": 4.213,
+          "res_unmasked_a": 4.267,
+          "b_auto": -145.7,
+          "res_0143_interp_a": 3.725,
+          "fsc_band_mean": 0.3518,
+          "cfar": 0.84,
+          "sphericity": 0.965,
+          "dock": {
+            "cc": 0.6369,
+            "seconds": 4.4
+          },
+          "map_model_masked_05_a": 3.7,
+          "map_model_05_a": 110.93,
+          "map_model_band_mean": 0.6795,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.609,
+          "dock_once": {
+            "map_model_masked_05_a": 3.7,
+            "map_model_05_a": 110.93,
+            "map_model_band_mean": 0.6797,
+            "map_model_common_mask_05_a": 110.93,
+            "map_model_band_mean_common_mask": 0.6091
+          }
+        },
+        "Celeris Membrane-or-flexible quiet": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "align_angle_deg": 0.665,
+          "align_shift_a": [
+            0.01,
+            0.01,
+            0.11
+          ],
+          "flipped": false,
+          "align_score": 0.9806,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.657,
+          "res_05_a": 4.213,
+          "res_unmasked_a": 4.109,
+          "b_auto": -96.8,
+          "res_0143_interp_a": 3.629,
+          "fsc_band_mean": 0.399,
+          "cfar": 0.818,
+          "sphericity": 0.984,
+          "dock": {
+            "cc": 0.5577,
+            "seconds": 4.4
+          },
+          "map_model_masked_05_a": 3.62,
+          "map_model_05_a": 110.93,
+          "map_model_band_mean": 0.7011,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.6347,
+          "dock_once": {
+            "map_model_masked_05_a": 3.66,
+            "map_model_05_a": 110.93,
+            "map_model_band_mean": 0.6949,
+            "map_model_common_mask_05_a": 110.93,
+            "map_model_band_mean_common_mask": 0.6302
+          }
+        }
+      }
+    },
+    "REF-2 quiet run": {
+      "band_a": [
+        3.6,
+        2.9
+      ],
+      "sym": "D7",
+      "model": "3J9I",
+      "reference": "Celeris High resolution quiet",
+      "mask": {
+        "volume_nm3": 4400.2,
+        "fraction": 0.081
+      },
+      "b_matched": -89.0,
+      "hand_check": {
+        "cc": 0.8449,
+        "cc_other_hand": 0.4206019639968872,
+        "flipped": false
+      },
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.7278,
+        "res_a": 3.12
+      },
+      "maps": {
+        "Celeris High resolution quiet": {
+          "box": 288,
+          "apix": 1.315000057220459,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.104,
+          "res_05_a": 3.412,
+          "res_unmasked_a": 3.381,
+          "b_auto": -89.1,
+          "res_0143_interp_a": 3.079,
+          "fsc_band_mean": 0.3351,
+          "cfar": 0.733,
+          "sphericity": 0.992,
+          "dock": {
+            "cc": 0.7254,
+            "seconds": 6.4
+          },
+          "map_model_masked_05_a": 3.44,
+          "map_model_05_a": 3.83,
+          "map_model_band_mean": 0.3906,
+          "map_model_common_mask_05_a": 3.54,
+          "map_model_band_mean_common_mask": 0.3499,
+          "dock_once": {
+            "map_model_masked_05_a": 3.44,
+            "map_model_05_a": 3.83,
+            "map_model_band_mean": 0.3894,
+            "map_model_common_mask_05_a": 3.54,
+            "map_model_band_mean_common_mask": 0.349
+          }
+        },
+        "cryoSPARC NU J77": {
+          "box": 288,
+          "apix": 1.315000057220459,
+          "align_angle_deg": 179.978,
+          "align_shift_a": [
+            0.0,
+            0.0,
+            0.01
+          ],
+          "flipped": false,
+          "align_score": 0.9937,
+          "moved": "rotated (interpolated)",
+          "final_exact_zero_frac": 0.0054,
+          "res_0143_a": 3.13,
+          "res_05_a": 3.443,
+          "res_unmasked_a": 3.607,
+          "b_auto": -88.9,
+          "res_0143_interp_a": 3.117,
+          "fsc_band_mean": 0.2742,
+          "cfar": 0.741,
+          "sphericity": 0.992,
+          "dock": {
+            "cc": 0.7286,
+            "seconds": 6.3
+          },
+          "map_model_masked_05_a": 3.35,
+          "map_model_05_a": 4.12,
+          "map_model_band_mean": 0.3862,
+          "map_model_common_mask_05_a": 3.54,
+          "map_model_band_mean_common_mask": 0.3302,
+          "dock_once": {
+            "map_model_masked_05_a": 3.35,
+            "map_model_05_a": 4.12,
+            "map_model_band_mean": 0.3862,
+            "map_model_common_mask_05_a": 3.54,
+            "map_model_band_mean_common_mask": 0.3301
+          }
+        }
+      }
+    }
+  },
+  "abinitio_scores": {
+    "AB-1": {
+      "cryoSPARC J66": {
+        "box": 128,
+        "apix": 2.489,
+        "flipped": true,
+        "score": 0.493,
+        "fsc_05_a": 12.25,
+        "fsc_0143_a": 10.62,
+        "masked_fsc_05_a": 11.8,
+        "masked_fsc_0143_a": 10.28,
+        "model_cc": 0.6475,
+        "model_hand_flipped": true,
+        "map_model_05_a": 12.25,
+        "map_model_masked_05_a": 11.8
+      },
+      "Celeris 007": {
+        "box": 112,
+        "apix": 2.845,
+        "flipped": false,
+        "score": 0.8202,
+        "fsc_05_a": 5.69,
+        "fsc_0143_a": 5.49,
+        "masked_fsc_05_a": 5.59,
+        "masked_fsc_0143_a": 5.49,
+        "model_cc": 0.9223,
+        "model_hand_flipped": false,
+        "map_model_05_a": 5.79,
+        "map_model_masked_05_a": 5.69
+      }
+    },
+    "AB-2": {
+      "cryoSPARC J99": {
+        "box": 128,
+        "apix": 2.6,
+        "flipped": false,
+        "score": 0.8476,
+        "fsc_05_a": 11.48,
+        "fsc_0143_a": 9.51,
+        "masked_fsc_05_a": 11.48,
+        "masked_fsc_0143_a": 9.51,
+        "model_cc": 0.6619,
+        "model_hand_flipped": true,
+        "map_model_05_a": 110.93,
+        "map_model_masked_05_a": 11.09
+      },
+      "Celeris 007": {
+        "box": 116,
+        "apix": 2.869,
+        "flipped": true,
+        "score": 0.9467,
+        "fsc_05_a": 5.94,
+        "fsc_0143_a": 5.74,
+        "masked_fsc_05_a": 5.84,
+        "masked_fsc_0143_a": 5.74,
+        "model_cc": 0.7707,
+        "model_hand_flipped": false,
+        "map_model_05_a": 110.93,
+        "map_model_masked_05_a": 6.16
+      }
+    },
+    "AB-3": {
+      "cryoSPARC J101": {
+        "box": 128,
+        "apix": 2.959,
+        "flipped": false,
+        "score": 0.2586,
+        "fsc_05_a": 126.24,
+        "fsc_0143_a": 54.1,
+        "masked_fsc_05_a": 126.24,
+        "masked_fsc_0143_a": 54.1,
+        "model_cc": 0.1915,
+        "model_hand_flipped": false,
+        "map_model_05_a": 126.24,
+        "map_model_masked_05_a": 126.24
+      },
+      "Celeris 007": {
+        "box": 132,
+        "apix": 2.869,
+        "flipped": false,
+        "score": 0.8624,
+        "fsc_05_a": 5.65,
+        "fsc_0143_a": 5.49,
+        "masked_fsc_05_a": 5.65,
+        "masked_fsc_0143_a": 5.41,
+        "model_cc": 0.8428,
+        "model_hand_flipped": false,
+        "map_model_05_a": 5.83,
+        "map_model_masked_05_a": 5.83
+      }
+    },
+    "AB-2 quiet run": {
+      "Celeris quiet": {
+        "box": 116,
+        "apix": 2.869,
+        "flipped": true,
+        "score": 0.9467,
+        "fsc_05_a": 5.94,
+        "fsc_0143_a": 5.74,
+        "masked_fsc_05_a": 5.84,
+        "masked_fsc_0143_a": 5.74,
+        "model_cc": 0.7711,
+        "model_hand_flipped": false,
+        "map_model_05_a": 110.93,
+        "map_model_masked_05_a": 6.16
+      }
+    },
+    "AB-3 quiet run": {
+      "Celeris quiet": {
+        "box": 132,
+        "apix": 2.869,
+        "flipped": true,
+        "score": 0.8624,
+        "fsc_05_a": 5.65,
+        "fsc_0143_a": 5.49,
+        "masked_fsc_05_a": 5.65,
+        "masked_fsc_0143_a": 5.41,
+        "model_cc": 0.8427,
+        "model_hand_flipped": true,
+        "map_model_05_a": 5.83,
+        "map_model_masked_05_a": 5.83
+      }
+    }
+  },
+  "class2d_scores": {
+    "method": "evaluate_cs (scripts): odd / even class averages from the written alignments, FRC 0.143 per class; seed 0",
+    "C2D-1": {
+      "per_class": 1000,
+      "diameter_a": 200,
+      "cryoSPARC": {
+        "classes": 19,
+        "particles": 4452,
+        "frc_weighted_a": 10.9,
+        "frc_median_a": 10.0,
+        "frc_best_a": 8.6,
+        "band_frc_20a_nyquist": 0.081,
+        "effective_classes": 16.9
+      },
+      "Celeris now": {
+        "classes": 17,
+        "classes_asked": 20,
+        "particles": 4452,
+        "frc_weighted_a": 8.1,
+        "frc_median_a": 8.0,
+        "frc_best_a": 6.5,
+        "band_frc_20a_nyquist": 0.146,
+        "effective_classes": 16.5
+      }
+    },
+    "C2D-2": {
+      "per_class": 500,
+      "diameter_a": 160,
+      "cryoSPARC": {
+        "classes": 46,
+        "particles": 39347,
+        "frc_weighted_a": 9.4,
+        "frc_median_a": 9.2,
+        "frc_best_a": 8.1,
+        "band_frc_20a_nyquist": 0.118,
+        "effective_classes": 30.7
+      },
+      "Celeris now": {
+        "classes": 50,
+        "classes_asked": 50,
+        "particles": 39352,
+        "frc_weighted_a": 10.0,
+        "frc_median_a": 9.9,
+        "frc_best_a": 8.5,
+        "band_frc_20a_nyquist": 0.102,
+        "effective_classes": 47.1
+      }
+    },
+    "C2D-3": {
+      "per_class": 500,
+      "diameter_a": 160,
+      "cryoSPARC": {
+        "classes": 19,
+        "particles": 10079,
+        "frc_weighted_a": 6.6,
+        "frc_median_a": 13.5,
+        "frc_best_a": 2.9,
+        "band_frc_20a_nyquist": 0.248,
+        "effective_classes": 6.8
+      },
+      "Celeris now": {
+        "classes": 40,
+        "classes_asked": 50,
+        "particles": 10074,
+        "frc_weighted_a": 8.5,
+        "frc_median_a": 8.3,
+        "frc_best_a": 6.0,
+        "band_frc_20a_nyquist": 0.157,
+        "effective_classes": 36.0
+      }
+    },
+    "C2D-4": {
+      "per_class": 500,
+      "diameter_a": 200,
+      "cryoSPARC": {
+        "classes": 100,
+        "particles": 348241,
+        "frc_weighted_a": 11.1,
+        "frc_median_a": 10.3,
+        "frc_best_a": 10.0,
+        "band_frc_20a_nyquist": 0.59,
+        "effective_classes": 67.3
+      },
+      "Celeris now": {
+        "classes": 100,
+        "classes_asked": 100,
+        "particles": 348241,
+        "frc_weighted_a": 11.8,
+        "frc_median_a": 11.4,
+        "frc_best_a": 10.0,
+        "band_frc_20a_nyquist": 0.549,
+        "effective_classes": 92.4
+      }
+    },
+    "diameter_check": "these diameters reproduce the recorded cryoSPARC values exactly for C2D-1, C2D-2 and C2D-4; C2D-3 gives 6.6 A / 0.248 against the recorded 6.4 A / 0.246 (median 13.5 A and best 2.9 A as recorded)"
+  },
+  "benchmark_version_control": "jobs with code 5443bdc: the benchmark's version run again on the same arms under the same machine load",
+  "defaults_changed": {
+    "Class2D": "min_per_class 250 (K 20 -> 17 on 4,452; K 50 -> 40 on 10,074); duplicates removed before the half split; noise null after the run",
+    "InitialModel": "start auto = the particles: 80 SGD rounds to 10 A, three random starts; given 2D classes are not used",
+    "Refine3D": "local_reg on, membrane auto; starting angular step held to iteration 4 from a map alone",
+    "presets": "High resolution v3 (soft final iteration, noise per micrograph, mask_tighten edges, ewald auto); Membrane or flexible v3 (local_reg mask floor 0.6, align_res_factor 2, noise per micrograph, mask_tighten edges, soft final)"
+  },
+  "runs": {
+    "first": "2026-11-17, current version, 1-min load 74-97",
+    "old": "2026-11-17 to 2026-11-18, benchmark version under load",
+    "p": "348k 2D, current version, under load",
+    "quiet": "2026-11-18 09:07-12:08, current version, 1-min load 3-10",
+    "old_quiet": "2026-11-18 11:27-11:52, benchmark version, 1-min load 3-11"
+  },
+  "speed_quiet_window": {
+    "boundary": "process: cryoSPARC started_at -> completed_at (recorded, idle machine); Celeris run_started -> run_finished",
+    "clean_rule": "no other program in the GPU's process list (sampled every 10 s) during the job",
+    "passes": "one pass of the current version (no run-to-run spread); the second pass in the window was the benchmark version",
+    "rows": {
+      "C2D-4": {
+        "cryosparc_process_s": 431.6,
+        "celeris_process_s": 456.1,
+        "load1_mean": 4.0,
+        "clean": true,
+        "ratio_cryosparc_over_celeris": 0.95,
+        "note": null
+      },
+      "C2D-1": {
+        "cryosparc_process_s": 123.4,
+        "celeris_process_s": 33.3,
+        "load1_mean": 6.4,
+        "clean": true,
+        "ratio_cryosparc_over_celeris": 3.71,
+        "note": null
+      },
+      "AB-1": {
+        "cryosparc_process_s": 193.8,
+        "celeris_process_s": 95.4,
+        "load1_mean": 12.7,
+        "clean": false,
+        "ratio_cryosparc_over_celeris": null,
+        "note": "another program on the job's GPU for most of the run: no clean run"
+      },
+      "DEF-1": {
+        "cryosparc_process_s": 101,
+        "celeris_process_s": 37.2,
+        "load1_mean": 7.1,
+        "clean": true,
+        "ratio_cryosparc_over_celeris": 2.72,
+        "note": null
+      },
+      "REF-1": {
+        "cryosparc_process_s": 195.8,
+        "celeris_process_s": 47.6,
+        "load1_mean": 7.4,
+        "clean": true,
+        "ratio_cryosparc_over_celeris": 4.11,
+        "note": null
+      },
+      "C2D-2": {
+        "cryosparc_process_s": 136.4,
+        "celeris_process_s": 112.1,
+        "load1_mean": 4.0,
+        "clean": true,
+        "ratio_cryosparc_over_celeris": 1.22,
+        "note": null
+      },
+      "AB-2": {
+        "cryosparc_process_s": 218.0,
+        "celeris_process_s": 135.7,
+        "load1_mean": 7.1,
+        "clean": true,
+        "ratio_cryosparc_over_celeris": 1.61,
+        "note": null
+      },
+      "DEF-3": {
+        "cryosparc_process_s": 210,
+        "celeris_process_s": 107.8,
+        "load1_mean": 9.7,
+        "clean": true,
+        "ratio_cryosparc_over_celeris": 1.95,
+        "note": null
+      },
+      "REF-3": {
+        "cryosparc_process_s": 431.0,
+        "celeris_process_s": 223.6,
+        "load1_mean": 6.8,
+        "clean": true,
+        "ratio_cryosparc_over_celeris": 1.93,
+        "note": null
+      },
+      "C2D-3": {
+        "cryosparc_process_s": 132.4,
+        "celeris_process_s": 144.3,
+        "load1_mean": 6.0,
+        "clean": true,
+        "ratio_cryosparc_over_celeris": 0.92,
+        "note": null
+      },
+      "AB-3": {
+        "cryosparc_process_s": 1371,
+        "celeris_process_s": 155.6,
+        "load1_mean": 5.4,
+        "clean": true,
+        "ratio_cryosparc_over_celeris": 8.81,
+        "note": "another program on the GPU at the first 10-s sample only, before the job's process started on it"
+      },
+      "DEF-2": {
+        "cryosparc_process_s": 127,
+        "celeris_process_s": 65.3,
+        "load1_mean": 8.2,
+        "clean": false,
+        "ratio_cryosparc_over_celeris": null,
+        "note": "another program on the job's GPU for most of the run: no clean run"
+      },
+      "REF-2": {
+        "cryosparc_process_s": 342.1,
+        "celeris_process_s": 97.1,
+        "load1_mean": 3.8,
+        "clean": true,
+        "ratio_cryosparc_over_celeris": 3.52,
+        "note": null
+      }
+    },
+    "maps_vs_loaded_runs": "2D: same class and psi for every particle; beta-gal and T20S refinements and beta-gal ab initio equal to float rounding; HCN1 defaults 3.78 A / 0.652 vs 3.79 / 0.655, MF 3.63 / 0.701 vs 3.63 / 0.701; T20S ab initio other hand, same FSC 0.5 5.65 A and model cc 0.84"
+  },
+  "not_run": "benchmark version: 348k 2D in the quiet window; current version, clean quiet run: AB-1, DEF-2",
+  "idle_repeats_2026_11_19": {
+    "version": "40d947af (main of 2026-11-18; defaults identical to the version of the first re-run)",
+    "gate": "before each job: 1-min load < 8 in every 10-s sample of the previous 5 min, no program on the job's RTX PRO 4000, no CB1-Gi benchmark process",
+    "counted": "no other program on the job's GPU and no other benchmark run during the job (runs that failed this were repeated)",
+    "load_note": "load during the job includes the job's own threads",
+    "boundary": "process: run_started -> run_finished; cryoSPARC started_at -> completed_at (recorded)",
+    "rows": {
+      "C2D-1": {
+        "cryosparc_s": 123.4,
+        "not_clean": 1,
+        "median_s": 33.1,
+        "min_s": 31.0,
+        "max_s": 39.8,
+        "ratio_median": 3.73,
+        "ratio_range": [
+          3.1,
+          3.98
+        ],
+        "load_range": [
+          2.1,
+          4.5
+        ]
+      },
+      "C2D-2": {
+        "cryosparc_s": 136.4,
+        "not_clean": 0,
+        "median_s": 106.2,
+        "min_s": 104.8,
+        "max_s": 106.6,
+        "ratio_median": 1.28,
+        "ratio_range": [
+          1.28,
+          1.3
+        ],
+        "load_range": [
+          2.6,
+          4.0
+        ]
+      },
+      "C2D-3": {
+        "cryosparc_s": 132.4,
+        "not_clean": 0,
+        "median_s": 136.1,
+        "min_s": 135.8,
+        "max_s": 141.6,
+        "ratio_median": 0.97,
+        "ratio_range": [
+          0.94,
+          0.97
+        ],
+        "load_range": [
+          2.5,
+          3.5
+        ]
+      },
+      "AB-1": {
+        "cryosparc_s": 193.8,
+        "not_clean": 2,
+        "median_s": 87.6,
+        "min_s": 84.9,
+        "max_s": 96.6,
+        "ratio_median": 2.21,
+        "ratio_range": [
+          2.01,
+          2.28
+        ],
+        "load_range": [
+          2.6,
+          4.9
+        ]
+      },
+      "AB-2": {
+        "cryosparc_s": 218.0,
+        "not_clean": 0,
+        "median_s": 136.9,
+        "min_s": 134.4,
+        "max_s": 138.0,
+        "ratio_median": 1.59,
+        "ratio_range": [
+          1.58,
+          1.62
+        ],
+        "load_range": [
+          2.8,
+          4.0
+        ]
+      },
+      "AB-3": {
+        "cryosparc_s": 1371,
+        "not_clean": 0,
+        "median_s": 153.2,
+        "min_s": 152.3,
+        "max_s": 154.6,
+        "ratio_median": 8.95,
+        "ratio_range": [
+          8.87,
+          9.0
+        ],
+        "load_range": [
+          3.1,
+          4.5
+        ]
+      },
+      "DEF-1": {
+        "cryosparc_s": 101,
+        "not_clean": 0,
+        "median_s": 44.5,
+        "min_s": 34.1,
+        "max_s": 44.6,
+        "ratio_median": 2.27,
+        "ratio_range": [
+          2.26,
+          2.96
+        ],
+        "load_range": [
+          3.0,
+          4.1
+        ]
+      },
+      "REF-1": {
+        "cryosparc_s": 195.8,
+        "not_clean": 0,
+        "median_s": 52.7,
+        "min_s": 49.2,
+        "max_s": 56.8,
+        "ratio_median": 3.72,
+        "ratio_range": [
+          3.45,
+          3.98
+        ],
+        "load_range": [
+          2.7,
+          4.0
+        ]
+      },
+      "DEF-2": {
+        "cryosparc_s": 127,
+        "not_clean": 0,
+        "median_s": 67.5,
+        "min_s": 63.3,
+        "max_s": 78.2,
+        "ratio_median": 1.88,
+        "ratio_range": [
+          1.62,
+          2.01
+        ],
+        "load_range": [
+          3.1,
+          3.2
+        ]
+      },
+      "REF-2": {
+        "cryosparc_s": 342.1,
+        "not_clean": 0,
+        "median_s": 100.0,
+        "min_s": 93.1,
+        "max_s": 106.9,
+        "ratio_median": 3.42,
+        "ratio_range": [
+          3.2,
+          3.67
+        ],
+        "load_range": [
+          2.7,
+          4.8
+        ]
+      },
+      "DEF-3": {
+        "cryosparc_s": 210,
+        "not_clean": 0,
+        "median_s": 108.1,
+        "min_s": 107.4,
+        "max_s": 122.3,
+        "ratio_median": 1.94,
+        "ratio_range": [
+          1.72,
+          1.96
+        ],
+        "load_range": [
+          2.7,
+          4.0
+        ]
+      },
+      "REF-3": {
+        "cryosparc_s": 431.0,
+        "not_clean": 0,
+        "median_s": 220.6,
+        "min_s": 220.1,
+        "max_s": 223.0,
+        "ratio_median": 1.95,
+        "ratio_range": [
+          1.93,
+          1.96
+        ],
+        "load_range": [
+          2.9,
+          6.8
+        ]
+      }
+    },
+    "runs": [
+      {
+        "row": "C2D-1",
+        "rep": 1,
+        "attempt": 0,
+        "counted": false,
+        "gpu": 0,
+        "process_s": 40.1,
+        "load1_mean": 16.6,
+        "load1_max": 17.78,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 1,
+        "resolution_a": null,
+        "resolution_interp_a": null,
+        "started": "2026-11-18 23:28:04"
+      },
+      {
+        "row": "C2D-1",
+        "rep": 1,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 2,
+        "process_s": 39.8,
+        "load1_mean": 4.5,
+        "load1_max": 4.56,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": null,
+        "resolution_interp_a": null,
+        "started": "2026-11-19 00:10:55"
+      },
+      {
+        "row": "AB-1",
+        "rep": 1,
+        "attempt": 0,
+        "counted": false,
+        "gpu": 0,
+        "process_s": 86.5,
+        "load1_mean": 5.8,
+        "load1_max": 7.54,
+        "other_programs_on_gpu": 1,
+        "other_benchmark_procs": 0,
+        "resolution_a": 5.79,
+        "resolution_interp_a": null,
+        "started": "2026-11-19 00:12:00"
+      },
+      {
+        "row": "AB-1",
+        "rep": 1,
+        "attempt": 1,
+        "counted": false,
+        "gpu": 2,
+        "process_s": 98.9,
+        "load1_mean": 8.4,
+        "load1_max": 9.64,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 5.79,
+        "resolution_interp_a": null,
+        "started": "2026-11-19 00:13:32"
+      },
+      {
+        "row": "AB-1",
+        "rep": 1,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 0,
+        "process_s": 96.6,
+        "load1_mean": 4.9,
+        "load1_max": 5.92,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 5.79,
+        "resolution_interp_a": null,
+        "started": "2026-11-19 00:28:17"
+      },
+      {
+        "row": "DEF-1",
+        "rep": 1,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 2,
+        "process_s": 44.5,
+        "load1_mean": 4.1,
+        "load1_max": 4.27,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 3.06,
+        "resolution_interp_a": 3.046,
+        "started": "2026-11-19 00:29:58"
+      },
+      {
+        "row": "REF-1",
+        "rep": 1,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 0,
+        "process_s": 49.2,
+        "load1_mean": 3.9,
+        "load1_max": 4.08,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 2.95,
+        "resolution_interp_a": 2.949,
+        "started": "2026-11-19 00:30:47"
+      },
+      {
+        "row": "C2D-3",
+        "rep": 1,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 2,
+        "process_s": 141.6,
+        "load1_mean": 3.0,
+        "load1_max": 3.56,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": null,
+        "resolution_interp_a": null,
+        "started": "2026-11-19 00:31:49"
+      },
+      {
+        "row": "AB-3",
+        "rep": 1,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 0,
+        "process_s": 153.2,
+        "load1_mean": 4.5,
+        "load1_max": 5.73,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 5.83,
+        "resolution_interp_a": null,
+        "started": "2026-11-19 00:34:15"
+      },
+      {
+        "row": "DEF-2",
+        "rep": 1,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 2,
+        "process_s": 67.5,
+        "load1_mean": 3.1,
+        "load1_max": 3.39,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 3.08,
+        "resolution_interp_a": 3.063,
+        "started": "2026-11-19 00:36:54"
+      },
+      {
+        "row": "REF-2",
+        "rep": 1,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 0,
+        "process_s": 100.0,
+        "load1_mean": 4.8,
+        "load1_max": 5.69,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 2.94,
+        "resolution_interp_a": 2.929,
+        "started": "2026-11-19 00:38:07"
+      },
+      {
+        "row": "C2D-2",
+        "rep": 1,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 2,
+        "process_s": 106.6,
+        "load1_mean": 4.0,
+        "load1_max": 5.55,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": null,
+        "resolution_interp_a": null,
+        "started": "2026-11-19 00:39:58"
+      },
+      {
+        "row": "AB-2",
+        "rep": 1,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 0,
+        "process_s": 138.0,
+        "load1_mean": 3.9,
+        "load1_max": 4.87,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 5.94,
+        "resolution_interp_a": null,
+        "started": "2026-11-19 00:41:49"
+      },
+      {
+        "row": "DEF-3",
+        "rep": 1,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 2,
+        "process_s": 122.3,
+        "load1_mean": 3.6,
+        "load1_max": 4.41,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 3.78,
+        "resolution_interp_a": 3.771,
+        "started": "2026-11-19 00:44:13"
+      },
+      {
+        "row": "REF-3",
+        "rep": 1,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 0,
+        "process_s": 223.0,
+        "load1_mean": 6.8,
+        "load1_max": 12.57,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 3.62,
+        "resolution_interp_a": 3.617,
+        "started": "2026-11-19 00:46:20"
+      },
+      {
+        "row": "C2D-1",
+        "rep": 2,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 0,
+        "process_s": 33.1,
+        "load1_mean": 2.1,
+        "load1_max": 2.19,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": null,
+        "resolution_interp_a": null,
+        "started": "2026-11-19 00:53:54"
+      },
+      {
+        "row": "AB-1",
+        "rep": 2,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 2,
+        "process_s": 84.9,
+        "load1_mean": 2.9,
+        "load1_max": 3.33,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 5.79,
+        "resolution_interp_a": null,
+        "started": "2026-11-19 00:54:31"
+      },
+      {
+        "row": "DEF-1",
+        "rep": 2,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 0,
+        "process_s": 34.1,
+        "load1_mean": 4.0,
+        "load1_max": 5.72,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 3.06,
+        "resolution_interp_a": 3.046,
+        "started": "2026-11-19 00:56:01"
+      },
+      {
+        "row": "REF-1",
+        "rep": 2,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 2,
+        "process_s": 52.7,
+        "load1_mean": 4.0,
+        "load1_max": 4.73,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 2.95,
+        "resolution_interp_a": 2.949,
+        "started": "2026-11-19 00:56:40"
+      },
+      {
+        "row": "C2D-3",
+        "rep": 2,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 0,
+        "process_s": 135.8,
+        "load1_mean": 3.5,
+        "load1_max": 4.15,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": null,
+        "resolution_interp_a": null,
+        "started": "2026-11-19 00:57:44"
+      },
+      {
+        "row": "AB-3",
+        "rep": 2,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 0,
+        "process_s": 154.6,
+        "load1_mean": 3.1,
+        "load1_max": 3.74,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 5.83,
+        "resolution_interp_a": null,
+        "started": "2026-11-19 01:00:05"
+      },
+      {
+        "row": "DEF-2",
+        "rep": 2,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 2,
+        "process_s": 78.2,
+        "load1_mean": 3.1,
+        "load1_max": 3.71,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 2.96,
+        "resolution_interp_a": 2.954,
+        "started": "2026-11-19 01:02:45"
+      },
+      {
+        "row": "REF-2",
+        "rep": 2,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 0,
+        "process_s": 106.9,
+        "load1_mean": 2.7,
+        "load1_max": 2.9,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 2.94,
+        "resolution_interp_a": 2.929,
+        "started": "2026-11-19 01:04:09"
+      },
+      {
+        "row": "C2D-2",
+        "rep": 2,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 2,
+        "process_s": 106.2,
+        "load1_mean": 2.6,
+        "load1_max": 2.89,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": null,
+        "resolution_interp_a": null,
+        "started": "2026-11-19 01:06:07"
+      },
+      {
+        "row": "AB-2",
+        "rep": 2,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 0,
+        "process_s": 136.9,
+        "load1_mean": 4.0,
+        "load1_max": 5.04,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 5.94,
+        "resolution_interp_a": null,
+        "started": "2026-11-19 01:07:58"
+      },
+      {
+        "row": "DEF-3",
+        "rep": 2,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 2,
+        "process_s": 108.1,
+        "load1_mean": 4.0,
+        "load1_max": 4.9,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 3.78,
+        "resolution_interp_a": 3.781,
+        "started": "2026-11-19 01:10:19"
+      },
+      {
+        "row": "REF-3",
+        "rep": 2,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 0,
+        "process_s": 220.6,
+        "load1_mean": 2.9,
+        "load1_max": 3.59,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 3.62,
+        "resolution_interp_a": 3.617,
+        "started": "2026-11-19 01:12:13"
+      },
+      {
+        "row": "C2D-1",
+        "rep": 3,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 2,
+        "process_s": 31.0,
+        "load1_mean": 2.6,
+        "load1_max": 2.61,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": null,
+        "resolution_interp_a": null,
+        "started": "2026-11-19 01:16:04"
+      },
+      {
+        "row": "AB-1",
+        "rep": 3,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 0,
+        "process_s": 87.6,
+        "load1_mean": 2.6,
+        "load1_max": 3.01,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 5.79,
+        "resolution_interp_a": null,
+        "started": "2026-11-19 01:16:40"
+      },
+      {
+        "row": "DEF-1",
+        "rep": 3,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 2,
+        "process_s": 44.6,
+        "load1_mean": 3.0,
+        "load1_max": 3.06,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 3.06,
+        "resolution_interp_a": 3.046,
+        "started": "2026-11-19 01:18:13"
+      },
+      {
+        "row": "REF-1",
+        "rep": 3,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 0,
+        "process_s": 56.8,
+        "load1_mean": 2.7,
+        "load1_max": 3.0,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 2.95,
+        "resolution_interp_a": 2.949,
+        "started": "2026-11-19 01:19:03"
+      },
+      {
+        "row": "C2D-3",
+        "rep": 3,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 2,
+        "process_s": 136.1,
+        "load1_mean": 2.5,
+        "load1_max": 2.6,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": null,
+        "resolution_interp_a": null,
+        "started": "2026-11-19 01:20:12"
+      },
+      {
+        "row": "AB-3",
+        "rep": 3,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 0,
+        "process_s": 152.3,
+        "load1_mean": 3.1,
+        "load1_max": 3.83,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 5.83,
+        "resolution_interp_a": null,
+        "started": "2026-11-19 01:22:33"
+      },
+      {
+        "row": "DEF-2",
+        "rep": 3,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 2,
+        "process_s": 63.3,
+        "load1_mean": 3.2,
+        "load1_max": 3.66,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 3.08,
+        "resolution_interp_a": 3.063,
+        "started": "2026-11-19 01:25:10"
+      },
+      {
+        "row": "REF-2",
+        "rep": 3,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 0,
+        "process_s": 93.1,
+        "load1_mean": 2.8,
+        "load1_max": 3.11,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 2.94,
+        "resolution_interp_a": 2.929,
+        "started": "2026-11-19 01:26:18"
+      },
+      {
+        "row": "C2D-2",
+        "rep": 3,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 2,
+        "process_s": 104.8,
+        "load1_mean": 2.7,
+        "load1_max": 3.02,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": null,
+        "resolution_interp_a": null,
+        "started": "2026-11-19 01:28:02"
+      },
+      {
+        "row": "AB-2",
+        "rep": 3,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 0,
+        "process_s": 134.4,
+        "load1_mean": 2.8,
+        "load1_max": 3.61,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 5.94,
+        "resolution_interp_a": null,
+        "started": "2026-11-19 01:29:52"
+      },
+      {
+        "row": "DEF-3",
+        "rep": 3,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 2,
+        "process_s": 107.4,
+        "load1_mean": 2.7,
+        "load1_max": 3.25,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 3.83,
+        "resolution_interp_a": 3.784,
+        "started": "2026-11-19 01:32:12"
+      },
+      {
+        "row": "REF-3",
+        "rep": 3,
+        "attempt": 0,
+        "counted": true,
+        "gpu": 0,
+        "process_s": 220.1,
+        "load1_mean": 3.7,
+        "load1_max": 5.49,
+        "other_programs_on_gpu": 0,
+        "other_benchmark_procs": 0,
+        "resolution_a": 3.66,
+        "resolution_interp_a": 3.619,
+        "started": "2026-11-19 01:34:03"
+      }
+    ],
+    "median_run_scores": {
+      "what": "the repeat with the median time of each row, scored with evaluate_cs / csbench_abinitio / csbench_score --no-refine --dock-once as the tables",
+      "rows": {
+        "C2D-1": {
+          "median_run": {
+            "rep": 2,
+            "job": "006",
+            "process_s": 33.1,
+            "res": null
+          },
+          "evaluate_cs": {
+            "per_class": 1000,
+            "diameter_a": 200,
+            "classes": 17,
+            "frc_weighted_a": 8.1,
+            "frc_median_a": 8.0,
+            "frc_best_a": 6.5,
+            "band_frc_20a_nyquist": 0.146,
+            "effective_classes": 16.5
+          }
+        },
+        "AB-1": {
+          "median_run": {
+            "rep": 3,
+            "job": "007",
+            "process_s": 87.6,
+            "res": 5.79
+          },
+          "scores": {
+            "Celeris median": {
+              "box": 112,
+              "apix": 2.845,
+              "flipped": false,
+              "score": 0.8202,
+              "fsc_05_a": 5.69,
+              "fsc_0143_a": 5.49,
+              "masked_fsc_05_a": 5.59,
+              "masked_fsc_0143_a": 5.49,
+              "model_cc": 0.9223,
+              "model_hand_flipped": false,
+              "map_model_05_a": 5.79,
+              "map_model_masked_05_a": 5.69
+            }
+          }
+        },
+        "DEF-1": {
+          "median_run": {
+            "rep": 1,
+            "job": "012",
+            "process_s": 44.5,
+            "res": 3.046
+          },
+          "scores": {
+            "maps": {
+              "cryoSPARC homo J60": {
+                "box": 256,
+                "apix": 1.2445310354232788,
+                "final_exact_zero_frac": 0.0,
+                "res_0143_a": 3.034,
+                "res_05_a": 3.62,
+                "res_unmasked_a": 4.138,
+                "b_auto": -59.4,
+                "res_0143_interp_a": 3.027,
+                "fsc_band_mean": 0.3984,
+                "cfar": 0.679,
+                "sphericity": 0.973,
+                "dock": {
+                  "cc": 0.7934,
+                  "seconds": 16.7
+                },
+                "map_model_masked_05_a": 3.15,
+                "map_model_05_a": 4.31,
+                "map_model_band_mean": 0.6516,
+                "map_model_common_mask_05_a": 3.19,
+                "map_model_band_mean_common_mask": 0.6133,
+                "dock_once": {
+                  "map_model_masked_05_a": 3.15,
+                  "map_model_05_a": 4.31,
+                  "map_model_band_mean": 0.6411,
+                  "map_model_common_mask_05_a": 3.22,
+                  "map_model_band_mean_common_mask": 0.6035
+                }
+              },
+              "Celeris default median": {
+                "box": 256,
+                "apix": 1.2445310354232788,
+                "align_angle_deg": 0.223,
+                "align_shift_a": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "flipped": false,
+                "align_score": 0.9392,
+                "final_exact_zero_frac": 0.0,
+                "res_0143_a": 3.154,
+                "res_05_a": 3.54,
+                "res_unmasked_a": 3.982,
+                "b_auto": -58.6,
+                "res_0143_interp_a": 3.126,
+                "fsc_band_mean": 0.4002,
+                "cfar": 0.743,
+                "sphericity": 0.98,
+                "dock": {
+                  "cc": 0.8012,
+                  "seconds": 16.7
+                },
+                "map_model_masked_05_a": 3.15,
+                "map_model_05_a": 4.14,
+                "map_model_band_mean": 0.6689,
+                "map_model_common_mask_05_a": 3.19,
+                "map_model_band_mean_common_mask": 0.633,
+                "dock_once": {
+                  "map_model_masked_05_a": 3.15,
+                  "map_model_05_a": 4.14,
+                  "map_model_band_mean": 0.6483,
+                  "map_model_common_mask_05_a": 3.19,
+                  "map_model_band_mean_common_mask": 0.6137
+                }
+              }
+            },
+            "started": "2026-11-19 06:43:05",
+            "hand_check": {
+              "cc": 0.9136,
+              "cc_other_hand": 0.34565502405166626,
+              "flipped": false
+            },
+            "mask": {
+              "volume_nm3": 1376.0,
+              "fraction": 0.0425
+            },
+            "b_matched": -59.0,
+            "dock_once": {
+              "into": "mean of the matched-B sharpened maps",
+              "cc": 0.8009,
+              "res_a": 3.09
+            },
+            "finished": "2026-11-19 06:44:38"
+          }
+        },
+        "REF-1": {
+          "median_run": {
+            "rep": 2,
+            "job": "009",
+            "process_s": 52.7,
+            "res": 2.949
+          },
+          "scores": {
+            "maps": {
+              "cryoSPARC NU J59": {
+                "box": 256,
+                "apix": 1.2445310354232788,
+                "final_exact_zero_frac": 0.0,
+                "res_0143_a": 3.034,
+                "res_05_a": 3.54,
+                "res_unmasked_a": 3.982,
+                "b_auto": -62.1,
+                "res_0143_interp_a": 3.013,
+                "fsc_band_mean": 0.4261,
+                "cfar": 0.687,
+                "sphericity": 0.968,
+                "dock": {
+                  "cc": 0.7928,
+                  "seconds": 16.6
+                },
+                "map_model_masked_05_a": 3.15,
+                "map_model_05_a": 4.14,
+                "map_model_band_mean": 0.6509,
+                "map_model_common_mask_05_a": 3.19,
+                "map_model_band_mean_common_mask": 0.6176,
+                "dock_once": {
+                  "map_model_masked_05_a": 3.15,
+                  "map_model_05_a": 4.14,
+                  "map_model_band_mean": 0.6506,
+                  "map_model_common_mask_05_a": 3.19,
+                  "map_model_band_mean_common_mask": 0.6174
+                }
+              },
+              "Celeris High resolution median": {
+                "box": 256,
+                "apix": 1.2445310354232788,
+                "align_angle_deg": 0.0,
+                "align_shift_a": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "flipped": false,
+                "align_score": 0.9687,
+                "final_exact_zero_frac": 0.0,
+                "res_0143_a": 3.006,
+                "res_05_a": 3.501,
+                "res_unmasked_a": 3.793,
+                "b_auto": -62.3,
+                "res_0143_interp_a": 2.981,
+                "fsc_band_mean": 0.4356,
+                "cfar": 0.735,
+                "sphericity": 0.969,
+                "dock": {
+                  "cc": 0.7994,
+                  "seconds": 16.6
+                },
+                "map_model_masked_05_a": 3.15,
+                "map_model_05_a": 3.93,
+                "map_model_band_mean": 0.6609,
+                "map_model_common_mask_05_a": 3.19,
+                "map_model_band_mean_common_mask": 0.6294,
+                "dock_once": {
+                  "map_model_masked_05_a": 3.15,
+                  "map_model_05_a": 3.93,
+                  "map_model_band_mean": 0.6627,
+                  "map_model_common_mask_05_a": 3.19,
+                  "map_model_band_mean_common_mask": 0.6312
+                }
+              }
+            },
+            "started": "2026-11-19 06:44:42",
+            "hand_check": {
+              "cc": 0.9137,
+              "cc_other_hand": 0.3431691527366638,
+              "flipped": false
+            },
+            "mask": {
+              "volume_nm3": 1375.0,
+              "fraction": 0.0425
+            },
+            "b_matched": -62.2,
+            "dock_once": {
+              "into": "mean of the matched-B sharpened maps",
+              "cc": 0.7928,
+              "res_a": 3.02
+            },
+            "finished": "2026-11-19 06:46:12"
+          }
+        },
+        "C2D-3": {
+          "median_run": {
+            "rep": 3,
+            "job": "006",
+            "process_s": 136.1,
+            "res": null
+          },
+          "evaluate_cs": {
+            "per_class": 500,
+            "diameter_a": 160,
+            "classes": 40,
+            "frc_weighted_a": 8.5,
+            "frc_median_a": 8.3,
+            "frc_best_a": 6.0,
+            "band_frc_20a_nyquist": 0.157,
+            "effective_classes": 36.0
+          }
+        },
+        "AB-3": {
+          "median_run": {
+            "rep": 1,
+            "job": "007",
+            "process_s": 153.2,
+            "res": 5.83
+          },
+          "scores": {
+            "Celeris median": {
+              "box": 132,
+              "apix": 2.869,
+              "flipped": true,
+              "score": 0.8624,
+              "fsc_05_a": 5.65,
+              "fsc_0143_a": 5.49,
+              "masked_fsc_05_a": 5.65,
+              "masked_fsc_0143_a": 5.41,
+              "model_cc": 0.8427,
+              "model_hand_flipped": true,
+              "map_model_05_a": 5.83,
+              "map_model_masked_05_a": 5.83
+            }
+          }
+        },
+        "DEF-2": {
+          "median_run": {
+            "rep": 1,
+            "job": "008",
+            "process_s": 67.5,
+            "res": 3.063
+          },
+          "scores": {
+            "maps": {
+              "Celeris default median": {
+                "box": 288,
+                "apix": 1.315000057220459,
+                "final_exact_zero_frac": 0.0,
+                "res_0143_a": 3.156,
+                "res_05_a": 3.539,
+                "res_unmasked_a": 3.677,
+                "b_auto": -80.5,
+                "res_0143_interp_a": 3.133,
+                "fsc_band_mean": 0.2385,
+                "cfar": 0.782,
+                "sphericity": 0.994,
+                "dock": {
+                  "cc": 0.7353,
+                  "seconds": 6.4
+                },
+                "map_model_masked_05_a": 3.51,
+                "map_model_05_a": 4.16,
+                "map_model_band_mean": 0.3752,
+                "map_model_common_mask_05_a": 3.54,
+                "map_model_band_mean_common_mask": 0.3049,
+                "dock_once": {
+                  "map_model_masked_05_a": 3.51,
+                  "map_model_05_a": 4.16,
+                  "map_model_band_mean": 0.3738,
+                  "map_model_common_mask_05_a": 3.54,
+                  "map_model_band_mean_common_mask": 0.3038
+                }
+              },
+              "cryoSPARC homo J78": {
+                "box": 288,
+                "apix": 1.315000057220459,
+                "align_angle_deg": 179.978,
+                "align_shift_a": [
+                  0.0,
+                  0.0,
+                  0.01
+                ],
+                "flipped": false,
+                "align_score": 0.9851,
+                "moved": "rotated (interpolated)",
+                "final_exact_zero_frac": 0.0054,
+                "res_0143_a": 3.156,
+                "res_05_a": 3.539,
+                "res_unmasked_a": 3.787,
+                "b_auto": -82.0,
+                "res_0143_interp_a": 3.154,
+                "fsc_band_mean": 0.2208,
+                "cfar": 0.745,
+                "sphericity": 0.989,
+                "dock": {
+                  "cc": 0.7368,
+                  "seconds": 6.4
+                },
+                "map_model_masked_05_a": 3.41,
+                "map_model_05_a": 4.16,
+                "map_model_band_mean": 0.381,
+                "map_model_common_mask_05_a": 3.54,
+                "map_model_band_mean_common_mask": 0.3032,
+                "dock_once": {
+                  "map_model_masked_05_a": 3.41,
+                  "map_model_05_a": 4.16,
+                  "map_model_band_mean": 0.381,
+                  "map_model_common_mask_05_a": 3.54,
+                  "map_model_band_mean_common_mask": 0.3032
+                }
+              }
+            },
+            "started": "2026-11-19 06:46:16",
+            "hand_check": {
+              "cc": 0.8443,
+              "cc_other_hand": 0.4187504053115845,
+              "flipped": false
+            },
+            "mask": {
+              "volume_nm3": 4434.7,
+              "fraction": 0.0816
+            },
+            "b_matched": -81.2,
+            "dock_once": {
+              "into": "mean of the matched-B sharpened maps",
+              "cc": 0.7369,
+              "res_a": 3.16
+            },
+            "finished": "2026-11-19 06:47:05"
+          }
+        },
+        "REF-2": {
+          "median_run": {
+            "rep": 1,
+            "job": "009",
+            "process_s": 100.0,
+            "res": 2.929
+          },
+          "scores": {
+            "maps": {
+              "Celeris High resolution median": {
+                "box": 288,
+                "apix": 1.315000057220459,
+                "final_exact_zero_frac": 0.0,
+                "res_0143_a": 3.104,
+                "res_05_a": 3.412,
+                "res_unmasked_a": 3.381,
+                "b_auto": -89.1,
+                "res_0143_interp_a": 3.079,
+                "fsc_band_mean": 0.3352,
+                "cfar": 0.733,
+                "sphericity": 0.991,
+                "dock": {
+                  "cc": 0.7254,
+                  "seconds": 6.4
+                },
+                "map_model_masked_05_a": 3.44,
+                "map_model_05_a": 3.83,
+                "map_model_band_mean": 0.3907,
+                "map_model_common_mask_05_a": 3.54,
+                "map_model_band_mean_common_mask": 0.35,
+                "dock_once": {
+                  "map_model_masked_05_a": 3.44,
+                  "map_model_05_a": 3.83,
+                  "map_model_band_mean": 0.3895,
+                  "map_model_common_mask_05_a": 3.54,
+                  "map_model_band_mean_common_mask": 0.3491
+                }
+              },
+              "cryoSPARC NU J77": {
+                "box": 288,
+                "apix": 1.315000057220459,
+                "align_angle_deg": 179.978,
+                "align_shift_a": [
+                  0.0,
+                  0.0,
+                  0.01
+                ],
+                "flipped": false,
+                "align_score": 0.9937,
+                "moved": "rotated (interpolated)",
+                "final_exact_zero_frac": 0.0054,
+                "res_0143_a": 3.13,
+                "res_05_a": 3.443,
+                "res_unmasked_a": 3.607,
+                "b_auto": -88.9,
+                "res_0143_interp_a": 3.117,
+                "fsc_band_mean": 0.2742,
+                "cfar": 0.741,
+                "sphericity": 0.992,
+                "dock": {
+                  "cc": 0.7286,
+                  "seconds": 6.4
+                },
+                "map_model_masked_05_a": 3.35,
+                "map_model_05_a": 4.12,
+                "map_model_band_mean": 0.3862,
+                "map_model_common_mask_05_a": 3.54,
+                "map_model_band_mean_common_mask": 0.3302,
+                "dock_once": {
+                  "map_model_masked_05_a": 3.35,
+                  "map_model_05_a": 4.12,
+                  "map_model_band_mean": 0.3862,
+                  "map_model_common_mask_05_a": 3.54,
+                  "map_model_band_mean_common_mask": 0.3302
+                }
+              }
+            },
+            "started": "2026-11-19 06:47:08",
+            "hand_check": {
+              "cc": 0.8449,
+              "cc_other_hand": 0.42059844732284546,
+              "flipped": false
+            },
+            "mask": {
+              "volume_nm3": 4398.9,
+              "fraction": 0.081
+            },
+            "b_matched": -89.0,
+            "dock_once": {
+              "into": "mean of the matched-B sharpened maps",
+              "cc": 0.7278,
+              "res_a": 3.12
+            },
+            "finished": "2026-11-19 06:48:00"
+          }
+        },
+        "C2D-2": {
+          "median_run": {
+            "rep": 2,
+            "job": "006",
+            "process_s": 106.2,
+            "res": null
+          },
+          "evaluate_cs": {
+            "per_class": 500,
+            "diameter_a": 160,
+            "classes": 50,
+            "frc_weighted_a": 10.0,
+            "frc_median_a": 9.9,
+            "frc_best_a": 8.5,
+            "band_frc_20a_nyquist": 0.102,
+            "effective_classes": 47.1
+          }
+        },
+        "AB-2": {
+          "median_run": {
+            "rep": 2,
+            "job": "007",
+            "process_s": 136.9,
+            "res": 5.94
+          },
+          "scores": {
+            "Celeris median": {
+              "box": 116,
+              "apix": 2.869,
+              "flipped": true,
+              "score": 0.9479,
+              "fsc_05_a": 5.94,
+              "fsc_0143_a": 5.74,
+              "masked_fsc_05_a": 5.84,
+              "masked_fsc_0143_a": 5.74,
+              "model_cc": 0.768,
+              "model_hand_flipped": false,
+              "map_model_05_a": 110.93,
+              "map_model_masked_05_a": 6.16
+            }
+          }
+        },
+        "DEF-3": {
+          "median_run": {
+            "rep": 2,
+            "job": "008",
+            "process_s": 108.1,
+            "res": 3.781
+          },
+          "scores": {
+            "maps": {
+              "cryoSPARC homo J56": {
+                "box": 256,
+                "apix": 1.2999999523162842,
+                "final_exact_zero_frac": 0.0,
+                "res_0143_a": 4.267,
+                "res_05_a": 6.933,
+                "res_unmasked_a": 6.656,
+                "b_auto": -130.8,
+                "res_0143_interp_a": 4.247,
+                "fsc_band_mean": 0.0962,
+                "cfar": 0.336,
+                "sphericity": 0.872,
+                "dock": {
+                  "cc": 0.7384,
+                  "seconds": 4.4
+                },
+                "map_model_masked_05_a": 4.06,
+                "map_model_05_a": 110.93,
+                "map_model_band_mean": 0.5094,
+                "map_model_common_mask_05_a": 110.93,
+                "map_model_band_mean_common_mask": 0.3549,
+                "dock_once": {
+                  "map_model_masked_05_a": 4.01,
+                  "map_model_05_a": 110.93,
+                  "map_model_band_mean": 0.5164,
+                  "map_model_common_mask_05_a": 110.93,
+                  "map_model_band_mean_common_mask": 0.3596
+                }
+              },
+              "Celeris default median": {
+                "box": 256,
+                "apix": 1.2999999523162842,
+                "align_angle_deg": 0.813,
+                "align_shift_a": [
+                  -0.04,
+                  -0.04,
+                  0.2
+                ],
+                "flipped": false,
+                "align_score": 0.9223,
+                "final_exact_zero_frac": 0.0,
+                "res_0143_a": 3.825,
+                "res_05_a": 4.322,
+                "res_unmasked_a": 4.437,
+                "b_auto": -88.0,
+                "res_0143_interp_a": 3.783,
+                "fsc_band_mean": 0.3051,
+                "cfar": 0.798,
+                "sphericity": 0.978,
+                "dock": {
+                  "cc": 0.5976,
+                  "seconds": 4.2
+                },
+                "map_model_masked_05_a": 3.74,
+                "map_model_05_a": 110.93,
+                "map_model_band_mean": 0.6521,
+                "map_model_common_mask_05_a": 110.93,
+                "map_model_band_mean_common_mask": 0.5665,
+                "dock_once": {
+                  "map_model_masked_05_a": 3.74,
+                  "map_model_05_a": 110.93,
+                  "map_model_band_mean": 0.6627,
+                  "map_model_common_mask_05_a": 110.93,
+                  "map_model_band_mean_common_mask": 0.5776
+                }
+              }
+            },
+            "started": "2026-11-19 06:48:03",
+            "hand_check": {
+              "cc": 0.7653,
+              "cc_other_hand": 0.27655574679374695,
+              "flipped": true
+            },
+            "mask": {
+              "volume_nm3": 1548.0,
+              "fraction": 0.042
+            },
+            "b_matched": -109.4,
+            "dock_once": {
+              "into": "mean of the matched-B sharpened maps",
+              "cc": 0.738,
+              "res_a": 4.05
+            },
+            "finished": "2026-11-19 06:48:31"
+          }
+        },
+        "REF-3": {
+          "median_run": {
+            "rep": 2,
+            "job": "009",
+            "process_s": 220.6,
+            "res": 3.617
+          },
+          "scores": {
+            "maps": {
+              "cryoSPARC NU J41": {
+                "box": 256,
+                "apix": 1.2999999523162842,
+                "final_exact_zero_frac": 0.0,
+                "res_0143_a": 3.739,
+                "res_05_a": 4.213,
+                "res_unmasked_a": 4.267,
+                "b_auto": -145.7,
+                "res_0143_interp_a": 3.725,
+                "fsc_band_mean": 0.3518,
+                "cfar": 0.84,
+                "sphericity": 0.965,
+                "dock": {
+                  "cc": 0.6369,
+                  "seconds": 4.3
+                },
+                "map_model_masked_05_a": 3.7,
+                "map_model_05_a": 110.93,
+                "map_model_band_mean": 0.6795,
+                "map_model_common_mask_05_a": 110.93,
+                "map_model_band_mean_common_mask": 0.609,
+                "dock_once": {
+                  "map_model_masked_05_a": 3.7,
+                  "map_model_05_a": 110.93,
+                  "map_model_band_mean": 0.6797,
+                  "map_model_common_mask_05_a": 110.93,
+                  "map_model_band_mean_common_mask": 0.6091
+                }
+              },
+              "Celeris Membrane-or-flexible median": {
+                "box": 256,
+                "apix": 1.2999999523162842,
+                "align_angle_deg": 0.665,
+                "align_shift_a": [
+                  0.01,
+                  0.01,
+                  0.11
+                ],
+                "flipped": false,
+                "align_score": 0.9806,
+                "final_exact_zero_frac": 0.0,
+                "res_0143_a": 3.657,
+                "res_05_a": 4.213,
+                "res_unmasked_a": 4.109,
+                "b_auto": -96.8,
+                "res_0143_interp_a": 3.628,
+                "fsc_band_mean": 0.399,
+                "cfar": 0.819,
+                "sphericity": 0.984,
+                "dock": {
+                  "cc": 0.5576,
+                  "seconds": 4.3
+                },
+                "map_model_masked_05_a": 3.62,
+                "map_model_05_a": 110.93,
+                "map_model_band_mean": 0.6999,
+                "map_model_common_mask_05_a": 110.93,
+                "map_model_band_mean_common_mask": 0.6341,
+                "dock_once": {
+                  "map_model_masked_05_a": 3.66,
+                  "map_model_05_a": 110.93,
+                  "map_model_band_mean": 0.6938,
+                  "map_model_common_mask_05_a": 110.93,
+                  "map_model_band_mean_common_mask": 0.6297
+                }
+              }
+            },
+            "started": "2026-11-19 06:48:35",
+            "hand_check": {
+              "cc": 0.7667,
+              "cc_other_hand": 0.27440306544303894,
+              "flipped": true
+            },
+            "mask": {
+              "volume_nm3": 1550.1,
+              "fraction": 0.0421
+            },
+            "b_matched": -121.2,
+            "dock_once": {
+              "into": "mean of the matched-B sharpened maps",
+              "cc": 0.6346,
+              "res_a": 3.7
+            },
+            "finished": "2026-11-19 06:49:01"
+          }
+        }
+      }
+    }
+  },
+  "nu_pose_reconstructions_2026_11_18": {
+    "what": "cryoSPARC NU particles (poses, half sets) imported and reconstructed by Celeris (Reconstruct, defaults); scored with csbench_score --no-refine --dock-once in one mask of three maps",
+    "bgal": {
+      "band_a": [
+        4.0,
+        3.0
+      ],
+      "model": "6CVM",
+      "maps": {
+        "cryoSPARC NU J59": {
+          "box": 256,
+          "apix": 1.2445310354232788,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.034,
+          "res_05_a": 3.54,
+          "res_unmasked_a": 3.982,
+          "b_auto": -62.1,
+          "res_0143_interp_a": 3.013,
+          "fsc_band_mean": 0.4258,
+          "cfar": 0.686,
+          "sphericity": 0.969,
+          "dock": {
+            "cc": 0.7962,
+            "seconds": 16.9
+          },
+          "map_model_masked_05_a": 3.15,
+          "map_model_05_a": 4.14,
+          "map_model_band_mean": 0.6519,
+          "map_model_common_mask_05_a": 3.19,
+          "map_model_band_mean_common_mask": 0.6184,
+          "dock_once": {
+            "map_model_masked_05_a": 3.15,
+            "map_model_05_a": 4.14,
+            "map_model_band_mean": 0.6516,
+            "map_model_common_mask_05_a": 3.19,
+            "map_model_band_mean_common_mask": 0.6182
+          }
+        },
+        "cryoSPARC reconstruct at NU poses J72": {
+          "box": 256,
+          "apix": 1.2445310354232788,
+          "align_angle_deg": 0.099,
+          "align_shift_a": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "flipped": false,
+          "align_score": 0.9925,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.034,
+          "res_05_a": 3.58,
+          "res_unmasked_a": 4.085,
+          "b_auto": -60.6,
+          "res_0143_interp_a": 3.016,
+          "fsc_band_mean": 0.4175,
+          "cfar": 0.689,
+          "sphericity": 0.972,
+          "dock": {
+            "cc": 0.7912,
+            "seconds": 16.9
+          },
+          "map_model_masked_05_a": 3.15,
+          "map_model_05_a": 4.25,
+          "map_model_band_mean": 0.6579,
+          "map_model_common_mask_05_a": 3.19,
+          "map_model_band_mean_common_mask": 0.6226,
+          "dock_once": {
+            "map_model_masked_05_a": 3.15,
+            "map_model_05_a": 4.31,
+            "map_model_band_mean": 0.6464,
+            "map_model_common_mask_05_a": 3.19,
+            "map_model_band_mean_common_mask": 0.6118
+          }
+        },
+        "Celeris Reconstruct at NU poses": {
+          "box": 256,
+          "apix": 1.2445310354232788,
+          "align_angle_deg": 0.14,
+          "align_shift_a": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "flipped": false,
+          "align_score": 0.9716,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.063,
+          "res_05_a": 3.58,
+          "res_unmasked_a": 3.982,
+          "b_auto": -59.7,
+          "res_0143_interp_a": 3.062,
+          "fsc_band_mean": 0.4032,
+          "cfar": 0.68,
+          "sphericity": 0.971,
+          "dock": {
+            "cc": 0.8003,
+            "seconds": 17.0
+          },
+          "map_model_masked_05_a": 3.15,
+          "map_model_05_a": 4.19,
+          "map_model_band_mean": 0.6366,
+          "map_model_common_mask_05_a": 3.22,
+          "map_model_band_mean_common_mask": 0.6016,
+          "dock_once": {
+            "map_model_masked_05_a": 3.15,
+            "map_model_05_a": 4.14,
+            "map_model_band_mean": 0.6376,
+            "map_model_common_mask_05_a": 3.22,
+            "map_model_band_mean_common_mask": 0.6026
+          }
+        }
+      },
+      "started": "2026-11-18 23:28:53",
+      "hand_check": {
+        "cc": 0.9137,
+        "cc_other_hand": 0.3440599739551544,
+        "flipped": false
+      },
+      "mask": {
+        "volume_nm3": 1376.5,
+        "fraction": 0.0426
+      },
+      "b_matched": -60.8,
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.7968,
+        "res_a": 3.04
+      },
+      "finished": "2026-11-18 23:30:57"
+    },
+    "cb1": {
+      "band_a": [
+        4.5,
+        3.6
+      ],
+      "model": "6N4B",
+      "maps": {
+        "cryoSPARC NU J79": {
+          "box": 240,
+          "apix": 1.031999945640564,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.87,
+          "res_05_a": 4.345,
+          "res_unmasked_a": 4.345,
+          "b_auto": -138.8,
+          "res_0143_interp_a": 3.832,
+          "fsc_band_mean": 0.2896,
+          "cfar": 0.114,
+          "sphericity": 0.932,
+          "dock": {
+            "cc": 0.7081,
+            "seconds": 13.2
+          },
+          "map_model_masked_05_a": 4.06,
+          "map_model_05_a": 61.92,
+          "map_model_band_mean": 0.4864,
+          "map_model_common_mask_05_a": 61.92,
+          "map_model_band_mean_common_mask": 0.415,
+          "dock_once": {
+            "map_model_masked_05_a": 4.06,
+            "map_model_05_a": 61.92,
+            "map_model_band_mean": 0.4865,
+            "map_model_common_mask_05_a": 61.92,
+            "map_model_band_mean_common_mask": 0.415
+          }
+        },
+        "cryoSPARC reconstruct at NU poses J92": {
+          "box": 240,
+          "apix": 1.031999945640564,
+          "align_angle_deg": 0.584,
+          "align_shift_a": [
+            -0.17,
+            -0.06,
+            0.07
+          ],
+          "flipped": false,
+          "align_score": 0.9738,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.995,
+          "res_05_a": 4.423,
+          "res_unmasked_a": 4.856,
+          "b_auto": -118.5,
+          "res_0143_interp_a": 3.949,
+          "fsc_band_mean": 0.2235,
+          "cfar": 0.121,
+          "sphericity": 0.933,
+          "dock": {
+            "cc": 0.702,
+            "seconds": 13.0
+          },
+          "map_model_masked_05_a": 4.13,
+          "map_model_05_a": 61.92,
+          "map_model_band_mean": 0.4656,
+          "map_model_common_mask_05_a": 61.92,
+          "map_model_band_mean_common_mask": 0.3711,
+          "dock_once": {
+            "map_model_masked_05_a": 4.13,
+            "map_model_05_a": 61.92,
+            "map_model_band_mean": 0.4657,
+            "map_model_common_mask_05_a": 61.92,
+            "map_model_band_mean_common_mask": 0.3712
+          }
+        },
+        "Celeris Reconstruct at NU poses": {
+          "box": 240,
+          "apix": 1.031999945640564,
+          "align_angle_deg": 0.692,
+          "align_shift_a": [
+            0.18,
+            0.07,
+            -0.08
+          ],
+          "flipped": false,
+          "align_score": 0.9479,
+          "final_exact_zero_frac": 0.0,
+          "res_0143_a": 3.931,
+          "res_05_a": 4.423,
+          "res_unmasked_a": 4.587,
+          "b_auto": -100.1,
+          "res_0143_interp_a": 3.919,
+          "fsc_band_mean": 0.2388,
+          "cfar": 0.117,
+          "sphericity": 0.932,
+          "dock": {
+            "cc": 0.6907,
+            "seconds": 12.9
+          },
+          "map_model_masked_05_a": 4.06,
+          "map_model_05_a": 61.92,
+          "map_model_band_mean": 0.4878,
+          "map_model_common_mask_05_a": 49.54,
+          "map_model_band_mean_common_mask": 0.3873,
+          "dock_once": {
+            "map_model_masked_05_a": 4.06,
+            "map_model_05_a": 61.92,
+            "map_model_band_mean": 0.4879,
+            "map_model_common_mask_05_a": 49.54,
+            "map_model_band_mean_common_mask": 0.3874
+          }
+        }
+      },
+      "started": "2026-11-19 00:00:53",
+      "hand_check": {
+        "cc": 0.7954,
+        "cc_other_hand": 0.2725927233695984,
+        "flipped": true
+      },
+      "mask": {
+        "volume_nm3": 855.5,
+        "fraction": 0.0563
+      },
+      "b_matched": -119.1,
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.7053,
+        "res_a": 3.93
+      },
+      "finished": "2026-11-19 00:02:39"
+    }
+  },
+  "motionctf_2026_11_19": {
+    "what": "MotionCtf of the 20 T20S movies (bin 2, gain, 53 e per A^2), idle gate",
+    "runs": [
+      {
+        "rep": 1,
+        "attempt": 0,
+        "clean": true,
+        "process_s": 86.3,
+        "load1_mean": 4.5,
+        "load1_max": 5.69,
+        "status": "finished"
+      },
+      {
+        "rep": 2,
+        "attempt": 1,
+        "clean": true,
+        "process_s": 75.6,
+        "load1_mean": 1.2,
+        "load1_max": 2.05,
+        "status": "finished"
+      },
+      {
+        "rep": 3,
+        "attempt": 0,
+        "clean": true,
+        "process_s": 62.6,
+        "load1_mean": 3.3,
+        "load1_max": 3.98,
+        "status": "finished"
+      }
+    ],
+    "median_s": 75.6,
+    "cryosparc_process_s": 235.4,
+    "ratio_median": 3.11,
+    "note": "rep 2 attempt 0 was stopped when a CB1-Gi timing run started (not counted)"
+  },
+  "e2e_bgal_unattended_2026_11_19": {
+    "what": "scripts e2e_bench run, betagal config, Select auto, one RTX PRO 4000, idle gate; 9 runs",
+    "clean_note": "the extra GPU process flagged in the first 8 runs is the harness's own end-of-run score step (a 9th run with a GPU process log shows only the chain's jobs and that step)",
+    "runs": [
+      {
+        "run": "bgal_idle1_0",
+        "job_seconds": 469.3,
+        "wall_s": 518.3,
+        "stages": [
+          [
+            "import",
+            0.0
+          ],
+          [
+            "motion",
+            38.3
+          ],
+          [
+            "pick",
+            6.9
+          ],
+          [
+            "extract",
+            11.6
+          ],
+          [
+            "class2d",
+            32.7
+          ],
+          [
+            "select_auto",
+            1.6
+          ],
+          [
+            "initialmodel_auto",
+            72.7
+          ],
+          [
+            "refine3d_auto",
+            88.1
+          ],
+          [
+            "ctfrefine_auto_2",
+            34.2
+          ],
+          [
+            "refine3d_auto_3",
+            79.8
+          ],
+          [
+            "polish_auto_4",
+            32.7
+          ],
+          [
+            "refine3d_auto_5",
+            70.7
+          ]
+        ],
+        "final": {
+          "resolution_a": 2.97,
+          "resolution_interp_a": 2.967,
+          "mm_fsc05_a": 2.988,
+          "mm_8_5": 0.8822,
+          "mm_5_4": 0.9117,
+          "mm_4_3.5": 0.8326,
+          "mm_3.5_3": 0.6549,
+          "hand_mirrored": true
+        },
+        "first_refine": {
+          "resolution_a": 3.09,
+          "resolution_interp_a": 3.075,
+          "mm_fsc05_a": 3.11,
+          "mm_3.5_3": 0.597
+        }
+      },
+      {
+        "run": "bgal_idle1_1",
+        "job_seconds": 488.6,
+        "wall_s": 535.5,
+        "stages": [
+          [
+            "import",
+            0.0
+          ],
+          [
+            "motion",
+            39.7
+          ],
+          [
+            "pick",
+            15.3
+          ],
+          [
+            "extract",
+            14.4
+          ],
+          [
+            "class2d",
+            40.2
+          ],
+          [
+            "select_auto",
+            1.5
+          ],
+          [
+            "initialmodel_auto",
+            75.8
+          ],
+          [
+            "refine3d_auto",
+            79.5
+          ],
+          [
+            "ctfrefine_auto_2",
+            31.4
+          ],
+          [
+            "refine3d_auto_3",
+            78.9
+          ],
+          [
+            "polish_auto_4",
+            40.1
+          ],
+          [
+            "refine3d_auto_5",
+            71.8
+          ]
+        ],
+        "final": {
+          "resolution_a": 2.97,
+          "resolution_interp_a": 2.965,
+          "mm_fsc05_a": 2.992,
+          "mm_8_5": 0.8824,
+          "mm_5_4": 0.9112,
+          "mm_4_3.5": 0.8325,
+          "mm_3.5_3": 0.6549,
+          "hand_mirrored": true
+        },
+        "first_refine": {
+          "resolution_a": 3.09,
+          "resolution_interp_a": 3.07,
+          "mm_fsc05_a": 3.107,
+          "mm_3.5_3": 0.5963
+        }
+      },
+      {
+        "run": "bgal_idle1_2",
+        "job_seconds": 477.8,
+        "wall_s": 531.1,
+        "stages": [
+          [
+            "import",
+            0.0
+          ],
+          [
+            "motion",
+            36.6
+          ],
+          [
+            "pick",
+            7.3
+          ],
+          [
+            "extract",
+            13.7
+          ],
+          [
+            "class2d",
+            37.3
+          ],
+          [
+            "select_auto",
+            1.6
+          ],
+          [
+            "initialmodel_auto",
+            73.7
+          ],
+          [
+            "refine3d_auto",
+            84.9
+          ],
+          [
+            "ctfrefine_auto_2",
+            38.8
+          ],
+          [
+            "refine3d_auto_3",
+            79.4
+          ],
+          [
+            "polish_auto_4",
+            31.9
+          ],
+          [
+            "refine3d_auto_5",
+            72.6
+          ]
+        ],
+        "final": {
+          "resolution_a": 2.95,
+          "resolution_interp_a": 2.949,
+          "mm_fsc05_a": 2.988,
+          "mm_8_5": 0.8821,
+          "mm_5_4": 0.9113,
+          "mm_4_3.5": 0.833,
+          "mm_3.5_3": 0.6574,
+          "hand_mirrored": true
+        },
+        "first_refine": {
+          "resolution_a": 3.09,
+          "resolution_interp_a": 3.075,
+          "mm_fsc05_a": 3.112,
+          "mm_3.5_3": 0.5962
+        }
+      },
+      {
+        "run": "bgal_idle1_3",
+        "job_seconds": 488.0,
+        "wall_s": 545.4,
+        "stages": [
+          [
+            "import",
+            0.0
+          ],
+          [
+            "motion",
+            40.9
+          ],
+          [
+            "pick",
+            10.9
+          ],
+          [
+            "extract",
+            15.2
+          ],
+          [
+            "class2d",
+            37.6
+          ],
+          [
+            "select_auto",
+            1.5
+          ],
+          [
+            "initialmodel_auto",
+            77.2
+          ],
+          [
+            "refine3d_auto",
+            80.1
+          ],
+          [
+            "ctfrefine_auto_2",
+            34.2
+          ],
+          [
+            "refine3d_auto_3",
+            81.9
+          ],
+          [
+            "polish_auto_4",
+            36.3
+          ],
+          [
+            "refine3d_auto_5",
+            72.2
+          ]
+        ],
+        "final": {
+          "resolution_a": 2.97,
+          "resolution_interp_a": 2.972,
+          "mm_fsc05_a": 2.988,
+          "mm_8_5": 0.8824,
+          "mm_5_4": 0.9115,
+          "mm_4_3.5": 0.8328,
+          "mm_3.5_3": 0.6568,
+          "hand_mirrored": true
+        },
+        "first_refine": {
+          "resolution_a": 3.09,
+          "resolution_interp_a": 3.074,
+          "mm_fsc05_a": 3.104,
+          "mm_3.5_3": 0.5985
+        }
+      },
+      {
+        "run": "bgal_idle2_0",
+        "job_seconds": 483.1,
+        "wall_s": 531.9,
+        "stages": [
+          [
+            "import",
+            0.0
+          ],
+          [
+            "motion",
+            41.6
+          ],
+          [
+            "pick",
+            8.8
+          ],
+          [
+            "extract",
+            13.0
+          ],
+          [
+            "class2d",
+            34.8
+          ],
+          [
+            "select_auto",
+            1.5
+          ],
+          [
+            "initialmodel_auto",
+            78.0
+          ],
+          [
+            "refine3d_auto",
+            81.6
+          ],
+          [
+            "ctfrefine_auto_2",
+            36.4
+          ],
+          [
+            "refine3d_auto_3",
+            80.7
+          ],
+          [
+            "polish_auto_4",
+            33.4
+          ],
+          [
+            "refine3d_auto_5",
+            73.3
+          ]
+        ],
+        "final": {
+          "resolution_a": 2.99,
+          "resolution_interp_a": 2.976,
+          "mm_fsc05_a": 2.986,
+          "mm_8_5": 0.8822,
+          "mm_5_4": 0.9117,
+          "mm_4_3.5": 0.8322,
+          "mm_3.5_3": 0.6577,
+          "hand_mirrored": true
+        },
+        "first_refine": {
+          "resolution_a": 3.09,
+          "resolution_interp_a": 3.076,
+          "mm_fsc05_a": 3.106,
+          "mm_3.5_3": 0.5974
+        }
+      },
+      {
+        "run": "bgal_idle2_1",
+        "job_seconds": 492.6,
+        "wall_s": 540.0,
+        "stages": [
+          [
+            "import",
+            0.0
+          ],
+          [
+            "motion",
+            48.2
+          ],
+          [
+            "pick",
+            10.1
+          ],
+          [
+            "extract",
+            13.7
+          ],
+          [
+            "class2d",
+            35.2
+          ],
+          [
+            "select_auto",
+            1.5
+          ],
+          [
+            "initialmodel_auto",
+            73.9
+          ],
+          [
+            "refine3d_auto",
+            80.4
+          ],
+          [
+            "ctfrefine_auto_2",
+            37.5
+          ],
+          [
+            "refine3d_auto_3",
+            81.9
+          ],
+          [
+            "polish_auto_4",
+            37.7
+          ],
+          [
+            "refine3d_auto_5",
+            72.5
+          ]
+        ],
+        "final": {
+          "resolution_a": 2.97,
+          "resolution_interp_a": 2.952,
+          "mm_fsc05_a": 2.987,
+          "mm_8_5": 0.8825,
+          "mm_5_4": 0.9116,
+          "mm_4_3.5": 0.8328,
+          "mm_3.5_3": 0.6566,
+          "hand_mirrored": true
+        },
+        "first_refine": {
+          "resolution_a": 3.09,
+          "resolution_interp_a": 3.068,
+          "mm_fsc05_a": 3.106,
+          "mm_3.5_3": 0.5971
+        }
+      },
+      {
+        "run": "bgal_idle2_2",
+        "job_seconds": 481.0,
+        "wall_s": 531.2,
+        "stages": [
+          [
+            "import",
+            0.0
+          ],
+          [
+            "motion",
+            37.3
+          ],
+          [
+            "pick",
+            8.3
+          ],
+          [
+            "extract",
+            12.7
+          ],
+          [
+            "class2d",
+            39.9
+          ],
+          [
+            "select_auto",
+            1.6
+          ],
+          [
+            "initialmodel_auto",
+            76.1
+          ],
+          [
+            "refine3d_auto",
+            87.8
+          ],
+          [
+            "ctfrefine_auto_2",
+            32.3
+          ],
+          [
+            "refine3d_auto_3",
+            81.0
+          ],
+          [
+            "polish_auto_4",
+            31.7
+          ],
+          [
+            "refine3d_auto_5",
+            72.3
+          ]
+        ],
+        "final": {
+          "resolution_a": 2.97,
+          "resolution_interp_a": 2.959,
+          "mm_fsc05_a": 2.991,
+          "mm_8_5": 0.8823,
+          "mm_5_4": 0.9113,
+          "mm_4_3.5": 0.8327,
+          "mm_3.5_3": 0.6576,
+          "hand_mirrored": true
+        },
+        "first_refine": {
+          "resolution_a": 3.09,
+          "resolution_interp_a": 3.076,
+          "mm_fsc05_a": 3.109,
+          "mm_3.5_3": 0.5975
+        }
+      },
+      {
+        "run": "bgal_idle2_3",
+        "job_seconds": 482.9,
+        "wall_s": 535.0,
+        "stages": [
+          [
+            "import",
+            0.0
+          ],
+          [
+            "motion",
+            37.7
+          ],
+          [
+            "pick",
+            10.7
+          ],
+          [
+            "extract",
+            12.9
+          ],
+          [
+            "class2d",
+            36.2
+          ],
+          [
+            "select_auto",
+            1.5
+          ],
+          [
+            "initialmodel_auto",
+            78.6
+          ],
+          [
+            "refine3d_auto",
+            83.6
+          ],
+          [
+            "ctfrefine_auto_2",
+            32.9
+          ],
+          [
+            "refine3d_auto_3",
+            81.1
+          ],
+          [
+            "polish_auto_4",
+            35.8
+          ],
+          [
+            "refine3d_auto_5",
+            71.9
+          ]
+        ],
+        "final": {
+          "resolution_a": 2.99,
+          "resolution_interp_a": 2.973,
+          "mm_fsc05_a": 2.99,
+          "mm_8_5": 0.882,
+          "mm_5_4": 0.9117,
+          "mm_4_3.5": 0.8322,
+          "mm_3.5_3": 0.6554,
+          "hand_mirrored": true
+        },
+        "first_refine": {
+          "resolution_a": 3.09,
+          "resolution_interp_a": 3.076,
+          "mm_fsc05_a": 3.107,
+          "mm_3.5_3": 0.5972
+        }
+      },
+      {
+        "run": "bgal_verify",
+        "job_seconds": 472.8,
+        "wall_s": 523.9,
+        "stages": [
+          [
+            "import",
+            0.0
+          ],
+          [
+            "motion",
+            38.9
+          ],
+          [
+            "pick",
+            8.0
+          ],
+          [
+            "extract",
+            11.7
+          ],
+          [
+            "class2d",
+            36.4
+          ],
+          [
+            "select_auto",
+            1.5
+          ],
+          [
+            "initialmodel_auto",
+            74.5
+          ],
+          [
+            "refine3d_auto",
+            86.9
+          ],
+          [
+            "ctfrefine_auto_2",
+            33.2
+          ],
+          [
+            "refine3d_auto_3",
+            79.2
+          ],
+          [
+            "polish_auto_4",
+            31.3
+          ],
+          [
+            "refine3d_auto_5",
+            71.2
+          ]
+        ],
+        "final": {
+          "resolution_a": 2.97,
+          "resolution_interp_a": 2.962,
+          "mm_fsc05_a": 2.987,
+          "mm_8_5": 0.8821,
+          "mm_5_4": 0.9117,
+          "mm_4_3.5": 0.8329,
+          "mm_3.5_3": 0.6556,
+          "hand_mirrored": true
+        },
+        "first_refine": {
+          "resolution_a": 3.09,
+          "resolution_interp_a": 3.078,
+          "mm_fsc05_a": 3.106,
+          "mm_3.5_3": 0.5982
+        }
+      }
+    ],
+    "median": {
+      "job_seconds": 482.9,
+      "wall_s": 531.9,
+      "resolution_a": 2.97,
+      "resolution_interp_a": 2.965
+    },
+    "recorded_run2": {
+      "job_seconds": 263,
+      "wall_s": 320,
+      "resolution_a": 2.97
+    }
+  }
+}

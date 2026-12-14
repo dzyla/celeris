@@ -1,0 +1,845 @@
+{
+  "arguments": {
+    "gpu": "RTX PRO 6000 Blackwell Max-Q (96 GB)",
+    "celeris_commit": "5918496d",
+    "leopard_em": "1.3.1",
+    "torch": "2.11.0+cu128"
+  },
+  "part3_bench": {
+    "case": "bgal_petg",
+    "micrographs": 2,
+    "motionctf": {
+      "micrographs": 2,
+      "defocus_a": {
+        "median": 8581.86,
+        "min": 7246.53,
+        "max": 9917.19,
+        "outliers": []
+      },
+      "ctf_fit_res_a": {
+        "median": 2.51,
+        "min": 2.34,
+        "max": 2.69,
+        "outliers": []
+      },
+      "seconds": 41.4
+    },
+    "celeris_fast": {
+      "micrographs": 2,
+      "candidates": 307,
+      "picks": 241,
+      "picks_per_micrograph": 120.5,
+      "threshold": 7.384,
+      "orientations": 395760,
+      "defocus_planes": 13,
+      "trials": 5144880,
+      "mode": "fast",
+      "sym": "D2",
+      "res_a_search": 3.5,
+      "apix_search": 1.7495,
+      "box": 128,
+      "diameter_a": 203.9,
+      "z_median_kept": 11.56,
+      "seconds_per_micrograph": 4.67,
+      "seconds": 34.5,
+      "gpus": 1
+    },
+    "celeris_fast_search_s_per_micrograph": [
+      8.5,
+      0.9
+    ],
+    "celeris_exhaustive": {
+      "micrographs": 2,
+      "candidates": 8607,
+      "picks": 250,
+      "picks_per_micrograph": 125.0,
+      "threshold": 7.384,
+      "orientations": 395760,
+      "defocus_planes": 13,
+      "trials": 5144880,
+      "mode": "exhaustive",
+      "sym": "D2",
+      "res_a_search": 3.5,
+      "apix_search": 1.7495,
+      "box": 128,
+      "diameter_a": 203.9,
+      "z_median_kept": 11.53,
+      "seconds_per_micrograph": 506.42,
+      "seconds": 1023.6,
+      "gpus": 1
+    },
+    "leopard_inputs": [
+      {
+        "movie_id": 1,
+        "apix": 0.68,
+        "wa": 1.7495477386934675,
+        "shape": [
+          1592,
+          1592
+        ],
+        "template_apix": 1.7495477199554443,
+        "template_box": 128,
+        "defocus_u": 7355.2275390625,
+        "defocus_v": 7137.83203125,
+        "defocus_angle": 74.0
+      },
+      {
+        "movie_id": 2,
+        "apix": 0.68,
+        "wa": 1.7495477386934675,
+        "shape": [
+          1592,
+          1592
+        ],
+        "template_apix": 1.7495477199554443,
+        "template_box": 128,
+        "defocus_u": 10016.357421875,
+        "defocus_v": 9818.013671875,
+        "defocus_angle": 74.0
+      }
+    ],
+    "leopard_full": [
+      {
+        "leopard_em": "1.3.1",
+        "torch": "2.11.0+cu128",
+        "gpu": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
+        "orientation_batch_size": 64,
+        "probe": null,
+        "load_s": 0.0,
+        "search_s": 1265.07,
+        "total_projections": 5272800,
+        "peak_gpu_gb": 0.0,
+        "peaks_s": 0.51,
+        "peaks": 106,
+        "wall_s": 1265.79
+      },
+      {
+        "leopard_em": "1.3.1",
+        "torch": "2.11.0+cu128",
+        "gpu": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
+        "orientation_batch_size": 64,
+        "probe": null,
+        "load_s": 0.01,
+        "search_s": 1432.41,
+        "total_projections": 5272800,
+        "peak_gpu_gb": 0.0,
+        "peaks_s": 0.96,
+        "peaks": 95,
+        "wall_s": 1433.85
+      }
+    ],
+    "leopard_batch_probe": [
+      {
+        "leopard_em": "1.3.1",
+        "torch": "2.11.0+cu128",
+        "gpu": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
+        "orientation_batch_size": 8,
+        "probe": [
+          5.0,
+          5.0
+        ],
+        "load_s": 0.0,
+        "search_s": 136.37,
+        "total_projections": 402480,
+        "peak_gpu_gb": 0.0,
+        "wall_s": 136.57
+      },
+      {
+        "leopard_em": "1.3.1",
+        "torch": "2.11.0+cu128",
+        "gpu": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
+        "orientation_batch_size": 20,
+        "probe": [
+          5.0,
+          5.0
+        ],
+        "load_s": 0.0,
+        "search_s": 123.08,
+        "total_projections": 402480,
+        "peak_gpu_gb": 0.0,
+        "wall_s": 123.29
+      },
+      {
+        "leopard_em": "1.3.1",
+        "torch": "2.11.0+cu128",
+        "gpu": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
+        "orientation_batch_size": 32,
+        "probe": [
+          5.0,
+          5.0
+        ],
+        "load_s": 0.0,
+        "search_s": 122.24,
+        "total_projections": 402480,
+        "peak_gpu_gb": 0.0,
+        "wall_s": 122.43
+      },
+      {
+        "leopard_em": "1.3.1",
+        "torch": "2.11.0+cu128",
+        "gpu": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
+        "orientation_batch_size": 64,
+        "probe": [
+          5.0,
+          5.0
+        ],
+        "load_s": 0.0,
+        "search_s": 122.1,
+        "total_projections": 402480,
+        "peak_gpu_gb": 0.0,
+        "wall_s": 122.27
+      },
+      {
+        "leopard_em": "1.3.1",
+        "torch": "2.11.0+cu128",
+        "gpu": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
+        "orientation_batch_size": 128,
+        "probe": [
+          5.0,
+          5.0
+        ],
+        "load_s": 0.0,
+        "search_s": 129.64,
+        "total_projections": 402480,
+        "peak_gpu_gb": 0.0,
+        "wall_s": 129.82
+      }
+    ],
+    "leopard_streams_probe": {
+      "streams2": [
+        {
+          "leopard_em": "1.3.1",
+          "torch": "2.11.0+cu128",
+          "gpu": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
+          "orientation_batch_size": 64,
+          "probe": [
+            5.0,
+            5.0
+          ],
+          "load_s": 0.01,
+          "search_s": 181.63,
+          "total_projections": 402480,
+          "peak_gpu_gb": 0.0,
+          "wall_s": 181.91
+        }
+      ],
+      "streams4": [
+        {
+          "leopard_em": "1.3.1",
+          "torch": "2.11.0+cu128",
+          "gpu": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
+          "orientation_batch_size": 64,
+          "probe": [
+            5.0,
+            5.0
+          ],
+          "load_s": 0.0,
+          "search_s": 149.92,
+          "total_projections": 402480,
+          "peak_gpu_gb": 0.0,
+          "wall_s": 150.15
+        }
+      ]
+    },
+    "leopard_native_pixel_probe": [
+      {
+        "leopard_em": "1.3.1",
+        "torch": "2.11.0+cu128",
+        "gpu": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
+        "orientation_batch_size": 20,
+        "probe": [
+          5.0,
+          5.0
+        ],
+        "load_s": 0.0,
+        "search_s": 328.95,
+        "total_projections": 402480,
+        "peak_gpu_gb": 0.0,
+        "wall_s": 329.12
+      },
+      {
+        "orientation_batch_size": 64,
+        "result": "CUDA out of memory (96 GB)"
+      }
+    ],
+    "compare_celeris_fast": {
+      "radius_a": 20.0,
+      "diameter_a": 203.9,
+      "micrographs": [
+        {
+          "movie_id": 1,
+          "threshold": 7.384,
+          "celeris_threshold": 7.384,
+          "leopard_threshold": 7.365,
+          "leopard_search_s": 1265.07,
+          "leopard_total_projections": 5272800,
+          "leopard_rule": {
+            "exclusion_px": 10.0,
+            "leopard_peaks": 106,
+            "celeris_picks": 124,
+            "recall_of_leopard": 1.0,
+            "celeris_in_leopard": 0.8548,
+            "z_pairs": 106,
+            "z_r": 0.912,
+            "z_celeris_minus_leopard_median": 0.051,
+            "z_celeris_minus_leopard_p5_p95": [
+              -0.801,
+              0.865
+            ],
+            "leopard_missed_z": [],
+            "celeris_only_z": [
+              7.58,
+              8.05,
+              8.43,
+              8.6,
+              8.89,
+              9.5,
+              9.59,
+              9.6,
+              10.07,
+              10.35,
+              10.77,
+              10.96,
+              11.0,
+              11.28,
+              11.51,
+              11.65,
+              11.88,
+              12.08
+            ],
+            "celeris_only_inside_leopard_area_z": [],
+            "celeris_picks_inside_leopard_area": 106
+          },
+          "celeris_spacing": {
+            "exclusion_px": 46.6,
+            "leopard_peaks": 106,
+            "celeris_picks": 124,
+            "recall_of_leopard": 1.0,
+            "celeris_in_leopard": 0.8548,
+            "z_pairs": 106,
+            "z_r": 0.912,
+            "z_celeris_minus_leopard_median": 0.051,
+            "z_celeris_minus_leopard_p5_p95": [
+              -0.801,
+              0.865
+            ],
+            "leopard_missed_z": [],
+            "celeris_only_z": [
+              7.58,
+              8.05,
+              8.43,
+              8.6,
+              8.89,
+              9.5,
+              9.59,
+              9.6,
+              10.07,
+              10.35,
+              10.77,
+              10.96,
+              11.0,
+              11.28,
+              11.51,
+              11.65,
+              11.88,
+              12.08
+            ],
+            "celeris_only_inside_leopard_area_z": [],
+            "celeris_picks_inside_leopard_area": 106
+          }
+        },
+        {
+          "movie_id": 2,
+          "threshold": 7.384,
+          "celeris_threshold": 7.384,
+          "leopard_threshold": 7.365,
+          "leopard_search_s": 1432.41,
+          "leopard_total_projections": 5272800,
+          "leopard_rule": {
+            "exclusion_px": 10.0,
+            "leopard_peaks": 95,
+            "celeris_picks": 117,
+            "recall_of_leopard": 0.9684,
+            "celeris_in_leopard": 0.7863,
+            "z_pairs": 92,
+            "z_r": 0.931,
+            "z_celeris_minus_leopard_median": -0.051,
+            "z_celeris_minus_leopard_p5_p95": [
+              -0.866,
+              0.822
+            ],
+            "leopard_missed_z": [
+              7.41,
+              7.53,
+              7.85
+            ],
+            "celeris_only_z": [
+              7.73,
+              8.12,
+              8.18,
+              8.51,
+              8.76,
+              9.39,
+              10.1,
+              10.29,
+              10.52,
+              10.68,
+              10.69,
+              10.74,
+              10.87,
+              10.95,
+              10.98,
+              11.4,
+              11.41,
+              11.52,
+              11.57,
+              11.74,
+              11.8,
+              12.35,
+              12.52,
+              13.11,
+              14.92
+            ],
+            "celeris_only_inside_leopard_area_z": [],
+            "celeris_picks_inside_leopard_area": 92
+          },
+          "celeris_spacing": {
+            "exclusion_px": 46.6,
+            "leopard_peaks": 95,
+            "celeris_picks": 117,
+            "recall_of_leopard": 0.9684,
+            "celeris_in_leopard": 0.7863,
+            "z_pairs": 92,
+            "z_r": 0.931,
+            "z_celeris_minus_leopard_median": -0.051,
+            "z_celeris_minus_leopard_p5_p95": [
+              -0.866,
+              0.822
+            ],
+            "leopard_missed_z": [
+              7.41,
+              7.53,
+              7.85
+            ],
+            "celeris_only_z": [
+              7.73,
+              8.12,
+              8.18,
+              8.51,
+              8.76,
+              9.39,
+              10.1,
+              10.29,
+              10.52,
+              10.68,
+              10.69,
+              10.74,
+              10.87,
+              10.95,
+              10.98,
+              11.4,
+              11.41,
+              11.52,
+              11.57,
+              11.74,
+              11.8,
+              12.35,
+              12.52,
+              13.11,
+              14.92
+            ],
+            "celeris_only_inside_leopard_area_z": [],
+            "celeris_picks_inside_leopard_area": 92
+          }
+        }
+      ],
+      "recall_of_leopard_leopard_rule": 0.9851,
+      "recall_of_leopard_celeris_spacing": 0.9851
+    },
+    "compare_celeris_exhaustive": {
+      "radius_a": 20.0,
+      "diameter_a": 203.9,
+      "micrographs": [
+        {
+          "movie_id": 1,
+          "threshold": 7.384,
+          "celeris_threshold": 7.384,
+          "leopard_threshold": 7.365,
+          "leopard_search_s": 1265.07,
+          "leopard_total_projections": 5272800,
+          "leopard_rule": {
+            "exclusion_px": 10.0,
+            "leopard_peaks": 106,
+            "celeris_picks": 128,
+            "recall_of_leopard": 1.0,
+            "celeris_in_leopard": 0.8281,
+            "z_pairs": 106,
+            "z_r": 0.912,
+            "z_celeris_minus_leopard_median": 0.01,
+            "z_celeris_minus_leopard_p5_p95": [
+              -0.817,
+              0.875
+            ],
+            "leopard_missed_z": [],
+            "celeris_only_z": [
+              7.4,
+              7.5,
+              7.63,
+              8.09,
+              8.22,
+              8.23,
+              8.25,
+              8.41,
+              8.87,
+              9.54,
+              9.55,
+              9.61,
+              10.05,
+              10.34,
+              10.8,
+              10.91,
+              11.04,
+              11.31,
+              11.53,
+              11.66,
+              11.89,
+              12.09
+            ],
+            "celeris_only_inside_leopard_area_z": [
+              7.4,
+              7.63
+            ],
+            "celeris_picks_inside_leopard_area": 108
+          },
+          "celeris_spacing": {
+            "exclusion_px": 46.6,
+            "leopard_peaks": 106,
+            "celeris_picks": 128,
+            "recall_of_leopard": 1.0,
+            "celeris_in_leopard": 0.8281,
+            "z_pairs": 106,
+            "z_r": 0.912,
+            "z_celeris_minus_leopard_median": 0.01,
+            "z_celeris_minus_leopard_p5_p95": [
+              -0.817,
+              0.875
+            ],
+            "leopard_missed_z": [],
+            "celeris_only_z": [
+              7.4,
+              7.5,
+              7.63,
+              8.09,
+              8.22,
+              8.23,
+              8.25,
+              8.41,
+              8.87,
+              9.54,
+              9.55,
+              9.61,
+              10.05,
+              10.34,
+              10.8,
+              10.91,
+              11.04,
+              11.31,
+              11.53,
+              11.66,
+              11.89,
+              12.09
+            ],
+            "celeris_only_inside_leopard_area_z": [
+              7.4,
+              7.63
+            ],
+            "celeris_picks_inside_leopard_area": 108
+          }
+        },
+        {
+          "movie_id": 2,
+          "threshold": 7.384,
+          "celeris_threshold": 7.384,
+          "leopard_threshold": 7.365,
+          "leopard_search_s": 1432.41,
+          "leopard_total_projections": 5272800,
+          "leopard_rule": {
+            "exclusion_px": 10.0,
+            "leopard_peaks": 95,
+            "celeris_picks": 122,
+            "recall_of_leopard": 0.9895,
+            "celeris_in_leopard": 0.7705,
+            "z_pairs": 94,
+            "z_r": 0.942,
+            "z_celeris_minus_leopard_median": -0.03,
+            "z_celeris_minus_leopard_p5_p95": [
+              -0.886,
+              0.862
+            ],
+            "leopard_missed_z": [
+              7.41
+            ],
+            "celeris_only_z": [
+              7.52,
+              7.73,
+              8.05,
+              8.1,
+              8.19,
+              8.25,
+              8.51,
+              8.76,
+              9.43,
+              10.15,
+              10.34,
+              10.38,
+              10.68,
+              10.69,
+              10.74,
+              10.81,
+              10.96,
+              11.0,
+              11.34,
+              11.44,
+              11.49,
+              11.55,
+              11.73,
+              11.89,
+              12.23,
+              12.55,
+              13.22,
+              15.01
+            ],
+            "celeris_only_inside_leopard_area_z": [
+              7.52,
+              8.05
+            ],
+            "celeris_picks_inside_leopard_area": 96
+          },
+          "celeris_spacing": {
+            "exclusion_px": 46.6,
+            "leopard_peaks": 95,
+            "celeris_picks": 122,
+            "recall_of_leopard": 0.9895,
+            "celeris_in_leopard": 0.7705,
+            "z_pairs": 94,
+            "z_r": 0.942,
+            "z_celeris_minus_leopard_median": -0.03,
+            "z_celeris_minus_leopard_p5_p95": [
+              -0.886,
+              0.862
+            ],
+            "leopard_missed_z": [
+              7.41
+            ],
+            "celeris_only_z": [
+              7.52,
+              7.73,
+              8.05,
+              8.1,
+              8.19,
+              8.25,
+              8.51,
+              8.76,
+              9.43,
+              10.15,
+              10.34,
+              10.38,
+              10.68,
+              10.69,
+              10.74,
+              10.81,
+              10.96,
+              11.0,
+              11.34,
+              11.44,
+              11.49,
+              11.55,
+              11.73,
+              11.89,
+              12.23,
+              12.55,
+              13.22,
+              15.01
+            ],
+            "celeris_only_inside_leopard_area_z": [
+              7.52,
+              8.05
+            ],
+            "celeris_picks_inside_leopard_area": 96
+          }
+        }
+      ],
+      "recall_of_leopard_leopard_rule": 0.995,
+      "recall_of_leopard_celeris_spacing": 0.995
+    },
+    "celeris_fast_vs_own_exhaustive": {
+      "exhaustive_picks": 250,
+      "fast_picks": 241,
+      "found": 241,
+      "recall": 0.964,
+      "fast_outside_exhaustive": 0
+    }
+  },
+  "pka_pilots": {
+    "case": "pka",
+    "pixel_check": {
+      "read_0p5585_bin2": {
+        "defocus_a": {
+          "median": 9191.62,
+          "min": 8903.27,
+          "max": 9479.96,
+          "outliers": []
+        },
+        "ctf_fit_res_a": {
+          "median": 3.98,
+          "min": 3.91,
+          "max": 4.05,
+          "outliers": []
+        }
+      },
+      "read_1p117": {
+        "defocus_a": {
+          "median": 36308.8,
+          "min": 35248.87,
+          "max": 37368.73,
+          "outliers": []
+        },
+        "ctf_fit_res_a": {
+          "median": 9.5,
+          "min": 9.04,
+          "max": 9.96,
+          "outliers": []
+        }
+      }
+    },
+    "gain_check_20_movies": {
+      "with_gain": {
+        "ctf_fit_res_a": {
+          "median": 4.38,
+          "min": 3.82,
+          "max": 5.78,
+          "outliers": [
+            "18feb27c_00039sq_v01_00010hl16_00009edhiii.frames"
+          ]
+        },
+        "fixed_pattern": {
+          "shape": "3838x3710",
+          "verdict": "corrected",
+          "movies": 20,
+          "raw_pct": 0.7159,
+          "corrected_pct": 2.4376,
+          "r": 0.35472,
+          "windows": 1,
+          "flagged_windows": 0,
+          "match": 0.5369,
+          "own_pct": 2.4158,
+          "left_pct": 0.3315,
+          "shapes": null
+        }
+      },
+      "without_gain": {
+        "ctf_fit_res_a": {
+          "median": 4.3,
+          "min": 3.82,
+          "max": 5.78,
+          "outliers": [
+            "18feb27c_00039sq_v01_00010hl16_00009edhiii.frames"
+          ]
+        },
+        "fixed_pattern": {
+          "shape": "3838x3710",
+          "verdict": "corrected",
+          "movies": 20,
+          "raw_pct": 0.717,
+          "corrected_pct": null,
+          "r": 0.0455,
+          "windows": 1,
+          "flagged_windows": 0,
+          "shapes": null
+        }
+      }
+    },
+    "tm_default_20": {
+      "micrographs": 20,
+      "candidates": 30,
+      "picks": 0,
+      "picks_per_micrograph": 0.0,
+      "threshold": 7.494,
+      "orientations": 1584000,
+      "defocus_planes": 13,
+      "trials": 20592000,
+      "mode": "fast",
+      "sym": "C1",
+      "res_a_search": 3.5,
+      "apix_search": 1.7512,
+      "box": 64,
+      "diameter_a": 91.0,
+      "z_median_kept": null,
+      "seconds_per_micrograph": 3.87,
+      "seconds": 121.6,
+      "gpus": 1
+    },
+    "tm_res2234_template3A_20": {
+      "micrographs": 20,
+      "candidates": 30,
+      "picks": 0,
+      "picks_per_micrograph": 0.0,
+      "threshold": 7.611,
+      "orientations": 1584000,
+      "defocus_planes": 13,
+      "trials": 20592000,
+      "mode": "fast",
+      "sym": "C1",
+      "res_a_search": 2.234,
+      "apix_search": 1.1164,
+      "box": 120,
+      "diameter_a": 91.0,
+      "z_median_kept": null,
+      "seconds_per_micrograph": 5.48,
+      "seconds": 155.2,
+      "gpus": 1
+    },
+    "tm_res2234_template2A_20": {
+      "micrographs": 20,
+      "candidates": 26,
+      "picks": 0,
+      "picks_per_micrograph": 0.0,
+      "threshold": 7.611,
+      "orientations": 1584000,
+      "defocus_planes": 13,
+      "trials": 20592000,
+      "mode": "fast",
+      "sym": "C1",
+      "res_a_search": 2.234,
+      "apix_search": 1.1164,
+      "box": 120,
+      "diameter_a": 91.7,
+      "z_median_kept": null,
+      "seconds_per_micrograph": 4.59,
+      "seconds": 132.9,
+      "gpus": 1
+    },
+    "tm_exhaustive_res2234_template2A_1micrograph": {
+      "trials": 20592000,
+      "seconds": 6926.4,
+      "trials_per_s": 2975,
+      "picks": 0,
+      "threshold": 7.611,
+      "top_z": [
+        7.55,
+        7.34,
+        7.22,
+        7.21,
+        7.19,
+        7.19,
+        7.18,
+        7.17,
+        7.15,
+        7.15,
+        7.14,
+        7.1
+      ],
+      "note": "second micrograph stopped"
+    }
+  }
+}

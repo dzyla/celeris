@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Sat Mar 16 07:25:58 2024
+ ++++ with the following command(s): 
+`which relion_star_handler` --i Refine3D/job015/run_data.star --o Select/job016/particles.star --remove_duplicates 30  --pipeline_control Select/job016/
+ ++++ 

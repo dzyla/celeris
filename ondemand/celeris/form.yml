@@ -1,0 +1,70 @@
+---
+# Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+# terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+
+# The cluster this app submits to: the name of a file in /etc/ood/config/clusters.d/ (without .yml).
+cluster: "cluster"
+
+form:
+  - celeris_web
+  - celeris_modules
+  - celeris_project
+  - bc_account
+  - bc_queue
+  - num_gpus
+  - num_cores
+  - memory_gb
+  - bc_num_hours
+  - accept_license
+  - bc_email_on_started
+
+attributes:
+  celeris_web:
+    label: "Celeris dashboard command"
+    help: |
+      The `celeris-web` program of a Celeris installation. The default is where the Celeris installer puts it;
+      leave it empty to use the `celeris-web` found on the PATH after the modules below are loaded.
+    value: "~/.local/share/celeris/env/bin/celeris-web"
+  celeris_modules:
+    label: "Modules to load (optional)"
+    help: "Environment modules loaded before the dashboard starts, separated by spaces (for example `celeris`)."
+    value: ""
+  celeris_project:
+    label: "Project folder (optional)"
+    help: |
+      A Celeris project folder to open at the start. Empty: the dashboard opens the last project, or offers to
+      make one.
+    value: ""
+  num_gpus:
+    widget: number_field
+    label: "GPUs"
+    help: "GPUs for the dashboard's jobs (0: the dashboard only, for looking at finished projects)."
+    value: 1
+    min: 0
+    max: 8
+    step: 1
+  num_cores:
+    widget: number_field
+    label: "CPU cores"
+    value: 8
+    min: 1
+    max: 64
+    step: 1
+  memory_gb:
+    widget: number_field
+    label: "Memory (GB)"
+    help: "Host memory for the session; 3D refinements of large particle sets use 64 GB or more."
+    value: 64
+    min: 8
+    max: 1000
+    step: 1
+  bc_num_hours:
+    value: 8
+  accept_license:
+    widget: check_box
+    label: "I acknowledge the Celeris terms of use (noncommercial use; see the licence in the Celeris repository)"
+    help: |
+      The dashboard starts only after the terms have been acknowledged once by this user, here or at a terminal
+      (`celeris-web` asks). Later sessions do not ask again.

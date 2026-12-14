@@ -1,0 +1,16 @@
+{"objects": [{"map": {"path": "figs/j031_map.mrc"}}, {"model": {"path": "figs/refined_in_031.pdb"}}]}
+volume #1 hide
+hide #2 cartoons
+hide #2 atoms
+show #2/L:301 atoms
+style #2/L:301 sphere
+color #2/L:301 #ff0000
+show #2/Z:301 atoms
+style #2/Z:301 sphere
+color #2/Z:301 #0000ff
+lighting flat
+camera ortho
+set bgColor white
+view camera rotation -0.616457,0.787389,-8.9e-05,3.5e-05 center 149.043,149.04,149.276 shift 0,0 distance 470
+export width 2400 height 1800 fit false background white
+save fig5/ov4_loc.png width 2400 height 1800 supersample 1

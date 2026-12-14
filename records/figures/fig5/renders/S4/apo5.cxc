@@ -1,0 +1,19 @@
+{"objects": [{"map": {"path": "figs/j010_map.mrc"}}, {"model": {"path": "figs/apo_4R3O_c2z.pdb"}}, {"model": {"path": "figs/holo_8UD9_on_template.pdb"}}]}
+volume #1 level 0.143130 style transparent transparency 0.5 color #e3707c zone #3/L:1,20-21,45-49,301 radius 2.0
+hide #2,3 cartoons
+hide #2,3 atoms
+show #2/Z:1,20-21,45-49 atoms
+style #2/Z:1,20-21,45-49 stick
+color #2 byhetero
+color #2/Z:1,20-21,45-49 carbons #c9ced6
+show #3/L:301 atoms
+style #3/L:301 stick
+color #3/L:301 #3a3a3a
+lighting full
+camera ortho
+set bgColor white
+view camera rotation 0.683817,0.728475,-0.022847,0.034597 center 0,0,0 shift 0,0 distance 55
+view #3/L:301
+zoom 0.5
+export width 2400 height 1800 fit false background white
+save fig5/apo5.png width 2400 height 1800 samples 512 trace true

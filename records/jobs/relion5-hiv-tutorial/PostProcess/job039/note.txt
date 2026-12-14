@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Sat Mar 16 21:42:33 2024
+ ++++ with the following command(s): 
+`which relion_postprocess` --mask mask_fsc.mrc --i Reconstruct/job038/half1.mrc --o PostProcess/job039/postprocess  --angpix -1  --pipeline_control PostProcess/job039/
+ ++++ 

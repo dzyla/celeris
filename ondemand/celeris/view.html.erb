@@ -1,0 +1,14 @@
+<!--
+  Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+  SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+  Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+  terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+-->
+
+<form action="/rnode/<%= host %>/<%= port %>/login" method="post" target="_blank">
+  <input type="hidden" name="password" value="<%= password %>">
+  <input type="hidden" name="next" value="/project">
+  <button class="btn btn-primary" type="submit">
+    <i class="fa fa-atom"></i> Open the Celeris dashboard
+  </button>
+</form>

@@ -1,0 +1,63 @@
+First unpack (extract) the whole zip. Then use the files in the unpacked folder:
+
+Windows
+  Right-click the zip, choose Extract All, then double-click install.bat in the unpacked folder.
+  If Windows says "Windows protected your PC": click More info, then Run anyway.
+
+Mac
+  Double-click install.command.
+  If macOS says it cannot be opened: right-click install.command and choose Open, then Open again.
+  Or open System Settings -> Privacy & Security, scroll down and click Open Anyway.
+  If nothing works: open the Terminal app, type  sh  and a space, drag install.sh into the window, press Enter.
+
+Linux, WSL or a computing cluster
+  Open a terminal in this folder and type:  sh install.sh
+
+What happens
+  The installer looks at this computer (graphics card, memory, free disk space), asks where to install Celeris,
+  downloads about 4 GB (Python, PyTorch and the programs Celeris needs) and opens Celeris in your web browser.
+  On Windows and a Mac it opens a window that leads through this; add --text to stay in the terminal.
+  Nothing needs administrator rights. Your projects and data are never touched.
+
+Updating
+  Close the dashboard before updating. Download the newer release, unpack it, and run the install file again
+  (as above). For a custom installation, pass --prefix with the original folder when updating or uninstalling
+  with the install file.
+  Or install from git, so that Celeris updates itself (git must be installed):
+    PowerShell:           .\install.bat --git
+    Command Prompt:       install.bat --git
+    Mac, Linux, WSL:      sh install.sh --git
+  The dashboard then shows new versions and installs them with its Update button, or by itself when no job runs.
+
+Updates on a computer managed by an administrator
+  An administrator can turn updates off (or allow only the notice of a new version) for every account of this
+  computer: add --updates off (or notify, or allowed) to the install command, run as root or from an administrator's
+  prompt; it writes /etc/celeris/celeris.yaml (macOS: /Library/Application Support/Celeris/celeris.yaml, Windows:
+  C:\ProgramData\Celeris\celeris.yaml). Run without those rights, the installer prints the one command an
+  administrator needs. Celeris then never contacts the update source (off) or never applies an update (notify);
+  updates are made by hand: docs/admin-config.md.
+
+Uninstalling
+  Windows: Settings -> Apps -> Celeris -> Uninstall (or "Uninstall Celeris" in the Start menu).
+  Mac: "Uninstall Celeris" in the Applications folder of your home folder.
+  Linux, WSL, a cluster: type  celeris uninstall  in a terminal.
+  Or run the install file again with the word --uninstall, from a terminal in this folder:
+    PowerShell:           .\install.bat --uninstall
+    Command Prompt:       install.bat --uninstall
+    Mac, Linux, WSL:      sh install.sh --uninstall
+  Uninstalling removes the program, never your projects or data.
+
+Other ways to install (for people who manage their own Python or containers)
+  Python package: pip install the release's wheel file (celeris-<version>-py3-none-any.whl) into a Python 3.12
+  environment, after the PyTorch build that matches the graphics card. Container: the Dockerfile in this folder
+  builds an image with Python, PyTorch and Celeris (NVIDIA driver 580 or newer and the NVIDIA Container Toolkit
+  needed) from one wheel in a folder dist/ here: the release's wheel, or one built in this folder with
+  python scripts/build_dist.py (after pip install build). container/Dockerfile.cu126 builds the CUDA 12.6 image
+  for Linux drivers 525.60.13 or newer and GPUs from Maxwell to Hopper. Apptainer runs the same image, with its
+  settings in the home folder. Publish the dashboard's port on this computer only (docker run -p 127.0.0.1:8765:8765 ...) and reach
+  it from another computer through an ssh tunnel (ssh -L 8765:127.0.0.1:8765 user@host): the dashboard speaks plain
+  HTTP, and its password should not cross a network unencrypted. The Dockerfile's first lines and docs/install.md, section
+  "Python package (wheel) and container image", give the commands. Neither of these updates itself.
+
+If something goes wrong, the installer says what to do and names a file (install.log) to send when asking for help.
+This folder can be deleted after the installation.

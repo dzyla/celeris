@@ -1,0 +1,761 @@
+{
+  "record": "EMPIAR panel: RELION 5 default route vs Celeris (re-run at b593e6df)",
+  "rule": "correct = map-model FSC 0.5 <= 2 x reported resolution and <= 12 A",
+  "relion_correct": 3,
+  "celeris_correct": 6,
+  "entries": {
+    "10025": {
+      "relion": {
+        "reported_a": 3.182524,
+        "bfactor": -86.8575,
+        "mm_fsc05_a": 3.398,
+        "cc_mask": 0.7123,
+        "docking": "dock",
+        "fit_cc": null,
+        "fit_cc_other_hand": null,
+        "hand_mirrored": false,
+        "map_vs_emdb_masked_fsc05_a": 3.44,
+        "correct": true,
+        "particles": {
+          "picked_extracted": 72326,
+          "selected": 13573,
+          "refined": 13573
+        },
+        "selected_by_threshold": {
+          "selected_0.5": 13573
+        },
+        "stage_seconds": {
+          "import": 10.3,
+          "motioncorr": 1282.2,
+          "ctffind": 30.5,
+          "autopick": 40.3,
+          "extract": 70.3,
+          "class2d": 2020.7,
+          "select_0.5": 20.4,
+          "initialmodel": 1110.6,
+          "reextract": 20.4,
+          "refine3d": 1490.6,
+          "maskcreate_0.02": 10.4,
+          "maskcreate_0.01": 10.5,
+          "postprocess": 20.4
+        },
+        "route_seconds": 6137.599999999999,
+        "gpu_stage_hours": 1.284,
+        "gain_check": {
+          "rot0_flip0": -0.464,
+          "rot0_flip1": 0.5585,
+          "rot0_flip2": -0.4631,
+          "rot2_flip0": 0.4971
+        },
+        "deviations": [
+          "MaskCreate threshold 0.02: mask 0.0016 of the box: next threshold"
+        ],
+        "notes": [
+          "gain orientation from relion_estimate_gain vs the given gain: {'rot0_flip0': -0.464, 'rot0_flip1': 0.5585, 'rot0_flip2': -0.4631, 'rot2_flip0': 0.4971} -> No rotation (0), Flip upside down (1)",
+          "gain orientation from relion_estimate_gain vs the given gain: {'rot0_flip0': -0.464, 'rot0_flip1': 0.5585, 'rot0_flip2': -0.4631, 'rot2_flip0': 0.4971} -> No rotation (0), Flip upside down (1)",
+          "gain orientation from relion_estimate_gain vs the given gain: {'rot0_flip0': -0.464, 'rot0_flip1': 0.5585, 'rot0_flip2': -0.4631, 'rot2_flip0': 0.4971} -> No rotation (0), Flip upside down (1)",
+          "gain orientation from relion_estimate_gain vs the given gain: {'rot0_flip0': -0.464, 'rot0_flip1': 0.5585, 'rot0_flip2': -0.4631, 'rot2_flip0': 0.4971} -> No rotation (0), Flip upside down (1)"
+        ],
+        "error": null,
+        "relion_warnings": [
+          "class2d: + WARNING: Changing psi sampling rate (before oversampling) to 11.25 degrees, for more efficient GPU calculations",
+          "class2d: + WARNING: Changing psi sampling rate (before oversampling) to 11.25 degrees, for more efficient GPU calculations",
+          "maskcreate_0.02: WARNING: The pixel size (--angpix) was not specified.",
+          "maskcreate_0.01: WARNING: The pixel size (--angpix) was not specified.",
+          "<private>"
+        ],
+        "host": "<private>",
+        "commands": {
+          "import": " ++++",
+          "motioncorr": " ++++",
+          "ctffind": "<private>",
+          "autopick": "<private>",
+          "extract": "<private>",
+          "class2d": "<private>",
+          "select_0.5": "<private>",
+          "initialmodel": "<private>",
+          "reextract": "<private>",
+          "refine3d": "<private>",
+          "maskcreate_0.02": "<private>",
+          "maskcreate_0.01": "<private>",
+          "postprocess": "<private>"
+        },
+        "lsf_gpu_job_seconds": [
+          4787,
+          25
+        ],
+        "lsf_gpu_hours": 1.34
+      },
+      "celeris": {
+        "reported_a": 2.69,
+        "mm_fsc05_a": 2.788,
+        "cc_mask": 0.8187,
+        "correct": true,
+        "docking": "dock",
+        "wall_min": 23.0,
+        "gpu_hours": 0.371
+      }
+    },
+    "10028": {
+      "relion": {
+        "reported_a": 15.461521,
+        "bfactor": -968.04631,
+        "mm_fsc05_a": 16.62,
+        "cc_mask": 0.3256,
+        "docking": "fitmodel",
+        "fit_cc": 0.4678928852081299,
+        "fit_cc_other_hand": 0.19994336366653442,
+        "hand_mirrored": false,
+        "map_vs_emdb_masked_fsc05_a": 18.27,
+        "correct": false,
+        "particles": {
+          "picked_extracted": 17164,
+          "selected": 3347,
+          "refined": 3347
+        },
+        "selected_by_threshold": {
+          "selected_0.5": 3347
+        },
+        "stage_seconds": {
+          "import": 10.3,
+          "motioncorr": 300.5,
+          "ctffind": 30.4,
+          "autopick": 20.8,
+          "extract": 30.3,
+          "class2d": 1090.5,
+          "select_0.5": 20.3,
+          "initialmodel": 750.5,
+          "reextract": 20.4,
+          "refine3d": 990.7,
+          "maskcreate_0.02": 20.5,
+          "postprocess": 40.5
+        },
+        "route_seconds": 3325.7,
+        "gpu_stage_hours": 0.787,
+        "gain_check": null,
+        "deviations": [
+          "Refine3D particles rescaled 450 -> 384 px (box > 384; pixel 1.570 A)",
+          "Refine3D particles rescaled 450 -> 384 px (box > 384; pixel 1.570 A)"
+        ],
+        "notes": [],
+        "error": null,
+        "relion_warnings": [
+          "autopick: + WARNING: Requested rescale of micrographs is 548 pixels. The largest prime factor in FFTs is 137",
+          "autopick: + WARNING: Will change rescaling of micrographs to 550 pixels, because the prime factor then becomes 23",
+          "autopick: + WARNING: add --skip_optimise_scale to your autopick command to prevent rescaling",
+          "<private>",
+          "<private>",
+          "class2d: + WARNING: Changing psi sampling rate (before oversampling) to 11.25 degrees, for more efficient GPU calculations",
+          "<private>",
+          "<private>",
+          "maskcreate_0.02: WARNING: The pixel size (--angpix) was not specified.",
+          "<private>"
+        ],
+        "host": "<private>",
+        "commands": {
+          "import": " ++++",
+          "motioncorr": " ++++",
+          "ctffind": "<private>",
+          "autopick": "<private>",
+          "extract": "<private>",
+          "class2d": "<private>",
+          "select_0.5": "<private>",
+          "initialmodel": "<private>",
+          "reextract": "<private>",
+          "refine3d": "<private>",
+          "maskcreate_0.02": "<private>",
+          "postprocess": "<private>"
+        },
+        "lsf_gpu_job_seconds": [
+          2402,
+          2747
+        ],
+        "lsf_gpu_hours": 1.43
+      },
+      "celeris": {
+        "reported_a": 4.19,
+        "mm_fsc05_a": 4.456,
+        "cc_mask": 0.7721,
+        "correct": true,
+        "docking": "dock",
+        "wall_min": 30.7,
+        "gpu_hours": 0.456
+      }
+    },
+    "10097": {
+      "relion": {
+        "reported_a": 8.825255,
+        "bfactor": -2461.56144,
+        "mm_fsc05_a": 8.656,
+        "cc_mask": 0.6285,
+        "docking": "dock",
+        "fit_cc": null,
+        "fit_cc_other_hand": null,
+        "hand_mirrored": false,
+        "map_vs_emdb_masked_fsc05_a": 7.8,
+        "correct": true,
+        "particles": {
+          "picked_extracted": 118836,
+          "selected": 38918,
+          "refined": 38918
+        },
+        "selected_by_threshold": {
+          "selected_0.5": 0,
+          "selected_0.21": 38918
+        },
+        "stage_seconds": {
+          "import": 10.4,
+          "estimate_gain": 731.7,
+          "motioncorr": 2981.2,
+          "ctffind": 30.3,
+          "autopick": 40.3,
+          "extract": 140.4,
+          "class2d": 2500.6,
+          "select_0.5": 40.3,
+          "select_0.21": 20.3,
+          "initialmodel": 2330.6,
+          "reextract": 50.3,
+          "refine3d": 2731.1,
+          "maskcreate_0.02": 10.4,
+          "postprocess": 10.4
+        },
+        "route_seconds": 11628.3,
+        "gpu_stage_hours": 2.101,
+        "gain_check": null,
+        "deviations": [
+          "gain: relion_estimate_gain from the 100 movies (the movies' session has no gain reference; Celeris estimated one from the movies too)",
+          "gain: relion_estimate_gain from the 100 movies (the movies' session has no gain reference; Celeris estimated one from the movies too)",
+          "gain: relion_estimate_gain from the 100 movies (the movies' session has no gain reference; Celeris estimated one from the movies too)",
+          "class ranker at threshold 0.5 kept 1 particles (< 1,000): threshold lowered as in the RELION tutorial (0.21, then 0.1)"
+        ],
+        "notes": [],
+        "error": null,
+        "relion_warnings": [
+          "autopick: + WARNING: Requested rescale of micrographs is 502 pixels. The largest prime factor in FFTs is 251",
+          "autopick: + WARNING: Will change rescaling of micrographs to 504 pixels, because the prime factor then becomes 23",
+          "autopick: + WARNING: add --skip_optimise_scale to your autopick command to prevent rescaling",
+          "class2d: + WARNING: Changing psi sampling rate (before oversampling) to 11.25 degrees, for more efficient GPU calculations",
+          "refine3d: Auto-refine: WARNING: Iter = 3 The angular accuracy is worse than 10 degrees, so basically you cannot align your particles (yet)!",
+          "refine3d: Auto-refine: WARNING: You probably need not worry if the accuracy improves during the next few iterations.",
+          "refine3d: Auto-refine: WARNING: However, if the problem persists it may lead to spurious FSC curves, so be wary of inflated resolution estimates...",
+          "refine3d: Auto-refine: WARNING: Sometimes it is better to tune resolution yourself by adjusting T in a 3D-classification with a single class.",
+          "maskcreate_0.02: WARNING: The pixel size (--angpix) was not specified.",
+          "<private>",
+          "postprocess: WARNING: The phase-randomised FSC is larger than 0.10 at the estimated resolution!",
+          "postprocess: WARNING: This may result in an incorrect resolution estimation. Provide a softer mask with less features to get lower phase-randomised FSCs."
+        ],
+        "host": "<private>",
+        "commands": {
+          "import": " ++++",
+          "estimate_gain": null,
+          "motioncorr": " ++++",
+          "ctffind": "<private>",
+          "autopick": "<private>",
+          "extract": "<private>",
+          "class2d": "<private>",
+          "select_0.5": "<private>",
+          "select_0.21": "<private>",
+          "initialmodel": "<private>",
+          "reextract": "<private>",
+          "refine3d": "<private>",
+          "maskcreate_0.02": "<private>",
+          "postprocess": "<private>"
+        },
+        "lsf_gpu_job_seconds": [
+          7825
+        ],
+        "lsf_gpu_hours": 2.17
+      },
+      "celeris": {
+        "reported_a": 3.49,
+        "mm_fsc05_a": 4.604,
+        "cc_mask": 0.7312,
+        "correct": true,
+        "docking": "dock",
+        "wall_min": 35.2,
+        "gpu_hours": 0.572
+      }
+    },
+    "10216": {
+      "relion": {
+        "reported_a": 2.326501,
+        "bfactor": -54.89329,
+        "mm_fsc05_a": 2.512,
+        "cc_mask": 0.7988,
+        "docking": "dock",
+        "fit_cc": null,
+        "fit_cc_other_hand": null,
+        "hand_mirrored": true,
+        "map_vs_emdb_masked_fsc05_a": 2.59,
+        "correct": true,
+        "particles": {
+          "picked_extracted": 20583,
+          "selected": 7547,
+          "refined": 7547
+        },
+        "selected_by_threshold": {
+          "selected_0.5": 0,
+          "selected_0.21": 7547
+        },
+        "stage_seconds": {
+          "import": 10.3,
+          "motioncorr": 1022.3,
+          "ctffind": 30.5,
+          "autopick": 20.3,
+          "extract": 40.4,
+          "class2d": 1150.6,
+          "select_0.5": 20.3,
+          "select_0.21": 10.3,
+          "initialmodel": 790.5,
+          "reextract": 30.4,
+          "refine3d": 1870.6,
+          "maskcreate_0.02": 10.4,
+          "maskcreate_0.01": 10.3,
+          "maskcreate_0.005": 10.3,
+          "postprocess": 30.4
+        },
+        "route_seconds": 5057.9,
+        "gpu_stage_hours": 1.059,
+        "gain_check": null,
+        "deviations": [
+          "class ranker at threshold 0.5 kept 1 particles (< 1,000): threshold lowered as in the RELION tutorial (0.21, then 0.1)",
+          "Refine3D particles rescaled 576 -> 384 px (box > 384; pixel 0.776 A)",
+          "MaskCreate threshold 0.02: mask 0.0000 of the box: next threshold",
+          "MaskCreate threshold 0.01: mask 0.0003 of the box: next threshold"
+        ],
+        "notes": [],
+        "error": null,
+        "relion_warnings": [
+          "autopick: + WARNING: Requested rescale of micrographs is 212 pixels. The largest prime factor in FFTs is 107",
+          "autopick: + WARNING: Will change rescaling of micrographs to 208 pixels, because the prime factor then becomes 13",
+          "autopick: + WARNING: add --skip_optimise_scale to your autopick command to prevent rescaling",
+          "autopick: + WARNING: The calculations will be done at a lower resolution than requested.",
+          "class2d: + WARNING: Changing psi sampling rate (before oversampling) to 11.25 degrees, for more efficient GPU calculations",
+          "class2d: + WARNING: Changing psi sampling rate (before oversampling) to 11.25 degrees, for more efficient GPU calculations",
+          "refine3d: Auto-refine: WARNING: Iter = 2 The angular accuracy is worse than 10 degrees, so basically you cannot align your particles (yet)!",
+          "refine3d: Auto-refine: WARNING: You probably need not worry if the accuracy improves during the next few iterations.",
+          "refine3d: Auto-refine: WARNING: However, if the problem persists it may lead to spurious FSC curves, so be wary of inflated resolution estimates...",
+          "refine3d: Auto-refine: WARNING: Sometimes it is better to tune resolution yourself by adjusting T in a 3D-classification with a single class.",
+          "refine3d: Auto-refine: WARNING: Iter = 3 The angular accuracy is worse than 10 degrees, so basically you cannot align your particles (yet)!",
+          "refine3d: Auto-refine: WARNING: You probably need not worry if the accuracy improves during the next few iterations.",
+          "refine3d: Auto-refine: WARNING: However, if the problem persists it may lead to spurious FSC curves, so be wary of inflated resolution estimates...",
+          "refine3d: Auto-refine: WARNING: Sometimes it is better to tune resolution yourself by adjusting T in a 3D-classification with a single class.",
+          "refine3d: Auto-refine: WARNING: Iter = 4 The angular accuracy is worse than 10 degrees, so basically you cannot align your particles (yet)!",
+          "refine3d: Auto-refine: WARNING: You probably need not worry if the accuracy improves during the next few iterations.",
+          "refine3d: Auto-refine: WARNING: However, if the problem persists it may lead to spurious FSC curves, so be wary of inflated resolution estimates...",
+          "refine3d: Auto-refine: WARNING: Sometimes it is better to tune resolution yourself by adjusting T in a 3D-classification with a single class.",
+          "maskcreate_0.02: WARNING: The pixel size (--angpix) was not specified.",
+          "maskcreate_0.01: WARNING: The pixel size (--angpix) was not specified.",
+          "maskcreate_0.005: WARNING: The pixel size (--angpix) was not specified.",
+          "<private>"
+        ],
+        "host": "<private>",
+        "commands": {
+          "import": " ++++",
+          "motioncorr": " ++++",
+          "ctffind": "<private>",
+          "autopick": "<private>",
+          "extract": "<private>",
+          "class2d": "<private>",
+          "select_0.5": "<private>",
+          "select_0.21": "<private>",
+          "initialmodel": "<private>",
+          "reextract": "<private>",
+          "refine3d": "<private>",
+          "maskcreate_0.02": "<private>",
+          "maskcreate_0.01": "<private>",
+          "maskcreate_0.005": "<private>",
+          "postprocess": "<private>"
+        },
+        "lsf_gpu_job_seconds": [
+          4013,
+          22
+        ],
+        "lsf_gpu_hours": 1.12
+      },
+      "celeris": {
+        "reported_a": 2.13,
+        "mm_fsc05_a": 2.09,
+        "cc_mask": 0.8311,
+        "correct": true,
+        "docking": "dock",
+        "wall_min": 32.8,
+        "gpu_hours": 0.427
+      }
+    },
+    "10345": {
+      "relion": {
+        "reported_a": 29.796884,
+        "bfactor": 0.0,
+        "mm_fsc05_a": 27.583,
+        "cc_mask": 0.1821,
+        "docking": "fitmodel",
+        "fit_cc": 0.36895179748535156,
+        "fit_cc_other_hand": 0.36394721269607544,
+        "hand_mirrored": true,
+        "map_vs_emdb_masked_fsc05_a": 38.74,
+        "correct": false,
+        "particles": {
+          "picked_extracted": 77069,
+          "selected": 7332,
+          "refined": 7332
+        },
+        "selected_by_threshold": {
+          "selected_0.5": 0,
+          "selected_0.21": 0,
+          "selected_0.1": 7332
+        },
+        "stage_seconds": {
+          "import": 10.5,
+          "motioncorr": 3571.2,
+          "ctffind": 20.4,
+          "autopick": 40.3,
+          "extract": 120.3,
+          "class2d": 2000.6,
+          "select_0.5": 20.3,
+          "select_0.21": 20.3,
+          "select_0.1": 20.4,
+          "initialmodel": 750.5,
+          "reextract": 20.3,
+          "refine3d": 500.4,
+          "maskcreate_0.02": 10.3,
+          "postprocess": 10.3
+        },
+        "route_seconds": 7116.099999999999,
+        "gpu_stage_hours": 0.903,
+        "gain_check": {
+          "rot0_flip0": 0.7318,
+          "rot0_flip1": 0.3355,
+          "rot0_flip2": -0.2962,
+          "rot2_flip0": -0.2953
+        },
+        "deviations": [
+          "class ranker at threshold 0.5 kept 1 particles (< 1,000): threshold lowered as in the RELION tutorial (0.21, then 0.1)",
+          "class ranker at threshold 0.21 kept 1 particles (< 1,000): threshold lowered as in the RELION tutorial (0.21, then 0.1)"
+        ],
+        "notes": [
+          "gain orientation from relion_estimate_gain vs the given gain: {'rot0_flip0': 0.7318, 'rot0_flip1': 0.3355, 'rot0_flip2': -0.2962, 'rot2_flip0': -0.2953} -> No rotation (0), No flipping (0)",
+          "gain orientation from relion_estimate_gain vs the given gain: {'rot0_flip0': 0.7318, 'rot0_flip1': 0.3355, 'rot0_flip2': -0.2962, 'rot2_flip0': -0.2953} -> No rotation (0), No flipping (0)",
+          "gain orientation from relion_estimate_gain vs the given gain: {'rot0_flip0': 0.7318, 'rot0_flip1': 0.3355, 'rot0_flip2': -0.2962, 'rot2_flip0': -0.2953} -> No rotation (0), No flipping (0)"
+        ],
+        "error": null,
+        "relion_warnings": [
+          "class2d: + WARNING: Changing psi sampling rate (before oversampling) to 11.25 degrees, for more efficient GPU calculations",
+          "maskcreate_0.02: WARNING: The pixel size (--angpix) was not specified.",
+          "<private>",
+          "postprocess: WARNING: the unmasked FSC extends beyond the solvent-corrected FSC. Skip masking for now, but you may want to adjust you mask!",
+          "postprocess: WARNING: map will not be sharpened. This map may be used as reference for subsequent refinements, but you would need to run a postprocessing job with B-factor sharpening to better visualise high-resolution features."
+        ],
+        "host": "<private>",
+        "commands": {
+          "import": " ++++",
+          "motioncorr": " ++++",
+          "ctffind": "<private>",
+          "autopick": "<private>",
+          "extract": "<private>",
+          "class2d": "<private>",
+          "select_0.5": "<private>",
+          "select_0.21": "<private>",
+          "select_0.1": "<private>",
+          "initialmodel": "<private>",
+          "reextract": "<private>",
+          "refine3d": "<private>",
+          "maskcreate_0.02": "<private>",
+          "postprocess": "<private>"
+        },
+        "lsf_gpu_job_seconds": [
+          3671
+        ],
+        "lsf_gpu_hours": 1.02
+      },
+      "celeris": {
+        "reported_a": 7.04,
+        "mm_fsc05_a": 7.896,
+        "cc_mask": 0.4595,
+        "correct": true,
+        "docking": "dock",
+        "wall_min": 20.4,
+        "gpu_hours": 0.328
+      }
+    },
+    "10444": {
+      "relion": {
+        "reported_a": 29.880011,
+        "bfactor": 0.0,
+        "mm_fsc05_a": 35.35,
+        "cc_mask": 0.0655,
+        "docking": "fitmodel",
+        "fit_cc": 0.1827256828546524,
+        "fit_cc_other_hand": 0.17568959295749664,
+        "hand_mirrored": true,
+        "map_vs_emdb_masked_fsc05_a": 298.8,
+        "correct": false,
+        "particles": {
+          "picked_extracted": 90791,
+          "selected": 613,
+          "refined": 613
+        },
+        "selected_by_threshold": {
+          "selected_0.5": 0,
+          "selected_0.21": 0,
+          "selected_0.1": 613
+        },
+        "stage_seconds": {
+          "import": 10.5,
+          "motioncorr": 2120.8,
+          "ctffind": 30.3,
+          "autopick": 50.4,
+          "extract": 140.4,
+          "class2d": 2430.9,
+          "select_0.5": 20.3,
+          "select_0.21": 20.3,
+          "select_0.1": 20.4,
+          "initialmodel": 510.4,
+          "reextract": 10.4,
+          "refine3d": 330.6,
+          "maskcreate_0.02": 10.3,
+          "maskcreate_0.01": 10.3,
+          "maskcreate_0.005": 10.3,
+          "postprocess": 20.4
+        },
+        "route_seconds": 5747.0,
+        "gpu_stage_hours": 0.909,
+        "gain_check": {
+          "rot0_flip0": 0.0349,
+          "rot0_flip1": 0.0729,
+          "rot0_flip2": 0.0307,
+          "rot2_flip0": 0.0328
+        },
+        "deviations": [
+          "class ranker at threshold 0.5 kept 1 particles (< 1,000): threshold lowered as in the RELION tutorial (0.21, then 0.1)",
+          "class ranker at threshold 0.21 kept 1 particles (< 1,000): threshold lowered as in the RELION tutorial (0.21, then 0.1)",
+          "class ranker at threshold 0.1 kept 613 particles (< 1,000): threshold lowered as in the RELION tutorial (0.21, then 0.1)",
+          "MaskCreate threshold 0.02: mask 0.0000 of the box: next threshold",
+          "MaskCreate threshold 0.01: mask 0.0015 of the box: next threshold"
+        ],
+        "notes": [
+          "gain orientation from relion_estimate_gain vs the given gain: {'rot0_flip0': 0.0349, 'rot0_flip1': 0.0729, 'rot0_flip2': 0.0307, 'rot2_flip0': 0.0328} -> No rotation (0), Flip upside down (1)",
+          "gain orientation from relion_estimate_gain vs the given gain: {'rot0_flip0': 0.0349, 'rot0_flip1': 0.0729, 'rot0_flip2': 0.0307, 'rot2_flip0': 0.0328} -> No rotation (0), Flip upside down (1)",
+          "gain orientation from relion_estimate_gain vs the given gain: {'rot0_flip0': 0.0349, 'rot0_flip1': 0.0729, 'rot0_flip2': 0.0307, 'rot2_flip0': 0.0328} -> No rotation (0), Flip upside down (1)",
+          "gain orientation from relion_estimate_gain vs the given gain: {'rot0_flip0': 0.0349, 'rot0_flip1': 0.0729, 'rot0_flip2': 0.0307, 'rot2_flip0': 0.0328} -> No rotation (0), Flip upside down (1)"
+        ],
+        "error": null,
+        "relion_warnings": [
+          "autopick: + WARNING: Requested rescale of micrographs is 478 pixels. The largest prime factor in FFTs is 239",
+          "autopick: + WARNING: Will change rescaling of micrographs to 484 pixels, because the prime factor then becomes 11",
+          "autopick: + WARNING: add --skip_optimise_scale to your autopick command to prevent rescaling",
+          "class2d: + WARNING: Changing psi sampling rate (before oversampling) to 11.25 degrees, for more efficient GPU calculations",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>",
+          "<private>"
+        ],
+        "host": "<private>",
+        "commands": {
+          "import": " ++++",
+          "motioncorr": " ++++",
+          "ctffind": "<private>",
+          "autopick": "<private>",
+          "extract": "<private>",
+          "class2d": "<private>",
+          "select_0.5": "<private>",
+          "select_0.21": "<private>",
+          "select_0.1": "<private>",
+          "initialmodel": "<private>",
+          "reextract": "<private>",
+          "refine3d": "<private>",
+          "maskcreate_0.02": "<private>",
+          "maskcreate_0.01": "<private>",
+          "maskcreate_0.005": "<private>",
+          "postprocess": "<private>"
+        },
+        "lsf_gpu_job_seconds": [
+          3512,
+          146
+        ],
+        "lsf_gpu_hours": 1.02
+      },
+      "celeris": {
+        "reported_a": 3.32,
+        "mm_fsc05_a": 6.689,
+        "cc_mask": 0.5773,
+        "correct": false,
+        "docking": "dock",
+        "wall_min": 33.6,
+        "gpu_hours": 0.549
+      }
+    },
+    "10671": {
+      "relion": {
+        "reported_a": 29.511139,
+        "bfactor": 0.0,
+        "mm_fsc05_a": 14.374,
+        "cc_mask": 0.1552,
+        "docking": "fitmodel",
+        "fit_cc": 0.35938942432403564,
+        "fit_cc_other_hand": 0.35388442873954773,
+        "hand_mirrored": true,
+        "map_vs_emdb_masked_fsc05_a": 13.28,
+        "correct": false,
+        "particles": {
+          "picked_extracted": 132746,
+          "selected": 23276,
+          "refined": 23276
+        },
+        "selected_by_threshold": {
+          "selected_0.5": 0,
+          "selected_0.21": 23276
+        },
+        "stage_seconds": {
+          "import": 10.4,
+          "motioncorr": 2351.4,
+          "ctffind": 30.3,
+          "autopick": 50.3,
+          "extract": 160.4,
+          "class2d": 3491.0,
+          "select_0.5": 20.3,
+          "select_0.21": 20.3,
+          "initialmodel": 1230.6,
+          "reextract": 30.3,
+          "refine3d": 1380.8,
+          "maskcreate_0.02": 10.3,
+          "postprocess": 10.3
+        },
+        "route_seconds": 8796.7,
+        "gpu_stage_hours": 1.695,
+        "gain_check": {
+          "rot0_flip0": 0.7773,
+          "rot0_flip1": 0.5793,
+          "rot0_flip2": 0.5661,
+          "rot2_flip0": 0.5825
+        },
+        "deviations": [
+          "class ranker at threshold 0.5 kept 1 particles (< 1,000): threshold lowered as in the RELION tutorial (0.21, then 0.1)"
+        ],
+        "notes": [
+          "gain orientation from relion_estimate_gain vs the given gain: {'rot0_flip0': 0.7773, 'rot0_flip1': 0.5793, 'rot0_flip2': 0.5661, 'rot2_flip0': 0.5825} -> No rotation (0), No flipping (0)",
+          "gain orientation from relion_estimate_gain vs the given gain: {'rot0_flip0': 0.7773, 'rot0_flip1': 0.5793, 'rot0_flip2': 0.5661, 'rot2_flip0': 0.5825} -> No rotation (0), No flipping (0)",
+          "gain orientation from relion_estimate_gain vs the given gain: {'rot0_flip0': 0.7773, 'rot0_flip1': 0.5793, 'rot0_flip2': 0.5661, 'rot2_flip0': 0.5825} -> No rotation (0), No flipping (0)",
+          "gain orientation from relion_estimate_gain vs the given gain: {'rot0_flip0': 0.7773, 'rot0_flip1': 0.5793, 'rot0_flip2': 0.5661, 'rot2_flip0': 0.5825} -> No rotation (0), No flipping (0)"
+        ],
+        "error": null,
+        "relion_warnings": [
+          "autopick: + WARNING: Requested rescale of micrographs is 478 pixels. The largest prime factor in FFTs is 239",
+          "autopick: + WARNING: Will change rescaling of micrographs to 484 pixels, because the prime factor then becomes 11",
+          "autopick: + WARNING: add --skip_optimise_scale to your autopick command to prevent rescaling",
+          "class2d: + WARNING: Changing psi sampling rate (before oversampling) to 11.25 degrees, for more efficient GPU calculations",
+          "refine3d: Auto-refine: WARNING: Iter = 2 The angular accuracy is worse than 10 degrees, so basically you cannot align your particles (yet)!",
+          "refine3d: Auto-refine: WARNING: You probably need not worry if the accuracy improves during the next few iterations.",
+          "refine3d: Auto-refine: WARNING: However, if the problem persists it may lead to spurious FSC curves, so be wary of inflated resolution estimates...",
+          "refine3d: Auto-refine: WARNING: Sometimes it is better to tune resolution yourself by adjusting T in a 3D-classification with a single class.",
+          "refine3d: Auto-refine: WARNING: Iter = 3 The angular accuracy is worse than 10 degrees, so basically you cannot align your particles (yet)!",
+          "refine3d: Auto-refine: WARNING: You probably need not worry if the accuracy improves during the next few iterations.",
+          "refine3d: Auto-refine: WARNING: However, if the problem persists it may lead to spurious FSC curves, so be wary of inflated resolution estimates...",
+          "refine3d: Auto-refine: WARNING: Sometimes it is better to tune resolution yourself by adjusting T in a 3D-classification with a single class.",
+          "maskcreate_0.02: WARNING: The pixel size (--angpix) was not specified.",
+          "<private>",
+          "postprocess: WARNING: the unmasked FSC extends beyond the solvent-corrected FSC. Skip masking for now, but you may want to adjust you mask!",
+          "postprocess: WARNING: map will not be sharpened. This map may be used as reference for subsequent refinements, but you would need to run a postprocessing job with B-factor sharpening to better visualise high-resolution features."
+        ],
+        "host": "<private>",
+        "commands": {
+          "import": " ++++",
+          "motioncorr": " ++++",
+          "ctffind": "<private>",
+          "autopick": "<private>",
+          "extract": "<private>",
+          "class2d": "<private>",
+          "select_0.5": "<private>",
+          "select_0.21": "<private>",
+          "initialmodel": "<private>",
+          "reextract": "<private>",
+          "refine3d": "<private>",
+          "maskcreate_0.02": "<private>",
+          "postprocess": "<private>"
+        },
+        "lsf_gpu_job_seconds": [
+          6285,
+          191
+        ],
+        "lsf_gpu_hours": 1.8
+      },
+      "celeris": {
+        "reported_a": 10.22,
+        "mm_fsc05_a": 18.606,
+        "cc_mask": 0.237,
+        "correct": false,
+        "docking": "fitmodel",
+        "wall_min": 24.9,
+        "gpu_hours": 0.405
+      }
+    },
+    "10031": {
+      "relion": {
+        "skipped": "RELION 5 has no automatic filament picking from a stated width without training or hand-picked filament ends (LoG picks blobs; helical template picking needs 2D references; Topaz filament picking needs a trained model)"
+      },
+      "celeris": {
+        "reported_a": 4.26,
+        "mm_fsc05_a": 7.123,
+        "cc_mask": 0.7942,
+        "correct": true
+      }
+    }
+  },
+  "relion_version": "<private>",
+  "ctffind": "CTFFIND 4.1.14",
+  "topaz": "not used (the RELION 5 tutorial picks with LoG first)",
+  "lsf_gpu_hours_total": 9.9,
+  "hardware": "CPU stages: 16 cores (LSF normal queue); GPU stages + scoring: one RTX 4500 Ada (mode shared: Refine3D's two worker ranks on it), 16 cores"
+}

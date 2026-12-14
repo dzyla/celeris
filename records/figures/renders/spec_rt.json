@@ -1,0 +1,2 @@
+{"model": "104", "model_mode": "ribbon", "surface": "solid", "color_by": "chain", "style": "paper", "level": {"sigma": 3}, "size": 384,
+ "background": "white", "camera": {"zoom": 1.3, "turn_deg": [20, 0, 0]}}

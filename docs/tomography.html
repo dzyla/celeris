@@ -1,0 +1,158 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+  SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+  Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+  terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+-->
+
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tomography · Celeris</title>
+<meta name="description" content="Celeris tomography: tilt-series alignment, tomograms, template matching in tomograms and subtomogram averaging, with comparisons against IMOD, AreTomo2, pytom-match-pick and RELION 5.">
+<meta property="og:title" content="Tomography · Celeris">
+<meta property="og:description" content="Celeris tomography: tilt-series alignment, tomograms, template matching in tomograms and subtomogram averaging, with comparisons against IMOD, AreTomo2, pytom-match-pick and RELION 5.">
+<meta property="og:image" content="assets/dashboard_refine3d.jpg">
+<meta name="theme-color" content="#F6F7F9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1014" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html"><img src="assets/logo.svg" alt="" width="26" height="26">Celeris <span class="ver">alpha<!-- package-version --></span></a>
+<nav class="nav" aria-label="Pages">
+<a href="index.html">Overview</a>
+<a href="single-particle.html">Single particle</a>
+<a href="tomography.html" aria-current="page">Tomography</a>
+<a href="helical.html">Helical and stain</a>
+<a href="models.html">Models</a>
+<a href="python.html">Python</a>
+<a href="wiki/index.html">Wiki</a>
+<a href="benchmarks.html">Results</a>
+<a href="install.html">Install</a>
+</nav>
+<div class="tools">
+<button class="iconbtn" id="theme" type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg></button>
+<a class="iconbtn" href="https://github.com/dzyla/celeris" aria-label="Celeris on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
+</div>
+</div></header>
+<main id="main" class="wrap">
+<div class="pagehead">
+<p class="kicker">Tomography and subtomogram averaging <span class="tag exp">experimental</span></p>
+<h1>Tilt series to subtomogram averages</h1>
+<p class="lede">The tomography jobs take tilt-series movies through alignment, tomograms, picking and subtomogram
+averaging. Geometry and files follow RELION 5, so each step can be exchanged with RELION.</p>
+<ul class="toc">
+<li><a href="#align">Alignment</a></li><li><a href="#recon">Tomograms</a></li><li><a href="#pick">Picking</a></li>
+<li><a href="#sta">Subtomogram averaging</a></li><li><a href="#limits">Limits</a></li>
+</ul>
+</div>
+
+<figure class="shot launch"><video controls muted playsinline preload="none" poster="assets/release/launch_sta_ribosome.jpg" width="1280" height="720">
+<source src="assets/release/launch_sta_ribosome.mp4" type="video/mp4">
+<source src="assets/release/launch_sta_ribosome.webm" type="video/webm">
+</video>
+<figcaption>Ribosomes in <i>E. coli</i> lamellae, from tilt series to the subtomogram average (EMPIAR-11983).</figcaption></figure>
+
+<section class="block" id="align" aria-labelledby="al-h">
+<h2 id="al-h">Tilt-series alignment</h2>
+<div class="split">
+<div>
+<p>Alignment uses gold beads when present and otherwise tracked patches; a progressive projection-matching engine is
+also available. Broken tilts are found and left out.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Test</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>HIV tutorial TS_01, gold beads, against IMOD</td><td>Shifts within 1.8 Å rms</td></tr>
+<tr><td>Without beads, against IMOD</td><td>Within 1.1–3.6 Å rms</td></tr>
+<tr><td>Against AreTomo2, 47 lamella series (EMPIAR-11983)</td><td>Progressive engine: no difference (0.0494 against 0.0485)</td></tr>
+</tbody>
+</table></div>
+</div>
+<figure class="shot"><img src="assets/dashboard_tiltseries.jpg" width="1920" height="1200" loading="lazy" alt="Tilt-series view: one tilt image with the alignment's gold landmarks, its numbers and its CTF fit">
+<figcaption>A tilt image of the HIV tutorial with its alignment landmarks and CTF fit.</figcaption></figure>
+</div>
+</section>
+
+<section class="block" id="recon" aria-labelledby="re-h">
+<h2 id="re-h">Tomograms</h2>
+<p>Weighted back-projection with dose weighting and CTF correction, shown in the browser as slices or in 3D with the
+picks. Membrane segmentation and denoising are available for viewing and picking.</p>
+</section>
+
+<section class="block" id="pick" aria-labelledby="pk-h">
+<h2 id="pk-h">Picking in tomograms</h2>
+<div class="split rev">
+<figure class="shot"><img src="assets/dashboard_tomo3d.jpg" width="1920" height="1200" loading="lazy" alt="An HIV tomogram in 3D: the VLP shells as a surface, each pick with its orientation">
+<figcaption>An HIV tutorial tomogram in 3D with each pick and its orientation.</figcaption></figure>
+<div>
+<p>Template matching with each tilt's missing wedge, CTF and dose, plus sphere and surface picking. On EMPIAR-10988
+TS_027 the default search reached F1 0.751 in 87 s; pytom-match-pick 0.14 reached 0.753 in 2,012 s on the same GPU
+model.</p>
+</div>
+</div>
+</section>
+
+<section class="block" id="sta" aria-labelledby="sta-h">
+<h2 id="sta-h">Subtomogram averaging</h2>
+<p>Pseudo-subtomograms as in RELION 5, refined with per-tilt CTF, alignment and image-warp fits.</p>
+<div class="maps" style="grid-template-columns:minmax(0,1fr);max-width:360px">
+<figure><div class="pic"><img src="assets/fig/map_hiv.webp" width="1400" height="1350" loading="lazy" alt="Subtomogram average of the HIV-1 capsid lattice seen down the six-fold axis, the central CA hexamer in amber and its six neighbours in grey"></div>
+<figcaption><b>HIV-1 capsid lattice</b>RELION 5 tutorial (EMPIAR-10164)</figcaption></figure>
+</div>
+<div class="tablewrap"><table>
+<thead><tr><th>Measurement</th><th>Celeris</th><th>Reference</th></tr></thead>
+<tbody>
+<tr><td>HIV-1 capsid, final average</td><td>3.32 Å</td><td>RELION 5 tutorial map: 3.32 Å</td></tr>
+<tr><td>EMPIAR-10499 from the movies</td><td>5.32–5.35 Å</td><td>Deposited M map: 3.50 Å</td></tr>
+<tr><td>EMPIAR-11983, same particles and poses as M</td><td>5.59 Å</td><td>M: 5.55 Å</td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section class="block" id="limits" aria-labelledby="lim-h">
+<h2 id="lim-h">Limits</h2>
+<ul class="plain">
+<li>Without beads, a thick lamella needs the particle-driven alignment to approach IMOD's alignment.</li>
+<li>Per-particle motion raised the half-map FSC but not the map-model FSC on the HIV capsid.</li>
+<li>Tested on the RELION 5 HIV tutorial and EMPIAR-10988, -11983, -10045 and -10499.</li>
+</ul>
+<p class="small"><a href="https://github.com/dzyla/celeris/blob/main/docs/guide-sta.md">Tomography user guide</a> ·
+<a href="https://github.com/dzyla/celeris/blob/main/docs/wiki/tomoalign.md">Wiki: tilt-series alignment</a></p>
+</section>
+</main>
+<footer class="foot"><div class="wrap">
+<div>
+<p><b>Celeris</b> is alpha software (version 0.4), developed by Dawid S. Zyla at the University of Colorado Anschutz Medical
+Campus. It is source-available under the <a href="https://github.com/dzyla/celeris/blob/main/LICENSE">PolyForm Noncommercial
+License 1.0.0</a>: academic and non-profit use is free; commercial use, including by or for a for-profit organisation, requires a commercial
+licence from <a href="https://www.cuanschutz.edu/cu-innovations">CU Anschutz Innovations</a>. Celeris comes with no warranty.</p>
+<p>The charts on this site are drawn by <a href="https://github.com/dzyla/celeris/blob/main/scripts/site_figures.py">scripts/site_figures.py</a>
+from the recorded measurements, and the map images by the dashboard viewer's path tracer from public data. The site loads no external scripts,
+fonts or trackers.</p>
+</div>
+<div><h4>Pages</h4><ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="single-particle.html">Single particle</a></li>
+<li><a href="tomography.html">Tomography</a></li>
+<li><a href="helical.html">Helical filaments and negative stain</a></li>
+<li><a href="models.html">Atomic models</a></li>
+<li><a href="python.html">Python, command line and MCP</a></li>
+<li><a href="benchmarks.html">Measured results</a></li>
+<li><a href="install.html">Installation</a></li>
+</ul></div>
+<div><h4>Documents</h4><ul>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/guide-spa.md">User guides</a></li>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/wiki/index.md">Wiki: methods and equations</a></li>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/results.md">All measured results</a></li>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/python-api.md">Python API reference</a></li>
+<li><a href="https://github.com/dzyla/celeris/issues">Report an issue</a></li>
+</ul></div>
+</div></footer>
+</body>
+</html>

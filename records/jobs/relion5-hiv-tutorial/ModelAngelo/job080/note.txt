@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Mon Mar 18 12:57:06 2024
+ ++++ with the following command(s): 
+relion_python_modelangelo build  -pf rcsb_pdb_5L93.fasta -v PostProcess/job079/postprocess_masked.mrc -o ModelAngelo/job080/ -d 0,1  --pipeline-control ModelAngelo/job080/
+ ++++ 

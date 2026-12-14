@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Fri Mar 15 11:53:10 2024
+ ++++ with the following command(s): 
+relion_python_tomo_import SerialEM  --tilt-image-movie-pattern "frames/*.mrc" --mdoc-file-pattern "mdoc/*.mdoc" --nominal-tilt-axis-angle 85 --nominal-pixel-size 0.675 --voltage 300 --spherical-aberration 2.7 --amplitude-contrast 0.1 --tilt-image-movie-pattern "frames/*.mrc" --optics-group-name "optics1" --dose-per-tilt-image 3 --invert-defocus-handedness  --output-directory Import/job001/  --pipeline_control Import/job001/
+ ++++ 

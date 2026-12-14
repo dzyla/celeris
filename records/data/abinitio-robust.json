@@ -1,0 +1,937 @@
+{
+  "record": "InitialModel start auto = class route + start_check (check map from the job's seed) vs start particles; held-out test pre-registered (commit d1fa76f5)",
+  "protocol": "records/benchmarks/abinitio-robust.md",
+  "arms": {
+    "P": "start particles",
+    "N": "branch defaults (start auto)"
+  },
+  "fields": {
+    "mm": "Refine3D map-model FSC 0.5 (A)",
+    "res": "reported resolution (A)",
+    "ok": "correct by the panel rule",
+    "im_s": "InitialModel wall time (s, shared hosts, not idle-protocol)",
+    "chosen": "start_check's kept map",
+    "agree": "start_check's map agreement"
+  },
+  "heldout": {
+    "11884a": {
+      "P": [
+        {
+          "seed": 0,
+          "mm": 43.71,
+          "res": 16.58,
+          "ok": false,
+          "im_s": 427,
+          "ref_s": 232,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 36.158,
+          "res": 18.32,
+          "ok": false,
+          "im_s": 630,
+          "ref_s": 156,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        }
+      ],
+      "N": [
+        {
+          "seed": 0,
+          "mm": 30.601,
+          "res": 20.48,
+          "ok": false,
+          "im_s": 662,
+          "ref_s": 188,
+          "chosen": "classes",
+          "by": "2D classes (the fits tie)",
+          "agree": 0.4359,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 31.685,
+          "res": 15.83,
+          "ok": false,
+          "im_s": 1150,
+          "ref_s": 250,
+          "chosen": "classes",
+          "by": "2D classes (the fits tie)",
+          "agree": 0.4581,
+          "err": false
+        }
+      ]
+    },
+    "12916": {
+      "P": [
+        {
+          "seed": 0,
+          "mm": 23.343,
+          "res": 7.4,
+          "ok": false,
+          "im_s": 1656,
+          "ref_s": 269,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 12.068,
+          "res": 7.7,
+          "ok": false,
+          "im_s": 206,
+          "ref_s": 203,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        }
+      ],
+      "N": [
+        {
+          "seed": 0,
+          "mm": 15.275,
+          "res": 9.62,
+          "ok": false,
+          "im_s": 116,
+          "ref_s": 140,
+          "chosen": "classes",
+          "by": "2D classes (the fits tie)",
+          "agree": 0.5938,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 13.773,
+          "res": 8.02,
+          "ok": false,
+          "im_s": 103,
+          "ref_s": 140,
+          "chosen": "classes",
+          "by": "2D classes (the fits tie)",
+          "agree": 0.4912,
+          "err": false
+        }
+      ]
+    },
+    "12620a": {
+      "N": [
+        {
+          "seed": 0,
+          "mm": 25.816,
+          "res": 12.7,
+          "ok": false,
+          "im_s": 293,
+          "ref_s": 116,
+          "chosen": "particles",
+          "by": "particles' fit",
+          "agree": 0.5028,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 23.638,
+          "res": 13.76,
+          "ok": false,
+          "im_s": 328,
+          "ref_s": 111,
+          "chosen": "particles",
+          "by": "particles' fit",
+          "agree": 0.2264,
+          "err": false
+        }
+      ],
+      "P": [
+        {
+          "seed": 0,
+          "mm": 30.438,
+          "res": 13.21,
+          "ok": false,
+          "im_s": 336,
+          "ref_s": 146,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 25.87,
+          "res": 15.73,
+          "ok": false,
+          "im_s": 204,
+          "ref_s": 107,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        }
+      ]
+    },
+    "10025": {
+      "P": [
+        {
+          "seed": 0,
+          "mm": 2.788,
+          "res": 2.69,
+          "ok": true,
+          "im_s": 97,
+          "ref_s": 150,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 2.787,
+          "res": 2.69,
+          "ok": true,
+          "im_s": 92,
+          "ref_s": 120,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        }
+      ],
+      "N": [
+        {
+          "seed": 0,
+          "mm": 2.793,
+          "res": 2.69,
+          "ok": true,
+          "im_s": 225,
+          "ref_s": 361,
+          "chosen": "particles",
+          "by": "particles' fit",
+          "agree": 0.9759,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 2.794,
+          "res": 2.69,
+          "ok": true,
+          "im_s": 227,
+          "ref_s": 315,
+          "chosen": "particles",
+          "by": "particles' fit",
+          "agree": 0.978,
+          "err": false
+        }
+      ]
+    },
+    "10728r": {
+      "P": [
+        {
+          "seed": 0,
+          "mm": 27.168,
+          "res": 13.72,
+          "ok": false,
+          "im_s": 828,
+          "ref_s": 942,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 32.989,
+          "res": 10.06,
+          "ok": false,
+          "im_s": 790,
+          "ref_s": 701,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        }
+      ],
+      "N": [
+        {
+          "seed": 0,
+          "mm": 21.006,
+          "res": 8.38,
+          "ok": false,
+          "im_s": 376,
+          "ref_s": 840,
+          "chosen": "classes",
+          "by": "2D classes (the fits tie)",
+          "agree": 0.6542,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 12.881,
+          "res": 8.38,
+          "ok": false,
+          "im_s": 352,
+          "ref_s": 995,
+          "chosen": "classes",
+          "by": "2D classes (the fits tie)",
+          "agree": 0.6866,
+          "err": false
+        }
+      ]
+    },
+    "hcn1": {
+      "N": [
+        {
+          "seed": 0,
+          "mm": 3.726,
+          "res": 3.92,
+          "ok": true,
+          "im_s": 244,
+          "ref_s": 206,
+          "chosen": "classes",
+          "by": "2D classes (the fits tie)",
+          "agree": 0.9563,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 3.668,
+          "res": 3.74,
+          "ok": true,
+          "im_s": 255,
+          "ref_s": 256,
+          "chosen": "classes",
+          "by": "2D classes (the fits tie)",
+          "agree": 0.9583,
+          "err": false
+        }
+      ],
+      "P": [
+        {
+          "seed": 0,
+          "mm": 3.663,
+          "res": 3.7,
+          "ok": true,
+          "im_s": 136,
+          "ref_s": 147,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 3.671,
+          "res": 3.7,
+          "ok": true,
+          "im_s": 113,
+          "ref_s": 149,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        }
+      ]
+    },
+    "10671": {
+      "P": [
+        {
+          "seed": 0,
+          "mm": 14.524,
+          "res": 13.58,
+          "ok": false,
+          "im_s": 261,
+          "ref_s": 312,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 14.017,
+          "res": 9.34,
+          "ok": false,
+          "im_s": 237,
+          "ref_s": 370,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        }
+      ],
+      "N": [
+        {
+          "seed": 0,
+          "mm": 14.249,
+          "res": 9.34,
+          "ok": false,
+          "im_s": 125,
+          "ref_s": 243,
+          "chosen": "classes",
+          "by": "particles' fit",
+          "agree": 0.5818,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 14.923,
+          "res": 8.54,
+          "ok": false,
+          "im_s": 120,
+          "ref_s": 189,
+          "chosen": "classes",
+          "by": "particles' fit",
+          "agree": 0.5746,
+          "err": false
+        }
+      ]
+    },
+    "bgal": {
+      "P": [
+        {
+          "seed": 0,
+          "mm": 3.003,
+          "res": 3.03,
+          "ok": true,
+          "im_s": 86,
+          "ref_s": 26,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 3.004,
+          "res": 3.03,
+          "ok": true,
+          "im_s": 83,
+          "ref_s": 24,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        }
+      ],
+      "N": [
+        {
+          "seed": 0,
+          "mm": 3.005,
+          "res": 3.01,
+          "ok": true,
+          "im_s": 116,
+          "ref_s": 29,
+          "chosen": "classes",
+          "by": "2D classes (the fits tie)",
+          "agree": 0.983,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 3.004,
+          "res": 3.01,
+          "ok": true,
+          "im_s": 115,
+          "ref_s": 22,
+          "chosen": "classes",
+          "by": "2D classes (the fits tie)",
+          "agree": 0.983,
+          "err": false
+        }
+      ]
+    },
+    "10728a": {
+      "P": [
+        {
+          "seed": 0,
+          "mm": 13.085,
+          "res": 7.94,
+          "ok": false,
+          "im_s": 1026,
+          "ref_s": 310,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 17.12,
+          "res": 10.06,
+          "ok": false,
+          "im_s": 1313,
+          "ref_s": 253,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        }
+      ],
+      "N": [
+        {
+          "seed": 0,
+          "mm": 27.888,
+          "res": 10.41,
+          "ok": false,
+          "im_s": 313,
+          "ref_s": 498,
+          "chosen": "classes",
+          "by": "2D classes (the fits tie)",
+          "agree": 0.6661,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 16.838,
+          "res": 10.06,
+          "ok": false,
+          "im_s": 247,
+          "ref_s": 928,
+          "chosen": "classes",
+          "by": "2D classes (the fits tie)",
+          "agree": 0.6784,
+          "err": false
+        }
+      ]
+    },
+    "11675r": {
+      "P": [
+        {
+          "seed": 0,
+          "mm": 11.828,
+          "res": 10.03,
+          "ok": true,
+          "im_s": 734,
+          "ref_s": 495,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 16.113,
+          "res": 11.52,
+          "ok": false,
+          "im_s": 238,
+          "ref_s": 471,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        }
+      ],
+      "N": [
+        {
+          "seed": 0,
+          "mm": 12.971,
+          "res": 9.15,
+          "ok": false,
+          "im_s": 270,
+          "ref_s": 414,
+          "chosen": "classes",
+          "by": "2D classes (the fits tie)",
+          "agree": 0.4124,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 15.941,
+          "res": 9.43,
+          "ok": false,
+          "im_s": 228,
+          "ref_s": 351,
+          "chosen": "classes",
+          "by": "particles' fit",
+          "agree": 0.4616,
+          "err": false
+        }
+      ]
+    },
+    "12034": {
+      "N": [
+        {
+          "seed": 0,
+          "mm": 22.938,
+          "res": 17.4,
+          "ok": false,
+          "im_s": 221,
+          "ref_s": 182,
+          "chosen": "particles",
+          "by": "particles' fit",
+          "agree": 0.5226,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 15.838,
+          "res": 9.71,
+          "ok": false,
+          "im_s": 125,
+          "ref_s": 96,
+          "chosen": "particles",
+          "by": "particles' fit",
+          "agree": 0.5224,
+          "err": false
+        }
+      ],
+      "P": [
+        {
+          "seed": 0,
+          "mm": 23.29,
+          "res": 16.06,
+          "ok": false,
+          "im_s": 224,
+          "ref_s": 304,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 15.617,
+          "res": 8.7,
+          "ok": false,
+          "im_s": 243,
+          "ref_s": 313,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        }
+      ]
+    },
+    "10345": {
+      "P": [
+        {
+          "seed": 0,
+          "mm": 23.585,
+          "res": 19.37,
+          "ok": false,
+          "im_s": 234,
+          "ref_s": 103,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 22.167,
+          "res": 19.37,
+          "ok": false,
+          "im_s": 217,
+          "ref_s": 120,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        }
+      ],
+      "N": [
+        {
+          "seed": 0,
+          "mm": 22.213,
+          "res": 19.37,
+          "ok": false,
+          "im_s": 77,
+          "ref_s": 35,
+          "chosen": "particles",
+          "by": "particles' fit",
+          "agree": 0.4496,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 23.074,
+          "res": 19.37,
+          "ok": false,
+          "im_s": 87,
+          "ref_s": 31,
+          "chosen": "classes",
+          "by": "2D classes (the fits tie)",
+          "agree": 0.451,
+          "err": false
+        }
+      ]
+    },
+    "t20s": {
+      "P": [
+        {
+          "seed": 0,
+          "mm": 3.322,
+          "res": 2.96,
+          "ok": true,
+          "im_s": 164,
+          "ref_s": 103,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 3.368,
+          "res": 2.96,
+          "ok": true,
+          "im_s": 161,
+          "ref_s": 96,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        }
+      ],
+      "N": [
+        {
+          "seed": 0,
+          "mm": 3.325,
+          "res": 3.1,
+          "ok": true,
+          "im_s": 189,
+          "ref_s": 115,
+          "chosen": "particles",
+          "by": "particles' fit",
+          "agree": 0.3602,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 3.322,
+          "res": 3.1,
+          "ok": true,
+          "im_s": 202,
+          "ref_s": 105,
+          "chosen": "particles",
+          "by": "particles' fit",
+          "agree": 0.3566,
+          "err": false
+        }
+      ]
+    },
+    "10097": {
+      "N": [
+        {
+          "seed": 0,
+          "mm": 3.351,
+          "res": 3.26,
+          "ok": true,
+          "im_s": 181,
+          "ref_s": 234,
+          "chosen": "classes",
+          "by": "particles' fit",
+          "agree": 0.9048,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 3.359,
+          "res": 3.26,
+          "ok": true,
+          "im_s": 181,
+          "ref_s": 236,
+          "chosen": "classes",
+          "by": "particles' fit",
+          "agree": 0.9104,
+          "err": false
+        }
+      ],
+      "P": [
+        {
+          "seed": 0,
+          "mm": 5.747,
+          "res": 3.46,
+          "ok": true,
+          "im_s": 181,
+          "ref_s": 265,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 3.967,
+          "res": 3.42,
+          "ok": true,
+          "im_s": 171,
+          "ref_s": 267,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        }
+      ]
+    },
+    "10028": {
+      "N": [
+        {
+          "seed": 0,
+          "mm": 4.417,
+          "res": 4.16,
+          "ok": true,
+          "im_s": 252,
+          "ref_s": 223,
+          "chosen": "particles",
+          "by": "particles' fit",
+          "agree": 0.8687,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 4.418,
+          "res": 4.16,
+          "ok": true,
+          "im_s": 278,
+          "ref_s": 216,
+          "chosen": "classes",
+          "by": "2D classes (the fits tie)",
+          "agree": 0.9261,
+          "err": false
+        }
+      ],
+      "P": [
+        {
+          "seed": 0,
+          "mm": 4.423,
+          "res": 4.16,
+          "ok": true,
+          "im_s": 252,
+          "ref_s": 169,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 4.421,
+          "res": 4.16,
+          "ok": true,
+          "im_s": 243,
+          "ref_s": 208,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        }
+      ]
+    },
+    "10216": {
+      "P": [
+        {
+          "seed": 0,
+          "mm": 2.128,
+          "res": 2.13,
+          "ok": true,
+          "im_s": 35,
+          "ref_s": 253,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 2.126,
+          "res": 2.12,
+          "ok": true,
+          "im_s": 34,
+          "ref_s": 243,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        }
+      ],
+      "N": [
+        {
+          "seed": 0,
+          "mm": 2.154,
+          "res": 2.22,
+          "ok": true,
+          "im_s": 63,
+          "ref_s": 231,
+          "chosen": "particles",
+          "by": "particles' fit",
+          "agree": 0.9665,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 2.152,
+          "res": 2.22,
+          "ok": true,
+          "im_s": 44,
+          "ref_s": 217,
+          "chosen": "particles",
+          "by": "particles' fit",
+          "agree": 0.9543,
+          "err": false
+        }
+      ]
+    },
+    "10444": {
+      "N": [
+        {
+          "seed": 0,
+          "mm": 25.878,
+          "res": 4.25,
+          "ok": false,
+          "im_s": 39,
+          "ref_s": 96,
+          "chosen": "classes",
+          "by": "particles' fit",
+          "agree": 0.66,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 25.456,
+          "res": 3.84,
+          "ok": false,
+          "im_s": 37,
+          "ref_s": 91,
+          "chosen": "classes",
+          "by": "particles' fit",
+          "agree": 0.6539,
+          "err": false
+        }
+      ],
+      "P": [
+        {
+          "seed": 0,
+          "mm": 7.262,
+          "res": 3.35,
+          "ok": false,
+          "im_s": 74,
+          "ref_s": 124,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        },
+        {
+          "seed": 1,
+          "mm": 7.895,
+          "res": 3.39,
+          "ok": false,
+          "im_s": 72,
+          "ref_s": 120,
+          "chosen": null,
+          "by": null,
+          "agree": null,
+          "err": false
+        }
+      ]
+    }
+  },
+  "verdict": "FAIL: correct runs N 14 / 34 vs P 15 / 34"
+}

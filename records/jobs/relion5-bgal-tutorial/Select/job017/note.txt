@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Thu Oct 19 12:50:43 2023
+ ++++ with the following command(s): 
+`which relion_display` --gui --i Class3D/job016/run_it025_optimiser.star --allow_save --fn_parts Select/job017/particles.star  --pipeline_control Select/job017/
+ ++++ 

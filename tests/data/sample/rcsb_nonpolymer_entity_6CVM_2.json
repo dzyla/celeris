@@ -1,0 +1,32 @@
+{
+"pdbx_entity_nonpoly": {
+"comp_id": "PTQ",
+"entity_id": "2",
+"name": "2-phenylethyl 1-thio-beta-D-galactopyranoside"
+},
+"rcsb_id": "6CVM_2",
+"rcsb_nonpolymer_entity": {
+"formula_weight": 0.3,
+"pdbx_description": "2-phenylethyl 1-thio-beta-D-galactopyranoside",
+"pdbx_number_of_molecules": 4
+},
+"rcsb_nonpolymer_entity_container_identifiers": {
+"asym_ids": [
+"E",
+"J",
+"O",
+"T"
+],
+"auth_asym_ids": [
+"A",
+"B",
+"C",
+"D"
+],
+"chem_ref_def_id": "PTQ",
+"entity_id": "2",
+"entry_id": "6CVM",
+"nonpolymer_comp_id": "PTQ",
+"rcsb_id": "6CVM_2"
+}
+}

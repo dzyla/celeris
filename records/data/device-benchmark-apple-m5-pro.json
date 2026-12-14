@@ -1,0 +1,716 @@
+{
+ "record": "apple-m5-pro",
+ "script": "scripts/device_benchmark.py (default arguments; the CPU runs with --skip abinitio)",
+ "code": {
+  "old": "2d6cc1623 (the commit of the M4 Pro column of the Apple Silicon guide)",
+  "new": "b9b8a0130 (0.4 candidate, 2026-12-12)",
+  "new_a4500": "36d544e2c (0.4 candidate, 2026-12-12)"
+ },
+ "note": "old_mps_a and old_mps_b: two invocations on the GPU with the old code; old_cpu: CELERIS_DEVICE=cpu. The old code's project, insert, solve and abinitio stages import the ab initio test module and were run after pytest was installed (--only project insert solve abinitio), merged here into the same entries. new_*: the same with the new code.",
+ "runs": {
+  "old_mps_a": {
+   "machine": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "python": "3.12.16",
+    "torch": "2.15.0",
+    "backend": "mps",
+    "device_name": "Apple M5 Pro (Apple MPS)",
+    "threads": 6,
+    "cpu": "Apple M5 Pro"
+   },
+   "stages": {
+    "fft2": {
+     "seconds": 0.007718791999650421,
+     "wall_s": 0.6058386669992615
+    },
+    "gemm": {
+     "seconds": 0.009842458001003251,
+     "gflops": 6981.942592896547,
+     "wall_s": 0.2059373330012022
+    },
+    "fft3": {
+     "seconds": 0.005108790999656776,
+     "wall_s": 0.3247583329994086
+    },
+    "project": {
+     "seconds": 0.03297066699997231,
+     "wall_s": 0.7578155000010156
+    },
+    "insert": {
+     "seconds": 0.15980008299993642,
+     "wall_s": 1.0770878340008494
+    },
+    "solve": {
+     "seconds": 0.16862939600105165,
+     "note": "insert + solve",
+     "cc_truth": 0.9988314509391785,
+     "wall_s": 0.8333691250008997
+    },
+    "class2d": {
+     "seconds": 14.49104379200071,
+     "cold_s": 24.65221399999973,
+     "load_s": 0.40411137499904726,
+     "purity": 0.9629166666666666,
+     "angle_within_10deg": 0.8578333333333333,
+     "wall_s": 40.05833666699982
+    },
+    "abinitio": {
+     "seconds": 18.499053083000035,
+     "class2d_s": 7.255668791000062,
+     "consistency": 0.9164999723434448,
+     "wall_s": 18.71471070900043
+    },
+    "motion": {
+     "seconds": 0.789649250000366,
+     "cold_s": 1.9389467910004896,
+     "shift_rms_err_a": 0.0377941323123224,
+     "drift_a": 11.592770483947689,
+     "wall_s": 7.572442541999408
+    },
+    "ctf": {
+     "seconds": 0.7683197080004902,
+     "cold_s": 1.339044249998551,
+     "defocus_err_a": 150.36328125,
+     "astig_err_a": 123.15625,
+     "wall_s": 2.239834875001179
+    }
+   }
+  },
+  "old_mps_b": {
+   "machine": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "python": "3.12.16",
+    "torch": "2.15.0",
+    "backend": "mps",
+    "device_name": "Apple M5 Pro (Apple MPS)",
+    "threads": 6,
+    "cpu": "Apple M5 Pro"
+   },
+   "stages": {
+    "fft2": {
+     "seconds": 0.0076941250008530915,
+     "wall_s": 0.15517554200050654
+    },
+    "gemm": {
+     "seconds": 0.009934625000823871,
+     "gflops": 6917.168663165559,
+     "wall_s": 0.08481383300022571
+    },
+    "fft3": {
+     "seconds": 0.005169333999219816,
+     "wall_s": 0.05642837499908637
+    },
+    "project": {
+     "seconds": 0.031998667000152636,
+     "wall_s": 0.7436874159993749
+    },
+    "insert": {
+     "seconds": 0.1558069170005183,
+     "wall_s": 1.0570558330000495
+    },
+    "solve": {
+     "seconds": 0.1644629794991488,
+     "note": "insert + solve",
+     "cc_truth": 0.9988314509391785,
+     "wall_s": 0.8197183749998658
+    },
+    "class2d": {
+     "seconds": 13.545339541999056,
+     "cold_s": 14.064588875000481,
+     "load_s": 0.15082795900161727,
+     "purity": 0.9629166666666666,
+     "angle_within_10deg": 0.8579166666666667,
+     "wall_s": 28.26200137500018
+    },
+    "abinitio": {
+     "seconds": 17.244033625000156,
+     "class2d_s": 6.316712499999994,
+     "consistency": 0.9150000214576721,
+     "wall_s": 17.462567042000956
+    },
+    "motion": {
+     "seconds": 0.7898307089999435,
+     "cold_s": 0.8615630410004087,
+     "shift_rms_err_a": 0.0377941323123224,
+     "drift_a": 11.592770483947689,
+     "wall_s": 6.533378333999281
+    },
+    "ctf": {
+     "seconds": 0.7571031249990483,
+     "cold_s": 0.7973458329997811,
+     "defocus_err_a": 150.36328125,
+     "astig_err_a": 123.15625,
+     "wall_s": 1.6807960420010204
+    }
+   }
+  },
+  "old_cpu": {
+   "machine": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "python": "3.12.16",
+    "torch": "2.15.0",
+    "backend": "cpu",
+    "device_name": "CPU",
+    "threads": 6,
+    "cpu": "Apple M5 Pro"
+   },
+   "stages": {
+    "fft2": {
+     "seconds": 0.08647195800040208,
+     "wall_s": 0.7324990420001996
+    },
+    "gemm": {
+     "seconds": 0.04317237499890325,
+     "gflops": 1591.7464984899661,
+     "wall_s": 0.33602908400098386
+    },
+    "fft3": {
+     "seconds": 0.07075895799971477,
+     "wall_s": 0.5231733330001589
+    },
+    "project": {
+     "seconds": 0.825825874999282,
+     "wall_s": 5.5050038340014
+    },
+    "insert": {
+     "seconds": 0.7431295420010429,
+     "wall_s": 5.3923245839996525
+    },
+    "solve": {
+     "seconds": 0.7548143330004677,
+     "note": "insert + solve",
+     "cc_truth": 0.9988313317298889,
+     "wall_s": 4.04001312499895
+    },
+    "class2d": {
+     "seconds": 35.81928366700049,
+     "cold_s": 36.457287041999734,
+     "load_s": 0.12163533299826668,
+     "purity": 0.9650833333333333,
+     "angle_within_10deg": 0.8599166666666667,
+     "wall_s": 72.89779029099918
+    },
+    "motion": {
+     "seconds": 3.661307709000539,
+     "cold_s": 3.706731333000789,
+     "shift_rms_err_a": 0.03779360673556296,
+     "drift_a": 11.592770483947689,
+     "wall_s": 12.242879249999532
+    },
+    "ctf": {
+     "seconds": 0.7065085409994936,
+     "cold_s": 0.7193069590011874,
+     "defocus_err_a": 150.36328125,
+     "astig_err_a": 123.15625,
+     "wall_s": 1.5512933749996591
+    }
+   }
+  },
+  "new_mps_a": {
+   "machine": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "python": "3.12.16",
+    "torch": "2.15.0",
+    "backend": "mps",
+    "device_name": "Apple M5 Pro (Apple MPS)",
+    "threads": 6,
+    "cpu": "Apple M5 Pro"
+   },
+   "stages": {
+    "fft2": {
+     "seconds": 0.00782120800067787,
+     "wall_s": 0.26079637499969976
+    },
+    "gemm": {
+     "seconds": 0.009867708000456332,
+     "gflops": 6964.0768385953525,
+     "wall_s": 0.08526100000017323
+    },
+    "fft3": {
+     "seconds": 0.005198000000746106,
+     "wall_s": 0.05637899999965157
+    },
+    "project": {
+     "seconds": 0.032235374999800115,
+     "wall_s": 0.9223534590000781
+    },
+    "insert": {
+     "seconds": 0.15601224999954866,
+     "wall_s": 1.1152587910000875
+    },
+    "solve": {
+     "seconds": 0.1637688539994997,
+     "note": "insert + solve",
+     "cc_truth": 0.9988314509391785,
+     "wall_s": 1.0795529159986472
+    },
+    "class2d": {
+     "seconds": 13.78455112499978,
+     "cold_s": 13.713298541999393,
+     "load_s": 0.17682287500065286,
+     "purity": 0.9575833333333333,
+     "angle_within_10deg": 0.85325,
+     "wall_s": 28.173490541999854
+    },
+    "abinitio": {
+     "seconds": 27.601371832999575,
+     "class2d_s": 13.413124167000205,
+     "consistency": 0.8532500267028809,
+     "wall_s": 27.95629800000097
+    },
+    "motion": {
+     "seconds": 0.8297768329994142,
+     "cold_s": 0.8977799580006831,
+     "shift_rms_err_a": 0.0377941323123224,
+     "drift_a": 11.592770483947689,
+     "wall_s": 6.586990374999004
+    },
+    "ctf": {
+     "seconds": 0.7681938750010886,
+     "cold_s": 0.8389101669999945,
+     "defocus_err_a": 150.36328125,
+     "astig_err_a": 123.15625,
+     "wall_s": 1.7411287499999162
+    }
+   }
+  },
+  "new_mps_b": {
+   "machine": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "python": "3.12.16",
+    "torch": "2.15.0",
+    "backend": "mps",
+    "device_name": "Apple M5 Pro (Apple MPS)",
+    "threads": 6,
+    "cpu": "Apple M5 Pro"
+   },
+   "stages": {
+    "fft2": {
+     "seconds": 0.007806957999491715,
+     "wall_s": 0.15801687499879336
+    },
+    "gemm": {
+     "seconds": 0.009869874998912564,
+     "gflops": 6962.547827968573,
+     "wall_s": 0.08522612499837123
+    },
+    "fft3": {
+     "seconds": 0.005132041998876957,
+     "wall_s": 0.05641283299883071
+    },
+    "project": {
+     "seconds": 0.032325042000593385,
+     "wall_s": 0.7007967499994265
+    },
+    "insert": {
+     "seconds": 0.15654791700035275,
+     "wall_s": 1.0634399999999005
+    },
+    "solve": {
+     "seconds": 0.16451668750050885,
+     "note": "insert + solve",
+     "cc_truth": 0.9988314509391785,
+     "wall_s": 0.8109366670014424
+    },
+    "class2d": {
+     "seconds": 13.648397916000249,
+     "cold_s": 13.498289584000304,
+     "load_s": 0.17636591600057727,
+     "purity": 0.9575833333333333,
+     "angle_within_10deg": 0.85325,
+     "wall_s": 27.818185374999302
+    },
+    "abinitio": {
+     "seconds": 16.29920095899979,
+     "class2d_s": 6.502749291999862,
+     "consistency": 0.8532500267028809,
+     "wall_s": 16.516936541000177
+    },
+    "motion": {
+     "seconds": 0.8308993329992518,
+     "cold_s": 0.8995659170013823,
+     "shift_rms_err_a": 0.0377941323123224,
+     "drift_a": 11.592770483947689,
+     "wall_s": 6.634065082998859
+    },
+    "ctf": {
+     "seconds": 0.7772434170001361,
+     "cold_s": 0.8328927080001449,
+     "defocus_err_a": 150.36328125,
+     "astig_err_a": 123.15625,
+     "wall_s": 1.7452071250008885
+    }
+   }
+  },
+  "new_cpu": {
+   "machine": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "python": "3.12.16",
+    "torch": "2.15.0",
+    "backend": "cpu",
+    "device_name": "CPU",
+    "threads": 6,
+    "cpu": "Apple M5 Pro"
+   },
+   "stages": {
+    "fft2": {
+     "seconds": 0.08659991700005776,
+     "wall_s": 0.7308492909996858
+    },
+    "gemm": {
+     "seconds": 0.04287674999977753,
+     "gflops": 1602.7212122270591,
+     "wall_s": 0.33399187499890104
+    },
+    "fft3": {
+     "seconds": 0.0707116670000687,
+     "wall_s": 0.5223499580006319
+    },
+    "project": {
+     "seconds": 0.18311083399930794,
+     "wall_s": 1.6651515000012296
+    },
+    "insert": {
+     "seconds": 0.7443652500005555,
+     "wall_s": 4.756929458000741
+    },
+    "solve": {
+     "seconds": 0.758017687499887,
+     "note": "insert + solve",
+     "cc_truth": 0.9988313317298889,
+     "wall_s": 3.421897958000045
+    },
+    "class2d": {
+     "seconds": 35.5874228749999,
+     "cold_s": 36.1776296249991,
+     "load_s": 0.19674658399890177,
+     "purity": 0.9645833333333333,
+     "angle_within_10deg": 0.861,
+     "wall_s": 72.50847624999915
+    },
+    "motion": {
+     "seconds": 3.8279392500007816,
+     "cold_s": 3.7285289589999593,
+     "shift_rms_err_a": 0.03779360673556296,
+     "drift_a": 11.592770483947689,
+     "wall_s": 12.399952333000329
+    },
+    "ctf": {
+     "seconds": 0.8768771659997583,
+     "cold_s": 0.8893275000009453,
+     "defocus_err_a": 150.36328125,
+     "astig_err_a": 123.15625,
+     "wall_s": 1.8953859579996788
+    }
+   }
+  },
+  "a4500_old_1": {
+   "machine": {
+    "platform": "Linux x86_64",
+    "python": "3.12.9",
+    "torch": "2.14.1+cu130",
+    "backend": "cuda",
+    "device_name": "NVIDIA RTX A4500",
+    "threads": 64,
+    "cpu": "AMD Ryzen Threadripper 3990X 64-Core Processor"
+   },
+   "stages": {
+    "fft2": {
+     "seconds": 0.002903817920014262,
+     "wall_s": 0.30725684319622815
+    },
+    "gemm": {
+     "seconds": 0.0047752950340509415,
+     "gflops": 14390.62429566879,
+     "wall_s": 0.04148011701181531
+    },
+    "fft3": {
+     "seconds": 0.0026770031545311213,
+     "wall_s": 0.10255147400312126
+    },
+    "project": {
+     "seconds": 0.021553680067881942,
+     "wall_s": 2.5641905821394175
+    },
+    "insert": {
+     "seconds": 0.0876381560228765,
+     "wall_s": 1.1955388360656798
+    },
+    "solve": {
+     "seconds": 0.09062121098395437,
+     "note": "insert + solve",
+     "cc_truth": 0.9987267851829529,
+     "wall_s": 0.48629322089254856
+    },
+    "class2d": {
+     "seconds": 2.926387261133641,
+     "cold_s": 5.357871547108516,
+     "load_s": 0.10822536703199148,
+     "purity": 0.9630833333333333,
+     "angle_within_10deg": 0.8579166666666667,
+     "wall_s": 9.112019164022058
+    },
+    "abinitio": {
+     "seconds": 12.441292393021286,
+     "class2d_s": 1.9748367660213262,
+     "consistency": 0.8957499861717224,
+     "wall_s": 12.970323326997459
+    },
+    "motion": {
+     "seconds": 0.37279764912091196,
+     "cold_s": 0.9764791410416365,
+     "shift_rms_err_a": 0.03779766256567776,
+     "drift_a": 11.592770483947689,
+     "wall_s": 19.805315143195912
+    },
+    "ctf": {
+     "seconds": 0.32416439102962613,
+     "cold_s": 0.3388582728803158,
+     "defocus_err_a": 150.36328125,
+     "astig_err_a": 123.15625,
+     "wall_s": 0.9678810688201338
+    }
+   }
+  },
+  "a4500_old_2": {
+   "machine": {
+    "platform": "Linux x86_64",
+    "python": "3.12.9",
+    "torch": "2.14.1+cu130",
+    "backend": "cuda",
+    "device_name": "NVIDIA RTX A4500",
+    "threads": 64,
+    "cpu": "AMD Ryzen Threadripper 3990X 64-Core Processor"
+   },
+   "stages": {
+    "fft2": {
+     "seconds": 0.002901487983763218,
+     "wall_s": 0.19658270804211497
+    },
+    "gemm": {
+     "seconds": 0.0048387059941887856,
+     "gflops": 14202.03600271045,
+     "wall_s": 0.042367614107206464
+    },
+    "fft3": {
+     "seconds": 0.0027212840504944324,
+     "wall_s": 0.028421866009011865
+    },
+    "project": {
+     "seconds": 0.021664562169462442,
+     "wall_s": 1.6396200160961598
+    },
+    "insert": {
+     "seconds": 0.08764926600269973,
+     "wall_s": 0.6594211021438241
+    },
+    "solve": {
+     "seconds": 0.0905561795225367,
+     "note": "insert + solve",
+     "cc_truth": 0.9987269043922424,
+     "wall_s": 0.4691673999186605
+    },
+    "class2d": {
+     "seconds": 3.006793203065172,
+     "cold_s": 3.6658375670667738,
+     "load_s": 0.1099870118778199,
+     "purity": 0.9635833333333333,
+     "angle_within_10deg": 0.8589166666666667,
+     "wall_s": 8.44398122210987
+    },
+    "abinitio": {
+     "seconds": 7.921599201858044,
+     "class2d_s": 2.014106719987467,
+     "consistency": 0.8497499823570251,
+     "wall_s": 8.49004499008879
+    },
+    "motion": {
+     "seconds": 0.3280196371488273,
+     "cold_s": 0.4204901799093932,
+     "shift_rms_err_a": 0.03779766256567776,
+     "drift_a": 11.592770483947689,
+     "wall_s": 16.203341950895265
+    },
+    "ctf": {
+     "seconds": 0.32574489200487733,
+     "cold_s": 0.3436354680452496,
+     "defocus_err_a": 150.36328125,
+     "astig_err_a": 123.15625,
+     "wall_s": 1.0018021350260824
+    }
+   }
+  },
+  "a4500_new_1": {
+   "machine": {
+    "platform": "Linux x86_64",
+    "python": "3.12.9",
+    "torch": "2.14.1+cu130",
+    "backend": "cuda",
+    "device_name": "NVIDIA RTX A4500",
+    "threads": 64,
+    "cpu": "AMD Ryzen Threadripper 3990X 64-Core Processor"
+   },
+   "stages": {
+    "fft2": {
+     "seconds": 0.0029018670320510864,
+     "wall_s": 0.1964647949207574
+    },
+    "gemm": {
+     "seconds": 0.0048980978317558765,
+     "gflops": 14029.829353442161,
+     "wall_s": 0.042701300932094455
+    },
+    "fft3": {
+     "seconds": 0.0027419240213930607,
+     "wall_s": 0.02761693997308612
+    },
+    "project": {
+     "seconds": 0.02176585397683084,
+     "wall_s": 2.170807173009962
+    },
+    "insert": {
+     "seconds": 0.08764774608425796,
+     "wall_s": 1.2012286998797208
+    },
+    "solve": {
+     "seconds": 0.09062548144720495,
+     "note": "insert + solve",
+     "cc_truth": 0.9987269043922424,
+     "wall_s": 0.5277714780531824
+    },
+    "class2d": {
+     "seconds": 3.133799453964457,
+     "cold_s": 3.5906831708271056,
+     "load_s": 0.21113951783627272,
+     "purity": 0.9630833333333333,
+     "angle_within_10deg": 0.8571666666666666,
+     "wall_s": 7.648155813105404
+    },
+    "abinitio": {
+     "seconds": 13.26900740293786,
+     "class2d_s": 2.183358383132145,
+     "consistency": 0.893750011920929,
+     "wall_s": 13.765185762895271
+    },
+    "motion": {
+     "seconds": 0.34860598808154464,
+     "cold_s": 0.4250454311259091,
+     "shift_rms_err_a": 0.03779766256567776,
+     "drift_a": 11.592770483947689,
+     "wall_s": 15.745769743807614
+    },
+    "ctf": {
+     "seconds": 0.39308945392258465,
+     "cold_s": 0.4571534108836204,
+     "defocus_err_a": 150.36328125,
+     "astig_err_a": 123.15625,
+     "wall_s": 1.1868801941163838
+    }
+   }
+  },
+  "a4500_new_2": {
+   "machine": {
+    "platform": "Linux x86_64",
+    "python": "3.12.9",
+    "torch": "2.14.1+cu130",
+    "backend": "cuda",
+    "device_name": "NVIDIA RTX A4500",
+    "threads": 64,
+    "cpu": "AMD Ryzen Threadripper 3990X 64-Core Processor"
+   },
+   "stages": {
+    "fft2": {
+     "seconds": 0.002899667015299201,
+     "wall_s": 0.19581344304606318
+    },
+    "gemm": {
+     "seconds": 0.0048340559005737305,
+     "gflops": 14215.69757351048,
+     "wall_s": 0.04308203817345202
+    },
+    "fft3": {
+     "seconds": 0.002744553843513131,
+     "wall_s": 0.02873996295966208
+    },
+    "project": {
+     "seconds": 0.02155453898012638,
+     "wall_s": 1.7995250830426812
+    },
+    "insert": {
+     "seconds": 0.08777851914055645,
+     "wall_s": 0.7426415299996734
+    },
+    "solve": {
+     "seconds": 0.0906586314085871,
+     "note": "insert + solve",
+     "cc_truth": 0.9987269043922424,
+     "wall_s": 0.7457050210796297
+    },
+    "class2d": {
+     "seconds": 3.212755949003622,
+     "cold_s": 3.6848797278944403,
+     "load_s": 0.16686208499595523,
+     "purity": 0.9630833333333333,
+     "angle_within_10deg": 0.8571666666666666,
+     "wall_s": 7.7315353059675545
+    },
+    "abinitio": {
+     "seconds": 12.6804508860223,
+     "class2d_s": 2.824725195998326,
+     "consistency": 0.893750011920929,
+     "wall_s": 21.23397285398096
+    },
+    "motion": {
+     "seconds": 0.387552133994177,
+     "cold_s": 0.4956741980277002,
+     "shift_rms_err_a": 0.03779766256567776,
+     "drift_a": 11.592770483947689,
+     "wall_s": 18.080624139867723
+    },
+    "ctf": {
+     "seconds": 0.3681187969632447,
+     "cold_s": 0.4598163540940732,
+     "defocus_err_a": 150.36328125,
+     "astig_err_a": 123.15625,
+     "wall_s": 1.3962255960796028
+    }
+   }
+  }
+ },
+ "arguments": {
+  "gpu": {
+   "only": null,
+   "skip": [],
+   "repeats": 5,
+   "table": null
+  },
+  "cpu": {
+   "only": null,
+   "skip": [
+    "abinitio"
+   ],
+   "repeats": 5,
+   "table": null
+  }
+ },
+ "machines": {
+  "m5_pro": {
+   "model": "MacBook Pro, Apple M5 Pro",
+   "cpu_cores": "18 (6 + 12)",
+   "gpu_cores": 20,
+   "memory_gb": 48,
+   "os": "macOS 26.6.2",
+   "python": "3.12.16",
+   "torch": "2.15.0 (PyPI default build, Metal)",
+   "power": "AC adapter, battery full, energy mode Automatic; pmset reported no thermal or performance warning before or after any run"
+  },
+  "rtx_a4500": {
+   "model": "NVIDIA RTX A4500 (20 GB) in a Linux workstation, AMD Ryzen Threadripper 3990X (64 cores)",
+   "os": "Linux 6.8 (glibc 2.35)",
+   "python": "3.12.9",
+   "torch": "2.14.1+cu130",
+   "note": "the GPU otherwise idle"
+  }
+ },
+ "table_rule": "The Apple Silicon guide takes the second of the two runs at the old code: old_mps_b (M5 Pro GPU), old_cpu (M5 Pro CPU, one run), a4500_old_2 (RTX A4500)"
+}

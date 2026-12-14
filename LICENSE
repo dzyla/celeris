@@ -1,0 +1,183 @@
+Celeris License
+
+Copyright (c) 2026 Dawid Zyla
+
+Celeris is made available under the following terms.
+
+1. NONCOMMERCIAL USE
+
+   Celeris may be used, studied, modified and shared, free of charge, for
+   noncommercial purposes under the PolyForm Noncommercial License 1.0.0, whose
+   complete text is reproduced below. That licence names research, teaching and
+   personal use, and use by educational institutions, public research
+   organisations, charitable organisations and government institutions, as
+   permitted purposes.
+
+2. COMMERCIAL USE
+
+   Any other use requires a separate written commercial licence obtained
+   before the use begins. This includes use by or for a for-profit
+   organisation, in its own research and development as well as in products
+   and services, and offering Celeris to others for a fee. Commercial licences
+   are granted through:
+
+       CU Anschutz Innovations
+       University of Colorado Anschutz Medical Campus
+       https://www.cuanschutz.edu/cu-innovations
+
+3. NOTICES
+
+   Required Notice: Copyright (c) 2026 Dawid Zyla (https://github.com/dzyla/celeris)
+   Required Notice: Commercial use requires a licence from CU Anschutz
+   Innovations, University of Colorado Anschutz Medical Campus
+   (https://www.cuanschutz.edu/cu-innovations).
+
+4. OTHER MATERIAL
+
+   Files that carry their own licence (for example the reference data under
+   celeris/restraint_data, see LICENSE.reference_data.txt there) remain under
+   that licence. celeris/modelh.py and
+   celeris/restraint_data/reduce_het_codes.txt.gz are licensed under the
+   Apache License 2.0 (celeris/licenses/Apache-2.0.txt), free for any use.
+   celeris/licenses/NOTICE lists these files and the third-party work
+   Celeris contains or reimplements, with their notices. Versions of Celeris
+   published before this licence remain under the licence they were
+   published with.
+
+5. CONTRIBUTIONS (version 2026-11-27)
+
+   A contribution is any code, documentation, data or other material
+   submitted for inclusion in Celeris through a pull request or a commit,
+   whether or not it is merged. Bug reports and suggestions in issues are
+   not contributions. Preparing, testing and submitting a contribution is
+   a permitted purpose under section 1. By submitting a contribution, the
+   contributor, for themselves and their successors:
+
+   a) grants to The Regents of the University of Colorado, a body
+      corporate, and to Dawid Zyla, and to their successors and assigns, a
+      perpetual, worldwide, non-exclusive, royalty-free, transferable and
+      irrevocable licence to use, reproduce, prepare derivative works of,
+      publicly display, publicly perform, distribute and make available the
+      contribution and such derivative works, and to sublicense these
+      rights through multiple tiers under any terms, including commercial
+      licences and open-source licences;
+   b) grants the same parties a licence, on the terms of a) and with the
+      same right to sublicense, to make, have made, use, sell, offer to
+      sell, import and otherwise transfer the contribution and Celeris,
+      under every patent claim the contributor can license that is
+      necessarily infringed by the contribution alone or by its
+      combination with the version of Celeris to which it was submitted;
+   c) represents that the contribution is their own original work, or
+      that they otherwise have the right to grant these licences; that any
+      employer or institution with rights in it has agreed; and that any
+      third-party material in it is identified, with its licence, in the
+      pull request or commit message, and may be distributed on the terms
+      of a);
+   d) keeps the copyright in the contribution and may use the
+      contribution itself in any other way; this gives no licence to any
+      other part of Celeris;
+   e) to the extent the law allows, waives, or agrees not to assert, any
+      moral rights in the contribution against the parties in a) and
+      their sublicensees, other than the right to be credited as stated
+      below;
+   f) receives no rights in the names or marks of Celeris or of the
+      University of Colorado, and does not expect any submitted material
+      to be kept confidential.
+
+   Users receive contributions as part of Celeris, under the terms of this
+   LICENSE or of the commercial licence they hold. Apart from c), a
+   contribution is provided as is, without warranty. The parties in a)
+   have no obligation to merge, keep or use any contribution, or to
+   release Celeris under any particular licence.
+
+   Every merged contribution is credited: in the version history, in the
+   CONTRIBUTORS file and in the release notes of the version that includes
+   it. The licences in a) and b) do not depend on this credit; a missing
+   credit is corrected on request, and a contributor may ask not to be
+   named. Co-authorship of publications follows the usual criteria for
+   authorship and is not given for a contribution alone. A contribution
+   gives no right to payment, royalties or a share of licence income.
+
+In case of any difference between this summary (sections 1 to 4) and the
+PolyForm Noncommercial License 1.0.0 as to what a noncommercial purpose is, the
+licence text below governs noncommercial use; section 2 states when a
+commercial licence is required.
+Section 5 is a separate agreement between each contributor and the parties
+named in it; it applies in addition to the licence text below and governs
+contributions.
+
+================================================================================
+
+# PolyForm Noncommercial License 1.0.0
+
+<https://polyformproject.org/licenses/noncommercial/1.0.0>
+
+## Acceptance
+
+In order to get any license under these terms, you must agree to them as both strict obligations and conditions to all your licenses.
+
+## Copyright License
+
+The licensor grants you a copyright license for the software to do everything you might do with the software that would otherwise infringe the licensor's copyright in it for any permitted purpose.  However, you may only distribute the software according to [Distribution License](#distribution-license) and make changes or new works based on the software according to [Changes and New Works License](#changes-and-new-works-license).
+
+## Distribution License
+
+The licensor grants you an additional copyright license to distribute copies of the software.  Your license to distribute covers distributing the software with changes and new works permitted by [Changes and New Works License](#changes-and-new-works-license).
+
+## Notices
+
+You must ensure that anyone who gets a copy of any part of the software from you also gets a copy of these terms or the URL for them above, as well as copies of any plain-text lines beginning with `Required Notice:` that the licensor provided with the software.  For example:
+
+> Required Notice: Copyright Yoyodyne, Inc. (http://example.com)
+
+## Changes and New Works License
+
+The licensor grants you an additional copyright license to make changes and new works based on the software for any permitted purpose.
+
+## Patent License
+
+The licensor grants you a patent license for the software that covers patent claims the licensor can license, or becomes able to license, that you would infringe by using the software.
+
+## Noncommercial Purposes
+
+Any noncommercial purpose is a permitted purpose.
+
+## Personal Uses
+
+Personal use for research, experiment, and testing for the benefit of public knowledge, personal study, private entertainment, hobby projects, amateur pursuits, or religious observance, without any anticipated commercial application, is use for a permitted purpose.
+
+## Noncommercial Organizations
+
+Use by any charitable organization, educational institution, public research organization, public safety or health organization, environmental protection organization, or government institution is use for a permitted purpose regardless of the source of funding or obligations resulting from the funding.
+
+## Fair Use
+
+You may have "fair use" rights for the software under the law. These terms do not limit them.
+
+## No Other Rights
+
+These terms do not allow you to sublicense or transfer any of your licenses to anyone else, or prevent the licensor from granting licenses to anyone else.  These terms do not imply any other licenses.
+
+## Patent Defense
+
+If you make any written claim that the software infringes or contributes to infringement of any patent, your patent license for the software granted under these terms ends immediately. If your company makes such a claim, your patent license ends immediately for work on behalf of your company.
+
+## Violations
+
+The first time you are notified in writing that you have violated any of these terms, or done anything with the software not covered by your licenses, your licenses can nonetheless continue if you come into full compliance with these terms, and take practical steps to correct past violations, within 32 days of receiving notice.  Otherwise, all your licenses end immediately.
+
+## No Liability
+
+***As far as the law allows, the software comes as is, without any warranty or condition, and the licensor will not be liable to you for any damages arising out of these terms or the use or nature of the software, under any kind of legal claim.***
+
+## Definitions
+
+The **licensor** is the individual or entity offering these terms, and the **software** is the software the licensor makes available under these terms.
+
+**You** refers to the individual or entity agreeing to these terms.
+
+**Your company** is any legal entity, sole proprietorship, or other kind of organization that you work for, plus all organizations that have control over, are under the control of, or are under common control with that organization.  **Control** means ownership of substantially all the assets of an entity, or the power to direct its management and policies by vote, contract, or otherwise.  Control can be direct or indirect.
+
+**Your licenses** are all the licenses granted to you for the software under these terms.
+
+**Use** means anything you do with the software requiring one of your licenses.

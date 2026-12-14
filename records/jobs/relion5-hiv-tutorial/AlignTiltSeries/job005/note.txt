@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Fri Mar 15 13:48:45 2024
+ ++++ with the following command(s): 
+`which relion_python_tomo_align_tilt_series` IMOD:fiducials  --nominal-fiducial-diameter-nanometers 10  --tilt-series-star-file ExcludeTiltImages/job004/selected_tilt_series.star --output-directory AlignTiltSeries/job005/  --pipeline_control AlignTiltSeries/job005/
+ ++++ 

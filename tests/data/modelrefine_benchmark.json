@@ -1,0 +1,3362 @@
+{
+"seed": 20261102,
+"date": "2026-11-02",
+"counts": {
+"1.8-2.5": 1579,
+"2.5-3.2": 10074,
+"3.2-4.0": 10481,
+"4.0-4.5": 1911
+},
+"gt_pool": 191,
+"entries": [
+{
+"pdb": "8a2z",
+"emd": 15109,
+"res": 2.15,
+"atoms": 15060,
+"residues": 1875,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.695,
+"halves": true,
+"half_files": [
+"emd_15109_half_map_1.map.gz",
+"emd_15109_half_map_2.map.gz"
+],
+"title": "Cryo-EM structure of F-actin in the Ca2+-ADP nucleotide state.",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"bin": "1.8-2.5"
+},
+{
+"pdb": "7uze",
+"emd": 26886,
+"res": 2.4,
+"atoms": 7577,
+"residues": 1076,
+"box": [
+238,
+238,
+238
+],
+"apix": 0.415,
+"halves": true,
+"half_files": [
+"emd_26886_half_map_2.map.gz",
+"emd_26886_half_map_1.map.gz"
+],
+"title": "Erythrocyte ankyrin-1 complex class 2 local refinement of AQP1 (C4 symmetry applied)",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "1.8-2.5"
+},
+{
+"pdb": "6wti",
+"emd": 21897,
+"res": 2.38,
+"atoms": 9980,
+"residues": 1291,
+"box": [
+97,
+85,
+106
+],
+"apix": 1.08,
+"halves": false,
+"half_files": [],
+"title": "The Cryo-EM structure of the ubiquinol oxidase from Escherichia coli",
+"na": 0,
+"glycan": 0,
+"ligand": 6,
+"bin": "1.8-2.5"
+},
+{
+"pdb": "9cbw",
+"emd": 42498,
+"res": 2.3,
+"atoms": 8446,
+"residues": 387,
+"box": [
+256,
+256,
+256
+],
+"apix": 0.82,
+"halves": true,
+"half_files": [
+"emd_42498_half_map_1.map.gz",
+"emd_42498_half_map_2.map.gz"
+],
+"title": "Tetrahymena ribozyme with consensus water and magnesium ions",
+"na": 1,
+"glycan": 0,
+"ligand": 1,
+"bin": "1.8-2.5"
+},
+{
+"pdb": "7ozk",
+"emd": 13127,
+"res": 2.31,
+"atoms": 6652,
+"residues": 866,
+"box": [
+320,
+320,
+320
+],
+"apix": 1.061,
+"halves": true,
+"half_files": [
+"emd_13127_half_map_1.map.gz",
+"emd_13127_half_map_2.map.gz"
+],
+"title": "CryoEM structure of human enterovirus 70 in complex with Pleconaril",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "1.8-2.5"
+},
+{
+"pdb": "9ebt",
+"emd": 47890,
+"res": 2.36,
+"atoms": 9542,
+"residues": 1254,
+"box": [
+320,
+320,
+320
+],
+"apix": 1.06,
+"halves": false,
+"half_files": [],
+"title": "CRISPR-associated deaminase Cad1 in cA4 bound form, symmetry expanded dimer, refined against a composite map",
+"na": 1,
+"glycan": 0,
+"ligand": 1,
+"bin": "1.8-2.5"
+},
+{
+"pdb": "9i92",
+"emd": 52749,
+"res": 2.41,
+"atoms": 5975,
+"residues": 959,
+"box": [
+352,
+352,
+352
+],
+"apix": 0.72900003,
+"halves": true,
+"half_files": [
+"emd_52749_half_map_2.map.gz",
+"emd_52749_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of Shigella flexneri LptDE bound by a Bicyclic peptide molecule (Compound 1)",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"bin": "1.8-2.5"
+},
+{
+"pdb": "26cw",
+"emd": 66424,
+"res": 2.46,
+"atoms": 3548,
+"residues": 476,
+"box": [
+256,
+256,
+256
+],
+"apix": 0.5141,
+"halves": true,
+"half_files": [
+"emd_66424_half_map_2.map.gz",
+"emd_66424_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of streptavidin within graphene reservoir sandwich",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "1.8-2.5"
+},
+{
+"pdb": "9fml",
+"emd": 50562,
+"res": 2.2,
+"atoms": 23261,
+"residues": 3290,
+"box": [
+240,
+240,
+240
+],
+"apix": 0.94,
+"halves": true,
+"half_files": [
+"emd_50562_half_map_1.map.gz",
+"emd_50562_half_map_2.map.gz"
+],
+"title": "Aerolysin heptamer in membrane inserted form reconstituted in amphipoles.",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "1.8-2.5"
+},
+{
+"pdb": "7td0",
+"emd": 25819,
+"res": 2.83,
+"atoms": 6837,
+"residues": 1140,
+"box": [
+256,
+256,
+256
+],
+"apix": 1.064,
+"halves": false,
+"half_files": [],
+"title": "Lysophosphatidic acid receptor 1-Gi complex bound to LPA",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "2.5-3.2"
+},
+{
+"pdb": "7x22",
+"emd": 32955,
+"res": 3.0,
+"atoms": 10257,
+"residues": 1310,
+"box": [
+256,
+256,
+256
+],
+"apix": 0.83,
+"halves": true,
+"half_files": [
+"emd_32955_half_map_2.map.gz",
+"emd_32955_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of non gastric H,K-ATPase alpha2 K794S in (2K+)E2-AlF state",
+"na": 0,
+"glycan": 0,
+"ligand": 6,
+"bin": "2.5-3.2"
+},
+{
+"pdb": "9n1q",
+"emd": 48821,
+"res": 3.0,
+"atoms": 9339,
+"residues": 1442,
+"box": [
+288,
+288,
+288
+],
+"apix": 0.8817,
+"halves": true,
+"half_files": [
+"emd_48821_half_map_2.map.gz",
+"emd_48821_half_map_1.map.gz"
+],
+"title": "cryo-EM structure of GCGR-Gs complex with SRB103H",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "2.5-3.2"
+},
+{
+"pdb": "9w23",
+"emd": 65564,
+"res": 3.12,
+"atoms": 11118,
+"residues": 1432,
+"box": [
+400,
+400,
+400
+],
+"apix": 0.671,
+"halves": true,
+"half_files": [
+"emd_65564_half_map_2.map.gz",
+"emd_65564_half_map_1.map.gz"
+],
+"title": "DENV2 non-structural protein 1 (NS1) Stable Tetramer complexed with Heparin",
+"na": 0,
+"glycan": 1,
+"ligand": 0,
+"bin": "2.5-3.2"
+},
+{
+"pdb": "8xvm",
+"emd": 38690,
+"res": 2.77,
+"atoms": 13284,
+"residues": 1843,
+"box": [
+384,
+384,
+384
+],
+"apix": 1.005,
+"halves": true,
+"half_files": [
+"emd_38690_half_map_1.map.gz",
+"emd_38690_half_map_2.map.gz"
+],
+"title": "Structure of SARS-CoV-2 BA.2.86 spike glycoprotein in complex with ACE2 (3-up state)",
+"na": 0,
+"glycan": 3,
+"ligand": 1,
+"bin": "2.5-3.2"
+},
+{
+"pdb": "6nsk",
+"emd": 499,
+"res": 2.7,
+"atoms": 9096,
+"residues": 1206,
+"box": [
+160,
+160,
+160
+],
+"apix": 1.07,
+"halves": true,
+"half_files": [
+"emd_0499_half_map_2.map.gz",
+"emd_0499_half_map_1.map.gz"
+],
+"title": "CryoEM structure of Helicobacter pylori urea channel in open state.",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "2.5-3.2"
+},
+{
+"pdb": "9ogl",
+"emd": 70469,
+"res": 3.1,
+"atoms": 27177,
+"residues": 5017,
+"box": [
+400,
+400,
+400
+],
+"apix": 1.0339,
+"halves": true,
+"half_files": [
+"emd_70469_half_map_2.map.gz",
+"emd_70469_half_map_1.map.gz"
+],
+"title": "BG505 MD39.3 SOSIP.664 in complex with 3BC315, BG18 and VRC01 Fabs",
+"na": 0,
+"glycan": 10,
+"ligand": 1,
+"bin": "2.5-3.2"
+},
+{
+"pdb": "9nb5",
+"emd": 49213,
+"res": 3.0,
+"atoms": 19608,
+"residues": 3036,
+"box": [
+400,
+400,
+400
+],
+"apix": 1.11,
+"halves": false,
+"half_files": [],
+"title": "Cryo-EM structure of the autoinhibitory CD163 trimer",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"bin": "2.5-3.2"
+},
+{
+"pdb": "7xfi",
+"emd": 33173,
+"res": 2.9,
+"atoms": 11524,
+"residues": 1294,
+"box": [
+200,
+200,
+200
+],
+"apix": 1.052,
+"halves": true,
+"half_files": [
+"emd_33173_half_map_1.map.gz",
+"emd_33173_half_map_2.map.gz"
+],
+"title": "Structure of nucleosome-DI complex (-50I, Apo state)",
+"na": 2,
+"glycan": 0,
+"ligand": 0,
+"bin": "2.5-3.2"
+},
+{
+"pdb": "9mys",
+"emd": 48749,
+"res": 3.93,
+"atoms": 19120,
+"residues": 2532,
+"box": [
+256,
+256,
+256
+],
+"apix": 1.4878,
+"halves": false,
+"half_files": [],
+"title": "The cryo-EM structure of the mutant MHKKKQ DNMT1-umNCP complex",
+"na": 2,
+"glycan": 0,
+"ligand": 1,
+"bin": "3.2-4.0"
+},
+{
+"pdb": "7o43",
+"emd": 12717,
+"res": 3.4,
+"atoms": 12095,
+"residues": 1658,
+"box": [
+163,
+90,
+134
+],
+"apix": 1.048,
+"halves": true,
+"half_files": [
+"emd_12717_half_map_2.map.gz",
+"emd_12717_half_map_1.map.gz"
+],
+"title": "TrwK/VirB4unbound dimer complex from R388 type IV secretion system determined by cryo-EM.",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "3.2-4.0"
+},
+{
+"pdb": "5lk7",
+"emd": 4063,
+"res": 3.42,
+"atoms": 5866,
+"residues": 957,
+"box": [
+380,
+380,
+380
+],
+"apix": 1.07,
+"halves": false,
+"half_files": [],
+"title": "Single particle reconstruction of slow bee paralysis virus virion at pH 5.5",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "3.2-4.0"
+},
+{
+"pdb": "9uuq",
+"emd": 64515,
+"res": 3.41,
+"atoms": 20529,
+"residues": 2809,
+"box": [
+256,
+256,
+256
+],
+"apix": 1.059,
+"halves": true,
+"half_files": [
+"emd_64515_half_map_2.map.gz",
+"emd_64515_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of thalidomide-organized CRL4-DDB1-CRBN-IKZF3(ZF2-ZF3)-UbcH5a-Ub ubiquitylation assembly",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"bin": "3.2-4.0"
+},
+{
+"pdb": "9rir",
+"emd": 54005,
+"res": 3.3,
+"atoms": 8204,
+"residues": 1287,
+"box": [
+400,
+400,
+400
+],
+"apix": 1.39,
+"halves": true,
+"half_files": [
+"emd_54005_half_map_1.map.gz",
+"emd_54005_half_map_2.map.gz"
+],
+"title": "EV-A71 (genotype C4) in complex with 16-3-10B Fab",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "3.2-4.0"
+},
+{
+"pdb": "8tpq",
+"emd": 41481,
+"res": 3.35,
+"atoms": 9052,
+"residues": 1474,
+"box": [
+130,
+173,
+107
+],
+"apix": 0.825,
+"halves": true,
+"half_files": [
+"emd_41481_half_map_1.map.gz",
+"emd_41481_half_map_2.map.gz"
+],
+"title": "nhTMEM16 A444P mutant in lipid nanodiscs with MSP1E3 scaffold protein in the presence of Ca2+ (long TM6)",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"bin": "3.2-4.0"
+},
+{
+"pdb": "6lpb",
+"emd": 940,
+"res": 3.9,
+"atoms": 8817,
+"residues": 1246,
+"box": [
+192,
+192,
+192
+],
+"apix": 1.3040625,
+"halves": true,
+"half_files": [
+"emd_0940_half_map_2.map.gz",
+"emd_0940_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of the human PAC1 receptor coupled to an engineered heterotrimeric G protein",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "3.2-4.0"
+},
+{
+"pdb": "9n65",
+"emd": 49049,
+"res": 3.7,
+"atoms": 8776,
+"residues": 1434,
+"box": [
+400,
+400,
+400
+],
+"apix": 0.86,
+"halves": true,
+"half_files": [
+"emd_49049_half_map_2.map.gz",
+"emd_49049_half_map_1.map.gz"
+],
+"title": "Transporter associated with antigen processing (TAP) bound to ATP and ADP In the inward-facing conformation",
+"na": 0,
+"glycan": 0,
+"ligand": 3,
+"bin": "3.2-4.0"
+},
+{
+"pdb": "9oe8",
+"emd": 70390,
+"res": 3.7,
+"atoms": 9034,
+"residues": 1281,
+"box": [
+360,
+360,
+360
+],
+"apix": 0.83,
+"halves": true,
+"half_files": [
+"emd_70390_half_map_2.map.gz",
+"emd_70390_half_map_1.map.gz"
+],
+"title": "Zebrafish Abcb4 in IF-medium conformation in the presence of Vincristine (VCR-IF-Medium)",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"bin": "3.2-4.0"
+},
+{
+"pdb": "7pf4",
+"emd": 13367,
+"res": 4.0,
+"atoms": 12935,
+"residues": 1358,
+"box": [
+300,
+300,
+300
+],
+"apix": 1.05,
+"halves": false,
+"half_files": [],
+"title": "Nucleosome 3 of the 4x187 nucleosome array containing H1",
+"na": 2,
+"glycan": 0,
+"ligand": 0,
+"bin": "4.0-4.5"
+},
+{
+"pdb": "9bvo",
+"emd": 44939,
+"res": 4.4,
+"atoms": 5469,
+"residues": 732,
+"box": [
+320,
+320,
+320
+],
+"apix": 1.1,
+"halves": true,
+"half_files": [
+"emd_44939_half_map_1.map.gz",
+"emd_44939_half_map_2.map.gz"
+],
+"title": "Vitamin K-dependent gamma-carboxylase in apo state",
+"na": 0,
+"glycan": 1,
+"ligand": 2,
+"bin": "4.0-4.5"
+},
+{
+"pdb": "6nr4",
+"emd": 489,
+"res": 4.3,
+"atoms": 23264,
+"residues": 4528,
+"box": [
+256,
+256,
+256
+],
+"apix": 1.08,
+"halves": true,
+"half_files": [
+"emd_0489_half_map_2.map.gz",
+"emd_0489_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of the TRPM8 ion channel with low occupancy icilin, PI(4,5)P2, and calcium",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "4.0-4.5"
+},
+{
+"pdb": "7wvq",
+"emd": 32857,
+"res": 4.04,
+"atoms": 29527,
+"residues": 4399,
+"box": [
+360,
+360,
+360
+],
+"apix": 1.093,
+"halves": false,
+"half_files": [],
+"title": "Cryo-EM structure of SARS-CoV-2 Omicron Spike protein with human ACE2 receptor, C3 state",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "4.0-4.5"
+},
+{
+"pdb": "9gv5",
+"emd": 51624,
+"res": 4.0,
+"atoms": 2699,
+"residues": 521,
+"box": [
+312,
+312,
+312
+],
+"apix": 0.748,
+"halves": true,
+"half_files": [
+"emd_51624_half_map_2.map.gz",
+"emd_51624_half_map_1.map.gz"
+],
+"title": "Human monocarboxylate transporter 8 D424N mutant",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "4.0-4.5"
+},
+{
+"pdb": "6pw6",
+"emd": 20500,
+"res": 4.5,
+"atoms": 15942,
+"residues": 2811,
+"box": [
+280,
+280,
+280
+],
+"apix": 1.15,
+"halves": true,
+"half_files": [
+"emd_20500_half_map_2.map.gz",
+"emd_20500_half_map_1.map.gz"
+],
+"title": "The HIV-1 Envelope Glycoprotein Clone BG505 SOSIP.664 in Complex with Three Copies of the Bovine Broadly Neutralizing Antibody, NC-Cow1, Fragment Antigen Binding Domain",
+"na": 0,
+"glycan": 2,
+"ligand": 1,
+"bin": "4.0-4.5"
+},
+{
+"pdb": "9bzm",
+"emd": 45071,
+"res": 4.19,
+"atoms": 16038,
+"residues": 2100,
+"box": [
+256,
+256,
+256
+],
+"apix": 1.014,
+"halves": true,
+"half_files": [
+"emd_45071_half_map_1.map.gz",
+"emd_45071_half_map_2.map.gz"
+],
+"title": "Class 45 model for combined refinement of Bacillus subtilis ribonucleotide reductase complex",
+"na": 0,
+"glycan": 0,
+"ligand": 5,
+"bin": "4.0-4.5"
+},
+{
+"pdb": "8rd9",
+"emd": 19069,
+"res": 4.3,
+"atoms": 19952,
+"residues": 2996,
+"box": [
+200,
+200,
+200
+],
+"apix": 1.452,
+"halves": true,
+"half_files": [
+"emd_19069_half_map_2.map.gz",
+"emd_19069_half_map_1.map.gz"
+],
+"title": "human TRPM4 in SMA NBA",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"bin": "4.0-4.5"
+},
+{
+"pdb": "8yby",
+"emd": 34563,
+"res": 4.4,
+"atoms": 28024,
+"residues": 4266,
+"box": [
+360,
+360,
+360
+],
+"apix": 0.92,
+"halves": true,
+"half_files": [
+"emd_34563_half_map_1.map.gz",
+"emd_34563_half_map_2.map.gz"
+],
+"title": "State - I: Spike 2-up RBD with THSC20.HVTR26 (Fab26) - single Fab masked",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "4.0-4.5"
+}
+],
+"skipped": [
+{
+"pdb": "9bsw",
+"bin": "1.8-2.5",
+"why": "box 440 > 400"
+},
+{
+"pdb": "8ucs",
+"bin": "1.8-2.5",
+"why": "box 448 > 400"
+},
+{
+"pdb": "7rzt",
+"bin": "1.8-2.5",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "11jd",
+"bin": "1.8-2.5",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "9yr6",
+"bin": "1.8-2.5",
+"why": "box 512 > 400"
+},
+{
+"pdb": "7taf",
+"bin": "1.8-2.5",
+"why": "box 768 > 400"
+},
+{
+"pdb": "9oo6",
+"bin": "1.8-2.5",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "10zm",
+"bin": "1.8-2.5",
+"why": "box 448 > 400"
+},
+{
+"pdb": "26kb",
+"bin": "2.5-3.2",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "7yv8",
+"bin": "2.5-3.2",
+"why": "box 512 > 400"
+},
+{
+"pdb": "6f1z",
+"bin": "3.2-4.0",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "6u5p",
+"bin": "3.2-4.0",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "8wqd",
+"bin": "3.2-4.0",
+"why": "box 512 > 400"
+},
+{
+"pdb": "9fhb",
+"bin": "3.2-4.0",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "7kej",
+"bin": "3.2-4.0",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "9e0k",
+"bin": "3.2-4.0",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "6n9u",
+"bin": "3.2-4.0",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "6m0s",
+"bin": "3.2-4.0",
+"why": "no half maps; the bin's places without them are taken"
+},
+{
+"pdb": "7x8y",
+"bin": "4.0-4.5",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "6nuw",
+"bin": "4.0-4.5",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "6he5",
+"bin": "4.0-4.5",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "3cau",
+"bin": "4.0-4.5",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "6p6f",
+"bin": "4.0-4.5",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "9e28",
+"bin": "4.0-4.5",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "6n52",
+"bin": "4.0-4.5",
+"why": "no half maps; the bin's places without them are taken"
+},
+{
+"pdb": "7be9",
+"bin": "4.0-4.5",
+"why": "no half maps; the bin's places without them are taken"
+},
+{
+"pdb": "23ty",
+"bin": "4.0-4.5",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "6v85",
+"bin": "4.0-4.5",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "24vl",
+"bin": "4.0-4.5",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "8u9q",
+"bin": "4.0-4.5",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "9uxl",
+"bin": "4.0-4.5",
+"why": "box 512 > 400"
+},
+{
+"pdb": "7aft",
+"bin": "4.0-4.5",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "7y6n",
+"bin": "4.0-4.5",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "7ljf",
+"bin": "4.0-4.5",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "9l1q",
+"bin": "4.0-4.5",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "6um6",
+"bin": "4.0-4.5",
+"why": "no half maps; the bin's places without them are taken"
+},
+{
+"pdb": "7pdh",
+"bin": "4.0-4.5",
+"why": "under 5 atoms per residue (trace only)"
+}
+],
+"gt_candidates": [
+{
+"pdb": "8p73",
+"emd": 17516,
+"res": 2.0,
+"atoms": 5169,
+"residues": 766,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.7124999,
+"halves": true,
+"half_files": [
+"emd_17516_half_map_2.map.gz",
+"emd_17516_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of CAK in complex with inhibitor ICEC0829",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"bin": "gt"
+},
+{
+"pdb": "8zaj",
+"emd": 39878,
+"res": 2.0,
+"atoms": 3620,
+"residues": 540,
+"box": [
+300,
+300,
+300
+],
+"apix": 0.46,
+"halves": true,
+"half_files": [
+"emd_39878_half_map_1.map.gz",
+"emd_39878_half_map_2.map.gz"
+],
+"title": "Cryo-EM structure of a 55 kDa nucleoplasmin domain of AtFKBP53",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "9c4o",
+"emd": 45192,
+"res": 1.99,
+"atoms": 5283,
+"residues": 707,
+"box": [
+320,
+320,
+320
+],
+"apix": 0.82,
+"halves": true,
+"half_files": [
+"emd_45192_half_map_1.map.gz",
+"emd_45192_half_map_2.map.gz"
+],
+"title": "Cryo-EM structure of PqqU with ligand PQQ",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"bin": "gt"
+},
+{
+"pdb": "9o61",
+"emd": 70156,
+"res": 1.68,
+"atoms": 16392,
+"residues": 2040,
+"box": [
+360,
+360,
+360
+],
+"apix": 0.82000005,
+"halves": true,
+"half_files": [
+"emd_70156_half_map_1.map.gz",
+"emd_70156_half_map_2.map.gz"
+],
+"title": "R-phycoerythrin",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"bin": "gt"
+},
+{
+"pdb": "8zwb",
+"emd": 60522,
+"res": 1.83,
+"atoms": 21069,
+"residues": 1844,
+"box": [
+350,
+350,
+350
+],
+"apix": 0.729,
+"halves": true,
+"half_files": [
+"emd_60522_half_map_2.map.gz",
+"emd_60522_half_map_1.map.gz"
+],
+"title": "1.8 A resolution structure of the Photosystem I assembly intermediate lacking stromal subunits.",
+"na": 0,
+"glycan": 0,
+"ligand": 11,
+"bin": "gt"
+},
+{
+"pdb": "8p71",
+"emd": 17514,
+"res": 2.0,
+"atoms": 5217,
+"residues": 766,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.7124999,
+"halves": true,
+"half_files": [
+"emd_17514_half_map_2.map.gz",
+"emd_17514_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of CAK in complex with inhibitor ICEC0574",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt"
+},
+{
+"pdb": "9gmt",
+"emd": 51455,
+"res": 1.93,
+"atoms": 13753,
+"residues": 1794,
+"box": [
+360,
+360,
+360
+],
+"apix": 0.83,
+"halves": true,
+"half_files": [
+"emd_51455_half_map_1.map.gz",
+"emd_51455_half_map_2.map.gz"
+],
+"title": "Mtb PNPase Rv2783c Mutant L328F",
+"na": 1,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt"
+},
+{
+"pdb": "9ydq",
+"emd": 72826,
+"res": 1.94,
+"atoms": 8251,
+"residues": 1214,
+"box": [
+360,
+360,
+360
+],
+"apix": 0.82000005,
+"halves": true,
+"half_files": [
+"emd_72826_half_map_1.map.gz",
+"emd_72826_half_map_2.map.gz"
+],
+"title": "Human delta opioid receptor complex with mini-Gi and agonist DADLE and allosteric modulator MIPS3614",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt"
+},
+{
+"pdb": "9ylr",
+"emd": 73092,
+"res": 1.99,
+"atoms": 15987,
+"residues": 1832,
+"box": [
+280,
+280,
+280
+],
+"apix": 0.828,
+"halves": true,
+"half_files": [
+"emd_73092_half_map_2.map.gz",
+"emd_73092_half_map_1.map.gz"
+],
+"title": "Nucleosome scFv complex with a nick at SHL +5.3",
+"na": 3,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "9otp",
+"emd": 70844,
+"res": 1.95,
+"atoms": 29678,
+"residues": 3730,
+"box": [
+256,
+256,
+256
+],
+"apix": 0.664,
+"halves": true,
+"half_files": [
+"emd_70844_half_map_2.map.gz",
+"emd_70844_half_map_1.map.gz"
+],
+"title": "Human glutamine synthetase R298A decamer under turnover conditions",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"bin": "gt"
+},
+{
+"pdb": "8p72",
+"emd": 17515,
+"res": 1.9,
+"atoms": 5227,
+"residues": 766,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.7124999,
+"halves": true,
+"half_files": [
+"emd_17515_half_map_2.map.gz",
+"emd_17515_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of CAK in complex with inhibitor ICEC0768",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt"
+},
+{
+"pdb": "7kq5",
+"emd": 22992,
+"res": 2.0,
+"atoms": 2331,
+"residues": 265,
+"box": [
+342,
+342,
+342
+],
+"apix": 0.7193,
+"halves": true,
+"half_files": [
+"emd_22992_half_map_2.map.gz",
+"emd_22992_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of a thermostable encapsulin from T. maritima",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt"
+},
+{
+"pdb": "8tc1",
+"emd": 41150,
+"res": 1.92,
+"atoms": 26835,
+"residues": 3318,
+"box": [
+400,
+400,
+400
+],
+"apix": 0.84,
+"halves": true,
+"half_files": [
+"emd_41150_half_map_2.map.gz",
+"emd_41150_half_map_1.map.gz"
+],
+"title": "Cryo-EM Structure of Spike Glycoprotein from Civet Coronavirus 007 in Closed Conformation",
+"na": 0,
+"glycan": 2,
+"ligand": 2,
+"bin": "gt"
+},
+{
+"pdb": "9ovp",
+"emd": 70905,
+"res": 1.89,
+"atoms": 29091,
+"residues": 3978,
+"box": [
+400,
+400,
+400
+],
+"apix": 0.824,
+"halves": true,
+"half_files": [
+"emd_70905_half_map_1.map.gz",
+"emd_70905_half_map_2.map.gz"
+],
+"title": "Cryo-EM structure of HCoV-OC43-C2 Spike glycoprotein in complex with 9O-acetyl GD3 sialoglycan",
+"na": 0,
+"glycan": 1,
+"ligand": 2,
+"bin": "gt"
+},
+{
+"pdb": "25sb",
+"emd": 80337,
+"res": 2.0,
+"atoms": 19240,
+"residues": 2560,
+"box": [
+400,
+400,
+400
+],
+"apix": 0.738,
+"halves": true,
+"half_files": [
+"emd_80337_half_map_1.map.gz",
+"emd_80337_half_map_2.map.gz"
+],
+"title": "CyroEM structure of the complex between Shiga toxin Stx1a B subunit and neutralising Fab fragment of RDS059",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "8d1n",
+"emd": 27136,
+"res": 1.93,
+"atoms": 15836,
+"residues": 1725,
+"box": [
+200,
+200,
+200
+],
+"apix": 0.5478,
+"halves": true,
+"half_files": [
+"emd_27136_half_map_1.map.gz",
+"emd_27136_half_map_2.map.gz"
+],
+"title": "bBest2_345 Ca2+-bound open state",
+"na": 0,
+"glycan": 0,
+"ligand": 4,
+"bin": "gt"
+},
+{
+"pdb": "8p79",
+"emd": 17522,
+"res": 1.7,
+"atoms": 5256,
+"residues": 766,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.7124999,
+"halves": true,
+"half_files": [
+"emd_17522_half_map_1.map.gz",
+"emd_17522_half_map_2.map.gz"
+],
+"title": "Cryo-EM structure of CAK with averaged inhibitor density",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "8p75",
+"emd": 17518,
+"res": 2.0,
+"atoms": 5181,
+"residues": 766,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.7124999,
+"halves": true,
+"half_files": [
+"emd_17518_half_map_1.map.gz",
+"emd_17518_half_map_2.map.gz"
+],
+"title": "Cryo-EM structure of CAK in complex with inhibitor ICEC0880 (ring-down conformation)",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt"
+},
+{
+"pdb": "8plz",
+"emd": 17754,
+"res": 1.9,
+"atoms": 5271,
+"residues": 766,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.7124999,
+"halves": true,
+"half_files": [
+"emd_17754_half_map_1.map.gz",
+"emd_17754_half_map_2.map.gz"
+],
+"title": "Cryo-EM structure of CAK in complex with inhibitor CT7030",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt"
+},
+{
+"pdb": "32lk",
+"emd": 58942,
+"res": 1.83,
+"atoms": 18458,
+"residues": 3054,
+"box": [
+360,
+360,
+360
+],
+"apix": 0.647,
+"halves": true,
+"half_files": [
+"emd_58942_half_map_2.map.gz",
+"emd_58942_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of CRU1 cruciferin homohexamer, an 11S globulin from Brassica napus",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "8p6y",
+"emd": 17511,
+"res": 1.9,
+"atoms": 5266,
+"residues": 766,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.7124999,
+"halves": true,
+"half_files": [
+"emd_17511_half_map_2.map.gz",
+"emd_17511_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of CAK in complex with nucleotide analogue ATPgS",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"bin": "gt"
+},
+{
+"pdb": "8foz",
+"emd": 29357,
+"res": 2.0,
+"atoms": 23648,
+"residues": 4152,
+"box": [
+400,
+400,
+400
+],
+"apix": 0.84300005,
+"halves": true,
+"half_files": [
+"emd_29357_half_map_2.map.gz",
+"emd_29357_half_map_1.map.gz"
+],
+"title": "Human IMPDH2 mutant - L245P, treated with ATP, IMP, and NAD+; filament assembly interface reconstruction",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"bin": "gt"
+},
+{
+"pdb": "8p6w",
+"emd": 17509,
+"res": 1.9,
+"atoms": 5243,
+"residues": 766,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.7124999,
+"halves": true,
+"half_files": [
+"emd_17509_half_map_2.map.gz",
+"emd_17509_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of CAK in complex with inhibitor BS-181",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt"
+},
+{
+"pdb": "8uem",
+"emd": 42164,
+"res": 1.85,
+"atoms": 19597,
+"residues": 2506,
+"box": [
+324,
+324,
+324
+],
+"apix": 0.82,
+"halves": true,
+"half_files": [
+"emd_42164_half_map_2.map.gz",
+"emd_42164_half_map_1.map.gz"
+],
+"title": "The CryoEM structure of the high affinity Carbon monoxide dehydrogenase from Mycobacterium smegmatis",
+"na": 0,
+"glycan": 0,
+"ligand": 3,
+"bin": "gt"
+},
+{
+"pdb": "36bt",
+"emd": 77368,
+"res": 1.85,
+"atoms": 8232,
+"residues": 1055,
+"box": [
+250,
+250,
+250
+],
+"apix": 0.571,
+"halves": true,
+"half_files": [
+"emd_77368_half_map_2.map.gz",
+"emd_77368_half_map_1.map.gz"
+],
+"title": "HIV-1 reverse transcriptase in complex with DNAddG Aptamer and unincorporated ISL-triphosphate",
+"na": 1,
+"glycan": 0,
+"ligand": 2,
+"bin": "gt"
+},
+{
+"pdb": "9mj9",
+"emd": 44378,
+"res": 2.0,
+"atoms": 13047,
+"residues": 1724,
+"box": [
+360,
+360,
+360
+],
+"apix": 0.83500004,
+"halves": true,
+"half_files": [
+"emd_44378_half_map_1.map.gz",
+"emd_44378_half_map_2.map.gz"
+],
+"title": "Condensing wing of FASN with phosphopantetheine-modified partial ACP",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "9grd",
+"emd": 51521,
+"res": 1.99,
+"atoms": 12196,
+"residues": 1552,
+"box": [
+256,
+256,
+256
+],
+"apix": 0.84,
+"halves": true,
+"half_files": [
+"emd_51521_half_map_1.map.gz",
+"emd_51521_half_map_2.map.gz"
+],
+"title": "Cryo-electron microscopy structure of glucose/xylose isomerase from Streptomyces rubiginosus with cobalt ions in the active site",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt"
+},
+{
+"pdb": "9mj1",
+"emd": 48306,
+"res": 1.9,
+"atoms": 19979,
+"residues": 2862,
+"box": [
+360,
+360,
+360
+],
+"apix": 0.82420003,
+"halves": true,
+"half_files": [
+"emd_48306_half_map_2.map.gz",
+"emd_48306_half_map_1.map.gz"
+],
+"title": "Native tagless Lassa virus spike complex bound at pH 8.0",
+"na": 0,
+"glycan": 10,
+"ligand": 2,
+"bin": "gt"
+},
+{
+"pdb": "8t6r",
+"emd": 41078,
+"res": 1.78,
+"atoms": 2380,
+"residues": 310,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.84,
+"halves": true,
+"half_files": [
+"emd_41078_half_map_1.map.gz",
+"emd_41078_half_map_2.map.gz"
+],
+"title": "Acinetobacter baumannii 118362 family 2A cargo-loaded encapsulin shell",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "8d1f",
+"emd": 27128,
+"res": 1.82,
+"atoms": 17376,
+"residues": 2030,
+"box": [
+288,
+288,
+288
+],
+"apix": 0.39194,
+"halves": true,
+"half_files": [
+"emd_27128_half_map_2.map.gz",
+"emd_27128_half_map_1.map.gz"
+],
+"title": "hBest2 5mM Ca2+ (Ca2+-bound) closed state",
+"na": 0,
+"glycan": 0,
+"ligand": 4,
+"bin": "gt"
+},
+{
+"pdb": "11nu",
+"emd": 75871,
+"res": 1.97,
+"atoms": 12229,
+"residues": 1372,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.73499995,
+"halves": true,
+"half_files": [
+"emd_75871_half_map_2.map.gz",
+"emd_75871_half_map_1.map.gz"
+],
+"title": "Rabbit muscle Aldolase (D2 symmetry) determined using the TFS Vitrobot Mark IV in the presence of 0x SurfACT",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "8p6x",
+"emd": 17510,
+"res": 1.9,
+"atoms": 5284,
+"residues": 766,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.7124999,
+"halves": true,
+"half_files": [
+"emd_17510_half_map_2.map.gz",
+"emd_17510_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of CAK in complex with inhibitor BS-194",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt"
+},
+{
+"pdb": "7smk",
+"emd": 25201,
+"res": 1.98,
+"atoms": 4729,
+"residues": 642,
+"box": [
+242,
+242,
+242
+],
+"apix": 0.6005898,
+"halves": true,
+"half_files": [
+"emd_25201_half_map_2.map.gz",
+"emd_25201_half_map_1.map.gz"
+],
+"title": "H. neapolitanus carboxysomal rubisco/CsoSCA-peptide (1-50)complex",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "8p76",
+"emd": 17519,
+"res": 2.0,
+"atoms": 5261,
+"residues": 766,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.7124999,
+"halves": true,
+"half_files": [
+"emd_17519_half_map_2.map.gz",
+"emd_17519_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of CAK in complex with inhibitor ICEC0914",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt"
+},
+{
+"pdb": "8orm",
+"emd": 17129,
+"res": 1.9,
+"atoms": 5341,
+"residues": 766,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.7124999,
+"halves": true,
+"half_files": [
+"emd_17129_half_map_2.map.gz",
+"emd_17129_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of CAK-THZ1",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt"
+},
+{
+"pdb": "9gxg",
+"emd": 51660,
+"res": 1.92,
+"atoms": 28265,
+"residues": 3492,
+"box": [
+400,
+400,
+400
+],
+"apix": 0.9125,
+"halves": true,
+"half_files": [
+"emd_51660_half_map_2.map.gz",
+"emd_51660_half_map_1.map.gz"
+],
+"title": "Structure of the SARS-CoV spike glycoprotein in complex with a biparatopic Bicycle molecule",
+"na": 0,
+"glycan": 1,
+"ligand": 4,
+"bin": "gt"
+},
+{
+"pdb": "9nyi",
+"emd": 49920,
+"res": 1.98,
+"atoms": 11736,
+"residues": 1508,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.736,
+"halves": true,
+"half_files": [
+"emd_49920_half_map_2.map.gz",
+"emd_49920_half_map_1.map.gz"
+],
+"title": "Structure of HalA in complex with oligodeoxyadenylate",
+"na": 1,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "9o19",
+"emd": 49999,
+"res": 2.0,
+"atoms": 29299,
+"residues": 3848,
+"box": [
+400,
+400,
+400
+],
+"apix": 0.83,
+"halves": true,
+"half_files": [
+"emd_49999_half_map_2.map.gz",
+"emd_49999_half_map_1.map.gz"
+],
+"title": "Pseudomonas aeruginosa ATPase State1",
+"na": 0,
+"glycan": 0,
+"ligand": 4,
+"bin": "gt"
+},
+{
+"pdb": "8uxt",
+"emd": 42775,
+"res": 1.77,
+"atoms": 11270,
+"residues": 1596,
+"box": [
+320,
+320,
+320
+],
+"apix": 0.65,
+"halves": true,
+"half_files": [
+"emd_42775_half_map_2.map.gz",
+"emd_42775_half_map_1.map.gz"
+],
+"title": "Acinetobacter baumannii Tse15 Rhs effector, toxin cleavage mutant (D1369N, D1391N)",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "9gms",
+"emd": 51454,
+"res": 1.98,
+"atoms": 13744,
+"residues": 1794,
+"box": [
+360,
+360,
+360
+],
+"apix": 0.83,
+"halves": true,
+"half_files": [
+"emd_51454_half_map_1.map.gz",
+"emd_51454_half_map_2.map.gz"
+],
+"title": "Mtb PNPase Rv2783c",
+"na": 1,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt"
+},
+{
+"pdb": "8b4o",
+"emd": 15851,
+"res": 2.0,
+"atoms": 6156,
+"residues": 846,
+"box": [
+256,
+256,
+256
+],
+"apix": 0.837,
+"halves": true,
+"half_files": [
+"emd_15851_half_map_2.map.gz",
+"emd_15851_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of cytochrome bd oxidase from C. glutamicum",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"bin": "gt"
+},
+{
+"pdb": "10ed",
+"emd": 75104,
+"res": 1.95,
+"atoms": 5448,
+"residues": 664,
+"box": [
+320,
+320,
+320
+],
+"apix": 0.731,
+"halves": true,
+"half_files": [
+"emd_75104_half_map_2.map.gz",
+"emd_75104_half_map_1.map.gz"
+],
+"title": "CbrXA SLC5-STAC domains",
+"na": 0,
+"glycan": 0,
+"ligand": 3,
+"bin": "gt"
+},
+{
+"pdb": "9jsv",
+"emd": 61784,
+"res": 1.79,
+"atoms": 2144,
+"residues": 272,
+"box": [
+90,
+90,
+90
+],
+"apix": 0.87839997,
+"halves": true,
+"half_files": [
+"emd_61784_half_map_1.map.gz",
+"emd_61784_half_map_2.map.gz"
+],
+"title": "G175S mutant native PMEL amyloid",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "8p78",
+"emd": 17521,
+"res": 1.9,
+"atoms": 5304,
+"residues": 766,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.7124999,
+"halves": true,
+"half_files": [
+"emd_17521_half_map_2.map.gz",
+"emd_17521_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of CAK in complex with inhibitor dinaciclib",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt"
+},
+{
+"pdb": "9jsu",
+"emd": 61783,
+"res": 1.79,
+"atoms": 2040,
+"residues": 264,
+"box": [
+90,
+90,
+90
+],
+"apix": 0.87839997,
+"halves": true,
+"half_files": [
+"emd_61783_half_map_1.map.gz",
+"emd_61783_half_map_2.map.gz"
+],
+"title": "Wild-type native PMEL amyloid - polymorph 2",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "8zgp",
+"emd": 60086,
+"res": 1.89,
+"atoms": 12156,
+"residues": 1502,
+"box": [
+368,
+368,
+368
+],
+"apix": 0.752,
+"halves": true,
+"half_files": [
+"emd_60086_half_map_2.map.gz",
+"emd_60086_half_map_1.map.gz"
+],
+"title": "CryoEM structure of dimeric quinol dependent nitric oxide reductase from Neisseria meningitidis",
+"na": 0,
+"glycan": 0,
+"ligand": 3,
+"bin": "gt"
+},
+{
+"pdb": "9zb9",
+"emd": 73979,
+"res": 1.95,
+"atoms": 13724,
+"residues": 1806,
+"box": [
+155,
+189,
+141
+],
+"apix": 0.689,
+"halves": true,
+"half_files": [
+"emd_73979_half_map_2.map.gz",
+"emd_73979_half_map_1.map.gz"
+],
+"title": "Cryo-EM Structure of Human GGPPS Bound to Selective Inhibitor CML-07-119",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"bin": "gt"
+},
+{
+"pdb": "8g17",
+"emd": 29664,
+"res": 1.98,
+"atoms": 10016,
+"residues": 1336,
+"box": [
+240,
+240,
+240
+],
+"apix": 0.835,
+"halves": true,
+"half_files": [
+"emd_29664_half_map_2.map.gz",
+"emd_29664_half_map_1.map.gz"
+],
+"title": "CryoEM structure of wild-type GAPDH",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "7vz4",
+"emd": 32220,
+"res": 1.89,
+"atoms": 11843,
+"residues": 1304,
+"box": [
+320,
+320,
+320
+],
+"apix": 0.65,
+"halves": false,
+"half_files": [],
+"title": "Cryo-EM structure of human nucleosome core particle composed of the Widom 601L DNA sequence",
+"na": 2,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "8f0j",
+"emd": 28758,
+"res": 2.0,
+"atoms": 9678,
+"residues": 1492,
+"box": [
+320,
+320,
+320
+],
+"apix": 0.65,
+"halves": true,
+"half_files": [
+"emd_28758_half_map_2.map.gz",
+"emd_28758_half_map_1.map.gz"
+],
+"title": "Calcitonin Receptor in complex with Gs and Pramlintide analogue peptide San45",
+"na": 0,
+"glycan": 0,
+"ligand": 6,
+"bin": "gt"
+},
+{
+"pdb": "7z18",
+"emd": 14444,
+"res": 1.98,
+"atoms": 18999,
+"residues": 2540,
+"box": [
+386,
+386,
+386
+],
+"apix": 0.9218912,
+"halves": true,
+"half_files": [
+"emd_14444_half_map_2.map.gz",
+"emd_14444_half_map_1.map.gz"
+],
+"title": "E. coli C-P lyase bound to a PhnK ABC dimer and ATP",
+"na": 0,
+"glycan": 0,
+"ligand": 4,
+"bin": "gt"
+},
+{
+"pdb": "8p6v",
+"emd": 17508,
+"res": 1.9,
+"atoms": 5243,
+"residues": 766,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.7124999,
+"halves": true,
+"half_files": [
+"emd_17508_half_map_2.map.gz",
+"emd_17508_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of CAK in complex with inhibitor ICEC0942",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt"
+},
+{
+"pdb": "8f0k",
+"emd": 28759,
+"res": 1.9,
+"atoms": 10553,
+"residues": 1641,
+"box": [
+320,
+320,
+320
+],
+"apix": 0.8125,
+"halves": true,
+"half_files": [
+"emd_28759_half_map_2.map.gz",
+"emd_28759_half_map_1.map.gz"
+],
+"title": "Human Amylin3 Receptor in complex with Gs and Pramlintide analogue peptide San385",
+"na": 0,
+"glycan": 0,
+"ligand": 5,
+"bin": "gt"
+},
+{
+"pdb": "36cw",
+"emd": 77393,
+"res": 1.9,
+"atoms": 8200,
+"residues": 1055,
+"box": [
+154,
+198,
+236
+],
+"apix": 0.571,
+"halves": true,
+"half_files": [
+"emd_77393_half_map_2.map.gz",
+"emd_77393_half_map_1.map.gz"
+],
+"title": "HIV-1 reverse transcriptase (F227C) in complex with DNAddG Aptamer and unincorporated ISL-triphosphate",
+"na": 1,
+"glycan": 0,
+"ligand": 2,
+"bin": "gt"
+},
+{
+"pdb": "8p77",
+"emd": 17520,
+"res": 1.8,
+"atoms": 5271,
+"residues": 766,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.7124999,
+"halves": true,
+"half_files": [
+"emd_17520_half_map_2.map.gz",
+"emd_17520_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of CAK in complex with inhibitor ICEC0943",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt"
+},
+{
+"pdb": "9z7a",
+"emd": 73873,
+"res": 1.99,
+"atoms": 9014,
+"residues": 1472,
+"box": [
+320,
+320,
+320
+],
+"apix": 0.938,
+"halves": true,
+"half_files": [
+"emd_73873_half_map_1.map.gz",
+"emd_73873_half_map_2.map.gz"
+],
+"title": "Cryo-EM structure of Secreted extracellular protein A (SepA) from Shigella flexneri complexed with the fragment antigen binding domain of monoclonal antibody 40",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "8dbi",
+"emd": 27285,
+"res": 2.0,
+"atoms": 14496,
+"residues": 1908,
+"box": [
+320,
+320,
+320
+],
+"apix": 0.827,
+"halves": true,
+"half_files": [
+"emd_27285_half_map_2.map.gz",
+"emd_27285_half_map_1.map.gz"
+],
+"title": "Human PRPS1 with Phosphate, ATP, and R5P; Hexamer",
+"na": 0,
+"glycan": 0,
+"ligand": 4,
+"bin": "gt"
+},
+{
+"pdb": "8zr4",
+"emd": 60391,
+"res": 1.9,
+"atoms": 20526,
+"residues": 2564,
+"box": [
+350,
+350,
+350
+],
+"apix": 0.92,
+"halves": true,
+"half_files": [
+"emd_60391_half_map_2.map.gz",
+"emd_60391_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of the N2-4N2C402 complex at a resolution of 1.9 angstrom",
+"na": 0,
+"glycan": 1,
+"ligand": 2,
+"bin": "gt"
+},
+{
+"pdb": "9uc6",
+"emd": 64036,
+"res": 1.94,
+"atoms": 8379,
+"residues": 606,
+"box": [
+256,
+256,
+256
+],
+"apix": 0.859,
+"halves": true,
+"half_files": [
+"emd_64036_half_map_1.map.gz",
+"emd_64036_half_map_2.map.gz"
+],
+"title": "Cryo-EM structure of the Lhcp trimer from Ostreococcus tauri at 1.94 angstrom resolution",
+"na": 0,
+"glycan": 0,
+"ligand": 11,
+"bin": "gt"
+},
+{
+"pdb": "9xxt",
+"emd": 67374,
+"res": 2.0,
+"atoms": 8333,
+"residues": 1246,
+"box": [
+320,
+320,
+320
+],
+"apix": 0.74,
+"halves": true,
+"half_files": [
+"emd_67374_half_map_2.map.gz",
+"emd_67374_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of lysophosphatidylserine (18:0)-bound GPR174-Gs complex",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt"
+},
+{
+"pdb": "7uur",
+"emd": 26801,
+"res": 1.67,
+"atoms": 13683,
+"residues": 1670,
+"box": [
+300,
+300,
+300
+],
+"apix": 0.82,
+"halves": true,
+"half_files": [
+"emd_26801_half_map_2.map.gz",
+"emd_26801_half_map_1.map.gz"
+],
+"title": "The 1.67 Angstrom CryoEM structure of the [NiFe]-hydrogenase Huc from Mycobacterium smegmatis - catalytic dimer (Huc2S2L)",
+"na": 0,
+"glycan": 0,
+"ligand": 6,
+"bin": "gt"
+},
+{
+"pdb": "9jsx",
+"emd": 61786,
+"res": 1.79,
+"atoms": 2144,
+"residues": 272,
+"box": [
+90,
+90,
+90
+],
+"apix": 0.87839997,
+"halves": true,
+"half_files": [
+"emd_61786_half_map_1.map.gz",
+"emd_61786_half_map_2.map.gz"
+],
+"title": "G175S PMEL CAF amyloid - in vitro polymerized",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "8z4v",
+"emd": 39770,
+"res": 1.7,
+"atoms": 8392,
+"residues": 928,
+"box": [
+400,
+400,
+400
+],
+"apix": 0.67,
+"halves": true,
+"half_files": [
+"emd_39770_half_map_2.map.gz",
+"emd_39770_half_map_1.map.gz"
+],
+"title": "LH2 complex from Ectothiorhodospira haloalkaliphila at near-atomic resolution",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"bin": "gt"
+},
+{
+"pdb": "9hli",
+"emd": 52255,
+"res": 2.0,
+"atoms": 11870,
+"residues": 1548,
+"box": [
+200,
+200,
+200
+],
+"apix": 0.9,
+"halves": true,
+"half_files": [
+"emd_52255_half_map_2.map.gz",
+"emd_52255_half_map_1.map.gz"
+],
+"title": "Influenza Neuraminidase in complex with N-Acyl Oseltamivir inhibitor",
+"na": 0,
+"glycan": 0,
+"ligand": 3,
+"bin": "gt"
+},
+{
+"pdb": "7mbx",
+"emd": 23749,
+"res": 1.95,
+"atoms": 8433,
+"residues": 1387,
+"box": [
+288,
+288,
+288
+],
+"apix": 0.794444,
+"halves": true,
+"half_files": [
+"emd_23749_half_map_2.map.gz",
+"emd_23749_half_map_1.map.gz"
+],
+"title": "Human Cholecystokinin 1 receptor (CCK1R) Gs complex",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt"
+},
+{
+"pdb": "9shm",
+"emd": 54904,
+"res": 2.0,
+"atoms": 7988,
+"residues": 1020,
+"box": [
+336,
+336,
+336
+],
+"apix": 0.904,
+"halves": true,
+"half_files": [
+"emd_54904_half_map_2.map.gz",
+"emd_54904_half_map_1.map.gz"
+],
+"title": "Structure of trans-basal conformer of human CBS trapped in PLP-aminoacrylate intermediate state (CBS PLP-AA)- by single particle approach",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"bin": "gt"
+},
+{
+"pdb": "8f2b",
+"emd": 28812,
+"res": 2.0,
+"atoms": 10360,
+"residues": 1641,
+"box": [
+320,
+320,
+320
+],
+"apix": 0.65,
+"halves": true,
+"half_files": [
+"emd_28812_half_map_2.map.gz",
+"emd_28812_half_map_1.map.gz"
+],
+"title": "Amylin 3 Receptor in complex with Gs and Pramlintide analogue peptide San45",
+"na": 0,
+"glycan": 0,
+"ligand": 5,
+"bin": "gt"
+},
+{
+"pdb": "9jsw",
+"emd": 61785,
+"res": 1.94,
+"atoms": 2176,
+"residues": 280,
+"box": [
+90,
+90,
+90
+],
+"apix": 0.87839997,
+"halves": true,
+"half_files": [
+"emd_61785_half_map_1.map.gz",
+"emd_61785_half_map_2.map.gz"
+],
+"title": "Wild-type PMEL CAF amyloid -in vitro polymerized",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "8p70",
+"emd": 17513,
+"res": 2.0,
+"atoms": 5282,
+"residues": 766,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.7124999,
+"halves": true,
+"half_files": [
+"emd_17513_half_map_2.map.gz",
+"emd_17513_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of CAK in complex with inhibitor ICEC0510-S",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt"
+},
+{
+"pdb": "7mij",
+"emd": 23853,
+"res": 1.98,
+"atoms": 23010,
+"residues": 3232,
+"box": [
+320,
+320,
+320
+],
+"apix": 0.86,
+"halves": false,
+"half_files": [],
+"title": "Mouse TRPV3 in MSP2N2 nanodiscs, closed state at 4 degrees Celsius",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"bin": "gt"
+},
+{
+"pdb": "9w0g",
+"emd": 65504,
+"res": 2.0,
+"atoms": 6572,
+"residues": 891,
+"box": [
+224,
+224,
+224
+],
+"apix": 0.93100005,
+"halves": true,
+"half_files": [
+"emd_65504_half_map_2.map.gz",
+"emd_65504_half_map_1.map.gz"
+],
+"title": "CryoEM structure of EV-D68 strain Fermon in complex with MFSD6-R196-L226",
+"na": 0,
+"glycan": 2,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "9w1c",
+"emd": 65526,
+"res": 1.92,
+"atoms": 8480,
+"residues": 928,
+"box": [
+400,
+400,
+400
+],
+"apix": 0.67,
+"halves": true,
+"half_files": [
+"emd_65526_half_map_2.map.gz",
+"emd_65526_half_map_1.map.gz"
+],
+"title": "LH2 complex from Ectothiorhodospira haloalkaliphila with inhibited carotenoid biosynthesis",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"bin": "gt"
+},
+{
+"pdb": "8d1i",
+"emd": 27131,
+"res": 1.82,
+"atoms": 17175,
+"residues": 2925,
+"box": [
+288,
+288,
+288
+],
+"apix": 0.39194,
+"halves": true,
+"half_files": [
+"emd_27131_half_map_2.map.gz",
+"emd_27131_half_map_1.map.gz"
+],
+"title": "hBest1 1uM Ca2+ (Ca2+-bound) closed state",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"bin": "gt"
+},
+{
+"pdb": "9gre",
+"emd": 51522,
+"res": 2.0,
+"atoms": 12240,
+"residues": 1552,
+"box": [
+256,
+256,
+256
+],
+"apix": 0.84,
+"halves": true,
+"half_files": [
+"emd_51522_half_map_1.map.gz",
+"emd_51522_half_map_2.map.gz"
+],
+"title": "Cryo-electron microscopy structure of glucose/xylose isomerase from Streptomyces rubiginosus with magnesium ions in the active site",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt"
+},
+{
+"pdb": "9b73",
+"emd": 44299,
+"res": 1.96,
+"atoms": 8016,
+"residues": 1197,
+"box": [
+240,
+240,
+240
+],
+"apix": 0.82,
+"halves": true,
+"half_files": [
+"emd_44299_half_map_2.map.gz",
+"emd_44299_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of the desensitised ATP-bound human P2X1 receptor",
+"na": 0,
+"glycan": 0,
+"ligand": 3,
+"bin": "gt"
+},
+{
+"pdb": "8d1e",
+"emd": 27127,
+"res": 1.78,
+"atoms": 17340,
+"residues": 2030,
+"box": [
+270,
+270,
+270
+],
+"apix": 0.40577778,
+"halves": true,
+"half_files": [
+"emd_27127_half_map_2.map.gz",
+"emd_27127_half_map_1.map.gz"
+],
+"title": "hBest2 1uM Ca2+ (Ca2+-bound) closed state",
+"na": 0,
+"glycan": 0,
+"ligand": 4,
+"bin": "gt"
+},
+{
+"pdb": "9ovn",
+"emd": 70903,
+"res": 1.93,
+"atoms": 29160,
+"residues": 3978,
+"box": [
+400,
+400,
+400
+],
+"apix": 0.824,
+"halves": true,
+"half_files": [
+"emd_70903_half_map_1.map.gz",
+"emd_70903_half_map_2.map.gz"
+],
+"title": "Cryo-EM structure of HCoV-OC43-C2 Spike glycoprotein",
+"na": 0,
+"glycan": 2,
+"ligand": 1,
+"bin": "gt"
+},
+{
+"pdb": "7o6q",
+"emd": 12740,
+"res": 1.88,
+"atoms": 7999,
+"residues": 1160,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.657,
+"halves": false,
+"half_files": [],
+"title": "Structure of the borneol dehydrogenase 1 of salvia rosmarinus",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "9ikc",
+"emd": 60655,
+"res": 1.9,
+"atoms": 12555,
+"residues": 1710,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.65,
+"halves": true,
+"half_files": [
+"emd_60655_half_map_2.map.gz",
+"emd_60655_half_map_1.map.gz"
+],
+"title": "Orf virus scaffolding protein Orfv075",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "9uar",
+"emd": 63990,
+"res": 1.99,
+"atoms": 18848,
+"residues": 2224,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.707,
+"halves": true,
+"half_files": [
+"emd_63990_half_map_2.map.gz",
+"emd_63990_half_map_1.map.gz"
+],
+"title": "CTP synthase DON-state",
+"na": 0,
+"glycan": 0,
+"ligand": 5,
+"bin": "gt"
+},
+{
+"pdb": "8uy6",
+"emd": 42793,
+"res": 1.9,
+"atoms": 22616,
+"residues": 3056,
+"box": [
+350,
+350,
+350
+],
+"apix": 0.832,
+"halves": true,
+"half_files": [
+"emd_42793_half_map_1.map.gz",
+"emd_42793_half_map_2.map.gz"
+],
+"title": "Aquaporin Z with ALFA tag and bound to nanobody",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt"
+},
+{
+"pdb": "6zgl",
+"emd": 11210,
+"res": 1.9,
+"atoms": 15760,
+"residues": 2004,
+"box": [
+300,
+300,
+300
+],
+"apix": 0.646,
+"halves": false,
+"half_files": [],
+"title": "Structure of DPS determined by movement-free cryoEM with zero dose extrapolation",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "8dbj",
+"emd": 27286,
+"res": 2.0,
+"atoms": 28992,
+"residues": 3816,
+"box": [
+320,
+320,
+320
+],
+"apix": 0.827,
+"halves": true,
+"half_files": [
+"emd_27286_half_map_2.map.gz",
+"emd_27286_half_map_1.map.gz"
+],
+"title": "Human PRPS1 with Phosphate, ATP, and R5P; Filament Interface",
+"na": 0,
+"glycan": 0,
+"ligand": 4,
+"bin": "gt"
+},
+{
+"pdb": "9ydp",
+"emd": 72825,
+"res": 1.95,
+"atoms": 8214,
+"residues": 1214,
+"box": [
+360,
+360,
+360
+],
+"apix": 0.82000005,
+"halves": true,
+"half_files": [
+"emd_72825_half_map_1.map.gz",
+"emd_72825_half_map_2.map.gz"
+],
+"title": "Human delta opioid receptor complex with mini-Gi and agonist DADLE",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "8quo",
+"emd": 18662,
+"res": 1.94,
+"atoms": 11144,
+"residues": 1185,
+"box": [
+352,
+352,
+352
+],
+"apix": 0.83,
+"halves": true,
+"half_files": [
+"emd_18662_half_map_2.map.gz",
+"emd_18662_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of coproheme decarboxylase from Corynebacterium diphtheriae in complex with heme b",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt"
+},
+{
+"pdb": "9w4y",
+"emd": 65646,
+"res": 2.0,
+"atoms": 6553,
+"residues": 891,
+"box": [
+224,
+224,
+224
+],
+"apix": 0.93100005,
+"halves": true,
+"half_files": [
+"emd_65646_half_map_2.map.gz",
+"emd_65646_half_map_1.map.gz"
+],
+"title": "CryoEM structure of EV-D68 strain Fermon in complex with MFSD6-R196-L226",
+"na": 0,
+"glycan": 2,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "8d1h",
+"emd": 27130,
+"res": 1.94,
+"atoms": 17156,
+"residues": 2030,
+"box": [
+288,
+288,
+288
+],
+"apix": 0.39194,
+"halves": true,
+"half_files": [
+"emd_27130_half_map_2.map.gz",
+"emd_27130_half_map_1.map.gz"
+],
+"title": "hBest2 Ca2+-unbound closed state",
+"na": 0,
+"glycan": 0,
+"ligand": 3,
+"bin": "gt"
+},
+{
+"pdb": "11nx",
+"emd": 75874,
+"res": 1.98,
+"atoms": 12266,
+"residues": 1372,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.73499995,
+"halves": true,
+"half_files": [
+"emd_75874_half_map_2.map.gz",
+"emd_75874_half_map_1.map.gz"
+],
+"title": "Rabbit muscle Aldolase (D2 symmetry) determined using the TFS Vitrobot Mark IV in the presence of 1x SurfACT",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "9jst",
+"emd": 61782,
+"res": 1.79,
+"atoms": 2176,
+"residues": 280,
+"box": [
+90,
+90,
+90
+],
+"apix": 0.87839997,
+"halves": true,
+"half_files": [
+"emd_61782_half_map_2.map.gz",
+"emd_61782_half_map_1.map.gz"
+],
+"title": "Wild-type native PMEL amyloid - polymorph 1",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt"
+},
+{
+"pdb": "9dmu",
+"emd": 47016,
+"res": 1.82,
+"atoms": 24084,
+"residues": 4144,
+"box": [
+360,
+360,
+360
+],
+"apix": 0.82549995,
+"halves": true,
+"half_files": [
+"emd_47016_half_map_2.map.gz",
+"emd_47016_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of IMPDH2 bound to IMP and GAD",
+"na": 0,
+"glycan": 0,
+"ligand": 3,
+"bin": "gt"
+},
+{
+"pdb": "9hlg",
+"emd": 52253,
+"res": 2.0,
+"atoms": 11845,
+"residues": 1548,
+"box": [
+200,
+200,
+200
+],
+"apix": 0.9,
+"halves": true,
+"half_files": [
+"emd_52253_half_map_2.map.gz",
+"emd_52253_half_map_1.map.gz"
+],
+"title": "Influenza Neuraminidase in complex with N-Acyl Oseltamivir inhibitor",
+"na": 0,
+"glycan": 0,
+"ligand": 3,
+"bin": "gt"
+},
+{
+"pdb": "9dms",
+"emd": 47014,
+"res": 1.92,
+"atoms": 20425,
+"residues": 2950,
+"box": [
+400,
+400,
+400
+],
+"apix": 0.935,
+"halves": true,
+"half_files": [
+"emd_47014_half_map_2.map.gz",
+"emd_47014_half_map_1.map.gz"
+],
+"title": "Human muscle nAChR with fab6-bound",
+"na": 0,
+"glycan": 2,
+"ligand": 3,
+"bin": "gt"
+}
+],
+"gt": [
+{
+"pdb": "8p73",
+"emd": 17516,
+"res": 2.0,
+"atoms": 5169,
+"residues": 766,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.7124999,
+"halves": true,
+"half_files": [
+"emd_17516_half_map_2.map.gz",
+"emd_17516_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of CAK in complex with inhibitor ICEC0829",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"bin": "gt",
+"rot_outliers": 10
+},
+{
+"pdb": "8zaj",
+"emd": 39878,
+"res": 2.0,
+"atoms": 3620,
+"residues": 540,
+"box": [
+300,
+300,
+300
+],
+"apix": 0.46,
+"halves": true,
+"half_files": [
+"emd_39878_half_map_1.map.gz",
+"emd_39878_half_map_2.map.gz"
+],
+"title": "Cryo-EM structure of a 55 kDa nucleoplasmin domain of AtFKBP53",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt",
+"rot_outliers": 13
+},
+{
+"pdb": "9c4o",
+"emd": 45192,
+"res": 1.99,
+"atoms": 5283,
+"residues": 707,
+"box": [
+320,
+320,
+320
+],
+"apix": 0.82,
+"halves": true,
+"half_files": [
+"emd_45192_half_map_1.map.gz",
+"emd_45192_half_map_2.map.gz"
+],
+"title": "Cryo-EM structure of PqqU with ligand PQQ",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"bin": "gt",
+"rot_outliers": 2
+},
+{
+"pdb": "9o61",
+"emd": 70156,
+"res": 1.68,
+"atoms": 16392,
+"residues": 2040,
+"box": [
+360,
+360,
+360
+],
+"apix": 0.82000005,
+"halves": true,
+"half_files": [
+"emd_70156_half_map_1.map.gz",
+"emd_70156_half_map_2.map.gz"
+],
+"title": "R-phycoerythrin",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"bin": "gt",
+"rot_outliers": 16
+},
+{
+"pdb": "8zwb",
+"emd": 60522,
+"res": 1.83,
+"atoms": 21069,
+"residues": 1844,
+"box": [
+350,
+350,
+350
+],
+"apix": 0.729,
+"halves": true,
+"half_files": [
+"emd_60522_half_map_2.map.gz",
+"emd_60522_half_map_1.map.gz"
+],
+"title": "1.8 A resolution structure of the Photosystem I assembly intermediate lacking stromal subunits.",
+"na": 0,
+"glycan": 0,
+"ligand": 11,
+"bin": "gt",
+"rot_outliers": 8
+},
+{
+"pdb": "8p71",
+"emd": 17514,
+"res": 2.0,
+"atoms": 5217,
+"residues": 766,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.7124999,
+"halves": true,
+"half_files": [
+"emd_17514_half_map_2.map.gz",
+"emd_17514_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of CAK in complex with inhibitor ICEC0574",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt",
+"rot_outliers": 4
+},
+{
+"pdb": "9ylr",
+"emd": 73092,
+"res": 1.99,
+"atoms": 15987,
+"residues": 1832,
+"box": [
+280,
+280,
+280
+],
+"apix": 0.828,
+"halves": true,
+"half_files": [
+"emd_73092_half_map_2.map.gz",
+"emd_73092_half_map_1.map.gz"
+],
+"title": "Nucleosome scFv complex with a nick at SHL +5.3",
+"na": 3,
+"glycan": 0,
+"ligand": 0,
+"bin": "gt",
+"rot_outliers": 7
+},
+{
+"pdb": "9otp",
+"emd": 70844,
+"res": 1.95,
+"atoms": 29678,
+"residues": 3730,
+"box": [
+256,
+256,
+256
+],
+"apix": 0.664,
+"halves": true,
+"half_files": [
+"emd_70844_half_map_2.map.gz",
+"emd_70844_half_map_1.map.gz"
+],
+"title": "Human glutamine synthetase R298A decamer under turnover conditions",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"bin": "gt",
+"rot_outliers": 17
+},
+{
+"pdb": "8p72",
+"emd": 17515,
+"res": 1.9,
+"atoms": 5227,
+"residues": 766,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.7124999,
+"halves": true,
+"half_files": [
+"emd_17515_half_map_2.map.gz",
+"emd_17515_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of CAK in complex with inhibitor ICEC0768",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt",
+"rot_outliers": 3
+},
+{
+"pdb": "7kq5",
+"emd": 22992,
+"res": 2.0,
+"atoms": 2331,
+"residues": 265,
+"box": [
+342,
+342,
+342
+],
+"apix": 0.7193,
+"halves": true,
+"half_files": [
+"emd_22992_half_map_2.map.gz",
+"emd_22992_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of a thermostable encapsulin from T. maritima",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"bin": "gt",
+"rot_outliers": 3
+}
+],
+"gt_skipped": [
+{
+"pdb": "9gmt",
+"why": "0 rotamer outliers"
+},
+{
+"pdb": "9ydq",
+"why": "1 rotamer outliers"
+}
+]
+}

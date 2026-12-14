@@ -1,0 +1,1742 @@
+{
+ "title": "Second pass: Celeris's own A, C, G, U, 2MG, AMP, ADP, BCL entries against the geostd entries without a source note",
+ "date": "2026-12-11",
+ "library": {
+  "entries_measured": 1602,
+  "pdb_sha256": "5aa04eda9ba7162850123ea4def85ee3e47340a74a2007049d82afb6e179470c",
+  "sets": {
+   "protein": 406,
+   "mse": 116,
+   "sep": 296,
+   "psu": 40,
+   "dna": 152,
+   "rna": 284,
+   "glycan": 150,
+   "2mg": 40,
+   "amp": 57,
+   "adp": 100,
+   "bcl": 40
+  },
+  "method": "make_monomer_restraints.py (scripts): topology, chirality and planes from the PDB Chemical Component Dictionary, every target measured in PDB entries (wwPDB, CC0 1.0; peptide omega at 180, 0 deg), sigma = 1.5 x the measured sd after floors (bonds, angles, planes; A, C, G, U: 1.0 x; 2MG, BCL, MSE, PSU, SEP: 1.5 x more, with wider floors), torsions measured with floors; no restraint library read",
+  "dropped": [
+   "ARG|t|chi4|CG CD NE CZ (R 0.44)",
+   "GLU|t|chi3|CB CG CD OE1 (R 0.47)",
+   "AMP|t|beta|P O5' C5' C4' (R 0.13)",
+   "ADP|t|beta|PA O5' C5' C4' (R 0.38)"
+  ],
+  "fallback": [],
+  "disulfides_measured": 222,
+  "entries": {
+   "A": {
+    "group": "RNA",
+    "atoms": 22,
+    "bonds": 24,
+    "angles": 35,
+    "bond_sigma_median": 0.01,
+    "angle_sigma_median": 0.98,
+    "torsions": [
+     [
+      "beta",
+      173.8,
+      17.7,
+      3
+     ],
+     [
+      "gamma",
+      54.6,
+      15.0,
+      3
+     ],
+     [
+      "chi",
+      -157.8,
+      22.4,
+      1
+     ]
+    ],
+    "chiral": 4,
+    "planes": [
+     [
+      11,
+      0.018
+     ]
+    ],
+    "values_per_term_min": 782,
+    "chirality_agreement": {
+     "C4'": 1.0,
+     "C3'": 1.0,
+     "C2'": 1.0,
+     "C1'": 1.0
+    }
+   },
+   "C": {
+    "group": "RNA",
+    "atoms": 20,
+    "bonds": 21,
+    "angles": 30,
+    "bond_sigma_median": 0.01,
+    "angle_sigma_median": 0.98,
+    "torsions": [
+     [
+      "beta",
+      170.5,
+      15.0,
+      3
+     ],
+     [
+      "gamma",
+      55.0,
+      15.0,
+      3
+     ],
+     [
+      "chi",
+      -160.4,
+      15.0,
+      1
+     ]
+    ],
+    "chiral": 4,
+    "planes": [
+     [
+      9,
+      0.017
+     ]
+    ],
+    "values_per_term_min": 858,
+    "chirality_agreement": {
+     "C4'": 1.0,
+     "C3'": 1.0,
+     "C2'": 1.0,
+     "C1'": 1.0
+    }
+   },
+   "G": {
+    "group": "RNA",
+    "atoms": 23,
+    "bonds": 25,
+    "angles": 37,
+    "bond_sigma_median": 0.01,
+    "angle_sigma_median": 0.84,
+    "torsions": [
+     [
+      "beta",
+      176.1,
+      15.0,
+      3
+     ],
+     [
+      "gamma",
+      55.6,
+      15.0,
+      3
+     ],
+     [
+      "chi",
+      -162.2,
+      20.6,
+      1
+     ]
+    ],
+    "chiral": 4,
+    "planes": [
+     [
+      12,
+      0.021
+     ]
+    ],
+    "values_per_term_min": 1199,
+    "chirality_agreement": {
+     "C4'": 1.0,
+     "C3'": 1.0,
+     "C2'": 1.0,
+     "C1'": 1.0
+    }
+   },
+   "U": {
+    "group": "RNA",
+    "atoms": 20,
+    "bonds": 21,
+    "angles": 30,
+    "bond_sigma_median": 0.01,
+    "angle_sigma_median": 1.16,
+    "torsions": [
+     [
+      "beta",
+      171.3,
+      15.0,
+      3
+     ],
+     [
+      "gamma",
+      53.3,
+      15.0,
+      3
+     ],
+     [
+      "chi",
+      -154.9,
+      19.0,
+      1
+     ]
+    ],
+    "chiral": 4,
+    "planes": [
+     [
+      9,
+      0.021
+     ]
+    ],
+    "values_per_term_min": 696,
+    "chirality_agreement": {
+     "C4'": 1.0,
+     "C3'": 1.0,
+     "C2'": 1.0,
+     "C1'": 1.0
+    }
+   },
+   "2MG": {
+    "group": "RNA",
+    "atoms": 24,
+    "bonds": 26,
+    "angles": 38,
+    "bond_sigma_median": 0.0225,
+    "angle_sigma_median": 2.25,
+    "torsions": [
+     [
+      "beta",
+      168.4,
+      16.5,
+      3
+     ],
+     [
+      "gamma",
+      57.1,
+      15.0,
+      3
+     ],
+     [
+      "chi",
+      -169.5,
+      15.0,
+      1
+     ]
+    ],
+    "chiral": 4,
+    "planes": [
+     [
+      13,
+      0.171
+     ]
+    ],
+    "values_per_term_min": 37,
+    "chirality_agreement": {
+     "C4'": 1.0,
+     "C3'": 1.0,
+     "C2'": 1.0,
+     "C1'": 1.0
+    }
+   },
+   "AMP": {
+    "group": "ligand",
+    "atoms": 23,
+    "bonds": 25,
+    "angles": 38,
+    "bond_sigma_median": 0.021,
+    "angle_sigma_median": 2.685,
+    "torsions": [
+     [
+      "gamma",
+      56.8,
+      15.0,
+      3
+     ],
+     [
+      "chi",
+      -135.5,
+      39.3,
+      1
+     ]
+    ],
+    "chiral": 4,
+    "planes": [
+     [
+      11,
+      0.0345
+     ]
+    ],
+    "values_per_term_min": 38,
+    "chirality_agreement": {
+     "C4'": 1.0,
+     "C3'": 1.0,
+     "C2'": 1.0,
+     "C1'": 1.0
+    }
+   },
+   "ADP": {
+    "group": "ligand",
+    "atoms": 27,
+    "bonds": 29,
+    "angles": 45,
+    "bond_sigma_median": 0.0255,
+    "angle_sigma_median": 3.12,
+    "torsions": [
+     [
+      "gamma",
+      54.1,
+      15.0,
+      3
+     ],
+     [
+      "chi",
+      -134.4,
+      37.4,
+      1
+     ]
+    ],
+    "chiral": 4,
+    "planes": [
+     [
+      11,
+      0.0285
+     ]
+    ],
+    "values_per_term_min": 94,
+    "chirality_agreement": {
+     "C4'": 1.0,
+     "C3'": 1.0,
+     "C2'": 1.0,
+     "C1'": 1.0
+    }
+   },
+   "BCL": {
+    "group": "ligand",
+    "atoms": 66,
+    "bonds": 74,
+    "angles": 115,
+    "bond_sigma_median": 0.042,
+    "angle_sigma_median": 4.44,
+    "torsions": [
+     [
+      "phytyl_c2c3",
+      179.5,
+      15.0,
+      1
+     ]
+    ],
+    "chiral": 7,
+    "planes": [
+     [
+      33,
+      0.477
+     ],
+     [
+      5,
+      0.0735
+     ],
+     [
+      5,
+      0.063
+     ],
+     [
+      5,
+      0.0255
+     ]
+    ],
+    "values_per_term_min": 22,
+    "chirality_agreement": {
+     "C2A": 1.0,
+     "C3A": 1.0,
+     "C2C": 1.0,
+     "C3C": 1.0,
+     "CBD": 1.0,
+     "C8": 0.873,
+     "C13": 0.9024
+    }
+   }
+  }
+ },
+ "benchmark": {
+  "protocol": "held-out C3 entries holding nucleic acids or ADP (7 of 36; sets half1_p1.0 and p1.0): arm fin2 = the library of the first pass (amino acids own, these eight geostd's), own2 = these eight measured with SIGMA_SCALE 1.5 and no chi, own4 = final (chi restrained, A / C / G / U SIGMA_SCALE 1.0); same code otherwise",
+  "in_program": {
+   "rama_favoured_pct": {
+    "fin2": [
+     97.728,
+     14
+    ],
+    "own2": [
+     97.8713,
+     14
+    ],
+    "own4": [
+     97.8709,
+     14
+    ]
+   },
+   "rama_outliers_pct": {
+    "fin2": [
+     0.1237,
+     14
+    ],
+    "own2": [
+     0.1496,
+     14
+    ],
+    "own4": [
+     0.1733,
+     14
+    ]
+   },
+   "rotamer_outliers_pct": {
+    "fin2": [
+     1.3079,
+     14
+    ],
+    "own2": [
+     1.6112,
+     14
+    ],
+    "own4": [
+     1.3841,
+     14
+    ]
+   },
+   "cbeta_outliers": {
+    "fin2": [
+     0.5,
+     14
+    ],
+    "own2": [
+     0.5,
+     14
+    ],
+    "own4": [
+     0.4286,
+     14
+    ]
+   },
+   "bond_rmsd": {
+    "fin2": [
+     0.0047,
+     14
+    ],
+    "own2": [
+     0.0046,
+     14
+    ],
+    "own4": [
+     0.0046,
+     14
+    ]
+   },
+   "angle_rmsd": {
+    "fin2": [
+     1.1527,
+     14
+    ],
+    "own2": [
+     1.1329,
+     14
+    ],
+    "own4": [
+     1.1386,
+     14
+    ]
+   },
+   "map_weight": {
+    "fin2": [
+     20.6586,
+     14
+    ],
+    "own2": [
+     20.1593,
+     14
+    ],
+    "own4": [
+     20.6921,
+     14
+    ]
+   },
+   "rmsd_to_deposited_all": {
+    "fin2": [
+     0.7686,
+     14
+    ],
+    "own2": [
+     0.8122,
+     14
+    ],
+    "own4": [
+     0.78,
+     14
+    ]
+   },
+   "rmsd_to_deposited_ca": {
+    "fin2": [
+     0.5639,
+     14
+    ],
+    "own2": [
+     0.5849,
+     14
+    ],
+    "own4": [
+     0.5697,
+     14
+    ]
+   }
+  },
+  "phenix_half_map": {
+   "fsc_h2": {
+    "n": 7,
+    "fin2_mean": 0.4931,
+    "own4_mean": 0.492,
+    "mean_diff": -0.0012,
+    "own4_higher": 2,
+    "own4_lower": 4
+   },
+   "cc_mask_h2": {
+    "n": 7,
+    "fin2_mean": 0.7621,
+    "own4_mean": 0.7625,
+    "mean_diff": 0.0004,
+    "own4_higher": 5,
+    "own4_lower": 2
+   },
+   "q_h2": {
+    "n": 7,
+    "fin2_mean": 0.4398,
+    "own4_mean": 0.4399,
+    "mean_diff": 0.0001,
+    "own4_higher": 5,
+    "own4_lower": 2
+   },
+   "molprobity": {
+    "n": 7,
+    "fin2_mean": 1.4629,
+    "own4_mean": 1.44,
+    "mean_diff": -0.0229,
+    "own4_higher": 3,
+    "own4_lower": 2
+   },
+   "clash": {
+    "n": 7,
+    "fin2_mean": 5.2886,
+    "own4_mean": 5.3114,
+    "mean_diff": 0.0229,
+    "own4_higher": 4,
+    "own4_lower": 2
+   },
+   "rama_fav": {
+    "n": 7,
+    "fin2_mean": 97.5971,
+    "own4_mean": 97.75,
+    "mean_diff": 0.1529,
+    "own4_higher": 3,
+    "own4_lower": 2
+   },
+   "rama_out": {
+    "n": 7,
+    "fin2_mean": 0.0914,
+    "own4_mean": 0.1386,
+    "mean_diff": 0.0471,
+    "own4_higher": 1,
+    "own4_lower": 0
+   },
+   "rot_out": {
+    "n": 7,
+    "fin2_mean": 1.4,
+    "own4_mean": 1.32,
+    "mean_diff": -0.08,
+    "own4_higher": 3,
+    "own4_lower": 2
+   },
+   "cbeta": {
+    "n": 7,
+    "fin2_mean": 0.0,
+    "own4_mean": 0.0,
+    "mean_diff": 0.0,
+    "own4_higher": 0,
+    "own4_lower": 0
+   },
+   "rama_z": {
+    "n": 7,
+    "fin2_mean": -0.2043,
+    "own4_mean": 0.0857,
+    "mean_diff": 0.29,
+    "own4_higher": 4,
+    "own4_lower": 3
+   },
+   "bond": {
+    "n": 7,
+    "fin2_mean": 0.007,
+    "own4_mean": 0.0068,
+    "mean_diff": -0.0001,
+    "own4_higher": 2,
+    "own4_lower": 3
+   },
+   "angle": {
+    "n": 7,
+    "fin2_mean": 1.3886,
+    "own4_mean": 1.3514,
+    "mean_diff": -0.0371,
+    "own4_higher": 1,
+    "own4_lower": 3
+   },
+   "ca_rmsd": {
+    "n": 7,
+    "fin2_mean": 0.6407,
+    "own4_mean": 0.6551,
+    "mean_diff": 0.0144,
+    "own4_higher": 2,
+    "own4_lower": 3
+   }
+  },
+  "runs": {
+   "23vw_half1_p1.0": {
+    "fin2": {
+     "rama_favoured_pct": 99.4403,
+     "rama_outliers_pct": 0.0,
+     "rotamer_outliers_pct": 0.8214,
+     "cbeta_outliers": 0.0,
+     "bond_rmsd": 0.0059,
+     "angle_rmsd": 1.1691,
+     "map_weight": 28.0,
+     "rmsd_to_deposited_all": 0.413,
+     "rmsd_to_deposited_ca": 0.261
+    },
+    "own2": {
+     "rama_favoured_pct": 99.4403,
+     "rama_outliers_pct": 0.0,
+     "rotamer_outliers_pct": 1.0267,
+     "cbeta_outliers": 0.0,
+     "bond_rmsd": 0.0046,
+     "angle_rmsd": 1.0853,
+     "map_weight": 19.6,
+     "rmsd_to_deposited_all": 0.371,
+     "rmsd_to_deposited_ca": 0.21
+    },
+    "own4": {
+     "rama_favoured_pct": 99.4403,
+     "rama_outliers_pct": 0.0,
+     "rotamer_outliers_pct": 0.8214,
+     "cbeta_outliers": 0.0,
+     "bond_rmsd": 0.0046,
+     "angle_rmsd": 1.0643,
+     "map_weight": 20.0,
+     "rmsd_to_deposited_all": 0.38,
+     "rmsd_to_deposited_ca": 0.213
+    }
+   },
+   "23vw_p1.0": {
+    "fin2": {
+     "rama_favoured_pct": 99.4403,
+     "rama_outliers_pct": 0.0,
+     "rotamer_outliers_pct": 0.616,
+     "cbeta_outliers": 0.0,
+     "bond_rmsd": 0.004,
+     "angle_rmsd": 1.0981,
+     "map_weight": 20.0,
+     "rmsd_to_deposited_all": 0.425,
+     "rmsd_to_deposited_ca": 0.297
+    },
+    "own2": {
+     "rama_favoured_pct": 99.4403,
+     "rama_outliers_pct": 0.0,
+     "rotamer_outliers_pct": 1.0267,
+     "cbeta_outliers": 0.0,
+     "bond_rmsd": 0.0042,
+     "angle_rmsd": 1.1027,
+     "map_weight": 20.0,
+     "rmsd_to_deposited_all": 0.373,
+     "rmsd_to_deposited_ca": 0.221
+    },
+    "own4": {
+     "rama_favoured_pct": 99.4403,
+     "rama_outliers_pct": 0.0,
+     "rotamer_outliers_pct": 0.8214,
+     "cbeta_outliers": 0.0,
+     "bond_rmsd": 0.0042,
+     "angle_rmsd": 1.1109,
+     "map_weight": 20.0,
+     "rmsd_to_deposited_all": 0.374,
+     "rmsd_to_deposited_ca": 0.226
+    }
+   },
+   "24dm_half1_p1.0": {
+    "fin2": {
+     "rama_favoured_pct": 97.6492,
+     "rama_outliers_pct": 0.1856,
+     "rotamer_outliers_pct": 1.3883,
+     "cbeta_outliers": 1.0,
+     "bond_rmsd": 0.0042,
+     "angle_rmsd": 1.1569,
+     "map_weight": 14.0,
+     "rmsd_to_deposited_all": 0.574,
+     "rmsd_to_deposited_ca": 0.4
+    },
+    "own2": {
+     "rama_favoured_pct": 97.6183,
+     "rama_outliers_pct": 0.1856,
+     "rotamer_outliers_pct": 1.4677,
+     "cbeta_outliers": 1.0,
+     "bond_rmsd": 0.0042,
+     "angle_rmsd": 1.1571,
+     "map_weight": 14.0,
+     "rmsd_to_deposited_all": 0.573,
+     "rmsd_to_deposited_ca": 0.398
+    },
+    "own4": {
+     "rama_favoured_pct": 97.6492,
+     "rama_outliers_pct": 0.1856,
+     "rotamer_outliers_pct": 1.4677,
+     "cbeta_outliers": 1.0,
+     "bond_rmsd": 0.0042,
+     "angle_rmsd": 1.1557,
+     "map_weight": 14.0,
+     "rmsd_to_deposited_all": 0.576,
+     "rmsd_to_deposited_ca": 0.399
+    }
+   },
+   "24dm_p1.0": {
+    "fin2": {
+     "rama_favoured_pct": 97.1234,
+     "rama_outliers_pct": 0.2165,
+     "rotamer_outliers_pct": 1.428,
+     "cbeta_outliers": 1.0,
+     "bond_rmsd": 0.0062,
+     "angle_rmsd": 1.1968,
+     "map_weight": 28.0,
+     "rmsd_to_deposited_all": 0.419,
+     "rmsd_to_deposited_ca": 0.338
+    },
+    "own2": {
+     "rama_favoured_pct": 97.1853,
+     "rama_outliers_pct": 0.2165,
+     "rotamer_outliers_pct": 1.5073,
+     "cbeta_outliers": 1.0,
+     "bond_rmsd": 0.0062,
+     "angle_rmsd": 1.1947,
+     "map_weight": 28.0,
+     "rmsd_to_deposited_all": 0.42,
+     "rmsd_to_deposited_ca": 0.338
+    },
+    "own4": {
+     "rama_favoured_pct": 97.1544,
+     "rama_outliers_pct": 0.2165,
+     "rotamer_outliers_pct": 1.3883,
+     "cbeta_outliers": 1.0,
+     "bond_rmsd": 0.0062,
+     "angle_rmsd": 1.195,
+     "map_weight": 28.0,
+     "rmsd_to_deposited_all": 0.42,
+     "rmsd_to_deposited_ca": 0.338
+    }
+   },
+   "32to_half1_p1.0": {
+    "fin2": {
+     "rama_favoured_pct": 96.7153,
+     "rama_outliers_pct": 0.073,
+     "rotamer_outliers_pct": 1.9958,
+     "cbeta_outliers": 0.0,
+     "bond_rmsd": 0.0069,
+     "angle_rmsd": 1.1708,
+     "map_weight": 28.0,
+     "rmsd_to_deposited_all": 0.56,
+     "rmsd_to_deposited_ca": 0.393
+    },
+    "own2": {
+     "rama_favoured_pct": 96.7153,
+     "rama_outliers_pct": 0.073,
+     "rotamer_outliers_pct": 1.9958,
+     "cbeta_outliers": 0.0,
+     "bond_rmsd": 0.0069,
+     "angle_rmsd": 1.1706,
+     "map_weight": 28.0,
+     "rmsd_to_deposited_all": 0.56,
+     "rmsd_to_deposited_ca": 0.393
+    },
+    "own4": {
+     "rama_favoured_pct": 96.6423,
+     "rama_outliers_pct": 0.073,
+     "rotamer_outliers_pct": 1.9958,
+     "cbeta_outliers": 0.0,
+     "bond_rmsd": 0.0068,
+     "angle_rmsd": 1.1697,
+     "map_weight": 28.0,
+     "rmsd_to_deposited_all": 0.56,
+     "rmsd_to_deposited_ca": 0.393
+    }
+   },
+   "32to_p1.0": {
+    "fin2": {
+     "rama_favoured_pct": 97.6642,
+     "rama_outliers_pct": 0.146,
+     "rotamer_outliers_pct": 1.9958,
+     "cbeta_outliers": 0.0,
+     "bond_rmsd": 0.0056,
+     "angle_rmsd": 1.1353,
+     "map_weight": 19.6,
+     "rmsd_to_deposited_all": 0.418,
+     "rmsd_to_deposited_ca": 0.311
+    },
+    "own2": {
+     "rama_favoured_pct": 97.6642,
+     "rama_outliers_pct": 0.146,
+     "rotamer_outliers_pct": 2.1008,
+     "cbeta_outliers": 0.0,
+     "bond_rmsd": 0.0056,
+     "angle_rmsd": 1.1356,
+     "map_weight": 19.6,
+     "rmsd_to_deposited_all": 0.421,
+     "rmsd_to_deposited_ca": 0.312
+    },
+    "own4": {
+     "rama_favoured_pct": 97.6642,
+     "rama_outliers_pct": 0.146,
+     "rotamer_outliers_pct": 1.8908,
+     "cbeta_outliers": 0.0,
+     "bond_rmsd": 0.0056,
+     "angle_rmsd": 1.1345,
+     "map_weight": 19.6,
+     "rmsd_to_deposited_all": 0.42,
+     "rmsd_to_deposited_ca": 0.311
+    }
+   },
+   "9pb7_half1_p1.0": {
+    "fin2": {
+     "rama_favoured_pct": 97.3752,
+     "rama_outliers_pct": 0.2241,
+     "rotamer_outliers_pct": 2.2917,
+     "cbeta_outliers": 1.0,
+     "bond_rmsd": 0.0038,
+     "angle_rmsd": 1.1535,
+     "map_weight": 19.21,
+     "rmsd_to_deposited_all": 1.321,
+     "rmsd_to_deposited_ca": 0.86
+    },
+    "own2": {
+     "rama_favoured_pct": 97.2151,
+     "rama_outliers_pct": 0.2561,
+     "rotamer_outliers_pct": 2.3611,
+     "cbeta_outliers": 1.0,
+     "bond_rmsd": 0.0047,
+     "angle_rmsd": 1.2327,
+     "map_weight": 27.44,
+     "rmsd_to_deposited_all": 1.324,
+     "rmsd_to_deposited_ca": 0.863
+    },
+    "own4": {
+     "rama_favoured_pct": 97.1191,
+     "rama_outliers_pct": 0.2561,
+     "rotamer_outliers_pct": 2.5347,
+     "cbeta_outliers": 1.0,
+     "bond_rmsd": 0.0047,
+     "angle_rmsd": 1.2359,
+     "map_weight": 27.44,
+     "rmsd_to_deposited_all": 1.319,
+     "rmsd_to_deposited_ca": 0.864
+    }
+   },
+   "9pb7_p1.0": {
+    "fin2": {
+     "rama_favoured_pct": 97.0551,
+     "rama_outliers_pct": 0.2241,
+     "rotamer_outliers_pct": 1.1111,
+     "cbeta_outliers": 1.0,
+     "bond_rmsd": 0.0042,
+     "angle_rmsd": 1.2163,
+     "map_weight": 20.0,
+     "rmsd_to_deposited_all": 1.157,
+     "rmsd_to_deposited_ca": 0.682
+    },
+    "own2": {
+     "rama_favoured_pct": 96.895,
+     "rama_outliers_pct": 0.2241,
+     "rotamer_outliers_pct": 1.1458,
+     "cbeta_outliers": 2.0,
+     "bond_rmsd": 0.0042,
+     "angle_rmsd": 1.2164,
+     "map_weight": 20.0,
+     "rmsd_to_deposited_all": 1.156,
+     "rmsd_to_deposited_ca": 0.682
+    },
+    "own4": {
+     "rama_favoured_pct": 96.959,
+     "rama_outliers_pct": 0.2241,
+     "rotamer_outliers_pct": 1.0417,
+     "cbeta_outliers": 1.0,
+     "bond_rmsd": 0.0042,
+     "angle_rmsd": 1.2139,
+     "map_weight": 20.0,
+     "rmsd_to_deposited_all": 1.162,
+     "rmsd_to_deposited_ca": 0.683
+    }
+   },
+   "9t3h_half1_p1.0": {
+    "fin2": {
+     "rama_favoured_pct": 97.3214,
+     "rama_outliers_pct": 0.0,
+     "rotamer_outliers_pct": 1.4374,
+     "cbeta_outliers": 0.0,
+     "bond_rmsd": 0.004,
+     "angle_rmsd": 1.2057,
+     "map_weight": 19.21,
+     "rmsd_to_deposited_all": 1.006,
+     "rmsd_to_deposited_ca": 0.819
+    },
+    "own2": {
+     "rama_favoured_pct": 98.0357,
+     "rama_outliers_pct": 0.0,
+     "rotamer_outliers_pct": 2.6694,
+     "cbeta_outliers": 0.0,
+     "bond_rmsd": 0.0032,
+     "angle_rmsd": 1.0827,
+     "map_weight": 13.45,
+     "rmsd_to_deposited_all": 1.12,
+     "rmsd_to_deposited_ca": 0.873
+    },
+    "own4": {
+     "rama_favoured_pct": 98.0357,
+     "rama_outliers_pct": 0.0,
+     "rotamer_outliers_pct": 2.2587,
+     "cbeta_outliers": 0.0,
+     "bond_rmsd": 0.0031,
+     "angle_rmsd": 1.0771,
+     "map_weight": 13.45,
+     "rmsd_to_deposited_all": 1.047,
+     "rmsd_to_deposited_ca": 0.833
+    }
+   },
+   "9t3h_p1.0": {
+    "fin2": {
+     "rama_favoured_pct": 97.5,
+     "rama_outliers_pct": 0.0,
+     "rotamer_outliers_pct": 1.4374,
+     "cbeta_outliers": 1.0,
+     "bond_rmsd": 0.0036,
+     "angle_rmsd": 1.1444,
+     "map_weight": 19.6,
+     "rmsd_to_deposited_all": 0.975,
+     "rmsd_to_deposited_ca": 0.815
+    },
+    "own2": {
+     "rama_favoured_pct": 98.75,
+     "rama_outliers_pct": 0.0,
+     "rotamer_outliers_pct": 1.6427,
+     "cbeta_outliers": 0.0,
+     "bond_rmsd": 0.0035,
+     "angle_rmsd": 1.1226,
+     "map_weight": 19.21,
+     "rmsd_to_deposited_all": 1.079,
+     "rmsd_to_deposited_ca": 0.827
+    },
+    "own4": {
+     "rama_favoured_pct": 97.8571,
+     "rama_outliers_pct": 0.0,
+     "rotamer_outliers_pct": 2.4641,
+     "cbeta_outliers": 0.0,
+     "bond_rmsd": 0.0035,
+     "angle_rmsd": 1.161,
+     "map_weight": 19.6,
+     "rmsd_to_deposited_all": 1.016,
+     "rmsd_to_deposited_ca": 0.804
+    }
+   },
+   "9v7x_half1_p1.0": {
+    "fin2": {
+     "rama_favoured_pct": 96.6887,
+     "rama_outliers_pct": 0.3311,
+     "rotamer_outliers_pct": 1.8248,
+     "cbeta_outliers": 0.0,
+     "bond_rmsd": 0.0037,
+     "angle_rmsd": 1.1542,
+     "map_weight": 19.6,
+     "rmsd_to_deposited_all": 1.505,
+     "rmsd_to_deposited_ca": 1.241
+    },
+    "own2": {
+     "rama_favoured_pct": 97.6821,
+     "rama_outliers_pct": 0.6623,
+     "rotamer_outliers_pct": 3.2847,
+     "cbeta_outliers": 0.0,
+     "bond_rmsd": 0.003,
+     "angle_rmsd": 0.9978,
+     "map_weight": 13.72,
+     "rmsd_to_deposited_all": 1.686,
+     "rmsd_to_deposited_ca": 1.403
+    },
+    "own4": {
+     "rama_favoured_pct": 97.351,
+     "rama_outliers_pct": 0.6623,
+     "rotamer_outliers_pct": 0.365,
+     "cbeta_outliers": 0.0,
+     "bond_rmsd": 0.0036,
+     "angle_rmsd": 1.028,
+     "map_weight": 19.6,
+     "rmsd_to_deposited_all": 1.523,
+     "rmsd_to_deposited_ca": 1.347
+    }
+   },
+   "9v7x_p1.0": {
+    "fin2": {
+     "rama_favoured_pct": 97.6821,
+     "rama_outliers_pct": 0.3311,
+     "rotamer_outliers_pct": 1.4599,
+     "cbeta_outliers": 0.0,
+     "bond_rmsd": 0.0034,
+     "angle_rmsd": 1.0718,
+     "map_weight": 14.0,
+     "rmsd_to_deposited_all": 1.058,
+     "rmsd_to_deposited_ca": 0.934
+    },
+    "own2": {
+     "rama_favoured_pct": 97.0199,
+     "rama_outliers_pct": 0.3311,
+     "rotamer_outliers_pct": 1.8248,
+     "cbeta_outliers": 0.0,
+     "bond_rmsd": 0.0041,
+     "angle_rmsd": 1.0993,
+     "map_weight": 19.21,
+     "rmsd_to_deposited_all": 1.361,
+     "rmsd_to_deposited_ca": 1.128
+    },
+    "own4": {
+     "rama_favoured_pct": 98.3444,
+     "rama_outliers_pct": 0.6623,
+     "rotamer_outliers_pct": 1.8248,
+     "cbeta_outliers": 0.0,
+     "bond_rmsd": 0.004,
+     "angle_rmsd": 1.1333,
+     "map_weight": 20.0,
+     "rmsd_to_deposited_all": 1.194,
+     "rmsd_to_deposited_ca": 1.021
+    }
+   },
+   "9xha_half1_p1.0": {
+    "fin2": {
+     "rama_favoured_pct": 98.0422,
+     "rama_outliers_pct": 0.0,
+     "rotamer_outliers_pct": 0.0,
+     "cbeta_outliers": 1.0,
+     "bond_rmsd": 0.0063,
+     "angle_rmsd": 1.1779,
+     "map_weight": 28.0,
+     "rmsd_to_deposited_all": 0.455,
+     "rmsd_to_deposited_ca": 0.279
+    },
+    "own2": {
+     "rama_favoured_pct": 98.0422,
+     "rama_outliers_pct": 0.0,
+     "rotamer_outliers_pct": 0.0,
+     "cbeta_outliers": 1.0,
+     "bond_rmsd": 0.0063,
+     "angle_rmsd": 1.1765,
+     "map_weight": 28.0,
+     "rmsd_to_deposited_all": 0.454,
+     "rmsd_to_deposited_ca": 0.279
+    },
+    "own4": {
+     "rama_favoured_pct": 98.0422,
+     "rama_outliers_pct": 0.0,
+     "rotamer_outliers_pct": 0.0,
+     "cbeta_outliers": 1.0,
+     "bond_rmsd": 0.0062,
+     "angle_rmsd": 1.1765,
+     "map_weight": 28.0,
+     "rmsd_to_deposited_all": 0.454,
+     "rmsd_to_deposited_ca": 0.279
+    }
+   },
+   "9xha_p1.0": {
+    "fin2": {
+     "rama_favoured_pct": 98.494,
+     "rama_outliers_pct": 0.0,
+     "rotamer_outliers_pct": 0.5034,
+     "cbeta_outliers": 1.0,
+     "bond_rmsd": 0.0034,
+     "angle_rmsd": 1.0869,
+     "map_weight": 12.0,
+     "rmsd_to_deposited_all": 0.474,
+     "rmsd_to_deposited_ca": 0.264
+    },
+    "own2": {
+     "rama_favoured_pct": 98.494,
+     "rama_outliers_pct": 0.0,
+     "rotamer_outliers_pct": 0.5034,
+     "cbeta_outliers": 1.0,
+     "bond_rmsd": 0.0034,
+     "angle_rmsd": 1.0865,
+     "map_weight": 12.0,
+     "rmsd_to_deposited_all": 0.473,
+     "rmsd_to_deposited_ca": 0.262
+    },
+    "own4": {
+     "rama_favoured_pct": 98.494,
+     "rama_outliers_pct": 0.0,
+     "rotamer_outliers_pct": 0.5034,
+     "cbeta_outliers": 1.0,
+     "bond_rmsd": 0.0034,
+     "angle_rmsd": 1.0853,
+     "map_weight": 12.0,
+     "rmsd_to_deposited_all": 0.475,
+     "rmsd_to_deposited_ca": 0.265
+    }
+   }
+  },
+  "phenix_runs": {
+   "23vw_half1_p1.0": {
+    "fin2": {
+     "fsc_h2": 0.6825,
+     "cc_mask_h2": 0.892,
+     "q_h2": 0.6964098885188944,
+     "molprobity": 0.77,
+     "clash": 0.86,
+     "rama_fav": 99.44,
+     "rama_out": 0.0,
+     "rot_out": 0.82,
+     "cbeta": 0.0,
+     "rama_z": 1.22,
+     "bond": 0.0083,
+     "angle": 1.42,
+     "ca_rmsd": 0.289
+    },
+    "own4": {
+     "fsc_h2": 0.6815,
+     "cc_mask_h2": 0.8914,
+     "q_h2": 0.6969999420877395,
+     "molprobity": 0.78,
+     "clash": 0.94,
+     "rama_fav": 99.44,
+     "rama_out": 0.0,
+     "rot_out": 0.62,
+     "cbeta": 0.0,
+     "rama_z": 1.85,
+     "bond": 0.0071,
+     "angle": 1.33,
+     "ca_rmsd": 0.252
+    }
+   },
+   "24dm_half1_p1.0": {
+    "fin2": {
+     "fsc_h2": 0.5566,
+     "cc_mask_h2": 0.5383,
+     "q_h2": 0.37127466802030623,
+     "molprobity": 1.33,
+     "clash": 3.44,
+     "rama_fav": 97.59,
+     "rama_out": 0.12,
+     "rot_out": 1.39,
+     "cbeta": 0.0,
+     "rama_z": -1.09,
+     "bond": 0.0051,
+     "angle": 1.31,
+     "ca_rmsd": 0.4
+    },
+    "own4": {
+     "fsc_h2": 0.556,
+     "cc_mask_h2": 0.5379,
+     "q_h2": 0.37129284467005047,
+     "molprobity": 1.33,
+     "clash": 3.3,
+     "rama_fav": 97.62,
+     "rama_out": 0.12,
+     "rot_out": 1.47,
+     "cbeta": 0.0,
+     "rama_z": -1.05,
+     "bond": 0.0052,
+     "angle": 1.31,
+     "ca_rmsd": 0.399
+    }
+   },
+   "32to_half1_p1.0": {
+    "fin2": {
+     "fsc_h2": 0.468,
+     "cc_mask_h2": 0.8694,
+     "q_h2": 0.567618845950238,
+     "molprobity": 1.61,
+     "clash": 3.92,
+     "rama_fav": 96.72,
+     "rama_out": 0.0,
+     "rot_out": 2.0,
+     "cbeta": 0.0,
+     "rama_z": 0.31,
+     "bond": 0.0081,
+     "angle": 1.33,
+     "ca_rmsd": 0.393
+    },
+    "own4": {
+     "fsc_h2": 0.4681,
+     "cc_mask_h2": 0.8695,
+     "q_h2": 0.5676382036350789,
+     "molprobity": 1.63,
+     "clash": 4.06,
+     "rama_fav": 96.64,
+     "rama_out": 0.0,
+     "rot_out": 2.0,
+     "cbeta": 0.0,
+     "rama_z": 0.29,
+     "bond": 0.0081,
+     "angle": 1.33,
+     "ca_rmsd": 0.393
+    }
+   },
+   "9pb7_half1_p1.0": {
+    "fin2": {
+     "fsc_h2": 0.53,
+     "cc_mask_h2": 0.7884,
+     "q_h2": 0.2815683896995064,
+     "molprobity": 1.82,
+     "clash": 7.68,
+     "rama_fav": 97.38,
+     "rama_out": 0.19,
+     "rot_out": 2.33,
+     "cbeta": 0.0,
+     "rama_z": -0.43,
+     "bond": 0.0089,
+     "angle": 1.57,
+     "ca_rmsd": 1.026
+    },
+    "own4": {
+     "fsc_h2": 0.5303,
+     "cc_mask_h2": 0.7889,
+     "q_h2": 0.2833542510274093,
+     "molprobity": 1.93,
+     "clash": 8.71,
+     "rama_fav": 97.12,
+     "rama_out": 0.19,
+     "rot_out": 2.53,
+     "cbeta": 0.0,
+     "rama_z": -0.59,
+     "bond": 0.0097,
+     "angle": 1.64,
+     "ca_rmsd": 1.025
+    }
+   },
+   "9t3h_half1_p1.0": {
+    "fin2": {
+     "fsc_h2": 0.3701,
+     "cc_mask_h2": 0.6002,
+     "q_h2": 0.1897249999999996,
+     "molprobity": 1.71,
+     "clash": 8.65,
+     "rama_fav": 97.32,
+     "rama_out": 0.0,
+     "rot_out": 1.44,
+     "cbeta": 0.0,
+     "rama_z": -0.71,
+     "bond": 0.005,
+     "angle": 1.38,
+     "ca_rmsd": 0.838
+    },
+    "own4": {
+     "fsc_h2": 0.3665,
+     "cc_mask_h2": 0.6024,
+     "q_h2": 0.1864159150757075,
+     "molprobity": 1.68,
+     "clash": 7.42,
+     "rama_fav": 98.04,
+     "rama_out": 0.0,
+     "rot_out": 2.26,
+     "cbeta": 0.0,
+     "rama_z": -0.48,
+     "bond": 0.0044,
+     "angle": 1.26,
+     "ca_rmsd": 0.867
+    }
+   },
+   "9v7x_half1_p1.0": {
+    "fin2": {
+     "fsc_h2": 0.2428,
+     "cc_mask_h2": 0.7669,
+     "q_h2": 0.2917158988482715,
+     "molprobity": 1.91,
+     "clash": 9.47,
+     "rama_fav": 96.69,
+     "rama_out": 0.33,
+     "rot_out": 1.82,
+     "cbeta": 0.0,
+     "rama_z": -0.7,
+     "bond": 0.0051,
+     "angle": 1.35,
+     "ca_rmsd": 1.251
+    },
+    "own4": {
+     "fsc_h2": 0.2394,
+     "cc_mask_h2": 0.7681,
+     "q_h2": 0.29310878818227465,
+     "molprobity": 1.64,
+     "clash": 9.75,
+     "rama_fav": 97.35,
+     "rama_out": 0.66,
+     "rot_out": 0.36,
+     "cbeta": 0.0,
+     "rama_z": 0.62,
+     "bond": 0.0051,
+     "angle": 1.23,
+     "ca_rmsd": 1.362
+    }
+   },
+   "9xha_half1_p1.0": {
+    "fin2": {
+     "fsc_h2": 0.6019,
+     "cc_mask_h2": 0.8793,
+     "q_h2": 0.6805334919124635,
+     "molprobity": 1.09,
+     "clash": 3.0,
+     "rama_fav": 98.04,
+     "rama_out": 0.0,
+     "rot_out": 0.0,
+     "cbeta": 0.0,
+     "rama_z": -0.03,
+     "bond": 0.0082,
+     "angle": 1.36,
+     "ca_rmsd": 0.288
+    },
+    "own4": {
+     "fsc_h2": 0.6019,
+     "cc_mask_h2": 0.8794,
+     "q_h2": 0.6805282270853151,
+     "molprobity": 1.09,
+     "clash": 3.0,
+     "rama_fav": 98.04,
+     "rama_out": 0.0,
+     "rot_out": 0.0,
+     "cbeta": 0.0,
+     "rama_z": -0.04,
+     "bond": 0.0081,
+     "angle": 1.36,
+     "ca_rmsd": 0.288
+    }
+   }
+  },
+  "rna_rmsd_by_group": {
+   "note": "RMSD to the deposited model by atom group (RNA backbone / sugar / base, other), the held-out RNA cases and the development set's RNA cases (p1.0); ctl = the first-pass library run in the final code, own3r a repeat of own3, own3s = own3 with A / C / G / U sigmas / 1.5 (= own4's entries), own3n = own3 without HO2'",
+   "rows": [
+    {
+     "set": "held-out",
+     "case": "9v7x_half1_p1.0",
+     "arm": "fin2",
+     "other": 1.647,
+     "rna_bb": 1.266,
+     "rna_sugar": 1.211,
+     "rna_base": 1.194
+    },
+    {
+     "set": "held-out",
+     "case": "9v7x_half1_p1.0",
+     "arm": "ctl",
+     "other": 1.657,
+     "rna_bb": 1.268,
+     "rna_sugar": 1.211,
+     "rna_base": 1.196
+    },
+    {
+     "set": "held-out",
+     "case": "9v7x_half1_p1.0",
+     "arm": "own2",
+     "other": 1.71,
+     "rna_bb": 1.713,
+     "rna_sugar": 1.626,
+     "rna_base": 1.59
+    },
+    {
+     "set": "held-out",
+     "case": "9v7x_half1_p1.0",
+     "arm": "own3",
+     "other": 1.706,
+     "rna_bb": 1.704,
+     "rna_sugar": 1.607,
+     "rna_base": 1.558
+    },
+    {
+     "set": "held-out",
+     "case": "9v7x_half1_p1.0",
+     "arm": "own3r",
+     "other": 1.716,
+     "rna_bb": 1.725,
+     "rna_sugar": 1.632,
+     "rna_base": 1.582
+    },
+    {
+     "set": "held-out",
+     "case": "9v7x_half1_p1.0",
+     "arm": "own3n",
+     "other": 1.711,
+     "rna_bb": 1.716,
+     "rna_sugar": 1.625,
+     "rna_base": 1.575
+    },
+    {
+     "set": "held-out",
+     "case": "9v7x_half1_p1.0",
+     "arm": "own3s",
+     "other": 1.654,
+     "rna_bb": 1.42,
+     "rna_sugar": 1.329,
+     "rna_base": 1.309
+    },
+    {
+     "set": "held-out",
+     "case": "9v7x_half1_p1.0",
+     "arm": "own4",
+     "other": 1.615,
+     "rna_bb": 1.407,
+     "rna_sugar": 1.327,
+     "rna_base": 1.319
+    },
+    {
+     "set": "held-out",
+     "case": "9v7x_p1.0",
+     "arm": "fin2",
+     "other": 1.149,
+     "rna_bb": 0.937,
+     "rna_sugar": 0.878,
+     "rna_base": 0.833
+    },
+    {
+     "set": "held-out",
+     "case": "9v7x_p1.0",
+     "arm": "ctl",
+     "other": 1.113,
+     "rna_bb": 0.845,
+     "rna_sugar": 0.845,
+     "rna_base": 0.787
+    },
+    {
+     "set": "held-out",
+     "case": "9v7x_p1.0",
+     "arm": "own2",
+     "other": 1.3,
+     "rna_bb": 1.555,
+     "rna_sugar": 1.269,
+     "rna_base": 1.451
+    },
+    {
+     "set": "held-out",
+     "case": "9v7x_p1.0",
+     "arm": "own3",
+     "other": 1.288,
+     "rna_bb": 1.28,
+     "rna_sugar": 1.033,
+     "rna_base": 1.078
+    },
+    {
+     "set": "held-out",
+     "case": "9v7x_p1.0",
+     "arm": "own3r",
+     "other": 1.293,
+     "rna_bb": 1.554,
+     "rna_sugar": 1.263,
+     "rna_base": 1.45
+    },
+    {
+     "set": "held-out",
+     "case": "9v7x_p1.0",
+     "arm": "own3n",
+     "other": 1.174,
+     "rna_bb": 1.057,
+     "rna_sugar": 0.946,
+     "rna_base": 0.893
+    },
+    {
+     "set": "held-out",
+     "case": "9v7x_p1.0",
+     "arm": "own3s",
+     "other": 1.133,
+     "rna_bb": 0.874,
+     "rna_sugar": 0.855,
+     "rna_base": 0.789
+    },
+    {
+     "set": "held-out",
+     "case": "9v7x_p1.0",
+     "arm": "own4",
+     "other": 1.262,
+     "rna_bb": 1.178,
+     "rna_sugar": 0.976,
+     "rna_base": 1.004
+    },
+    {
+     "set": "held-out",
+     "case": "9t3h_half1_p1.0",
+     "arm": "fin2",
+     "other": 1.007,
+     "rna_bb": 1.001,
+     "rna_sugar": 1.023,
+     "rna_base": 0.995
+    },
+    {
+     "set": "held-out",
+     "case": "9t3h_half1_p1.0",
+     "arm": "ctl",
+     "other": 0.996,
+     "rna_bb": 0.969,
+     "rna_sugar": 1.002,
+     "rna_base": 0.977
+    },
+    {
+     "set": "held-out",
+     "case": "9t3h_half1_p1.0",
+     "arm": "own2",
+     "other": 1.088,
+     "rna_bb": 1.239,
+     "rna_sugar": 1.236,
+     "rna_base": 1.155
+    },
+    {
+     "set": "held-out",
+     "case": "9t3h_half1_p1.0",
+     "arm": "own3",
+     "other": 1.084,
+     "rna_bb": 1.209,
+     "rna_sugar": 1.192,
+     "rna_base": 1.148
+    },
+    {
+     "set": "held-out",
+     "case": "9t3h_half1_p1.0",
+     "arm": "own3r",
+     "other": 1.085,
+     "rna_bb": 1.211,
+     "rna_sugar": 1.195,
+     "rna_base": 1.152
+    },
+    {
+     "set": "held-out",
+     "case": "9t3h_half1_p1.0",
+     "arm": "own3n",
+     "other": 1.083,
+     "rna_bb": 1.212,
+     "rna_sugar": 1.195,
+     "rna_base": 1.152
+    },
+    {
+     "set": "held-out",
+     "case": "9t3h_half1_p1.0",
+     "arm": "own3s",
+     "other": 1.041,
+     "rna_bb": 1.125,
+     "rna_sugar": 1.123,
+     "rna_base": 1.089
+    },
+    {
+     "set": "held-out",
+     "case": "9t3h_half1_p1.0",
+     "arm": "own4",
+     "other": 1.03,
+     "rna_bb": 1.1,
+     "rna_sugar": 1.102,
+     "rna_base": 1.084
+    },
+    {
+     "set": "held-out",
+     "case": "9t3h_p1.0",
+     "arm": "fin2",
+     "other": 0.957,
+     "rna_bb": 1.008,
+     "rna_sugar": 1.053,
+     "rna_base": 1.018
+    },
+    {
+     "set": "held-out",
+     "case": "9t3h_p1.0",
+     "arm": "ctl",
+     "other": 0.957,
+     "rna_bb": 1.007,
+     "rna_sugar": 1.051,
+     "rna_base": 1.016
+    },
+    {
+     "set": "held-out",
+     "case": "9t3h_p1.0",
+     "arm": "own2",
+     "other": 0.999,
+     "rna_bb": 1.304,
+     "rna_sugar": 1.319,
+     "rna_base": 1.217
+    },
+    {
+     "set": "held-out",
+     "case": "9t3h_p1.0",
+     "arm": "own3",
+     "other": 1.016,
+     "rna_bb": 1.245,
+     "rna_sugar": 1.252,
+     "rna_base": 1.189
+    },
+    {
+     "set": "held-out",
+     "case": "9t3h_p1.0",
+     "arm": "own3r",
+     "other": 1.017,
+     "rna_bb": 1.249,
+     "rna_sugar": 1.255,
+     "rna_base": 1.19
+    },
+    {
+     "set": "held-out",
+     "case": "9t3h_p1.0",
+     "arm": "own3n",
+     "other": 1.016,
+     "rna_bb": 1.251,
+     "rna_sugar": 1.256,
+     "rna_base": 1.192
+    },
+    {
+     "set": "held-out",
+     "case": "9t3h_p1.0",
+     "arm": "own3s",
+     "other": 0.975,
+     "rna_bb": 0.992,
+     "rna_sugar": 1.014,
+     "rna_base": 0.965
+    },
+    {
+     "set": "held-out",
+     "case": "9t3h_p1.0",
+     "arm": "own4",
+     "other": 0.979,
+     "rna_bb": 1.125,
+     "rna_sugar": 1.14,
+     "rna_base": 1.084
+    },
+    {
+     "set": "development",
+     "case": "24nd_p1.0",
+     "arm": "fin2",
+     "other": 0.379,
+     "rna_bb": 0.574,
+     "rna_sugar": 0.468,
+     "rna_base": 0.532
+    },
+    {
+     "set": "development",
+     "case": "24nd_p1.0",
+     "arm": "own2",
+     "other": 0.371,
+     "rna_bb": 0.634,
+     "rna_sugar": 0.539,
+     "rna_base": 0.505
+    },
+    {
+     "set": "development",
+     "case": "24nd_p1.0",
+     "arm": "own3",
+     "other": 0.372,
+     "rna_bb": 0.645,
+     "rna_sugar": 0.496,
+     "rna_base": 0.537
+    },
+    {
+     "set": "development",
+     "case": "24nd_p1.0",
+     "arm": "own3s",
+     "other": 0.372,
+     "rna_bb": 0.642,
+     "rna_sugar": 0.498,
+     "rna_base": 0.53
+    },
+    {
+     "set": "development",
+     "case": "24nd_p1.0",
+     "arm": "own4",
+     "other": 0.372,
+     "rna_bb": 0.649,
+     "rna_sugar": 0.497,
+     "rna_base": 0.533
+    },
+    {
+     "set": "development",
+     "case": "9ypf_p1.0",
+     "arm": "fin2",
+     "other": 0.553,
+     "rna_bb": 1.367,
+     "rna_sugar": 1.348,
+     "rna_base": 1.412
+    },
+    {
+     "set": "development",
+     "case": "9ypf_p1.0",
+     "arm": "own2",
+     "other": 0.484,
+     "rna_bb": 1.265,
+     "rna_sugar": 1.213,
+     "rna_base": 1.266
+    },
+    {
+     "set": "development",
+     "case": "9ypf_p1.0",
+     "arm": "own3",
+     "other": 0.484,
+     "rna_bb": 1.26,
+     "rna_sugar": 1.21,
+     "rna_base": 1.255
+    },
+    {
+     "set": "development",
+     "case": "9ypf_p1.0",
+     "arm": "own3s",
+     "other": 0.491,
+     "rna_bb": 1.259,
+     "rna_sugar": 1.225,
+     "rna_base": 1.282
+    },
+    {
+     "set": "development",
+     "case": "9ypf_p1.0",
+     "arm": "own4",
+     "other": 0.492,
+     "rna_bb": 1.258,
+     "rna_sugar": 1.222,
+     "rna_base": 1.279
+    },
+    {
+     "set": "development",
+     "case": "9wq7_p1.0",
+     "arm": "fin2",
+     "other": 0.471,
+     "rna_bb": 0.506,
+     "rna_sugar": 0.367,
+     "rna_base": 0.396
+    },
+    {
+     "set": "development",
+     "case": "9wq7_p1.0",
+     "arm": "own2",
+     "other": 0.469,
+     "rna_bb": 0.472,
+     "rna_sugar": 0.348,
+     "rna_base": 0.332
+    },
+    {
+     "set": "development",
+     "case": "9wq7_p1.0",
+     "arm": "own3",
+     "other": 0.467,
+     "rna_bb": 0.47,
+     "rna_sugar": 0.338,
+     "rna_base": 0.318
+    },
+    {
+     "set": "development",
+     "case": "9wq7_p1.0",
+     "arm": "own3s",
+     "other": 0.471,
+     "rna_bb": 0.463,
+     "rna_sugar": 0.336,
+     "rna_base": 0.321
+    },
+    {
+     "set": "development",
+     "case": "9wq7_p1.0",
+     "arm": "own4",
+     "other": 0.469,
+     "rna_bb": 0.47,
+     "rna_sugar": 0.337,
+     "rna_base": 0.328
+    }
+   ]
+  }
+ }
+}

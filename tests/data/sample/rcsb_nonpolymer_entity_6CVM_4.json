@@ -1,0 +1,36 @@
+{
+"pdbx_entity_nonpoly": {
+"comp_id": "NA",
+"entity_id": "4",
+"name": "SODIUM ION"
+},
+"rcsb_id": "6CVM_4",
+"rcsb_nonpolymer_entity": {
+"formula_weight": 0.023,
+"pdbx_description": "SODIUM ION",
+"pdbx_number_of_molecules": 8
+},
+"rcsb_nonpolymer_entity_container_identifiers": {
+"asym_ids": [
+"H",
+"I",
+"M",
+"N",
+"R",
+"S",
+"W",
+"X"
+],
+"auth_asym_ids": [
+"A",
+"B",
+"C",
+"D"
+],
+"chem_ref_def_id": "NA",
+"entity_id": "4",
+"entry_id": "6CVM",
+"nonpolymer_comp_id": "NA",
+"rcsb_id": "6CVM_4"
+}
+}

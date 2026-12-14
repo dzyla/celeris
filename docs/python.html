@@ -1,0 +1,172 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+  SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+  Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+  terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+-->
+
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python, command line and MCP · Celeris</title>
+<meta name="description" content="Celeris Python API, command line and MCP server; GPUs, clusters and several GPUs per job.">
+<meta property="og:title" content="Python, command line and MCP · Celeris">
+<meta property="og:description" content="Celeris Python API, command line and MCP server; GPUs, clusters and several GPUs per job.">
+<meta property="og:image" content="assets/dashboard_refine3d.jpg">
+<meta name="theme-color" content="#F6F7F9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1014" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html"><img src="assets/logo.svg" alt="" width="26" height="26">Celeris <span class="ver">alpha<!-- package-version --></span></a>
+<nav class="nav" aria-label="Pages">
+<a href="index.html">Overview</a>
+<a href="single-particle.html">Single particle</a>
+<a href="tomography.html">Tomography</a>
+<a href="helical.html">Helical and stain</a>
+<a href="models.html">Models</a>
+<a href="python.html" aria-current="page">Python</a>
+<a href="wiki/index.html">Wiki</a>
+<a href="benchmarks.html">Results</a>
+<a href="install.html">Install</a>
+</nav>
+<div class="tools">
+<button class="iconbtn" id="theme" type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg></button>
+<a class="iconbtn" href="https://github.com/dzyla/celeris" aria-label="Celeris on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
+</div>
+</div></header>
+<main id="main" class="wrap">
+<div class="pagehead">
+<p class="kicker">Python, command line and MCP</p>
+<h1>Scripts, the command line and AI assistants</h1>
+<p class="lede">Every job type of the dashboard is a method of a project in Python, with the same settings and checks.
+Results come back as numpy arrays and pandas DataFrames.</p>
+<ul class="toc"><li><a href="#project">Projects and jobs</a></li><li><a href="#arrays">Maps as arrays</a></li>
+<li><a href="#cli">Command line</a></li><li><a href="#mcp">MCP server</a></li><li><a href="#compute">GPUs and clusters</a></li></ul>
+</div>
+
+<section class="block" id="project" aria-labelledby="pj-h">
+<h2 id="pj-h">Projects and jobs</h2>
+<div class="grid2">
+<div>
+<p>Open a project with <code>cel.open</code>; each job type is a method, and <code>help(prj.refine3d)</code> lists
+its settings. An input accepts a job result, a job number or <code>"latest"</code>.</p>
+<div class="code"><pre>import celeris as cel
+
+prj = cel.open("/data/bgal")
+ref = prj.latest("Refine3D")
+ctf = prj.ctf_refine(refine=ref)
+r2  = prj.refine3d(particles=ctf, poses=ref, sym="D2")
+pol = prj.polish(refine=r2)
+r3  = prj.refine3d(particles=pol, poses=r2, sym="D2",
+                   preset="High resolution", label="polished")
+vol, apix = r3.map("sharpened")
+curves, res = r3.fsc()</pre></div>
+</div>
+<div>
+<p>A call waits for its job; <code>wait=False</code> returns at once. <code>prj.check</code> says whether a job would be
+made, before anything runs.</p>
+<div class="code"><pre>h = prj.refine3d(particles=p, poses=r,
+                 sym="D2", wait=False)
+print(h.status, h.log(tail=5))
+h.wait()
+
+c = prj.check("Refine3D", particles=12, sym="D2")
+if not c["ok"]:
+    print(c["error"])
+
+r3.export("relion")    <span class="c"># or "cryosparc"</span>
+r3.citations()         <span class="c"># methods used, with DOIs</span></pre></div>
+</div>
+</div>
+</section>
+
+<section class="block" id="arrays" aria-labelledby="ar-h">
+<h2 id="ar-h">Maps without a project</h2>
+<p>The map functions also run on arrays read from any file.</p>
+<div class="code"><pre>h1, apix = cel.read_mrc("half1.mrc")
+h2, _    = cel.read_mrc("half2.mrc")
+s = cel.sharpen_maps(h1, h2, apix)                   <span class="c"># automatic mask, Guinier B-factor</span>
+print(s["resolution_a"], s["b_factor"], s["warnings"])
+f = cel.fsc(h1, h2, apix, mask=s["mask"])            <span class="c"># corrected masked FSC: curves and resolution</span>
+lres, stats = cel.local_resolution(h1, h2, apix, s["mask"])
+cel.write_mrc("sharpened.mrc", s["map"], apix)</pre></div>
+<p class="small"><a href="https://github.com/dzyla/celeris/blob/main/docs/python-api.md">Python API reference</a></p>
+</section>
+
+<section class="block" id="cli" aria-labelledby="cl-h">
+<h2 id="cl-h">Command line</h2>
+<div class="code"><pre>celeris-web --project my_project --open      <span class="c"># the dashboard, logged in, in the browser</span>
+celeris -i particles.star -o runs/k50 --K 50 --diameter 250 --max-res 12   <span class="c"># 2D classes of any .star / .cs / .mrcs</span>
+celeris tutorial betagal -o ~/bgal_tutorial <span class="c"># download a public data set and queue the standard jobs</span>
+celeris cite Refine3D --bibtex               <span class="c"># references of a job type</span>
+exemplar map.mrc model.cif                   <span class="c"># the model editor for a map and a model outside a project</span></pre></div>
+<p>The 2D classifier reads and writes RELION <code>.star</code> and cryoSPARC <code>.cs</code> files.</p>
+</section>
+
+<section class="block" id="mcp" aria-labelledby="mc-h">
+<h2 id="mc-h">MCP server</h2>
+<p><code>celeris-mcp</code> lets an AI assistant open projects, queue jobs and read results. Class selections and
+other decisions stay with the user.</p>
+</section>
+
+<section class="block" id="compute" aria-labelledby="co-h">
+<h2 id="co-h">GPUs, clusters and several computers</h2>
+<div class="grid2">
+<div>
+<ul class="plain">
+<li><b>GPUs</b>: NVIDIA (CUDA); AMD (ROCm): best effort, tested on an MI100
+(<a href="https://github.com/dzyla/celeris/blob/main/docs/amd-gpu-guide.md">AMD guide</a>); Intel Arc (XPU, on Windows);
+Apple Silicon (Metal). <code>CELERIS_DEVICE=cpu</code> runs on the CPU.</li>
+<li><b>Sharing a workstation</b>: one GPU ledger per machine, so jobs wait for a free GPU.</li>
+<li><b>Clusters</b>: Slurm, LSF, PBS or SGE queues, or custom commands.</li>
+<li><b>Several computers</b>: a second computer without a scheduler can run a project's jobs.</li>
+</ul>
+<p class="small"><a href="https://github.com/dzyla/celeris/blob/main/docs/clusters.md">Clusters</a> ·
+<a href="https://github.com/dzyla/celeris/blob/main/docs/scratch.md">Scratch disk</a> ·
+<a href="https://github.com/dzyla/celeris/blob/main/docs/gpu-locks.md">GPU ledger</a></p>
+</div>
+<figure class="chart" style="margin-top:0">
+<img class="only-light" src="assets/fig/multigpu.light.svg" width="960" height="290" loading="lazy" alt="Chart: wall time of movie processing and polishing on 1, 2 and 4 GPUs">
+<img class="only-dark" src="assets/fig/multigpu.dark.svg" width="960" height="290" loading="lazy" alt="Chart: wall time of movie processing and polishing on 1, 2 and 4 GPUs">
+<figcaption>Several GPUs in one job; the outputs matched the one-GPU run.</figcaption>
+</figure>
+</div>
+</section>
+</main>
+<footer class="foot"><div class="wrap">
+<div>
+<p><b>Celeris</b> is alpha software (version 0.4), developed by Dawid S. Zyla at the University of Colorado Anschutz Medical
+Campus. It is source-available under the <a href="https://github.com/dzyla/celeris/blob/main/LICENSE">PolyForm Noncommercial
+License 1.0.0</a>: academic and non-profit use is free; commercial use, including by or for a for-profit organisation, requires a commercial
+licence from <a href="https://www.cuanschutz.edu/cu-innovations">CU Anschutz Innovations</a>. Celeris comes with no warranty.</p>
+<p>The charts on this site are drawn by <a href="https://github.com/dzyla/celeris/blob/main/scripts/site_figures.py">scripts/site_figures.py</a>
+from the recorded measurements, and the map images by the dashboard viewer's path tracer from public data. The site loads no external scripts,
+fonts or trackers.</p>
+</div>
+<div><h4>Pages</h4><ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="single-particle.html">Single particle</a></li>
+<li><a href="tomography.html">Tomography</a></li>
+<li><a href="helical.html">Helical filaments and negative stain</a></li>
+<li><a href="models.html">Atomic models</a></li>
+<li><a href="python.html">Python, command line and MCP</a></li>
+<li><a href="benchmarks.html">Measured results</a></li>
+<li><a href="install.html">Installation</a></li>
+</ul></div>
+<div><h4>Documents</h4><ul>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/guide-spa.md">User guides</a></li>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/wiki/index.md">Wiki: methods and equations</a></li>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/results.md">All measured results</a></li>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/python-api.md">Python API reference</a></li>
+<li><a href="https://github.com/dzyla/celeris/issues">Report an issue</a></li>
+</ul></div>
+</div></footer>
+</body>
+</html>

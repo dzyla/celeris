@@ -1,0 +1,55 @@
+# Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+# terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+
+name: Installation or GPU problem
+description: The installer, an update, `celeris doctor` or the GPU does not work, or Celeris does not start.
+labels: ["installation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please run `celeris doctor` (or, when Celeris does not start at all, keep the installer's last lines) and paste
+        the output below. The [installation guide](https://github.com/dzyla/celeris/blob/main/docs/install.md) lists the
+        supported GPUs, drivers and the -cu126 build for older NVIDIA GPUs (Maxwell, Pascal, Volta).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Which step failed (installer, first start, update, a job's first GPU use) and the message shown.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `celeris doctor`
+      description: Or the installer's output; on Windows the installer log, on macOS / Linux the terminal text.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed
+      options:
+        - release installer (install.bat / install.command / install.sh)
+        - installer with --git
+        - installer with --cluster
+        - wheel (pip) in my own environment
+        - container image (Docker / Apptainer)
+        - other
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system, GPU and driver
+      placeholder: "Windows 11, RTX 3060 12 GB, driver 566.36"
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything special about this computer
+      description: A cluster node or shared server, no internet access or a proxy, a conda / module environment, antivirus or managed IT policies.

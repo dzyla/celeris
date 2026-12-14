@@ -1,0 +1,70 @@
+{
+ "version": 1,
+ "kind": "logistic regression on per-run robust z-scores of class features",
+ "features": [
+  "log_res",
+  "n_share",
+  "conf",
+  "signal_nats",
+  "maxprob_mean",
+  "maxprob_median",
+  "post_entropy",
+  "loglik_z",
+  "psi_R1",
+  "psi_R2",
+  "offset_med",
+  "contrast",
+  "edge_r2",
+  "edge_height",
+  "dot",
+  "rp_mid",
+  "rp_high",
+  "rp_slope",
+  "centre_off",
+  "gyration",
+  "rot_sym",
+  "size_ratio",
+  "size_dev"
+ ],
+ "weights": {
+  "log_res": -0.23792,
+  "n_share": 0.049999,
+  "conf": 0.168823,
+  "signal_nats": 0.074489,
+  "maxprob_mean": -0.432504,
+  "maxprob_median": 0.219391,
+  "post_entropy": 0.021921,
+  "loglik_z": -0.005101,
+  "psi_R1": 0.025108,
+  "psi_R2": 0.058556,
+  "offset_med": -0.288069,
+  "contrast": 0.34387,
+  "edge_r2": -0.059769,
+  "edge_height": -0.305148,
+  "dot": -0.211121,
+  "rp_mid": -0.075809,
+  "rp_high": 0.24112,
+  "rp_slope": -0.154376,
+  "centre_off": -0.121812,
+  "gyration": 0.100252,
+  "rot_sym": 0.13026,
+  "size_ratio": -0.862444,
+  "size_dev": -0.932104
+ },
+ "intercept": 0.70876,
+ "clip": 5.0,
+ "lam": 1.0,
+ "trained": {
+  "reference_labels": {
+   "groups": 37,
+   "classes": 10006,
+   "good": 4691
+  },
+  "expert_labels": {
+   "groups": 33,
+   "classes": 3035,
+   "good": 1205
+  },
+  "record": "Class-quality classifier calibration"
+ }
+}

@@ -1,0 +1,473 @@
+{
+  "case": "i01",
+  "arm": "cs2d",
+  "t_h": 2.7,
+  "time_note": "t_h: hours after the first of the three interop-roundtrip runs (c03)",
+  "cryosparc_classes_vs_evaluate_cs": {
+    "classes": 49,
+    "cc_min": -0.1168,
+    "cc_median": 0.7777,
+    "rows": [
+      {
+        "cls": 0,
+        "cc": 0.1276,
+        "cc_mirror": 0.0178
+      },
+      {
+        "cls": 1,
+        "cc": 0.7277,
+        "cc_mirror": 0.1497
+      },
+      {
+        "cls": 2,
+        "cc": 0.4913,
+        "cc_mirror": 0.1302
+      },
+      {
+        "cls": 3,
+        "cc": 0.8839,
+        "cc_mirror": 0.7992
+      },
+      {
+        "cls": 4,
+        "cc": 0.0512,
+        "cc_mirror": 0.0031
+      },
+      {
+        "cls": 5,
+        "cc": 0.305,
+        "cc_mirror": 0.2746
+      },
+      {
+        "cls": 6,
+        "cc": 0.7464,
+        "cc_mirror": 0.1107
+      },
+      {
+        "cls": 7,
+        "cc": 0.724,
+        "cc_mirror": 0.1224
+      },
+      {
+        "cls": 8,
+        "cc": 0.8219,
+        "cc_mirror": 0.125
+      },
+      {
+        "cls": 9,
+        "cc": 0.8804,
+        "cc_mirror": 0.6608
+      },
+      {
+        "cls": 10,
+        "cc": 0.0849,
+        "cc_mirror": 0.0208
+      },
+      {
+        "cls": 11,
+        "cc": -0.1099,
+        "cc_mirror": -0.0488
+      },
+      {
+        "cls": 12,
+        "cc": 0.8554,
+        "cc_mirror": -0.2106
+      },
+      {
+        "cls": 13,
+        "cc": 0.769,
+        "cc_mirror": 0.2775
+      },
+      {
+        "cls": 14,
+        "cc": 0.7936,
+        "cc_mirror": 0.1191
+      },
+      {
+        "cls": 15,
+        "cc": -0.1168,
+        "cc_mirror": 0.0151
+      },
+      {
+        "cls": 16,
+        "cc": 0.0407,
+        "cc_mirror": 0.0825
+      },
+      {
+        "cls": 17,
+        "cc": 0.7753,
+        "cc_mirror": -0.0943
+      },
+      {
+        "cls": 18,
+        "cc": -0.0999,
+        "cc_mirror": -0.0577
+      },
+      {
+        "cls": 19,
+        "cc": 0.838,
+        "cc_mirror": -0.1285
+      },
+      {
+        "cls": 20,
+        "cc": 0.8201,
+        "cc_mirror": -0.0048
+      },
+      {
+        "cls": 21,
+        "cc": 0.0047,
+        "cc_mirror": 0.019
+      },
+      {
+        "cls": 22,
+        "cc": 0.7671,
+        "cc_mirror": -0.0534
+      },
+      {
+        "cls": 23,
+        "cc": -0.0513,
+        "cc_mirror": -0.0636
+      },
+      {
+        "cls": 24,
+        "cc": 0.6815,
+        "cc_mirror": 0.2973
+      },
+      {
+        "cls": 25,
+        "cc": 0.7777,
+        "cc_mirror": -0.1599
+      },
+      {
+        "cls": 26,
+        "cc": 0.788,
+        "cc_mirror": 0.1946
+      },
+      {
+        "cls": 27,
+        "cc": 0.8101,
+        "cc_mirror": 0.1931
+      },
+      {
+        "cls": 28,
+        "cc": 0.4942,
+        "cc_mirror": -0.1123
+      },
+      {
+        "cls": 29,
+        "cc": 0.8322,
+        "cc_mirror": 0.708
+      },
+      {
+        "cls": 30,
+        "cc": 0.8133,
+        "cc_mirror": 0.0097
+      },
+      {
+        "cls": 31,
+        "cc": 0.8612,
+        "cc_mirror": -0.1996
+      },
+      {
+        "cls": 32,
+        "cc": 0.0651,
+        "cc_mirror": 0.0374
+      },
+      {
+        "cls": 33,
+        "cc": 0.0402,
+        "cc_mirror": 0.0175
+      },
+      {
+        "cls": 34,
+        "cc": 0.8053,
+        "cc_mirror": 0.3002
+      },
+      {
+        "cls": 35,
+        "cc": 0.7833,
+        "cc_mirror": -0.0114
+      },
+      {
+        "cls": 36,
+        "cc": 0.8724,
+        "cc_mirror": 0.501
+      },
+      {
+        "cls": 38,
+        "cc": 0.7963,
+        "cc_mirror": -0.1179
+      },
+      {
+        "cls": 39,
+        "cc": 0.0914,
+        "cc_mirror": 0.0794
+      },
+      {
+        "cls": 40,
+        "cc": 0.8868,
+        "cc_mirror": 0.5451
+      },
+      {
+        "cls": 41,
+        "cc": 0.8659,
+        "cc_mirror": -0.147
+      },
+      {
+        "cls": 42,
+        "cc": 0.8032,
+        "cc_mirror": -0.2195
+      },
+      {
+        "cls": 43,
+        "cc": 0.7983,
+        "cc_mirror": 0.3048
+      },
+      {
+        "cls": 44,
+        "cc": 0.8522,
+        "cc_mirror": -0.2133
+      },
+      {
+        "cls": 45,
+        "cc": 0.8033,
+        "cc_mirror": 0.176
+      },
+      {
+        "cls": 46,
+        "cc": 0.698,
+        "cc_mirror": 0.3239
+      },
+      {
+        "cls": 47,
+        "cc": 0.8508,
+        "cc_mirror": -0.1846
+      },
+      {
+        "cls": 48,
+        "cc": 0.1595,
+        "cc_mirror": 0.1754
+      },
+      {
+        "cls": 49,
+        "cc": 0.8043,
+        "cc_mirror": 0.2066
+      }
+    ]
+  },
+  "celeris_class2d_s": 298.9,
+  "celeris_classes_vs_its_cs_export": {
+    "classes": 20,
+    "cc_min": 0.4972,
+    "cc_median": 0.8502,
+    "rows": [
+      {
+        "cls": 0,
+        "cc": 0.8247,
+        "cc_mirror": 0.6609
+      },
+      {
+        "cls": 1,
+        "cc": 0.8764,
+        "cc_mirror": 0.2928
+      },
+      {
+        "cls": 2,
+        "cc": 0.8313,
+        "cc_mirror": 0.19
+      },
+      {
+        "cls": 3,
+        "cc": 0.8854,
+        "cc_mirror": 0.793
+      },
+      {
+        "cls": 4,
+        "cc": 0.8529,
+        "cc_mirror": 0.5628
+      },
+      {
+        "cls": 5,
+        "cc": 0.8584,
+        "cc_mirror": 0.3451
+      },
+      {
+        "cls": 6,
+        "cc": 0.635,
+        "cc_mirror": 0.369
+      },
+      {
+        "cls": 7,
+        "cc": 0.8475,
+        "cc_mirror": 0.3443
+      },
+      {
+        "cls": 8,
+        "cc": 0.7742,
+        "cc_mirror": 0.0268
+      },
+      {
+        "cls": 9,
+        "cc": 0.858,
+        "cc_mirror": 0.3626
+      },
+      {
+        "cls": 10,
+        "cc": 0.4972,
+        "cc_mirror": -0.0387
+      },
+      {
+        "cls": 11,
+        "cc": 0.8934,
+        "cc_mirror": 0.5883
+      },
+      {
+        "cls": 12,
+        "cc": 0.8777,
+        "cc_mirror": 0.2752
+      },
+      {
+        "cls": 13,
+        "cc": 0.8448,
+        "cc_mirror": 0.3242
+      },
+      {
+        "cls": 14,
+        "cc": 0.8213,
+        "cc_mirror": 0.4021
+      },
+      {
+        "cls": 15,
+        "cc": 0.8349,
+        "cc_mirror": 0.2525
+      },
+      {
+        "cls": 16,
+        "cc": 0.8815,
+        "cc_mirror": 0.7255
+      },
+      {
+        "cls": 17,
+        "cc": 0.8611,
+        "cc_mirror": 0.4161
+      },
+      {
+        "cls": 18,
+        "cc": 0.8386,
+        "cc_mirror": 0.2508
+      },
+      {
+        "cls": 19,
+        "cc": 0.8811,
+        "cc_mirror": 0.2601
+      }
+    ]
+  },
+  "celeris_cs_export_frc": {
+    "weighted_a": 9.86,
+    "median_a": 12.42
+  },
+  "celeris_classes_vs_its_star_export": {
+    "classes": 20,
+    "cc_min": 0.4995,
+    "cc_median": 0.8799,
+    "rows": [
+      {
+        "cls": 0,
+        "cc": 0.8481
+      },
+      {
+        "cls": 1,
+        "cc": 0.9119
+      },
+      {
+        "cls": 2,
+        "cc": 0.8463
+      },
+      {
+        "cls": 3,
+        "cc": 0.9014
+      },
+      {
+        "cls": 4,
+        "cc": 0.8748
+      },
+      {
+        "cls": 5,
+        "cc": 0.8917
+      },
+      {
+        "cls": 6,
+        "cc": 0.8195
+      },
+      {
+        "cls": 7,
+        "cc": 0.8925
+      },
+      {
+        "cls": 8,
+        "cc": 0.8159
+      },
+      {
+        "cls": 9,
+        "cc": 0.89
+      },
+      {
+        "cls": 10,
+        "cc": 0.4995
+      },
+      {
+        "cls": 11,
+        "cc": 0.9048
+      },
+      {
+        "cls": 12,
+        "cc": 0.9116
+      },
+      {
+        "cls": 13,
+        "cc": 0.8737
+      },
+      {
+        "cls": 14,
+        "cc": 0.8627
+      },
+      {
+        "cls": 15,
+        "cc": 0.8607
+      },
+      {
+        "cls": 16,
+        "cc": 0.9065
+      },
+      {
+        "cls": 17,
+        "cc": 0.8849
+      },
+      {
+        "cls": 18,
+        "cc": 0.8617
+      },
+      {
+        "cls": 19,
+        "cc": 0.9079
+      }
+    ]
+  },
+  "celeris_star_export_frc": {
+    "weighted_a": 8.17
+  },
+  "seconds": 624.9,
+  "arguments": {
+    "case": "i01",
+    "cmd": "cs2d",
+    "work": "<private>",
+    "cs": "<private>",
+    "project_dir": "<private>",
+    "classes": "<private>",
+    "per_class": 200,
+    "diameter": 180.0,
+    "k": 20,
+    "subset": 15000
+  }
+}

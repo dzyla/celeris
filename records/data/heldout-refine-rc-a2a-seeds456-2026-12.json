@@ -1,0 +1,2593 @@
+{
+ "what": "E1 addendum: Celeris Refine3D at the release defaults (Celeris 0.4 development code) on the nine E1 sets",
+ "protocol": "records/benchmarks/heldout-refine-current.md",
+ "e1": "records/benchmarks/heldout-refine.md",
+ "relion_mask": "records/benchmarks/heldout-refine-relion-mask.md",
+ "made_by": "scripts/heldout_current.py (record)",
+ "sets": {
+  "what": "E1 frozen data-set list; frozen 2026-11-27 before any refinement. File names are given relative to each EMPIAR entry with the prefix <EMPIAR-N> (rewritten 2026-11-30 from the frozen file's bare relative names: the same files)",
+  "protocol": "records/benchmarks/heldout-refine.md",
+  "frozen": "2026-11-27",
+  "celeris": "bench-2026-11-27 (348ada74)",
+  "subset_rule": "> 100,000 deposited particles: 100,000 rows, numpy default_rng(0)",
+  "diameter_rule": "1.15 x model longest dimension (+40 A membrane), rounded up to 10 A, <= 0.9 x box x apix",
+  "band_rule": "band = [1.25 d, d], band2 = [2 d, 1.25 d], d = EMDB reported resolution",
+  "excluded_ours": [
+   10002,
+   10005,
+   10017,
+   10025,
+   10028,
+   10031,
+   10045,
+   10059,
+   10061,
+   10073,
+   10075,
+   10076,
+   10077,
+   10081,
+   10093,
+   10097,
+   10146,
+   10164,
+   10180,
+   10184,
+   10202,
+   10204,
+   10216,
+   10230,
+   10240,
+   10250,
+   10252,
+   10256,
+   10288,
+   10289,
+   10291,
+   10330,
+   10345,
+   10387,
+   10389,
+   10393,
+   10406,
+   10424,
+   10444,
+   10446,
+   10455,
+   10489,
+   10499,
+   10526,
+   10532,
+   10559,
+   10568,
+   10576,
+   10590,
+   10644,
+   10646,
+   10668,
+   10669,
+   10671,
+   10673,
+   10702,
+   10737,
+   10760,
+   10816,
+   10852,
+   10947,
+   10988,
+   11051,
+   11056,
+   11057,
+   11183,
+   11344,
+   11400,
+   11544,
+   11854,
+   11983,
+   12345,
+   13339,
+   13411,
+   13508
+  ],
+  "excluded_cryosparc": [
+   10005,
+   10022,
+   10024,
+   10025,
+   10028,
+   10031,
+   10059,
+   10061,
+   10073,
+   10076,
+   10077,
+   10096,
+   10097,
+   10180,
+   10202,
+   10213,
+   10249,
+   10252,
+   10256,
+   10261,
+   10267,
+   10288,
+   10289,
+   10290,
+   10291,
+   10305,
+   10330,
+   10335,
+   10345,
+   10346,
+   10359,
+   10361,
+   10395,
+   10409,
+   10424,
+   10425,
+   10492,
+   10516,
+   10612,
+   10668,
+   10673,
+   10674,
+   10697,
+   10716,
+   10721,
+   10739,
+   10792,
+   10833,
+   10853,
+   10854,
+   10855,
+   10856,
+   10927,
+   10936,
+   11030,
+   11043,
+   11119,
+   11134,
+   11135,
+   11136,
+   11350,
+   11352,
+   11432,
+   11433,
+   11435,
+   11448,
+   11474,
+   11631,
+   11632,
+   11793,
+   11799,
+   11800,
+   11807,
+   11823
+  ],
+  "sets": [
+   {
+    "key": "fas",
+    "cls": "soluble, symmetric",
+    "name": "yeast fatty acid synthase, 2.6 MDa",
+    "empiar": "10470",
+    "emdb": "EMD-4578",
+    "pdb": "6QL6",
+    "sym": "D3",
+    "d": 2.9,
+    "membrane": false,
+    "meta": "<EMPIAR-10470>/data/final_particle_stack/EMDB_4578_final_particle_stack.star",
+    "fetch": [
+     "<EMPIAR-10470>/data/final_particle_stack/"
+    ],
+    "images": {
+     "mode": "rows",
+     "args": [
+      "<EMPIAR-10470>/data/final_particle_stack/EMDB_4578_final_particle_stack.mrcs"
+     ]
+    },
+    "deposited_n": 144526,
+    "band": [
+     3.62,
+     2.9
+    ],
+    "band2": [
+     5.8,
+     3.62
+    ],
+    "subset": 100000
+   },
+   {
+    "key": "rool",
+    "cls": "soluble, symmetric (RNA)",
+    "name": "ROOL RNA nanocage, 1.7 MDa",
+    "empiar": "12708",
+    "emdb": "EMD-48179",
+    "pdb": "9MDS",
+    "sym": "D4",
+    "d": 3.1,
+    "membrane": false,
+    "meta": "<EMPIAR-12708>/data/rool_particles/J1150_particles_exported.cs",
+    "fetch": [
+     "<EMPIAR-12708>/data/rool_particles/J1150_particles_exported.cs",
+     "<EMPIAR-12708>/data/rool_particles/J1150/"
+    ],
+    "images": {
+     "mode": "cs",
+     "args": [
+      "<EMPIAR-12708>/data/rool_particles/"
+     ]
+    },
+    "deposited_n": 31656,
+    "band": [
+     3.88,
+     3.1
+    ],
+    "band2": [
+     6.2,
+     3.88
+    ],
+    "subset": null
+   },
+   {
+    "key": "trpm4",
+    "cls": "membrane, lipid nanodisc",
+    "name": "human TRPM4, Ca-free, in nanodiscs",
+    "empiar": "10126",
+    "emdb": "EMD-7132",
+    "pdb": "6BQR",
+    "sym": "C4",
+    "d": 3.2,
+    "membrane": true,
+    "meta": "<EMPIAR-10126>/data/hM4_EDTA_final_particles.star",
+    "fetch": [
+     "<EMPIAR-10126>/data/"
+    ],
+    "images": {
+     "mode": "basename",
+     "args": [
+      "<EMPIAR-10126>/data/"
+     ]
+    },
+    "deposited_n": 47247,
+    "band": [
+     4.0,
+     3.2
+    ],
+    "band2": [
+     6.4,
+     4.0
+    ],
+    "subset": null,
+    "replaced_by": "trpv5",
+    "replaced_why": "input check failed: the deposited final .star indexes the stacks of a re-extraction (job190) that are not deposited; the deposited stacks are another extraction (job191); fixed-pose reconstruction from the deposited poses 23.9 A (deposited map 3.2 A); 7 of 1,809 named stack files absent"
+   },
+   {
+    "key": "cnga1",
+    "cls": "membrane",
+    "name": "human CNGA1 channel, apo",
+    "empiar": "10722",
+    "emdb": "EMD-23306",
+    "pdb": "7LFT",
+    "sym": "C4",
+    "d": 2.6,
+    "membrane": true,
+    "meta": "<EMPIAR-10722>/data/final_particles.star",
+    "fetch": [
+     "<EMPIAR-10722>/data/final_particles.star",
+     "<EMPIAR-10722>/data/final_particles.mrcs"
+    ],
+    "images": {
+     "mode": "rename",
+     "args": [
+      "<EMPIAR-10722>/final_particles.mrcs.mrcs",
+      "<EMPIAR-10722>/data/final_particles.mrcs"
+     ]
+    },
+    "deposited_n": 266587,
+    "band": [
+     3.25,
+     2.6
+    ],
+    "band2": [
+     5.2,
+     3.25
+    ],
+    "subset": 100000
+   },
+   {
+    "key": "a2a",
+    "cls": "small (< 150 kDa) and membrane, detergent micelle",
+    "name": "adenosine A2A receptor - mini-Gs - Nb35, 137 kDa",
+    "empiar": "10309",
+    "emdb": "EMD-4390",
+    "pdb": "6GDG",
+    "sym": "C1",
+    "d": 4.11,
+    "membrane": true,
+    "meta": "<EMPIAR-10309>/data/Non-subtracted/particles.star",
+    "fetch": [
+     "<EMPIAR-10309>/data/Non-subtracted/"
+    ],
+    "images": {
+     "mode": "relative",
+     "args": [
+      "<EMPIAR-10309>/data/Non-subtracted/"
+     ]
+    },
+    "deposited_n": 38209,
+    "band": [
+     5.14,
+     4.11
+    ],
+    "band2": [
+     8.22,
+     5.14
+    ],
+    "subset": null
+   },
+   {
+    "key": "sir",
+    "cls": "small (< 150 kDa), soluble",
+    "name": "sulfite reductase minimal dimer, 124 kDa",
+    "empiar": "12180",
+    "emdb": "EMD-45359",
+    "pdb": "9C91",
+    "sym": "C1",
+    "d": 2.78,
+    "membrane": false,
+    "meta": "<EMPIAR-12180>/data/J72_stack.star",
+    "fetch": [
+     "<EMPIAR-12180>/data/J72_stack.star",
+     "<EMPIAR-12180>/data/J72_stack.mrcs"
+    ],
+    "images": {
+     "mode": "relative",
+     "args": [
+      "<EMPIAR-12180>/data/"
+     ]
+    },
+    "deposited_n": 184564,
+    "sym_note": "EMDB states no point group; C1",
+    "band": [
+     3.47,
+     2.78
+    ],
+    "band2": [
+     5.56,
+     3.47
+    ],
+    "subset": 100000
+   },
+   {
+    "key": "p26s",
+    "cls": "flexible assembly",
+    "name": "human 26S proteasome with oprozomib",
+    "empiar": "10166",
+    "emdb": "EMD-4146",
+    "pdb": "5M32",
+    "sym": "C1",
+    "d": 3.8,
+    "membrane": false,
+    "meta": "<EMPIAR-10166>/data/frealign_stack.star",
+    "fetch": [
+     "<EMPIAR-10166>/data/frealign_stack.star",
+     "<EMPIAR-10166>/data/frealign_stack.mrcs"
+    ],
+    "images": {
+     "mode": "relative",
+     "args": [
+      "<EMPIAR-10166>/data/"
+     ]
+    },
+    "deposited_n": 238631,
+    "band": [
+     4.75,
+     3.8
+    ],
+    "band2": [
+     7.6,
+     4.75
+    ],
+    "subset": 100000
+   },
+   {
+    "key": "iswi",
+    "cls": "flexible assembly",
+    "name": "ISWI - nucleosome, ADP-BeF (crosslinked)",
+    "empiar": "10482",
+    "emdb": "EMD-9718",
+    "pdb": "6JYL",
+    "sym": "C1",
+    "d": 3.37,
+    "membrane": false,
+    "meta": "<EMPIAR-10482>/data/ADPBeF/ADPBeF.star",
+    "fetch": [
+     "<EMPIAR-10482>/data/ADPBeF/"
+    ],
+    "images": {
+     "mode": "relative",
+     "args": [
+      "<EMPIAR-10482>/data/ADPBeF/"
+     ]
+    },
+    "deposited_n": 166165,
+    "sym_note": "EMDB states no point group; C1",
+    "band": [
+     4.21,
+     3.37
+    ],
+    "band2": [
+     6.74,
+     4.21
+    ],
+    "subset": 100000
+   },
+   {
+    "key": "rnap0",
+    "cls": "preferred orientation",
+    "name": "E. coli RNA polymerase elongation complex, untilted collection",
+    "empiar": "11797",
+    "emdb": "EMD-41695",
+    "pdb": "8TXO",
+    "sym": "C1",
+    "d": 3.1,
+    "membrane": false,
+    "meta": "<EMPIAR-11797>/data/stack/ForEMPIAR/RNAP-T00-Polished.star",
+    "fetch": [
+     "<EMPIAR-11797>/data/stack/ForEMPIAR/"
+    ],
+    "images": {
+     "mode": "rows",
+     "args": [
+      "<EMPIAR-11797>/data/stack/ForEMPIAR/RNAP-T00-Polished.mrcs"
+     ]
+    },
+    "deposited_n": 72000,
+    "note": "untilted (0 deg) particles; EMD-41695 / 8TXO are the entry's 60-deg tilted reconstruction and model (independent of these particles); deposited pose spread: top 10 % of 600 view bins hold 70.5 % of the particles",
+    "band": [
+     3.88,
+     3.1
+    ],
+    "band2": [
+     6.2,
+     3.88
+    ],
+    "subset": null
+   },
+   {
+    "key": "trpv5",
+    "cls": "membrane, lipid nanodisc (replaces 10126 by the frozen rule: next candidate of its class)",
+    "name": "TRPV5 W583A in nanodiscs",
+    "empiar": "10253",
+    "emdb": "EMD-0605",
+    "pdb": "6O1U",
+    "sym": "C1",
+    "d": 2.8,
+    "membrane": true,
+    "meta": "<EMPIAR-10253>/data/cryosparc_exp001887_006.star",
+    "fetch": [
+     "<EMPIAR-10253>/data/cryosparc_exp001887_006.star",
+     "<EMPIAR-10253>/data/All.star",
+     "<EMPIAR-10253>/data/All.mrcs"
+    ],
+    "images": {
+     "mode": "rename_all",
+     "args": [
+      "<EMPIAR-10253>/data/All.mrcs"
+     ]
+    },
+    "join": "<EMPIAR-10253>/data/All.star",
+    "deposited_n": 100540,
+    "band": [
+     3.5,
+     2.8
+    ],
+    "band2": [
+     5.6,
+     3.5
+    ],
+    "subset": 100000,
+    "sym_note": "EMDB states no point group; C1 (the list rule)",
+    "note": "a different EMPIAR entry from cryoSPARC case study 10256 (TRPV5-calmodulin); final particles = the deposited cryoSPARC export (100,540, the EMDB count), micrograph names and coordinates joined from All.star by image index"
+   }
+  ]
+ },
+ "rows": [
+  {
+   "set": "rool",
+   "program": "RELION",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 1763.6,
+   "gpu": "RTX PRO 4500 Blackwell"
+  },
+  {
+   "set": "rool",
+   "program": "RELION",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 1729.0,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "rool",
+   "program": "RELION",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 1591.7,
+   "gpu": "RTX PRO 4500 Blackwell"
+  },
+  {
+   "set": "a2a",
+   "program": "RELION",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 2968.5,
+   "gpu": "RTX PRO 4500 Blackwell"
+  },
+  {
+   "set": "a2a",
+   "program": "RELION",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 3762.0,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "a2a",
+   "program": "RELION",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 5037.8,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "sir",
+   "program": "RELION",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 4319.0,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "sir",
+   "program": "RELION",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 5531.4,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "sir",
+   "program": "RELION",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 5812.9,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "cnga1",
+   "program": "RELION",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 7046.2,
+   "gpu": "RTX PRO 4500 Blackwell"
+  },
+  {
+   "set": "cnga1",
+   "program": "RELION",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 7668.1,
+   "gpu": "RTX PRO 4500 Blackwell"
+  },
+  {
+   "set": "cnga1",
+   "program": "RELION",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 8525.0,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "rnap0",
+   "program": "RELION",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 3903.5,
+   "gpu": "RTX PRO 4500 Blackwell"
+  },
+  {
+   "set": "rnap0",
+   "program": "RELION",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 3887.8,
+   "gpu": "RTX PRO 4500 Blackwell"
+  },
+  {
+   "set": "rnap0",
+   "program": "RELION",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 5328.8,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "iswi",
+   "program": "RELION",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 2610.8,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "iswi",
+   "program": "RELION",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 2361.4,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "iswi",
+   "program": "RELION",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 1884.5,
+   "gpu": "RTX PRO 4500 Blackwell"
+  },
+  {
+   "set": "fas",
+   "program": "RELION",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 3353.6,
+   "gpu": "RTX PRO 4500 Blackwell"
+  },
+  {
+   "set": "fas",
+   "program": "RELION",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 3371.9,
+   "gpu": "RTX PRO 4500 Blackwell"
+  },
+  {
+   "set": "fas",
+   "program": "RELION",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 3252.3,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "p26s",
+   "program": "RELION",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 27218.4,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "p26s",
+   "program": "RELION",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 26943.9,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "p26s",
+   "program": "RELION",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 29342.1,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "trpv5",
+   "program": "RELION",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 9608.8,
+   "gpu": "RTX PRO 4500 Blackwell"
+  },
+  {
+   "set": "trpv5",
+   "program": "RELION",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 9877.2,
+   "gpu": "RTX PRO 4500 Blackwell"
+  },
+  {
+   "set": "trpv5",
+   "program": "RELION",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 11308.2,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "a2a",
+   "program": "Celeris main",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 597.9,
+   "job_seconds": 595.5,
+   "gpu": "RTX 4500 Ada Generation",
+   "commit": "1dd9c9fb",
+   "particles": 128002
+  },
+  {
+   "set": "a2a",
+   "program": "Celeris main",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 629.0,
+   "job_seconds": 627.3,
+   "gpu": "RTX 4500 Ada Generation",
+   "commit": "1dd9c9fb",
+   "particles": 128002
+  },
+  {
+   "set": "a2a",
+   "program": "Celeris main",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 628.6,
+   "job_seconds": 626.3,
+   "gpu": "RTX 4500 Ada Generation",
+   "commit": "1dd9c9fb",
+   "particles": 128002
+  },
+  {
+   "set": "rool",
+   "program": "cryoSPARC",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 1242.0,
+   "gpu": "RTX PRO 6000 Blackwell Max-Q"
+  },
+  {
+   "set": "rool",
+   "program": "cryoSPARC",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 2227.0,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "a2a",
+   "program": "cryoSPARC",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 300.6,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "a2a",
+   "program": "cryoSPARC",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 160.3,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "a2a",
+   "program": "cryoSPARC",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 140.2,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "rnap0",
+   "program": "cryoSPARC",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 460.8,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "rool",
+   "program": "cryoSPARC",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 2530.6,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "rnap0",
+   "program": "cryoSPARC",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 362.9,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "rnap0",
+   "program": "cryoSPARC",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 443.5,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "iswi",
+   "program": "cryoSPARC",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 332.0,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "iswi",
+   "program": "cryoSPARC",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 316.1,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "iswi",
+   "program": "cryoSPARC",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 372.7,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "fas",
+   "program": "cryoSPARC",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 1032.0,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "fas",
+   "program": "cryoSPARC",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 1092.0,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "fas",
+   "program": "cryoSPARC",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 1087.5,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "p26s",
+   "program": "cryoSPARC",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 867.5,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "p26s",
+   "program": "cryoSPARC",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 672.0,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "p26s",
+   "program": "cryoSPARC",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 671.7,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "cnga1",
+   "program": "cryoSPARC",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 915.6,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "cnga1",
+   "program": "cryoSPARC",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 805.0,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "cnga1",
+   "program": "cryoSPARC",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 826.7,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "sir",
+   "program": "cryoSPARC",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 821.8,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "sir",
+   "program": "cryoSPARC",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 812.2,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "sir",
+   "program": "cryoSPARC",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 806.8,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "trpv5",
+   "program": "cryoSPARC",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 471.6,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "trpv5",
+   "program": "cryoSPARC",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 451.5,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "trpv5",
+   "program": "cryoSPARC",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 420.5,
+   "gpu": "RTX PRO 4000 Blackwell"
+  },
+  {
+   "set": "a2a",
+   "program": "Celeris",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 97.7,
+   "job_seconds": 96.7,
+   "gpu": "RTX 4500 Ada Generation",
+   "split_seed": 1,
+   "commit": "a36a548f",
+   "particles": 128002
+  },
+  {
+   "set": "a2a",
+   "program": "Celeris",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 139.6,
+   "job_seconds": 138.7,
+   "gpu": "RTX 4500 Ada Generation",
+   "split_seed": 3,
+   "commit": "a36a548f",
+   "particles": 128002
+  },
+  {
+   "set": "a2a",
+   "program": "Celeris",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 141.1,
+   "job_seconds": 139.7,
+   "gpu": "RTX 4500 Ada Generation",
+   "split_seed": 2,
+   "commit": "a36a548f",
+   "particles": 128002
+  },
+  {
+   "set": "iswi",
+   "program": "Celeris",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 178.5,
+   "job_seconds": 177.2,
+   "gpu": "RTX PRO 4500 Blackwell",
+   "split_seed": 1,
+   "commit": "a36a548f",
+   "particles": 99906
+  },
+  {
+   "set": "trpv5",
+   "program": "Celeris",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 271.5,
+   "job_seconds": 269.9,
+   "gpu": "RTX PRO 4500 Blackwell",
+   "split_seed": 3,
+   "commit": "a36a548f",
+   "particles": 99999
+  },
+  {
+   "set": "trpv5",
+   "program": "Celeris",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 353.5,
+   "job_seconds": 351.8,
+   "gpu": "RTX PRO 4500 Blackwell",
+   "split_seed": 2,
+   "commit": "a36a548f",
+   "particles": 99999
+  },
+  {
+   "set": "trpv5",
+   "program": "Celeris",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 353.5,
+   "job_seconds": 352.1,
+   "gpu": "RTX PRO 4500 Blackwell",
+   "split_seed": 1,
+   "commit": "a36a548f",
+   "particles": 99999
+  },
+  {
+   "set": "iswi",
+   "program": "Celeris",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 257.3,
+   "job_seconds": 255.9,
+   "gpu": "RTX 4500 Ada Generation",
+   "split_seed": 2,
+   "commit": "a36a548f",
+   "particles": 99906
+  },
+  {
+   "set": "sir",
+   "program": "Celeris",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 367.6,
+   "job_seconds": 366.2,
+   "gpu": "RTX 4500 Ada Generation",
+   "split_seed": 1,
+   "commit": "a36a548f",
+   "particles": 99886
+  },
+  {
+   "set": "sir",
+   "program": "Celeris",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 368.7,
+   "job_seconds": 367.1,
+   "gpu": "RTX 4500 Ada Generation",
+   "split_seed": 2,
+   "commit": "a36a548f",
+   "particles": 99886
+  },
+  {
+   "set": "iswi",
+   "program": "Celeris",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 253.4,
+   "job_seconds": 251.8,
+   "gpu": "RTX 4500 Ada Generation",
+   "split_seed": 3,
+   "commit": "a36a548f",
+   "particles": 99906
+  },
+  {
+   "set": "sir",
+   "program": "Celeris",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 433.3,
+   "job_seconds": 431.3,
+   "gpu": "RTX 4500 Ada Generation",
+   "split_seed": 3,
+   "commit": "a36a548f",
+   "particles": 99886
+  },
+  {
+   "set": "rnap0",
+   "program": "Celeris",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 277.7,
+   "job_seconds": 276.3,
+   "gpu": "RTX PRO 4500 Blackwell",
+   "split_seed": 2,
+   "commit": "a36a548f",
+   "particles": 72000
+  },
+  {
+   "set": "rnap0",
+   "program": "Celeris",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 279.0,
+   "job_seconds": 276.3,
+   "gpu": "RTX PRO 4500 Blackwell",
+   "split_seed": 3,
+   "commit": "a36a548f",
+   "particles": 72000
+  },
+  {
+   "set": "rnap0",
+   "program": "Celeris",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 319.0,
+   "job_seconds": 317.3,
+   "gpu": "RTX PRO 4500 Blackwell",
+   "split_seed": 1,
+   "commit": "a36a548f",
+   "particles": 72000
+  },
+  {
+   "set": "cnga1",
+   "program": "Celeris",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 306.3,
+   "job_seconds": 304.8,
+   "gpu": "RTX PRO 4500 Blackwell",
+   "split_seed": 1,
+   "commit": "a36a548f",
+   "particles": 99937
+  },
+  {
+   "set": "cnga1",
+   "program": "Celeris",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 561.2,
+   "job_seconds": 559.7,
+   "gpu": "RTX 4500 Ada Generation",
+   "split_seed": 3,
+   "commit": "a36a548f",
+   "particles": 99937
+  },
+  {
+   "set": "cnga1",
+   "program": "Celeris",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 566.2,
+   "job_seconds": 564.4,
+   "gpu": "RTX 4500 Ada Generation",
+   "split_seed": 2,
+   "commit": "a36a548f",
+   "particles": 99937
+  },
+  {
+   "set": "fas",
+   "program": "Celeris",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 534.0,
+   "job_seconds": 531.5,
+   "gpu": "RTX 4500 Ada Generation",
+   "split_seed": 1,
+   "commit": "a36a548f",
+   "particles": 99998
+  },
+  {
+   "set": "rool",
+   "program": "Celeris",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 258.1,
+   "job_seconds": 257.2,
+   "gpu": "RTX PRO 4500 Blackwell",
+   "split_seed": 1,
+   "commit": "a36a548f",
+   "particles": 31656
+  },
+  {
+   "set": "p26s",
+   "program": "Celeris",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 584.4,
+   "job_seconds": 582.6,
+   "gpu": "RTX PRO 4500 Blackwell",
+   "split_seed": 3,
+   "commit": "a36a548f",
+   "particles": 99998
+  },
+  {
+   "set": "p26s",
+   "program": "Celeris",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 591.2,
+   "job_seconds": 590.0,
+   "gpu": "RTX PRO 4500 Blackwell",
+   "split_seed": 2,
+   "commit": "a36a548f",
+   "particles": 99998
+  },
+  {
+   "set": "rool",
+   "program": "Celeris",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 248.6,
+   "job_seconds": 247.5,
+   "gpu": "RTX PRO 4500 Blackwell",
+   "split_seed": 2,
+   "commit": "a36a548f",
+   "particles": 31656
+  },
+  {
+   "set": "rool",
+   "program": "Celeris",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 252.7,
+   "job_seconds": 251.2,
+   "gpu": "RTX PRO 4500 Blackwell",
+   "split_seed": 3,
+   "commit": "a36a548f",
+   "particles": 31656
+  },
+  {
+   "set": "p26s",
+   "program": "Celeris",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 1067.6,
+   "job_seconds": 1065.8,
+   "gpu": "RTX 4500 Ada Generation",
+   "split_seed": 1,
+   "commit": "a36a548f",
+   "particles": 99998
+  },
+  {
+   "set": "fas",
+   "program": "Celeris",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 317.2,
+   "job_seconds": 316.4,
+   "gpu": "RTX PRO 4500 Blackwell",
+   "split_seed": 3,
+   "commit": "a36a548f",
+   "particles": 99998
+  },
+  {
+   "set": "fas",
+   "program": "Celeris",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 320.5,
+   "job_seconds": 318.6,
+   "gpu": "RTX PRO 4500 Blackwell",
+   "split_seed": 2,
+   "commit": "a36a548f",
+   "particles": 99998
+  },
+  {
+   "set": "rnap0",
+   "program": "RELION mask Blush",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 15329.2,
+   "gpu": "RTX A5000"
+  },
+  {
+   "set": "rnap0",
+   "program": "RELION mask Blush",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 16407.9,
+   "gpu": "RTX A5000"
+  },
+  {
+   "set": "rnap0",
+   "program": "RELION mask",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 6013.8,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "rnap0",
+   "program": "RELION mask",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 6023.6,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "rnap0",
+   "program": "RELION mask",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 9264.1,
+   "gpu": "RTX A5000"
+  },
+  {
+   "set": "rnap0",
+   "program": "RELION mask Blush",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 15100.9,
+   "gpu": "RTX A5000"
+  },
+  {
+   "set": "trpv5",
+   "program": "RELION mask Blush",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 22527.6,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "trpv5",
+   "program": "RELION mask Blush",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 31194.4,
+   "gpu": "RTX A5000"
+  },
+  {
+   "set": "p26s",
+   "program": "RELION mask",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 62994.4,
+   "gpu": "RTX PRO 4500 Blackwell"
+  },
+  {
+   "set": "trpv5",
+   "program": "RELION mask",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 17383.3,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "trpv5",
+   "program": "RELION mask",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 25224.8,
+   "gpu": "RTX A5000"
+  },
+  {
+   "set": "trpv5",
+   "program": "RELION mask",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 25682.0,
+   "gpu": "RTX A5000"
+  },
+  {
+   "set": "trpv5",
+   "program": "RELION mask Blush",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 28953.7,
+   "gpu": "RTX A5000"
+  },
+  {
+   "set": "cnga1",
+   "program": "RELION mask Blush",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 20052.8,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "cnga1",
+   "program": "RELION mask Blush",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 15228.0,
+   "gpu": "RTX PRO 4500 Blackwell"
+  },
+  {
+   "set": "cnga1",
+   "program": "RELION mask",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 9409.8,
+   "gpu": "RTX PRO 4500 Blackwell"
+  },
+  {
+   "set": "cnga1",
+   "program": "RELION mask",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 17527.1,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "iswi",
+   "program": "RELION mask Blush",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 17872.3,
+   "gpu": "RTX PRO 4000 Blackwell, RTX PRO 6000 Blackwell Max-Q Workstation Edition"
+  },
+  {
+   "set": "iswi",
+   "program": "RELION mask",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 8683.0,
+   "gpu": "RTX PRO 4000 Blackwell, RTX PRO 6000 Blackwell Max-Q Workstation Edition"
+  },
+  {
+   "set": "iswi",
+   "program": "RELION mask",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 13002.0,
+   "gpu": "RTX PRO 4000 Blackwell, RTX PRO 6000 Blackwell Max-Q Workstation Edition"
+  },
+  {
+   "set": "iswi",
+   "program": "RELION mask Blush",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 7292.4,
+   "gpu": "RTX PRO 4000 Blackwell, RTX PRO 6000 Blackwell Max-Q Workstation Edition"
+  },
+  {
+   "set": "iswi",
+   "program": "RELION mask Blush",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 20167.7,
+   "gpu": "RTX PRO 4000 Blackwell, RTX PRO 6000 Blackwell Max-Q Workstation Edition"
+  },
+  {
+   "set": "iswi",
+   "program": "RELION mask",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 15009.4,
+   "gpu": "RTX PRO 4000 Blackwell, RTX PRO 6000 Blackwell Max-Q Workstation Edition"
+  },
+  {
+   "set": "sir",
+   "program": "RELION mask Blush",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 6737.0,
+   "gpu": "RTX PRO 4500 Blackwell"
+  },
+  {
+   "set": "cnga1",
+   "program": "RELION mask Blush",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 27591.1,
+   "gpu": "RTX A5000"
+  },
+  {
+   "set": "sir",
+   "program": "RELION mask Blush",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 7842.1,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "sir",
+   "program": "RELION mask Blush",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 7193.4,
+   "gpu": "RTX PRO 4500 Blackwell"
+  },
+  {
+   "set": "cnga1",
+   "program": "RELION mask",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 18438.2,
+   "gpu": "RTX A5000"
+  },
+  {
+   "set": "p26s",
+   "program": "RELION mask",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 105034.9,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "sir",
+   "program": "RELION mask",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 5641.7,
+   "gpu": "RTX PRO 4500 Blackwell"
+  },
+  {
+   "set": "p26s",
+   "program": "RELION mask Blush",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 136661.6,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "a2a",
+   "program": "RELION mask Blush",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 34156.1,
+   "gpu": "RTX PRO 4000 Blackwell, RTX PRO 6000 Blackwell Max-Q Workstation Edition"
+  },
+  {
+   "set": "a2a",
+   "program": "RELION mask",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 20873.3,
+   "gpu": "RTX PRO 4000 Blackwell, RTX PRO 6000 Blackwell Max-Q Workstation Edition"
+  },
+  {
+   "set": "a2a",
+   "program": "RELION mask",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 13218.5,
+   "gpu": "RTX PRO 4000 Blackwell, RTX PRO 6000 Blackwell Max-Q Workstation Edition"
+  },
+  {
+   "set": "a2a",
+   "program": "RELION mask Blush",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 76896.7,
+   "gpu": "RTX PRO 4000 Blackwell, RTX PRO 6000 Blackwell Max-Q Workstation Edition"
+  },
+  {
+   "set": "a2a",
+   "program": "RELION mask Blush",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 79908.1,
+   "gpu": "RTX PRO 4000 Blackwell, RTX PRO 6000 Blackwell Max-Q Workstation Edition"
+  },
+  {
+   "set": "a2a",
+   "program": "RELION mask",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 17427.4,
+   "gpu": "RTX PRO 4000 Blackwell, RTX PRO 6000 Blackwell Max-Q Workstation Edition"
+  },
+  {
+   "set": "sir",
+   "program": "RELION mask",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 9245.6,
+   "gpu": "RTX A5000"
+  },
+  {
+   "set": "sir",
+   "program": "RELION mask",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 9596.8,
+   "gpu": "RTX A5000"
+  },
+  {
+   "set": "rool",
+   "program": "RELION mask Blush",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 7217.9,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "rool",
+   "program": "RELION mask Blush",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 5768.3,
+   "gpu": "RTX PRO 4500 Blackwell"
+  },
+  {
+   "set": "p26s",
+   "program": "RELION mask",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 112297.0,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "rool",
+   "program": "RELION mask",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 3091.5,
+   "gpu": "RTX PRO 4500 Blackwell"
+  },
+  {
+   "set": "rool",
+   "program": "RELION mask",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 5445.2,
+   "gpu": "RTX A5000"
+  },
+  {
+   "set": "rool",
+   "program": "RELION mask",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 6452.9,
+   "gpu": "RTX A5000"
+  },
+  {
+   "set": "rool",
+   "program": "RELION mask Blush",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 13988.0,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "fas",
+   "program": "RELION mask Blush",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 8458.1,
+   "gpu": "RTX PRO 4500 Blackwell"
+  },
+  {
+   "set": "fas",
+   "program": "RELION mask Blush",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 13281.3,
+   "gpu": "RTX A5000"
+  },
+  {
+   "set": "fas",
+   "program": "RELION mask",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 9648.7,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "fas",
+   "program": "RELION mask Blush",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 14453.0,
+   "gpu": "RTX A5000"
+  },
+  {
+   "set": "fas",
+   "program": "RELION mask",
+   "seed": 2,
+   "status": "finished",
+   "wall_s": 5739.2,
+   "gpu": "RTX A5000"
+  },
+  {
+   "set": "p26s",
+   "program": "RELION mask Blush",
+   "seed": 1,
+   "status": "finished",
+   "wall_s": 166166.1,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "p26s",
+   "program": "RELION mask Blush",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 138280.7,
+   "gpu": "RTX PRO 4500 Blackwell"
+  },
+  {
+   "set": "fas",
+   "program": "RELION mask",
+   "seed": 3,
+   "status": "finished",
+   "wall_s": 7788.6,
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "a2a",
+   "program": "Celeris current",
+   "seed": 5,
+   "job": "006_refine3d_ho_refine_s5",
+   "status": "finished",
+   "job_seconds": 656.5,
+   "wall_s": 657.2,
+   "import_s": 58.5,
+   "resolution_own_a": 4.46,
+   "particles": 128002,
+   "host": "cluster node",
+   "commit": "6b68eb8ee232b7db2c5eb5518f85b2bd893ac462",
+   "split_seed": 5,
+   "t": "2026-12-12 19:21:06",
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "a2a",
+   "program": "Celeris current",
+   "seed": 4,
+   "job": "006_refine3d_ho_refine_s4",
+   "status": "finished",
+   "job_seconds": 657.2,
+   "wall_s": 658.0,
+   "import_s": 58.8,
+   "resolution_own_a": 4.46,
+   "particles": 128002,
+   "host": "cluster node",
+   "commit": "6b68eb8ee232b7db2c5eb5518f85b2bd893ac462",
+   "split_seed": 4,
+   "t": "2026-12-12 19:21:07",
+   "gpu": "RTX 4500 Ada Generation"
+  },
+  {
+   "set": "a2a",
+   "program": "Celeris current",
+   "seed": 6,
+   "job": "006_refine3d_ho_refine_s6",
+   "status": "finished",
+   "job_seconds": 670.7,
+   "wall_s": 671.5,
+   "import_s": 58.7,
+   "resolution_own_a": 4.59,
+   "particles": 128002,
+   "host": "cluster node",
+   "commit": "6b68eb8ee232b7db2c5eb5518f85b2bd893ac462",
+   "split_seed": 6,
+   "t": "2026-12-12 19:21:21",
+   "gpu": "RTX 4500 Ada Generation"
+  }
+ ],
+ "scores": {
+  "a2a": {
+   "maps": {
+    "RELION seed 3": {
+     "box": 150,
+     "apix": 1.070000171661377,
+     "res_0143_a": 4.721,
+     "res_05_a": 6.42,
+     "res_unmasked_a": 5.016,
+     "b_auto": -331.5,
+     "res_0143_interp_a": 4.64,
+     "fsc_band_mean": 0.1243,
+     "cfar": null,
+     "sphericity": null,
+     "map_model_masked_05_a": 5.94,
+     "map_model_05_a": 53.5,
+     "map_model_band_mean": 0.326,
+     "map_model_band2_mean": 0.5474,
+     "map_model_common_mask_05_a": 53.5,
+     "map_model_band_mean_common_mask": 0.362,
+     "map_model_band2_mean_common_mask": 0.5918,
+     "dock_once": {
+      "map_model_masked_05_a": 7.3,
+      "map_model_05_a": 53.5,
+      "map_model_band_mean": 0.2161,
+      "map_model_band2_mean": 0.413,
+      "map_model_common_mask_05_a": 53.5,
+      "map_model_band_mean_common_mask": 0.2523,
+      "map_model_band2_mean_common_mask": 0.4568
+     },
+     "relion_postprocess": {
+      "relion_postprocess_res_a": 4.721,
+      "relion_postprocess_interp_a": 4.641,
+      "relion_b": -331.4
+     }
+    },
+    "RELION seed 1": {
+     "box": 150,
+     "apix": 1.070000171661377,
+     "align_angle_deg": 0.816,
+     "flipped": false,
+     "align_score": 0.9886,
+     "res_0143_a": 4.721,
+     "res_05_a": 6.978,
+     "res_unmasked_a": 5.732,
+     "b_auto": -316.5,
+     "res_0143_interp_a": 4.646,
+     "fsc_band_mean": 0.1032,
+     "cfar": null,
+     "sphericity": null,
+     "map_model_masked_05_a": 5.94,
+     "map_model_05_a": 53.5,
+     "map_model_band_mean": 0.3176,
+     "map_model_band2_mean": 0.5456,
+     "map_model_common_mask_05_a": 53.5,
+     "map_model_band_mean_common_mask": 0.337,
+     "map_model_band2_mean_common_mask": 0.574,
+     "dock_once": {
+      "map_model_masked_05_a": 7.64,
+      "map_model_05_a": 53.5,
+      "map_model_band_mean": 0.2135,
+      "map_model_band2_mean": 0.4095,
+      "map_model_common_mask_05_a": 53.5,
+      "map_model_band_mean_common_mask": 0.2377,
+      "map_model_band2_mean_common_mask": 0.4416
+     },
+     "relion_postprocess": {
+      "relion_postprocess_res_a": 4.721,
+      "relion_postprocess_interp_a": 4.652,
+      "relion_b": -347.7
+     }
+    },
+    "RELION seed 2": {
+     "box": 150,
+     "apix": 1.070000171661377,
+     "align_angle_deg": 0.489,
+     "flipped": false,
+     "align_score": 0.991,
+     "res_0143_a": 4.721,
+     "res_05_a": 6.42,
+     "res_unmasked_a": 5.534,
+     "b_auto": -333.1,
+     "res_0143_interp_a": 4.636,
+     "fsc_band_mean": 0.1193,
+     "cfar": null,
+     "sphericity": null,
+     "map_model_masked_05_a": 5.94,
+     "map_model_05_a": 53.5,
+     "map_model_band_mean": 0.2998,
+     "map_model_band2_mean": 0.5396,
+     "map_model_common_mask_05_a": 53.5,
+     "map_model_band_mean_common_mask": 0.336,
+     "map_model_band2_mean_common_mask": 0.6001,
+     "dock_once": {
+      "map_model_masked_05_a": 7.64,
+      "map_model_05_a": 53.5,
+      "map_model_band_mean": 0.198,
+      "map_model_band2_mean": 0.4086,
+      "map_model_common_mask_05_a": 53.5,
+      "map_model_band_mean_common_mask": 0.2363,
+      "map_model_band2_mean_common_mask": 0.4665
+     },
+     "relion_postprocess": {
+      "relion_postprocess_res_a": 4.721,
+      "relion_postprocess_interp_a": 4.66,
+      "relion_b": -234.5
+     }
+    },
+    "Celeris main seed 3": {
+     "box": 150,
+     "apix": 1.0700000524520874,
+     "align_angle_deg": 4.169,
+     "flipped": false,
+     "align_score": 0.8666,
+     "grid_residual_deg": 4.169,
+     "moved": "rotated (cubic spline)",
+     "res_0143_a": 4.458,
+     "res_05_a": 8.447,
+     "res_unmasked_a": 4.458,
+     "b_auto": -151.3,
+     "res_0143_interp_a": 4.359,
+     "fsc_band_mean": 0.224,
+     "cfar": null,
+     "sphericity": null,
+     "map_model_masked_05_a": 8.45,
+     "map_model_05_a": 53.5,
+     "map_model_band_mean": 0.4023,
+     "map_model_band2_mean": 0.4175,
+     "map_model_common_mask_05_a": 53.5,
+     "map_model_band_mean_common_mask": 0.4002,
+     "map_model_band2_mean_common_mask": 0.4208,
+     "dock_once": {
+      "map_model_masked_05_a": 8.92,
+      "map_model_05_a": 53.5,
+      "map_model_band_mean": 0.2549,
+      "map_model_band2_mean": 0.3238,
+      "map_model_common_mask_05_a": 53.5,
+      "map_model_band_mean_common_mask": 0.2561,
+      "map_model_band2_mean_common_mask": 0.3275
+     },
+     "relion_postprocess": {
+      "relion_postprocess_res_a": 4.338,
+      "relion_postprocess_interp_a": 4.26,
+      "relion_b": -273.9,
+      "mask": "common mask moved into the map's own frame (map rotated by 4.2 deg)"
+     }
+    },
+    "Celeris main seed 2": {
+     "box": 150,
+     "apix": 1.0700000524520874,
+     "align_angle_deg": 4.089,
+     "flipped": false,
+     "align_score": 0.858,
+     "grid_residual_deg": 4.089,
+     "moved": "rotated (cubic spline)",
+     "res_0143_a": 4.458,
+     "res_05_a": 8.447,
+     "res_unmasked_a": 4.458,
+     "b_auto": -161.0,
+     "res_0143_interp_a": 4.367,
+     "fsc_band_mean": 0.2277,
+     "cfar": null,
+     "sphericity": null,
+     "map_model_masked_05_a": 8.92,
+     "map_model_05_a": 53.5,
+     "map_model_band_mean": 0.373,
+     "map_model_band2_mean": 0.4026,
+     "map_model_common_mask_05_a": 53.5,
+     "map_model_band_mean_common_mask": 0.3723,
+     "map_model_band2_mean_common_mask": 0.4049,
+     "dock_once": {
+      "map_model_masked_05_a": 9.44,
+      "map_model_05_a": 53.5,
+      "map_model_band_mean": 0.2369,
+      "map_model_band2_mean": 0.3092,
+      "map_model_common_mask_05_a": 9.44,
+      "map_model_band_mean_common_mask": 0.24,
+      "map_model_band2_mean_common_mask": 0.3114
+     },
+     "relion_postprocess": {
+      "relion_postprocess_res_a": 4.338,
+      "relion_postprocess_interp_a": 4.311,
+      "relion_b": -261.9,
+      "mask": "common mask moved into the map's own frame (map rotated by 4.1 deg)"
+     }
+    },
+    "Celeris main seed 1": {
+     "box": 150,
+     "apix": 1.0700000524520874,
+     "align_angle_deg": 4.024,
+     "flipped": false,
+     "align_score": 0.8561,
+     "grid_residual_deg": 4.024,
+     "moved": "rotated (cubic spline)",
+     "res_0143_a": 4.338,
+     "res_05_a": 8.447,
+     "res_unmasked_a": 4.338,
+     "b_auto": -164.4,
+     "res_0143_interp_a": 4.246,
+     "fsc_band_mean": 0.26,
+     "cfar": null,
+     "sphericity": null,
+     "map_model_masked_05_a": 8.92,
+     "map_model_05_a": 53.5,
+     "map_model_band_mean": 0.3786,
+     "map_model_band2_mean": 0.4016,
+     "map_model_common_mask_05_a": 53.5,
+     "map_model_band_mean_common_mask": 0.3778,
+     "map_model_band2_mean_common_mask": 0.4045,
+     "dock_once": {
+      "map_model_masked_05_a": 9.44,
+      "map_model_05_a": 53.5,
+      "map_model_band_mean": 0.2431,
+      "map_model_band2_mean": 0.3094,
+      "map_model_common_mask_05_a": 9.44,
+      "map_model_band_mean_common_mask": 0.2446,
+      "map_model_band2_mean_common_mask": 0.3126
+     },
+     "relion_postprocess": {
+      "relion_postprocess_res_a": 4.224,
+      "relion_postprocess_interp_a": 4.19,
+      "relion_b": -261.1,
+      "mask": "common mask moved into the map's own frame (map rotated by 4.0 deg)"
+     }
+    },
+    "cryoSPARC seed 1": {
+     "box": 150,
+     "apix": 1.070000171661377,
+     "align_angle_deg": 4.377,
+     "flipped": false,
+     "align_score": 0.8355,
+     "grid_residual_deg": 4.377,
+     "moved": "rotated (cubic spline)",
+     "res_0143_a": 7.643,
+     "res_05_a": 8.447,
+     "res_unmasked_a": 7.643,
+     "b_auto": -903.3,
+     "res_0143_interp_a": 7.342,
+     "fsc_band_mean": 0.0084,
+     "cfar": null,
+     "sphericity": null,
+     "map_model_masked_05_a": 11.46,
+     "map_model_05_a": 53.5,
+     "map_model_band_mean": -0.0097,
+     "map_model_band2_mean": 0.0041,
+     "map_model_common_mask_05_a": 53.5,
+     "map_model_band_mean_common_mask": 0.0443,
+     "map_model_band2_mean_common_mask": 0.1583,
+     "dock_once": {
+      "map_model_masked_05_a": 11.46,
+      "map_model_05_a": 53.5,
+      "map_model_band_mean": -0.0141,
+      "map_model_band2_mean": -0.0118,
+      "map_model_common_mask_05_a": 53.5,
+      "map_model_band_mean_common_mask": 0.0361,
+      "map_model_band2_mean_common_mask": 0.1285
+     },
+     "relion_postprocess": {
+      "relion_postprocess_res_a": 7.295,
+      "relion_postprocess_interp_a": 7.159,
+      "relion_b": -564.8,
+      "mask": "common mask moved into the map's own frame (map rotated by 4.4 deg)"
+     }
+    },
+    "cryoSPARC seed 2": {
+     "box": 150,
+     "apix": 1.070000171661377,
+     "align_angle_deg": 3.749,
+     "flipped": false,
+     "align_score": 0.7873,
+     "grid_residual_deg": 3.749,
+     "moved": "rotated (cubic spline)",
+     "res_0143_a": 13.375,
+     "res_05_a": 14.591,
+     "res_unmasked_a": 8.917,
+     "b_auto": 0.0,
+     "res_0143_interp_a": 12.425,
+     "fsc_band_mean": -0.0344,
+     "cfar": null,
+     "sphericity": null,
+     "map_model_masked_05_a": 13.38,
+     "map_model_05_a": 32.1,
+     "map_model_band_mean": -0.0405,
+     "map_model_band2_mean": -0.1146,
+     "map_model_common_mask_05_a": 26.75,
+     "map_model_band_mean_common_mask": -0.0028,
+     "map_model_band2_mean_common_mask": 0.0054,
+     "dock_once": {
+      "map_model_masked_05_a": 13.38,
+      "map_model_05_a": 53.5,
+      "map_model_band_mean": -0.044,
+      "map_model_band2_mean": -0.1027,
+      "map_model_common_mask_05_a": 32.1,
+      "map_model_band_mean_common_mask": -0.0046,
+      "map_model_band2_mean_common_mask": 0.0459
+     },
+     "relion_postprocess": {
+      "relion_postprocess_res_a": 9.441,
+      "relion_postprocess_interp_a": 9.045,
+      "relion_b": -827.7,
+      "mask": "common mask moved into the map's own frame (map rotated by 3.7 deg)"
+     }
+    },
+    "cryoSPARC seed 3": {
+     "box": 150,
+     "apix": 1.070000171661377,
+     "align_angle_deg": 3.777,
+     "flipped": false,
+     "align_score": 0.7845,
+     "grid_residual_deg": 3.777,
+     "moved": "rotated (cubic spline)",
+     "res_0143_a": 13.375,
+     "res_05_a": 14.591,
+     "res_unmasked_a": 8.917,
+     "b_auto": 0.0,
+     "res_0143_interp_a": 13.341,
+     "fsc_band_mean": -0.0296,
+     "cfar": 0.202,
+     "sphericity": 0.762,
+     "map_model_masked_05_a": 13.38,
+     "map_model_05_a": 32.1,
+     "map_model_band_mean": -0.0402,
+     "map_model_band2_mean": -0.1106,
+     "map_model_common_mask_05_a": 26.75,
+     "map_model_band_mean_common_mask": 0.0101,
+     "map_model_band2_mean_common_mask": 0.0115,
+     "dock_once": {
+      "map_model_masked_05_a": 13.38,
+      "map_model_05_a": 53.5,
+      "map_model_band_mean": -0.0407,
+      "map_model_band2_mean": -0.099,
+      "map_model_common_mask_05_a": 32.1,
+      "map_model_band_mean_common_mask": 0.0066,
+      "map_model_band2_mean_common_mask": 0.0587
+     },
+     "relion_postprocess": {
+      "relion_postprocess_res_a": 9.441,
+      "relion_postprocess_interp_a": 8.964,
+      "relion_b": -837.1,
+      "mask": "common mask moved into the map's own frame (map rotated by 3.8 deg)"
+     }
+    },
+    "Celeris seed 1": {
+     "box": 150,
+     "apix": 1.0700000524520874,
+     "align_angle_deg": 5.976,
+     "flipped": false,
+     "align_score": 0.7559,
+     "grid_residual_deg": 5.976,
+     "moved": "rotated (cubic spline)",
+     "res_0143_a": 10.031,
+     "res_05_a": 16.05,
+     "res_unmasked_a": 10.031,
+     "b_auto": 0.0,
+     "res_0143_interp_a": 9.75,
+     "fsc_band_mean": -0.0072,
+     "cfar": null,
+     "sphericity": null,
+     "map_model_masked_05_a": 12.35,
+     "map_model_05_a": 32.1,
+     "map_model_band_mean": -0.0265,
+     "map_model_band2_mean": -0.0639,
+     "map_model_common_mask_05_a": 32.1,
+     "map_model_band_mean_common_mask": 0.0038,
+     "map_model_band2_mean_common_mask": 0.039,
+     "dock_once": {
+      "map_model_masked_05_a": 12.35,
+      "map_model_05_a": 32.1,
+      "map_model_band_mean": -0.021,
+      "map_model_band2_mean": -0.06,
+      "map_model_common_mask_05_a": 32.1,
+      "map_model_band_mean_common_mask": 0.0102,
+      "map_model_band2_mean_common_mask": 0.0417
+     },
+     "relion_postprocess": {
+      "relion_postprocess_res_a": 10.031,
+      "relion_postprocess_interp_a": 9.543,
+      "relion_b": -933.8,
+      "mask": "common mask moved into the map's own frame (map rotated by 6.0 deg)"
+     }
+    },
+    "Celeris seed 3": {
+     "box": 150,
+     "apix": 1.0700000524520874,
+     "align_angle_deg": 5.908,
+     "flipped": false,
+     "align_score": 0.756,
+     "grid_residual_deg": 5.908,
+     "moved": "rotated (cubic spline)",
+     "res_0143_a": 10.031,
+     "res_05_a": 14.591,
+     "res_unmasked_a": 10.031,
+     "b_auto": 0.0,
+     "res_0143_interp_a": 9.581,
+     "fsc_band_mean": -0.0086,
+     "cfar": null,
+     "sphericity": null,
+     "map_model_masked_05_a": 12.35,
+     "map_model_05_a": 32.1,
+     "map_model_band_mean": -0.0307,
+     "map_model_band2_mean": -0.0675,
+     "map_model_common_mask_05_a": 32.1,
+     "map_model_band_mean_common_mask": 0.0021,
+     "map_model_band2_mean_common_mask": 0.0292,
+     "dock_once": {
+      "map_model_masked_05_a": 12.35,
+      "map_model_05_a": 32.1,
+      "map_model_band_mean": -0.0324,
+      "map_model_band2_mean": -0.0657,
+      "map_model_common_mask_05_a": 32.1,
+      "map_model_band_mean_common_mask": 0.0019,
+      "map_model_band2_mean_common_mask": 0.028
+     },
+     "relion_postprocess": {
+      "relion_postprocess_res_a": 8.917,
+      "relion_postprocess_interp_a": 8.905,
+      "relion_b": -442.8,
+      "mask": "common mask moved into the map's own frame (map rotated by 5.9 deg)"
+     }
+    },
+    "Celeris seed 2": {
+     "box": 150,
+     "apix": 1.0700000524520874,
+     "align_angle_deg": 5.899,
+     "flipped": false,
+     "align_score": 0.7572,
+     "grid_residual_deg": 5.899,
+     "moved": "rotated (cubic spline)",
+     "res_0143_a": 10.7,
+     "res_05_a": 16.05,
+     "res_unmasked_a": 10.7,
+     "b_auto": 0.0,
+     "res_0143_interp_a": 10.478,
+     "fsc_band_mean": 0.0044,
+     "cfar": null,
+     "sphericity": null,
+     "map_model_masked_05_a": 12.35,
+     "map_model_05_a": 32.1,
+     "map_model_band_mean": -0.023,
+     "map_model_band2_mean": -0.0672,
+     "map_model_common_mask_05_a": 32.1,
+     "map_model_band_mean_common_mask": 0.0075,
+     "map_model_band2_mean_common_mask": 0.0345,
+     "dock_once": {
+      "map_model_masked_05_a": 12.35,
+      "map_model_05_a": 32.1,
+      "map_model_band_mean": -0.0228,
+      "map_model_band2_mean": -0.0659,
+      "map_model_common_mask_05_a": 32.1,
+      "map_model_band_mean_common_mask": 0.0075,
+      "map_model_band2_mean_common_mask": 0.0358
+     },
+     "relion_postprocess": {
+      "relion_postprocess_res_a": 10.031,
+      "relion_postprocess_interp_a": 9.878,
+      "relion_b": -2022.9,
+      "mask": "common mask moved into the map's own frame (map rotated by 5.9 deg)"
+     }
+    },
+    "RELION mask Blush seed 1": {
+     "box": 150,
+     "apix": 1.070000171661377,
+     "align_angle_deg": 0.783,
+     "flipped": false,
+     "align_score": 0.7676,
+     "moved": "shifted (exact)",
+     "res_0143_a": 3.915,
+     "res_05_a": 5.177,
+     "res_unmasked_a": 3.915,
+     "b_auto": -193.8,
+     "res_0143_interp_a": 3.826,
+     "fsc_band_mean": 0.4226,
+     "cfar": 0.132,
+     "sphericity": 0.807,
+     "map_model_masked_05_a": 17.83,
+     "map_model_05_a": 53.5,
+     "map_model_band_mean": 0.007,
+     "map_model_band2_mean": 0.0436,
+     "map_model_common_mask_05_a": 53.5,
+     "map_model_band_mean_common_mask": 0.0235,
+     "map_model_band2_mean_common_mask": 0.0734,
+     "dock_once": {
+      "map_model_masked_05_a": 16.05,
+      "map_model_05_a": 53.5,
+      "map_model_band_mean": 0.0142,
+      "map_model_band2_mean": 0.0347,
+      "map_model_common_mask_05_a": 53.5,
+      "map_model_band_mean_common_mask": 0.0308,
+      "map_model_band2_mean_common_mask": 0.0618
+     },
+     "relion_postprocess": {
+      "relion_postprocess_res_a": 3.821,
+      "relion_postprocess_interp_a": 3.735,
+      "relion_b": -122.3
+     }
+    },
+    "RELION mask seed 1": {
+     "box": 150,
+     "apix": 1.070000171661377,
+     "align_angle_deg": 1.192,
+     "flipped": false,
+     "align_score": 0.9751,
+     "moved": "shifted (exact)",
+     "res_0143_a": 4.586,
+     "res_05_a": 6.173,
+     "res_unmasked_a": 4.586,
+     "b_auto": -276.0,
+     "res_0143_interp_a": 4.463,
+     "fsc_band_mean": 0.2159,
+     "cfar": null,
+     "sphericity": null,
+     "map_model_masked_05_a": 4.59,
+     "map_model_05_a": 53.5,
+     "map_model_band_mean": 0.4801,
+     "map_model_band2_mean": 0.6634,
+     "map_model_common_mask_05_a": 53.5,
+     "map_model_band_mean_common_mask": 0.4678,
+     "map_model_band2_mean_common_mask": 0.6511,
+     "dock_once": {
+      "map_model_masked_05_a": 6.98,
+      "map_model_05_a": 53.5,
+      "map_model_band_mean": 0.3297,
+      "map_model_band2_mean": 0.5019,
+      "map_model_common_mask_05_a": 53.5,
+      "map_model_band_mean_common_mask": 0.3265,
+      "map_model_band2_mean_common_mask": 0.4966
+     },
+     "relion_postprocess": {
+      "relion_postprocess_res_a": 4.458,
+      "relion_postprocess_interp_a": 4.347,
+      "relion_b": -226.7
+     }
+    },
+    "RELION mask seed 3": {
+     "box": 150,
+     "apix": 1.070000171661377,
+     "align_angle_deg": 1.135,
+     "flipped": false,
+     "align_score": 0.9759,
+     "moved": "shifted (exact)",
+     "res_0143_a": 4.586,
+     "res_05_a": 6.173,
+     "res_unmasked_a": 4.586,
+     "b_auto": -275.7,
+     "res_0143_interp_a": 4.473,
+     "fsc_band_mean": 0.189,
+     "cfar": null,
+     "sphericity": null,
+     "map_model_masked_05_a": 4.59,
+     "map_model_05_a": 53.5,
+     "map_model_band_mean": 0.4706,
+     "map_model_band2_mean": 0.6625,
+     "map_model_common_mask_05_a": 53.5,
+     "map_model_band_mean_common_mask": 0.4619,
+     "map_model_band2_mean_common_mask": 0.6493,
+     "dock_once": {
+      "map_model_masked_05_a": 6.98,
+      "map_model_05_a": 53.5,
+      "map_model_band_mean": 0.3151,
+      "map_model_band2_mean": 0.4982,
+      "map_model_common_mask_05_a": 53.5,
+      "map_model_band_mean_common_mask": 0.3154,
+      "map_model_band2_mean_common_mask": 0.4927
+     },
+     "relion_postprocess": {
+      "relion_postprocess_res_a": 4.458,
+      "relion_postprocess_interp_a": 4.386,
+      "relion_b": -315.8
+     }
+    },
+    "RELION mask Blush seed 2": {
+     "box": 150,
+     "apix": 1.070000171661377,
+     "align_angle_deg": 0.783,
+     "flipped": false,
+     "align_score": 0.7678,
+     "moved": "shifted (exact)",
+     "res_0143_a": 3.821,
+     "res_05_a": 5.35,
+     "res_unmasked_a": 3.821,
+     "b_auto": -190.3,
+     "res_0143_interp_a": 3.734,
+     "fsc_band_mean": 0.4252,
+     "cfar": 0.14,
+     "sphericity": 0.81,
+     "map_model_masked_05_a": 16.05,
+     "map_model_05_a": 53.5,
+     "map_model_band_mean": 0.0177,
+     "map_model_band2_mean": 0.0413,
+     "map_model_common_mask_05_a": 53.5,
+     "map_model_band_mean_common_mask": 0.0322,
+     "map_model_band2_mean_common_mask": 0.0729,
+     "dock_once": {
+      "map_model_masked_05_a": 16.05,
+      "map_model_05_a": 53.5,
+      "map_model_band_mean": 0.0163,
+      "map_model_band2_mean": 0.0329,
+      "map_model_common_mask_05_a": 53.5,
+      "map_model_band_mean_common_mask": 0.0328,
+      "map_model_band2_mean_common_mask": 0.06
+     },
+     "relion_postprocess": {
+      "relion_postprocess_res_a": 3.733,
+      "relion_postprocess_interp_a": 3.678,
+      "relion_b": -123.9
+     }
+    },
+    "RELION mask Blush seed 3": {
+     "box": 150,
+     "apix": 1.070000171661377,
+     "align_angle_deg": 0.969,
+     "flipped": false,
+     "align_score": 0.7647,
+     "moved": "shifted (exact)",
+     "res_0143_a": 3.733,
+     "res_05_a": 5.016,
+     "res_unmasked_a": 3.733,
+     "b_auto": -185.2,
+     "res_0143_interp_a": 3.662,
+     "fsc_band_mean": 0.473,
+     "cfar": 0.284,
+     "sphericity": 0.865,
+     "map_model_masked_05_a": 16.05,
+     "map_model_05_a": 53.5,
+     "map_model_band_mean": 0.0131,
+     "map_model_band2_mean": 0.0315,
+     "map_model_common_mask_05_a": 53.5,
+     "map_model_band_mean_common_mask": 0.0294,
+     "map_model_band2_mean_common_mask": 0.0622,
+     "dock_once": {
+      "map_model_masked_05_a": 16.05,
+      "map_model_05_a": 53.5,
+      "map_model_band_mean": 0.0076,
+      "map_model_band2_mean": 0.0301,
+      "map_model_common_mask_05_a": 53.5,
+      "map_model_band_mean_common_mask": 0.0233,
+      "map_model_band2_mean_common_mask": 0.0569
+     },
+     "relion_postprocess": {
+      "relion_postprocess_res_a": 3.648,
+      "relion_postprocess_interp_a": 3.598,
+      "relion_b": -125.3
+     }
+    },
+    "RELION mask seed 2": {
+     "box": 150,
+     "apix": 1.070000171661377,
+     "align_angle_deg": 0.671,
+     "flipped": false,
+     "align_score": 0.9754,
+     "moved": "shifted (exact)",
+     "res_0143_a": 4.586,
+     "res_05_a": 6.42,
+     "res_unmasked_a": 4.586,
+     "b_auto": -281.2,
+     "res_0143_interp_a": 4.484,
+     "fsc_band_mean": 0.1939,
+     "cfar": null,
+     "sphericity": null,
+     "map_model_masked_05_a": 4.59,
+     "map_model_05_a": 53.5,
+     "map_model_band_mean": 0.4713,
+     "map_model_band2_mean": 0.6638,
+     "map_model_common_mask_05_a": 53.5,
+     "map_model_band_mean_common_mask": 0.4618,
+     "map_model_band2_mean_common_mask": 0.6534,
+     "dock_once": {
+      "map_model_masked_05_a": 6.17,
+      "map_model_05_a": 53.5,
+      "map_model_band_mean": 0.3255,
+      "map_model_band2_mean": 0.5027,
+      "map_model_common_mask_05_a": 53.5,
+      "map_model_band_mean_common_mask": 0.3248,
+      "map_model_band2_mean_common_mask": 0.4994
+     },
+     "relion_postprocess": {
+      "relion_postprocess_res_a": 4.458,
+      "relion_postprocess_interp_a": 4.419,
+      "relion_b": -310.1
+     }
+    },
+    "Celeris current seed 5": {
+     "box": 150,
+     "apix": 1.0700000524520874,
+     "align_angle_deg": 4.144,
+     "flipped": false,
+     "align_score": 0.8734,
+     "grid_residual_deg": 4.144,
+     "moved": "rotated (cubic spline)",
+     "res_0143_a": 4.458,
+     "res_05_a": 8.025,
+     "res_unmasked_a": 4.458,
+     "b_auto": -153.8,
+     "res_0143_interp_a": 4.357,
+     "fsc_band_mean": 0.2436,
+     "cfar": null,
+     "sphericity": null,
+     "map_model_masked_05_a": 8.45,
+     "map_model_05_a": 53.5,
+     "map_model_band_mean": 0.421,
+     "map_model_band2_mean": 0.4397,
+     "map_model_common_mask_05_a": 53.5,
+     "map_model_band_mean_common_mask": 0.4152,
+     "map_model_band2_mean_common_mask": 0.4431,
+     "dock_once": {
+      "map_model_masked_05_a": 8.92,
+      "map_model_05_a": 53.5,
+      "map_model_band_mean": 0.2754,
+      "map_model_band2_mean": 0.3352,
+      "map_model_common_mask_05_a": 53.5,
+      "map_model_band_mean_common_mask": 0.2736,
+      "map_model_band2_mean_common_mask": 0.3384
+     },
+     "relion_postprocess": {
+      "relion_postprocess_res_a": 4.338,
+      "relion_postprocess_interp_a": 4.275,
+      "relion_b": -289.5,
+      "mask": "common mask moved into the map's own frame (map rotated by 4.1 deg)"
+     }
+    },
+    "Celeris current seed 4": {
+     "box": 150,
+     "apix": 1.0700000524520874,
+     "align_angle_deg": 4.243,
+     "flipped": false,
+     "align_score": 0.8657,
+     "grid_residual_deg": 4.243,
+     "moved": "rotated (cubic spline)",
+     "res_0143_a": 4.458,
+     "res_05_a": 8.447,
+     "res_unmasked_a": 4.458,
+     "b_auto": -150.1,
+     "res_0143_interp_a": 4.342,
+     "fsc_band_mean": 0.2356,
+     "cfar": null,
+     "sphericity": null,
+     "map_model_masked_05_a": 8.92,
+     "map_model_05_a": 53.5,
+     "map_model_band_mean": 0.4178,
+     "map_model_band2_mean": 0.4436,
+     "map_model_common_mask_05_a": 53.5,
+     "map_model_band_mean_common_mask": 0.4199,
+     "map_model_band2_mean_common_mask": 0.4454,
+     "dock_once": {
+      "map_model_masked_05_a": 9.44,
+      "map_model_05_a": 53.5,
+      "map_model_band_mean": 0.2599,
+      "map_model_band2_mean": 0.3454,
+      "map_model_common_mask_05_a": 53.5,
+      "map_model_band_mean_common_mask": 0.2629,
+      "map_model_band2_mean_common_mask": 0.3464
+     },
+     "relion_postprocess": {
+      "relion_postprocess_res_a": 4.338,
+      "relion_postprocess_interp_a": 4.237,
+      "relion_b": -252.4,
+      "mask": "common mask moved into the map's own frame (map rotated by 4.2 deg)"
+     }
+    },
+    "Celeris current seed 6": {
+     "box": 150,
+     "apix": 1.0700000524520874,
+     "align_angle_deg": 3.998,
+     "flipped": false,
+     "align_score": 0.8638,
+     "grid_residual_deg": 3.998,
+     "moved": "rotated (cubic spline)",
+     "res_0143_a": 4.586,
+     "res_05_a": 8.447,
+     "res_unmasked_a": 4.586,
+     "b_auto": -138.8,
+     "res_0143_interp_a": 4.487,
+     "fsc_band_mean": 0.1932,
+     "cfar": null,
+     "sphericity": null,
+     "map_model_masked_05_a": 8.92,
+     "map_model_05_a": 53.5,
+     "map_model_band_mean": 0.3744,
+     "map_model_band2_mean": 0.4099,
+     "map_model_common_mask_05_a": 53.5,
+     "map_model_band_mean_common_mask": 0.3753,
+     "map_model_band2_mean_common_mask": 0.4133,
+     "dock_once": {
+      "map_model_masked_05_a": 9.44,
+      "map_model_05_a": 53.5,
+      "map_model_band_mean": 0.2499,
+      "map_model_band2_mean": 0.3249,
+      "map_model_common_mask_05_a": 53.5,
+      "map_model_band_mean_common_mask": 0.2531,
+      "map_model_band2_mean_common_mask": 0.3286
+     },
+     "relion_postprocess": {
+      "relion_postprocess_res_a": 4.458,
+      "relion_postprocess_interp_a": 4.359,
+      "relion_b": -259.3,
+      "mask": "common mask moved into the map's own frame (map rotated by 4.0 deg)"
+     }
+    }
+   },
+   "mask": {
+    "volume_nm3": 684.6,
+    "fraction": 0.1656
+   },
+   "dock_once": {
+    "into": "mean of the matched-B sharpened maps",
+    "cc": 0.5685,
+    "res_a": 8.81
+   },
+   "mask_from": [
+    "RELION seed 3",
+    "RELION seed 1",
+    "RELION seed 2",
+    "cryoSPARC seed 1",
+    "cryoSPARC seed 2",
+    "cryoSPARC seed 3",
+    "Celeris seed 1",
+    "Celeris seed 3",
+    "Celeris seed 2"
+   ],
+   "scorer": "bf89342f63bb47396b42c1ea074f190051c7f57a",
+   "scored_at": "2026-12-12 19:25:52"
+  }
+ }
+}

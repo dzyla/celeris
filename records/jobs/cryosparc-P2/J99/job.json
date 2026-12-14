@@ -1,0 +1,124 @@
+{
+ "uid": "J99",
+ "project_uid": "P2",
+ "type": "homo_abinit",
+ "title": "hcn1 abinit C4",
+ "version_created": "v5.0.6",
+ "version": "v5.0.6",
+ "status": "completed",
+ "parents": [
+  "J39"
+ ],
+ "children": [],
+ "created_at": {
+  "$date": "2026-11-04T06:33:16.258Z"
+ },
+ "queued_at": {
+  "$date": "2026-11-04T06:33:16.298Z"
+ },
+ "started_at": {
+  "$date": "2026-11-04T06:33:18.640Z"
+ },
+ "launched_at": {
+  "$date": "2026-11-04T06:33:17.972Z"
+ },
+ "running_at": {
+  "$date": "2026-11-04T06:33:21.227Z"
+ },
+ "completed_at": {
+  "$date": "2026-11-04T06:36:56.636Z"
+ },
+ "queued_to_gpu": [
+  3
+ ],
+ "resource_spec": {
+  "cpu": 2,
+  "gpu": 1,
+  "ram": 1,
+  "ssd": true
+ },
+ "instance_information": {
+  "platform_architecture": "x86_64",
+  "cpu_model": "AMD Ryzen Threadripper PRO 9955WX 16-Cores",
+  "physical_cores": 16,
+  "max_cpu_freq": 5452.554999999996,
+  "total_memory": "122.91GB",
+  "driver_version": "13.3",
+  "toolkit_version": "12.8",
+  "CUDA_version": "12.8",
+  "nvrtc_version": "12.8",
+  "gpu_info": [
+   {
+    "id": 3,
+    "name": "NVIDIA RTX PRO 4000 Blackwell",
+    "mem": 25655508992,
+    "compute_mode": "Default",
+    "driver_version": "610.57.04"
+   }
+  ],
+  "version": "v5.0.6"
+ },
+ "inputs": {
+  "particles": [
+   {
+    "job_uid": "J39",
+    "output": "imported_particles"
+   }
+  ]
+ },
+ "params_spec": {
+  "abinit_symmetry": {
+   "value": "C4"
+  }
+ },
+ "params": {
+  "prepare_window_dataset": true,
+  "prepare_window_inner_radius": 0.85,
+  "prepare_window_outer_radius": 0.99,
+  "abinit_K": 1,
+  "abinit_num_particles": null,
+  "abinit_max_res": 12.0,
+  "abinit_min_res": null,
+  "abinit_init_res": 35.0,
+  "abinit_num_init_iters": 200,
+  "abinit_num_final_iters": 300,
+  "abinit_radwn_step": 0.04,
+  "abinit_window": true,
+  "abinit_window_mode": "spherical",
+  "abinit_window_inner": null,
+  "abinit_window_outer": null,
+  "abinit_center": true,
+  "abinit_scale_mg_correct": false,
+  "abinit_scale_compute": false,
+  "abinit_mom": 0.0,
+  "abinit_sparsity": 0,
+  "abinit_minisize_init": 90,
+  "abinit_minisize": 300,
+  "abinit_minisize_epsilon": 0.05,
+  "abinit_minisize_minp": 0.01,
+  "abinit_minisize_num_init_iters": 300,
+  "abinit_noise_model": "symmetric",
+  "abinit_noise_priorw": 50,
+  "abinit_noise_initw": 5000,
+  "abinit_noise_init_sigmascale": null,
+  "abinit_class_anneal_beta": 0.1,
+  "abinit_class_anneal_start": 300,
+  "abinit_class_anneal_end": 350,
+  "abinit_target_initial_ess_fraction": 0.011,
+  "abinit_symmetry": "C4",
+  "abinit_r_grid": 25,
+  "abinit_high_lr_duration": 100,
+  "abinit_high_lr": 0.4,
+  "abinit_nonneg": true,
+  "abinit_ignore_dc": true,
+  "abinit_seed_init": null,
+  "abinit_init_radwn_cutoff": 7,
+  "abinit_search_start_iter": 200,
+  "abinit_use_engine": true,
+  "intermediate_plots": true,
+  "random_seed": 78992350,
+  "random_seed_default": 78992350,
+  "compute_use_ssd": true,
+  "generate_intermediate_results": false
+ }
+}

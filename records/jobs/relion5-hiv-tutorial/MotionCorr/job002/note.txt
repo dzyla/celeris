@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Fri Mar 15 12:39:34 2024
+ ++++ with the following command(s): 
+`which relion_run_motioncorr_mpi` --i Import/job001/tilt_series.star --o MotionCorr/job002/ --even_odd_split  --use_own  --j 4 --float16 --bin_factor 2 --bfactor 150 --patch_x 1 --patch_y 1 --eer_grouping 32 --grouping_for_ps 4   --pipeline_control MotionCorr/job002/
+ ++++ 

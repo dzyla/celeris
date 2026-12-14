@@ -1,0 +1,1 @@
+{"model": {"path": "jobs/017_fitmodel_6CVM_in_dm/models/j017_fitted.cif", "map": "figs/zero.mrc"}, "model_mode": "sticks", "surface": "transparent", "transparency": 0.8, "style": "paper", "lighting": "soft", "colors": {"base": "#3CCFE0"}, "material": "matte", "color_by": "element", "level": 0.5, "size": 384, "smooth": false, "background": "white", "outlines": true}

@@ -1,0 +1,145 @@
+{
+  "record": "pre-registration: third held-out test (E10) of DensityModify against Phenix resolve_cryo_em and independent X-ray models: the defaults now on main against pre-merge main and Phenix; secondary, the research variant tie_fine on map_unsharpened (no adoption claim)",
+  "written": "2026-11-30, before any half map of these entries was downloaded or scored; entries from an independent EMDB / RCSB metadata search (edge-slab reads of the half-map files only, no map scored)",
+  "question": "On fresh public entries, are main's DensityModify defaults at or above pre-merge main's, without a Q regression or an omit-test flag, and how far are they from Phenix resolve_cryo_em? Secondary: does tie_fine raise M1 of map_unsharpened without lowering its Q?",
+  "excluded": "every entry and protein of E6, E8, E9, the 2026-11-17 bench, CB1-Gi, the earlier development sets, the in-loop guard cases and the histogram table (PDB 1AKE 4LZT 1UBQ 5P21 1EMA 7RSA 1C3W 2PTC 1TIM 3PGK 2LZM 1A28; no candidate model is among them). Removed from the candidate list before selection: EMD-52260 beta-galactosidase (used in development and the in-loop test), EMD-17846 yeast FAS (the E1 entry), EMD-26425 G6PD (the same entry as E8's e8_02, excluded there for masked halves). Toxins and proteins of human pathogens were left out of the search.",
+  "overlap_noted": "EMD-20510, 60635, 47959, 49834, 29883, 38450, 27575, 55532, 73779 and 49901 appear in the Class2D benchmark records (particle-level 2D classification, not DensityModify development); they are not excluded",
+  "code": {
+    "current": "main's DensityModifySettings() at the commit that adds this file (denmod.py identical to a20e37c4: library prior auto, adaptive statistics, reach 0.8, final_filter match_input not extended, extrapolate off)",
+    "premerge_main": "pre-merge main's defaults emulated on the same code: prior self, adaptive_stats off, reach_ratio 0, final_filter cv, target_envelope_a 2.5, extrapolate off (as E9's main arm)",
+    "tie_fine": "secondary: the denmod module replaced by the uncommitted research file with sha256 3b7a3a4da4c5052f282a044fde9e22b95ecb3ebf65a8e892491774ab2994949d (noise temperature, temperature_fine_only, temperature_tie_z), settings auto_candidates library:0.8:1,library:0.65:1,self:0.8:1,library:0.8:2,library:0.65:2, temperature_tie_z 1, temperature_fine_only true; the patch is recorded with the results",
+    "phenix": "phenix.resolve_cryo_em 2.1-6048, defaults, half maps + seq_file (one record per chain copy of the docked X-ray assembly) + resolution = the reported resolution; cluster CPU nodes"
+  },
+  "candidates_in_order": [
+    {
+      "case": "e10_01",
+      "emdb": "EMD-72682",
+      "specimen": "T. maritima type 1 encapsulin shell",
+      "reported_a": 3.8,
+      "independent_model": "3DKT (X-ray 3.1 A); 60-mer expected"
+    },
+    {
+      "case": "e10_02",
+      "emdb": "EMD-38450",
+      "specimen": "rat glutamine synthetase decamer",
+      "reported_a": 3.9,
+      "independent_model": "2OJW (human GS, X-ray 2.05 A, decamer)"
+    },
+    {
+      "case": "e10_03",
+      "emdb": "EMD-20510",
+      "specimen": "E. coli MscS heptamer",
+      "reported_a": 4.1,
+      "independent_model": "5AJI (X-ray 2.99 A)"
+    },
+    {
+      "case": "e10_04",
+      "emdb": "EMD-60635",
+      "specimen": "E. coli MhpC tetramer",
+      "reported_a": 4.0,
+      "independent_model": "1U2E (X-ray 2.1 A, dimer assembly)"
+    },
+    {
+      "case": "e10_05",
+      "emdb": "EMD-36139",
+      "specimen": "S. coelicolor bacterioferritin 24-mer",
+      "reported_a": 4.2,
+      "independent_model": "5XX9 (X-ray 2.6 A)"
+    },
+    {
+      "case": "e10_06",
+      "emdb": "EMD-56014",
+      "specimen": "S. cerevisiae Ape1 dodecamer",
+      "reported_a": 3.84,
+      "independent_model": "5JGF (X-ray 1.83 A)"
+    },
+    {
+      "case": "e10_07",
+      "emdb": "EMD-47959",
+      "specimen": "E. coli aspartate transcarbamoylase",
+      "reported_a": 3.85,
+      "independent_model": "2FZC (X-ray 2.1 A)"
+    },
+    {
+      "case": "e10_08",
+      "emdb": "EMD-49834",
+      "specimen": "M. jannaschii HSP16.5 (26-mer)",
+      "reported_a": 3.65,
+      "independent_model": "1SHS (X-ray 2.9 A, 24-mer)"
+    },
+    {
+      "case": "e10_09",
+      "emdb": "EMD-29883",
+      "specimen": "E. coli CLC-ec1 E202Y",
+      "reported_a": 3.5,
+      "independent_model": "6V2J (X-ray 2.62 A, dimer)"
+    }
+  ],
+  "reserves_in_order": [
+    {
+      "case": "e10_r1",
+      "emdb": "EMD-27575",
+      "specimen": "human ALDH1A1 tetramer",
+      "reported_a": 3.4,
+      "independent_model": "4WJ9 (X-ray 1.74 A)"
+    },
+    {
+      "case": "e10_r2",
+      "emdb": "EMD-47233",
+      "specimen": "human ClpP (apo)",
+      "reported_a": 3.4,
+      "independent_model": "1TG6 (X-ray 2.1 A)"
+    },
+    {
+      "case": "e10_r3",
+      "emdb": "EMD-55532",
+      "specimen": "bovine glutamate dehydrogenase 1",
+      "reported_a": 3.6,
+      "independent_model": "6DHQ (X-ray 2.3 A)"
+    },
+    {
+      "case": "e10_r4",
+      "emdb": "EMD-73779",
+      "specimen": "MthK in nanodiscs",
+      "reported_a": 3.8,
+      "independent_model": "1LNQ (X-ray 3.3 A)"
+    },
+    {
+      "case": "e10_r5",
+      "emdb": "EMD-49901",
+      "specimen": "E. coli MalFGK2",
+      "reported_a": 3.51,
+      "independent_model": "3RLF (X-ray 2.2 A; MBP removed)"
+    },
+    {
+      "case": "e10_r6",
+      "emdb": "EMD-39312",
+      "specimen": "human PRPS1 hexamer",
+      "reported_a": 3.4,
+      "independent_model": "8YPY (X-ray 2.74 A)"
+    },
+    {
+      "case": "e10_r7",
+      "emdb": "EMD-40764",
+      "specimen": "human asparagine synthetase",
+      "reported_a": 3.5,
+      "independent_model": "6GQ3 (X-ray 1.85 A)"
+    }
+  ],
+  "selection": "the first 6 entries of candidates_in_order that pass every check below, then reserves in order for any shortfall; at least 4 of the 6 coarser than 3.6 A (reported) - if a reserve would break that, the next reserve coarser than 3.6 A is taken. Checks, in order, each reported with its value: (1) both half maps readable; (2) Nyquist finer than the reported resolution - 0.8 A; (3) unmasked: solvent sd >= 0.2 x the sd inside the auto mask (the E6 / E8 rule; the search flagged rows 3, 5, 6, 7 as edge-attenuated); (4) docked X-ray fit (mean map-model FSC 8 A .. res + 0.5 A against the input average) >= 0.3. Checks 1-3 are made on download; 4 after docking; no DensityModify or Phenix map is computed before the six are fixed.",
+  "preparation": "as E6 / E9 (denmod_independent prepare): half maps padded to a cube with their mean, origin 0; X-ray polymer heavy atoms of the RCSB assembly 1 (no waters, hydrogens, ligands), docked into the input average only; omit halves as E6",
+  "metrics": {
+    "M1": "mean map-model FSC against the docked X-ray model over res .. res - 0.6 A (res = the input halves' corrected masked FSC 0.143 in the auto mask): Celeris map_unsharpened, Phenix denmod_map (primary)",
+    "M1_amp": "the same with every map on one amplitude profile (the model map's in the model mask, zero past res - 0.6 A): secondary",
+    "M2": "per-residue Q of the delivered maps (Celeris map.mrc, the input map_input, Phenix denmod_map): mean, paired difference to the input, share of residues losing more than 0.05; and Q of map_unsharpened for current and tie_fine",
+    "M3": "the E6 data-omit composite for the current defaults"
+  },
+  "decision_rules": {
+    "current_vs_premerge": "M1 current - pre-merge main per entry: regression <= -0.01",
+    "Q": "current dQ against the input map: regression <= -0.01; local-loss flag above 10 %",
+    "M3": "flag when the omit composite exceeds the input's by more than 0.05",
+    "vs_phenix": "current - Phenix on M1 and M1_amp per entry: ahead >= +0.01, behind <= -0.01, else level",
+    "confirmed": "main's defaults are confirmed on E10 when no entry regresses against pre-merge main on M1 and none has a Q regression or an M3 flag",
+    "tie_fine_secondary": "tie_fine - current on M1 (map_unsharpened) and on Q of map_unsharpened per entry; reported, no adoption claim (its gain does not reach map.mrc, development finding)"
+  }
+}

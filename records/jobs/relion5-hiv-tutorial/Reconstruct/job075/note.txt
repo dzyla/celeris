@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Sun Mar 17 13:26:59 2024
+ ++++ with the following command(s): 
+`which relion_tomo_reconstruct_particle_mpi` --i Refine3D/job074/run_optimisation_set.star --theme classic --o Reconstruct/job075/ --b 512 --crop 192 --bin 1 --j 12 --j_out 12 --j_in 1  --sym C6  --pipeline_control Reconstruct/job075/
+ ++++ 

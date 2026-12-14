@@ -1,0 +1,773 @@
+# Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+# terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+
+"""Fused GPU kernels (Triton) for the two hot loops of 3D refinement: inserting image spectra into a Volume's
+half-grid accumulators (trilinear splatting with the Friedel mate rule) and sampling central slices (projection);
+and Polish's track gradient (ramp_grad: the phase-ramp sums of every particle's frames, polish._fit_tracks_box).
+
+The torch paths in abinitio.Volume build every intermediate as a tensor - the 3D coordinates of every point, eight
+index and value arrays per point for index_add_, grid_sample's normalised grid and its two-channel output - and the
+memory traffic of those, not the arithmetic, sets their speed. Here each point is one thread: its coordinates come
+from the orientation and its 2D frequency, and the 8 corners are added (insert) or read (project) in place.
+
+The same numbers as the torch paths (float32; the additions' order differs, as it does between runs of index_add_):
+tests/test_splat.py compares both on the GPU. Used only on CUDA devices (NVIDIA, and ROCm, whose PyTorch answers to
+"cuda") with Triton importable; CELERIS_SPLAT=0 turns it off (the torch paths). Any failure to compile or launch
+turns it off for the process and falls back.
+
+The kernels that add into a grid (insert, insert_support, slices_adjoint: tl.atomic_add of float32) are off on ROCm
+by default (`scatter`): on an AMD Instinct MI100 (gfx908, ROCm 7.1 PyTorch, Triton 3.7) the fused insertion was slower
+than the torch path (index_add_) - box 240 0.084 vs 0.059 ms per image, box 360 C3 0.59 vs 0.28 ms; Reconstruct of
+4,000 images at box 256 0.81 vs 0.53 s - while on NVIDIA it is 3-4x faster (RTX 5090 box 240 0.0075 vs 0.023 ms).
+The fused scoring (score: the local search's and score_poses' 3 x 3 shift grids) is off there too (`score`): on the
+MI100 PyTorch's scoring path made the Refine3D benchmark (4,000 images at box 256, 3 iterations, warm FFT cache)
+63-68 s against 93-101 s, iterations 6.4-6.9 / 13.6-13.9 / 18.6-19.1 s against 8.9 / 17.3 / 22.8 s, the same 3.99 A.
+The other reading kernels (project, slices, ramp_grad) stay on (TemplateMatch's are tm2d's own: 0.84 vs 3.0 s on the
+MI100). CELERIS_SPLAT_SCATTER / CELERIS_SPLAT_SCORE = 1 turn those kernels on there, 0 off everywhere.
+On NVIDIA GPUs below compute capability 7.0 the grid-adding kernels are never built (relaxed atomics need sm_70).
+"""
+from __future__ import annotations
+
+import os
+
+import torch
+
+from . import gpu
+
+_STATE = {"ok": None, "why": ""}
+
+
+def _interpret() -> bool:
+    return os.environ.get("TRITON_INTERPRET", "") == "1"
+
+
+def enabled(t: torch.Tensor, scatter: bool = False, score: bool = False) -> bool:
+    """Whether the kernels may run on tensor t's device. scatter: a kernel adding into a grid with float atomics;
+    score: the fused scoring - both off on ROCm unless CELERIS_SPLAT_SCATTER / CELERIS_SPLAT_SCORE=1 (slower there
+    than the torch paths, module docstring), off everywhere with 0."""
+    if os.environ.get("CELERIS_SPLAT", "1") == "0":
+        return False
+    for on, var in ((scatter, "CELERIS_SPLAT_SCATTER"), (score, "CELERIS_SPLAT_SCORE")):
+        if not on:
+            continue
+        sc = os.environ.get(var, "")
+        if sc == "0":
+            return False
+        if sc != "1" and t.is_cuda:
+            if gpu.is_rocm():
+                return False
+    if not (t.is_cuda or (_interpret() and t.device.type == "cpu")):
+        return False
+    if scatter and t.is_cuda and _old_nvidia(t):
+        return False
+    if _STATE["ok"] is None:
+        try:
+            import triton  # noqa: F401
+            import triton.language  # noqa: F401
+            _build()
+            _STATE["ok"] = True
+        except Exception as e:  # no Triton (Windows wheels, XPU), or a broken install
+            _STATE["ok"], _STATE["why"] = False, f"{type(e).__name__}: {e}"
+            if not isinstance(e, ImportError):          # (Triton there but not working: said; none at all: silent)
+                gpu.kernel_fallback("3D projection / insertion (splat.py)", e)
+    return bool(_STATE["ok"])
+
+
+def _old_nvidia(t: torch.Tensor) -> bool:
+    """An NVIDIA GPU below compute capability 7.0 (Maxwell, Pascal): ptxas refuses the grid-adding kernels' relaxed
+    float atomics there ("Feature '.relaxed' requires .target sm_70 or higher"; GTX 1080 Ti, Triton 3.8), and the
+    failed build would turn off every kernel of this module. Those kernels are not tried there; the reading kernels
+    are."""
+    i = t.device.index
+    if i not in _OLD:
+        a = gpu.nvidia_arch(t.device)
+        _OLD[i] = bool(a) and tuple(a[1]) < (7, 0)
+    return _OLD[i]
+
+
+_OLD: dict = {}
+
+
+def disable(e: Exception):
+    """A kernel failed: the torch paths from now on; a WARNING in the job's run log (gpu.kernel_fallback)."""
+    _STATE["ok"], _STATE["why"] = False, f"{type(e).__name__}: {e}"
+    gpu.kernel_fallback("3D projection / insertion (splat.py)", e)
+
+
+_K = {}
+
+
+def _build():
+    if _K:
+        return
+    import triton
+    import triton.language as tl
+
+    @triton.jit
+    def _insert_kernel(acc_ptr, v_ptr, w_ptr, a_ptr, kx_ptr, ky_ptr, kz_ptr, n_pts, P, G, H, half_g,
+                       HAS_KZ: tl.constexpr, BLOCK: tl.constexpr):
+        # one point per lane: image i, frequency p; A row-major (n, 3, 3); v (n P 2) float (re, im); w (n P);
+        # HAS_KZ: each frequency also lifted by kz (P,) along the beam, A^T (kx, ky, kz) (an Ewald side band)
+        offs = tl.program_id(0).to(tl.int64) * BLOCK + tl.arange(0, BLOCK)
+        m = offs < n_pts
+        i = offs // P
+        p = offs - i * P
+        kx = tl.load(kx_ptr + p, mask=m, other=0.0)
+        ky = tl.load(ky_ptr + p, mask=m, other=0.0)
+        a = a_ptr + i * 9
+        qx = kx * tl.load(a + 0, mask=m, other=0.0) + ky * tl.load(a + 3, mask=m, other=0.0)
+        qy = kx * tl.load(a + 1, mask=m, other=0.0) + ky * tl.load(a + 4, mask=m, other=0.0)
+        qz = kx * tl.load(a + 2, mask=m, other=0.0) + ky * tl.load(a + 5, mask=m, other=0.0)
+        if HAS_KZ:
+            kz = tl.load(kz_ptr + p, mask=m, other=0.0)
+            qx += kz * tl.load(a + 6, mask=m, other=0.0)
+            qy += kz * tl.load(a + 7, mask=m, other=0.0)
+            qz += kz * tl.load(a + 8, mask=m, other=0.0)
+        vr = tl.load(v_ptr + 2 * offs, mask=m, other=0.0)
+        vi = tl.load(v_ptr + 2 * offs + 1, mask=m, other=0.0)
+        ww = tl.load(w_ptr + offs, mask=m, other=0.0)
+        neg = qx < 0                    # into the x >= 0 half as the Friedel mate (conjugate)
+        qx = tl.where(neg, -qx, qx)
+        qy = tl.where(neg, -qy, qy) + half_g
+        qz = tl.where(neg, -qz, qz) + half_g
+        vi = tl.where(neg, -vi, vi)
+        x0f = tl.floor(qx)
+        y0f = tl.floor(qy)
+        z0f = tl.floor(qz)
+        fx = qx - x0f
+        fy = qy - y0f
+        fz = qz - z0f
+        x0 = x0f.to(tl.int64)
+        y0 = y0f.to(tl.int64)
+        z0 = z0f.to(tl.int64)
+        for dz in tl.static_range(2):
+            wz = fz if dz == 1 else 1.0 - fz
+            zz = z0 + dz
+            okz = (zz >= 0) & (zz < G)
+            for dy in tl.static_range(2):
+                wy = fy if dy == 1 else 1.0 - fy
+                yy = y0 + dy
+                okzy = okz & (yy >= 0) & (yy < G)
+                for dx in tl.static_range(2):
+                    wx = fx if dx == 1 else 1.0 - fx
+                    xx = x0 + dx
+                    ok = m & okzy & (xx < H)
+                    wt = wz * wy * wx
+                    base = ((zz * G + yy) * H + xx) * 3
+                    tl.atomic_add(acc_ptr + base, vr * wt, mask=ok, sem="relaxed")
+                    tl.atomic_add(acc_ptr + base + 1, vi * wt, mask=ok, sem="relaxed")
+                    tl.atomic_add(acc_ptr + base + 2, ww * wt, mask=ok, sem="relaxed")
+
+    @triton.jit
+    def _project_kernel(out_ptr, ft_ptr, a_ptr, kx_ptr, ky_ptr, chk_ptr, n_pts, P, G, half_g,
+                        sc, sz, sy, sx, BLOCK: tl.constexpr):
+        # trilinear sample of the (2, G, G, G) spectrum (strides sc, sz, sy, sx) at A^T (kx, ky, 0) + G/2, zero outside
+        # the grid (grid_sample's padding "zeros", align_corners False: voxel centres at integer coordinates)
+        offs = tl.program_id(0).to(tl.int64) * BLOCK + tl.arange(0, BLOCK)
+        m = offs < n_pts
+        i = offs // P
+        p = offs - i * P
+        kx = tl.load(kx_ptr + p, mask=m, other=0.0)
+        ky = tl.load(ky_ptr + p, mask=m, other=0.0)
+        c = tl.load(chk_ptr + p, mask=m, other=0.0)
+        a = a_ptr + i * 9
+        qx = kx * tl.load(a + 0, mask=m, other=0.0) + ky * tl.load(a + 3, mask=m, other=0.0) + half_g
+        qy = kx * tl.load(a + 1, mask=m, other=0.0) + ky * tl.load(a + 4, mask=m, other=0.0) + half_g
+        qz = kx * tl.load(a + 2, mask=m, other=0.0) + ky * tl.load(a + 5, mask=m, other=0.0) + half_g
+        x0f = tl.floor(qx)
+        y0f = tl.floor(qy)
+        z0f = tl.floor(qz)
+        fx = qx - x0f
+        fy = qy - y0f
+        fz = qz - z0f
+        x0 = x0f.to(tl.int64)
+        y0 = y0f.to(tl.int64)
+        z0 = z0f.to(tl.int64)
+        re = tl.zeros((BLOCK,), dtype=tl.float32)
+        im = tl.zeros((BLOCK,), dtype=tl.float32)
+        for dz in tl.static_range(2):
+            wz = fz if dz == 1 else 1.0 - fz
+            zz = z0 + dz
+            okz = (zz >= 0) & (zz < G)
+            for dy in tl.static_range(2):
+                wy = fy if dy == 1 else 1.0 - fy
+                yy = y0 + dy
+                okzy = okz & (yy >= 0) & (yy < G)
+                for dx in tl.static_range(2):
+                    wx = fx if dx == 1 else 1.0 - fx
+                    xx = x0 + dx
+                    ok = m & okzy & (xx >= 0) & (xx < G)
+                    o = zz * sz + yy * sy + xx * sx
+                    wt = wz * wy * wx
+                    re += wt * tl.load(ft_ptr + o, mask=ok, other=0.0)
+                    im += wt * tl.load(ft_ptr + o + sc, mask=ok, other=0.0)
+        tl.store(out_ptr + 2 * offs, re * c, mask=m)
+        tl.store(out_ptr + 2 * offs + 1, im * c, mask=m)
+
+    @triton.jit
+    def _support_kernel(acc_ptr, x_ptr, c2_ptr, rows_ptr, a_ptr, t_ptr, wv_ptr, wd_ptr, kx_ptr, ky_ptr, fx_ptr, fy_ptr,
+                        g_ptr, ef_ptr, n_pts, K, P, G, H, half_g, ph, SH: tl.constexpr, GROUPED: tl.constexpr,
+                        BLOCK: tl.constexpr):
+        # one point per lane: row r (particle i = rows[r]), support point k, frequency p. x (n P 2) the CTF-weighted
+        # image (re, im) at the band's frequencies, c2 (n P) its weight; A (n K 3 3), t (n K 2) the support's rotations
+        # and shifts (A), wv / wd (n K) the weights of the value and of c2 (0: left out). The shift's phase
+        # exp(i ph (fx tx + fy ty)) on the image's own frequencies, the grid position from kx / ky (padded, magnified).
+        offs = tl.program_id(0).to(tl.int64) * BLOCK + tl.arange(0, BLOCK)
+        m = offs < n_pts
+        r = offs // (K * P)
+        rem = offs - r * (K * P)
+        k = rem // P
+        p = rem - k * P
+        i = tl.load(rows_ptr + r, mask=m, other=0).to(tl.int64)
+        ik = r if GROUPED else i * K + k
+        wd = tl.load(wd_ptr + ik, mask=m, other=0.0)
+        m = m & (wd != 0.0)
+        wv = tl.load(wv_ptr + ik, mask=m, other=0.0)
+        kx = tl.load(kx_ptr + p, mask=m, other=0.0)
+        ky = tl.load(ky_ptr + p, mask=m, other=0.0)
+        a = a_ptr + ik * 9
+        qx = kx * tl.load(a + 0, mask=m, other=0.0) + ky * tl.load(a + 3, mask=m, other=0.0)
+        qy = kx * tl.load(a + 1, mask=m, other=0.0) + ky * tl.load(a + 4, mask=m, other=0.0)
+        qz = kx * tl.load(a + 2, mask=m, other=0.0) + ky * tl.load(a + 5, mask=m, other=0.0)
+        ip = i * P + p
+        xr = tl.load(x_ptr + 2 * ip, mask=m, other=0.0)
+        xi = tl.load(x_ptr + 2 * ip + 1, mask=m, other=0.0)
+        ww = tl.load(c2_ptr + ip, mask=m, other=0.0) * wd
+        phi = ph * (tl.load(fx_ptr + p, mask=m, other=0.0) * tl.load(t_ptr + 2 * ik, mask=m, other=0.0)
+                    + tl.load(fy_ptr + p, mask=m, other=0.0) * tl.load(t_ptr + 2 * ik + 1, mask=m, other=0.0))
+        cs = tl.cos(phi)
+        sn = tl.sin(phi)
+        if GROUPED:
+            # One packed row per retained (particle, rotation). Sum its shifts before splatting, so every
+            # frequency visits the grid's eight corners once, regardless of the number of retained shifts.
+            er = tl.full((BLOCK,), 0.0, tl.float32)
+            ei = tl.full((BLOCK,), 0.0, tl.float32)
+            for sh in range(SH):
+                w = tl.load(g_ptr + r * SH + sh, mask=m, other=0.0)
+                er += w * tl.load(ef_ptr + 2 * (sh * P + p), mask=m, other=0.0)
+                ei += w * tl.load(ef_ptr + 2 * (sh * P + p) + 1, mask=m, other=0.0)
+            cs, sn = cs * er - sn * ei, cs * ei + sn * er
+        vr = (xr * cs - xi * sn) * wv
+        vi = (xr * sn + xi * cs) * wv
+        neg = qx < 0
+        qx = tl.where(neg, -qx, qx)
+        qy = tl.where(neg, -qy, qy) + half_g
+        qz = tl.where(neg, -qz, qz) + half_g
+        vi = tl.where(neg, -vi, vi)
+        x0f = tl.floor(qx)
+        y0f = tl.floor(qy)
+        z0f = tl.floor(qz)
+        fx = qx - x0f
+        fy = qy - y0f
+        fz = qz - z0f
+        x0 = x0f.to(tl.int64)
+        y0 = y0f.to(tl.int64)
+        z0 = z0f.to(tl.int64)
+        for dz in tl.static_range(2):
+            wz = fz if dz == 1 else 1.0 - fz
+            zz = z0 + dz
+            okz = (zz >= 0) & (zz < G)
+            for dy in tl.static_range(2):
+                wy = fy if dy == 1 else 1.0 - fy
+                yy = y0 + dy
+                okzy = okz & (yy >= 0) & (yy < G)
+                for dx in tl.static_range(2):
+                    wx = fx if dx == 1 else 1.0 - fx
+                    xx = x0 + dx
+                    ok = m & okzy & (xx < H)
+                    wt = wz * wy * wx
+                    base = ((zz * G + yy) * H + xx) * 3
+                    tl.atomic_add(acc_ptr + base, vr * wt, mask=ok, sem="relaxed")
+                    tl.atomic_add(acc_ptr + base + 1, vi * wt, mask=ok, sem="relaxed")
+                    tl.atomic_add(acc_ptr + base + 2, ww * wt, mask=ok, sem="relaxed")
+
+    @triton.jit
+    def _score_kernel(cross_ptr, pw_ptr, ft_ptr, a_ptr, rows_ptr, q_ptr, c2_ptr, kx_ptr, ky_ptr, chk_ptr,
+                      exr_ptr, exi_ptr, eyr_ptr, eyi_ptr, J, P, G, half_g, sc, sz, sy, sx, BLOCK: tl.constexpr):
+        # one program per (row r, orientation j): the slice P at A (r, j) over the band, never stored -
+        # power sum_p |P|^2 c2 and the 9 cross terms Re sum_p P q ex^ax ey^ay (ax, ay in -1, 0, 1: the 3 x 3 shift
+        # grid, ex = exp(-i ph d fx), ey likewise; shift index s = (ay + 1) 3 + ax + 1)
+        pid = tl.program_id(0).to(tl.int64)
+        r = pid // J
+        i = tl.load(rows_ptr + r).to(tl.int64)
+        a = a_ptr + pid * 9
+        a0 = tl.load(a + 0)
+        a1 = tl.load(a + 1)
+        a2 = tl.load(a + 2)
+        a3 = tl.load(a + 3)
+        a4 = tl.load(a + 4)
+        a5 = tl.load(a + 5)
+        pw = tl.zeros((BLOCK,), dtype=tl.float32)
+        c00 = tl.zeros((BLOCK,), dtype=tl.float32)
+        c01 = tl.zeros((BLOCK,), dtype=tl.float32)
+        c02 = tl.zeros((BLOCK,), dtype=tl.float32)
+        c10 = tl.zeros((BLOCK,), dtype=tl.float32)
+        c11 = tl.zeros((BLOCK,), dtype=tl.float32)
+        c12 = tl.zeros((BLOCK,), dtype=tl.float32)
+        c20 = tl.zeros((BLOCK,), dtype=tl.float32)
+        c21 = tl.zeros((BLOCK,), dtype=tl.float32)
+        c22 = tl.zeros((BLOCK,), dtype=tl.float32)
+        for f0 in range(0, P, BLOCK):
+            p = f0 + tl.arange(0, BLOCK)
+            m = p < P
+            kx = tl.load(kx_ptr + p, mask=m, other=0.0)
+            ky = tl.load(ky_ptr + p, mask=m, other=0.0)
+            qx = kx * a0 + ky * a3 + half_g
+            qy = kx * a1 + ky * a4 + half_g
+            qz = kx * a2 + ky * a5 + half_g
+            x0f = tl.floor(qx)
+            y0f = tl.floor(qy)
+            z0f = tl.floor(qz)
+            fx = qx - x0f
+            fy = qy - y0f
+            fz = qz - z0f
+            x0 = x0f.to(tl.int64)
+            y0 = y0f.to(tl.int64)
+            z0 = z0f.to(tl.int64)
+            pr = tl.zeros((BLOCK,), dtype=tl.float32)
+            pi = tl.zeros((BLOCK,), dtype=tl.float32)
+            for dz in tl.static_range(2):
+                wz = fz if dz == 1 else 1.0 - fz
+                zz = z0 + dz
+                okz = (zz >= 0) & (zz < G)
+                for dy in tl.static_range(2):
+                    wy = fy if dy == 1 else 1.0 - fy
+                    yy = y0 + dy
+                    okzy = okz & (yy >= 0) & (yy < G)
+                    for dx in tl.static_range(2):
+                        wx = fx if dx == 1 else 1.0 - fx
+                        xx = x0 + dx
+                        ok = m & okzy & (xx >= 0) & (xx < G)
+                        o = zz * sz + yy * sy + xx * sx
+                        wt = wz * wy * wx
+                        pr += wt * tl.load(ft_ptr + o, mask=ok, other=0.0).to(tl.float32)    # (a float16 copy:
+                        pi += wt * tl.load(ft_ptr + o + sc, mask=ok, other=0.0).to(tl.float32)   # fastsearch's levels)
+            c = tl.load(chk_ptr + p, mask=m, other=0.0)
+            pr = pr * c
+            pi = pi * c
+            ip = i * P + p
+            qr = tl.load(q_ptr + 2 * ip, mask=m, other=0.0)
+            qi = tl.load(q_ptr + 2 * ip + 1, mask=m, other=0.0)
+            pw += (pr * pr + pi * pi) * tl.load(c2_ptr + ip, mask=m, other=0.0)
+            zr = pr * qr - pi * qi                      # z = P q
+            zi = pr * qi + pi * qr
+            er = tl.load(exr_ptr + p, mask=m, other=0.0)
+            ei = tl.load(exi_ptr + p, mask=m, other=0.0)
+            gr = tl.load(eyr_ptr + p, mask=m, other=0.0)
+            gi = tl.load(eyi_ptr + p, mask=m, other=0.0)
+            # w = z ey^ay: ay -1 (conj ey), 0, +1
+            w0r = zr * gr + zi * gi
+            w0i = zi * gr - zr * gi
+            w2r = zr * gr - zi * gi
+            w2i = zi * gr + zr * gi
+            # Re(w ex^ax): ax -1 (conj ex): wr er + wi ei; 0: wr; +1: wr er - wi ei
+            c00 += w0r * er + w0i * ei
+            c01 += w0r
+            c02 += w0r * er - w0i * ei
+            c10 += zr * er + zi * ei
+            c11 += zr
+            c12 += zr * er - zi * ei
+            c20 += w2r * er + w2i * ei
+            c21 += w2r
+            c22 += w2r * er - w2i * ei
+        tl.store(pw_ptr + pid, tl.sum(pw, axis=0))
+        o9 = cross_ptr + pid * 9
+        tl.store(o9 + 0, tl.sum(c00, axis=0))
+        tl.store(o9 + 1, tl.sum(c01, axis=0))
+        tl.store(o9 + 2, tl.sum(c02, axis=0))
+        tl.store(o9 + 3, tl.sum(c10, axis=0))
+        tl.store(o9 + 4, tl.sum(c11, axis=0))
+        tl.store(o9 + 5, tl.sum(c12, axis=0))
+        tl.store(o9 + 6, tl.sum(c20, axis=0))
+        tl.store(o9 + 7, tl.sum(c21, axis=0))
+        tl.store(o9 + 8, tl.sum(c22, axis=0))
+
+    @triton.jit
+    def _moments_kernel(mean_ptr, power_ptr, best_ptr, ft_ptr, a_ptr, w_ptr, e_ptr, best_j_ptr,
+                        kx_ptr, ky_ptr, chk_ptr, J, P, G, half_g, sc, sz, sy, sx,
+                        SH: tl.constexpr, BJ: tl.constexpr, BF: tl.constexpr):
+        # One particle and frequency tile per program; stream rotations instead of storing (n, J, P) slices.
+        # Keep E_q P exp(-i f.s) AND E_q |P|^2: squaring the mean would drop posterior variance.
+        i = tl.program_id(0).to(tl.int64)
+        p = tl.program_id(1).to(tl.int64) * BF + tl.arange(0, BF)
+        kx = tl.load(kx_ptr + p, mask=p < P, other=0.0)[None, :]
+        ky = tl.load(ky_ptr + p, mask=p < P, other=0.0)[None, :]
+        c = tl.load(chk_ptr + p, mask=p < P, other=0.0)[None, :]
+        best_j = tl.load(best_j_ptr + i)
+        mr = tl.zeros((BJ, BF), tl.float32)
+        mi = tl.zeros((BJ, BF), tl.float32)
+        pp = tl.zeros((BJ, BF), tl.float32)
+        br = tl.zeros((BJ, BF), tl.float32)
+        bi = tl.zeros((BJ, BF), tl.float32)
+        for j0 in range(0, J, BJ):
+            j = j0 + tl.arange(0, BJ)
+            wr = tl.zeros((BJ, BF), tl.float32)
+            wi = tl.zeros((BJ, BF), tl.float32)
+            mass = tl.zeros((BJ,), tl.float32)
+            for sh in range(SH):
+                w = tl.load(w_ptr + (i * J + j) * SH + sh, mask=j < J, other=0.0)
+                mass += w
+                ep = 2 * (sh * P + p)
+                er = tl.load(e_ptr + ep, mask=p < P, other=0.0)
+                ei = tl.load(e_ptr + ep + 1, mask=p < P, other=0.0)
+                wr += w[:, None] * er[None, :]
+                wi += w[:, None] * ei[None, :]
+            mj = (j[:, None] < J) & ((mass[:, None] > 0) | (j[:, None] == best_j))
+            m = mj & (p[None, :] < P)
+            # the rotation's pointers (one per row) broadcast to the mask's (BJ, BF) here: Triton 3.4 (NVIDIA's PyTorch
+            # 25.10 container) does not broadcast them to a larger mask itself (CompilationError). The same code as
+            # newer Triton's implicit broadcast: bitwise the same moments on Triton 3.6; a (BJ, 1) row
+            # mask instead compiled too but changed the float32 rounding (1e-6 relative)
+            a = tl.broadcast_to(a_ptr + (i * J + j[:, None]) * 9, (BJ, BF))
+            qx = kx * tl.load(a + 0, mask=m, other=0.0) + ky * tl.load(a + 3, mask=m, other=0.0) + half_g
+            qy = kx * tl.load(a + 1, mask=m, other=0.0) + ky * tl.load(a + 4, mask=m, other=0.0) + half_g
+            qz = kx * tl.load(a + 2, mask=m, other=0.0) + ky * tl.load(a + 5, mask=m, other=0.0) + half_g
+            x0f = tl.floor(qx)
+            y0f = tl.floor(qy)
+            z0f = tl.floor(qz)
+            fx = qx - x0f
+            fy = qy - y0f
+            fz = qz - z0f
+            x0 = x0f.to(tl.int64)
+            y0 = y0f.to(tl.int64)
+            z0 = z0f.to(tl.int64)
+            re = tl.zeros((BJ, BF), dtype=tl.float32)
+            im = tl.zeros((BJ, BF), dtype=tl.float32)
+            for dz in tl.static_range(2):
+                wz = fz if dz == 1 else 1.0 - fz
+                zz = z0 + dz
+                okz = (zz >= 0) & (zz < G)
+                for dy in tl.static_range(2):
+                    wy = fy if dy == 1 else 1.0 - fy
+                    yy = y0 + dy
+                    okzy = okz & (yy >= 0) & (yy < G)
+                    for dx in tl.static_range(2):
+                        wx = fx if dx == 1 else 1.0 - fx
+                        xx = x0 + dx
+                        ok = m & okzy & (xx >= 0) & (xx < G)
+                        o = zz * sz + yy * sy + xx * sx
+                        wt = wz * wy * wx
+                        re += wt * tl.load(ft_ptr + o, mask=ok, other=0.0)
+                        im += wt * tl.load(ft_ptr + o + sc, mask=ok, other=0.0)
+            re, im = re * c, im * c
+            mr += re * wr - im * wi
+            mi += re * wi + im * wr
+            pp += (re * re + im * im) * mass[:, None]
+            br += tl.where(j[:, None] == best_j, re, 0.0)
+            bi += tl.where(j[:, None] == best_j, im, 0.0)
+        ip = i * P + p
+        tl.store(mean_ptr + 2 * ip, tl.sum(mr, axis=0), mask=p < P)
+        tl.store(mean_ptr + 2 * ip + 1, tl.sum(mi, axis=0), mask=p < P)
+        tl.store(power_ptr + ip, tl.sum(pp, axis=0), mask=p < P)
+        tl.store(best_ptr + 2 * ip, tl.sum(br, axis=0), mask=p < P)
+        tl.store(best_ptr + 2 * ip + 1, tl.sum(bi, axis=0), mask=p < P)
+
+    @triton.jit
+    def _slices_kernel(out_ptr, ft_ptr, a_ptr, kx_ptr, ky_ptr, w_ptr, n_pts, P, G, H, C2, half_g,
+                       BACK: tl.constexpr, BLOCK: tl.constexpr, CB: tl.constexpr):
+        # C2 real channels (C complex maps as re / im pairs) of a Hermitian half-grid spectrum, channels last:
+        # ft (G, G, H, C2), x >= 0 (index kx), y / z centred (index k + G / 2). One point (image i, frequency p) per
+        # row of the tile, its C2 channels along the other axis: a point with A^T (kx, ky, 0) at x < 0 reads the
+        # Friedel mate (conjugate) at -q. out (n, C, P, 2) = w (n, P) x the slice. BACK: the adjoint - out is read
+        # (the gradient of the slices) and added into ft (atomics) at the 8 corners.
+        offs = tl.program_id(0).to(tl.int64) * BLOCK + tl.arange(0, BLOCK)
+        m = offs < n_pts
+        i = offs // P
+        p = offs - i * P
+        kx = tl.load(kx_ptr + p, mask=m, other=0.0)
+        ky = tl.load(ky_ptr + p, mask=m, other=0.0)
+        a = a_ptr + i * 9
+        qx = kx * tl.load(a + 0, mask=m, other=0.0) + ky * tl.load(a + 3, mask=m, other=0.0)
+        qy = kx * tl.load(a + 1, mask=m, other=0.0) + ky * tl.load(a + 4, mask=m, other=0.0)
+        qz = kx * tl.load(a + 2, mask=m, other=0.0) + ky * tl.load(a + 5, mask=m, other=0.0)
+        neg = qx < 0
+        qx = tl.where(neg, -qx, qx)
+        qy = tl.where(neg, -qy, qy) + half_g
+        qz = tl.where(neg, -qz, qz) + half_g
+        x0f = tl.floor(qx)
+        y0f = tl.floor(qy)
+        z0f = tl.floor(qz)
+        fx = qx - x0f
+        fy = qy - y0f
+        fz = qz - z0f
+        x0 = x0f.to(tl.int64)
+        y0 = y0f.to(tl.int64)
+        z0 = z0f.to(tl.int64)
+        ch = tl.arange(0, CB)
+        chm = ch < C2
+        odd = (ch % 2) == 1
+        sgn = tl.where(neg[:, None] & odd[None, :], -1.0, 1.0)
+        ww = tl.load(w_ptr + offs, mask=m, other=0.0)
+        o2 = i[:, None] * (C2 * P) + (ch // 2)[None, :] * (2 * P) + 2 * p[:, None] + (ch % 2)[None, :]
+        mo = m[:, None] & chm[None, :]
+        if BACK:
+            g = tl.load(out_ptr + o2, mask=mo, other=0.0) * sgn * ww[:, None]
+        else:
+            acc = tl.zeros((BLOCK, CB), dtype=tl.float32)
+        for dz in tl.static_range(2):
+            wz = fz if dz == 1 else 1.0 - fz
+            zz = z0 + dz
+            okz = (zz >= 0) & (zz < G)
+            for dy in tl.static_range(2):
+                wy = fy if dy == 1 else 1.0 - fy
+                yy = y0 + dy
+                okzy = okz & (yy >= 0) & (yy < G)
+                for dx in tl.static_range(2):
+                    wx = fx if dx == 1 else 1.0 - fx
+                    xx = x0 + dx
+                    ok = m & okzy & (xx < H)
+                    wt = wz * wy * wx
+                    o = ((zz * G + yy) * H + xx) * C2
+                    pt = ft_ptr + o[:, None] + ch[None, :]
+                    mk = ok[:, None] & chm[None, :]
+                    if BACK:
+                        tl.atomic_add(pt, g * wt[:, None], mask=mk, sem="relaxed")
+                    else:
+                        acc += wt[:, None] * tl.load(pt, mask=mk, other=0.0)
+        if not BACK:
+            tl.store(out_ptr + o2, acc * sgn * ww[:, None], mask=mo)
+
+    @triton.jit
+    def _ramp_grad_kernel(out_ptr, g_ptr, d_ptr, ky_ptr, kx_ptr, R: tl.constexpr, C: tl.constexpr, BR: tl.constexpr,
+                          BC: tl.constexpr):
+        # one (particle, frame) per program: Im sum_k G(k) exp(2 pi i (kx dx + ky dy)) (kx, ky) over the box (R, C) of
+        # G (complex, interleaved), the ramp as its column factor (once) times its row factor (per row block). R, C
+        # constexpr: two box sizes per Polish job (and Triton's interpreter cannot loop to a runtime bound)
+        b = tl.program_id(0).to(tl.int64)
+        d0 = tl.load(d_ptr + 2 * b)
+        d1 = tl.load(d_ptr + 2 * b + 1)
+        cols = tl.arange(0, BC)
+        mc = cols < C
+        kx = tl.load(kx_ptr + cols, mask=mc, other=0.0)
+        ax = 6.283185307179586 * d0 * kx
+        cx = tl.cos(ax)
+        sx = tl.sin(ax)
+        accx = tl.zeros((BR, BC), dtype=tl.float32)
+        accy = tl.zeros((BR, BC), dtype=tl.float32)
+        for r0 in range(0, R, BR):
+            rows = r0 + tl.arange(0, BR)
+            mr = rows < R
+            ky = tl.load(ky_ptr + rows, mask=mr, other=0.0)
+            ay = 6.283185307179586 * d1 * ky
+            p = tl.cos(ay)
+            q = tl.sin(ay)
+            er = p[:, None] * cx[None, :] - q[:, None] * sx[None, :]
+            ei = p[:, None] * sx[None, :] + q[:, None] * cx[None, :]
+            o = ((b * R + rows[:, None]) * C + cols[None, :]) * 2
+            m = mr[:, None] & mc[None, :]
+            gr = tl.load(g_ptr + o, mask=m, other=0.0)
+            gi = tl.load(g_ptr + o + 1, mask=m, other=0.0)
+            im = gr * ei + gi * er
+            accx += im * kx[None, :]
+            accy += im * ky[:, None]
+        tl.store(out_ptr + 2 * b, 6.283185307179586 * tl.sum(tl.sum(accx, 1), 0))
+        tl.store(out_ptr + 2 * b + 1, 6.283185307179586 * tl.sum(tl.sum(accy, 1), 0))
+
+    _K["insert"], _K["project"], _K["support"] = _insert_kernel, _project_kernel, _support_kernel
+    _K["score"] = _score_kernel
+    _K["moments"] = _moments_kernel
+    _K["slices"] = _slices_kernel
+    _K["ramp_grad"] = _ramp_grad_kernel
+
+
+BLOCK = 256
+
+
+def insert(acc: torch.Tensor, v: torch.Tensor, w: torch.Tensor, A: torch.Tensor, kx: torch.Tensor, ky: torch.Tensor,
+           G: int, H: int, kz: torch.Tensor | None = None):
+    """Add points into the half-grid accumulators acc (G G H, 3): v (n, P) complex values (already weighted), w (n, P)
+    float weights, A (n, 3, 3) orientations, kx / ky (P,) the points' 2D frequencies times the padding (and the
+    magnification), kz (P,) their lift along the beam times the padding (an Ewald side band; None: the central
+    plane). As Volume._insert."""
+    n, P = v.shape
+    if n * P == 0:
+        return
+    vr = torch.view_as_real(v.resolve_conj().contiguous()).reshape(-1)
+    w = w.float().contiguous().reshape(-1)
+    A = A.float().contiguous()
+    grid = (triton_cdiv(n * P, BLOCK),)
+    kx = kx.float().contiguous()
+    go = gpu.launch(_K["insert"], grid, acc.device)
+    go(acc, vr, w, A, kx, ky.float().contiguous(), kx if kz is None else kz.float().contiguous(),
+       n * P, P, G, H, float(G // 2), HAS_KZ=kz is not None, BLOCK=BLOCK)
+
+
+def insert_support(acc: torch.Tensor, x: torch.Tensor, c2: torch.Tensor, rows: torch.Tensor, A: torch.Tensor,
+                   t: torch.Tensor, wv: torch.Tensor, wd: torch.Tensor, kx: torch.Tensor, ky: torch.Tensor,
+                   fx: torch.Tensor, fy: torch.Tensor, ph: float, G: int, H: int):
+    """Add particles rows (R,) of x (n, P) complex (CTF-weighted, at the band's frequencies) and their weights c2 (n, P)
+    at every point k of their support - rotation A (n, K, 3, 3), shift t (n, K, 2) A (the phase exp(i ph (fx tx + fy
+    ty)) on the image frequencies fx / fy), value weight wv (n, K), weight wd (n, K) on c2 (0: skipped) - into the
+    half-grid accumulators acc (G G H, 3); kx / ky (P,) are the frequencies times the padding (and magnification)."""
+    R, K, P = len(rows), A.shape[1], x.shape[1]
+    if R * K * P == 0:
+        return
+    xr = torch.view_as_real(x.resolve_conj().contiguous()).reshape(-1)
+    grid = (triton_cdiv(R * K * P, BLOCK),)
+    go = gpu.launch(_K["support"], grid, acc.device)
+    go(acc, xr, c2.float().contiguous(), rows.contiguous(), A.float().contiguous(),
+       t.float().contiguous(), wv.float().contiguous(), wd.float().contiguous(),
+       kx.float().contiguous(), ky.float().contiguous(), fx.float().contiguous(),
+       fy.float().contiguous(), wd, xr, R * K * P, K, P, G, H, float(G // 2), float(ph),
+       SH=1, GROUPED=False, BLOCK=BLOCK)
+
+
+def insert_soft(acc: torch.Tensor, x: torch.Tensor, c2: torch.Tensor, rows: torch.Tensor, A: torch.Tensor,
+                t: torch.Tensor, wv: torch.Tensor, wd: torch.Tensor, weights: torch.Tensor, phases: torch.Tensor,
+                kx: torch.Tensor, ky: torch.Tensor, fx: torch.Tensor, fy: torch.Tensor, ph: float, G: int, H: int):
+    """Insert one packed row per (particle, rotation), with the shifts summed inside the kernel. rows (R,) indexes
+    the original x / c2 (n, P); A (R, 3, 3), t (R, 2), wv / wd (R,) include particle weights and scales; weights
+    (R, Sh) are posterior weights, phases (Sh, P) the shift ramps. wd includes weights.sum(1)."""
+    R, P = len(rows), x.shape[1]
+    if R * P == 0:
+        return
+    xr = torch.view_as_real(x.resolve_conj().contiguous())
+    go = gpu.launch(_K["support"], (triton_cdiv(R * P, BLOCK),), acc.device)
+    go(
+        acc, xr, c2.float().contiguous(), rows.long().contiguous(), A.float().contiguous(),
+        t.float().contiguous(), wv.float().contiguous(), wd.float().contiguous(),
+        kx.float().contiguous(), ky.float().contiguous(), fx.float().contiguous(), fy.float().contiguous(),
+        weights.float().contiguous(), torch.view_as_real(phases.resolve_conj().contiguous()),
+        R * P, 1, P, G, H, float(G // 2), float(ph), SH=weights.shape[1], GROUPED=True, BLOCK=BLOCK)
+
+
+def project(ft: torch.Tensor, A: torch.Tensor, kx: torch.Tensor, ky: torch.Tensor, chk: torch.Tensor,
+            out: torch.Tensor | None = None) -> torch.Tensor:
+    """Central slices of the spectrum ft (2, G, G, G; any strides) at orientations A (n, 3, 3) for the frequencies
+    kx / ky (P,) times the padding (and magnification), times the checkerboard chk (P,): (n, P) complex64. As
+    Volume.project."""
+    n, P = len(A), len(kx)
+    G = ft.shape[-1]
+    if out is None:
+        out = torch.empty((n, P), dtype=torch.complex64, device=ft.device)
+    if n * P == 0:
+        return out
+    A = A.float().contiguous()
+    sc, sz, sy, sx = ft.stride()
+    grid = (triton_cdiv(n * P, BLOCK),)
+    go = gpu.launch(_K["project"], grid, out.device)
+    go(torch.view_as_real(out), ft, A, kx.float().contiguous(), ky.float().contiguous(),
+       chk.float().contiguous(), n * P, P, G, float(G // 2), sc, sz, sy, sx, BLOCK=BLOCK)
+    return out
+
+
+def soft_moments(ft, A, weights, phases, best_j, kx, ky, chk):
+    """Return the posterior mean slice (with shifts), expected slice power, and best rotation's slice.
+    A (n, J, 3, 3), weights (n, J, Sh), phases (Sh, P): no (n, J, P) projection tensor is allocated."""
+    n, J = A.shape[:2]
+    P = len(kx)
+    mean = torch.empty((n, P), device=ft.device, dtype=torch.complex64)
+    power = torch.empty((n, P), device=ft.device)
+    best = torch.empty_like(mean)
+    if n * P:
+        sc, sz, sy, sx = ft.stride()
+        go = gpu.launch(_K["moments"], (n, triton_cdiv(P, 64)), mean.device)
+        go(
+            torch.view_as_real(mean), power, torch.view_as_real(best), ft, A.float().contiguous(),
+            weights.float().contiguous(), torch.view_as_real(phases.resolve_conj().contiguous()), best_j.contiguous(),
+            kx.float().contiguous(), ky.float().contiguous(), chk.float().contiguous(),
+            J, P, ft.shape[-1], float(ft.shape[-1] // 2), sc, sz, sy, sx,
+            SH=weights.shape[2], BJ=4, BF=64, num_warps=4)
+    return mean, power, best
+
+
+def score(ft: torch.Tensor, A: torch.Tensor, rows: torch.Tensor, q: torch.Tensor, c2: torch.Tensor, kx: torch.Tensor,
+          ky: torch.Tensor, chk: torch.Tensor, ex: torch.Tensor, ey: torch.Tensor):
+    """The local search's scores without its projections in memory: for rows (R,) of q (n, P) complex (conj(x) e_t
+    CTF / sigma2) and c2 (n, P) (CTF^2 / sigma2) and their orientations A (R, J, 3, 3), the slices P of ft (2, G, G,
+    G) at kx / ky (P,) (padded, magnified) times chk give cross (R, J, 9) = Re sum_p P q E_s (E_s = ex^ax ey^ay, the
+    3 x 3 shift grid, s = (ay + 1) 3 + ax + 1; ex / ey (P,) complex) and power (R, J) = sum_p |P|^2 c2."""
+    R, J, P = len(rows), A.shape[1], len(kx)
+    cross = torch.empty((R, J, 9), dtype=torch.float32, device=ft.device)
+    pw = torch.empty((R, J), dtype=torch.float32, device=ft.device)
+    if R * J == 0:
+        return cross, pw
+    sc, sz, sy, sx = ft.stride()
+    exr = torch.view_as_real(ex.resolve_conj().contiguous())
+    eyr = torch.view_as_real(ey.resolve_conj().contiguous())
+    go = gpu.launch(_K["score"], (R * J,), cross.device)
+    go(cross, pw, ft, A.float().contiguous(), rows.contiguous(),
+       torch.view_as_real(q.resolve_conj().contiguous()), c2.float().contiguous(),
+       kx.float().contiguous(), ky.float().contiguous(), chk.float().contiguous(),
+       exr[:, 0].contiguous(), exr[:, 1].contiguous(), eyr[:, 0].contiguous(), eyr[:, 1].contiguous(),
+       J, P, ft.shape[-1], float(ft.shape[-1] // 2), sc, sz, sy, sx, BLOCK=SCORE_BLOCK,
+       num_warps=score_warps(ft))
+    return cross, pw
+
+
+SCORE_BLOCK = 128
+
+
+def score_warps(t: torch.Tensor) -> int:
+    """Warps of the score kernel: SCORE_BLOCK lanes, one warp's width each (64-lane wavefronts on AMD's CDNA GPUs:
+    Triton's default of 4 warps ran 256 threads on a 128-wide block). MI100, box 256 pad 2, 256 rows x 27
+    orientations: 266 -> 148 ms, the same scores bit for bit; NVIDIA keeps 4 (RTX 5090: 6.9 ms; 2 warps 8.5 ms).
+    CELERIS_SPLAT_SCORE_WARPS sets it."""
+    w = os.environ.get("CELERIS_SPLAT_SCORE_WARPS", "")
+    if w:
+        return int(w)
+    return max(1, SCORE_BLOCK // 64) if gpu.is_rocm() and gpu.warp_size(t.device) >= 64 else 4
+
+
+def _slice_blocks(C2: int):
+    cb = 1
+    while cb < C2:
+        cb *= 2
+    return max(16, 4096 // cb), cb
+
+
+def slices(fth: torch.Tensor, A: torch.Tensor, kx: torch.Tensor, ky: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
+    """Central slices of C maps' Hermitian half-grid spectra fth (G, G, H, 2C) (float32, channels last: re / im of each
+    map; x >= 0, y / z centred) at orientations A (n, 3, 3) for the frequencies kx / ky (P,) times the padding, times
+    w (n, P): (n, C, 2P) float32 (re / im interleaved per frequency)."""
+    G, H, C2 = fth.shape[0], fth.shape[2], fth.shape[3]
+    n, P = len(A), len(kx)
+    out = torch.empty((n, C2 // 2, 2 * P), dtype=torch.float32, device=fth.device)
+    if n * P == 0:
+        return out
+    blk, cb = _slice_blocks(C2)
+    go = gpu.launch(_K["slices"], (triton_cdiv(n * P, blk),), out.device)
+    go(out, fth.contiguous(), A.float().contiguous(), kx.float().contiguous(),
+       ky.float().contiguous(), w.float().contiguous(), n * P, P, G, H, C2,
+       float(G // 2), BACK=False, BLOCK=blk, CB=cb)
+    return out
+
+
+def slices_adjoint(grad: torch.Tensor, gout: torch.Tensor, A: torch.Tensor, kx: torch.Tensor, ky: torch.Tensor,
+                   w: torch.Tensor):
+    """The adjoint of slices: gout (n, C, 2P) (the gradient of the slices) added into grad (G, G, H, 2C) (float32,
+    contiguous, in place)."""
+    G, H, C2 = grad.shape[0], grad.shape[2], grad.shape[3]
+    n, P = len(A), len(kx)
+    if n * P == 0:
+        return grad
+    blk, cb = _slice_blocks(C2)
+    go = gpu.launch(_K["slices"], (triton_cdiv(n * P, blk),), grad.device)
+    go(gout.float().contiguous(), grad, A.float().contiguous(),
+       kx.float().contiguous(), ky.float().contiguous(), w.float().contiguous(),
+       n * P, P, G, H, C2, float(G // 2), BACK=True, BLOCK=blk, CB=cb)
+    return grad
+
+
+def ramp_grad(g: torch.Tensor, d: torch.Tensor, ky: torch.Tensor, kx: torch.Tensor) -> torch.Tensor:
+    """Polish's track gradient terms: for each of the n rows of g (n, R, C) complex (spectrum values on a box of rows
+    ky (R,) and columns kx (C,), 1/A) and its shift d (n, 2) A, 2 pi Im sum G(k) exp(2 pi i k.d) (kx, ky): (n, 2) float32.
+    As polish._ramp_grad's matrix products (the sums in another order)."""
+    n, R, C = g.shape
+    out = torch.empty((n, 2), dtype=torch.float32, device=g.device)
+    if n * R * C == 0:
+        return out.zero_()
+    bc = 1
+    while bc < C:
+        bc *= 2
+    go = gpu.launch(_K["ramp_grad"], (n,), out.device)
+    go(out, torch.view_as_real(g.resolve_conj().contiguous()), d.float().contiguous(),
+       ky.float().contiguous(), kx.float().contiguous(), R, C, BR=max(1, 2048 // bc), BC=bc)
+    return out
+
+
+def triton_cdiv(a: int, b: int) -> int:
+    return (a + b - 1) // b
+

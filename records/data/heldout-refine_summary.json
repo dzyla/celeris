@@ -1,0 +1,288 @@
+{
+ "summary": {
+  "a2a": {
+   "medians": {
+    "RELION": 0.2377,
+    "Celeris main": 0.2446,
+    "cryoSPARC": 0.0066,
+    "Celeris": 0.0075
+   },
+   "pairs": {
+    "Celeris vs RELION": {
+     "verdict": "RELION ahead",
+     "median_diff": -0.2302,
+     "dock_once": "RELION ahead",
+     "per_map": "RELION ahead",
+     "median_diff_per_map": -0.3332
+    },
+    "Celeris vs cryoSPARC": {
+     "verdict": "within the spread",
+     "median_diff": 0.0009,
+     "dock_once": "within the spread",
+     "per_map": "within the spread",
+     "median_diff_per_map": -0.0063
+    },
+    "RELION vs cryoSPARC": {
+     "verdict": "RELION ahead",
+     "median_diff": 0.2311,
+     "dock_once": "RELION ahead",
+     "per_map": "RELION ahead",
+     "median_diff_per_map": 0.3269
+    }
+   }
+  },
+  "cnga1": {
+   "medians": {
+    "RELION": 0.3907,
+    "cryoSPARC": -0.0737,
+    "Celeris": 0.4611
+   },
+   "pairs": {
+    "Celeris vs RELION": {
+     "verdict": "Celeris ahead",
+     "median_diff": 0.0704,
+     "dock_once": "Celeris ahead",
+     "per_map": "Celeris ahead",
+     "median_diff_per_map": 0.0775
+    },
+    "Celeris vs cryoSPARC": {
+     "verdict": "not read",
+     "median_diff": null,
+     "why": "inputs not equal: cryoSPARC's Import Particles left the optics group's anisotropic magnification, beam tilt and odd / even Zernike terms at zero (fields anisomag, tilt_A, trefoil_A, tetra_A)"
+    },
+    "RELION vs cryoSPARC": {
+     "verdict": "not read",
+     "median_diff": null,
+     "why": "inputs not equal: cryoSPARC's Import Particles left the optics group's anisotropic magnification, beam tilt and odd / even Zernike terms at zero (fields anisomag, tilt_A, trefoil_A, tetra_A)"
+    }
+   }
+  },
+  "fas": {
+   "medians": {
+    "RELION": 0.6242,
+    "cryoSPARC": 0.6526,
+    "Celeris": 0.6599
+   },
+   "pairs": {
+    "Celeris vs RELION": {
+     "verdict": "Celeris ahead",
+     "median_diff": 0.0357,
+     "dock_once": "Celeris ahead",
+     "per_map": "Celeris ahead",
+     "median_diff_per_map": 0.0299
+    },
+    "Celeris vs cryoSPARC": {
+     "verdict": "within the spread",
+     "median_diff": 0.0073,
+     "dock_once": "Celeris ahead",
+     "per_map": "within the spread",
+     "median_diff_per_map": 0.0056
+    },
+    "RELION vs cryoSPARC": {
+     "verdict": "cryoSPARC ahead",
+     "median_diff": -0.0284,
+     "dock_once": "cryoSPARC ahead",
+     "per_map": "cryoSPARC ahead",
+     "median_diff_per_map": -0.0243
+    }
+   }
+  },
+  "iswi": {
+   "medians": {
+    "RELION": 0.3185,
+    "cryoSPARC": 0.3627,
+    "Celeris": 0.3983
+   },
+   "pairs": {
+    "Celeris vs RELION": {
+     "verdict": "Celeris ahead",
+     "median_diff": 0.0798,
+     "dock_once": "Celeris ahead",
+     "per_map": "Celeris ahead",
+     "median_diff_per_map": 0.0776
+    },
+    "Celeris vs cryoSPARC": {
+     "verdict": "Celeris ahead",
+     "median_diff": 0.0356,
+     "dock_once": "Celeris ahead",
+     "per_map": "Celeris ahead",
+     "median_diff_per_map": 0.0329
+    },
+    "RELION vs cryoSPARC": {
+     "verdict": "cryoSPARC ahead",
+     "median_diff": -0.0442,
+     "dock_once": "cryoSPARC ahead",
+     "per_map": "cryoSPARC ahead",
+     "median_diff_per_map": -0.0447
+    }
+   }
+  },
+  "p26s": {
+   "medians": {
+    "RELION": 0.2912,
+    "cryoSPARC": 0.4809,
+    "Celeris": 0.5155
+   },
+   "pairs": {
+    "Celeris vs RELION": {
+     "verdict": "Celeris ahead",
+     "median_diff": 0.2243,
+     "dock_once": "Celeris ahead",
+     "per_map": "Celeris ahead",
+     "median_diff_per_map": 0.1596
+    },
+    "Celeris vs cryoSPARC": {
+     "verdict": "Celeris ahead",
+     "median_diff": 0.0346,
+     "dock_once": "Celeris ahead",
+     "per_map": "Celeris ahead",
+     "median_diff_per_map": 0.0301
+    },
+    "RELION vs cryoSPARC": {
+     "verdict": "cryoSPARC ahead",
+     "median_diff": -0.1897,
+     "dock_once": "cryoSPARC ahead",
+     "per_map": "cryoSPARC ahead",
+     "median_diff_per_map": -0.1295
+    }
+   }
+  },
+  "rnap0": {
+   "medians": {
+    "RELION": 0.1207,
+    "cryoSPARC": 0.1852,
+    "Celeris": 0.1459
+   },
+   "pairs": {
+    "Celeris vs RELION": {
+     "verdict": "Celeris ahead",
+     "median_diff": 0.0252,
+     "dock_once": "Celeris ahead",
+     "per_map": "Celeris ahead",
+     "median_diff_per_map": 0.0334
+    },
+    "Celeris vs cryoSPARC": {
+     "verdict": "cryoSPARC ahead",
+     "median_diff": -0.0393,
+     "dock_once": "cryoSPARC ahead",
+     "per_map": "cryoSPARC ahead",
+     "median_diff_per_map": -0.0336
+    },
+    "RELION vs cryoSPARC": {
+     "verdict": "cryoSPARC ahead",
+     "median_diff": -0.0645,
+     "dock_once": "cryoSPARC ahead",
+     "per_map": "cryoSPARC ahead",
+     "median_diff_per_map": -0.067
+    }
+   }
+  },
+  "rool": {
+   "medians": {
+    "RELION": 0.1709,
+    "cryoSPARC": 0.2326,
+    "Celeris": 0.2253
+   },
+   "pairs": {
+    "Celeris vs RELION": {
+     "verdict": "Celeris ahead",
+     "median_diff": 0.0544,
+     "dock_once": "Celeris ahead",
+     "per_map": "Celeris ahead",
+     "median_diff_per_map": 0.0498
+    },
+    "Celeris vs cryoSPARC": {
+     "verdict": "cryoSPARC ahead",
+     "median_diff": -0.0073,
+     "dock_once": "cryoSPARC ahead",
+     "per_map": "cryoSPARC ahead",
+     "median_diff_per_map": -0.0069
+    },
+    "RELION vs cryoSPARC": {
+     "verdict": "cryoSPARC ahead",
+     "median_diff": -0.0617,
+     "dock_once": "cryoSPARC ahead",
+     "per_map": "cryoSPARC ahead",
+     "median_diff_per_map": -0.0567
+    }
+   }
+  },
+  "sir": {
+   "medians": {
+    "RELION": 0.0468,
+    "cryoSPARC": 0.2589,
+    "Celeris": 0.2092
+   },
+   "pairs": {
+    "Celeris vs RELION": {
+     "verdict": "Celeris ahead",
+     "median_diff": 0.1624,
+     "dock_once": "Celeris ahead",
+     "per_map": "Celeris ahead",
+     "median_diff_per_map": 0.1572
+    },
+    "Celeris vs cryoSPARC": {
+     "verdict": "cryoSPARC ahead",
+     "median_diff": -0.0497,
+     "dock_once": "cryoSPARC ahead",
+     "per_map": "cryoSPARC ahead",
+     "median_diff_per_map": -0.058
+    },
+    "RELION vs cryoSPARC": {
+     "verdict": "cryoSPARC ahead",
+     "median_diff": -0.2121,
+     "dock_once": "cryoSPARC ahead",
+     "per_map": "cryoSPARC ahead",
+     "median_diff_per_map": -0.2152
+    }
+   }
+  },
+  "trpv5": {
+   "medians": {
+    "RELION": 0.0364,
+    "cryoSPARC": 0.1904,
+    "Celeris": 0.2373
+   },
+   "pairs": {
+    "Celeris vs RELION": {
+     "verdict": "Celeris ahead",
+     "median_diff": 0.2009,
+     "dock_once": "Celeris ahead",
+     "per_map": "Celeris ahead",
+     "median_diff_per_map": 0.1877
+    },
+    "Celeris vs cryoSPARC": {
+     "verdict": "Celeris ahead",
+     "median_diff": 0.0469,
+     "dock_once": "Celeris ahead",
+     "per_map": "Celeris ahead",
+     "median_diff_per_map": 0.0584
+    },
+    "RELION vs cryoSPARC": {
+     "verdict": "cryoSPARC ahead",
+     "median_diff": -0.154,
+     "dock_once": "cryoSPARC ahead",
+     "per_map": "cryoSPARC ahead",
+     "median_diff_per_map": -0.1293
+    }
+   }
+  }
+ },
+ "tally": {
+  "Celeris vs RELION": {
+   "RELION ahead": 1,
+   "Celeris ahead": 8
+  },
+  "Celeris vs cryoSPARC": {
+   "within the spread": 2,
+   "not read": 1,
+   "Celeris ahead": 3,
+   "cryoSPARC ahead": 3
+  },
+  "RELION vs cryoSPARC": {
+   "RELION ahead": 1,
+   "not read": 1,
+   "cryoSPARC ahead": 7
+  }
+ }
+}

@@ -1,0 +1,4230 @@
+{
+  "record": "records / benchmarks / benchmark-tag.md",
+  "tag": "bench-2026-11-27",
+  "commit": "348ada74",
+  "old_commit": "bf535b1b",
+  "note": "quality reruns at the benchmark tag; old = the bf535b1b rerun (postfix-rerun); times in this file are not evidence",
+  "workstation": [
+    {
+      "table": "A",
+      "key": "bgal_def",
+      "row": "beta-gal 4,452 defaults",
+      "old_celeris": {
+        "fsc0143_a": 3.154,
+        "fsc0143_interp_a": 3.125,
+        "fsc05_a": 3.54,
+        "band_fsc": 0.3945,
+        "mm_per_map": 0.6487,
+        "mm_per_map_common": 0.6141,
+        "mm_once": 0.6471,
+        "mm_once_common": 0.6126
+      },
+      "new_celeris": {
+        "fsc0143_a": 3.154,
+        "fsc0143_interp_a": 3.125,
+        "fsc05_a": 3.54,
+        "band_fsc": 0.3945,
+        "mm_per_map": 0.6487,
+        "mm_per_map_common": 0.6141,
+        "mm_once": 0.6471,
+        "mm_once_common": 0.6126
+      },
+      "old_map_tag_scorer_celeris": {
+        "fsc0143_a": 3.154,
+        "fsc0143_interp_a": 3.125,
+        "fsc05_a": 3.54,
+        "band_fsc": 0.3945,
+        "mm_per_map": 0.6487,
+        "mm_per_map_common": 0.6141,
+        "mm_once": 0.6471,
+        "mm_once_common": 0.6126
+      },
+      "old_cryosparc": {
+        "fsc0143_a": 3.034,
+        "fsc0143_interp_a": 3.027,
+        "fsc05_a": 3.62,
+        "band_fsc": 0.3975,
+        "mm_per_map": 0.6517,
+        "mm_per_map_common": 0.6133,
+        "mm_once": 0.6412,
+        "mm_once_common": 0.6035
+      },
+      "new_cryosparc": {
+        "fsc0143_a": 3.034,
+        "fsc0143_interp_a": 3.027,
+        "fsc05_a": 3.62,
+        "band_fsc": 0.3975,
+        "mm_per_map": 0.6517,
+        "mm_per_map_common": 0.6133,
+        "mm_once": 0.6412,
+        "mm_once_common": 0.6035
+      },
+      "mask_nm3": [
+        1375.2,
+        1375.2,
+        1375.2
+      ]
+    },
+    {
+      "table": "A",
+      "key": "bgal_hr",
+      "row": "beta-gal 4,452 High resolution",
+      "old_celeris": {
+        "fsc0143_a": 2.978,
+        "fsc0143_interp_a": 2.975,
+        "fsc05_a": 3.54,
+        "band_fsc": 0.4264,
+        "mm_per_map": 0.6604,
+        "mm_per_map_common": 0.6288,
+        "mm_once": 0.6755,
+        "mm_once_common": 0.643
+      },
+      "new_celeris": {
+        "fsc0143_a": 2.978,
+        "fsc0143_interp_a": 2.975,
+        "fsc05_a": 3.54,
+        "band_fsc": 0.4264,
+        "mm_per_map": 0.6604,
+        "mm_per_map_common": 0.6288,
+        "mm_once": 0.6755,
+        "mm_once_common": 0.643
+      },
+      "old_map_tag_scorer_celeris": {
+        "fsc0143_a": 2.978,
+        "fsc0143_interp_a": 2.975,
+        "fsc05_a": 3.54,
+        "band_fsc": 0.4264,
+        "mm_per_map": 0.6604,
+        "mm_per_map_common": 0.6288,
+        "mm_once": 0.6755,
+        "mm_once_common": 0.643
+      },
+      "old_cryosparc": {
+        "fsc0143_a": 3.034,
+        "fsc0143_interp_a": 3.013,
+        "fsc05_a": 3.54,
+        "band_fsc": 0.419,
+        "mm_per_map": 0.651,
+        "mm_per_map_common": 0.6177,
+        "mm_once": 0.6632,
+        "mm_once_common": 0.6291
+      },
+      "new_cryosparc": {
+        "fsc0143_a": 3.034,
+        "fsc0143_interp_a": 3.013,
+        "fsc05_a": 3.54,
+        "band_fsc": 0.419,
+        "mm_per_map": 0.6511,
+        "mm_per_map_common": 0.6177,
+        "mm_once": 0.6632,
+        "mm_once_common": 0.6291
+      },
+      "mask_nm3": [
+        1375.1,
+        1375.1,
+        1375.1
+      ]
+    },
+    {
+      "table": "A",
+      "key": "t20s_def",
+      "row": "T20S defaults",
+      "old_celeris": {
+        "fsc0143_a": 3.13,
+        "fsc0143_interp_a": 3.126,
+        "fsc05_a": 3.677,
+        "band_fsc": 0.2355,
+        "mm_per_map": 0.3757,
+        "mm_per_map_common": 0.3048,
+        "mm_once": 0.3743,
+        "mm_once_common": 0.3038
+      },
+      "new_celeris": {
+        "fsc0143_a": 3.13,
+        "fsc0143_interp_a": 3.126,
+        "fsc05_a": 3.677,
+        "band_fsc": 0.2355,
+        "mm_per_map": 0.3757,
+        "mm_per_map_common": 0.3048,
+        "mm_once": 0.3744,
+        "mm_once_common": 0.3038
+      },
+      "old_map_tag_scorer_celeris": {
+        "fsc0143_a": 3.13,
+        "fsc0143_interp_a": 3.126,
+        "fsc05_a": 3.677,
+        "band_fsc": 0.2355,
+        "mm_per_map": 0.3757,
+        "mm_per_map_common": 0.3048,
+        "mm_once": 0.3744,
+        "mm_once_common": 0.3038
+      },
+      "old_cryosparc": {
+        "fsc0143_a": 3.156,
+        "fsc0143_interp_a": 3.154,
+        "fsc05_a": 3.573,
+        "band_fsc": 0.2196,
+        "mm_per_map": 0.381,
+        "mm_per_map_common": 0.3032,
+        "mm_once": 0.381,
+        "mm_once_common": 0.3032
+      },
+      "new_cryosparc": {
+        "fsc0143_a": 3.156,
+        "fsc0143_interp_a": 3.154,
+        "fsc05_a": 3.573,
+        "band_fsc": 0.2196,
+        "mm_per_map": 0.381,
+        "mm_per_map_common": 0.3032,
+        "mm_once": 0.381,
+        "mm_once_common": 0.3032
+      },
+      "mask_nm3": [
+        4432.6,
+        4432.5,
+        4432.5
+      ]
+    },
+    {
+      "table": "A",
+      "key": "t20s_hr",
+      "row": "T20S High resolution",
+      "old_celeris": {
+        "fsc0143_a": 3.104,
+        "fsc0143_interp_a": 3.08,
+        "fsc05_a": 3.412,
+        "band_fsc": 0.325,
+        "mm_per_map": 0.3898,
+        "mm_per_map_common": 0.3487,
+        "mm_once": 0.3886,
+        "mm_once_common": 0.3477
+      },
+      "new_celeris": {
+        "fsc0143_a": 3.104,
+        "fsc0143_interp_a": 3.08,
+        "fsc05_a": 3.412,
+        "band_fsc": 0.3251,
+        "mm_per_map": 0.39,
+        "mm_per_map_common": 0.3489,
+        "mm_once": 0.3907,
+        "mm_once_common": 0.3496
+      },
+      "old_map_tag_scorer_celeris": {
+        "fsc0143_a": 3.104,
+        "fsc0143_interp_a": 3.08,
+        "fsc05_a": 3.412,
+        "band_fsc": 0.3252,
+        "mm_per_map": 0.3899,
+        "mm_per_map_common": 0.3489,
+        "mm_once": 0.3906,
+        "mm_once_common": 0.3495
+      },
+      "old_cryosparc": {
+        "fsc0143_a": 3.13,
+        "fsc0143_interp_a": 3.118,
+        "fsc05_a": 3.607,
+        "band_fsc": 0.2649,
+        "mm_per_map": 0.3863,
+        "mm_per_map_common": 0.33,
+        "mm_once": 0.3863,
+        "mm_once_common": 0.33
+      },
+      "new_cryosparc": {
+        "fsc0143_a": 3.13,
+        "fsc0143_interp_a": 3.12,
+        "fsc05_a": 3.607,
+        "band_fsc": 0.2591,
+        "mm_per_map": 0.3859,
+        "mm_per_map_common": 0.3265,
+        "mm_once": 0.3859,
+        "mm_once_common": 0.3264
+      },
+      "mask_nm3": [
+        4406.8,
+        4395.6,
+        4395.7
+      ]
+    },
+    {
+      "table": "A",
+      "key": "hcn1_def",
+      "row": "HCN1 39k defaults",
+      "old_celeris": {
+        "fsc0143_a": 3.782,
+        "fsc0143_interp_a": 3.761,
+        "fsc05_a": 4.437,
+        "band_fsc": 0.2955,
+        "mm_per_map": 0.6607,
+        "mm_per_map_common": 0.5739,
+        "mm_once": 0.6708,
+        "mm_once_common": 0.5843
+      },
+      "new_celeris": {
+        "fsc0143_a": 3.782,
+        "fsc0143_interp_a": 3.766,
+        "fsc05_a": 4.437,
+        "band_fsc": 0.2944,
+        "mm_per_map": 0.6619,
+        "mm_per_map_common": 0.5743,
+        "mm_once": 0.6722,
+        "mm_once_common": 0.5848
+      },
+      "old_map_tag_scorer_celeris": {
+        "fsc0143_a": 3.782,
+        "fsc0143_interp_a": 3.761,
+        "fsc05_a": 4.437,
+        "band_fsc": 0.2955,
+        "mm_per_map": 0.6607,
+        "mm_per_map_common": 0.5739,
+        "mm_once": 0.6708,
+        "mm_once_common": 0.5843
+      },
+      "old_cryosparc": {
+        "fsc0143_a": 4.267,
+        "fsc0143_interp_a": 4.245,
+        "fsc05_a": 6.933,
+        "band_fsc": 0.0956,
+        "mm_per_map": 0.5096,
+        "mm_per_map_common": 0.3547,
+        "mm_once": 0.5164,
+        "mm_once_common": 0.3594
+      },
+      "new_cryosparc": {
+        "fsc0143_a": 4.267,
+        "fsc0143_interp_a": 4.245,
+        "fsc05_a": 6.933,
+        "band_fsc": 0.0955,
+        "mm_per_map": 0.5094,
+        "mm_per_map_common": 0.3546,
+        "mm_once": 0.5165,
+        "mm_once_common": 0.3593
+      },
+      "mask_nm3": [
+        1548.7,
+        1549.0,
+        1548.7
+      ]
+    },
+    {
+      "table": "A",
+      "key": "hcn1_mf",
+      "row": "HCN1 39k Membrane or flexible",
+      "old_celeris": {
+        "fsc0143_a": 3.698,
+        "fsc0143_interp_a": 3.67,
+        "fsc05_a": 4.213,
+        "band_fsc": 0.3883,
+        "mm_per_map": 0.6986,
+        "mm_per_map_common": 0.6329,
+        "mm_once": 0.6924,
+        "mm_once_common": 0.6287
+      },
+      "new_celeris": {
+        "fsc0143_a": 3.698,
+        "fsc0143_interp_a": 3.663,
+        "fsc05_a": 4.213,
+        "band_fsc": 0.3897,
+        "mm_per_map": 0.6981,
+        "mm_per_map_common": 0.6325,
+        "mm_once": 0.6923,
+        "mm_once_common": 0.6285
+      },
+      "old_map_tag_scorer_celeris": {
+        "fsc0143_a": 3.698,
+        "fsc0143_interp_a": 3.67,
+        "fsc05_a": 4.213,
+        "band_fsc": 0.3883,
+        "mm_per_map": 0.6985,
+        "mm_per_map_common": 0.6329,
+        "mm_once": 0.6924,
+        "mm_once_common": 0.6287
+      },
+      "old_cryosparc": {
+        "fsc0143_a": 3.739,
+        "fsc0143_interp_a": 3.724,
+        "fsc05_a": 4.267,
+        "band_fsc": 0.3402,
+        "mm_per_map": 0.6796,
+        "mm_per_map_common": 0.609,
+        "mm_once": 0.6798,
+        "mm_once_common": 0.6092
+      },
+      "new_cryosparc": {
+        "fsc0143_a": 3.739,
+        "fsc0143_interp_a": 3.724,
+        "fsc05_a": 4.267,
+        "band_fsc": 0.3402,
+        "mm_per_map": 0.6796,
+        "mm_per_map_common": 0.609,
+        "mm_once": 0.6798,
+        "mm_once_common": 0.6092
+      },
+      "mask_nm3": [
+        1550.0,
+        1550.2,
+        1550.0
+      ]
+    },
+    {
+      "table": "A",
+      "key": "cb1_def",
+      "row": "CB1-Gi defaults",
+      "old_celeris": {
+        "fsc0143_a": 3.81,
+        "fsc0143_interp_a": 3.761,
+        "fsc05_a": 4.423,
+        "band_fsc": 0.3194,
+        "mm_per_map": 0.5927,
+        "mm_per_map_common": 0.5079,
+        "mm_once": 0.5818,
+        "mm_once_common": 0.4989
+      },
+      "new_celeris": {
+        "fsc0143_a": 3.81,
+        "fsc0143_interp_a": 3.762,
+        "fsc05_a": 4.423,
+        "band_fsc": 0.3195,
+        "mm_per_map": 0.5915,
+        "mm_per_map_common": 0.5067,
+        "mm_once": 0.5807,
+        "mm_once_common": 0.4977
+      },
+      "old_map_tag_scorer_celeris": {
+        "fsc0143_a": 3.81,
+        "fsc0143_interp_a": 3.761,
+        "fsc05_a": 4.423,
+        "band_fsc": 0.3194,
+        "mm_per_map": 0.5927,
+        "mm_per_map_common": 0.5079,
+        "mm_once": 0.5818,
+        "mm_once_common": 0.4989
+      },
+      "old_cryosparc": {
+        "fsc0143_a": 4.198,
+        "fsc0143_interp_a": 4.17,
+        "fsc05_a": 6.694,
+        "band_fsc": 0.0972,
+        "mm_per_map": 0.3575,
+        "mm_per_map_common": 0.2522,
+        "mm_once": 0.3574,
+        "mm_once_common": 0.2523
+      },
+      "new_cryosparc": {
+        "fsc0143_a": 4.198,
+        "fsc0143_interp_a": 4.17,
+        "fsc05_a": 6.694,
+        "band_fsc": 0.0971,
+        "mm_per_map": 0.3575,
+        "mm_per_map_common": 0.2522,
+        "mm_once": 0.3574,
+        "mm_once_common": 0.2523
+      },
+      "mask_nm3": [
+        846.9,
+        846.9,
+        846.9
+      ]
+    },
+    {
+      "table": "A",
+      "key": "cb1_mf",
+      "row": "CB1-Gi Membrane or flexible",
+      "old_celeris": {
+        "fsc0143_a": 3.642,
+        "fsc0143_interp_a": 3.613,
+        "fsc05_a": 4.198,
+        "band_fsc": 0.3786,
+        "mm_per_map": 0.6399,
+        "mm_per_map_common": 0.5647,
+        "mm_once": 0.6374,
+        "mm_once_common": 0.5627
+      },
+      "new_celeris": {
+        "fsc0143_a": 3.642,
+        "fsc0143_interp_a": 3.612,
+        "fsc05_a": 4.198,
+        "band_fsc": 0.3789,
+        "mm_per_map": 0.6395,
+        "mm_per_map_common": 0.5645,
+        "mm_once": 0.637,
+        "mm_once_common": 0.5625
+      },
+      "old_map_tag_scorer_celeris": {
+        "fsc0143_a": 3.642,
+        "fsc0143_interp_a": 3.613,
+        "fsc05_a": 4.198,
+        "band_fsc": 0.3786,
+        "mm_per_map": 0.6399,
+        "mm_per_map_common": 0.5647,
+        "mm_once": 0.6374,
+        "mm_once_common": 0.5627
+      },
+      "old_cryosparc": {
+        "fsc0143_a": 3.87,
+        "fsc0143_interp_a": 3.837,
+        "fsc05_a": 4.345,
+        "band_fsc": 0.2776,
+        "mm_per_map": 0.4863,
+        "mm_per_map_common": 0.4147,
+        "mm_once": 0.4864,
+        "mm_once_common": 0.4148
+      },
+      "new_cryosparc": {
+        "fsc0143_a": 3.87,
+        "fsc0143_interp_a": 3.837,
+        "fsc05_a": 4.345,
+        "band_fsc": 0.2775,
+        "mm_per_map": 0.4863,
+        "mm_per_map_common": 0.4147,
+        "mm_once": 0.4863,
+        "mm_once_common": 0.4148
+      },
+      "mask_nm3": [
+        849.4,
+        849.3,
+        849.4
+      ]
+    },
+    {
+      "table": "A",
+      "key": "b153",
+      "row": "beta-gal 153k defaults (large_set), one placement",
+      "old_celeris": {
+        "fsc0143_a": 2.673,
+        "fsc0143_interp_a": 2.664,
+        "fsc05_a": 2.95,
+        "band_fsc": 0.4011,
+        "mm_per_map": 0.5965,
+        "mm_per_map_common": 0.562,
+        "mm_once": 0.5963,
+        "mm_once_common": 0.5618
+      },
+      "new_celeris": {
+        "fsc0143_a": 2.673,
+        "fsc0143_interp_a": 2.664,
+        "fsc05_a": 2.95,
+        "band_fsc": 0.4012,
+        "mm_per_map": 0.5966,
+        "mm_per_map_common": 0.562,
+        "mm_once": 0.5964,
+        "mm_once_common": 0.5618
+      },
+      "old_map_tag_scorer_celeris": {
+        "fsc0143_a": 2.673,
+        "fsc0143_interp_a": 2.664,
+        "fsc05_a": 2.95,
+        "band_fsc": 0.4011,
+        "mm_per_map": 0.5965,
+        "mm_per_map_common": 0.562,
+        "mm_once": 0.5963,
+        "mm_once_common": 0.5618
+      },
+      "old_cryosparc": {
+        "fsc0143_a": 2.691,
+        "fsc0143_interp_a": 2.691,
+        "fsc05_a": 2.994,
+        "band_fsc": 0.3802,
+        "mm_per_map": 0.5778,
+        "mm_per_map_common": 0.5367,
+        "mm_once": 0.5907,
+        "mm_once_common": 0.5487
+      },
+      "new_cryosparc": {
+        "fsc0143_a": 2.691,
+        "fsc0143_interp_a": 2.691,
+        "fsc05_a": 2.994,
+        "band_fsc": 0.3802,
+        "mm_per_map": 0.5778,
+        "mm_per_map_common": 0.5367,
+        "mm_once": 0.5907,
+        "mm_once_common": 0.5487
+      },
+      "mask_nm3": [
+        1428.8,
+        1428.8,
+        1428.8
+      ]
+    },
+    {
+      "table": "B",
+      "key": "bgal",
+      "old": {
+        "RELION Refine3D": {
+          "res_a": 3.186,
+          "interp_a": 3.181,
+          "mm": 0.6117,
+          "mm_common": 0.5728
+        },
+        "Celeris Refine3D run 1": {
+          "res_a": 3.124,
+          "interp_a": 3.12,
+          "mm": 0.6513,
+          "mm_common": 0.6173
+        },
+        "Celeris Refine3D run 2": {
+          "res_a": 3.124,
+          "interp_a": 3.12,
+          "mm": 0.6513,
+          "mm_common": 0.6173
+        }
+      },
+      "new": {
+        "RELION Refine3D": {
+          "res_a": 3.186,
+          "interp_a": 3.181,
+          "mm": 0.6128,
+          "mm_common": 0.5737
+        },
+        "Celeris Refine3D run 1": {
+          "res_a": 3.124,
+          "interp_a": 3.12,
+          "mm": 0.6525,
+          "mm_common": 0.6182
+        }
+      },
+      "old_run1_composition_tag_scorer": {
+        "RELION Refine3D": {
+          "map_model_masked_05_a": 3.22,
+          "map_model_05_a": 4.14,
+          "map_model_band_mean": 0.6128,
+          "map_model_common_mask_05_a": 3.32,
+          "map_model_band_mean_common_mask": 0.5737
+        },
+        "Celeris Refine3D run 1": {
+          "map_model_masked_05_a": 3.15,
+          "map_model_05_a": 4.14,
+          "map_model_band_mean": 0.6525,
+          "map_model_common_mask_05_a": 3.19,
+          "map_model_band_mean_common_mask": 0.6182
+        }
+      },
+      "old_composition_tag_scorer": {
+        "RELION Refine3D": {
+          "map_model_masked_05_a": 3.22,
+          "map_model_05_a": 4.14,
+          "map_model_band_mean": 0.6117,
+          "map_model_common_mask_05_a": 3.32,
+          "map_model_band_mean_common_mask": 0.5728
+        },
+        "Celeris Refine3D run 1": {
+          "map_model_masked_05_a": 3.15,
+          "map_model_05_a": 4.14,
+          "map_model_band_mean": 0.6513,
+          "map_model_common_mask_05_a": 3.19,
+          "map_model_band_mean_common_mask": 0.6173
+        },
+        "Celeris Refine3D run 2": {
+          "map_model_masked_05_a": 3.15,
+          "map_model_05_a": 4.14,
+          "map_model_band_mean": 0.6513,
+          "map_model_common_mask_05_a": 3.19,
+          "map_model_band_mean_common_mask": 0.6173
+        }
+      }
+    },
+    {
+      "table": "B",
+      "key": "t20s",
+      "old": {
+        "RELION Refine3D": {
+          "res_a": 3.183,
+          "interp_a": 3.163,
+          "mm": 0.3431,
+          "mm_common": 0.2757
+        },
+        "Celeris Refine3D run 1": {
+          "res_a": 3.13,
+          "interp_a": 3.119,
+          "mm": 0.3748,
+          "mm_common": 0.3105
+        },
+        "Celeris Refine3D run 2": {
+          "res_a": 3.13,
+          "interp_a": 3.119,
+          "mm": 0.3748,
+          "mm_common": 0.3105
+        }
+      },
+      "new": {
+        "RELION Refine3D": {
+          "res_a": 3.183,
+          "interp_a": 3.17,
+          "mm": 0.3432,
+          "mm_common": 0.2728
+        },
+        "Celeris Refine3D run 1": {
+          "res_a": 3.13,
+          "interp_a": 3.122,
+          "mm": 0.3749,
+          "mm_common": 0.3075
+        }
+      },
+      "old_run1_composition_tag_scorer": {
+        "RELION Refine3D": {
+          "map_model_masked_05_a": 3.54,
+          "map_model_05_a": 4.16,
+          "map_model_band_mean": 0.3431,
+          "map_model_common_mask_05_a": 3.68,
+          "map_model_band_mean_common_mask": 0.2728
+        },
+        "Celeris Refine3D run 1": {
+          "map_model_masked_05_a": 3.51,
+          "map_model_05_a": 4.16,
+          "map_model_band_mean": 0.3749,
+          "map_model_common_mask_05_a": 3.54,
+          "map_model_band_mean_common_mask": 0.3075
+        }
+      },
+      "old_composition_tag_scorer": {
+        "RELION Refine3D": {
+          "map_model_masked_05_a": 3.54,
+          "map_model_05_a": 4.16,
+          "map_model_band_mean": 0.3431,
+          "map_model_common_mask_05_a": 3.68,
+          "map_model_band_mean_common_mask": 0.2757
+        },
+        "Celeris Refine3D run 1": {
+          "map_model_masked_05_a": 3.51,
+          "map_model_05_a": 4.16,
+          "map_model_band_mean": 0.3748,
+          "map_model_common_mask_05_a": 3.54,
+          "map_model_band_mean_common_mask": 0.3105
+        },
+        "Celeris Refine3D run 2": {
+          "map_model_masked_05_a": 3.51,
+          "map_model_05_a": 4.16,
+          "map_model_band_mean": 0.3748,
+          "map_model_common_mask_05_a": 3.54,
+          "map_model_band_mean_common_mask": 0.3105
+        }
+      }
+    },
+    {
+      "table": "B",
+      "key": "hcn1_new",
+      "mask_from": [
+        "RELION Refine3D idle 1",
+        "RELION Refine3D idle 2",
+        "RELION Refine3D mask from first map",
+        "RELION Refine3D mask from start",
+        "Celeris Refine3D run 1 (348ada74)"
+      ],
+      "maps": {
+        "RELION Refine3D idle 1": {
+          "res_a": 6.933,
+          "interp_a": 6.82,
+          "mm": 0.1306,
+          "mm_common": 0.0717
+        },
+        "RELION Refine3D idle 2": {
+          "res_a": 7.081,
+          "interp_a": 6.99,
+          "mm": 0.1265,
+          "mm_common": 0.0686
+        },
+        "RELION Refine3D idle 3": {
+          "res_a": 7.081,
+          "interp_a": 7.014,
+          "mm": 0.1196,
+          "mm_common": 0.0654
+        },
+        "RELION Refine3D mask from first map": {
+          "res_a": 6.933,
+          "interp_a": 6.801,
+          "mm": 0.2238,
+          "mm_common": 0.1376
+        },
+        "RELION Refine3D mask from start": {
+          "res_a": 6.933,
+          "interp_a": 6.841,
+          "mm": 0.214,
+          "mm_common": 0.1329
+        },
+        "RELION Refine3D Blush": {
+          "res_a": 5.839,
+          "interp_a": 5.777,
+          "mm": 0.2724,
+          "mm_common": 0.1726
+        },
+        "RELION Refine3D mask from start Blush": {
+          "res_a": 4.687,
+          "interp_a": 4.677,
+          "mm": 0.3205,
+          "mm_common": 0.2098
+        },
+        "Celeris Refine3D idle 1 (pre-fix)": {
+          "res_a": 4.559,
+          "interp_a": 4.557,
+          "mm": 0.3516,
+          "mm_common": 0.2327
+        },
+        "Celeris Refine3D idle 2 (pre-fix)": {
+          "res_a": 4.559,
+          "interp_a": 4.554,
+          "mm": 0.3518,
+          "mm_common": 0.2327
+        },
+        "Celeris Refine3D idle 3 (pre-fix)": {
+          "res_a": 4.559,
+          "interp_a": 4.557,
+          "mm": 0.3517,
+          "mm_common": 0.2327
+        },
+        "Celeris Refine3D run 1 (bf535b1b)": {
+          "res_a": 4.559,
+          "interp_a": 4.543,
+          "mm": 0.3317,
+          "mm_common": 0.2187
+        },
+        "Celeris Refine3D run 2 (bf535b1b)": {
+          "res_a": 4.559,
+          "interp_a": 4.557,
+          "mm": 0.3328,
+          "mm_common": 0.2193
+        },
+        "Celeris Refine3D run 1 (348ada74)": {
+          "res_a": 4.559,
+          "interp_a": 4.557,
+          "mm": 0.3332,
+          "mm_common": 0.2196
+        }
+      }
+    },
+    {
+      "table": "B",
+      "key": "hcn1_bf",
+      "mask_from": [
+        "RELION Refine3D idle 1",
+        "RELION Refine3D idle 2",
+        "RELION Refine3D mask from first map",
+        "RELION Refine3D mask from start",
+        "Celeris Refine3D run 1 (bf535b1b)",
+        "Celeris Refine3D run 2 (bf535b1b)"
+      ],
+      "maps": {
+        "RELION Refine3D idle 1": {
+          "res_a": 6.933,
+          "interp_a": 6.821,
+          "mm": 0.1316,
+          "mm_common": 0.0718
+        },
+        "RELION Refine3D idle 2": {
+          "res_a": 7.081,
+          "interp_a": 6.985,
+          "mm": 0.1268,
+          "mm_common": 0.0687
+        },
+        "RELION Refine3D idle 3": {
+          "res_a": 7.081,
+          "interp_a": 7.013,
+          "mm": 0.1198,
+          "mm_common": 0.0653
+        },
+        "RELION Refine3D mask from first map": {
+          "res_a": 6.933,
+          "interp_a": 6.799,
+          "mm": 0.2247,
+          "mm_common": 0.1376
+        },
+        "RELION Refine3D mask from start": {
+          "res_a": 6.933,
+          "interp_a": 6.843,
+          "mm": 0.2148,
+          "mm_common": 0.133
+        },
+        "RELION Refine3D Blush": {
+          "res_a": 5.839,
+          "interp_a": 5.779,
+          "mm": 0.2729,
+          "mm_common": 0.1731
+        },
+        "RELION Refine3D mask from start Blush": {
+          "res_a": 4.687,
+          "interp_a": 4.677,
+          "mm": 0.3209,
+          "mm_common": 0.2097
+        },
+        "Celeris Refine3D idle 1 (pre-fix)": {
+          "res_a": 4.559,
+          "interp_a": 4.557,
+          "mm": 0.3527,
+          "mm_common": 0.2335
+        },
+        "Celeris Refine3D idle 2 (pre-fix)": {
+          "res_a": 4.559,
+          "interp_a": 4.555,
+          "mm": 0.3529,
+          "mm_common": 0.2336
+        },
+        "Celeris Refine3D idle 3 (pre-fix)": {
+          "res_a": 4.559,
+          "interp_a": 4.557,
+          "mm": 0.3528,
+          "mm_common": 0.2335
+        },
+        "Celeris Refine3D run 1 (bf535b1b)": {
+          "res_a": 4.559,
+          "interp_a": 4.543,
+          "mm": 0.333,
+          "mm_common": 0.2196
+        },
+        "Celeris Refine3D run 2 (bf535b1b)": {
+          "res_a": 4.559,
+          "interp_a": 4.557,
+          "mm": 0.3341,
+          "mm_common": 0.2202
+        },
+        "Celeris Refine3D run 1 (348ada74)": {
+          "res_a": 4.559,
+          "interp_a": 4.558,
+          "mm": 0.3344,
+          "mm_common": 0.2204
+        }
+      }
+    },
+    {
+      "table": "B",
+      "key": "hcn1_bf1",
+      "mask_from": [
+        "RELION Refine3D idle 1",
+        "RELION Refine3D idle 2",
+        "RELION Refine3D mask from first map",
+        "RELION Refine3D mask from start",
+        "Celeris Refine3D run 1 (bf535b1b)"
+      ],
+      "maps": {
+        "RELION Refine3D idle 1": {
+          "res_a": 6.933,
+          "interp_a": 6.82,
+          "mm": 0.1306,
+          "mm_common": 0.0717
+        },
+        "RELION Refine3D idle 2": {
+          "res_a": 7.081,
+          "interp_a": 6.99,
+          "mm": 0.1264,
+          "mm_common": 0.0686
+        },
+        "RELION Refine3D idle 3": {
+          "res_a": 7.081,
+          "interp_a": 7.014,
+          "mm": 0.1195,
+          "mm_common": 0.0654
+        },
+        "RELION Refine3D mask from first map": {
+          "res_a": 6.933,
+          "interp_a": 6.801,
+          "mm": 0.2239,
+          "mm_common": 0.1376
+        },
+        "RELION Refine3D mask from start": {
+          "res_a": 6.933,
+          "interp_a": 6.841,
+          "mm": 0.214,
+          "mm_common": 0.1329
+        },
+        "RELION Refine3D Blush": {
+          "res_a": 5.839,
+          "interp_a": 5.777,
+          "mm": 0.2724,
+          "mm_common": 0.1726
+        },
+        "RELION Refine3D mask from start Blush": {
+          "res_a": 4.687,
+          "interp_a": 4.677,
+          "mm": 0.3205,
+          "mm_common": 0.2098
+        },
+        "Celeris Refine3D idle 1 (pre-fix)": {
+          "res_a": 4.559,
+          "interp_a": 4.557,
+          "mm": 0.3517,
+          "mm_common": 0.2327
+        },
+        "Celeris Refine3D idle 2 (pre-fix)": {
+          "res_a": 4.559,
+          "interp_a": 4.554,
+          "mm": 0.3519,
+          "mm_common": 0.2328
+        },
+        "Celeris Refine3D idle 3 (pre-fix)": {
+          "res_a": 4.559,
+          "interp_a": 4.557,
+          "mm": 0.3517,
+          "mm_common": 0.2327
+        },
+        "Celeris Refine3D run 1 (bf535b1b)": {
+          "res_a": 4.559,
+          "interp_a": 4.543,
+          "mm": 0.3318,
+          "mm_common": 0.2187
+        },
+        "Celeris Refine3D run 2 (bf535b1b)": {
+          "res_a": 4.559,
+          "interp_a": 4.557,
+          "mm": 0.3329,
+          "mm_common": 0.2193
+        },
+        "Celeris Refine3D run 1 (348ada74)": {
+          "res_a": 4.559,
+          "interp_a": 4.557,
+          "mm": 0.3332,
+          "mm_common": 0.2196
+        }
+      }
+    },
+    {
+      "table": "D",
+      "key": "celref",
+      "old": {
+        "Celeris chain": {
+          "fsc0143_a": 2.978,
+          "fsc0143_interp_a": 2.956,
+          "fsc05_a": 3.501,
+          "band_fsc": 0.459,
+          "mm_per_map": 0.6901,
+          "mm_per_map_common": 0.6577,
+          "mm_once": 0.6939,
+          "mm_once_common": 0.6613
+        },
+        "RELION 5 tutorial chain": {
+          "fsc0143_a": 2.923,
+          "fsc0143_interp_a": 2.911,
+          "fsc05_a": 3.62,
+          "band_fsc": 0.4757,
+          "mm_per_map": 0.6743,
+          "mm_per_map_common": 0.6425,
+          "mm_once": 0.7112,
+          "mm_once_common": 0.6775
+        }
+      },
+      "new": {
+        "Celeris chain": {
+          "fsc0143_a": 2.95,
+          "fsc0143_interp_a": 2.931,
+          "fsc05_a": 3.501,
+          "band_fsc": 0.4642,
+          "mm_per_map": 0.7033,
+          "mm_per_map_common": 0.6702,
+          "mm_once": 0.7001,
+          "mm_once_common": 0.6671
+        },
+        "RELION 5 tutorial chain": {
+          "fsc0143_a": 2.923,
+          "fsc0143_interp_a": 2.912,
+          "fsc05_a": 3.662,
+          "band_fsc": 0.4729,
+          "mm_per_map": 0.6966,
+          "mm_per_map_common": 0.6632,
+          "mm_once": 0.7063,
+          "mm_once_common": 0.6724
+        }
+      },
+      "old_map_tag_scorer": {
+        "Celeris chain": {
+          "fsc0143_a": 2.978,
+          "fsc0143_interp_a": 2.956,
+          "fsc05_a": 3.501,
+          "band_fsc": 0.4591,
+          "mm_per_map": 0.6906,
+          "mm_per_map_common": 0.6582,
+          "mm_once": 0.6872,
+          "mm_once_common": 0.655
+        },
+        "RELION 5 tutorial chain": {
+          "fsc0143_a": 2.923,
+          "fsc0143_interp_a": 2.912,
+          "fsc05_a": 3.662,
+          "band_fsc": 0.4732,
+          "mm_per_map": 0.6972,
+          "mm_per_map_common": 0.6637,
+          "mm_once": 0.6861,
+          "mm_once_common": 0.6533
+        }
+      }
+    },
+    {
+      "table": "D",
+      "key": "relref",
+      "old": {
+        "RELION 5 tutorial chain": {
+          "fsc0143_a": 2.924,
+          "fsc0143_interp_a": 2.922,
+          "fsc05_a": 3.427,
+          "band_fsc": 0.4714,
+          "mm_per_map": 0.6747,
+          "mm_per_map_common": 0.6421,
+          "mm_once": 0.6873,
+          "mm_once_common": 0.654
+        },
+        "Celeris chain": {
+          "fsc0143_a": 2.978,
+          "fsc0143_interp_a": 2.957,
+          "fsc05_a": 3.502,
+          "band_fsc": 0.462,
+          "mm_per_map": 0.7152,
+          "mm_per_map_common": 0.683,
+          "mm_once": 0.683,
+          "mm_once_common": 0.6523
+        }
+      },
+      "new": {
+        "RELION 5 tutorial chain": {
+          "fsc0143_a": 2.924,
+          "fsc0143_interp_a": 2.922,
+          "fsc05_a": 3.427,
+          "band_fsc": 0.4712,
+          "mm_per_map": 0.6748,
+          "mm_per_map_common": 0.6421,
+          "mm_once": 0.6952,
+          "mm_once_common": 0.6613
+        },
+        "Celeris chain": {
+          "fsc0143_a": 2.951,
+          "fsc0143_interp_a": 2.926,
+          "fsc05_a": 3.502,
+          "band_fsc": 0.4669,
+          "mm_per_map": 0.7259,
+          "mm_per_map_common": 0.6928,
+          "mm_once": 0.7078,
+          "mm_once_common": 0.6756
+        }
+      },
+      "old_map_tag_scorer": {
+        "RELION 5 tutorial chain": {
+          "fsc0143_a": 2.924,
+          "fsc0143_interp_a": 2.922,
+          "fsc05_a": 3.427,
+          "band_fsc": 0.4713,
+          "mm_per_map": 0.6748,
+          "mm_per_map_common": 0.6421,
+          "mm_once": 0.6956,
+          "mm_once_common": 0.6618
+        },
+        "Celeris chain": {
+          "fsc0143_a": 2.978,
+          "fsc0143_interp_a": 2.956,
+          "fsc05_a": 3.502,
+          "band_fsc": 0.4611,
+          "mm_per_map": 0.7262,
+          "mm_per_map_common": 0.6932,
+          "mm_once": 0.7082,
+          "mm_once_common": 0.6761
+        }
+      }
+    },
+    {
+      "table": "D",
+      "key": "matched",
+      "old": {
+        "RELION 5 Refine3D (polished)": {
+          "fsc0143_a": 2.951,
+          "fsc0143_interp_a": 2.924,
+          "fsc05_a": 3.464,
+          "band_fsc": 0.4662,
+          "mm_per_map": 0.6829,
+          "mm_per_map_common": 0.6469,
+          "mm_once": 0.6838,
+          "mm_once_common": 0.6478
+        },
+        "Celeris Refine3D (same particles)": {
+          "fsc0143_a": 2.924,
+          "fsc0143_interp_a": 2.9,
+          "fsc05_a": 3.427,
+          "band_fsc": 0.4904,
+          "mm_per_map": 0.6899,
+          "mm_per_map_common": 0.6576,
+          "mm_once": 0.6909,
+          "mm_once_common": 0.6587
+        }
+      },
+      "new": {
+        "RELION 5 Refine3D (polished)": {
+          "fsc0143_a": 2.951,
+          "fsc0143_interp_a": 2.924,
+          "fsc05_a": 3.464,
+          "band_fsc": 0.4663,
+          "mm_per_map": 0.6825,
+          "mm_per_map_common": 0.6467,
+          "mm_once": 0.6829,
+          "mm_once_common": 0.647
+        },
+        "Celeris Refine3D (same particles)": {
+          "fsc0143_a": 2.924,
+          "fsc0143_interp_a": 2.898,
+          "fsc05_a": 3.427,
+          "band_fsc": 0.4913,
+          "mm_per_map": 0.7128,
+          "mm_per_map_common": 0.6797,
+          "mm_once": 0.6901,
+          "mm_once_common": 0.6581
+        }
+      },
+      "old_map_tag_scorer": {
+        "RELION 5 Refine3D (polished)": {
+          "fsc0143_a": 2.951,
+          "fsc0143_interp_a": 2.924,
+          "fsc05_a": 3.464,
+          "band_fsc": 0.4663,
+          "mm_per_map": 0.6825,
+          "mm_per_map_common": 0.6467,
+          "mm_once": 0.6831,
+          "mm_once_common": 0.6472
+        },
+        "Celeris Refine3D (same particles)": {
+          "fsc0143_a": 2.924,
+          "fsc0143_interp_a": 2.898,
+          "fsc05_a": 3.427,
+          "band_fsc": 0.4913,
+          "mm_per_map": 0.7129,
+          "mm_per_map_common": 0.6798,
+          "mm_once": 0.6902,
+          "mm_once_common": 0.6582
+        }
+      }
+    },
+    {
+      "table": "E",
+      "key": "bgalfit",
+      "old_chain": {
+        "import": {
+          "key": "24 movies",
+          "name": "001_import_Movies"
+        },
+        "motion_ctf": {
+          "key": "24 mics",
+          "name": "002_motionctf_0.885apx"
+        },
+        "pick": {
+          "key": "11,138 picks",
+          "name": "003_pick_blob150_th0.15"
+        },
+        "extract_bin": {
+          "key": "11,138 ptcls \u00b7 96 px",
+          "name": "004_extract_340A_3.54apx"
+        },
+        "class2d": {
+          "key": "11,138 ptcls \u00b7 K44",
+          "name": "005_class2d_K50"
+        },
+        "select": {
+          "key": "5,199 kept",
+          "name": "006_select_auto"
+        },
+        "initial_model": {
+          "key": "7.08 \u00c5 D2 \u00b7 \u26a0",
+          "name": "007_initialmodel_D2"
+        },
+        "extract_full": {
+          "key": "4,646 ptcls \u00b7 256 px",
+          "name": "009_extract_319A_1.24apx_rc"
+        },
+        "refine1": {
+          "key": "3.01 \u00c5 D2",
+          "name": "010_refine3d_D2_r1"
+        },
+        "polish": {
+          "key": "4,646 ptcls \u00b7 256 px",
+          "name": "011_polish_on_r1"
+        },
+        "refine2": {
+          "key": "3.01 \u00c5 D2",
+          "name": "012_refine3d_D2_r2_polished"
+        },
+        "ctf_refine": {
+          "key": "4,637 ptcls \u00b7 |\u0394df| 20 \u00c5",
+          "name": "013_ctfrefine_on_r2"
+        },
+        "refine3": {
+          "key": "2.92 \u00c5 D2",
+          "name": "014_refine3d_D2_r3_ctf"
+        },
+        "density_modify": {
+          "key": "2.92 \u2192 2.68 \u00c5",
+          "name": "015_densitymodify_on_r3"
+        },
+        "fit_model": {
+          "key": "cc 0.769 \u00b7 Q 0.59 \u00b7 unique \u00b7 mirrored map \u00b7 refined \u00b7 \u26a0",
+          "name": "016_fitmodel_6CVM_in_dm"
+        }
+      },
+      "new_chain": {
+        "import": {
+          "key": "24 movies",
+          "name": "001_import_Movies"
+        },
+        "motion_ctf": {
+          "key": "24 mics",
+          "name": "002_motionctf_0.885apx"
+        },
+        "pick": {
+          "key": "11,138 picks",
+          "name": "003_pick_blob150_th0.15"
+        },
+        "extract_bin": {
+          "key": "11,138 ptcls \u00b7 96 px",
+          "name": "004_extract_340A_3.54apx"
+        },
+        "class2d": {
+          "key": "11,138 ptcls \u00b7 K44",
+          "name": "005_class2d_K50"
+        },
+        "select": {
+          "key": "5,199 kept",
+          "name": "006_select_auto"
+        },
+        "initial_model": {
+          "key": "7.08 \u00c5 D2 \u00b7 \u26a0",
+          "name": "007_initialmodel_D2"
+        },
+        "extract_full": {
+          "key": "4,647 ptcls \u00b7 256 px",
+          "name": "009_extract_319A_1.24apx_rc"
+        },
+        "refine1": {
+          "key": "3.03 \u00c5 D2",
+          "name": "010_refine3d_D2_r1"
+        },
+        "polish": {
+          "key": "4,647 ptcls \u00b7 256 px",
+          "name": "011_polish_on_r1"
+        },
+        "refine2": {
+          "key": "2.98 \u00c5 D2",
+          "name": "012_refine3d_D2_r2_polished"
+        },
+        "ctf_refine": {
+          "key": "4,638 ptcls \u00b7 |\u0394df| 20 \u00c5",
+          "name": "013_ctfrefine_on_r2"
+        },
+        "refine3": {
+          "key": "2.92 \u00c5 D2",
+          "name": "014_refine3d_D2_r3_ctf"
+        },
+        "density_modify": {
+          "key": "2.95 \u2192 2.68 \u00c5",
+          "name": "015_densitymodify_on_r3"
+        },
+        "fit_model": {
+          "key": "cc 0.782 \u00b7 Q 0.59 \u00b7 unique \u00b7 mirrored map \u00b7 refined \u00b7 \u26a0",
+          "name": "016_fitmodel_6CVM_in_dm"
+        }
+      },
+      "old_q": {
+        "sharpened": {
+          "flipped": true,
+          "apix": 1.244531273841858,
+          "q_mean_all_atoms": 0.5667,
+          "window_mean_of_residues": 0.437,
+          "window_mean_of_atoms": 0.4182,
+          "per_residue": {
+            "684": 0.3044,
+            "685": 0.3948,
+            "686": 0.4388,
+            "687": 0.453,
+            "688": 0.4012,
+            "689": 0.1306,
+            "690": 0.5372,
+            "691": 0.5566,
+            "692": 0.5785,
+            "693": 0.5752
+          }
+        },
+        "sharpened_masked": {
+          "flipped": true,
+          "apix": 1.244531273841858,
+          "q_mean_all_atoms": 0.5667,
+          "window_mean_of_residues": 0.437,
+          "window_mean_of_atoms": 0.4182,
+          "per_residue": {
+            "684": 0.3045,
+            "685": 0.3948,
+            "686": 0.4388,
+            "687": 0.4532,
+            "688": 0.4012,
+            "689": 0.1306,
+            "690": 0.5372,
+            "691": 0.5566,
+            "692": 0.5785,
+            "693": 0.5752
+          }
+        },
+        "dm": {
+          "flipped": true,
+          "apix": 1.244531273841858,
+          "q_mean_all_atoms": 0.5722,
+          "window_mean_of_residues": 0.4604,
+          "window_mean_of_atoms": 0.4427,
+          "per_residue": {
+            "684": 0.3623,
+            "685": 0.3961,
+            "686": 0.428,
+            "687": 0.4648,
+            "688": 0.4334,
+            "689": 0.1964,
+            "690": 0.5283,
+            "691": 0.5702,
+            "692": 0.6275,
+            "693": 0.5973
+          }
+        },
+        "dm_as_fitted": {
+          "flipped": false,
+          "apix": 1.244531273841858,
+          "q_mean_all_atoms": 0.5722,
+          "window_mean_of_residues": 0.4604,
+          "window_mean_of_atoms": 0.4427,
+          "per_residue": {
+            "684": 0.3623,
+            "685": 0.3961,
+            "686": 0.428,
+            "687": 0.4648,
+            "688": 0.4334,
+            "689": 0.1964,
+            "690": 0.5283,
+            "691": 0.5702,
+            "692": 0.6275,
+            "693": 0.5973
+          }
+        }
+      },
+      "new_q": {
+        "sharpened": {
+          "flipped": true,
+          "apix": 1.244531273841858,
+          "q_mean_all_atoms": 0.5628,
+          "window_mean_of_residues": 0.4458,
+          "window_mean_of_atoms": 0.4266,
+          "per_residue": {
+            "684": 0.2847,
+            "685": 0.4284,
+            "686": 0.4656,
+            "687": 0.4402,
+            "688": 0.4146,
+            "689": 0.1656,
+            "690": 0.535,
+            "691": 0.5564,
+            "692": 0.5928,
+            "693": 0.5751
+          }
+        },
+        "sharpened_masked": {
+          "flipped": true,
+          "apix": 1.244531273841858,
+          "q_mean_all_atoms": 0.5628,
+          "window_mean_of_residues": 0.4459,
+          "window_mean_of_atoms": 0.4267,
+          "per_residue": {
+            "684": 0.2852,
+            "685": 0.4284,
+            "686": 0.4656,
+            "687": 0.4403,
+            "688": 0.4146,
+            "689": 0.1656,
+            "690": 0.535,
+            "691": 0.5564,
+            "692": 0.5928,
+            "693": 0.5751
+          }
+        },
+        "dm": {
+          "flipped": true,
+          "apix": 1.244531273841858,
+          "q_mean_all_atoms": 0.5679,
+          "window_mean_of_residues": 0.4729,
+          "window_mean_of_atoms": 0.4546,
+          "per_residue": {
+            "684": 0.3701,
+            "685": 0.4617,
+            "686": 0.464,
+            "687": 0.4427,
+            "688": 0.4574,
+            "689": 0.1922,
+            "690": 0.53,
+            "691": 0.5653,
+            "692": 0.6449,
+            "693": 0.6011
+          }
+        },
+        "dm_as_fitted": {
+          "flipped": false,
+          "apix": 1.244531273841858,
+          "q_mean_all_atoms": 0.5679,
+          "window_mean_of_residues": 0.4729,
+          "window_mean_of_atoms": 0.4546,
+          "per_residue": {
+            "684": 0.3701,
+            "685": 0.4617,
+            "686": 0.464,
+            "687": 0.4427,
+            "688": 0.4574,
+            "689": 0.1922,
+            "690": 0.53,
+            "691": 0.5653,
+            "692": 0.6449,
+            "693": 0.6011
+          }
+        }
+      }
+    },
+    {
+      "table": "F",
+      "key": "old run1 stages",
+      "commit": "bf535b1b",
+      "stages": [
+        {
+          "type": "Import",
+          "numbers": {
+            "movies": 24
+          }
+        },
+        {
+          "type": "MotionCtf",
+          "numbers": {
+            "micrographs": 24,
+            "apix": 0.885
+          }
+        },
+        {
+          "type": "Pick",
+          "numbers": {
+            "micrographs": 24,
+            "picks": 4907
+          }
+        },
+        {
+          "type": "Extract",
+          "numbers": {
+            "micrographs": 24,
+            "particles": 4907,
+            "box": 450,
+            "apix": 0.885
+          }
+        },
+        {
+          "type": "Class2D",
+          "numbers": {
+            "particles": 4907,
+            "classes": 19
+          }
+        },
+        {
+          "type": "Select",
+          "numbers": {
+            "particles": 3465
+          }
+        },
+        {
+          "type": "InitialModel",
+          "numbers": {
+            "particles": 3459,
+            "resolution_a": 5.86,
+            "box": 138,
+            "apix": 2.886,
+            "particles_used": 3113,
+            "sym": "D2",
+            "start": "particles"
+          }
+        },
+        {
+          "type": "Refine3D",
+          "numbers": {
+            "particles": 3458,
+            "resolution_a": 3.09,
+            "resolution_interp_a": 3.086,
+            "box": 450,
+            "apix": 0.885,
+            "particles_used": 3458,
+            "sym": "D2",
+            "start": "half maps"
+          }
+        },
+        {
+          "type": "CtfRefine",
+          "numbers": {
+            "particles": 3465
+          }
+        },
+        {
+          "type": "Refine3D",
+          "numbers": {
+            "particles": 3449,
+            "resolution_a": 3.06,
+            "resolution_interp_a": 3.045,
+            "box": 450,
+            "apix": 0.885,
+            "particles_used": 3449,
+            "sym": "D2",
+            "start": "half maps"
+          }
+        },
+        {
+          "type": "Polish",
+          "numbers": {
+            "micrographs": 24,
+            "particles": 3449,
+            "box": 450,
+            "apix": 0.885
+          }
+        },
+        {
+          "type": "Refine3D",
+          "numbers": {
+            "particles": 3449,
+            "resolution_a": 2.99,
+            "resolution_interp_a": 2.983,
+            "box": 450,
+            "apix": 0.885,
+            "particles_used": 3449,
+            "sym": "D2",
+            "start": "half maps"
+          }
+        }
+      ]
+    },
+    {
+      "table": "F",
+      "key": "old run1",
+      "scores": {
+        "model": "6CVM",
+        "map": null,
+        "bands": [
+          [
+            8,
+            5
+          ],
+          [
+            5,
+            4
+          ],
+          [
+            4,
+            3.5
+          ],
+          [
+            3.5,
+            3.0
+          ]
+        ],
+        "rows": [
+          {
+            "job": 9,
+            "name": "009_refine3d_D2_on006",
+            "type": "Refine3D",
+            "resolution_a": 3.09,
+            "resolution_interp_a": 3.086,
+            "apix": 0.885,
+            "box": 450,
+            "cc_mask": 0.6568,
+            "mm_fsc05_a": 3.124,
+            "hand_mirrored": true,
+            "dock_log": [
+              "[dock] flipped True, rotation 179.976 deg, scale 1.001, mean FSC 8-3.5 A 0.864"
+            ],
+            "mm_8_5": 0.8848,
+            "mm_5_4": 0.9061,
+            "mm_4_3.5": 0.8114,
+            "mm_3.5_3": 0.588
+          },
+          {
+            "job": 13,
+            "name": "013_refine3d_D2_on012",
+            "type": "Refine3D",
+            "resolution_a": 2.99,
+            "resolution_interp_a": 2.983,
+            "apix": 0.885,
+            "box": 450,
+            "cc_mask": 0.6647,
+            "mm_fsc05_a": 2.991,
+            "hand_mirrored": true,
+            "dock_log": [
+              "[dock] flipped True, rotation 179.986 deg, scale 1.001, mean FSC 8-3.5 A 0.870"
+            ],
+            "mm_8_5": 0.8822,
+            "mm_5_4": 0.9096,
+            "mm_4_3.5": 0.8328,
+            "mm_3.5_3": 0.6523
+          }
+        ]
+      }
+    },
+    {
+      "table": "F",
+      "key": "old run2 stages",
+      "commit": "bf535b1b",
+      "stages": [
+        {
+          "type": "Import",
+          "numbers": {
+            "movies": 24
+          }
+        },
+        {
+          "type": "MotionCtf",
+          "numbers": {
+            "micrographs": 24,
+            "apix": 0.885
+          }
+        },
+        {
+          "type": "Pick",
+          "numbers": {
+            "micrographs": 24,
+            "picks": 4907
+          }
+        },
+        {
+          "type": "Extract",
+          "numbers": {
+            "micrographs": 24,
+            "particles": 4907,
+            "box": 450,
+            "apix": 0.885
+          }
+        },
+        {
+          "type": "Class2D",
+          "numbers": {
+            "particles": 4907,
+            "classes": 19
+          }
+        },
+        {
+          "type": "Select",
+          "numbers": {
+            "particles": 3465
+          }
+        },
+        {
+          "type": "InitialModel",
+          "numbers": {
+            "particles": 3459,
+            "resolution_a": 5.86,
+            "box": 138,
+            "apix": 2.886,
+            "particles_used": 3113,
+            "sym": "D2",
+            "start": "particles"
+          }
+        },
+        {
+          "type": "Refine3D",
+          "numbers": {
+            "particles": 3458,
+            "resolution_a": 3.09,
+            "resolution_interp_a": 3.075,
+            "box": 450,
+            "apix": 0.885,
+            "particles_used": 3458,
+            "sym": "D2",
+            "start": "half maps"
+          }
+        },
+        {
+          "type": "CtfRefine",
+          "numbers": {
+            "particles": 3465
+          }
+        },
+        {
+          "type": "Refine3D",
+          "numbers": {
+            "particles": 3451,
+            "resolution_a": 3.02,
+            "resolution_interp_a": 3.01,
+            "box": 450,
+            "apix": 0.885,
+            "particles_used": 3451,
+            "sym": "D2",
+            "start": "half maps"
+          }
+        },
+        {
+          "type": "Polish",
+          "numbers": {
+            "micrographs": 24,
+            "particles": 3451,
+            "box": 450,
+            "apix": 0.885
+          }
+        },
+        {
+          "type": "Refine3D",
+          "numbers": {
+            "particles": 3450,
+            "resolution_a": 2.99,
+            "resolution_interp_a": 2.977,
+            "box": 450,
+            "apix": 0.885,
+            "particles_used": 3450,
+            "sym": "D2",
+            "start": "half maps"
+          }
+        }
+      ]
+    },
+    {
+      "table": "F",
+      "key": "old run2",
+      "scores": {
+        "model": "6CVM",
+        "map": null,
+        "bands": [
+          [
+            8,
+            5
+          ],
+          [
+            5,
+            4
+          ],
+          [
+            4,
+            3.5
+          ],
+          [
+            3.5,
+            3.0
+          ]
+        ],
+        "rows": [
+          {
+            "job": 9,
+            "name": "009_refine3d_D2_on006",
+            "type": "Refine3D",
+            "resolution_a": 3.09,
+            "resolution_interp_a": 3.075,
+            "apix": 0.885,
+            "box": 450,
+            "cc_mask": 0.6568,
+            "mm_fsc05_a": 3.126,
+            "hand_mirrored": true,
+            "dock_log": [
+              "[dock] flipped True, rotation 179.986 deg, scale 1.001, mean FSC 8-3.5 A 0.864"
+            ],
+            "mm_8_5": 0.8845,
+            "mm_5_4": 0.9056,
+            "mm_4_3.5": 0.8106,
+            "mm_3.5_3": 0.5886
+          },
+          {
+            "job": 13,
+            "name": "013_refine3d_D2_on012",
+            "type": "Refine3D",
+            "resolution_a": 2.99,
+            "resolution_interp_a": 2.977,
+            "apix": 0.885,
+            "box": 450,
+            "cc_mask": 0.6645,
+            "mm_fsc05_a": 2.989,
+            "hand_mirrored": true,
+            "dock_log": [
+              "[dock] flipped True, rotation 179.986 deg, scale 1.001, mean FSC 8-3.5 A 0.870"
+            ],
+            "mm_8_5": 0.8824,
+            "mm_5_4": 0.91,
+            "mm_4_3.5": 0.834,
+            "mm_3.5_3": 0.6527
+          }
+        ]
+      }
+    },
+    {
+      "table": "F",
+      "key": "old run3 stages",
+      "commit": "bf535b1b",
+      "stages": [
+        {
+          "type": "Import",
+          "numbers": {
+            "movies": 24
+          }
+        },
+        {
+          "type": "MotionCtf",
+          "numbers": {
+            "micrographs": 24,
+            "apix": 0.885
+          }
+        },
+        {
+          "type": "Pick",
+          "numbers": {
+            "micrographs": 24,
+            "picks": 4907
+          }
+        },
+        {
+          "type": "Extract",
+          "numbers": {
+            "micrographs": 24,
+            "particles": 4907,
+            "box": 450,
+            "apix": 0.885
+          }
+        },
+        {
+          "type": "Class2D",
+          "numbers": {
+            "particles": 4907,
+            "classes": 19
+          }
+        },
+        {
+          "type": "Select",
+          "numbers": {
+            "particles": 3465
+          }
+        },
+        {
+          "type": "InitialModel",
+          "numbers": {
+            "particles": 3459,
+            "resolution_a": 5.86,
+            "box": 138,
+            "apix": 2.886,
+            "particles_used": 3113,
+            "sym": "D2",
+            "start": "particles"
+          }
+        },
+        {
+          "type": "Refine3D",
+          "numbers": {
+            "particles": 3458,
+            "resolution_a": 3.09,
+            "resolution_interp_a": 3.083,
+            "box": 450,
+            "apix": 0.885,
+            "particles_used": 3458,
+            "sym": "D2",
+            "start": "half maps"
+          }
+        },
+        {
+          "type": "CtfRefine",
+          "numbers": {
+            "particles": 3465
+          }
+        },
+        {
+          "type": "Refine3D",
+          "numbers": {
+            "particles": 3451,
+            "resolution_a": 3.02,
+            "resolution_interp_a": 3.011,
+            "box": 450,
+            "apix": 0.885,
+            "particles_used": 3451,
+            "sym": "D2",
+            "start": "half maps"
+          }
+        },
+        {
+          "type": "Polish",
+          "numbers": {
+            "micrographs": 24,
+            "particles": 3451,
+            "box": 450,
+            "apix": 0.885
+          }
+        },
+        {
+          "type": "Refine3D",
+          "numbers": {
+            "particles": 3450,
+            "resolution_a": 2.99,
+            "resolution_interp_a": 2.975,
+            "box": 450,
+            "apix": 0.885,
+            "particles_used": 3450,
+            "sym": "D2",
+            "start": "half maps"
+          }
+        }
+      ]
+    },
+    {
+      "table": "F",
+      "key": "old run3",
+      "scores": {
+        "model": "6CVM",
+        "map": null,
+        "bands": [
+          [
+            8,
+            5
+          ],
+          [
+            5,
+            4
+          ],
+          [
+            4,
+            3.5
+          ],
+          [
+            3.5,
+            3.0
+          ]
+        ],
+        "rows": [
+          {
+            "job": 9,
+            "name": "009_refine3d_D2_on006",
+            "type": "Refine3D",
+            "resolution_a": 3.09,
+            "resolution_interp_a": 3.083,
+            "apix": 0.885,
+            "box": 450,
+            "cc_mask": 0.6569,
+            "mm_fsc05_a": 3.121,
+            "hand_mirrored": true,
+            "dock_log": [
+              "[dock] flipped True, rotation 179.986 deg, scale 1.001, mean FSC 8-3.5 A 0.864"
+            ],
+            "mm_8_5": 0.8845,
+            "mm_5_4": 0.9054,
+            "mm_4_3.5": 0.8096,
+            "mm_3.5_3": 0.5879
+          },
+          {
+            "job": 13,
+            "name": "013_refine3d_D2_on012",
+            "type": "Refine3D",
+            "resolution_a": 2.99,
+            "resolution_interp_a": 2.975,
+            "apix": 0.885,
+            "box": 450,
+            "cc_mask": 0.6642,
+            "mm_fsc05_a": 2.991,
+            "hand_mirrored": true,
+            "dock_log": [
+              "[dock] flipped True, rotation 179.976 deg, scale 1.001, mean FSC 8-3.5 A 0.870"
+            ],
+            "mm_8_5": 0.8819,
+            "mm_5_4": 0.9096,
+            "mm_4_3.5": 0.832,
+            "mm_3.5_3": 0.6506
+          }
+        ]
+      }
+    },
+    {
+      "table": "F",
+      "key": "new run1 stages",
+      "commit": "348ada74",
+      "stages": [
+        {
+          "type": "Import",
+          "numbers": {
+            "movies": 24
+          }
+        },
+        {
+          "type": "MotionCtf",
+          "numbers": {
+            "micrographs": 24,
+            "apix": 0.885
+          }
+        },
+        {
+          "type": "Pick",
+          "numbers": {
+            "micrographs": 24,
+            "picks": 4907
+          }
+        },
+        {
+          "type": "Extract",
+          "numbers": {
+            "micrographs": 24,
+            "particles": 4907,
+            "box": 450,
+            "apix": 0.885
+          }
+        },
+        {
+          "type": "Class2D",
+          "numbers": {
+            "particles": 4907,
+            "classes": 19
+          }
+        },
+        {
+          "type": "Select",
+          "numbers": {
+            "particles": 3465
+          }
+        },
+        {
+          "type": "InitialModel",
+          "numbers": {
+            "particles": 3459,
+            "resolution_a": 5.86,
+            "box": 138,
+            "apix": 2.886,
+            "particles_used": 3113,
+            "sym": "D2",
+            "start": "particles"
+          }
+        },
+        {
+          "type": "Refine3D",
+          "numbers": {
+            "particles": 3457,
+            "resolution_a": 3.09,
+            "resolution_interp_a": 3.074,
+            "box": 450,
+            "apix": 0.885,
+            "particles_used": 3457,
+            "sym": "D2",
+            "start": "half maps"
+          }
+        },
+        {
+          "type": "CtfRefine",
+          "numbers": {
+            "particles": 3465
+          }
+        },
+        {
+          "type": "Refine3D",
+          "numbers": {
+            "particles": 3450,
+            "resolution_a": 3.02,
+            "resolution_interp_a": 3.014,
+            "box": 450,
+            "apix": 0.885,
+            "particles_used": 3450,
+            "sym": "D2",
+            "start": "half maps"
+          }
+        },
+        {
+          "type": "Polish",
+          "numbers": {
+            "micrographs": 24,
+            "particles": 3450,
+            "box": 450,
+            "apix": 0.885
+          }
+        },
+        {
+          "type": "Refine3D",
+          "numbers": {
+            "particles": 3448,
+            "resolution_a": 2.99,
+            "resolution_interp_a": 2.977,
+            "box": 450,
+            "apix": 0.885,
+            "particles_used": 3448,
+            "sym": "D2",
+            "start": "half maps"
+          }
+        }
+      ]
+    },
+    {
+      "table": "F",
+      "key": "new run1",
+      "scores": {
+        "model": "6CVM",
+        "map": null,
+        "bands": [
+          [
+            8,
+            5
+          ],
+          [
+            5,
+            4
+          ],
+          [
+            4,
+            3.5
+          ],
+          [
+            3.5,
+            3.0
+          ]
+        ],
+        "rows": [
+          {
+            "job": 9,
+            "name": "009_refine3d_D2_on006",
+            "type": "Refine3D",
+            "resolution_a": 3.09,
+            "resolution_interp_a": 3.074,
+            "apix": 0.885,
+            "box": 450,
+            "cc_mask": 0.6568,
+            "mm_fsc05_a": 3.122,
+            "hand_mirrored": true,
+            "dock_log": [
+              "[dock] flipped True, rotation 180.0 deg, scale 1.001, mean FSC 8-3.5 A 0.864"
+            ],
+            "mm_8_5": 0.8845,
+            "mm_5_4": 0.9055,
+            "mm_4_3.5": 0.8109,
+            "mm_3.5_3": 0.5886
+          },
+          {
+            "job": 13,
+            "name": "013_refine3d_D2_on012",
+            "type": "Refine3D",
+            "resolution_a": 2.99,
+            "resolution_interp_a": 2.977,
+            "apix": 0.885,
+            "box": 450,
+            "cc_mask": 0.6638,
+            "mm_fsc05_a": 2.992,
+            "hand_mirrored": true,
+            "dock_log": [
+              "[dock] flipped True, rotation 180.0 deg, scale 1.001, mean FSC 8-3.5 A 0.869"
+            ],
+            "mm_8_5": 0.8819,
+            "mm_5_4": 0.9091,
+            "mm_4_3.5": 0.8325,
+            "mm_3.5_3": 0.6519
+          }
+        ]
+      }
+    }
+  ],
+  "panel": {
+    "10025": {
+      "old": {
+        "res": 2.71,
+        "mm": 2.782,
+        "cc": 0.8335,
+        "dock": "dock",
+        "fit_cc": null,
+        "fit_cc_other": null,
+        "correct": true,
+        "commit": "bf535b1b",
+        "flagged": [],
+        "mm_bands": {
+          "mm_8_5": 0.8789,
+          "mm_5_4": 0.9248,
+          "mm_4_3.5": 0.8903
+        },
+        "select": {
+          "max_res_a": 10.0,
+          "classes": [
+            10,
+            43,
+            27,
+            50,
+            9,
+            47,
+            8,
+            48,
+            28,
+            12,
+            21,
+            25,
+            11,
+            29,
+            20,
+            22,
+            30,
+            45,
+            37,
+            15,
+            14,
+            19,
+            42,
+            3,
+            41,
+            7,
+            5,
+            32,
+            26,
+            44,
+            18,
+            38,
+            36,
+            33,
+            4,
+            1,
+            24
+          ],
+          "of": 50
+        }
+      },
+      "new": {
+        "res": 2.71,
+        "mm": 2.801,
+        "cc": 0.8259,
+        "dock": "dock",
+        "fit_cc": null,
+        "fit_cc_other": null,
+        "correct": true,
+        "commit": "348ada74",
+        "flagged": [],
+        "mm_bands": {
+          "mm_8_5": 0.8721,
+          "mm_5_4": 0.9122,
+          "mm_4_3.5": 0.8734
+        },
+        "select": {
+          "max_res_a": 10.0,
+          "classes": [
+            8,
+            6,
+            47,
+            28,
+            14,
+            9,
+            46,
+            27,
+            1,
+            11,
+            25,
+            23,
+            22,
+            44,
+            2,
+            21,
+            29,
+            26,
+            15,
+            10,
+            49,
+            4,
+            37,
+            33,
+            18,
+            30,
+            5,
+            20,
+            31,
+            12,
+            17,
+            45,
+            50,
+            43,
+            42,
+            38,
+            24,
+            41,
+            32
+          ],
+          "of": 50
+        }
+      },
+      "cardmatched": {
+        "res": 2.69,
+        "mm": 2.799,
+        "cc": 0.8233,
+        "dock": "dock",
+        "fit_cc": null,
+        "fit_cc_other": null,
+        "correct": true,
+        "commit": "348ada74",
+        "flagged": [],
+        "mm_bands": {
+          "mm_8_5": 0.8702,
+          "mm_5_4": 0.908,
+          "mm_4_3.5": 0.8679
+        },
+        "select": {
+          "max_res_a": 10.0,
+          "classes": [
+            10,
+            43,
+            27,
+            50,
+            9,
+            47,
+            8,
+            48,
+            28,
+            12,
+            21,
+            25,
+            11,
+            29,
+            20,
+            22,
+            30,
+            45,
+            37,
+            15,
+            14,
+            19,
+            42,
+            3,
+            41,
+            7,
+            5,
+            32,
+            26,
+            44,
+            18,
+            38,
+            36,
+            33,
+            4,
+            1,
+            24
+          ],
+          "of": 50
+        }
+      }
+    },
+    "10216": {
+      "old": {
+        "res": 2.15,
+        "mm": 2.152,
+        "cc": 0.8303,
+        "dock": "dock",
+        "fit_cc": null,
+        "fit_cc_other": null,
+        "correct": true,
+        "commit": "bf535b1b",
+        "flagged": [],
+        "mm_bands": {
+          "mm_8_5": 0.828,
+          "mm_5_4": 0.9361,
+          "mm_4_3.5": 0.9409
+        },
+        "select": {
+          "max_res_a": 10.0,
+          "classes": [
+            36,
+            43,
+            20,
+            22,
+            48,
+            49,
+            44,
+            45
+          ],
+          "of": 50
+        }
+      },
+      "new": {
+        "res": 2.12,
+        "mm": 2.11,
+        "cc": 0.8332,
+        "dock": "dock",
+        "fit_cc": null,
+        "fit_cc_other": null,
+        "correct": true,
+        "commit": "348ada74",
+        "flagged": [],
+        "mm_bands": {
+          "mm_8_5": 0.8262,
+          "mm_5_4": 0.9307,
+          "mm_4_3.5": 0.9344
+        },
+        "select": {
+          "max_res_a": 10.0,
+          "classes": [
+            22,
+            11,
+            28,
+            44,
+            16,
+            40,
+            19,
+            6,
+            20,
+            38,
+            10,
+            5
+          ],
+          "of": 50
+        }
+      },
+      "cardmatched": {
+        "res": 2.15,
+        "mm": 2.16,
+        "cc": 0.8265,
+        "dock": "dock",
+        "fit_cc": null,
+        "fit_cc_other": null,
+        "correct": true,
+        "commit": "348ada74",
+        "flagged": [],
+        "mm_bands": {
+          "mm_8_5": 0.8255,
+          "mm_5_4": 0.931,
+          "mm_4_3.5": 0.9341
+        },
+        "select": {
+          "max_res_a": 10.0,
+          "classes": [
+            36,
+            43,
+            20,
+            22,
+            48,
+            49,
+            44,
+            45
+          ],
+          "of": 50
+        }
+      }
+    },
+    "10028": {
+      "old": {
+        "res": 4.16,
+        "mm": 4.44,
+        "cc": 0.7741,
+        "dock": "dock",
+        "fit_cc": null,
+        "fit_cc_other": null,
+        "correct": true,
+        "commit": "bf535b1b",
+        "flagged": [],
+        "mm_bands": {
+          "mm_8_5": 0.6803,
+          "mm_5_4": 0.495,
+          "mm_4_3.5": 0.2622
+        },
+        "select": {
+          "max_res_a": 15.0,
+          "classes": [
+            37,
+            29,
+            25,
+            20,
+            43,
+            24,
+            10,
+            42,
+            4,
+            2,
+            28,
+            35,
+            44,
+            13,
+            47,
+            17,
+            50,
+            46,
+            6
+          ],
+          "of": 50
+        }
+      },
+      "new": {
+        "res": 4.43,
+        "mm": 4.797,
+        "cc": 0.7449,
+        "dock": "dock",
+        "fit_cc": null,
+        "fit_cc_other": null,
+        "correct": true,
+        "commit": "348ada74",
+        "flagged": [],
+        "mm_bands": {
+          "mm_8_5": 0.6224,
+          "mm_5_4": 0.4191,
+          "mm_4_3.5": 0.2087
+        },
+        "select": {
+          "max_res_a": 15.0,
+          "classes": [
+            3,
+            43,
+            15,
+            13,
+            6,
+            39,
+            49,
+            47,
+            42,
+            7,
+            22,
+            24,
+            4,
+            38,
+            46,
+            18,
+            32
+          ],
+          "of": 50
+        }
+      },
+      "cardmatched": {
+        "res": 4.16,
+        "mm": 4.44,
+        "cc": 0.7739,
+        "dock": "dock",
+        "fit_cc": null,
+        "fit_cc_other": null,
+        "correct": true,
+        "commit": "348ada74",
+        "flagged": [],
+        "mm_bands": {
+          "mm_8_5": 0.6797,
+          "mm_5_4": 0.4953,
+          "mm_4_3.5": 0.2638
+        },
+        "select": {
+          "max_res_a": 15.0,
+          "classes": [
+            37,
+            29,
+            25,
+            20,
+            43,
+            24,
+            10,
+            42,
+            4,
+            2,
+            28,
+            35,
+            44,
+            13,
+            47,
+            17,
+            50,
+            46,
+            6
+          ],
+          "of": 50
+        }
+      }
+    },
+    "10097": {
+      "old": {
+        "res": 3.42,
+        "mm": 4.551,
+        "cc": 0.7331,
+        "dock": "dock",
+        "fit_cc": null,
+        "fit_cc_other": null,
+        "correct": true,
+        "commit": "bf535b1b",
+        "flagged": [
+          "note: the micrographs were collected tilted (42 deg, from their local-defocus planes). On tilted data the 2.5 x difference in resolution between directions (7.6 A along the worst vs 3.0 A along the best) cannot tell the views the tilt did not fill from a wrong map: check the map against a model of a known structure or a refinement from an independent start"
+        ],
+        "mm_bands": {
+          "mm_8_5": 0.5876,
+          "mm_5_4": 0.5307,
+          "mm_4_3.5": 0.4533
+        },
+        "select": {
+          "max_res_a": 10.0,
+          "classes": [
+            48,
+            26,
+            12,
+            15,
+            49,
+            14,
+            16,
+            27,
+            47,
+            34,
+            21,
+            41,
+            28,
+            18,
+            22,
+            30,
+            2,
+            50,
+            44,
+            24,
+            11,
+            5,
+            45,
+            31,
+            20,
+            40,
+            1,
+            17
+          ],
+          "of": 50
+        }
+      },
+      "new": {
+        "res": 3.42,
+        "mm": 5.913,
+        "cc": 0.7132,
+        "dock": "dock",
+        "fit_cc": null,
+        "fit_cc_other": null,
+        "correct": true,
+        "commit": "348ada74",
+        "flagged": [],
+        "mm_bands": {
+          "mm_8_5": 0.548,
+          "mm_5_4": 0.4805,
+          "mm_4_3.5": 0.4044
+        },
+        "select": {
+          "max_res_a": 10.0,
+          "classes": [
+            35,
+            1,
+            43,
+            36,
+            9,
+            32,
+            4,
+            15,
+            42,
+            41,
+            18,
+            10,
+            5,
+            7,
+            23,
+            12,
+            28,
+            50,
+            39,
+            31,
+            13,
+            26,
+            45,
+            19
+          ],
+          "of": 50
+        }
+      },
+      "cardmatched": {
+        "res": 3.49,
+        "mm": 5.799,
+        "cc": 0.7219,
+        "dock": "dock",
+        "fit_cc": null,
+        "fit_cc_other": null,
+        "correct": true,
+        "commit": "348ada74",
+        "flagged": [],
+        "mm_bands": {
+          "mm_8_5": 0.5603,
+          "mm_5_4": 0.4963,
+          "mm_4_3.5": 0.4133
+        },
+        "select": {
+          "max_res_a": 10.0,
+          "classes": [
+            48,
+            26,
+            12,
+            15,
+            49,
+            14,
+            16,
+            27,
+            47,
+            34,
+            21,
+            41,
+            28,
+            18,
+            22,
+            30,
+            2,
+            50,
+            44,
+            24,
+            11,
+            5,
+            45,
+            31,
+            20,
+            40,
+            1,
+            17
+          ],
+          "of": 50
+        }
+      }
+    },
+    "10671": {
+      "old": {
+        "res": 12.45,
+        "mm": 14.107,
+        "cc": 0.1796,
+        "dock": "fitmodel",
+        "fit_cc": 0.38627326488494873,
+        "fit_cc_other": 0.3531653583049774,
+        "correct": false,
+        "commit": "bf535b1b",
+        "flagged": [
+          "anisotropic resolution (sphericity 0.61, cFAR 0.12): 18.2 A along the worst direction vs 7.1 A along the best, the cones' FSC 2.2 x as spread as noise alone makes it - preferred orientation; the map may be wrong - its resolution differs 2.6 x between directions. Preferred views do this, and so does a wrong start whose half maps agree only along the directions its views constrain, where a clean hal",
+          "anisotropic resolution (sphericity 0.66, cFAR 0.10): 18.1 A along the worst direction vs 7.1 A along the best, the cones' FSC 2.4 x as spread as noise alone makes it - preferred orientation; the map may be wrong - its resolution differs 2.5 x between directions. Preferred views do this, and so does a wrong start whose half maps agree only along the directions its views constrain, where a clean hal"
+        ],
+        "mm_bands": {
+          "mm_8_5": 0.03,
+          "mm_5_4": 0.0285,
+          "mm_4_3.5": 0.0054
+        },
+        "select": {
+          "max_res_a": 10.0,
+          "classes": [
+            5,
+            13,
+            37,
+            24,
+            22,
+            49,
+            47,
+            41
+          ],
+          "of": 50
+        }
+      },
+      "new": {
+        "res": 12.99,
+        "mm": 14.681,
+        "cc": 0.1642,
+        "dock": "fitmodel",
+        "fit_cc": 0.3782159388065338,
+        "fit_cc_other": 0.3394790589809418,
+        "correct": false,
+        "commit": "348ada74",
+        "flagged": [],
+        "mm_bands": {
+          "mm_8_5": 0.0252,
+          "mm_5_4": 0.0229,
+          "mm_4_3.5": -0.0053
+        },
+        "select": {
+          "max_res_a": 10.0,
+          "classes": [
+            21,
+            49,
+            29,
+            10,
+            27,
+            15,
+            34
+          ],
+          "of": 50
+        }
+      },
+      "cardmatched": {
+        "res": 14.23,
+        "mm": 13.96,
+        "cc": 0.1779,
+        "dock": "fitmodel",
+        "fit_cc": 0.3743886947631836,
+        "fit_cc_other": 0.3342150151729584,
+        "correct": false,
+        "commit": "348ada74",
+        "flagged": [],
+        "mm_bands": {
+          "mm_8_5": 0.0184,
+          "mm_5_4": 0.0119,
+          "mm_4_3.5": 0.0127
+        },
+        "select": {
+          "max_res_a": 10.0,
+          "classes": [
+            5,
+            13,
+            37,
+            24,
+            22,
+            49,
+            47,
+            41
+          ],
+          "of": 50
+        }
+      }
+    },
+    "10345": {
+      "old": {
+        "res": 19.37,
+        "mm": 20.68,
+        "cc": 0.2014,
+        "dock": "fitmodel",
+        "fit_cc": 0.5620156526565552,
+        "fit_cc_other": 0.5600558519363403,
+        "correct": false,
+        "commit": "bf535b1b",
+        "flagged": [
+          "the map may be wrong: its projections reproduce little of the 2D classes' shapes (particle-weighted cc 0.59 after taking out what a ball of the particle's size matches; below 0.6); 34 % of the particles are in classes that no projection matches (cc < 0.4). A clean half-set split does not show this. This check compares the shapes of the 2D classes with the map's projections: a wrong map reads low, ",
+          "the map may be wrong: 34 % of the particles are in classes that no projection matches (cc < 0.4). A clean half-set split does not show this. This check compares the shapes of the 2D classes with the map's projections: a wrong map reads low, but so can a right one of a near-spherical particle or from crowded classes, and a wrong map made from these same classes can read high. Check the map against "
+        ],
+        "mm_bands": {
+          "mm_8_5": -0.0696,
+          "mm_5_4": 0.0061,
+          "mm_4_3.5": 0.017
+        },
+        "select": {
+          "max_res_a": 20.0,
+          "classes": [
+            13,
+            14,
+            32,
+            46,
+            27,
+            4,
+            10,
+            24,
+            23,
+            12,
+            31,
+            9,
+            20,
+            48,
+            36,
+            33,
+            26,
+            7,
+            5,
+            28,
+            18,
+            39,
+            21,
+            49,
+            37,
+            29,
+            38
+          ],
+          "of": 50
+        }
+      },
+      "new": {
+        "res": 18.45,
+        "mm": 13.526,
+        "cc": 0.217,
+        "dock": "fitmodel",
+        "fit_cc": 0.6579188704490662,
+        "fit_cc_other": 0.6221860647201538,
+        "correct": false,
+        "commit": "348ada74",
+        "flagged": [
+          "the map may be wrong: its projections reproduce little of the 2D classes' shapes (particle-weighted cc 0.60 after taking out what a ball of the particle's size matches; below 0.6); 38 % of the particles are in classes that no projection matches (cc < 0.4). A clean half-set split does not show this. This check compares the shapes of the 2D classes with the map's projections: a wrong map reads low, ",
+          "the map may be wrong: 38 % of the particles are in classes that no projection matches (cc < 0.4). A clean half-set split does not show this. This check compares the shapes of the 2D classes with the map's projections: a wrong map reads low, but so can a right one of a near-spherical particle or from crowded classes, and a wrong map made from these same classes can read high. Check the map against "
+        ],
+        "mm_bands": {
+          "mm_8_5": -0.0421,
+          "mm_5_4": -0.0182,
+          "mm_4_3.5": -0.0089
+        },
+        "select": {
+          "max_res_a": 20.0,
+          "classes": [
+            2,
+            23,
+            24,
+            47,
+            36,
+            34,
+            5,
+            7,
+            46,
+            27,
+            6,
+            28,
+            33,
+            31,
+            32,
+            13,
+            20,
+            1,
+            18,
+            42,
+            4,
+            49,
+            12
+          ],
+          "of": 50
+        }
+      },
+      "cardmatched": {
+        "res": 18.45,
+        "mm": 22.273,
+        "cc": 0.2007,
+        "dock": "fitmodel",
+        "fit_cc": 0.5574148893356323,
+        "fit_cc_other": 0.541121244430542,
+        "correct": false,
+        "commit": "348ada74",
+        "flagged": [
+          "the map may be wrong: its projections reproduce little of the 2D classes' shapes (particle-weighted cc 0.59 after taking out what a ball of the particle's size matches; below 0.6); 37 % of the particles are in classes that no projection matches (cc < 0.4). A clean half-set split does not show this. This check compares the shapes of the 2D classes with the map's projections: a wrong map reads low, ",
+          "the map may be wrong: 34 % of the particles are in classes that no projection matches (cc < 0.4). A clean half-set split does not show this. This check compares the shapes of the 2D classes with the map's projections: a wrong map reads low, but so can a right one of a near-spherical particle or from crowded classes, and a wrong map made from these same classes can read high. Check the map against "
+        ],
+        "mm_bands": {
+          "mm_8_5": -0.0537,
+          "mm_5_4": -0.0021,
+          "mm_4_3.5": 0.0071
+        },
+        "select": {
+          "max_res_a": 20.0,
+          "classes": [
+            13,
+            14,
+            32,
+            46,
+            27,
+            4,
+            10,
+            24,
+            23,
+            12,
+            31,
+            9,
+            20,
+            48,
+            36,
+            33,
+            26,
+            7,
+            5,
+            28,
+            18,
+            39,
+            21,
+            49,
+            37,
+            29,
+            38
+          ],
+          "of": 50
+        }
+      }
+    },
+    "10444": {
+      "old": {
+        "res": 3.43,
+        "mm": 7.212,
+        "cc": 0.4465,
+        "dock": "fitmodel",
+        "fit_cc": 0.6016628742218018,
+        "fit_cc_other": 0.3602457046508789,
+        "correct": false,
+        "commit": "bf535b1b",
+        "flagged": [
+          "anisotropic resolution (sphericity 0.81, cFAR 0.01; isotropic half maps at these shells read 0.99 / 0.89): 11.8 A along the worst direction vs 2.8 A along the best, the cones' FSC 37.4 x as spread as noise alone makes it - preferred orientation; the map may be wrong - its resolution differs 4.2 x between directions. Preferred views do this, and so does a wrong start whose half maps agree only alon"
+        ],
+        "mm_bands": {
+          "mm_8_5": 0.4471,
+          "mm_5_4": 0.439,
+          "mm_4_3.5": 0.3655
+        },
+        "select": {
+          "max_res_a": 10.0,
+          "classes": [
+            24,
+            11,
+            8,
+            17,
+            1,
+            7,
+            50,
+            23,
+            12,
+            20,
+            9,
+            34
+          ],
+          "of": 50
+        }
+      },
+      "new": {
+        "res": 3.46,
+        "mm": 7.663,
+        "cc": 0.3919,
+        "dock": "fitmodel",
+        "fit_cc": 0.534340500831604,
+        "fit_cc_other": 0.31992924213409424,
+        "correct": false,
+        "commit": "348ada74",
+        "flagged": [
+          "the map may be wrong: its projections reproduce little of the 2D classes' shapes (particle-weighted cc 0.55 after taking out what a ball of the particle's size matches; below 0.6). A clean half-set split does not show this. This check compares the shapes of the 2D classes with the map's projections: a wrong map reads low, but so can a right one of a near-spherical particle or from crowded classes,",
+          "anisotropic resolution (sphericity 0.81, cFAR 0.04; isotropic half maps at these shells read 0.94 / 0.76): 17.0 A along the worst direction vs 5.7 A along the best, the cones' FSC 20.8 x as spread as noise alone makes it - preferred orientation; the map may be wrong - its resolution differs 3.0 x between directions. Preferred views do this, and so does a wrong start whose half maps agree only alon",
+          "the map may be wrong: its projections reproduce little of the 2D classes' shapes (particle-weighted cc 0.57 after taking out what a ball of the particle's size matches; below 0.6). A clean half-set split does not show this. This check compares the shapes of the 2D classes with the map's projections: a wrong map reads low, but so can a right one of a near-spherical particle or from crowded classes,",
+          "anisotropic resolution (sphericity 0.80, cFAR 0.02; isotropic half maps at these shells read 0.99 / 0.90): 11.7 A along the worst direction vs 3.0 A along the best, the cones' FSC 55.9 x as spread as noise alone makes it - preferred orientation; the map may be wrong - its resolution differs 3.9 x between directions. Preferred views do this, and so does a wrong start whose half maps agree only alon"
+        ],
+        "mm_bands": {
+          "mm_8_5": 0.4161,
+          "mm_5_4": 0.413,
+          "mm_4_3.5": 0.3605
+        },
+        "select": {
+          "max_res_a": 10.0,
+          "classes": [
+            10,
+            35,
+            6,
+            7,
+            40,
+            38,
+            18,
+            36,
+            14,
+            20
+          ],
+          "of": 50
+        }
+      },
+      "cardmatched": {
+        "res": 3.43,
+        "mm": 7.536,
+        "cc": 0.4469,
+        "dock": "fitmodel",
+        "fit_cc": 0.6034306883811951,
+        "fit_cc_other": 0.36472180485725403,
+        "correct": false,
+        "commit": "348ada74",
+        "flagged": [
+          "anisotropic resolution (sphericity 0.81, cFAR 0.02; isotropic half maps at these shells read 0.99 / 0.88): 11.7 A along the worst direction vs 2.9 A along the best, the cones' FSC 39.2 x as spread as noise alone makes it - preferred orientation; the map may be wrong - its resolution differs 4.0 x between directions. Preferred views do this, and so does a wrong start whose half maps agree only alon"
+        ],
+        "mm_bands": {
+          "mm_8_5": 0.4475,
+          "mm_5_4": 0.4218,
+          "mm_4_3.5": 0.3659
+        },
+        "select": {
+          "max_res_a": 10.0,
+          "classes": [
+            24,
+            11,
+            8,
+            17,
+            1,
+            7,
+            50,
+            23,
+            12,
+            20,
+            9,
+            34
+          ],
+          "of": 50
+        }
+      }
+    },
+    "10031": {
+      "old": {
+        "res": 4.38,
+        "mm": 7.041,
+        "cc": 0.7845,
+        "dock": "dock",
+        "fit_cc": null,
+        "fit_cc_other": null,
+        "correct": true,
+        "commit": "bf535b1b",
+        "flagged": [
+          "the helical symmetry may be wrong: the half maps agree unevenly over directions (cFAR 0.33, below 0.5) although segments view the filament from all round the axis - a wrong rise / twist of the same pitch reports a good resolution and this. Refine the layer-line index's other lattices (helical_candidates) and compare the maps with a known structure",
+          "started from a featureless cylinder: a wrong map can report the same resolution. Compare it with a known map or model (3 random starts were tried, the best-fitting one kept; 2 of the other 2 gave the same map)"
+        ],
+        "mm_bands": {
+          "mm_8_5": 0.4292,
+          "mm_5_4": 0.2874,
+          "mm_4_3.5": 0.1477
+        },
+        "select": {
+          "max_res_a": 15.0,
+          "classes": [
+            13,
+            14,
+            8,
+            16,
+            15,
+            32,
+            29,
+            4,
+            3,
+            37,
+            35,
+            5,
+            22,
+            23,
+            10,
+            2,
+            26,
+            27,
+            25,
+            17,
+            19,
+            33
+          ],
+          "of": 37
+        }
+      },
+      "new": {
+        "res": 4.38,
+        "mm": 7.217,
+        "cc": 0.7714,
+        "dock": "dock",
+        "fit_cc": null,
+        "fit_cc_other": null,
+        "correct": true,
+        "commit": "348ada74",
+        "flagged": [
+          "started from a featureless cylinder: a wrong map can report the same resolution. Compare it with a known map or model (3 random starts were tried, the best-fitting one kept; 2 of the other 2 gave the same map)"
+        ],
+        "mm_bands": {
+          "mm_8_5": 0.3906,
+          "mm_5_4": 0.2272,
+          "mm_4_3.5": 0.1011
+        },
+        "select": {
+          "max_res_a": 15.0,
+          "classes": [
+            13,
+            14,
+            8,
+            16,
+            15,
+            32,
+            29,
+            4,
+            3,
+            37,
+            35,
+            5,
+            22,
+            23,
+            10,
+            2,
+            26,
+            27,
+            25,
+            17,
+            19,
+            33
+          ],
+          "of": 37
+        }
+      },
+      "cardmatched": {
+        "res": 4.38,
+        "mm": 7.217,
+        "cc": 0.7714,
+        "dock": "dock",
+        "fit_cc": null,
+        "fit_cc_other": null,
+        "correct": true,
+        "commit": "348ada74",
+        "flagged": [
+          "started from a featureless cylinder: a wrong map can report the same resolution. Compare it with a known map or model (3 random starts were tried, the best-fitting one kept; 2 of the other 2 gave the same map)"
+        ],
+        "mm_bands": {
+          "mm_8_5": 0.3906,
+          "mm_5_4": 0.2272,
+          "mm_4_3.5": 0.1011
+        },
+        "select": {
+          "max_res_a": 15.0,
+          "classes": [
+            13,
+            14,
+            8,
+            16,
+            15,
+            32,
+            29,
+            4,
+            3,
+            37,
+            35,
+            5,
+            22,
+            23,
+            10,
+            2,
+            26,
+            27,
+            25,
+            17,
+            19,
+            33
+          ],
+          "of": 37
+        }
+      }
+    }
+  },
+  "panel_same_input_refine3d": {
+    "10025": {
+      "resolution_a": 2.69,
+      "mm_fsc05_a": 2.808,
+      "cc_mask": 0.8255,
+      "docking": "dock",
+      "fit_cc": null,
+      "fit_cc_other_hand": null
+    },
+    "10028": {
+      "resolution_a": 4.16,
+      "mm_fsc05_a": 4.396,
+      "cc_mask": 0.7777,
+      "docking": "dock",
+      "fit_cc": null,
+      "fit_cc_other_hand": null
+    },
+    "10097": {
+      "resolution_a": 7.29,
+      "mm_fsc05_a": 8.338,
+      "cc_mask": 0.6103,
+      "docking": "dock",
+      "fit_cc": null,
+      "fit_cc_other_hand": null
+    },
+    "10216": {
+      "resolution_a": 2.12,
+      "mm_fsc05_a": 2.116,
+      "cc_mask": 0.8334,
+      "docking": "dock",
+      "fit_cc": null,
+      "fit_cc_other_hand": null
+    },
+    "10345": {
+      "resolution_a": 9.68,
+      "mm_fsc05_a": 30.994,
+      "cc_mask": 0.108,
+      "docking": "fitmodel",
+      "fit_cc": 0.30024364590644836,
+      "fit_cc_other_hand": 0.29429376125335693
+    },
+    "10444": {
+      "resolution_a": 3.43,
+      "mm_fsc05_a": 21.21,
+      "cc_mask": 0.3061,
+      "docking": "fitmodel",
+      "fit_cc": 0.43317219614982605,
+      "fit_cc_other_hand": 0.3001655638217926
+    },
+    "10671": {
+      "resolution_a": 12.99,
+      "mm_fsc05_a": 14.209,
+      "cc_mask": 0.1683,
+      "docking": "fitmodel",
+      "fit_cc": 0.38796210289001465,
+      "fit_cc_other_hand": 0.3460383117198944
+    }
+  },
+  "panel_initialmodel_tests": {
+    "10097_bf1128": {
+      "code": "bf535b1b",
+      "im_res": 5.88,
+      "im_particles": 67959,
+      "refine_res": 3.39,
+      "mm_fsc05_a": 4.612,
+      "cc_mask": 0.7242,
+      "anisotropy_may_be_wrong": false,
+      "directional_worst_best_a": [
+        6.0,
+        3.0
+      ]
+    },
+    "10097_bf1128b": {
+      "code": "bf535b1b",
+      "im_res": 5.88,
+      "im_particles": 67992,
+      "refine_res": 3.46,
+      "mm_fsc05_a": 4.526,
+      "cc_mask": 0.732,
+      "anisotropy_may_be_wrong": false,
+      "directional_worst_best_a": [
+        4.6,
+        3.1
+      ]
+    },
+    "10097_bf1128c": {
+      "code": "bf535b1b",
+      "im_res": 5.88,
+      "im_particles": 67964,
+      "refine_res": 3.42,
+      "mm_fsc05_a": 5.684,
+      "cc_mask": 0.7272,
+      "anisotropy_may_be_wrong": false,
+      "directional_worst_best_a": [
+        8.4,
+        3.1
+      ]
+    },
+    "10097_tag1128": {
+      "code": "348ada74",
+      "im_res": 5.88,
+      "im_particles": 67970,
+      "refine_res": 3.46,
+      "mm_fsc05_a": 4.586,
+      "cc_mask": 0.7249,
+      "anisotropy_may_be_wrong": false,
+      "directional_worst_best_a": [
+        4.3,
+        3.1
+      ]
+    },
+    "10097_tag1128b": {
+      "code": "348ada74",
+      "im_res": 5.88,
+      "im_particles": 67993,
+      "refine_res": 3.46,
+      "mm_fsc05_a": 4.53,
+      "cc_mask": 0.7288,
+      "anisotropy_may_be_wrong": false,
+      "directional_worst_best_a": [
+        8.4,
+        3.1
+      ]
+    },
+    "10671_bf1128": {
+      "code": "bf535b1b",
+      "im_res": 12.99,
+      "im_particles": 32763,
+      "refine_res": 12.45,
+      "mm_fsc05_a": 14.192,
+      "cc_mask": 0.184,
+      "anisotropy_may_be_wrong": true,
+      "directional_worst_best_a": [
+        18.5,
+        7.2
+      ]
+    },
+    "10671_tag1128": {
+      "code": "348ada74",
+      "im_res": 13.58,
+      "im_particles": 32767,
+      "refine_res": 9.96,
+      "mm_fsc05_a": 14.102,
+      "cc_mask": 0.1916,
+      "anisotropy_may_be_wrong": false,
+      "directional_worst_best_a": null
+    },
+    "10671_tagnogrow1128": {
+      "code": "348ada74, CELERIS_MASK_GROW=0",
+      "im_res": 12.99,
+      "im_particles": 32764,
+      "refine_res": 12.45,
+      "mm_fsc05_a": 14.743,
+      "cc_mask": 0.1811,
+      "anisotropy_may_be_wrong": true,
+      "directional_worst_best_a": [
+        18.3,
+        7.2
+      ]
+    }
+  },
+  "panel_10671_initialmodel_bisect": [
+    "5c72f047 IM 13.58 particles 32763 used 29486 | Successfully completed.",
+    "dc803388 IM 12.99 particles 32763 used 29486 | Successfully completed.",
+    "c89d2fa4 IM 12.99 particles 32762 used 29485 | Successfully completed.",
+    "1fce633e IM 13.58 particles 32765 used 29488 | Successfully completed.",
+    "8e5cbd3e IM 12.99 particles 32765 used 29488 | Successfully completed.",
+    "c373ce50 IM 13.58 particles 32766 used 29489 | Successfully completed.",
+    "FIRST CHANGED c373ce50 last same 8e5cbd3e"
+  ],
+  "t20s_initialmodel": [
+    {
+      "commit": "348ada74",
+      "seed": 0,
+      "class2d_from": "40d947af",
+      "im_res": 5.83,
+      "masked_fsc_05_a": 5.65,
+      "map_model_masked_05_a": 5.83,
+      "model_cc": 0.844,
+      "flipped": true
+    },
+    {
+      "commit": "348ada74",
+      "seed": 0,
+      "class2d_from": "348ada74",
+      "im_res": 5.83,
+      "masked_fsc_05_a": 5.65,
+      "map_model_masked_05_a": 5.83,
+      "model_cc": 0.844,
+      "flipped": true
+    },
+    {
+      "commit": "40d947af",
+      "seed": 0,
+      "class2d_from": "348ada74",
+      "im_res": 5.83,
+      "masked_fsc_05_a": 5.65,
+      "map_model_masked_05_a": 5.83,
+      "model_cc": 0.8426,
+      "flipped": true
+    },
+    {
+      "commit": "348ada74",
+      "seed": 1,
+      "class2d_from": "348ada74",
+      "im_res": 5.83,
+      "masked_fsc_05_a": 5.65,
+      "map_model_masked_05_a": 5.83,
+      "model_cc": 0.844,
+      "flipped": false
+    },
+    {
+      "commit": "40d947af",
+      "seed": 1,
+      "class2d_from": "348ada74",
+      "im_res": 5.83,
+      "masked_fsc_05_a": 5.65,
+      "map_model_masked_05_a": 5.83,
+      "model_cc": 0.8428,
+      "flipped": false
+    },
+    {
+      "commit": "348ada74",
+      "seed": 2,
+      "class2d_from": "348ada74",
+      "im_res": 5.83,
+      "masked_fsc_05_a": 5.65,
+      "map_model_masked_05_a": 5.83,
+      "model_cc": 0.8439,
+      "flipped": true
+    },
+    {
+      "commit": "40d947af",
+      "seed": 2,
+      "class2d_from": "348ada74",
+      "im_res": 5.83,
+      "masked_fsc_05_a": 5.65,
+      "map_model_masked_05_a": 5.83,
+      "model_cc": 0.8427,
+      "flipped": false
+    },
+    {
+      "commit": "348ada74",
+      "seed": 3,
+      "class2d_from": "348ada74",
+      "im_res": 5.83,
+      "masked_fsc_05_a": 5.65,
+      "map_model_masked_05_a": 5.83,
+      "model_cc": 0.844,
+      "flipped": true
+    },
+    {
+      "commit": "40d947af",
+      "seed": 3,
+      "class2d_from": "348ada74",
+      "im_res": 5.83,
+      "masked_fsc_05_a": 5.65,
+      "map_model_masked_05_a": 6.11,
+      "model_cc": 0.8323,
+      "flipped": true
+    }
+  ],
+  "localreg": "data file localreg-heldout-bench",
+  "scorer_fixed_rescore": {
+    "note": "tables A and D scored again by the tag's code with the csbench_score script of branch fix-score-exact-grid-rotation (a rotation within 2 deg of a grid rotation applied exactly when its sphere NCC is within 0.002 of the refined rotation's; otherwise cubic spline); keys bfmap_* = the bf535b1b maps; residual angles in grid_residual_deg",
+    "configs": {
+      "b153": {
+        "cryoSPARC homo J85": {
+          "res_0143_a": 2.691,
+          "res_0143_interp_a": 2.691,
+          "res_05_a": 2.994,
+          "fsc_band_mean": 0.3802,
+          "map_model_band_mean": 0.5778,
+          "map_model_band_mean_common_mask": 0.5367,
+          "dock_cc": 0.7399,
+          "mm_once": 0.5907,
+          "mm_once_common": 0.5487
+        },
+        "Celeris default 348ada74": {
+          "res_0143_a": 2.673,
+          "res_0143_interp_a": 2.664,
+          "res_05_a": 2.95,
+          "fsc_band_mean": 0.4012,
+          "map_model_band_mean": 0.5966,
+          "map_model_band_mean_common_mask": 0.562,
+          "align_angle_deg": 0.0,
+          "flipped": false,
+          "align_score": 0.9969,
+          "dock_cc": 0.7425,
+          "mm_once": 0.5964,
+          "mm_once_common": 0.5618
+        }
+      },
+      "bfmap_c5_celref": {
+        "Celeris chain": {
+          "res_0143_a": 2.978,
+          "res_0143_interp_a": 2.956,
+          "res_05_a": 3.501,
+          "fsc_band_mean": 0.4594,
+          "map_model_band_mean": 0.6914,
+          "map_model_band_mean_common_mask": 0.6592,
+          "dock_cc": 0.806,
+          "mm_once": 0.7016,
+          "mm_once_common": 0.6689
+        },
+        "RELION 5 tutorial chain": {
+          "res_0143_a": 2.923,
+          "res_0143_interp_a": 2.913,
+          "res_05_a": 3.426,
+          "fsc_band_mean": 0.4705,
+          "map_model_band_mean": 0.6754,
+          "map_model_band_mean_common_mask": 0.6426,
+          "moved": "grid rotation (exact)",
+          "align_angle_deg": 120.122,
+          "flipped": true,
+          "align_score": 0.8656,
+          "grid_residual_deg": 0.209,
+          "score_grid": 0.61978,
+          "score_refined": 0.61708,
+          "grid_rotation": [
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ],
+            [
+              1,
+              0,
+              0
+            ]
+          ],
+          "dock_cc": 0.7808,
+          "mm_once": 0.7021,
+          "mm_once_common": 0.6679
+        }
+      },
+      "bfmap_c5_matched": {
+        "RELION 5 Refine3D (polished)": {
+          "res_0143_a": 2.951,
+          "res_0143_interp_a": 2.924,
+          "res_05_a": 3.464,
+          "fsc_band_mean": 0.4662,
+          "map_model_band_mean": 0.6836,
+          "map_model_band_mean_common_mask": 0.6476,
+          "dock_cc": 0.8019,
+          "mm_once": 0.6837,
+          "mm_once_common": 0.6477
+        },
+        "Celeris Refine3D (same particles)": {
+          "res_0143_a": 2.924,
+          "res_0143_interp_a": 2.901,
+          "res_05_a": 3.427,
+          "fsc_band_mean": 0.4868,
+          "map_model_band_mean": 0.7063,
+          "map_model_band_mean_common_mask": 0.6724,
+          "moved": "grid rotation (exact)",
+          "align_angle_deg": 179.986,
+          "flipped": false,
+          "align_score": 0.942,
+          "grid_residual_deg": 0.239,
+          "score_grid": 0.78551,
+          "score_refined": 0.76857,
+          "grid_rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              -1,
+              0
+            ],
+            [
+              0,
+              0,
+              -1
+            ]
+          ],
+          "dock_cc": 0.7893,
+          "mm_once": 0.6921,
+          "mm_once_common": 0.6589
+        }
+      },
+      "bfmap_c5_relref": {
+        "RELION 5 tutorial chain": {
+          "res_0143_a": 2.924,
+          "res_0143_interp_a": 2.922,
+          "res_05_a": 3.427,
+          "fsc_band_mean": 0.4711,
+          "map_model_band_mean": 0.6761,
+          "map_model_band_mean_common_mask": 0.6432,
+          "dock_cc": 0.7807,
+          "mm_once": 0.7028,
+          "mm_once_common": 0.6686
+        },
+        "Celeris chain": {
+          "res_0143_a": 2.978,
+          "res_0143_interp_a": 2.959,
+          "res_05_a": 3.502,
+          "fsc_band_mean": 0.4579,
+          "map_model_band_mean": 0.6915,
+          "map_model_band_mean_common_mask": 0.6592,
+          "moved": "grid rotation (exact)",
+          "align_angle_deg": 119.794,
+          "flipped": true,
+          "align_score": 0.8651,
+          "grid_residual_deg": 0.354,
+          "score_grid": 0.61978,
+          "score_refined": 0.60208,
+          "grid_rotation": [
+            [
+              0,
+              0,
+              1
+            ],
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ]
+          ],
+          "dock_cc": 0.806,
+          "mm_once": 0.7014,
+          "mm_once_common": 0.6686
+        }
+      },
+      "bfmap_t20s_def": {
+        "Celeris default bf535b1b": {
+          "res_0143_a": 3.13,
+          "res_0143_interp_a": 3.126,
+          "res_05_a": 3.677,
+          "fsc_band_mean": 0.2362,
+          "map_model_band_mean": 0.3758,
+          "map_model_band_mean_common_mask": 0.3053,
+          "dock_cc": 0.7353,
+          "mm_once": 0.3761,
+          "mm_once_common": 0.3055
+        },
+        "cryoSPARC homo J78": {
+          "res_0143_a": 3.183,
+          "res_0143_interp_a": 3.168,
+          "res_05_a": 3.573,
+          "fsc_band_mean": 0.2086,
+          "map_model_band_mean": 0.3805,
+          "map_model_band_mean_common_mask": 0.2961,
+          "moved": "grid rotation (exact)",
+          "align_angle_deg": 179.978,
+          "flipped": false,
+          "align_score": 0.9852,
+          "grid_residual_deg": 0.122,
+          "score_grid": 0.8953,
+          "score_refined": 0.8939,
+          "grid_rotation": [
+            [
+              0,
+              -1,
+              0
+            ],
+            [
+              -1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              -1
+            ]
+          ],
+          "dock_cc": 0.7386,
+          "mm_once": 0.3805,
+          "mm_once_common": 0.296
+        }
+      },
+      "bfmap_t20s_hr": {
+        "Celeris High resolution bf535b1b": {
+          "res_0143_a": 3.104,
+          "res_0143_interp_a": 3.08,
+          "res_05_a": 3.412,
+          "fsc_band_mean": 0.3252,
+          "map_model_band_mean": 0.3899,
+          "map_model_band_mean_common_mask": 0.3489,
+          "dock_cc": 0.727,
+          "mm_once": 0.3908,
+          "mm_once_common": 0.3497
+        },
+        "cryoSPARC NU J77": {
+          "res_0143_a": 3.13,
+          "res_0143_interp_a": 3.121,
+          "res_05_a": 3.474,
+          "fsc_band_mean": 0.2624,
+          "map_model_band_mean": 0.3858,
+          "map_model_band_mean_common_mask": 0.3249,
+          "moved": "grid rotation (exact)",
+          "align_angle_deg": 179.978,
+          "flipped": false,
+          "align_score": 0.9933,
+          "grid_residual_deg": 0.028,
+          "score_grid": 0.96383,
+          "score_refined": 0.96373,
+          "grid_rotation": [
+            [
+              0,
+              -1,
+              0
+            ],
+            [
+              -1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              -1
+            ]
+          ],
+          "dock_cc": 0.7282,
+          "mm_once": 0.3857,
+          "mm_once_common": 0.3248
+        }
+      },
+      "bgal_def": {
+        "cryoSPARC homo J60": {
+          "res_0143_a": 3.034,
+          "res_0143_interp_a": 3.027,
+          "res_05_a": 3.62,
+          "fsc_band_mean": 0.3975,
+          "map_model_band_mean": 0.6517,
+          "map_model_band_mean_common_mask": 0.6133,
+          "dock_cc": 0.7937,
+          "mm_once": 0.6412,
+          "mm_once_common": 0.6035
+        },
+        "Celeris default 348ada74": {
+          "res_0143_a": 3.154,
+          "res_0143_interp_a": 3.125,
+          "res_05_a": 3.54,
+          "fsc_band_mean": 0.3945,
+          "map_model_band_mean": 0.6487,
+          "map_model_band_mean_common_mask": 0.6141,
+          "align_angle_deg": 0.223,
+          "flipped": false,
+          "align_score": 0.9395,
+          "dock_cc": 0.8095,
+          "mm_once": 0.6471,
+          "mm_once_common": 0.6126
+        }
+      },
+      "bgal_hr": {
+        "cryoSPARC NU J59": {
+          "res_0143_a": 3.034,
+          "res_0143_interp_a": 3.013,
+          "res_05_a": 3.54,
+          "fsc_band_mean": 0.419,
+          "map_model_band_mean": 0.651,
+          "map_model_band_mean_common_mask": 0.6177,
+          "dock_cc": 0.7932,
+          "mm_once": 0.6632,
+          "mm_once_common": 0.6291
+        },
+        "Celeris High resolution 348ada74": {
+          "res_0143_a": 2.978,
+          "res_0143_interp_a": 2.975,
+          "res_05_a": 3.54,
+          "fsc_band_mean": 0.4264,
+          "map_model_band_mean": 0.6604,
+          "map_model_band_mean_common_mask": 0.6288,
+          "align_angle_deg": 0.0,
+          "flipped": false,
+          "align_score": 0.9688,
+          "dock_cc": 0.7991,
+          "mm_once": 0.6755,
+          "mm_once_common": 0.643
+        }
+      },
+      "c5_celref": {
+        "Celeris chain": {
+          "res_0143_a": 2.95,
+          "res_0143_interp_a": 2.931,
+          "res_05_a": 3.501,
+          "fsc_band_mean": 0.4644,
+          "map_model_band_mean": 0.7039,
+          "map_model_band_mean_common_mask": 0.6709,
+          "dock_cc": 0.7997,
+          "mm_once": 0.7013,
+          "mm_once_common": 0.6685
+        },
+        "RELION 5 tutorial chain": {
+          "res_0143_a": 2.923,
+          "res_0143_interp_a": 2.913,
+          "res_05_a": 3.426,
+          "fsc_band_mean": 0.4704,
+          "map_model_band_mean": 0.6754,
+          "map_model_band_mean_common_mask": 0.6426,
+          "moved": "grid rotation (exact)",
+          "align_angle_deg": 119.891,
+          "flipped": true,
+          "align_score": 0.865,
+          "grid_residual_deg": 0.19,
+          "score_grid": 0.62022,
+          "score_refined": 0.6184,
+          "grid_rotation": [
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ],
+            [
+              1,
+              0,
+              0
+            ]
+          ],
+          "dock_cc": 0.7808,
+          "mm_once": 0.7016,
+          "mm_once_common": 0.6674
+        }
+      },
+      "c5_matched": {
+        "RELION 5 Refine3D (polished)": {
+          "res_0143_a": 2.951,
+          "res_0143_interp_a": 2.924,
+          "res_05_a": 3.464,
+          "fsc_band_mean": 0.4662,
+          "map_model_band_mean": 0.6836,
+          "map_model_band_mean_common_mask": 0.6476,
+          "dock_cc": 0.8019,
+          "mm_once": 0.6836,
+          "mm_once_common": 0.6476
+        },
+        "Celeris Refine3D (same particles)": {
+          "res_0143_a": 2.924,
+          "res_0143_interp_a": 2.901,
+          "res_05_a": 3.427,
+          "fsc_band_mean": 0.4868,
+          "map_model_band_mean": 0.6899,
+          "map_model_band_mean_common_mask": 0.6568,
+          "moved": "grid rotation (exact)",
+          "align_angle_deg": 179.986,
+          "flipped": false,
+          "align_score": 0.942,
+          "grid_residual_deg": 0.239,
+          "score_grid": 0.78551,
+          "score_refined": 0.76857,
+          "grid_rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              -1,
+              0
+            ],
+            [
+              0,
+              0,
+              -1
+            ]
+          ],
+          "dock_cc": 0.7956,
+          "mm_once": 0.6922,
+          "mm_once_common": 0.659
+        }
+      },
+      "c5_relref": {
+        "RELION 5 tutorial chain": {
+          "res_0143_a": 2.924,
+          "res_0143_interp_a": 2.922,
+          "res_05_a": 3.427,
+          "fsc_band_mean": 0.471,
+          "map_model_band_mean": 0.6761,
+          "map_model_band_mean_common_mask": 0.6432,
+          "dock_cc": 0.7807,
+          "mm_once": 0.7024,
+          "mm_once_common": 0.6681
+        },
+        "Celeris chain": {
+          "res_0143_a": 2.951,
+          "res_0143_interp_a": 2.937,
+          "res_05_a": 3.502,
+          "fsc_band_mean": 0.4633,
+          "map_model_band_mean": 0.6906,
+          "map_model_band_mean_common_mask": 0.6582,
+          "moved": "grid rotation (exact)",
+          "align_angle_deg": 119.852,
+          "flipped": true,
+          "align_score": 0.8651,
+          "grid_residual_deg": 0.352,
+          "score_grid": 0.62022,
+          "score_refined": 0.60259,
+          "grid_rotation": [
+            [
+              0,
+              0,
+              1
+            ],
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ]
+          ],
+          "dock_cc": 0.8047,
+          "mm_once": 0.701,
+          "mm_once_common": 0.6681
+        }
+      },
+      "cb1_def": {
+        "cryoSPARC homo J81": {
+          "res_0143_a": 4.198,
+          "res_0143_interp_a": 4.17,
+          "res_05_a": 6.694,
+          "fsc_band_mean": 0.0971,
+          "map_model_band_mean": 0.3575,
+          "map_model_band_mean_common_mask": 0.2522,
+          "dock_cc": 0.7465,
+          "mm_once": 0.3574,
+          "mm_once_common": 0.2523
+        },
+        "Celeris default 348ada74": {
+          "res_0143_a": 3.81,
+          "res_0143_interp_a": 3.762,
+          "res_05_a": 4.423,
+          "fsc_band_mean": 0.3195,
+          "map_model_band_mean": 0.5916,
+          "map_model_band_mean_common_mask": 0.5067,
+          "align_angle_deg": 0.929,
+          "flipped": false,
+          "align_score": 0.7533,
+          "dock_cc": 0.7069,
+          "mm_once": 0.5807,
+          "mm_once_common": 0.4977
+        }
+      },
+      "cb1_mf": {
+        "cryoSPARC NU J79": {
+          "res_0143_a": 3.87,
+          "res_0143_interp_a": 3.837,
+          "res_05_a": 4.345,
+          "fsc_band_mean": 0.2775,
+          "map_model_band_mean": 0.4863,
+          "map_model_band_mean_common_mask": 0.4147,
+          "dock_cc": 0.7171,
+          "mm_once": 0.4863,
+          "mm_once_common": 0.4148
+        },
+        "Celeris Membrane-or-flexible 348ada74": {
+          "res_0143_a": 3.642,
+          "res_0143_interp_a": 3.612,
+          "res_05_a": 4.198,
+          "fsc_band_mean": 0.3789,
+          "map_model_band_mean": 0.6395,
+          "map_model_band_mean_common_mask": 0.5645,
+          "align_angle_deg": 0.926,
+          "flipped": false,
+          "align_score": 0.9169,
+          "dock_cc": 0.6946,
+          "mm_once": 0.637,
+          "mm_once_common": 0.5625
+        }
+      },
+      "hcn1_def": {
+        "cryoSPARC homo J56": {
+          "res_0143_a": 4.267,
+          "res_0143_interp_a": 4.245,
+          "res_05_a": 6.933,
+          "fsc_band_mean": 0.0955,
+          "map_model_band_mean": 0.5094,
+          "map_model_band_mean_common_mask": 0.3546,
+          "dock_cc": 0.7381,
+          "mm_once": 0.5165,
+          "mm_once_common": 0.3593
+        },
+        "Celeris default 348ada74": {
+          "res_0143_a": 3.782,
+          "res_0143_interp_a": 3.766,
+          "res_05_a": 4.437,
+          "fsc_band_mean": 0.2944,
+          "map_model_band_mean": 0.6619,
+          "map_model_band_mean_common_mask": 0.5743,
+          "align_angle_deg": 0.813,
+          "flipped": false,
+          "align_score": 0.9225,
+          "dock_cc": 0.596,
+          "mm_once": 0.6722,
+          "mm_once_common": 0.5848
+        }
+      },
+      "hcn1_mf": {
+        "cryoSPARC NU J41": {
+          "res_0143_a": 3.739,
+          "res_0143_interp_a": 3.724,
+          "res_05_a": 4.267,
+          "fsc_band_mean": 0.3402,
+          "map_model_band_mean": 0.6796,
+          "map_model_band_mean_common_mask": 0.609,
+          "dock_cc": 0.6395,
+          "mm_once": 0.6798,
+          "mm_once_common": 0.6092
+        },
+        "Celeris Membrane-or-flexible 348ada74": {
+          "res_0143_a": 3.698,
+          "res_0143_interp_a": 3.663,
+          "res_05_a": 4.213,
+          "fsc_band_mean": 0.3897,
+          "map_model_band_mean": 0.6981,
+          "map_model_band_mean_common_mask": 0.6325,
+          "align_angle_deg": 0.614,
+          "flipped": false,
+          "align_score": 0.9808,
+          "dock_cc": 0.5615,
+          "mm_once": 0.6923,
+          "mm_once_common": 0.6285
+        }
+      },
+      "t20s_def": {
+        "Celeris default 348ada74": {
+          "res_0143_a": 3.13,
+          "res_0143_interp_a": 3.126,
+          "res_05_a": 3.677,
+          "fsc_band_mean": 0.2362,
+          "map_model_band_mean": 0.3758,
+          "map_model_band_mean_common_mask": 0.3053,
+          "dock_cc": 0.7353,
+          "mm_once": 0.3761,
+          "mm_once_common": 0.3055
+        },
+        "cryoSPARC homo J78": {
+          "res_0143_a": 3.183,
+          "res_0143_interp_a": 3.168,
+          "res_05_a": 3.573,
+          "fsc_band_mean": 0.2086,
+          "map_model_band_mean": 0.3805,
+          "map_model_band_mean_common_mask": 0.2961,
+          "moved": "grid rotation (exact)",
+          "align_angle_deg": 179.978,
+          "flipped": false,
+          "align_score": 0.9852,
+          "grid_residual_deg": 0.122,
+          "score_grid": 0.8953,
+          "score_refined": 0.8939,
+          "grid_rotation": [
+            [
+              0,
+              -1,
+              0
+            ],
+            [
+              -1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              -1
+            ]
+          ],
+          "dock_cc": 0.7386,
+          "mm_once": 0.3805,
+          "mm_once_common": 0.296
+        }
+      },
+      "t20s_hr": {
+        "Celeris High resolution 348ada74": {
+          "res_0143_a": 3.104,
+          "res_0143_interp_a": 3.08,
+          "res_05_a": 3.412,
+          "fsc_band_mean": 0.3252,
+          "map_model_band_mean": 0.39,
+          "map_model_band_mean_common_mask": 0.349,
+          "dock_cc": 0.727,
+          "mm_once": 0.3909,
+          "mm_once_common": 0.3498
+        },
+        "cryoSPARC NU J77": {
+          "res_0143_a": 3.13,
+          "res_0143_interp_a": 3.121,
+          "res_05_a": 3.474,
+          "fsc_band_mean": 0.2624,
+          "map_model_band_mean": 0.3858,
+          "map_model_band_mean_common_mask": 0.3249,
+          "moved": "grid rotation (exact)",
+          "align_angle_deg": 179.978,
+          "flipped": false,
+          "align_score": 0.9933,
+          "grid_residual_deg": 0.028,
+          "score_grid": 0.96382,
+          "score_refined": 0.96373,
+          "grid_rotation": [
+            [
+              0,
+              -1,
+              0
+            ],
+            [
+              -1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              -1
+            ]
+          ],
+          "dock_cc": 0.7282,
+          "mm_once": 0.3857,
+          "mm_once_common": 0.3248
+        }
+      }
+    }
+  },
+  "scorer_native_frame": {
+    "note": "each moved map scored alone (its own reference, no move), tag and bf535b1b scorers alike",
+    "map_model_band_mean": {
+      "celeris_matched": 0.6901,
+      "relion_r2": 0.6836,
+      "celeris_chain_bf535b1b_map": 0.6852
+    }
+  },
+  "scorer_bisect": {
+    "note": "the bf535b1b chain configs (matched, celref) scored by each commit; per map / one placement",
+    "rows": [
+      {
+        "commit": "2d322283 (parent bf535b1b)",
+        "matched_celeris": [
+          0.6899,
+          0.6909
+        ],
+        "celref_relion": [
+          0.6743,
+          0.7111
+        ]
+      },
+      {
+        "commit": "5c91b51c",
+        "matched_celeris": [
+          0.7112,
+          0.7165
+        ],
+        "celref_relion": [
+          0.6972,
+          0.6857
+        ]
+      },
+      {
+        "commit": "34af4f36",
+        "matched_celeris": [
+          0.7129,
+          0.6902
+        ],
+        "celref_relion": [
+          0.6972,
+          0.6861
+        ]
+      }
+    ]
+  }
+}

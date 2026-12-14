@@ -1,0 +1,107 @@
+{
+ "uid": "J72",
+ "project_uid": "P2",
+ "type": "homo_reconstruct",
+ "title": "bgal10204 recon at NU J59 poses",
+ "version_created": "v5.0.6",
+ "version": "v5.0.6",
+ "status": "completed",
+ "parents": [
+  "J59"
+ ],
+ "children": [],
+ "created_at": {
+  "$date": "2026-11-04T05:06:34.369Z"
+ },
+ "queued_at": {
+  "$date": "2026-11-04T05:06:34.403Z"
+ },
+ "started_at": {
+  "$date": "2026-11-04T05:06:36.770Z"
+ },
+ "launched_at": {
+  "$date": "2026-11-04T05:06:36.114Z"
+ },
+ "running_at": {
+  "$date": "2026-11-04T05:06:40.533Z"
+ },
+ "completed_at": {
+  "$date": "2026-11-04T05:06:51.956Z"
+ },
+ "queued_to_gpu": [
+  3
+ ],
+ "resource_spec": {
+  "cpu": 4,
+  "gpu": 1,
+  "ram": 3,
+  "ssd": true
+ },
+ "instance_information": {
+  "platform_architecture": "x86_64",
+  "cpu_model": "AMD Ryzen Threadripper PRO 9955WX 16-Cores",
+  "physical_cores": 16,
+  "max_cpu_freq": 5452.554999999996,
+  "total_memory": "122.91GB",
+  "driver_version": "13.3",
+  "toolkit_version": "12.8",
+  "CUDA_version": "12.8",
+  "nvrtc_version": "12.8",
+  "gpu_info": [
+   {
+    "id": 3,
+    "name": "NVIDIA RTX PRO 4000 Blackwell",
+    "mem": 25655508992,
+    "compute_mode": "Default",
+    "driver_version": "610.57.04"
+   }
+  ],
+  "version": "v5.0.6"
+ },
+ "inputs": {
+  "particles": [
+   {
+    "job_uid": "J59",
+    "output": "particles"
+   }
+  ],
+  "mask": []
+ },
+ "params_spec": {
+  "refine_symmetry": {
+   "value": "D2"
+  }
+ },
+ "params": {
+  "prepare_window_dataset": true,
+  "prepare_window_inner_radius": 0.85,
+  "prepare_window_outer_radius": 0.99,
+  "refine_N_cmp": null,
+  "refine_N_p_bp": null,
+  "refine_symmetry": "D2",
+  "refine_break_symmetry": false,
+  "refine_helical_twist": null,
+  "refine_helical_shift": null,
+  "refine_hsym_order": null,
+  "refine_gs_resplit": false,
+  "refine_do_flip": false,
+  "refine_ignore_tilt": false,
+  "refine_ignore_trefoil": false,
+  "refine_ignore_tetra": false,
+  "refine_ignore_anisomag": false,
+  "refine_do_ews_correct": false,
+  "refine_ews_zsign": -1,
+  "refine_ews_simple": 1,
+  "refine_fsc_mask_opt": false,
+  "refine_override_filter": false,
+  "refine_override_filter_res": null,
+  "refine_override_filter_order": 8,
+  "refine_override_filter_bfactor": 0.0,
+  "recon_do_expand_mask": false,
+  "intermediate_plots": true,
+  "refine_compute_batch_size": null,
+  "random_seed": 1768188288,
+  "random_seed_default": 1768188288,
+  "compute_use_ssd": true
+ }
+}

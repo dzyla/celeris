@@ -1,0 +1,81 @@
+{
+"comments": [
+{
+"commentType": "SUBUNIT",
+"texts": [
+{
+"value": "Monomer"
+}
+]
+}
+],
+"genes": [
+{
+"geneName": {
+"value": "LYZ"
+}
+}
+],
+"organism": {
+"commonName": "Chicken",
+"lineage": [
+"Eukaryota",
+"Metazoa",
+"Chordata",
+"Craniata",
+"Vertebrata",
+"Euteleostomi",
+"Archelosauria",
+"Archosauria",
+"Dinosauria",
+"Saurischia",
+"Theropoda",
+"Coelurosauria",
+"Aves",
+"Neognathae",
+"Galloanserae",
+"Galliformes",
+"Phasianidae",
+"Phasianinae",
+"Gallus"
+],
+"scientificName": "Gallus gallus",
+"taxonId": 9031
+},
+"primaryAccession": "P00698",
+"proteinDescription": {
+"allergenName": {
+"value": "Gal d 4"
+},
+"alternativeNames": [
+{
+"fullName": {
+"value": "1,4-beta-N-acetylmuramidase C"
+}
+},
+{
+"fullName": {
+"value": "Allergen Gal d IV"
+}
+}
+],
+"flag": "Precursor",
+"recommendedName": {
+"ecNumbers": [
+{
+"value": "3.2.1.17"
+}
+],
+"fullName": {
+"value": "Lysozyme C"
+}
+}
+},
+"sequence": {
+"crc64": "81E85743FF579468",
+"length": 147,
+"md5": "E485279D5BF21CAA3B7967C566C68A5A",
+"molWeight": 16239,
+"value": "MRSLLILVLCFLPLAALGKVFGRCELAAAMKRHGLDNYRGYSLGNWVCAAKFESNFNTQATNRNTDGSTDYGILQINSRWWCNDGRTPGSRNLCNIPCSALLSSDITASVNCAKKIVSDGNGMNAWVAWRNRCKGTDVQAWIRGCRL"
+}
+}

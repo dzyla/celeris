@@ -1,0 +1,1016 @@
+{
+ "summary": {
+  "fas": {
+   "medians": {
+    "RELION": 0.6282,
+    "cryoSPARC": 0.6503,
+    "Celeris": 0.6634,
+    "RELION mask Blush": 0.6596,
+    "RELION mask": 0.6409
+   },
+   "spreads": {
+    "RELION": 0.0034,
+    "cryoSPARC": 0.0015,
+    "Celeris": 0.0003,
+    "RELION mask Blush": 0.0075,
+    "RELION mask": 0.0042
+   },
+   "best_configured": "RELION mask Blush",
+   "pairs": {
+    "Celeris vs RELION": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.0068,
+     "median_diff": 0.0352,
+     "median_diff_per_map": 0.0193
+    },
+    "Celeris vs RELION mask": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.0084,
+     "median_diff": 0.0225,
+     "median_diff_per_map": 0.0169
+    },
+    "Celeris vs RELION mask Blush": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.015,
+     "median_diff": 0.0038,
+     "median_diff_per_map": -0.001
+    },
+    "Celeris vs RELION best configured": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.015,
+     "median_diff": 0.0038,
+     "median_diff_per_map": -0.001,
+     "best": "RELION mask Blush"
+    },
+    "cryoSPARC vs RELION": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "cryoSPARC ahead",
+     "floor": 0.0068,
+     "median_diff": 0.0221,
+     "median_diff_per_map": 0.0137
+    },
+    "cryoSPARC vs RELION mask": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "cryoSPARC ahead",
+     "floor": 0.0084,
+     "median_diff": 0.0094,
+     "median_diff_per_map": 0.0113
+    },
+    "cryoSPARC vs RELION mask Blush": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.015,
+     "median_diff": -0.0093,
+     "median_diff_per_map": -0.0066
+    },
+    "cryoSPARC vs RELION best configured": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.015,
+     "median_diff": -0.0093,
+     "median_diff_per_map": -0.0066,
+     "best": "RELION mask Blush"
+    },
+    "RELION mask vs RELION": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.0084,
+     "median_diff": 0.0127,
+     "median_diff_per_map": 0.0024
+    },
+    "RELION mask Blush vs RELION": {
+     "frozen": "RELION mask Blush ahead",
+     "with_floor": "RELION mask Blush ahead",
+     "floor": 0.015,
+     "median_diff": 0.0314,
+     "median_diff_per_map": 0.0203
+    },
+    "RELION mask Blush vs RELION mask": {
+     "frozen": "RELION mask Blush ahead",
+     "with_floor": "RELION mask Blush ahead",
+     "floor": 0.015,
+     "median_diff": 0.0187,
+     "median_diff_per_map": 0.0179
+    }
+   }
+  },
+  "rool": {
+   "medians": {
+    "RELION": 0.171,
+    "cryoSPARC": 0.2328,
+    "Celeris": 0.2254,
+    "RELION mask Blush": 0.2317,
+    "RELION mask": 0.2041
+   },
+   "spreads": {
+    "RELION": 0.0018,
+    "cryoSPARC": 0.0006,
+    "Celeris": 0.0014,
+    "RELION mask Blush": 0.0007,
+    "RELION mask": 0.0011
+   },
+   "best_configured": "RELION mask Blush",
+   "pairs": {
+    "Celeris vs RELION": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.0036,
+     "median_diff": 0.0544,
+     "median_diff_per_map": 0.0498
+    },
+    "Celeris vs RELION mask": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.0028,
+     "median_diff": 0.0213,
+     "median_diff_per_map": 0.0188
+    },
+    "Celeris vs RELION mask Blush": {
+     "frozen": "RELION mask Blush ahead",
+     "with_floor": "RELION mask Blush ahead",
+     "floor": 0.0028,
+     "median_diff": -0.0063,
+     "median_diff_per_map": -0.0053
+    },
+    "Celeris vs RELION best configured": {
+     "frozen": "RELION best configured ahead",
+     "with_floor": "RELION best configured ahead",
+     "floor": 0.0028,
+     "median_diff": -0.0063,
+     "median_diff_per_map": -0.0053,
+     "best": "RELION mask Blush"
+    },
+    "cryoSPARC vs RELION": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "cryoSPARC ahead",
+     "floor": 0.0036,
+     "median_diff": 0.0618,
+     "median_diff_per_map": 0.0573
+    },
+    "cryoSPARC vs RELION mask": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "cryoSPARC ahead",
+     "floor": 0.0022,
+     "median_diff": 0.0287,
+     "median_diff_per_map": 0.0263
+    },
+    "cryoSPARC vs RELION mask Blush": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "within the floor",
+     "floor": 0.0014,
+     "median_diff": 0.0011,
+     "median_diff_per_map": 0.0022
+    },
+    "cryoSPARC vs RELION best configured": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "within the floor",
+     "floor": 0.0014,
+     "median_diff": 0.0011,
+     "median_diff_per_map": 0.0022,
+     "best": "RELION mask Blush"
+    },
+    "RELION mask vs RELION": {
+     "frozen": "RELION mask ahead",
+     "with_floor": "RELION mask ahead",
+     "floor": 0.0036,
+     "median_diff": 0.0331,
+     "median_diff_per_map": 0.031
+    },
+    "RELION mask Blush vs RELION": {
+     "frozen": "RELION mask Blush ahead",
+     "with_floor": "RELION mask Blush ahead",
+     "floor": 0.0036,
+     "median_diff": 0.0607,
+     "median_diff_per_map": 0.0551
+    },
+    "RELION mask Blush vs RELION mask": {
+     "frozen": "RELION mask Blush ahead",
+     "with_floor": "RELION mask Blush ahead",
+     "floor": 0.0022,
+     "median_diff": 0.0276,
+     "median_diff_per_map": 0.0241
+    }
+   }
+  },
+  "cnga1": {
+   "medians": {
+    "RELION": 0.3907,
+    "cryoSPARC": -0.0737,
+    "Celeris": 0.4611,
+    "RELION mask Blush": 0.403,
+    "RELION mask": 0.4123
+   },
+   "spreads": {
+    "RELION": 0.0018,
+    "cryoSPARC": 0.0002,
+    "Celeris": 0.0011,
+    "RELION mask Blush": 0.0117,
+    "RELION mask": 0.0145
+   },
+   "best_configured": "RELION mask",
+   "pairs": {
+    "Celeris vs RELION": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.0036,
+     "median_diff": 0.0704,
+     "median_diff_per_map": 0.0775
+    },
+    "Celeris vs RELION mask": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.029,
+     "median_diff": 0.0488,
+     "median_diff_per_map": 0.0536
+    },
+    "Celeris vs RELION mask Blush": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.0234,
+     "median_diff": 0.0581,
+     "median_diff_per_map": 0.0305
+    },
+    "Celeris vs RELION best configured": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.029,
+     "median_diff": 0.0488,
+     "median_diff_per_map": 0.0536,
+     "best": "RELION mask"
+    },
+    "cryoSPARC vs RELION": {
+     "frozen": "not read",
+     "with_floor": "not read"
+    },
+    "cryoSPARC vs RELION mask": {
+     "frozen": "not read",
+     "with_floor": "not read"
+    },
+    "cryoSPARC vs RELION mask Blush": {
+     "frozen": "not read",
+     "with_floor": "not read"
+    },
+    "cryoSPARC vs RELION best configured": {
+     "frozen": "not read",
+     "with_floor": "not read"
+    },
+    "RELION mask vs RELION": {
+     "frozen": "RELION mask ahead",
+     "with_floor": "within the floor",
+     "floor": 0.029,
+     "median_diff": 0.0216,
+     "median_diff_per_map": 0.0239
+    },
+    "RELION mask Blush vs RELION": {
+     "frozen": "RELION mask Blush ahead",
+     "with_floor": "within the floor",
+     "floor": 0.0234,
+     "median_diff": 0.0123,
+     "median_diff_per_map": 0.047
+    },
+    "RELION mask Blush vs RELION mask": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.029,
+     "median_diff": -0.0093,
+     "median_diff_per_map": 0.0231
+    }
+   }
+  },
+  "a2a": {
+   "medians": {
+    "RELION": 0.2377,
+    "Celeris main": 0.2446,
+    "cryoSPARC": 0.0066,
+    "Celeris": 0.0075,
+    "RELION mask Blush": 0.0308,
+    "RELION mask": 0.3248
+   },
+   "spreads": {
+    "RELION": 0.016,
+    "Celeris main": 0.0161,
+    "cryoSPARC": 0.0407,
+    "Celeris": 0.0083,
+    "RELION mask Blush": 0.0095,
+    "RELION mask": 0.0111
+   },
+   "best_configured": "RELION mask",
+   "pairs": {
+    "Celeris vs RELION": {
+     "frozen": "RELION ahead",
+     "with_floor": "RELION ahead",
+     "floor": 0.032,
+     "median_diff": -0.2302,
+     "median_diff_per_map": -0.3332
+    },
+    "Celeris vs RELION mask": {
+     "frozen": "RELION mask ahead",
+     "with_floor": "RELION mask ahead",
+     "floor": 0.0222,
+     "median_diff": -0.3173,
+     "median_diff_per_map": -0.4581
+    },
+    "Celeris vs RELION mask Blush": {
+     "frozen": "RELION mask Blush ahead",
+     "with_floor": "RELION mask Blush ahead",
+     "floor": 0.019,
+     "median_diff": -0.0233,
+     "median_diff_per_map": -0.0256
+    },
+    "Celeris vs RELION best configured": {
+     "frozen": "RELION best configured ahead",
+     "with_floor": "RELION best configured ahead",
+     "floor": 0.0222,
+     "median_diff": -0.3173,
+     "median_diff_per_map": -0.4581,
+     "best": "RELION mask"
+    },
+    "cryoSPARC vs RELION": {
+     "frozen": "RELION ahead",
+     "with_floor": "RELION ahead",
+     "floor": 0.0814,
+     "median_diff": -0.2311,
+     "median_diff_per_map": -0.3269
+    },
+    "cryoSPARC vs RELION mask": {
+     "frozen": "RELION mask ahead",
+     "with_floor": "RELION mask ahead",
+     "floor": 0.0814,
+     "median_diff": -0.3182,
+     "median_diff_per_map": -0.4518
+    },
+    "cryoSPARC vs RELION mask Blush": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.0814,
+     "median_diff": -0.0242,
+     "median_diff_per_map": -0.0193
+    },
+    "cryoSPARC vs RELION best configured": {
+     "frozen": "RELION best configured ahead",
+     "with_floor": "RELION best configured ahead",
+     "floor": 0.0814,
+     "median_diff": -0.3182,
+     "median_diff_per_map": -0.4518,
+     "best": "RELION mask"
+    },
+    "RELION mask vs RELION": {
+     "frozen": "RELION mask ahead",
+     "with_floor": "RELION mask ahead",
+     "floor": 0.032,
+     "median_diff": 0.0871,
+     "median_diff_per_map": 0.1249
+    },
+    "RELION mask Blush vs RELION": {
+     "frozen": "RELION ahead",
+     "with_floor": "RELION ahead",
+     "floor": 0.032,
+     "median_diff": -0.2069,
+     "median_diff_per_map": -0.3076
+    },
+    "RELION mask Blush vs RELION mask": {
+     "frozen": "RELION mask ahead",
+     "with_floor": "RELION mask ahead",
+     "floor": 0.0222,
+     "median_diff": -0.294,
+     "median_diff_per_map": -0.4325
+    }
+   }
+  },
+  "sir": {
+   "medians": {
+    "RELION": 0.0468,
+    "cryoSPARC": 0.2589,
+    "Celeris": 0.2092,
+    "RELION mask Blush": 0.1317,
+    "RELION mask": 0.1107
+   },
+   "spreads": {
+    "RELION": 0.0036,
+    "cryoSPARC": 0.0094,
+    "Celeris": 0.0095,
+    "RELION mask Blush": 0.0157,
+    "RELION mask": 0.0055
+   },
+   "best_configured": "RELION mask Blush",
+   "pairs": {
+    "Celeris vs RELION": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.019,
+     "median_diff": 0.1624,
+     "median_diff_per_map": 0.1572
+    },
+    "Celeris vs RELION mask": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.019,
+     "median_diff": 0.0985,
+     "median_diff_per_map": 0.064
+    },
+    "Celeris vs RELION mask Blush": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.0314,
+     "median_diff": 0.0775,
+     "median_diff_per_map": 0.0447
+    },
+    "Celeris vs RELION best configured": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.0314,
+     "median_diff": 0.0775,
+     "median_diff_per_map": 0.0447,
+     "best": "RELION mask Blush"
+    },
+    "cryoSPARC vs RELION": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "cryoSPARC ahead",
+     "floor": 0.0188,
+     "median_diff": 0.2121,
+     "median_diff_per_map": 0.2152
+    },
+    "cryoSPARC vs RELION mask": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "cryoSPARC ahead",
+     "floor": 0.0188,
+     "median_diff": 0.1482,
+     "median_diff_per_map": 0.122
+    },
+    "cryoSPARC vs RELION mask Blush": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "cryoSPARC ahead",
+     "floor": 0.0314,
+     "median_diff": 0.1272,
+     "median_diff_per_map": 0.1027
+    },
+    "cryoSPARC vs RELION best configured": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "cryoSPARC ahead",
+     "floor": 0.0314,
+     "median_diff": 0.1272,
+     "median_diff_per_map": 0.1027,
+     "best": "RELION mask Blush"
+    },
+    "RELION mask vs RELION": {
+     "frozen": "RELION mask ahead",
+     "with_floor": "RELION mask ahead",
+     "floor": 0.011,
+     "median_diff": 0.0639,
+     "median_diff_per_map": 0.0932
+    },
+    "RELION mask Blush vs RELION": {
+     "frozen": "RELION mask Blush ahead",
+     "with_floor": "RELION mask Blush ahead",
+     "floor": 0.0314,
+     "median_diff": 0.0849,
+     "median_diff_per_map": 0.1125
+    },
+    "RELION mask Blush vs RELION mask": {
+     "frozen": "RELION mask Blush ahead",
+     "with_floor": "within the floor",
+     "floor": 0.0314,
+     "median_diff": 0.021,
+     "median_diff_per_map": 0.0193
+    }
+   }
+  },
+  "p26s": {
+   "medians": {
+    "RELION": 0.2912,
+    "cryoSPARC": 0.4809,
+    "Celeris": 0.5155,
+    "RELION mask": 0.4184,
+    "RELION mask Blush": 0.4546
+   },
+   "spreads": {
+    "RELION": 0.012,
+    "cryoSPARC": 0.0123,
+    "Celeris": 0.0004,
+    "RELION mask": 0.0082,
+    "RELION mask Blush": 0.0245
+   },
+   "best_configured": "RELION mask Blush",
+   "pairs": {
+    "Celeris vs RELION": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.024,
+     "median_diff": 0.2243,
+     "median_diff_per_map": 0.1596
+    },
+    "Celeris vs RELION mask": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.0164,
+     "median_diff": 0.0971,
+     "median_diff_per_map": 0.0615
+    },
+    "Celeris vs RELION mask Blush": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.049,
+     "median_diff": 0.0609,
+     "median_diff_per_map": -0.0238
+    },
+    "Celeris vs RELION best configured": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.049,
+     "median_diff": 0.0609,
+     "median_diff_per_map": -0.0238,
+     "best": "RELION mask Blush"
+    },
+    "cryoSPARC vs RELION": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "cryoSPARC ahead",
+     "floor": 0.0246,
+     "median_diff": 0.1897,
+     "median_diff_per_map": 0.1295
+    },
+    "cryoSPARC vs RELION mask": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "cryoSPARC ahead",
+     "floor": 0.0246,
+     "median_diff": 0.0625,
+     "median_diff_per_map": 0.0314
+    },
+    "cryoSPARC vs RELION mask Blush": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.049,
+     "median_diff": 0.0263,
+     "median_diff_per_map": -0.0539
+    },
+    "cryoSPARC vs RELION best configured": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.049,
+     "median_diff": 0.0263,
+     "median_diff_per_map": -0.0539,
+     "best": "RELION mask Blush"
+    },
+    "RELION mask vs RELION": {
+     "frozen": "RELION mask ahead",
+     "with_floor": "RELION mask ahead",
+     "floor": 0.024,
+     "median_diff": 0.1272,
+     "median_diff_per_map": 0.0981
+    },
+    "RELION mask Blush vs RELION": {
+     "frozen": "RELION mask Blush ahead",
+     "with_floor": "RELION mask Blush ahead",
+     "floor": 0.049,
+     "median_diff": 0.1634,
+     "median_diff_per_map": 0.1834
+    },
+    "RELION mask Blush vs RELION mask": {
+     "frozen": "RELION mask Blush ahead",
+     "with_floor": "within the floor",
+     "floor": 0.049,
+     "median_diff": 0.0362,
+     "median_diff_per_map": 0.0853
+    }
+   }
+  },
+  "iswi": {
+   "medians": {
+    "RELION": 0.3185,
+    "cryoSPARC": 0.3627,
+    "Celeris": 0.3983,
+    "RELION mask Blush": 0.3931,
+    "RELION mask": 0.3672
+   },
+   "spreads": {
+    "RELION": 0.0021,
+    "cryoSPARC": 0.0115,
+    "Celeris": 0.0018,
+    "RELION mask Blush": 0.0024,
+    "RELION mask": 0.0019
+   },
+   "best_configured": "RELION mask Blush",
+   "pairs": {
+    "Celeris vs RELION": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.0042,
+     "median_diff": 0.0798,
+     "median_diff_per_map": 0.0776
+    },
+    "Celeris vs RELION mask": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.0038,
+     "median_diff": 0.0311,
+     "median_diff_per_map": 0.0287
+    },
+    "Celeris vs RELION mask Blush": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.0048,
+     "median_diff": 0.0052,
+     "median_diff_per_map": -0.0055
+    },
+    "Celeris vs RELION best configured": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.0048,
+     "median_diff": 0.0052,
+     "median_diff_per_map": -0.0055,
+     "best": "RELION mask Blush"
+    },
+    "cryoSPARC vs RELION": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "cryoSPARC ahead",
+     "floor": 0.023,
+     "median_diff": 0.0442,
+     "median_diff_per_map": 0.0447
+    },
+    "cryoSPARC vs RELION mask": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.023,
+     "median_diff": -0.0045,
+     "median_diff_per_map": -0.0042
+    },
+    "cryoSPARC vs RELION mask Blush": {
+     "frozen": "RELION mask Blush ahead",
+     "with_floor": "RELION mask Blush ahead",
+     "floor": 0.023,
+     "median_diff": -0.0304,
+     "median_diff_per_map": -0.0384
+    },
+    "cryoSPARC vs RELION best configured": {
+     "frozen": "RELION best configured ahead",
+     "with_floor": "RELION best configured ahead",
+     "floor": 0.023,
+     "median_diff": -0.0304,
+     "median_diff_per_map": -0.0384,
+     "best": "RELION mask Blush"
+    },
+    "RELION mask vs RELION": {
+     "frozen": "RELION mask ahead",
+     "with_floor": "RELION mask ahead",
+     "floor": 0.0042,
+     "median_diff": 0.0487,
+     "median_diff_per_map": 0.0489
+    },
+    "RELION mask Blush vs RELION": {
+     "frozen": "RELION mask Blush ahead",
+     "with_floor": "RELION mask Blush ahead",
+     "floor": 0.0048,
+     "median_diff": 0.0746,
+     "median_diff_per_map": 0.0831
+    },
+    "RELION mask Blush vs RELION mask": {
+     "frozen": "RELION mask Blush ahead",
+     "with_floor": "RELION mask Blush ahead",
+     "floor": 0.0048,
+     "median_diff": 0.0259,
+     "median_diff_per_map": 0.0342
+    }
+   }
+  },
+  "rnap0": {
+   "medians": {
+    "RELION": 0.1207,
+    "cryoSPARC": 0.1852,
+    "Celeris": 0.1459,
+    "RELION mask Blush": 0.1417,
+    "RELION mask": 0.1508
+   },
+   "spreads": {
+    "RELION": 0.0143,
+    "cryoSPARC": 0.0131,
+    "Celeris": 0.0028,
+    "RELION mask Blush": 0.0099,
+    "RELION mask": 0.0083
+   },
+   "best_configured": "RELION mask",
+   "pairs": {
+    "Celeris vs RELION": {
+     "frozen": "Celeris ahead",
+     "with_floor": "within the floor",
+     "floor": 0.0286,
+     "median_diff": 0.0252,
+     "median_diff_per_map": 0.0334
+    },
+    "Celeris vs RELION mask": {
+     "frozen": "RELION mask ahead",
+     "with_floor": "within the floor",
+     "floor": 0.0166,
+     "median_diff": -0.0049,
+     "median_diff_per_map": -0.0278
+    },
+    "Celeris vs RELION mask Blush": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.0198,
+     "median_diff": 0.0042,
+     "median_diff_per_map": -0.0229
+    },
+    "Celeris vs RELION best configured": {
+     "frozen": "RELION best configured ahead",
+     "with_floor": "within the floor",
+     "floor": 0.0166,
+     "median_diff": -0.0049,
+     "median_diff_per_map": -0.0278,
+     "best": "RELION mask"
+    },
+    "cryoSPARC vs RELION": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "cryoSPARC ahead",
+     "floor": 0.0286,
+     "median_diff": 0.0645,
+     "median_diff_per_map": 0.067
+    },
+    "cryoSPARC vs RELION mask": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "within the floor",
+     "floor": 0.0262,
+     "median_diff": 0.0344,
+     "median_diff_per_map": 0.0058
+    },
+    "cryoSPARC vs RELION mask Blush": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "within the floor",
+     "floor": 0.0262,
+     "median_diff": 0.0435,
+     "median_diff_per_map": 0.0107
+    },
+    "cryoSPARC vs RELION best configured": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "within the floor",
+     "floor": 0.0262,
+     "median_diff": 0.0344,
+     "median_diff_per_map": 0.0058,
+     "best": "RELION mask"
+    },
+    "RELION mask vs RELION": {
+     "frozen": "RELION mask ahead",
+     "with_floor": "RELION mask ahead",
+     "floor": 0.0286,
+     "median_diff": 0.0301,
+     "median_diff_per_map": 0.0612
+    },
+    "RELION mask Blush vs RELION": {
+     "frozen": "RELION mask Blush ahead",
+     "with_floor": "within the floor",
+     "floor": 0.0286,
+     "median_diff": 0.021,
+     "median_diff_per_map": 0.0563
+    },
+    "RELION mask Blush vs RELION mask": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.0198,
+     "median_diff": -0.0091,
+     "median_diff_per_map": -0.0049
+    }
+   }
+  },
+  "trpv5": {
+   "medians": {
+    "RELION": 0.0364,
+    "cryoSPARC": 0.1904,
+    "Celeris": 0.2373,
+    "RELION mask Blush": 0.0788,
+    "RELION mask": 0.0792
+   },
+   "spreads": {
+    "RELION": 0.0171,
+    "cryoSPARC": 0.0073,
+    "Celeris": 0.0018,
+    "RELION mask Blush": 0.0025,
+    "RELION mask": 0.0096
+   },
+   "best_configured": "RELION mask",
+   "pairs": {
+    "Celeris vs RELION": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.0342,
+     "median_diff": 0.2009,
+     "median_diff_per_map": 0.1877
+    },
+    "Celeris vs RELION mask": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.0192,
+     "median_diff": 0.1581,
+     "median_diff_per_map": 0.1288
+    },
+    "Celeris vs RELION mask Blush": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.005,
+     "median_diff": 0.1585,
+     "median_diff_per_map": 0.1297
+    },
+    "Celeris vs RELION best configured": {
+     "frozen": "Celeris ahead",
+     "with_floor": "Celeris ahead",
+     "floor": 0.0192,
+     "median_diff": 0.1581,
+     "median_diff_per_map": 0.1288,
+     "best": "RELION mask"
+    },
+    "cryoSPARC vs RELION": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "cryoSPARC ahead",
+     "floor": 0.0342,
+     "median_diff": 0.154,
+     "median_diff_per_map": 0.1293
+    },
+    "cryoSPARC vs RELION mask": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "cryoSPARC ahead",
+     "floor": 0.0192,
+     "median_diff": 0.1112,
+     "median_diff_per_map": 0.0704
+    },
+    "cryoSPARC vs RELION mask Blush": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "cryoSPARC ahead",
+     "floor": 0.0146,
+     "median_diff": 0.1116,
+     "median_diff_per_map": 0.0713
+    },
+    "cryoSPARC vs RELION best configured": {
+     "frozen": "cryoSPARC ahead",
+     "with_floor": "cryoSPARC ahead",
+     "floor": 0.0192,
+     "median_diff": 0.1112,
+     "median_diff_per_map": 0.0704,
+     "best": "RELION mask"
+    },
+    "RELION mask vs RELION": {
+     "frozen": "RELION mask ahead",
+     "with_floor": "RELION mask ahead",
+     "floor": 0.0342,
+     "median_diff": 0.0428,
+     "median_diff_per_map": 0.0589
+    },
+    "RELION mask Blush vs RELION": {
+     "frozen": "RELION mask Blush ahead",
+     "with_floor": "RELION mask Blush ahead",
+     "floor": 0.0342,
+     "median_diff": 0.0424,
+     "median_diff_per_map": 0.058
+    },
+    "RELION mask Blush vs RELION mask": {
+     "frozen": "within the spread",
+     "with_floor": "within the spread",
+     "floor": 0.0192,
+     "median_diff": -0.0004,
+     "median_diff_per_map": -0.0009
+    }
+   }
+  }
+ },
+ "tally": {
+  "Celeris vs RELION": {
+   "frozen": {
+    "Celeris ahead": 8,
+    "RELION ahead": 1
+   },
+   "with_floor": {
+    "Celeris ahead": 7,
+    "RELION ahead": 1,
+    "within the floor": 1
+   }
+  },
+  "Celeris vs RELION mask": {
+   "frozen": {
+    "Celeris ahead": 7,
+    "RELION mask ahead": 2
+   },
+   "with_floor": {
+    "Celeris ahead": 7,
+    "RELION mask ahead": 1,
+    "within the floor": 1
+   }
+  },
+  "Celeris vs RELION mask Blush": {
+   "frozen": {
+    "within the spread": 4,
+    "RELION mask Blush ahead": 2,
+    "Celeris ahead": 3
+   },
+   "with_floor": {
+    "within the spread": 4,
+    "RELION mask Blush ahead": 2,
+    "Celeris ahead": 3
+   }
+  },
+  "Celeris vs RELION best configured": {
+   "frozen": {
+    "within the spread": 3,
+    "RELION best configured ahead": 3,
+    "Celeris ahead": 3
+   },
+   "with_floor": {
+    "within the spread": 3,
+    "RELION best configured ahead": 2,
+    "Celeris ahead": 3,
+    "within the floor": 1
+   }
+  },
+  "cryoSPARC vs RELION": {
+   "frozen": {
+    "cryoSPARC ahead": 7,
+    "not read": 1,
+    "RELION ahead": 1
+   },
+   "with_floor": {
+    "cryoSPARC ahead": 7,
+    "not read": 1,
+    "RELION ahead": 1
+   }
+  },
+  "cryoSPARC vs RELION mask": {
+   "frozen": {
+    "cryoSPARC ahead": 6,
+    "not read": 1,
+    "RELION mask ahead": 1,
+    "within the spread": 1
+   },
+   "with_floor": {
+    "cryoSPARC ahead": 5,
+    "not read": 1,
+    "RELION mask ahead": 1,
+    "within the spread": 1,
+    "within the floor": 1
+   }
+  },
+  "cryoSPARC vs RELION mask Blush": {
+   "frozen": {
+    "within the spread": 3,
+    "cryoSPARC ahead": 4,
+    "not read": 1,
+    "RELION mask Blush ahead": 1
+   },
+   "with_floor": {
+    "within the spread": 3,
+    "within the floor": 2,
+    "not read": 1,
+    "cryoSPARC ahead": 2,
+    "RELION mask Blush ahead": 1
+   }
+  },
+  "cryoSPARC vs RELION best configured": {
+   "frozen": {
+    "within the spread": 2,
+    "cryoSPARC ahead": 4,
+    "not read": 1,
+    "RELION best configured ahead": 2
+   },
+   "with_floor": {
+    "within the spread": 2,
+    "within the floor": 2,
+    "not read": 1,
+    "RELION best configured ahead": 2,
+    "cryoSPARC ahead": 2
+   }
+  },
+  "RELION mask vs RELION": {
+   "frozen": {
+    "within the spread": 1,
+    "RELION mask ahead": 8
+   },
+   "with_floor": {
+    "within the spread": 1,
+    "RELION mask ahead": 7,
+    "within the floor": 1
+   }
+  },
+  "RELION mask Blush vs RELION": {
+   "frozen": {
+    "RELION mask Blush ahead": 8,
+    "RELION ahead": 1
+   },
+   "with_floor": {
+    "RELION mask Blush ahead": 6,
+    "within the floor": 2,
+    "RELION ahead": 1
+   }
+  },
+  "RELION mask Blush vs RELION mask": {
+   "frozen": {
+    "RELION mask Blush ahead": 5,
+    "within the spread": 3,
+    "RELION mask ahead": 1
+   },
+   "with_floor": {
+    "RELION mask Blush ahead": 3,
+    "within the spread": 3,
+    "RELION mask ahead": 1,
+    "within the floor": 2
+   }
+  }
+ }
+}

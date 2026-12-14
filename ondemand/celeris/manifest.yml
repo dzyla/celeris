@@ -1,0 +1,15 @@
+---
+# Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+# terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+
+name: Celeris
+category: Interactive Apps
+subcategory: Servers
+role: batch_connect
+icon: fa://atom
+description: |
+  The [Celeris](https://github.com/dzyla/celeris) cryo-EM dashboard on a compute node: movies to maps, with the
+  node's GPUs for its jobs. The session lasts as long as the requested time; jobs still running when it ends are
+  stopped, and resume where they stopped when a new session opens the same project.

@@ -1,0 +1,45 @@
+{
+ "name": "cb1",
+ "title": "CB1-Gi complex, EMPIAR-10288 (movies 4-825: those of the first gain reference)",
+ "source": "EMPIAR-10288 (Krishna Kumar et al. 2019): Titan Krios, K2 Summit counting, 0.86 A/px, 300 kV, 40 frames, 50 e/A2 (EMD-0339); two gain references in the deposition (CountRef 00000, 00826): the movies before 00826 with the first",
+ "movies": "$CELERIS_E2E_DATA/cb1/*.tif",
+ "gain": "$CELERIS_E2E_DATA/cb1/CountRef_CB1__00000_Feb18_23.26.46.dm4",
+ "acquisition": {
+  "apix": 0.86,
+  "kv": 300.0,
+  "cs_mm": 2.7,
+  "amp_contrast": 0.1,
+  "dose_total": 50.0
+ },
+ "sym": "C1",
+ "diameter_a": 100.0,
+ "model": "6N4B",
+ "model_dir": "$CELERIS_E2E_DATA/models",
+ "bands": [
+  [
+   8,
+   5
+  ],
+  [
+   5,
+   4
+  ],
+  [
+   4.5,
+   3.6
+  ],
+  [
+   3.6,
+   3.2
+  ]
+ ],
+ "post": [
+  "CtfRefine",
+  "Refine3D",
+  "Polish",
+  "Refine3D"
+ ],
+ "reference": "EMD-0339 (3.0 A, all 2,756 movies, cryoSPARC / RELION per the paper)",
+ "map": "EMD-0339",
+ "score_note": "denmod_eval.dock does not place 6N4B in our CB1 maps (map-model FSC ~0, FSC 0.5 at 32 A); scored by FSC against EMD-0339 instead"
+}

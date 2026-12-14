@@ -1,0 +1,72 @@
+{
+ "image": "d3d.png",
+ "width_px": 2400,
+ "height_px": 1600,
+ "zoom": 4.0,
+ "tilt_deg": -62,
+ "at_a": [
+  2750.0,
+  2300.0,
+  0.0
+ ],
+ "px_per_a": 0.49632,
+ "depth": "dz - median dz of the picks (A; > 0 deeper, nearer the objective lens); the image plane at the median",
+ "depth_range_a": [
+  -1200.0,
+  1200.0
+ ],
+ "copies": 251,
+ "micrograph_alpha": 0.45,
+ "lowpass_a": 40.0,
+ "samples": 512,
+ "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 5090/PCIe/SSE2, OpenGL ES 3.2)",
+ "camera": {
+  "q": [
+   0.51504,
+   0,
+   0,
+   0.85717
+  ],
+  "dist": 0.475,
+  "pan": [
+   0,
+   0
+  ],
+  "ctr": [
+   -0.04951,
+   0.02158,
+   0
+  ]
+ },
+ "level": 0.000612586,
+ "smooth_a": 30.0,
+ "level_note": "the level enclosing 70 % of the volume of the template's default surface (0.0003307); 2.60 sd above the template map's mean",
+ "placement_check": {
+  "particles": 222,
+  "r_at_poses": 0.0996,
+  "controls": {
+   "mirrored_y": 0.0018,
+   "transposed": 0.0026,
+   "hand_flipped": 0.0023,
+   "random_rotation": -0.0012
+  },
+  "z": 8.45,
+  "what": "PlaceMolecules: CTF-modulated projections of the template at the picks' poses correlated with image 113, against controls"
+ },
+ "compare_with_audit": {
+  "picks": 251,
+  "audit_picks": 251,
+  "position_max_a": 0.0019,
+  "defocus_offset_max_diff_a": 0.71,
+  "rot_tilt_psi_max_diff_deg": 0.0026,
+  "z_max_diff": 2e-05,
+  "what": "TemplateMatch job of prep_fig5_d3d.py (release-candidate code, the record's commit 9c46b128) vs the audit run's output of image 113 (record tm2d-audit-rc)"
+ },
+ "scripts": [
+  "prep_fig5_d3d.py",
+  "fig5_d3d_render.py"
+ ],
+ "level_sd": 2.6,
+ "level_volume_fraction": 0.7,
+ "scripts_note": "the manuscript's figure scripts (not part of the software release)"
+}

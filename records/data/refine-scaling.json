@@ -1,0 +1,601 @@
+{
+  "arguments": {
+    "case": "r153",
+    "data": "153,345 particles at 320 px, 1.2445 A per px, D2 (source mapping private)",
+    "model": "the case's deposited model (ID private)",
+    "band_a": [
+      3.2,
+      2.6
+    ],
+    "start_map": "Celeris ab initio map (64 px)",
+    "celeris_settings": "Refine3D defaults, sym D2",
+    "cryosparc_settings": "homogeneous refinement defaults, symmetry D2 (job J85 of the benchmark project; J198 repeat)"
+  },
+  "date": "2026-11-17 to 2026-11-18",
+  "scripts": [
+    "refscale driver (Refine3D inline, CELERIS_PROFILE_3D=1)",
+    "scripts csbench_score (--no-refine --dock-once, CPU)",
+    "cryosparc-tools subset driver"
+  ],
+  "status": {
+    "done": [
+      "Celeris 153k timing and stage profile on an RTX 5090",
+      "153k map-model pair, both scorings",
+      "half-map common-mask pair",
+      "J85 iteration structure",
+      "per-particle pose comparison",
+      "Celeris reconstruction at J85 poses",
+      "Celeris reconstruction at its own poses (control)",
+      "same-card comparison on the RTX PRO 4000 J85 ran on (3 Celeris runs, gated on load)",
+      "Celeris scaling 5k-153k on an RTX 5090",
+      "cryoSPARC runs on an RTX 5090 (NFS-affected, not used)"
+    ],
+    "not_used": [
+      "runs under other users' load or on a shared card (2026-11-17 evening; the 2026-11-18 sequence started at load 89)",
+      "cryoSPARC on the RTX 5090: project on an NFS-mounted HDD with synchronous writes"
+    ]
+  },
+  "hardware": {
+    "celeris": "one RTX 5090 (32 GB), Threadripper PRO 9955WX workstation, 1-min load average about 3, card held through the GPU ledger, no other compute process on it during the run",
+    "cryosparc_J85": "one RTX PRO 4000 Blackwell (24 GB), same CPU model, cryoSPARC v5.0.6, 2026-11-04; one idle GPU per the benchmark page; host load not recorded",
+    "celeris_same_card": "one RTX PRO 4000 Blackwell (24 GB), the J85 card; Threadripper PRO 9955WX workstation"
+  },
+  "celeris_153k": {
+    "commit": "e90d2248",
+    "seconds": 232.2,
+    "resolution_a": 2.67,
+    "resolution_interp_a": 2.662,
+    "iterations_run": 9,
+    "n_iter": 10,
+    "stop": "poses converged at the finest step (0.5 deg) after iteration 9",
+    "store": "int8 packed spectra, 12.6 GB pinned host RAM",
+    "pad": 2,
+    "box": 320,
+    "stages_end_s": [
+      {
+        "stage": "particles loaded (page cache warm)",
+        "end_s": 18.1
+      },
+      {
+        "stage": "it 1: global search at 30 A (13.5 s) + local",
+        "end_s": 40.0,
+        "align_a": 30.0,
+        "step_deg": 5.75
+      },
+      {
+        "stage": "it 2 with rescue of all particles (10.9 s)",
+        "end_s": 67.7,
+        "align_a": 16.59,
+        "step_deg": 5.75
+      },
+      {
+        "stage": "it 3",
+        "end_s": 74.0,
+        "align_a": 10.48,
+        "step_deg": 5.75
+      },
+      {
+        "stage": "it 4 with rescue of all particles (17.0 s)",
+        "end_s": 98.5,
+        "align_a": 7.11,
+        "step_deg": 5.75
+      },
+      {
+        "stage": "it 5",
+        "end_s": 109.5,
+        "align_a": 5.04,
+        "step_deg": 2.88
+      },
+      {
+        "stage": "it 6",
+        "end_s": 127.9,
+        "align_a": 3.65,
+        "step_deg": 1.44,
+        "estep_s": 14.1,
+        "e_project_s": 10.2
+      },
+      {
+        "stage": "it 7",
+        "end_s": 155.9,
+        "align_a": 2.75,
+        "step_deg": 0.72,
+        "estep_s": 21.2,
+        "e_project_s": 16.1,
+        "backproject_s": 5.6
+      },
+      {
+        "stage": "it 8",
+        "end_s": 184.7,
+        "align_a": 2.74,
+        "step_deg": 0.5,
+        "estep_s": 21.1,
+        "e_project_s": 16.0,
+        "backproject_s": 6.4
+      },
+      {
+        "stage": "it 9",
+        "end_s": 216.2,
+        "align_a": 2.74,
+        "step_deg": 0.5,
+        "estep_s": 22.9,
+        "e_project_s": 16.9,
+        "backproject_s": 7.3
+      },
+      {
+        "stage": "final reconstruction + FSC",
+        "end_s": 223.3
+      },
+      {
+        "stage": "sharpening, local resolution, outputs",
+        "end_s": 232.0
+      }
+    ],
+    "passes_over_all_particles": "1 global search, 9 local iterations (iteration 1 is the global and a local search), 2 rescue screens: 12 search passes (cropped working box per band; full box 320 from iteration 7)"
+  },
+  "celeris_subsets_rtx5090": [
+    {
+      "n": 5000,
+      "seconds": 44.1,
+      "resolution_a": 3.24,
+      "note": "first run of the session on its stacks: cold read at 330 MB per s and about 14 s more in iteration 1"
+    },
+    {
+      "n": 10000,
+      "seconds": 32.3,
+      "resolution_a": 3.14
+    },
+    {
+      "n": 153345,
+      "seconds": 232.2,
+      "resolution_a": 2.67
+    }
+  ],
+  "cryosparc_J85": {
+    "process_s": 373.8,
+    "full_run_s": 368.4,
+    "iterations": 6,
+    "box": 320,
+    "zero_padding": 1.0,
+    "per_iteration": [
+      {
+        "it": 0,
+        "images": 4500,
+        "align_a": 30.0,
+        "e_m_s": 4.9,
+        "total_s": 18.2
+      },
+      {
+        "it": 1,
+        "images": 19738,
+        "align_a": 6.94,
+        "e_m_s": 9.8,
+        "total_s": 32.7
+      },
+      {
+        "it": 2,
+        "images": 41512,
+        "align_a": 3.31,
+        "e_m_s": 20.5,
+        "total_s": 43.7
+      },
+      {
+        "it": 3,
+        "images": 47274,
+        "align_a": 2.9,
+        "e_m_s": 26.7,
+        "total_s": 50.3
+      },
+      {
+        "it": 4,
+        "images": 153345,
+        "align_a": 2.85,
+        "e_m_s": 66.8,
+        "total_s": 90.9
+      },
+      {
+        "it": 5,
+        "images": 153345,
+        "align_a": 2.65,
+        "e_m_s": 79.0,
+        "total_s": 110.5
+      }
+    ],
+    "full_set_equivalents": 2.74
+  },
+  "scores_153k": {
+    "mask": {
+      "volume_nm3": 1428.8,
+      "kind": "auto mask of the summed half maps of both maps"
+    },
+    "b_matched": -93.5,
+    "half_maps_common_mask": {
+      "celeris": {
+        "fsc_0143_a": 2.673,
+        "interp_a": 2.663,
+        "fsc_05_a": 2.95,
+        "unmasked_a": 3.264,
+        "band_mean": 0.4045,
+        "cfar": 0.771,
+        "b_auto": -94.3
+      },
+      "cryosparc_J85": {
+        "fsc_0143_a": 2.691,
+        "interp_a": 2.689,
+        "fsc_05_a": 2.994,
+        "unmasked_a": 3.319,
+        "band_mean": 0.3826,
+        "cfar": 0.757,
+        "b_auto": -92.8
+      }
+    },
+    "map_model_one_placement": {
+      "how": "the model docked once into the mean of both matched-B sharpened maps (cc 0.740), scored against each",
+      "celeris": {
+        "model_mask_band_mean": 0.5842,
+        "model_mask_fsc05_a": 2.77,
+        "common_mask_band_mean": 0.5509,
+        "common_mask_fsc05_a": 2.82
+      },
+      "cryosparc_J85": {
+        "model_mask_band_mean": 0.5791,
+        "model_mask_fsc05_a": 2.78,
+        "common_mask_band_mean": 0.5382,
+        "common_mask_fsc05_a": 2.82
+      }
+    },
+    "map_model_own_placement": {
+      "how": "the model docked into each map separately",
+      "celeris": {
+        "dock_cc": 0.7417,
+        "model_mask_band_mean": 0.5971,
+        "model_mask_fsc05_a": 2.75,
+        "common_mask_band_mean": 0.5631,
+        "common_mask_fsc05_a": 2.8
+      },
+      "cryosparc_J85": {
+        "dock_cc": 0.7494,
+        "model_mask_band_mean": 0.5505,
+        "model_mask_fsc05_a": 2.8,
+        "common_mask_band_mean": 0.5116,
+        "common_mask_fsc05_a": 2.84
+      }
+    },
+    "earlier_record": "commit 5443bdc map: map-model band mean 0.541 against 0.592 for J85 (per-map docking, another mask); superseded"
+  },
+  "poses_153k": {
+    "matched": 153212,
+    "how": "Celeris job vs J85 imported into Celeris (both in Celeris's convention), smallest angle over the four D2 operators; particles matched by defocus, pick score and slice",
+    "angle_deg_percentiles": {
+      "p10": 0.19,
+      "p25": 0.27,
+      "p50": 0.39,
+      "p75": 0.58,
+      "p90": 23.0,
+      "p95": 71.66,
+      "p99": 97.02
+    },
+    "share_above_deg": {
+      "1": 0.176,
+      "2": 0.1608,
+      "5": 0.1398,
+      "10": 0.1216,
+      "20": 0.1037
+    },
+    "shift_diff_a_percentiles": {
+      "p50": 0.12,
+      "p90": 5.71,
+      "p99": 42.49
+    },
+    "by_group": [
+      {
+        "group": "agree < 1 deg",
+        "n": 126246,
+        "celeris_fit_median": 0.0965,
+        "celeris_scale_p10": 0.83,
+        "celeris_scale_median": 1.03,
+        "shift_diff_median_a": 0.1
+      },
+      {
+        "group": "1-5 deg",
+        "n": 5540,
+        "celeris_fit_median": 0.0731,
+        "celeris_scale_p10": 0.44,
+        "celeris_scale_median": 0.64,
+        "shift_diff_median_a": 0.9
+      },
+      {
+        "group": "5-20 deg",
+        "n": 5538,
+        "celeris_fit_median": 0.0619,
+        "celeris_scale_p10": 0.4,
+        "celeris_scale_median": 0.47,
+        "shift_diff_median_a": 3.8
+      },
+      {
+        "group": "> 20 deg",
+        "n": 15888,
+        "celeris_fit_median": 0.0585,
+        "celeris_scale_p10": 0.38,
+        "celeris_scale_median": 0.46,
+        "shift_diff_median_a": 16.9
+      }
+    ],
+    "lowest_fit_share_disagreeing_5deg": {
+      "lowest 10 %": 0.733,
+      "lowest 20 %": 0.524,
+      "lowest 50 %": 0.253,
+      "all": 0.14
+    },
+    "celeris_reconstruction_at_J85_poses": {
+      "resolution_a": 2.71,
+      "soft_sphere_a": 3.04,
+      "unmasked_a": 3.43,
+      "settings": "Reconstruct, D2, pad 1, no per-particle scales, CPU",
+      "control_at_celeris_poses": {
+        "resolution_a": 2.69,
+        "settings": "same (pad 1, no per-particle scales, CPU)"
+      },
+      "conclusion": "no resolved difference in aggregate reconstruction resolution (2.69 vs 2.71 A); does not isolate the disagreeing particles or measure pose accuracy"
+    }
+  },
+  "same_card_rtx_pro_4000": {
+    "card": "RTX PRO 4000 Blackwell (24 GB), the card J85 ran on (same PCI slot)",
+    "protocol": "Celeris Refine3D defaults, same particles, start map and D2 as J85; stacks and project on local NVMe; card held alone through the GPU ledger; each run started at a 1-min load below 15; nvidia-smi sampled every 10 s; time = job run_started to run_finished (J85: started to completed)",
+    "commit": "e90d2248",
+    "celeris_runs": [
+      {
+        "run": 1,
+        "process_s": 474.0,
+        "resolution_a": 2.67,
+        "interp_a": 2.662,
+        "load1_range": [
+          2.16,
+          7.68
+        ],
+        "samples": 47,
+        "samples_own_process_only": 47
+      },
+      {
+        "run": 2,
+        "process_s": 460.5,
+        "resolution_a": 2.67,
+        "interp_a": 2.662,
+        "load1_range": [
+          1.84,
+          5.04
+        ],
+        "samples": 46,
+        "samples_own_process_only": 46,
+        "note": "waited about 3 min for another job to release the card; run_started precedes the slot grant by about 15 s"
+      },
+      {
+        "run": 3,
+        "process_s": 467.4,
+        "resolution_a": 2.67,
+        "interp_a": 2.662,
+        "load1_range": [
+          1.45,
+          7.17
+        ],
+        "samples": 46,
+        "samples_own_process_only": 46
+      }
+    ],
+    "celeris_median_s": 467.4,
+    "cryosparc_J85_process_s": 373.8,
+    "ratio_celeris_to_cryosparc": 1.25,
+    "stages_run1_s": {
+      "load": 14.7,
+      "it1_end": 59.2,
+      "rescue_it2": 40.8,
+      "rescue_it4": 53.1,
+      "it6_to_it9": [
+        46.0,
+        68.7,
+        69.9,
+        69.7
+      ],
+      "final_reconstruction_and_sharpen": 29.0,
+      "iterations": 9
+    },
+    "scores_median_run_vs_J85": {
+      "scorer": "csbench_score --no-refine --dock-once (GPU)",
+      "common_mask_nm3": 1429.1,
+      "b_matched": -93.5,
+      "one_placement": "the model docked once into the mean of both matched-B sharpened maps, cc 0.735",
+      "celeris": {
+        "fsc_0143_a": 2.673,
+        "interp_a": 2.664,
+        "fsc_05_a": 2.95,
+        "unmasked_a": 3.264,
+        "half_band_mean": 0.4051,
+        "cfar": 0.77,
+        "mm_one_placement_model_mask": 0.5969,
+        "mm_one_placement_common_mask": 0.5628,
+        "mm_fsc05_a": 2.75,
+        "mm_own_placement_model_mask": 0.5837,
+        "mm_own_placement_common_mask": 0.5503
+      },
+      "cryosparc_J85": {
+        "fsc_0143_a": 2.691,
+        "interp_a": 2.689,
+        "fsc_05_a": 2.994,
+        "unmasked_a": 3.319,
+        "half_band_mean": 0.3825,
+        "cfar": 0.757,
+        "mm_one_placement_model_mask": 0.5905,
+        "mm_one_placement_common_mask": 0.5487,
+        "mm_fsc05_a": 2.77,
+        "mm_own_placement_model_mask": 0.5505,
+        "mm_own_placement_common_mask": 0.5116
+      }
+    },
+    "interpretation": "not isolated by these runs: the time difference comes from the number of passes (12 against about 2.7), chiefly iterations 6-9 and the two rescues"
+  },
+  "celeris_rtx5090_2026_11_18": {
+    "conditions": "back to back, 1-min load at start 0.2-1.3, peak 6.2; one process on the card per run",
+    "rows": [
+      {
+        "n": 5000,
+        "s": 26.0,
+        "res_a": 3.24
+      },
+      {
+        "n": 10000,
+        "s": 30.4,
+        "res_a": 3.14
+      },
+      {
+        "n": 20000,
+        "s": [
+          42.1,
+          42.5,
+          42.5
+        ],
+        "res_a": [
+          3.04,
+          3.02,
+          2.99
+        ],
+        "note": "3 random subsets"
+      },
+      {
+        "n": 40000,
+        "s": 64.5,
+        "res_a": 2.89
+      },
+      {
+        "n": 80000,
+        "s": 109.2,
+        "res_a": 2.77
+      },
+      {
+        "n": 153345,
+        "s": [
+          199.7,
+          195.4,
+          193.1
+        ],
+        "median_s": 195.4,
+        "res_a": 2.67,
+        "note": "3 repeats"
+      }
+    ]
+  },
+  "cryosparc_rtx5090_nfs_affected": {
+    "not_used": true,
+    "why": "project on an HDD of the other machine mounted over NFS with synchronous writes; every iteration's output writes went over it",
+    "rows": [
+      {
+        "job": "J85 reference (local NVMe, PRO 4000)",
+        "n": 153345,
+        "process_s": 373.8,
+        "full_run_s": 368.4,
+        "iterations": 6,
+        "output_write_s": [
+          1.858,
+          2.001,
+          2.024,
+          1.938,
+          1.945,
+          2.054
+        ],
+        "output_total_s": 11.8,
+        "module_import_s": 4.0
+      },
+      {
+        "job": "5090 cold, fills the SSD cache",
+        "n": 153345,
+        "process_s": 807.5,
+        "full_run_s": 790.1,
+        "iterations": 7,
+        "output_write_s": [
+          22.749,
+          23.151,
+          25.821,
+          30.842,
+          25.136,
+          13.67,
+          34.236
+        ],
+        "output_total_s": 175.6,
+        "module_import_s": 10.8,
+        "filter_radius_final_a": 2.612
+      },
+      {
+        "job": "5090 cache-warm",
+        "n": 153345,
+        "process_s": 611.5,
+        "full_run_s": 589.2,
+        "iterations": 7,
+        "output_write_s": [
+          33.905,
+          35.493,
+          37.072,
+          34.165,
+          39.207,
+          38.225,
+          40.083
+        ],
+        "output_total_s": 258.1,
+        "module_import_s": 15.7,
+        "full_pass_s": [
+          46.955,
+          49.344
+        ],
+        "filter_radius_final_a": 2.604
+      },
+      {
+        "job": "5090",
+        "n": 5000,
+        "process_s": 482.8,
+        "full_run_s": 453.4,
+        "iterations": 5,
+        "output_write_s": [
+          64.599,
+          76.239,
+          59.869,
+          56.936,
+          43.868
+        ],
+        "output_total_s": 301.5,
+        "module_import_s": 24.6,
+        "filter_radius_final_a": 3.17
+      }
+    ],
+    "derived_not_measured": {
+      "output_write_excess_over_J85_s": {
+        "153k cache-warm": 244,
+        "5k": 291
+      },
+      "153k_cache_warm_without_excess_s": 367
+    },
+    "stopped": "10k-80k runs stopped: the NFS writes loaded the other machine during the timed Celeris runs"
+  },
+  "not_used_runs": {
+    "evening_2026_11_17": {
+      "load1": "77-99 on 32 threads",
+      "cryosparc_153k_process_s": 770.3,
+      "cryosparc_full_pass_s": [
+        158.8,
+        165.6
+      ],
+      "card_note": "queued to cryoSPARC GPU id 1, a PRO 4000 that also carried other users' jobs (cryoSPARC GPU ids differ from nvidia-smi's)",
+      "celeris_40k_on_pro6000": {
+        "s": 232.7,
+        "res_a": 2.89
+      }
+    },
+    "sequence_2026_11_18_load89": {
+      "celeris_153k_s": 877.8,
+      "later_runs_load_3_to_10": {
+        "celeris_153k_s": [
+          464.7,
+          484.3
+        ],
+        "cryosparc_153k_s": 411.4
+      },
+      "note": "superseded by the gated runs"
+    }
+  }
+}

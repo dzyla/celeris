@@ -1,0 +1,472 @@
+{
+"admin": {
+"title": "Atomic resolution cryo-EM structure of beta-galactosidase"
+},
+"crossreferences": {
+"citation_list": {
+"primary_citation": {
+"citation_type": {
+"author": [
+{
+"instance_type": "author",
+"order": 1,
+"valueOf_": "Bartesaghi A"
+},
+{
+"instance_type": "author",
+"order": 2,
+"valueOf_": "Aguerrebere C"
+},
+{
+"instance_type": "author",
+"order": 3,
+"valueOf_": "Falconieri V"
+},
+{
+"instance_type": "author",
+"order": 4,
+"valueOf_": "Banerjee S"
+},
+{
+"instance_type": "author",
+"order": 5,
+"valueOf_": "Earl LA"
+},
+{
+"instance_type": "author",
+"order": 6,
+"valueOf_": "Zhu X"
+},
+{
+"instance_type": "author",
+"order": 7,
+"valueOf_": "Grigorieff N"
+},
+{
+"instance_type": "author",
+"order": 8,
+"valueOf_": "Milne JLS"
+},
+{
+"instance_type": "author",
+"order": 9,
+"valueOf_": "Sapiro G"
+},
+{
+"instance_type": "author",
+"order": 10,
+"valueOf_": "Wu X"
+},
+{
+"instance_type": "author",
+"order": 11,
+"valueOf_": "Subramaniam S"
+}
+],
+"country": "UK",
+"external_references": [
+{
+"instance_type": "external_references",
+"type_": "PUBMED",
+"valueOf_": "29754826"
+},
+{
+"instance_type": "external_references",
+"type_": "DOI",
+"valueOf_": "doi:10.1016/j.str.2018.04.004"
+},
+{
+"instance_type": "external_references",
+"type_": "ISSN",
+"valueOf_": "1878-4186"
+},
+{
+"instance_type": "external_references",
+"type_": "CSD",
+"valueOf_": "2005"
+},
+{
+"instance_type": "external_references",
+"type_": "ASTM",
+"valueOf_": "STRUE6"
+}
+],
+"first_page": "848",
+"journal": "Structure",
+"journal_abbreviation": "Structure",
+"published": true,
+"title": "Atomic Resolution Cryo-EM Structure of beta-Galactosidase.",
+"volume": "26",
+"year": "2018"
+}
+}
+},
+"pdb_list": {
+"pdb_reference": [
+{
+"instance_type": "pdb_reference",
+"pdb_id": "6cvm",
+"relationship": {
+"in_frame": "FULLOVERLAP"
+}
+}
+]
+}
+},
+"map": {
+"contour_list": {
+"contour": [
+{
+"instance_type": "contour",
+"level": 0.52,
+"primary": true,
+"source": "AUTHOR"
+}
+]
+},
+"dimensions": {
+"col": 338,
+"row": 338,
+"sec": 338
+},
+"pixel_spacing": {
+"x": {
+"units": "\u212b",
+"valueOf_": "0.637"
+},
+"y": {
+"units": "\u212b",
+"valueOf_": "0.637"
+},
+"z": {
+"units": "\u212b",
+"valueOf_": "0.637"
+}
+}
+},
+"sample": {
+"macromolecule_list": {
+"macromolecule": [
+{
+"ec_number": [
+"3.2.1.23"
+],
+"enantiomer": "LEVO",
+"instance_type": "protein_or_peptide",
+"macromolecule_id": 1,
+"molecular_weight": {
+"theoretical": {
+"units": "MDa",
+"valueOf_": "0.116181031"
+}
+},
+"name": {
+"valueOf_": "Beta-galactosidase"
+},
+"natural_source": {
+"database": "NCBI",
+"organism": {
+"ncbi": 83333,
+"valueOf_": "Escherichia coli (strain K12)"
+},
+"strain": "K12"
+},
+"number_of_copies": "4",
+"sequence": {
+"external_references": [
+{
+"instance_type": "external_references",
+"type_": "UNIPROTKB",
+"valueOf_": "P00722"
+}
+],
+"string": "MITDSLAVVLQRRDWENPGVTQLNRLAAHPPFASWRNSEEARTDRPSQQLRSLNGEWRFAWFPAPEAVPESWLECDLPEA DTVVVPSNWQMHGYDAPIYTNVTYPITVNPPFVPTENPTGCYSLTFNVDESWLQEGQTRIIFDGVNSAFHLWCNGRWVGY GQDSRLPSEFDLSAFLRAGENRLAVMVLRWSDGSYLEDQDMWRMSGIFRDVSLLHKPTTQISDFHVATRFNDDFSRAVLE AEVQMCGELRDYLRVTVSLWQGETQVASGTAPFGGEIIDERGGYADRVTLRLNVENPKLWSAEIPNLYRAVVELHTADGT LIEAEACDVGFRVVRIENGLLLLNGKPLLIRGVNRHEHHPLHGQVMDEQTMVQDILLMKQNNFNAVRCSHYPNHPLWYTL CDRYGLYVVDEANIETHGMVPMNRLTDDPRWLPAMSERVTRMVQRDRNHPSVIIWSLGNESGHGANHDALYRWIKSVDPS RPVQYEGGGADTTATDIICPMYARVDEDQPFPAVPKWSIKKWLSLPGETRPLILCEYAHAMGNSLGGFAKYWQAFRQYPR LQGGFVWDWVDQSLIKYDENGNPWSAYGGDFGDTPNDRQFCMNGLVFADRTPHPALTEAKHQQQFFQFRLSGQTIEVTSE YLFRHSDNELLHWMVALDGKPLASGEVPLDVAPQGKQLIELPELPQPESAGQLWLTVRVVQPNATAWSEAGHISAWQQWR LAENLSVTLPAASHAIPHLTTSEMDFCIELGNKRWQFNRQSGFLSQMWIGDKKQLLTPLRDQFTRAPLDNDIGVSEATRI DPNAWVERWKAAGHYQAEAALLQCTADTLADAVLITTAHAWQHQGKTLFISRKTYRIDGSGQMAITVDVVVASDTPHPAR IGLNCQLAQVAERVNWLGLGPQENYPDRLTAACFDRWDLPLSDMYTPYVFPSENGLRCGTRELNYGPHQWRGDFQFNISR YSQQQLMETSHRHLLHAEEGTWLNIDGFHMGIGGDDSWSPSVSAEFQLSAGRYHYQLVWCQ"
+}
+},
+{
+"formula": "PTQ",
+"instance_type": "ligand",
+"macromolecule_id": 2,
+"molecular_weight": {
+"theoretical": {
+"units": "MDa",
+"valueOf_": "0.00030037099999999996"
+}
+},
+"name": {
+"valueOf_": "2-phenylethyl 1-thio-beta-D-galactopyranoside"
+},
+"number_of_copies": "4"
+},
+{
+"formula": "MG",
+"instance_type": "ligand",
+"macromolecule_id": 3,
+"molecular_weight": {
+"theoretical": {
+"units": "MDa",
+"valueOf_": "2.4305e-05"
+}
+},
+"name": {
+"valueOf_": "MAGNESIUM ION"
+},
+"number_of_copies": "8"
+},
+{
+"formula": "NA",
+"instance_type": "ligand",
+"macromolecule_id": 4,
+"molecular_weight": {
+"theoretical": {
+"units": "MDa",
+"valueOf_": "2.299e-05"
+}
+},
+"name": {
+"valueOf_": "SODIUM ION"
+},
+"number_of_copies": "8"
+},
+{
+"formula": "HOH",
+"instance_type": "ligand",
+"macromolecule_id": 5,
+"molecular_weight": {
+"theoretical": {
+"units": "MDa",
+"valueOf_": "1.8015e-05"
+}
+},
+"name": {
+"valueOf_": "water"
+},
+"number_of_copies": "4194"
+}
+]
+},
+"name": {
+"valueOf_": "Escherichia coli beta-galactosidase bound to phenylethyl beta-D-thiogalactopyranoside (PETG)"
+},
+"supramolecule_list": {
+"supramolecule": [
+{
+"instance_type": "complex_supramolecule",
+"macromolecule_list": {
+"macromolecule": [
+{
+"instance_type": "macromolecule",
+"macromolecule_id": 1
+}
+]
+},
+"molecular_weight": {
+"theoretical": {
+"units": "MDa",
+"valueOf_": "0.465"
+}
+},
+"name": {
+"valueOf_": "Escherichia coli beta-galactosidase bound to phenylethyl beta-D-thiogalactopyranoside (PETG)"
+},
+"natural_source": [
+{
+"database": "NCBI",
+"instance_type": "natural_source",
+"organism": {
+"ncbi": 83333,
+"valueOf_": "Escherichia coli K-12"
+}
+}
+],
+"parent": 0,
+"supramolecule_id": 1
+}
+]
+}
+},
+"structure_determination_list": {
+"structure_determination": [
+{
+"aggregation_state": "particle",
+"image_processing": [
+{
+"final_angle_assignment": {
+"projection_matching_processing": {},
+"software_list": {
+"software": [
+{
+"instance_type": "software",
+"name": "FREALIGN",
+"version": "9.11"
+}
+]
+},
+"type_": "PROJECTION MATCHING"
+},
+"final_reconstruction": {
+"algorithm": "FOURIER SPACE",
+"applied_symmetry": {
+"point_group": "D2"
+},
+"number_images_used": 150321,
+"resolution": {
+"res_type": "BY AUTHOR",
+"units": "\u212b",
+"valueOf_": "1.9"
+},
+"resolution_method": "FSC 0.143 CUT-OFF",
+"software_list": {
+"software": [
+{
+"instance_type": "software",
+"name": "FREALIGN",
+"version": "9.11"
+}
+]
+}
+},
+"image_processing_id": 1,
+"image_recording_id": 1,
+"initial_angle_assignment": {
+"projection_matching_processing": {},
+"type_": "PROJECTION MATCHING"
+},
+"instance_type": "singleparticle_processing",
+"particle_selection": [
+{
+"instance_type": "particle_selection",
+"number_selected": 298715
+}
+],
+"startup_model": [
+{
+"instance_type": "startup_model",
+"type_of_model": "NONE"
+}
+]
+}
+],
+"instance_type": "structure_determination",
+"method": "singleParticle",
+"microscopy_list": {
+"microscopy": [
+{
+"acceleration_voltage": {
+"units": "kV",
+"valueOf_": "300"
+},
+"calibrated_defocus_max": {
+"units": "\u00b5m",
+"valueOf_": "2.0"
+},
+"calibrated_magnification": 215000.0,
+"cooling_holder_cryogen": "NITROGEN",
+"details": "Parallel beam illumination",
+"electron_source": "FIELD EMISSION GUN",
+"illumination_mode": "FLOOD BEAM",
+"image_recording_list": {
+"image_recording": [
+{
+"average_electron_dose_per_image": {
+"units": "e/\u212b^2",
+"valueOf_": "45.0"
+},
+"average_exposure_time": {
+"units": "s",
+"valueOf_": "7.6"
+},
+"details": "Raw micrographs are available from EMPIAR-10061.",
+"detector_mode": "SUPER-RESOLUTION",
+"digitization_details": {
+"frames_per_image": "1-38"
+},
+"film_or_detector_model": {
+"valueOf_": "GATAN K2 QUANTUM (4k x 4k)"
+},
+"image_recording_id": 1,
+"instance_type": "image_recording",
+"number_real_images": 1539
+}
+]
+},
+"imaging_mode": "BRIGHT FIELD",
+"instance_type": "single_particle_microscopy",
+"microscope": "FEI TITAN KRIOS",
+"microscopy_id": 1,
+"nominal_cs": {
+"units": "mm",
+"valueOf_": "2.7"
+},
+"nominal_defocus_min": {
+"units": "\u00b5m",
+"valueOf_": "0.6"
+},
+"nominal_magnification": 215000.0,
+"specialist_optics": {
+"energy_filter": {
+"lower_energy_threshold": {
+"units": "eV",
+"valueOf_": "0"
+},
+"name": "GIF Quantum LS",
+"upper_energy_threshold": {
+"units": "eV",
+"valueOf_": "20"
+}
+}
+},
+"specimen_holder_model": "FEI TITAN KRIOS AUTOGRID HOLDER",
+"temperature": {
+"temperature_max": {
+"units": "K",
+"valueOf_": "79.8"
+},
+"temperature_min": {
+"units": "K",
+"valueOf_": "79.6"
+}
+}
+}
+]
+},
+"specimen_preparation_list": {
+"specimen_preparation": [
+{
+"buffer": {
+"details": "25 mM Tris, pH 8.0, 50 mM NaCl, 2 mM MgCl2, 1.0 mM TCEP",
+"ph": 8.0
+},
+"concentration": {
+"units": "mg/mL",
+"valueOf_": "2.3"
+},
+"grid": {
+"details": "plasma cleaned",
+"material": "COPPER",
+"mesh": 200,
+"model": "Quantifoil R2/2"
+},
+"instance_type": "single_particle_preparation",
+"preparation_id": 1,
+"vitrification": {
+"chamber_humidity": {
+"units": "percentage",
+"valueOf_": "90"
+},
+"chamber_temperature": {
+"units": "K",
+"valueOf_": "90.15"
+},
+"cryogen_name": "ETHANE",
+"details": "Blot for 2 seconds before plunging.. ",
+"instrument": "LEICA EM GP"
+}
+}
+]
+},
+"structure_determination_id": 1
+}
+]
+}
+}

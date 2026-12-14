@@ -1,0 +1,1 @@
+{"maps": ["16"], "model": "17", "model_mode": "sticks", "surface": "mesh", "color_by": "element", "look": "bright", "material": "matte", "colors": {"base": "#10919e"}, "style": "paper", "lighting": "soft", "outlines": false, "background": "white", "level": {"sigma": 4}, "size": 384, "dust": true, "smooth": false, "camera": {"residue": "A:471", "span_a": 24}}

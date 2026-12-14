@@ -1,0 +1,100 @@
+{
+ "uid": "J91",
+ "project_uid": "P2",
+ "type": "patch_motion_correction_multi",
+ "title": "EMPIAR-10025 subset patch motion (1/2 crop = 1.315 A)",
+ "version_created": "v5.0.6",
+ "version": "v5.0.6",
+ "status": "completed",
+ "parents": [
+  "J80"
+ ],
+ "children": [],
+ "created_at": {
+  "$date": "2026-11-04T06:07:31.502Z"
+ },
+ "queued_at": {
+  "$date": "2026-11-04T06:07:31.563Z"
+ },
+ "started_at": {
+  "$date": "2026-11-04T06:07:34.754Z"
+ },
+ "launched_at": {
+  "$date": "2026-11-04T06:07:34.077Z"
+ },
+ "running_at": {
+  "$date": "2026-11-04T06:07:38.439Z"
+ },
+ "completed_at": {
+  "$date": "2026-11-04T06:10:36.007Z"
+ },
+ "queued_to_gpu": [
+  3
+ ],
+ "resource_spec": {
+  "cpu": 6,
+  "gpu": 1,
+  "ram": 2,
+  "ssd": false
+ },
+ "instance_information": {
+  "platform_architecture": "x86_64",
+  "cpu_model": "AMD Ryzen Threadripper PRO 9955WX 16-Cores",
+  "physical_cores": 16,
+  "max_cpu_freq": 5452.554999999996,
+  "total_memory": "122.91GB",
+  "driver_version": "13.3",
+  "toolkit_version": "12.8",
+  "CUDA_version": "12.8",
+  "nvrtc_version": "12.8",
+  "gpu_info": [
+   {
+    "id": 3,
+    "name": "NVIDIA RTX PRO 4000 Blackwell",
+    "mem": 25655508992,
+    "compute_mode": "Default",
+    "driver_version": "610.57.04"
+   }
+  ],
+  "version": "v5.0.6"
+ },
+ "inputs": {
+  "movies": [
+   {
+    "job_uid": "J80",
+    "output": "imported_movies"
+   }
+  ],
+  "doseweights": []
+ },
+ "params_spec": {
+  "output_fcrop_factor": {
+   "value": "1/2"
+  }
+ },
+ "params": {
+  "do_plots": true,
+  "num_plots": 10,
+  "random_num": null,
+  "output_f16": false,
+  "output_half_mics": true,
+  "random_num_half_mics": 200,
+  "memoryfix": true,
+  "memoryfix2": false,
+  "res_max_align": 5.0,
+  "bfactor": 500.0,
+  "frame_start": 0,
+  "frame_end": null,
+  "output_fcrop_factor": 0.5,
+  "override_total_exp": null,
+  "variable_dose": false,
+  "smooth_lambda_cal": 0.5,
+  "override_K_Z": null,
+  "override_K_Y": null,
+  "override_K_X": null,
+  "num_std_hot": 10.0,
+  "random_seed": 1414595518,
+  "random_seed_default": 1414595518,
+  "compute_num_gpus": 1
+ }
+}

@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Sun Mar 17 10:04:58 2024
+ ++++ with the following command(s): 
+`which relion_tomo_align_mpi` --i CtfRefine/job067/optimisation_set.star --ref1 Reconstruct/job068/half1.mrc --ref2 Reconstruct/job068/half2.mrc --mask mask_align.mrc --fsc PostProcess/job069/postprocess.star --theme classic --o Polish/job070/ --b 512 --r 5 --motion  --s_vel 0.2 --s_div 5000 --j 12  --pipeline_control Polish/job070/
+ ++++ 

@@ -1,0 +1,86 @@
+{
+ "objects": [
+  {
+   "map": {
+    "job": "35"
+   },
+   "level": {
+    "sigma": 4
+   },
+   "color": "#dfe2e7",
+   "color_by": "model",
+   "model_radius": 3,
+   "size": 384,
+   "dust": true,
+   "smooth": false
+  },
+  {
+   "model": {
+    "job": "36"
+   },
+   "visible": false,
+   "color_by": "single",
+   "color": "#dfe2e7"
+  }
+ ],
+ "reps": [
+  {
+   "select": "A",
+   "style": "keep",
+   "color": "#3CCFE0",
+   "object": 1
+  },
+  {
+   "select": "B",
+   "style": "keep",
+   "color": "#F2B33D",
+   "object": 1
+  },
+  {
+   "select": "C",
+   "style": "keep",
+   "color": "#DE6FB6",
+   "object": 1
+  },
+  {
+   "select": "D",
+   "style": "keep",
+   "color": "#4D8FF0",
+   "object": 1
+  }
+ ],
+ "camera": {
+  "axis": "z",
+  "turn_deg": [
+   -150,
+   0,
+   0
+  ],
+  "zoom": 1.15
+ },
+ "render_mode": "soft_studio",
+ "graphics": {
+  "raytrace": "progressive",
+  "rtLights": "sun",
+  "rtRoughness": 0.55,
+  "rtReflectivity": 0.03,
+  "specular": 0.25,
+  "rtLightSize": 0.3,
+  "rtEnvironment": 0.95,
+  "rtAoRadius": 20,
+  "rtAoStrength": 1.0,
+  "rtBounces": 2,
+  "rtDenoise": 0.5,
+  "rtTone": "filmic",
+  "exposure": 0.45,
+  "contrast": 1.1,
+  "saturation": 1.05,
+  "fov": 24,
+  "projection": "perspective",
+  "azimuth": 35,
+  "elevation": 40,
+  "dof": 0,
+  "fog": 0
+ },
+ "background": "transparent"
+}

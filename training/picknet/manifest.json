@@ -1,0 +1,19 @@
+{
+  "network": "celeris/picknet.pt (DeepPick general model)",
+  "rule": "Training sets: every micrograph of each set that holds at least one curated particle; every set weighted equally. Test sets: never in training; scored on their odd micrographs (pb.BenchSet.stems()[1::2]).",
+  "sets": {
+    "cryoppp_10028": {"role": "train", "source": "CryoPPP EMPIAR-10028", "fetch": "fetch_cryoppp.py 10028", "micrographs": 300, "particles": 26391, "excluded_as_negatives": 10303, "diameter_a": 255.1},
+    "cryoppp_10075": {"role": "train", "source": "CryoPPP EMPIAR-10075", "fetch": "fetch_cryoppp.py 10075", "micrographs": 299, "particles": 12682, "excluded_as_negatives": 1210, "diameter_a": 229.7},
+    "cryoppp_10077": {"role": "train", "source": "CryoPPP EMPIAR-10077", "fetch": "fetch_cryoppp.py 10077", "micrographs": 300, "particles": 31919, "excluded_as_negatives": 18771, "diameter_a": 213.0},
+    "cryoppp_10093": {"role": "train", "source": "CryoPPP EMPIAR-10093", "fetch": "fetch_cryoppp.py 10093", "micrographs": 295, "particles": 56394, "excluded_as_negatives": 11032, "diameter_a": 178.4},
+    "cryoppp_10005": {"role": "train", "source": "CryoPPP EMPIAR-10005", "fetch": "fetch_cryoppp.py 10005 --diameter 150", "micrographs": 29, "particles": 5374, "excluded_as_negatives": 457, "diameter_a": 150.0},
+    "cryoppp_10240": {"role": "train", "source": "CryoPPP EMPIAR-10240", "fetch": "fetch_cryoppp.py 10240", "micrographs": 299, "particles": 85958, "excluded_as_negatives": 13510, "diameter_a": 145.3},
+    "cryoppp_10289": {"role": "train", "source": "CryoPPP EMPIAR-10289", "fetch": "fetch_cryoppp.py 10289", "micrographs": 300, "particles": 61517, "excluded_as_negatives": 34833, "diameter_a": 169.6},
+    "cryoppp_10017": {"role": "train", "source": "CryoPPP EMPIAR-10017", "fetch": "fetch_cryoppp.py 10017 --diameter 180", "micrographs": 84, "particles": 49391, "excluded_as_negatives": 18201, "diameter_a": 180.0},
+    "t20s": {"role": "train", "source": "EMPIAR-10025 (19 micrographs, motion-corrected and CTF-fitted by Celeris MotionCtf; particle centres of a 3D refinement)", "fetch": "export_sets.py t20s --micrographs DIR", "micrographs": 19, "particles": 10000, "excluded_as_negatives": 0, "diameter_a": 120.0, "tables": ["data/t20s_micrographs.csv", "data/t20s_particles.csv.gz"]},
+    "cryoppp_10081": {"role": "test", "source": "CryoPPP EMPIAR-10081", "fetch": "fetch_cryoppp.py 10081 --diameter 150", "micrographs": 300, "particles": 39352, "diameter_a": 150.0},
+    "cryoppp_10345": {"role": "test", "source": "CryoPPP EMPIAR-10345", "fetch": "fetch_cryoppp.py 10345 --apix 1.345 --diameter 199.85", "micrographs": 295, "particles": 15894, "diameter_a": 199.85},
+    "bgal": {"role": "test", "source": "RELION 3 beta-galactosidase tutorial (EMPIAR-10204), particles of the tutorial's 2D-cleaned extraction", "fetch": "export_sets.py bgal --micrographs DIR", "micrographs": 24, "particles": 4452, "diameter_a": 150.0, "tables": ["data/bgal_micrographs.csv", "data/bgal_particles.csv.gz"]}
+  },
+  "not_public": "The shipped celeris/picknet.pt was trained on the nine training sets above plus 100 micrographs (4,581 particles) from our own projects, which are not distributed. Training on the nine public sets alone is the public recipe."
+}

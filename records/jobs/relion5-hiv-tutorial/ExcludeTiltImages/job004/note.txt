@@ -1,0 +1,10 @@
+
+ ++++ Executing new job on Fri Mar 15 13:37:53 2024
+ ++++ with the following command(s): 
+`which relion_python_tomo_exclude_tilt_images`  --tilt-series-star-file CtfFind/job003/tilt_series_ctf.star --cache-size 5  --output-directory ExcludeTiltImages/job004/  --pipeline_control ExcludeTiltImages/job004/
+ ++++ 
+
+ ++++ Executing new job on Mon Mar 25 18:41:53 2024
+ ++++ with the following command(s): 
+`which relion_python_tomo_exclude_tilt_images`  --tilt-series-star-file CtfFind/job003/tilt_series_ctf.star --cache-size 5  --output-directory ExcludeTiltImages/job004/  --pipeline_control ExcludeTiltImages/job004/
+ ++++ 

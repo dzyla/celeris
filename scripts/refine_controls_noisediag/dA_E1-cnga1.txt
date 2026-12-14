@@ -1,0 +1,4 @@
+CELERIS_RESEARCH_HALF2_TURN=x90 refine @CFG@ E1-cnga1 --arm on --cond noise --seed 1 --tag half2turn
+CELERIS_RESEARCH_ALIGN_CAP_A=30 refine @CFG@ E1-cnga1 --arm on --cond noise --seed 1 --tag aligncap30
+refine @CFG@ E1-cnga1 --arm on --cond noise --seed 1 --extra {"mask":"none"} --tag masknone
+measure @CFG@ E1-cnga1 --labels rf_on_noise_half2turn_s1 rf_on_noise_aligncap30_s1 rf_on_noise_masknone_s1

@@ -1,0 +1,7549 @@
+{
+ "protocol": "records/benchmarks/picking-vs-topaz-3d.md",
+ "celeris_code": "eb3f6fee",
+ "cases": [
+  {
+   "case": "pk_d1",
+   "role": "development",
+   "sym": "D2",
+   "band_a": [
+    6,
+    4
+   ],
+   "arms": [
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 0,
+     "op": "own",
+     "before": {
+      "picks": 25986,
+      "recall": 0.7926,
+      "precision": 0.7563,
+      "per_micrograph": 618.7,
+      "n_truth": 24794
+     },
+     "after_2d": {
+      "picks": 5028,
+      "recall": 0.1844,
+      "precision": 0.9095,
+      "per_micrograph": 119.7,
+      "n_truth": 24794
+     },
+     "class2d": {
+      "seconds": 128.3,
+      "limit_a": 10.0,
+      "classes": [
+       39,
+       34,
+       8,
+       31,
+       42,
+       46,
+       1
+      ],
+      "of": 50,
+      "selected": 5028
+     },
+     "with2d": {
+      "seconds": 63.8,
+      "resolution_a": 5.9,
+      "particles": 5028,
+      "duplicates": null,
+      "mm_fsc05_a": 7.071,
+      "cc_mask": 0.7056,
+      "hand_mirrored": false,
+      "mm_6_4": 0.1616,
+      "mm_8_5": 0.386,
+      "mm_5_4": 0.0911,
+      "mm_4_3.5": 0.017,
+      "mm_3.5_3": null,
+      "band": 0.1616
+     },
+     "no2d": {
+      "seconds": 75.1,
+      "resolution_a": 4.42,
+      "particles": 24712,
+      "duplicates": null,
+      "mm_fsc05_a": 5.337,
+      "cc_mask": 0.7468,
+      "hand_mirrored": false,
+      "mm_6_4": 0.3711,
+      "mm_8_5": 0.5718,
+      "mm_5_4": 0.2813,
+      "mm_4_3.5": 0.039,
+      "mm_3.5_3": null,
+      "band": 0.3711
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 320.4,
+     "train_s": 143.1,
+     "pick_s_per_mic": 0.148,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "4.9 labelled per training micrograph of ~328 expected (1%): the labels are sparse, nnPU",
+     "deeppick_expected": 327.8
+    },
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 0,
+     "op": "matched",
+     "before": {
+      "picks": 24794,
+      "recall": 0.7655,
+      "precision": 0.7655,
+      "per_micrograph": 590.3,
+      "n_truth": 24794
+     },
+     "after_2d": {
+      "picks": 2745,
+      "recall": 0.1053,
+      "precision": 0.9512,
+      "per_micrograph": 65.4,
+      "n_truth": 24794
+     },
+     "class2d": {
+      "seconds": 112.7,
+      "limit_a": 10.0,
+      "classes": [
+       45,
+       15,
+       23,
+       41
+      ],
+      "of": 50,
+      "selected": 2745
+     },
+     "with2d": {
+      "seconds": 61.5,
+      "resolution_a": 6.68,
+      "particles": 2745,
+      "duplicates": null,
+      "mm_fsc05_a": 8.0,
+      "cc_mask": 0.6345,
+      "hand_mirrored": false,
+      "mm_6_4": 0.0872,
+      "mm_8_5": 0.2424,
+      "mm_5_4": 0.0549,
+      "mm_4_3.5": 0.0133,
+      "mm_3.5_3": null,
+      "band": 0.0872
+     },
+     "no2d": {
+      "seconds": 72.2,
+      "resolution_a": 4.37,
+      "particles": 23547,
+      "duplicates": null,
+      "mm_fsc05_a": 5.475,
+      "cc_mask": 0.7467,
+      "hand_mirrored": false,
+      "mm_6_4": 0.3703,
+      "mm_8_5": 0.57,
+      "mm_5_4": 0.2825,
+      "mm_4_3.5": 0.0379,
+      "mm_3.5_3": null,
+      "band": 0.3703
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 302.9,
+     "train_s": 143.1,
+     "pick_s_per_mic": 0.148,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "4.9 labelled per training micrograph of ~328 expected (1%): the labels are sparse, nnPU",
+     "deeppick_expected": 327.8
+    },
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 1,
+     "op": "own",
+     "before": {
+      "picks": 25527,
+      "recall": 0.7935,
+      "precision": 0.7707,
+      "per_micrograph": 607.8,
+      "n_truth": 24794
+     },
+     "after_2d": {
+      "picks": 3976,
+      "recall": 0.1528,
+      "precision": 0.9527,
+      "per_micrograph": 94.7,
+      "n_truth": 24794
+     },
+     "class2d": {
+      "seconds": 118.0,
+      "limit_a": 10.0,
+      "classes": [
+       3,
+       1,
+       41,
+       8,
+       18,
+       26
+      ],
+      "of": 50,
+      "selected": 3976
+     },
+     "with2d": {
+      "seconds": 61.5,
+      "resolution_a": 6.56,
+      "particles": 3976,
+      "duplicates": null,
+      "mm_fsc05_a": 7.698,
+      "cc_mask": 0.6471,
+      "hand_mirrored": false,
+      "mm_6_4": 0.1112,
+      "mm_8_5": 0.277,
+      "mm_5_4": 0.0704,
+      "mm_4_3.5": 0.0169,
+      "mm_3.5_3": null,
+      "band": 0.1112
+     },
+     "no2d": {
+      "seconds": 72.6,
+      "resolution_a": 4.42,
+      "particles": 24228,
+      "duplicates": null,
+      "mm_fsc05_a": 5.363,
+      "cc_mask": 0.7466,
+      "hand_mirrored": false,
+      "mm_6_4": 0.3723,
+      "mm_8_5": 0.5703,
+      "mm_5_4": 0.2846,
+      "mm_4_3.5": 0.0386,
+      "mm_3.5_3": null,
+      "band": 0.3723
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 303.7,
+     "train_s": 134.6,
+     "pick_s_per_mic": 0.145,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "4.8 labelled per training micrograph of ~682 expected (1%): the labels are sparse, nnPU",
+     "deeppick_expected": 681.6
+    },
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 1,
+     "op": "matched",
+     "before": {
+      "picks": 24794,
+      "recall": 0.777,
+      "precision": 0.777,
+      "per_micrograph": 590.3,
+      "n_truth": 24794
+     },
+     "after_2d": {
+      "picks": 2333,
+      "recall": 0.0862,
+      "precision": 0.9164,
+      "per_micrograph": 55.5,
+      "n_truth": 24794
+     },
+     "class2d": {
+      "seconds": 111.8,
+      "limit_a": 10.0,
+      "classes": [
+       20,
+       27,
+       9,
+       10
+      ],
+      "of": 50,
+      "selected": 2333
+     },
+     "with2d": {
+      "seconds": 59.8,
+      "resolution_a": 6.81,
+      "particles": 2333,
+      "duplicates": null,
+      "mm_fsc05_a": 7.824,
+      "cc_mask": 0.655,
+      "hand_mirrored": false,
+      "mm_6_4": 0.0889,
+      "mm_8_5": 0.2509,
+      "mm_5_4": 0.049,
+      "mm_4_3.5": 0.009,
+      "mm_3.5_3": null,
+      "band": 0.0889
+     },
+     "no2d": {
+      "seconds": 71.9,
+      "resolution_a": 4.42,
+      "particles": 23517,
+      "duplicates": null,
+      "mm_fsc05_a": 5.422,
+      "cc_mask": 0.7462,
+      "hand_mirrored": false,
+      "mm_6_4": 0.3703,
+      "mm_8_5": 0.5709,
+      "mm_5_4": 0.2803,
+      "mm_4_3.5": 0.0376,
+      "mm_3.5_3": null,
+      "band": 0.3703
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 299.0,
+     "train_s": 134.6,
+     "pick_s_per_mic": 0.145,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "4.8 labelled per training micrograph of ~682 expected (1%): the labels are sparse, nnPU",
+     "deeppick_expected": 681.6
+    },
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 2,
+     "op": "own",
+     "before": {
+      "picks": 28149,
+      "recall": 0.8412,
+      "precision": 0.7409,
+      "per_micrograph": 670.2,
+      "n_truth": 24794
+     },
+     "after_2d": {
+      "picks": 5716,
+      "recall": 0.2105,
+      "precision": 0.9131,
+      "per_micrograph": 136.1,
+      "n_truth": 24794
+     },
+     "class2d": {
+      "seconds": 133.5,
+      "limit_a": 10.0,
+      "classes": [
+       32,
+       19,
+       33,
+       9,
+       38,
+       2,
+       13
+      ],
+      "of": 50,
+      "selected": 5716
+     },
+     "with2d": {
+      "seconds": 64.2,
+      "resolution_a": 5.28,
+      "particles": 5716,
+      "duplicates": null,
+      "mm_fsc05_a": 6.759,
+      "cc_mask": 0.7099,
+      "hand_mirrored": false,
+      "mm_6_4": 0.2034,
+      "mm_8_5": 0.4234,
+      "mm_5_4": 0.1285,
+      "mm_4_3.5": 0.0035,
+      "mm_3.5_3": null,
+      "band": 0.2034
+     },
+     "no2d": {
+      "seconds": 78.7,
+      "resolution_a": 4.37,
+      "particles": 26795,
+      "duplicates": null,
+      "mm_fsc05_a": 5.388,
+      "cc_mask": 0.7472,
+      "hand_mirrored": false,
+      "mm_6_4": 0.3785,
+      "mm_8_5": 0.5695,
+      "mm_5_4": 0.2946,
+      "mm_4_3.5": 0.0327,
+      "mm_3.5_3": null,
+      "band": 0.3785
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 334.6,
+     "train_s": 146.6,
+     "pick_s_per_mic": 0.143,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "5.1 labelled per training micrograph of ~491 expected (1%): the labels are sparse, nnPU",
+     "deeppick_expected": 491.4
+    },
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 2,
+     "op": "matched",
+     "before": {
+      "picks": 24794,
+      "recall": 0.7651,
+      "precision": 0.7651,
+      "per_micrograph": 590.3,
+      "n_truth": 24794
+     },
+     "after_2d": {
+      "picks": 1517,
+      "recall": 0.0588,
+      "precision": 0.9604,
+      "per_micrograph": 36.1,
+      "n_truth": 24794
+     },
+     "class2d": {
+      "seconds": 111.5,
+      "limit_a": 10.0,
+      "classes": [
+       36,
+       45,
+       4
+      ],
+      "of": 50,
+      "selected": 1517
+     },
+     "with2d": {
+      "seconds": 58.2,
+      "resolution_a": 7.53,
+      "particles": 1517,
+      "duplicates": null,
+      "mm_fsc05_a": 10.448,
+      "cc_mask": 0.5126,
+      "hand_mirrored": false,
+      "mm_6_4": 0.0386,
+      "mm_8_5": 0.1137,
+      "mm_5_4": 0.0298,
+      "mm_4_3.5": 0.0057,
+      "mm_3.5_3": null,
+      "band": 0.0386
+     },
+     "no2d": {
+      "seconds": 68.3,
+      "resolution_a": 4.48,
+      "particles": 23544,
+      "duplicates": null,
+      "mm_fsc05_a": 5.477,
+      "cc_mask": 0.746,
+      "hand_mirrored": false,
+      "mm_6_4": 0.3606,
+      "mm_8_5": 0.5637,
+      "mm_5_4": 0.2727,
+      "mm_4_3.5": 0.0388,
+      "mm_3.5_3": null,
+      "band": 0.3606
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 288.3,
+     "train_s": 146.6,
+     "pick_s_per_mic": 0.143,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "5.1 labelled per training micrograph of ~491 expected (1%): the labels are sparse, nnPU",
+     "deeppick_expected": 491.4
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 0,
+     "op": "own",
+     "before": {
+      "picks": 29078,
+      "recall": 0.8558,
+      "precision": 0.7297,
+      "per_micrograph": 692.3,
+      "n_truth": 24794
+     },
+     "after_2d": {
+      "picks": 7219,
+      "recall": 0.2603,
+      "precision": 0.894,
+      "per_micrograph": 171.9,
+      "n_truth": 24794
+     },
+     "class2d": {
+      "seconds": 151.8,
+      "limit_a": 10.0,
+      "classes": [
+       1,
+       3,
+       6,
+       20,
+       7,
+       25,
+       13,
+       49,
+       11
+      ],
+      "of": 50,
+      "selected": 7219
+     },
+     "with2d": {
+      "seconds": 87.1,
+      "resolution_a": 5.06,
+      "particles": 7219,
+      "duplicates": null,
+      "mm_fsc05_a": 6.566,
+      "cc_mask": 0.703,
+      "hand_mirrored": false,
+      "mm_6_4": 0.1863,
+      "mm_8_5": 0.4124,
+      "mm_5_4": 0.1081,
+      "mm_4_3.5": 0.0139,
+      "mm_3.5_3": null,
+      "band": 0.1863
+     },
+     "no2d": {
+      "seconds": 95.7,
+      "resolution_a": 4.37,
+      "particles": 27747,
+      "duplicates": null,
+      "mm_fsc05_a": 5.24,
+      "cc_mask": 0.7475,
+      "hand_mirrored": false,
+      "mm_6_4": 0.387,
+      "mm_8_5": 0.5806,
+      "mm_5_4": 0.3002,
+      "mm_4_3.5": 0.0367,
+      "mm_3.5_3": null,
+      "band": 0.387
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 438.8,
+     "train_s": 148.3,
+     "pick_s_per_mic": 0.148,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "23.8 labelled per training micrograph of ~674 expected (4%): the labels are sparse, nnPU",
+     "deeppick_expected": 674.2
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 0,
+     "op": "matched",
+     "before": {
+      "picks": 24794,
+      "recall": 0.7756,
+      "precision": 0.7756,
+      "per_micrograph": 590.3,
+      "n_truth": 24794
+     },
+     "after_2d": {
+      "picks": 3333,
+      "recall": 0.1243,
+      "precision": 0.925,
+      "per_micrograph": 79.4,
+      "n_truth": 24794
+     },
+     "class2d": {
+      "seconds": 137.9,
+      "limit_a": 10.0,
+      "classes": [
+       27,
+       43,
+       25,
+       4,
+       36
+      ],
+      "of": 50,
+      "selected": 3333
+     },
+     "with2d": {
+      "seconds": 83.5,
+      "resolution_a": 6.0,
+      "particles": 3333,
+      "duplicates": null,
+      "mm_fsc05_a": 7.485,
+      "cc_mask": 0.6711,
+      "hand_mirrored": false,
+      "mm_6_4": 0.1328,
+      "mm_8_5": 0.3213,
+      "mm_5_4": 0.0759,
+      "mm_4_3.5": -0.0022,
+      "mm_3.5_3": null,
+      "band": 0.1328
+     },
+     "no2d": {
+      "seconds": 84.2,
+      "resolution_a": 4.37,
+      "particles": 23587,
+      "duplicates": null,
+      "mm_fsc05_a": 5.452,
+      "cc_mask": 0.7458,
+      "hand_mirrored": false,
+      "mm_6_4": 0.3695,
+      "mm_8_5": 0.5732,
+      "mm_5_4": 0.2808,
+      "mm_4_3.5": 0.0263,
+      "mm_3.5_3": null,
+      "band": 0.3695
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 409.6,
+     "train_s": 148.3,
+     "pick_s_per_mic": 0.148,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "23.8 labelled per training micrograph of ~674 expected (4%): the labels are sparse, nnPU",
+     "deeppick_expected": 674.2
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 1,
+     "op": "own",
+     "before": {
+      "picks": 30848,
+      "recall": 0.8852,
+      "precision": 0.7115,
+      "per_micrograph": 734.5,
+      "n_truth": 24794
+     },
+     "after_2d": {
+      "picks": 4399,
+      "recall": 0.1611,
+      "precision": 0.9079,
+      "per_micrograph": 104.7,
+      "n_truth": 24794
+     },
+     "class2d": {
+      "seconds": 133.5,
+      "limit_a": 10.0,
+      "classes": [
+       8,
+       27,
+       31,
+       6,
+       17
+      ],
+      "of": 50,
+      "selected": 4399
+     },
+     "with2d": {
+      "seconds": 62.9,
+      "resolution_a": 6.1,
+      "particles": 4399,
+      "duplicates": null,
+      "mm_fsc05_a": 7.693,
+      "cc_mask": 0.6783,
+      "hand_mirrored": false,
+      "mm_6_4": 0.135,
+      "mm_8_5": 0.3205,
+      "mm_5_4": 0.0741,
+      "mm_4_3.5": 0.0057,
+      "mm_3.5_3": null,
+      "band": 0.135
+     },
+     "no2d": {
+      "seconds": 85.3,
+      "resolution_a": 4.32,
+      "particles": 29434,
+      "duplicates": null,
+      "mm_fsc05_a": 5.205,
+      "cc_mask": 0.7479,
+      "hand_mirrored": false,
+      "mm_6_4": 0.3887,
+      "mm_8_5": 0.5801,
+      "mm_5_4": 0.3033,
+      "mm_4_3.5": 0.0456,
+      "mm_3.5_3": null,
+      "band": 0.3887
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 338.6,
+     "train_s": 149.0,
+     "pick_s_per_mic": 0.144,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "23.8 labelled per training micrograph of ~703 expected (3%): the labels are sparse, nnPU",
+     "deeppick_expected": 702.8
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 1,
+     "op": "matched",
+     "before": {
+      "picks": 24794,
+      "recall": 0.7878,
+      "precision": 0.7878,
+      "per_micrograph": 590.3,
+      "n_truth": 24794
+     },
+     "after_2d": {
+      "picks": 2820,
+      "recall": 0.1051,
+      "precision": 0.9245,
+      "per_micrograph": 67.1,
+      "n_truth": 24794
+     },
+     "class2d": {
+      "seconds": 123.5,
+      "limit_a": 10.0,
+      "classes": [
+       49,
+       21,
+       42,
+       6
+      ],
+      "of": 50,
+      "selected": 2820
+     },
+     "with2d": {
+      "seconds": 58.3,
+      "resolution_a": 6.81,
+      "particles": 2820,
+      "duplicates": null,
+      "mm_fsc05_a": 7.733,
+      "cc_mask": 0.6754,
+      "hand_mirrored": false,
+      "mm_6_4": 0.1132,
+      "mm_8_5": 0.2895,
+      "mm_5_4": 0.0665,
+      "mm_4_3.5": 0.0083,
+      "mm_3.5_3": null,
+      "band": 0.1132
+     },
+     "no2d": {
+      "seconds": 73.3,
+      "resolution_a": 4.37,
+      "particles": 23520,
+      "duplicates": null,
+      "mm_fsc05_a": 5.278,
+      "cc_mask": 0.747,
+      "hand_mirrored": false,
+      "mm_6_4": 0.3779,
+      "mm_8_5": 0.5773,
+      "mm_5_4": 0.2881,
+      "mm_4_3.5": 0.0404,
+      "mm_3.5_3": null,
+      "band": 0.3779
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 306.3,
+     "train_s": 149.0,
+     "pick_s_per_mic": 0.144,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "23.8 labelled per training micrograph of ~703 expected (3%): the labels are sparse, nnPU",
+     "deeppick_expected": 702.8
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 2,
+     "op": "own",
+     "before": {
+      "picks": 29078,
+      "recall": 0.8642,
+      "precision": 0.7369,
+      "per_micrograph": 692.3,
+      "n_truth": 24794
+     },
+     "after_2d": {
+      "picks": 5954,
+      "recall": 0.215,
+      "precision": 0.8954,
+      "per_micrograph": 141.8,
+      "n_truth": 24794
+     },
+     "class2d": {
+      "seconds": 132.5,
+      "limit_a": 10.0,
+      "classes": [
+       11,
+       22,
+       7,
+       5,
+       16,
+       28,
+       30,
+       43
+      ],
+      "of": 50,
+      "selected": 5954
+     },
+     "with2d": {
+      "seconds": 64.4,
+      "resolution_a": 6.1,
+      "particles": 5954,
+      "duplicates": null,
+      "mm_fsc05_a": 7.385,
+      "cc_mask": 0.6997,
+      "hand_mirrored": false,
+      "mm_6_4": 0.1595,
+      "mm_8_5": 0.3728,
+      "mm_5_4": 0.0866,
+      "mm_4_3.5": 0.0035,
+      "mm_3.5_3": null,
+      "band": 0.1595
+     },
+     "no2d": {
+      "seconds": 80.7,
+      "resolution_a": 4.37,
+      "particles": 27730,
+      "duplicates": null,
+      "mm_fsc05_a": 5.242,
+      "cc_mask": 0.7478,
+      "hand_mirrored": false,
+      "mm_6_4": 0.3857,
+      "mm_8_5": 0.5783,
+      "mm_5_4": 0.2995,
+      "mm_4_3.5": 0.0446,
+      "mm_3.5_3": null,
+      "band": 0.3857
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 330.3,
+     "train_s": 141.8,
+     "pick_s_per_mic": 0.147,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "23.8 labelled per training micrograph of ~664 expected (4%): the labels are sparse, nnPU",
+     "deeppick_expected": 663.9
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 2,
+     "op": "matched",
+     "before": {
+      "picks": 24794,
+      "recall": 0.7793,
+      "precision": 0.7793,
+      "per_micrograph": 590.3,
+      "n_truth": 24794
+     },
+     "after_2d": {
+      "picks": 21048,
+      "recall": 0.7539,
+      "precision": 0.8881,
+      "per_micrograph": 501.1,
+      "n_truth": 24794
+     },
+     "class2d": {
+      "seconds": 112.0,
+      "limit_a": 15.0,
+      "classes": [
+       30,
+       14,
+       2,
+       27,
+       48,
+       32,
+       19,
+       35,
+       3,
+       26,
+       9,
+       17,
+       22,
+       5,
+       46,
+       31,
+       33,
+       16,
+       38,
+       45,
+       23,
+       21,
+       15,
+       34,
+       25,
+       42,
+       37,
+       43,
+       39,
+       41,
+       40,
+       28,
+       8,
+       12,
+       13,
+       47,
+       4,
+       36,
+       50,
+       7,
+       44
+      ],
+      "of": 50,
+      "selected": 21048
+     },
+     "with2d": {
+      "seconds": 102.2,
+      "resolution_a": 4.42,
+      "particles": 21048,
+      "duplicates": null,
+      "mm_fsc05_a": 5.244,
+      "cc_mask": 0.7488,
+      "hand_mirrored": false,
+      "mm_6_4": 0.3811,
+      "mm_8_5": 0.5847,
+      "mm_5_4": 0.2917,
+      "mm_4_3.5": 0.0312,
+      "mm_3.5_3": null,
+      "band": 0.3811
+     },
+     "no2d": {
+      "seconds": 68.5,
+      "resolution_a": 4.42,
+      "particles": 23607,
+      "duplicates": null,
+      "mm_fsc05_a": 5.46,
+      "cc_mask": 0.7453,
+      "hand_mirrored": false,
+      "mm_6_4": 0.3614,
+      "mm_8_5": 0.5682,
+      "mm_5_4": 0.2696,
+      "mm_4_3.5": 0.0323,
+      "mm_3.5_3": null,
+      "band": 0.3614
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 336.1,
+     "train_s": 141.8,
+     "pick_s_per_mic": 0.147,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "23.8 labelled per training micrograph of ~664 expected (4%): the labels are sparse, nnPU",
+     "deeppick_expected": 663.9
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 0,
+     "op": "own",
+     "before": {
+      "picks": 42942,
+      "recall": 0.9204,
+      "precision": 0.5314,
+      "per_micrograph": 1022.4,
+      "n_truth": 24794
+     },
+     "after_2d": {
+      "picks": 4381,
+      "recall": 0.1565,
+      "precision": 0.8859,
+      "per_micrograph": 104.3,
+      "n_truth": 24794
+     },
+     "class2d": {
+      "seconds": 151.0,
+      "limit_a": 10.0,
+      "classes": [
+       2,
+       49,
+       13,
+       9
+      ],
+      "of": 50,
+      "selected": 4381
+     },
+     "with2d": {
+      "seconds": 80.4,
+      "resolution_a": 6.81,
+      "particles": 4381,
+      "duplicates": null,
+      "mm_fsc05_a": 8.974,
+      "cc_mask": 0.6064,
+      "hand_mirrored": false,
+      "mm_6_4": 0.054,
+      "mm_8_5": 0.1903,
+      "mm_5_4": 0.0232,
+      "mm_4_3.5": 0.0133,
+      "mm_3.5_3": null,
+      "band": 0.054
+     },
+     "no2d": {
+      "seconds": 123.3,
+      "resolution_a": 4.27,
+      "particles": 40877,
+      "duplicates": null,
+      "mm_fsc05_a": 5.202,
+      "cc_mask": 0.7459,
+      "hand_mirrored": false,
+      "mm_6_4": 0.3863,
+      "mm_8_5": 0.5744,
+      "mm_5_4": 0.3009,
+      "mm_4_3.5": 0.0449,
+      "mm_3.5_3": null,
+      "band": 0.3863
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 476.3,
+     "train_s": 133.8,
+     "pick_s_per_mic": 1.136,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 586,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 0,
+     "op": "matched",
+     "before": {
+      "picks": 24794,
+      "recall": 0.7735,
+      "precision": 0.7735,
+      "per_micrograph": 590.3,
+      "n_truth": 24794
+     },
+     "after_2d": {
+      "picks": 1807,
+      "recall": 0.0707,
+      "precision": 0.9696,
+      "per_micrograph": 43.0,
+      "n_truth": 24794
+     },
+     "class2d": {
+      "seconds": 111.9,
+      "limit_a": 10.0,
+      "classes": [
+       32,
+       35,
+       40
+      ],
+      "of": 50,
+      "selected": 1807
+     },
+     "with2d": {
+      "seconds": 58.4,
+      "resolution_a": 7.53,
+      "particles": 1807,
+      "duplicates": null,
+      "mm_fsc05_a": 10.08,
+      "cc_mask": 0.5358,
+      "hand_mirrored": false,
+      "mm_6_4": 0.0451,
+      "mm_8_5": 0.1382,
+      "mm_5_4": 0.0285,
+      "mm_4_3.5": -0.0144,
+      "mm_3.5_3": null,
+      "band": 0.0451
+     },
+     "no2d": {
+      "seconds": 70.2,
+      "resolution_a": 4.42,
+      "particles": 23467,
+      "duplicates": null,
+      "mm_fsc05_a": 5.488,
+      "cc_mask": 0.7451,
+      "hand_mirrored": false,
+      "mm_6_4": 0.3583,
+      "mm_8_5": 0.5648,
+      "mm_5_4": 0.2673,
+      "mm_4_3.5": 0.0351,
+      "mm_3.5_3": null,
+      "band": 0.3583
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 290.7,
+     "train_s": 133.8,
+     "pick_s_per_mic": 1.136,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 586,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 1,
+     "op": "own",
+     "before": {
+      "picks": 42118,
+      "recall": 0.9225,
+      "precision": 0.543,
+      "per_micrograph": 1002.8,
+      "n_truth": 24794
+     },
+     "after_2d": {
+      "picks": 5824,
+      "recall": 0.2065,
+      "precision": 0.8791,
+      "per_micrograph": 138.7,
+      "n_truth": 24794
+     },
+     "class2d": {
+      "seconds": 151.0,
+      "limit_a": 10.0,
+      "classes": [
+       16,
+       10,
+       47,
+       34
+      ],
+      "of": 50,
+      "selected": 5824
+     },
+     "with2d": {
+      "seconds": 85.3,
+      "resolution_a": 5.53,
+      "particles": 5824,
+      "duplicates": null,
+      "mm_fsc05_a": 7.421,
+      "cc_mask": 0.6801,
+      "hand_mirrored": false,
+      "mm_6_4": 0.1382,
+      "mm_8_5": 0.3355,
+      "mm_5_4": 0.0864,
+      "mm_4_3.5": 0.0179,
+      "mm_3.5_3": null,
+      "band": 0.1382
+     },
+     "no2d": {
+      "seconds": 120.0,
+      "resolution_a": 4.37,
+      "particles": 40091,
+      "duplicates": null,
+      "mm_fsc05_a": 5.294,
+      "cc_mask": 0.7454,
+      "hand_mirrored": false,
+      "mm_6_4": 0.3843,
+      "mm_8_5": 0.5742,
+      "mm_5_4": 0.3005,
+      "mm_4_3.5": 0.0453,
+      "mm_3.5_3": null,
+      "band": 0.3843
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 484.4,
+     "train_s": 135.4,
+     "pick_s_per_mic": 1.016,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 586,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 1,
+     "op": "matched",
+     "before": {
+      "picks": 24794,
+      "recall": 0.7831,
+      "precision": 0.7831,
+      "per_micrograph": 590.3,
+      "n_truth": 24794
+     },
+     "after_2d": {
+      "picks": 21410,
+      "recall": 0.7465,
+      "precision": 0.8645,
+      "per_micrograph": 509.8,
+      "n_truth": 24794
+     },
+     "class2d": {
+      "seconds": 112.5,
+      "limit_a": 15.0,
+      "classes": [
+       5,
+       8,
+       21,
+       1,
+       29,
+       40,
+       46,
+       3,
+       30,
+       50,
+       47,
+       38,
+       25,
+       20,
+       41,
+       31,
+       26,
+       27,
+       13,
+       4,
+       33,
+       9,
+       10,
+       15,
+       23,
+       12,
+       7,
+       44,
+       19,
+       22,
+       49,
+       2,
+       24,
+       37,
+       42,
+       17,
+       16,
+       35,
+       48,
+       28,
+       43
+      ],
+      "of": 50,
+      "selected": 21410
+     },
+     "with2d": {
+      "seconds": 101.1,
+      "resolution_a": 4.37,
+      "particles": 21410,
+      "duplicates": null,
+      "mm_fsc05_a": 5.342,
+      "cc_mask": 0.7466,
+      "hand_mirrored": false,
+      "mm_6_4": 0.3737,
+      "mm_8_5": 0.576,
+      "mm_5_4": 0.2858,
+      "mm_4_3.5": 0.0324,
+      "mm_3.5_3": null,
+      "band": 0.3737
+     },
+     "no2d": {
+      "seconds": 69.6,
+      "resolution_a": 4.37,
+      "particles": 23517,
+      "duplicates": null,
+      "mm_fsc05_a": 5.485,
+      "cc_mask": 0.7455,
+      "hand_mirrored": false,
+      "mm_6_4": 0.362,
+      "mm_8_5": 0.5682,
+      "mm_5_4": 0.2725,
+      "mm_4_3.5": 0.0363,
+      "mm_3.5_3": null,
+      "band": 0.362
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 333.2,
+     "train_s": 135.4,
+     "pick_s_per_mic": 1.016,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 586,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 2,
+     "op": "own",
+     "before": {
+      "picks": 48293,
+      "recall": 0.9312,
+      "precision": 0.4781,
+      "per_micrograph": 1149.8,
+      "n_truth": 24794
+     },
+     "after_2d": {
+      "picks": 4483,
+      "recall": 0.1541,
+      "precision": 0.8523,
+      "per_micrograph": 106.7,
+      "n_truth": 24794
+     },
+     "class2d": {
+      "seconds": 130.3,
+      "limit_a": 10.0,
+      "classes": [
+       24,
+       31,
+       17
+      ],
+      "of": 50,
+      "selected": 4483
+     },
+     "with2d": {
+      "seconds": 62.5,
+      "resolution_a": 6.1,
+      "particles": 4483,
+      "duplicates": null,
+      "mm_fsc05_a": 7.659,
+      "cc_mask": 0.6773,
+      "hand_mirrored": false,
+      "mm_6_4": 0.124,
+      "mm_8_5": 0.2972,
+      "mm_5_4": 0.0697,
+      "mm_4_3.5": -0.0066,
+      "mm_3.5_3": null,
+      "band": 0.124
+     },
+     "no2d": {
+      "seconds": 120.6,
+      "resolution_a": 4.32,
+      "particles": 46121,
+      "duplicates": null,
+      "mm_fsc05_a": 5.333,
+      "cc_mask": 0.7473,
+      "hand_mirrored": false,
+      "mm_6_4": 0.3828,
+      "mm_8_5": 0.5726,
+      "mm_5_4": 0.2986,
+      "mm_4_3.5": 0.0449,
+      "mm_3.5_3": null,
+      "band": 0.3828
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 385.2,
+     "train_s": 131.0,
+     "pick_s_per_mic": 0.988,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 586,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 2,
+     "op": "matched",
+     "before": {
+      "picks": 24794,
+      "recall": 0.7695,
+      "precision": 0.7695,
+      "per_micrograph": 590.3,
+      "n_truth": 24794
+     },
+     "after_2d": {
+      "picks": 20965,
+      "recall": 0.7321,
+      "precision": 0.8658,
+      "per_micrograph": 499.2,
+      "n_truth": 24794
+     },
+     "class2d": {
+      "seconds": 110.6,
+      "limit_a": 15.0,
+      "classes": [
+       21,
+       37,
+       41,
+       46,
+       12,
+       40,
+       49,
+       27,
+       15,
+       14,
+       13,
+       32,
+       30,
+       23,
+       44,
+       9,
+       26,
+       19,
+       10,
+       34,
+       8,
+       35,
+       7,
+       18,
+       31,
+       5,
+       2,
+       47,
+       11,
+       42,
+       16,
+       36,
+       43,
+       25,
+       1,
+       29,
+       33,
+       38,
+       48,
+       24
+      ],
+      "of": 50,
+      "selected": 20965
+     },
+     "with2d": {
+      "seconds": 95.3,
+      "resolution_a": 4.42,
+      "particles": 20965,
+      "duplicates": null,
+      "mm_fsc05_a": 5.306,
+      "cc_mask": 0.7492,
+      "hand_mirrored": false,
+      "mm_6_4": 0.3817,
+      "mm_8_5": 0.5839,
+      "mm_5_4": 0.2943,
+      "mm_4_3.5": 0.0422,
+      "mm_3.5_3": null,
+      "band": 0.3817
+     },
+     "no2d": {
+      "seconds": 67.6,
+      "resolution_a": 4.42,
+      "particles": 23550,
+      "duplicates": null,
+      "mm_fsc05_a": 5.49,
+      "cc_mask": 0.7465,
+      "hand_mirrored": false,
+      "mm_6_4": 0.364,
+      "mm_8_5": 0.5674,
+      "mm_5_4": 0.2757,
+      "mm_4_3.5": 0.0385,
+      "mm_3.5_3": null,
+      "band": 0.364
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 327.8,
+     "train_s": 131.0,
+     "pick_s_per_mic": 0.988,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 586,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 0,
+     "op": "own",
+     "before": {
+      "picks": 42084,
+      "recall": 0.9355,
+      "precision": 0.5512,
+      "per_micrograph": 1002.0,
+      "n_truth": 24794
+     },
+     "after_2d": {
+      "picks": 7587,
+      "recall": 0.2589,
+      "precision": 0.8459,
+      "per_micrograph": 180.6,
+      "n_truth": 24794
+     },
+     "class2d": {
+      "seconds": 127.4,
+      "limit_a": 10.0,
+      "classes": [
+       48,
+       8,
+       29,
+       45,
+       43,
+       21,
+       38
+      ],
+      "of": 50,
+      "selected": 7587
+     },
+     "with2d": {
+      "seconds": 69.8,
+      "resolution_a": 5.53,
+      "particles": 7587,
+      "duplicates": null,
+      "mm_fsc05_a": 6.917,
+      "cc_mask": 0.7075,
+      "hand_mirrored": false,
+      "mm_6_4": 0.1825,
+      "mm_8_5": 0.4011,
+      "mm_5_4": 0.1094,
+      "mm_4_3.5": 0.0071,
+      "mm_3.5_3": null,
+      "band": 0.1825
+     },
+     "no2d": {
+      "seconds": 106.2,
+      "resolution_a": 4.37,
+      "particles": 40272,
+      "duplicates": null,
+      "mm_fsc05_a": 5.261,
+      "cc_mask": 0.747,
+      "hand_mirrored": false,
+      "mm_6_4": 0.3866,
+      "mm_8_5": 0.5737,
+      "mm_5_4": 0.3027,
+      "mm_4_3.5": 0.0378,
+      "mm_3.5_3": null,
+      "band": 0.3866
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 364.7,
+     "train_s": 138.1,
+     "pick_s_per_mic": 1.35,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 586,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 0,
+     "op": "matched",
+     "before": {
+      "picks": 24794,
+      "recall": 0.7831,
+      "precision": 0.7831,
+      "per_micrograph": 590.3,
+      "n_truth": 24794
+     },
+     "after_2d": {
+      "picks": 2834,
+      "recall": 0.103,
+      "precision": 0.9008,
+      "per_micrograph": 67.5,
+      "n_truth": 24794
+     },
+     "class2d": {
+      "seconds": 124.9,
+      "limit_a": 10.0,
+      "classes": [
+       22,
+       5,
+       12,
+       14,
+       18
+      ],
+      "of": 50,
+      "selected": 2834
+     },
+     "with2d": {
+      "seconds": 59.3,
+      "resolution_a": 6.68,
+      "particles": 2834,
+      "duplicates": null,
+      "mm_fsc05_a": 7.565,
+      "cc_mask": 0.6686,
+      "hand_mirrored": false,
+      "mm_6_4": 0.1007,
+      "mm_8_5": 0.2913,
+      "mm_5_4": 0.0518,
+      "mm_4_3.5": 0.0058,
+      "mm_3.5_3": null,
+      "band": 0.1007
+     },
+     "no2d": {
+      "seconds": 68.8,
+      "resolution_a": 4.42,
+      "particles": 23501,
+      "duplicates": null,
+      "mm_fsc05_a": 5.462,
+      "cc_mask": 0.7463,
+      "hand_mirrored": false,
+      "mm_6_4": 0.3615,
+      "mm_8_5": 0.5676,
+      "mm_5_4": 0.2702,
+      "mm_4_3.5": 0.0322,
+      "mm_3.5_3": null,
+      "band": 0.3615
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 306.7,
+     "train_s": 138.1,
+     "pick_s_per_mic": 1.35,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 586,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 1,
+     "op": "own",
+     "before": {
+      "picks": 44341,
+      "recall": 0.9408,
+      "precision": 0.526,
+      "per_micrograph": 1055.7,
+      "n_truth": 24794
+     },
+     "after_2d": {
+      "picks": 5523,
+      "recall": 0.196,
+      "precision": 0.88,
+      "per_micrograph": 131.5,
+      "n_truth": 24794
+     },
+     "class2d": {
+      "seconds": 129.1,
+      "limit_a": 10.0,
+      "classes": [
+       29,
+       12,
+       39,
+       37,
+       34
+      ],
+      "of": 50,
+      "selected": 5523
+     },
+     "with2d": {
+      "seconds": 65.4,
+      "resolution_a": 5.9,
+      "particles": 5523,
+      "duplicates": null,
+      "mm_fsc05_a": 7.375,
+      "cc_mask": 0.6851,
+      "hand_mirrored": false,
+      "mm_6_4": 0.1461,
+      "mm_8_5": 0.3525,
+      "mm_5_4": 0.0759,
+      "mm_4_3.5": 0.005,
+      "mm_3.5_3": null,
+      "band": 0.1461
+     },
+     "no2d": {
+      "seconds": 106.6,
+      "resolution_a": 4.37,
+      "particles": 42366,
+      "duplicates": null,
+      "mm_fsc05_a": 5.333,
+      "cc_mask": 0.7454,
+      "hand_mirrored": false,
+      "mm_6_4": 0.3759,
+      "mm_8_5": 0.5711,
+      "mm_5_4": 0.2888,
+      "mm_4_3.5": 0.0352,
+      "mm_3.5_3": null,
+      "band": 0.3759
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 365.5,
+     "train_s": 137.9,
+     "pick_s_per_mic": 1.287,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 586,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 1,
+     "op": "matched",
+     "before": {
+      "picks": 24794,
+      "recall": 0.7808,
+      "precision": 0.7808,
+      "per_micrograph": 590.3,
+      "n_truth": 24794
+     },
+     "after_2d": {
+      "picks": 21243,
+      "recall": 0.7447,
+      "precision": 0.8691,
+      "per_micrograph": 505.8,
+      "n_truth": 24794
+     },
+     "class2d": {
+      "seconds": 112.3,
+      "limit_a": 15.0,
+      "classes": [
+       47,
+       20,
+       10,
+       11,
+       15,
+       1,
+       14,
+       28,
+       16,
+       21,
+       23,
+       44,
+       48,
+       27,
+       4,
+       43,
+       2,
+       22,
+       18,
+       5,
+       3,
+       13,
+       45,
+       25,
+       42,
+       6,
+       24,
+       29,
+       41,
+       34,
+       38,
+       31,
+       8,
+       9,
+       35,
+       40,
+       50,
+       37,
+       32,
+       30,
+       33,
+       46,
+       7,
+       17
+      ],
+      "of": 50,
+      "selected": 21243
+     },
+     "with2d": {
+      "seconds": 101.5,
+      "resolution_a": 4.42,
+      "particles": 21243,
+      "duplicates": null,
+      "mm_fsc05_a": 5.452,
+      "cc_mask": 0.7475,
+      "hand_mirrored": false,
+      "mm_6_4": 0.3761,
+      "mm_8_5": 0.5758,
+      "mm_5_4": 0.2896,
+      "mm_4_3.5": 0.0288,
+      "mm_3.5_3": null,
+      "band": 0.3761
+     },
+     "no2d": {
+      "seconds": 72.9,
+      "resolution_a": 4.48,
+      "particles": 23485,
+      "duplicates": null,
+      "mm_fsc05_a": 5.466,
+      "cc_mask": 0.7469,
+      "hand_mirrored": false,
+      "mm_6_4": 0.368,
+      "mm_8_5": 0.5707,
+      "mm_5_4": 0.2788,
+      "mm_4_3.5": 0.0268,
+      "mm_3.5_3": null,
+      "band": 0.368
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 341.7,
+     "train_s": 137.9,
+     "pick_s_per_mic": 1.287,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 586,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 2,
+     "op": "own",
+     "before": {
+      "picks": 46251,
+      "recall": 0.9385,
+      "precision": 0.5031,
+      "per_micrograph": 1101.2,
+      "n_truth": 24794
+     },
+     "after_2d": {
+      "picks": 7284,
+      "recall": 0.2486,
+      "precision": 0.8464,
+      "per_micrograph": 173.4,
+      "n_truth": 24794
+     },
+     "class2d": {
+      "seconds": 163.6,
+      "limit_a": 10.0,
+      "classes": [
+       32,
+       45,
+       7,
+       5
+      ],
+      "of": 50,
+      "selected": 7284
+     },
+     "with2d": {
+      "seconds": 91.6,
+      "resolution_a": 5.21,
+      "particles": 7284,
+      "duplicates": null,
+      "mm_fsc05_a": 6.641,
+      "cc_mask": 0.7127,
+      "hand_mirrored": false,
+      "mm_6_4": 0.2117,
+      "mm_8_5": 0.4252,
+      "mm_5_4": 0.1379,
+      "mm_4_3.5": 0.0162,
+      "mm_3.5_3": null,
+      "band": 0.2117
+     },
+     "no2d": {
+      "seconds": 126.8,
+      "resolution_a": 4.37,
+      "particles": 44063,
+      "duplicates": null,
+      "mm_fsc05_a": 5.279,
+      "cc_mask": 0.7471,
+      "hand_mirrored": false,
+      "mm_6_4": 0.3803,
+      "mm_8_5": 0.5784,
+      "mm_5_4": 0.2933,
+      "mm_4_3.5": 0.0414,
+      "mm_3.5_3": null,
+      "band": 0.3803
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 500.7,
+     "train_s": 136.2,
+     "pick_s_per_mic": 1.356,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 586,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 2,
+     "op": "matched",
+     "before": {
+      "picks": 24794,
+      "recall": 0.7884,
+      "precision": 0.7884,
+      "per_micrograph": 590.3,
+      "n_truth": 24794
+     },
+     "after_2d": {
+      "picks": 1840,
+      "recall": 0.0712,
+      "precision": 0.9592,
+      "per_micrograph": 43.8,
+      "n_truth": 24794
+     },
+     "class2d": {
+      "seconds": 112.6,
+      "limit_a": 10.0,
+      "classes": [
+       42,
+       8,
+       1
+      ],
+      "of": 50,
+      "selected": 1840
+     },
+     "with2d": {
+      "seconds": 59.7,
+      "resolution_a": 7.38,
+      "particles": 1840,
+      "duplicates": null,
+      "mm_fsc05_a": 10.099,
+      "cc_mask": 0.5339,
+      "hand_mirrored": false,
+      "mm_6_4": 0.0417,
+      "mm_8_5": 0.1274,
+      "mm_5_4": 0.021,
+      "mm_4_3.5": -0.0141,
+      "mm_3.5_3": null,
+      "band": 0.0417
+     },
+     "no2d": {
+      "seconds": 72.6,
+      "resolution_a": 4.42,
+      "particles": 23521,
+      "duplicates": null,
+      "mm_fsc05_a": 5.479,
+      "cc_mask": 0.7465,
+      "hand_mirrored": false,
+      "mm_6_4": 0.3695,
+      "mm_8_5": 0.5692,
+      "mm_5_4": 0.2819,
+      "mm_4_3.5": 0.0305,
+      "mm_3.5_3": null,
+      "band": 0.3695
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 298.9,
+     "train_s": 136.2,
+     "pick_s_per_mic": 1.356,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 586,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    }
+   ],
+   "pick_level": [
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 0,
+     "own": {
+      "picks": 25986,
+      "recall": 0.7926,
+      "precision": 0.7563,
+      "per_micrograph": 618.7,
+      "n_truth": 24794
+     },
+     "matched": {
+      "picks": 24794,
+      "recall": 0.7655,
+      "precision": 0.7655,
+      "per_micrograph": 590.3,
+      "n_truth": 24794
+     },
+     "train_s": 143.1,
+     "pick_s_per_mic": 0.148
+    },
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 1,
+     "own": {
+      "picks": 25527,
+      "recall": 0.7935,
+      "precision": 0.7707,
+      "per_micrograph": 607.8,
+      "n_truth": 24794
+     },
+     "matched": {
+      "picks": 24794,
+      "recall": 0.777,
+      "precision": 0.777,
+      "per_micrograph": 590.3,
+      "n_truth": 24794
+     },
+     "train_s": 134.6,
+     "pick_s_per_mic": 0.145
+    },
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 2,
+     "own": {
+      "picks": 28149,
+      "recall": 0.8412,
+      "precision": 0.7409,
+      "per_micrograph": 670.2,
+      "n_truth": 24794
+     },
+     "matched": {
+      "picks": 24794,
+      "recall": 0.7651,
+      "precision": 0.7651,
+      "per_micrograph": 590.3,
+      "n_truth": 24794
+     },
+     "train_s": 146.6,
+     "pick_s_per_mic": 0.143
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 0,
+     "own": {
+      "picks": 29078,
+      "recall": 0.8558,
+      "precision": 0.7297,
+      "per_micrograph": 692.3,
+      "n_truth": 24794
+     },
+     "matched": {
+      "picks": 24794,
+      "recall": 0.7756,
+      "precision": 0.7756,
+      "per_micrograph": 590.3,
+      "n_truth": 24794
+     },
+     "train_s": 148.3,
+     "pick_s_per_mic": 0.148
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 1,
+     "own": {
+      "picks": 30848,
+      "recall": 0.8852,
+      "precision": 0.7115,
+      "per_micrograph": 734.5,
+      "n_truth": 24794
+     },
+     "matched": {
+      "picks": 24794,
+      "recall": 0.7878,
+      "precision": 0.7878,
+      "per_micrograph": 590.3,
+      "n_truth": 24794
+     },
+     "train_s": 149.0,
+     "pick_s_per_mic": 0.144
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 2,
+     "own": {
+      "picks": 29078,
+      "recall": 0.8642,
+      "precision": 0.7369,
+      "per_micrograph": 692.3,
+      "n_truth": 24794
+     },
+     "matched": {
+      "picks": 24794,
+      "recall": 0.7793,
+      "precision": 0.7793,
+      "per_micrograph": 590.3,
+      "n_truth": 24794
+     },
+     "train_s": 141.8,
+     "pick_s_per_mic": 0.147
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 0,
+     "own": {
+      "picks": 42942,
+      "recall": 0.9204,
+      "precision": 0.5314,
+      "per_micrograph": 1022.4,
+      "n_truth": 24794
+     },
+     "matched": {
+      "picks": 24794,
+      "recall": 0.7735,
+      "precision": 0.7735,
+      "per_micrograph": 590.3,
+      "n_truth": 24794
+     },
+     "train_s": 133.8,
+     "pick_s_per_mic": 1.136
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 1,
+     "own": {
+      "picks": 42118,
+      "recall": 0.9225,
+      "precision": 0.543,
+      "per_micrograph": 1002.8,
+      "n_truth": 24794
+     },
+     "matched": {
+      "picks": 24794,
+      "recall": 0.7831,
+      "precision": 0.7831,
+      "per_micrograph": 590.3,
+      "n_truth": 24794
+     },
+     "train_s": 135.4,
+     "pick_s_per_mic": 1.016
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 2,
+     "own": {
+      "picks": 48293,
+      "recall": 0.9312,
+      "precision": 0.4781,
+      "per_micrograph": 1149.8,
+      "n_truth": 24794
+     },
+     "matched": {
+      "picks": 24794,
+      "recall": 0.7695,
+      "precision": 0.7695,
+      "per_micrograph": 590.3,
+      "n_truth": 24794
+     },
+     "train_s": 131.0,
+     "pick_s_per_mic": 0.988
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 0,
+     "own": {
+      "picks": 42084,
+      "recall": 0.9355,
+      "precision": 0.5512,
+      "per_micrograph": 1002.0,
+      "n_truth": 24794
+     },
+     "matched": {
+      "picks": 24794,
+      "recall": 0.7831,
+      "precision": 0.7831,
+      "per_micrograph": 590.3,
+      "n_truth": 24794
+     },
+     "train_s": 138.1,
+     "pick_s_per_mic": 1.35
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 1,
+     "own": {
+      "picks": 44341,
+      "recall": 0.9408,
+      "precision": 0.526,
+      "per_micrograph": 1055.7,
+      "n_truth": 24794
+     },
+     "matched": {
+      "picks": 24794,
+      "recall": 0.7808,
+      "precision": 0.7808,
+      "per_micrograph": 590.3,
+      "n_truth": 24794
+     },
+     "train_s": 137.9,
+     "pick_s_per_mic": 1.287
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 2,
+     "own": {
+      "picks": 46251,
+      "recall": 0.9385,
+      "precision": 0.5031,
+      "per_micrograph": 1101.2,
+      "n_truth": 24794
+     },
+     "matched": {
+      "picks": 24794,
+      "recall": 0.7884,
+      "precision": 0.7884,
+      "per_micrograph": 590.3,
+      "n_truth": 24794
+     },
+     "train_s": 136.2,
+     "pick_s_per_mic": 1.356
+    }
+   ],
+   "verdict": {
+    "with2d": {
+     "spread": 0.3366,
+     "cells": {
+      "200_own": {
+       "band": {
+        "deeppick": 0.1587,
+        "topaz": 0.1054
+       },
+       "resolution": {
+        "deeppick": 5.913,
+        "topaz": 6.147
+       },
+       "winner": "tie"
+      },
+      "200_matched": {
+       "band": {
+        "deeppick": 0.0716,
+        "topaz": 0.2668
+       },
+       "resolution": {
+        "deeppick": 7.007,
+        "topaz": 5.44
+       },
+       "winner": "tie"
+      },
+      "1000_own": {
+       "band": {
+        "deeppick": 0.1603,
+        "topaz": 0.1801
+       },
+       "resolution": {
+        "deeppick": 5.753,
+        "topaz": 5.547
+       },
+       "winner": "tie"
+      },
+      "1000_matched": {
+       "band": {
+        "deeppick": 0.209,
+        "topaz": 0.1728
+       },
+       "resolution": {
+        "deeppick": 5.743,
+        "topaz": 6.16
+       },
+       "winner": "tie"
+      }
+     },
+     "wins": {
+      "deeppick": 0,
+      "topaz": 0
+     },
+     "verdict": "tie"
+    },
+    "no2d": {
+     "spread": 0.0165,
+     "cells": {
+      "200_own": {
+       "band": {
+        "deeppick": 0.374,
+        "topaz": 0.3845
+       },
+       "resolution": {
+        "deeppick": 4.403,
+        "topaz": 4.32
+       },
+       "winner": "tie"
+      },
+      "200_matched": {
+       "band": {
+        "deeppick": 0.3671,
+        "topaz": 0.3614
+       },
+       "resolution": {
+        "deeppick": 4.423,
+        "topaz": 4.403
+       },
+       "winner": "tie"
+      },
+      "1000_own": {
+       "band": {
+        "deeppick": 0.3871,
+        "topaz": 0.3809
+       },
+       "resolution": {
+        "deeppick": 4.353,
+        "topaz": 4.37
+       },
+       "winner": "tie"
+      },
+      "1000_matched": {
+       "band": {
+        "deeppick": 0.3696,
+        "topaz": 0.3663
+       },
+       "resolution": {
+        "deeppick": 4.387,
+        "topaz": 4.44
+       },
+       "winner": "tie"
+      }
+     },
+     "wins": {
+      "deeppick": 0,
+      "topaz": 0
+     },
+     "verdict": "tie"
+    }
+   }
+  },
+  {
+   "case": "pk_h1",
+   "role": "held out, seen",
+   "sym": "D2",
+   "band_a": [
+    4.5,
+    3.0
+   ],
+   "arms": [
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 0,
+     "op": "own",
+     "before": {
+      "picks": 3559,
+      "recall": 0.939,
+      "precision": 0.5923,
+      "per_micrograph": 296.6,
+      "n_truth": 2245
+     },
+     "after_2d": {
+      "picks": 2745,
+      "recall": 0.7728,
+      "precision": 0.6321,
+      "per_micrograph": 228.8,
+      "n_truth": 2245
+     },
+     "class2d": {
+      "seconds": 23.1,
+      "limit_a": 15.0,
+      "classes": [
+       6,
+       14,
+       9,
+       3,
+       10,
+       2,
+       8,
+       5,
+       1,
+       13
+      ],
+      "of": 14,
+      "selected": 2745
+     },
+     "with2d": {
+      "seconds": 79.8,
+      "resolution_a": 3.19,
+      "particles": 2745,
+      "duplicates": null,
+      "mm_fsc05_a": 3.201,
+      "cc_mask": 0.7125,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6802,
+      "mm_8_5": 0.8748,
+      "mm_5_4": 0.8888,
+      "mm_4_3.5": 0.7579,
+      "mm_3.5_3": 0.4992,
+      "band": 0.6802
+     },
+     "no2d": {
+      "seconds": 67.0,
+      "resolution_a": 3.12,
+      "particles": 3559,
+      "duplicates": null,
+      "mm_fsc05_a": 3.145,
+      "cc_mask": 0.7505,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.7177,
+      "mm_8_5": 0.8829,
+      "mm_5_4": 0.9013,
+      "mm_4_3.5": 0.7932,
+      "mm_3.5_3": 0.5527,
+      "band": 0.7177
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 231.1,
+     "train_s": 137.1,
+     "pick_s_per_mic": 0.095,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "16.7 labelled per training micrograph of ~229 expected (7%): the labels are sparse, nnPU",
+     "deeppick_expected": 229.2
+    },
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 0,
+     "op": "matched",
+     "before": {
+      "picks": 2245,
+      "recall": 0.7327,
+      "precision": 0.7327,
+      "per_micrograph": 187.1,
+      "n_truth": 2245
+     },
+     "after_2d": {
+      "picks": 1884,
+      "recall": 0.641,
+      "precision": 0.7638,
+      "per_micrograph": 157.0,
+      "n_truth": 2245
+     },
+     "class2d": {
+      "seconds": 8.2,
+      "limit_a": 15.0,
+      "classes": [
+       5,
+       8,
+       7,
+       6,
+       4,
+       3
+      ],
+      "of": 8,
+      "selected": 1884
+     },
+     "with2d": {
+      "seconds": 72.3,
+      "resolution_a": 3.32,
+      "particles": 1884,
+      "duplicates": null,
+      "mm_fsc05_a": 3.313,
+      "cc_mask": 0.669,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6469,
+      "mm_8_5": 0.8658,
+      "mm_5_4": 0.8762,
+      "mm_4_3.5": 0.7239,
+      "mm_3.5_3": 0.455,
+      "band": 0.6469
+     },
+     "no2d": {
+      "seconds": 66.5,
+      "resolution_a": 3.25,
+      "particles": 2245,
+      "duplicates": null,
+      "mm_fsc05_a": 3.256,
+      "cc_mask": 0.6938,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6685,
+      "mm_8_5": 0.8711,
+      "mm_5_4": 0.8844,
+      "mm_4_3.5": 0.7445,
+      "mm_3.5_3": 0.4854,
+      "band": 0.6685
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 188.9,
+     "train_s": 137.1,
+     "pick_s_per_mic": 0.095,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "16.7 labelled per training micrograph of ~229 expected (7%): the labels are sparse, nnPU",
+     "deeppick_expected": 229.2
+    },
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 1,
+     "op": "own",
+     "before": {
+      "picks": 3684,
+      "recall": 0.9403,
+      "precision": 0.573,
+      "per_micrograph": 307.0,
+      "n_truth": 2245
+     },
+     "after_2d": {
+      "picks": 2734,
+      "recall": 0.8232,
+      "precision": 0.6759,
+      "per_micrograph": 227.8,
+      "n_truth": 2245
+     },
+     "class2d": {
+      "seconds": 16.7,
+      "limit_a": 15.0,
+      "classes": [
+       11,
+       2,
+       8,
+       5,
+       4,
+       14,
+       13,
+       10
+      ],
+      "of": 14,
+      "selected": 2734
+     },
+     "with2d": {
+      "seconds": 75.6,
+      "resolution_a": 3.19,
+      "particles": 2734,
+      "duplicates": null,
+      "mm_fsc05_a": 3.176,
+      "cc_mask": 0.7292,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.7002,
+      "mm_8_5": 0.8796,
+      "mm_5_4": 0.8977,
+      "mm_4_3.5": 0.7756,
+      "mm_3.5_3": 0.5278,
+      "band": 0.7002
+     },
+     "no2d": {
+      "seconds": 70.4,
+      "resolution_a": 3.15,
+      "particles": 3684,
+      "duplicates": null,
+      "mm_fsc05_a": 3.15,
+      "cc_mask": 0.7532,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.7184,
+      "mm_8_5": 0.8832,
+      "mm_5_4": 0.9027,
+      "mm_4_3.5": 0.7941,
+      "mm_3.5_3": 0.5525,
+      "band": 0.7184
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 205.9,
+     "train_s": 138.5,
+     "pick_s_per_mic": 0.088,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "16.7 labelled per training micrograph of ~198 expected (8%): the labels are sparse, nnPU",
+     "deeppick_expected": 198.5
+    },
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 1,
+     "op": "matched",
+     "before": {
+      "picks": 2245,
+      "recall": 0.7087,
+      "precision": 0.7087,
+      "per_micrograph": 187.1,
+      "n_truth": 2245
+     },
+     "after_2d": {
+      "picks": 1819,
+      "recall": 0.5764,
+      "precision": 0.7114,
+      "per_micrograph": 151.6,
+      "n_truth": 2245
+     },
+     "class2d": {
+      "seconds": 9.1,
+      "limit_a": 15.0,
+      "classes": [
+       2,
+       3,
+       7,
+       6,
+       8,
+       5
+      ],
+      "of": 8,
+      "selected": 1819
+     },
+     "with2d": {
+      "seconds": 72.8,
+      "resolution_a": 3.35,
+      "particles": 1819,
+      "duplicates": null,
+      "mm_fsc05_a": 3.331,
+      "cc_mask": 0.6548,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6284,
+      "mm_8_5": 0.862,
+      "mm_5_4": 0.8705,
+      "mm_4_3.5": 0.7065,
+      "mm_3.5_3": 0.4295,
+      "band": 0.6284
+     },
+     "no2d": {
+      "seconds": 66.1,
+      "resolution_a": 3.28,
+      "particles": 2245,
+      "duplicates": null,
+      "mm_fsc05_a": 3.248,
+      "cc_mask": 0.6928,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6646,
+      "mm_8_5": 0.8712,
+      "mm_5_4": 0.8853,
+      "mm_4_3.5": 0.7426,
+      "mm_3.5_3": 0.4771,
+      "band": 0.6646
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 189.8,
+     "train_s": 138.5,
+     "pick_s_per_mic": 0.088,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "16.7 labelled per training micrograph of ~198 expected (8%): the labels are sparse, nnPU",
+     "deeppick_expected": 198.5
+    },
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 2,
+     "op": "own",
+     "before": {
+      "picks": 3280,
+      "recall": 0.9118,
+      "precision": 0.6241,
+      "per_micrograph": 273.3,
+      "n_truth": 2245
+     },
+     "after_2d": {
+      "picks": 2025,
+      "recall": 0.6316,
+      "precision": 0.7002,
+      "per_micrograph": 168.8,
+      "n_truth": 2245
+     },
+     "class2d": {
+      "seconds": 14.2,
+      "limit_a": 15.0,
+      "classes": [
+       3,
+       2,
+       6,
+       11,
+       4,
+       10,
+       5
+      ],
+      "of": 13,
+      "selected": 2025
+     },
+     "with2d": {
+      "seconds": 72.0,
+      "resolution_a": 3.35,
+      "particles": 2025,
+      "duplicates": null,
+      "mm_fsc05_a": 3.298,
+      "cc_mask": 0.6775,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6511,
+      "mm_8_5": 0.8684,
+      "mm_5_4": 0.8788,
+      "mm_4_3.5": 0.7296,
+      "mm_3.5_3": 0.4588,
+      "band": 0.6511
+     },
+     "no2d": {
+      "seconds": 70.3,
+      "resolution_a": 3.15,
+      "particles": 3280,
+      "duplicates": null,
+      "mm_fsc05_a": 3.164,
+      "cc_mask": 0.7443,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.7113,
+      "mm_8_5": 0.8815,
+      "mm_5_4": 0.9002,
+      "mm_4_3.5": 0.7904,
+      "mm_3.5_3": 0.5403,
+      "band": 0.7113
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 199.6,
+     "train_s": 135.3,
+     "pick_s_per_mic": 0.091,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "16.7 labelled per training micrograph of ~240 expected (7%): the labels are sparse, nnPU",
+     "deeppick_expected": 240.4
+    },
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 2,
+     "op": "matched",
+     "before": {
+      "picks": 2245,
+      "recall": 0.7212,
+      "precision": 0.7212,
+      "per_micrograph": 187.1,
+      "n_truth": 2245
+     },
+     "after_2d": {
+      "picks": 1849,
+      "recall": 0.6049,
+      "precision": 0.7345,
+      "per_micrograph": 154.1,
+      "n_truth": 2245
+     },
+     "class2d": {
+      "seconds": 8.8,
+      "limit_a": 15.0,
+      "classes": [
+       6,
+       1,
+       5,
+       3,
+       7,
+       8
+      ],
+      "of": 8,
+      "selected": 1849
+     },
+     "with2d": {
+      "seconds": 69.2,
+      "resolution_a": 3.35,
+      "particles": 1849,
+      "duplicates": null,
+      "mm_fsc05_a": 3.304,
+      "cc_mask": 0.6639,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6452,
+      "mm_8_5": 0.8646,
+      "mm_5_4": 0.8753,
+      "mm_4_3.5": 0.7256,
+      "mm_3.5_3": 0.4506,
+      "band": 0.6452
+     },
+     "no2d": {
+      "seconds": 67.2,
+      "resolution_a": 3.25,
+      "particles": 2245,
+      "duplicates": null,
+      "mm_fsc05_a": 3.229,
+      "cc_mask": 0.6978,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6734,
+      "mm_8_5": 0.8723,
+      "mm_5_4": 0.8878,
+      "mm_4_3.5": 0.7512,
+      "mm_3.5_3": 0.4892,
+      "band": 0.6734
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 186.9,
+     "train_s": 135.3,
+     "pick_s_per_mic": 0.091,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "16.7 labelled per training micrograph of ~240 expected (7%): the labels are sparse, nnPU",
+     "deeppick_expected": 240.4
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 0,
+     "op": "own",
+     "before": {
+      "picks": 3198,
+      "recall": 0.9314,
+      "precision": 0.6538,
+      "per_micrograph": 266.5,
+      "n_truth": 2245
+     },
+     "after_2d": {
+      "picks": 949,
+      "recall": 0.3212,
+      "precision": 0.7597,
+      "per_micrograph": 79.1,
+      "n_truth": 2245
+     },
+     "class2d": {
+      "seconds": 13.3,
+      "limit_a": 10.0,
+      "classes": [
+       7,
+       8,
+       1
+      ],
+      "of": 12,
+      "selected": 949
+     },
+     "with2d": {
+      "seconds": 74.9,
+      "resolution_a": 3.75,
+      "particles": 949,
+      "duplicates": null,
+      "mm_fsc05_a": 3.63,
+      "cc_mask": 0.5075,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.4828,
+      "mm_8_5": 0.8007,
+      "mm_5_4": 0.7751,
+      "mm_4_3.5": 0.538,
+      "mm_3.5_3": 0.2773,
+      "band": 0.4828
+     },
+     "no2d": {
+      "seconds": 68.6,
+      "resolution_a": 3.15,
+      "particles": 3198,
+      "duplicates": null,
+      "mm_fsc05_a": 3.151,
+      "cc_mask": 0.7413,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.7102,
+      "mm_8_5": 0.8804,
+      "mm_5_4": 0.8996,
+      "mm_4_3.5": 0.7867,
+      "mm_3.5_3": 0.541,
+      "band": 0.7102
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 200.4,
+     "train_s": 138.1,
+     "pick_s_per_mic": 0.084,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "83.3 labelled per training micrograph of ~216 expected (38%): the labels are sparse, nnPU",
+     "deeppick_expected": 216.5
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 0,
+     "op": "matched",
+     "before": {
+      "picks": 2245,
+      "recall": 0.7684,
+      "precision": 0.7684,
+      "per_micrograph": 187.1,
+      "n_truth": 2245
+     },
+     "after_2d": {
+      "picks": 1751,
+      "recall": 0.5951,
+      "precision": 0.763,
+      "per_micrograph": 145.9,
+      "n_truth": 2245
+     },
+     "class2d": {
+      "seconds": 7.9,
+      "limit_a": 15.0,
+      "classes": [
+       8,
+       1,
+       5,
+       4,
+       6,
+       7
+      ],
+      "of": 8,
+      "selected": 1751
+     },
+     "with2d": {
+      "seconds": 72.3,
+      "resolution_a": 3.32,
+      "particles": 1751,
+      "duplicates": null,
+      "mm_fsc05_a": 3.327,
+      "cc_mask": 0.6494,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6273,
+      "mm_8_5": 0.8588,
+      "mm_5_4": 0.8674,
+      "mm_4_3.5": 0.7028,
+      "mm_3.5_3": 0.4321,
+      "band": 0.6273
+     },
+     "no2d": {
+      "seconds": 64.7,
+      "resolution_a": 3.22,
+      "particles": 2245,
+      "duplicates": null,
+      "mm_fsc05_a": 3.27,
+      "cc_mask": 0.6972,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6727,
+      "mm_8_5": 0.8713,
+      "mm_5_4": 0.886,
+      "mm_4_3.5": 0.7515,
+      "mm_3.5_3": 0.4884,
+      "band": 0.6727
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 186.3,
+     "train_s": 138.1,
+     "pick_s_per_mic": 0.084,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "83.3 labelled per training micrograph of ~216 expected (38%): the labels are sparse, nnPU",
+     "deeppick_expected": 216.5
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 1,
+     "op": "own",
+     "before": {
+      "picks": 3287,
+      "recall": 0.9327,
+      "precision": 0.6371,
+      "per_micrograph": 273.9,
+      "n_truth": 2245
+     },
+     "after_2d": {
+      "picks": 2220,
+      "recall": 0.6851,
+      "precision": 0.6928,
+      "per_micrograph": 185.0,
+      "n_truth": 2245
+     },
+     "class2d": {
+      "seconds": 13.9,
+      "limit_a": 15.0,
+      "classes": [
+       1,
+       5,
+       10,
+       13,
+       11,
+       9,
+       3,
+       12
+      ],
+      "of": 13,
+      "selected": 2220
+     },
+     "with2d": {
+      "seconds": 74.0,
+      "resolution_a": 3.28,
+      "particles": 2220,
+      "duplicates": null,
+      "mm_fsc05_a": 3.244,
+      "cc_mask": 0.6912,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.666,
+      "mm_8_5": 0.8715,
+      "mm_5_4": 0.8811,
+      "mm_4_3.5": 0.7425,
+      "mm_3.5_3": 0.483,
+      "band": 0.666
+     },
+     "no2d": {
+      "seconds": 68.3,
+      "resolution_a": 3.19,
+      "particles": 3287,
+      "duplicates": null,
+      "mm_fsc05_a": 3.157,
+      "cc_mask": 0.7437,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.7133,
+      "mm_8_5": 0.8803,
+      "mm_5_4": 0.9004,
+      "mm_4_3.5": 0.7889,
+      "mm_3.5_3": 0.5458,
+      "band": 0.7133
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 198.4,
+     "train_s": 134.9,
+     "pick_s_per_mic": 0.084,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "83.3 labelled per training micrograph of ~221 expected (38%): the labels are sparse, nnPU",
+     "deeppick_expected": 220.7
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 1,
+     "op": "matched",
+     "before": {
+      "picks": 2245,
+      "recall": 0.7644,
+      "precision": 0.7644,
+      "per_micrograph": 187.1,
+      "n_truth": 2245
+     },
+     "after_2d": {
+      "picks": 1616,
+      "recall": 0.584,
+      "precision": 0.8113,
+      "per_micrograph": 134.7,
+      "n_truth": 2245
+     },
+     "class2d": {
+      "seconds": 11.9,
+      "limit_a": 15.0,
+      "classes": [
+       6,
+       1,
+       2,
+       4,
+       3
+      ],
+      "of": 8,
+      "selected": 1616
+     },
+     "with2d": {
+      "seconds": 72.8,
+      "resolution_a": 3.39,
+      "particles": 1616,
+      "duplicates": null,
+      "mm_fsc05_a": 3.358,
+      "cc_mask": 0.6361,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6115,
+      "mm_8_5": 0.8543,
+      "mm_5_4": 0.8625,
+      "mm_4_3.5": 0.693,
+      "mm_3.5_3": 0.405,
+      "band": 0.6115
+     },
+     "no2d": {
+      "seconds": 66.5,
+      "resolution_a": 3.19,
+      "particles": 2245,
+      "duplicates": null,
+      "mm_fsc05_a": 3.254,
+      "cc_mask": 0.6984,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6746,
+      "mm_8_5": 0.8716,
+      "mm_5_4": 0.8859,
+      "mm_4_3.5": 0.7559,
+      "mm_3.5_3": 0.4895,
+      "band": 0.6746
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 193.5,
+     "train_s": 134.9,
+     "pick_s_per_mic": 0.084,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "83.3 labelled per training micrograph of ~221 expected (38%): the labels are sparse, nnPU",
+     "deeppick_expected": 220.7
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 2,
+     "op": "own",
+     "before": {
+      "picks": 3300,
+      "recall": 0.9341,
+      "precision": 0.6355,
+      "per_micrograph": 275.0,
+      "n_truth": 2245
+     },
+     "after_2d": {
+      "picks": 2155,
+      "recall": 0.6321,
+      "precision": 0.6585,
+      "per_micrograph": 179.6,
+      "n_truth": 2245
+     },
+     "class2d": {
+      "seconds": 13.5,
+      "limit_a": 15.0,
+      "classes": [
+       6,
+       13,
+       3,
+       12,
+       2,
+       11,
+       9
+      ],
+      "of": 13,
+      "selected": 2155
+     },
+     "with2d": {
+      "seconds": 73.5,
+      "resolution_a": 3.28,
+      "particles": 2155,
+      "duplicates": null,
+      "mm_fsc05_a": 3.295,
+      "cc_mask": 0.6793,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6539,
+      "mm_8_5": 0.8683,
+      "mm_5_4": 0.8773,
+      "mm_4_3.5": 0.7293,
+      "mm_3.5_3": 0.4668,
+      "band": 0.6539
+     },
+     "no2d": {
+      "seconds": 66.9,
+      "resolution_a": 3.12,
+      "particles": 3300,
+      "duplicates": null,
+      "mm_fsc05_a": 3.159,
+      "cc_mask": 0.7434,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.7106,
+      "mm_8_5": 0.8808,
+      "mm_5_4": 0.8998,
+      "mm_4_3.5": 0.7879,
+      "mm_3.5_3": 0.5409,
+      "band": 0.7106
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 198.4,
+     "train_s": 134.7,
+     "pick_s_per_mic": 0.091,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "83.3 labelled per training micrograph of ~212 expected (39%): the labels are sparse, nnPU",
+     "deeppick_expected": 212.2
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 2,
+     "op": "matched",
+     "before": {
+      "picks": 2245,
+      "recall": 0.7599,
+      "precision": 0.7599,
+      "per_micrograph": 187.1,
+      "n_truth": 2245
+     },
+     "after_2d": {
+      "picks": 1595,
+      "recall": 0.5465,
+      "precision": 0.7693,
+      "per_micrograph": 132.9,
+      "n_truth": 2245
+     },
+     "class2d": {
+      "seconds": 8.8,
+      "limit_a": 15.0,
+      "classes": [
+       6,
+       1,
+       5,
+       4,
+       8
+      ],
+      "of": 8,
+      "selected": 1595
+     },
+     "with2d": {
+      "seconds": 70.9,
+      "resolution_a": 3.39,
+      "particles": 1595,
+      "duplicates": null,
+      "mm_fsc05_a": 3.341,
+      "cc_mask": 0.6316,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6116,
+      "mm_8_5": 0.8554,
+      "mm_5_4": 0.8582,
+      "mm_4_3.5": 0.687,
+      "mm_3.5_3": 0.4131,
+      "band": 0.6116
+     },
+     "no2d": {
+      "seconds": 66.6,
+      "resolution_a": 3.19,
+      "particles": 2245,
+      "duplicates": null,
+      "mm_fsc05_a": 3.25,
+      "cc_mask": 0.6957,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6698,
+      "mm_8_5": 0.8707,
+      "mm_5_4": 0.8859,
+      "mm_4_3.5": 0.7471,
+      "mm_3.5_3": 0.4854,
+      "band": 0.6698
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 186.9,
+     "train_s": 134.7,
+     "pick_s_per_mic": 0.091,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "83.3 labelled per training micrograph of ~212 expected (39%): the labels are sparse, nnPU",
+     "deeppick_expected": 212.2
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 0,
+     "op": "own",
+     "before": {
+      "picks": 4986,
+      "recall": 0.9951,
+      "precision": 0.4481,
+      "per_micrograph": 415.5,
+      "n_truth": 2245
+     },
+     "after_2d": {
+      "picks": 1030,
+      "recall": 0.2753,
+      "precision": 0.6,
+      "per_micrograph": 85.8,
+      "n_truth": 2245
+     },
+     "class2d": {
+      "seconds": 22.3,
+      "limit_a": 10.0,
+      "classes": [
+       16,
+       9,
+       8
+      ],
+      "of": 19,
+      "selected": 1030
+     },
+     "with2d": {
+      "seconds": 84.5,
+      "resolution_a": 3.66,
+      "particles": 1030,
+      "duplicates": null,
+      "mm_fsc05_a": 3.635,
+      "cc_mask": 0.5169,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.4849,
+      "mm_8_5": 0.7925,
+      "mm_5_4": 0.7636,
+      "mm_4_3.5": 0.5425,
+      "mm_3.5_3": 0.286,
+      "band": 0.4849
+     },
+     "no2d": {
+      "seconds": 74.1,
+      "resolution_a": 3.15,
+      "particles": 4953,
+      "duplicates": null,
+      "mm_fsc05_a": 3.145,
+      "cc_mask": 0.7738,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.7264,
+      "mm_8_5": 0.8842,
+      "mm_5_4": 0.9035,
+      "mm_4_3.5": 0.8,
+      "mm_3.5_3": 0.566,
+      "band": 0.7264
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 228.4,
+     "train_s": 133.0,
+     "pick_s_per_mic": 1.044,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 184,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 0,
+     "op": "matched",
+     "before": {
+      "picks": 2245,
+      "recall": 0.7332,
+      "precision": 0.7332,
+      "per_micrograph": 187.1,
+      "n_truth": 2245
+     },
+     "after_2d": {
+      "picks": 1737,
+      "recall": 0.5915,
+      "precision": 0.7645,
+      "per_micrograph": 144.8,
+      "n_truth": 2245
+     },
+     "class2d": {
+      "seconds": 11.5,
+      "limit_a": 15.0,
+      "classes": [
+       6,
+       4,
+       7,
+       5,
+       2
+      ],
+      "of": 8,
+      "selected": 1737
+     },
+     "with2d": {
+      "seconds": 97.6,
+      "resolution_a": 3.39,
+      "particles": 1737,
+      "duplicates": null,
+      "mm_fsc05_a": 3.339,
+      "cc_mask": 0.645,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6196,
+      "mm_8_5": 0.8586,
+      "mm_5_4": 0.8636,
+      "mm_4_3.5": 0.6952,
+      "mm_3.5_3": 0.4223,
+      "band": 0.6196
+     },
+     "no2d": {
+      "seconds": 87.2,
+      "resolution_a": 3.32,
+      "particles": 2245,
+      "duplicates": null,
+      "mm_fsc05_a": 3.276,
+      "cc_mask": 0.6964,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6561,
+      "mm_8_5": 0.867,
+      "mm_5_4": 0.8798,
+      "mm_4_3.5": 0.7343,
+      "mm_3.5_3": 0.4669,
+      "band": 0.6561
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 252.2,
+     "train_s": 133.0,
+     "pick_s_per_mic": 1.044,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 184,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 1,
+     "op": "own",
+     "before": {
+      "picks": 4930,
+      "recall": 0.9929,
+      "precision": 0.4521,
+      "per_micrograph": 410.8,
+      "n_truth": 2245
+     },
+     "after_2d": {
+      "picks": 2916,
+      "recall": 0.6846,
+      "precision": 0.5271,
+      "per_micrograph": 243.0,
+      "n_truth": 2245
+     },
+     "class2d": {
+      "seconds": 24.9,
+      "limit_a": 15.0,
+      "classes": [
+       12,
+       4,
+       15,
+       9,
+       18,
+       7,
+       14,
+       8,
+       11,
+       5,
+       1
+      ],
+      "of": 19,
+      "selected": 2916
+     },
+     "with2d": {
+      "seconds": 101.5,
+      "resolution_a": 3.19,
+      "particles": 2916,
+      "duplicates": null,
+      "mm_fsc05_a": 3.255,
+      "cc_mask": 0.7109,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6708,
+      "mm_8_5": 0.8732,
+      "mm_5_4": 0.8842,
+      "mm_4_3.5": 0.7524,
+      "mm_3.5_3": 0.4846,
+      "band": 0.6708
+     },
+     "no2d": {
+      "seconds": 99.8,
+      "resolution_a": 3.15,
+      "particles": 4870,
+      "duplicates": null,
+      "mm_fsc05_a": 3.15,
+      "cc_mask": 0.7714,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.7255,
+      "mm_8_5": 0.8812,
+      "mm_5_4": 0.9024,
+      "mm_4_3.5": 0.8027,
+      "mm_3.5_3": 0.5623,
+      "band": 0.7255
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 289.9,
+     "train_s": 127.8,
+     "pick_s_per_mic": 1.11,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 184,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 1,
+     "op": "matched",
+     "before": {
+      "picks": 2245,
+      "recall": 0.7318,
+      "precision": 0.7318,
+      "per_micrograph": 187.1,
+      "n_truth": 2245
+     },
+     "after_2d": {
+      "picks": 1932,
+      "recall": 0.6432,
+      "precision": 0.7474,
+      "per_micrograph": 161.0,
+      "n_truth": 2245
+     },
+     "class2d": {
+      "seconds": 16.0,
+      "limit_a": 15.0,
+      "classes": [
+       4,
+       3,
+       7,
+       2,
+       8,
+       1
+      ],
+      "of": 8,
+      "selected": 1932
+     },
+     "with2d": {
+      "seconds": 95.9,
+      "resolution_a": 3.32,
+      "particles": 1932,
+      "duplicates": null,
+      "mm_fsc05_a": 3.323,
+      "cc_mask": 0.6684,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6433,
+      "mm_8_5": 0.8636,
+      "mm_5_4": 0.8741,
+      "mm_4_3.5": 0.7268,
+      "mm_3.5_3": 0.4458,
+      "band": 0.6433
+     },
+     "no2d": {
+      "seconds": 91.3,
+      "resolution_a": 3.25,
+      "particles": 2243,
+      "duplicates": null,
+      "mm_fsc05_a": 3.296,
+      "cc_mask": 0.695,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6597,
+      "mm_8_5": 0.8664,
+      "mm_5_4": 0.8805,
+      "mm_4_3.5": 0.7407,
+      "mm_3.5_3": 0.4694,
+      "band": 0.6597
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 265.3,
+     "train_s": 127.8,
+     "pick_s_per_mic": 1.11,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 184,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 2,
+     "op": "own",
+     "before": {
+      "picks": 5281,
+      "recall": 0.9969,
+      "precision": 0.4238,
+      "per_micrograph": 440.1,
+      "n_truth": 2245
+     },
+     "after_2d": {
+      "picks": 1068,
+      "recall": 0.2726,
+      "precision": 0.573,
+      "per_micrograph": 89.0,
+      "n_truth": 2245
+     },
+     "class2d": {
+      "seconds": 29.8,
+      "limit_a": 10.0,
+      "classes": [
+       7,
+       19,
+       18,
+       5
+      ],
+      "of": 20,
+      "selected": 1068
+     },
+     "with2d": {
+      "seconds": 83.4,
+      "resolution_a": 3.89,
+      "particles": 1068,
+      "duplicates": null,
+      "mm_fsc05_a": 3.625,
+      "cc_mask": 0.5218,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.4663,
+      "mm_8_5": 0.7764,
+      "mm_5_4": 0.753,
+      "mm_4_3.5": 0.5285,
+      "mm_3.5_3": 0.2632,
+      "band": 0.4663
+     },
+     "no2d": {
+      "seconds": 91.0,
+      "resolution_a": 3.19,
+      "particles": 5192,
+      "duplicates": null,
+      "mm_fsc05_a": 3.134,
+      "cc_mask": 0.7739,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.7266,
+      "mm_8_5": 0.8805,
+      "mm_5_4": 0.9015,
+      "mm_4_3.5": 0.7999,
+      "mm_3.5_3": 0.5678,
+      "band": 0.7266
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 250.9,
+     "train_s": 123.9,
+     "pick_s_per_mic": 1.269,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 184,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 2,
+     "op": "matched",
+     "before": {
+      "picks": 2245,
+      "recall": 0.7359,
+      "precision": 0.7359,
+      "per_micrograph": 187.1,
+      "n_truth": 2245
+     },
+     "after_2d": {
+      "picks": 1984,
+      "recall": 0.6597,
+      "precision": 0.7465,
+      "per_micrograph": 165.3,
+      "n_truth": 2245
+     },
+     "class2d": {
+      "seconds": 8.8,
+      "limit_a": 15.0,
+      "classes": [
+       5,
+       6,
+       4,
+       3,
+       8,
+       7
+      ],
+      "of": 8,
+      "selected": 1984
+     },
+     "with2d": {
+      "seconds": 71.8,
+      "resolution_a": 3.28,
+      "particles": 1984,
+      "duplicates": null,
+      "mm_fsc05_a": 3.331,
+      "cc_mask": 0.6699,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6392,
+      "mm_8_5": 0.8643,
+      "mm_5_4": 0.8745,
+      "mm_4_3.5": 0.7173,
+      "mm_3.5_3": 0.4434,
+      "band": 0.6392
+     },
+     "no2d": {
+      "seconds": 70.6,
+      "resolution_a": 3.35,
+      "particles": 2245,
+      "duplicates": null,
+      "mm_fsc05_a": 3.302,
+      "cc_mask": 0.6949,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.655,
+      "mm_8_5": 0.8614,
+      "mm_5_4": 0.8777,
+      "mm_4_3.5": 0.734,
+      "mm_3.5_3": 0.465,
+      "band": 0.655
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 192.8,
+     "train_s": 123.9,
+     "pick_s_per_mic": 1.269,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 184,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 0,
+     "op": "own",
+     "before": {
+      "picks": 4573,
+      "recall": 0.9942,
+      "precision": 0.4881,
+      "per_micrograph": 381.1,
+      "n_truth": 2245
+     },
+     "after_2d": {
+      "picks": 965,
+      "recall": 0.2993,
+      "precision": 0.6964,
+      "per_micrograph": 80.4,
+      "n_truth": 2245
+     },
+     "class2d": {
+      "seconds": 21.5,
+      "limit_a": 10.0,
+      "classes": [
+       15,
+       4,
+       10
+      ],
+      "of": 18,
+      "selected": 965
+     },
+     "with2d": {
+      "seconds": 78.8,
+      "resolution_a": 3.7,
+      "particles": 965,
+      "duplicates": null,
+      "mm_fsc05_a": 3.728,
+      "cc_mask": 0.4889,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.4548,
+      "mm_8_5": 0.7743,
+      "mm_5_4": 0.7475,
+      "mm_4_3.5": 0.5075,
+      "mm_3.5_3": 0.2559,
+      "band": 0.4548
+     },
+     "no2d": {
+      "seconds": 71.6,
+      "resolution_a": 3.09,
+      "particles": 4540,
+      "duplicates": null,
+      "mm_fsc05_a": 3.147,
+      "cc_mask": 0.7702,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.7243,
+      "mm_8_5": 0.8828,
+      "mm_5_4": 0.9022,
+      "mm_4_3.5": 0.8022,
+      "mm_3.5_3": 0.56,
+      "band": 0.7243
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 219.5,
+     "train_s": 138.1,
+     "pick_s_per_mic": 0.89,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 184,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 0,
+     "op": "matched",
+     "before": {
+      "picks": 2245,
+      "recall": 0.7599,
+      "precision": 0.7599,
+      "per_micrograph": 187.1,
+      "n_truth": 2245
+     },
+     "after_2d": {
+      "picks": 1886,
+      "recall": 0.6414,
+      "precision": 0.7635,
+      "per_micrograph": 157.2,
+      "n_truth": 2245
+     },
+     "class2d": {
+      "seconds": 8.7,
+      "limit_a": 15.0,
+      "classes": [
+       2,
+       6,
+       4,
+       1,
+       3,
+       8
+      ],
+      "of": 8,
+      "selected": 1886
+     },
+     "with2d": {
+      "seconds": 71.4,
+      "resolution_a": 3.35,
+      "particles": 1886,
+      "duplicates": null,
+      "mm_fsc05_a": 3.331,
+      "cc_mask": 0.6628,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6348,
+      "mm_8_5": 0.864,
+      "mm_5_4": 0.8735,
+      "mm_4_3.5": 0.7141,
+      "mm_3.5_3": 0.4363,
+      "band": 0.6348
+     },
+     "no2d": {
+      "seconds": 66.1,
+      "resolution_a": 3.22,
+      "particles": 2245,
+      "duplicates": null,
+      "mm_fsc05_a": 3.293,
+      "cc_mask": 0.6979,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6596,
+      "mm_8_5": 0.868,
+      "mm_5_4": 0.8809,
+      "mm_4_3.5": 0.7392,
+      "mm_3.5_3": 0.4706,
+      "band": 0.6596
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 190.6,
+     "train_s": 138.1,
+     "pick_s_per_mic": 0.89,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 184,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 1,
+     "op": "own",
+     "before": {
+      "picks": 4519,
+      "recall": 0.992,
+      "precision": 0.4928,
+      "per_micrograph": 376.6,
+      "n_truth": 2245
+     },
+     "after_2d": {
+      "picks": 3945,
+      "recall": 0.9203,
+      "precision": 0.5237,
+      "per_micrograph": 328.8,
+      "n_truth": 2245
+     },
+     "class2d": {
+      "seconds": 21.6,
+      "limit_a": 15.0,
+      "classes": [
+       1,
+       12,
+       17,
+       9,
+       3,
+       2,
+       15,
+       4,
+       14,
+       11,
+       5,
+       13,
+       6,
+       10,
+       16
+      ],
+      "of": 17,
+      "selected": 3945
+     },
+     "with2d": {
+      "seconds": 90.3,
+      "resolution_a": 3.19,
+      "particles": 3945,
+      "duplicates": null,
+      "mm_fsc05_a": 3.155,
+      "cc_mask": 0.7574,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.7156,
+      "mm_8_5": 0.8776,
+      "mm_5_4": 0.897,
+      "mm_4_3.5": 0.7914,
+      "mm_3.5_3": 0.5509,
+      "band": 0.7156
+     },
+     "no2d": {
+      "seconds": 79.7,
+      "resolution_a": 3.19,
+      "particles": 4468,
+      "duplicates": null,
+      "mm_fsc05_a": 3.142,
+      "cc_mask": 0.7675,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.7224,
+      "mm_8_5": 0.8808,
+      "mm_5_4": 0.9005,
+      "mm_4_3.5": 0.7964,
+      "mm_3.5_3": 0.5606,
+      "band": 0.7224
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 237.2,
+     "train_s": 137.0,
+     "pick_s_per_mic": 0.9,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 184,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 1,
+     "op": "matched",
+     "before": {
+      "picks": 2245,
+      "recall": 0.7501,
+      "precision": 0.7501,
+      "per_micrograph": 187.1,
+      "n_truth": 2245
+     },
+     "after_2d": {
+      "picks": 1978,
+      "recall": 0.6757,
+      "precision": 0.7669,
+      "per_micrograph": 164.8,
+      "n_truth": 2245
+     },
+     "class2d": {
+      "seconds": 8.1,
+      "limit_a": 15.0,
+      "classes": [
+       6,
+       8,
+       5,
+       4,
+       1,
+       7
+      ],
+      "of": 8,
+      "selected": 1978
+     },
+     "with2d": {
+      "seconds": 71.0,
+      "resolution_a": 3.32,
+      "particles": 1978,
+      "duplicates": null,
+      "mm_fsc05_a": 3.318,
+      "cc_mask": 0.6718,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6436,
+      "mm_8_5": 0.865,
+      "mm_5_4": 0.8749,
+      "mm_4_3.5": 0.7199,
+      "mm_3.5_3": 0.4523,
+      "band": 0.6436
+     },
+     "no2d": {
+      "seconds": 70.8,
+      "resolution_a": 3.32,
+      "particles": 2243,
+      "duplicates": null,
+      "mm_fsc05_a": 3.248,
+      "cc_mask": 0.6986,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6652,
+      "mm_8_5": 0.8655,
+      "mm_5_4": 0.8812,
+      "mm_4_3.5": 0.7411,
+      "mm_3.5_3": 0.4812,
+      "band": 0.6652
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 191.1,
+     "train_s": 137.0,
+     "pick_s_per_mic": 0.9,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 184,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 2,
+     "op": "own",
+     "before": {
+      "picks": 4901,
+      "recall": 0.9955,
+      "precision": 0.456,
+      "per_micrograph": 408.4,
+      "n_truth": 2245
+     },
+     "after_2d": {
+      "picks": 3809,
+      "recall": 0.8535,
+      "precision": 0.503,
+      "per_micrograph": 317.4,
+      "n_truth": 2245
+     },
+     "class2d": {
+      "seconds": 23.3,
+      "limit_a": 15.0,
+      "classes": [
+       13,
+       17,
+       10,
+       4,
+       18,
+       19,
+       12,
+       15,
+       6,
+       2,
+       7,
+       5,
+       16,
+       3
+      ],
+      "of": 19,
+      "selected": 3809
+     },
+     "with2d": {
+      "seconds": 82.4,
+      "resolution_a": 3.19,
+      "particles": 3809,
+      "duplicates": null,
+      "mm_fsc05_a": 3.166,
+      "cc_mask": 0.7493,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.71,
+      "mm_8_5": 0.8824,
+      "mm_5_4": 0.8974,
+      "mm_4_3.5": 0.7862,
+      "mm_3.5_3": 0.5426,
+      "band": 0.71
+     },
+     "no2d": {
+      "seconds": 81.6,
+      "resolution_a": 3.09,
+      "particles": 4850,
+      "duplicates": null,
+      "mm_fsc05_a": 3.13,
+      "cc_mask": 0.7727,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.7264,
+      "mm_8_5": 0.8819,
+      "mm_5_4": 0.9015,
+      "mm_4_3.5": 0.7994,
+      "mm_3.5_3": 0.5676,
+      "band": 0.7264
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 234.2,
+     "train_s": 136.9,
+     "pick_s_per_mic": 0.896,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 184,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 2,
+     "op": "matched",
+     "before": {
+      "picks": 2245,
+      "recall": 0.7528,
+      "precision": 0.7528,
+      "per_micrograph": 187.1,
+      "n_truth": 2245
+     },
+     "after_2d": {
+      "picks": 2243,
+      "recall": 0.7523,
+      "precision": 0.753,
+      "per_micrograph": 186.9,
+      "n_truth": 2245
+     },
+     "class2d": {
+      "seconds": 8.3,
+      "limit_a": 15.0,
+      "classes": [
+       6,
+       8,
+       4,
+       5,
+       3,
+       1,
+       7,
+       2
+      ],
+      "of": 8,
+      "selected": 2243
+     },
+     "with2d": {
+      "seconds": 78.4,
+      "resolution_a": 3.28,
+      "particles": 2243,
+      "duplicates": null,
+      "mm_fsc05_a": 3.291,
+      "cc_mask": 0.6968,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6616,
+      "mm_8_5": 0.8659,
+      "mm_5_4": 0.8789,
+      "mm_4_3.5": 0.742,
+      "mm_3.5_3": 0.4742,
+      "band": 0.6616
+     },
+     "no2d": {
+      "seconds": 70.4,
+      "resolution_a": 3.28,
+      "particles": 2243,
+      "duplicates": null,
+      "mm_fsc05_a": 3.291,
+      "cc_mask": 0.6968,
+      "hand_mirrored": false,
+      "mm_4.5_3": 0.6616,
+      "mm_8_5": 0.8659,
+      "mm_5_4": 0.8789,
+      "mm_4_3.5": 0.742,
+      "mm_3.5_3": 0.4742,
+      "band": 0.6616
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 198.9,
+     "train_s": 136.9,
+     "pick_s_per_mic": 0.896,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 184,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    }
+   ],
+   "pick_level": [
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 0,
+     "own": {
+      "picks": 3559,
+      "recall": 0.939,
+      "precision": 0.5923,
+      "per_micrograph": 296.6,
+      "n_truth": 2245
+     },
+     "matched": {
+      "picks": 2245,
+      "recall": 0.7327,
+      "precision": 0.7327,
+      "per_micrograph": 187.1,
+      "n_truth": 2245
+     },
+     "train_s": 137.1,
+     "pick_s_per_mic": 0.095
+    },
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 1,
+     "own": {
+      "picks": 3684,
+      "recall": 0.9403,
+      "precision": 0.573,
+      "per_micrograph": 307.0,
+      "n_truth": 2245
+     },
+     "matched": {
+      "picks": 2245,
+      "recall": 0.7087,
+      "precision": 0.7087,
+      "per_micrograph": 187.1,
+      "n_truth": 2245
+     },
+     "train_s": 138.5,
+     "pick_s_per_mic": 0.088
+    },
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 2,
+     "own": {
+      "picks": 3280,
+      "recall": 0.9118,
+      "precision": 0.6241,
+      "per_micrograph": 273.3,
+      "n_truth": 2245
+     },
+     "matched": {
+      "picks": 2245,
+      "recall": 0.7212,
+      "precision": 0.7212,
+      "per_micrograph": 187.1,
+      "n_truth": 2245
+     },
+     "train_s": 135.3,
+     "pick_s_per_mic": 0.091
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 0,
+     "own": {
+      "picks": 3198,
+      "recall": 0.9314,
+      "precision": 0.6538,
+      "per_micrograph": 266.5,
+      "n_truth": 2245
+     },
+     "matched": {
+      "picks": 2245,
+      "recall": 0.7684,
+      "precision": 0.7684,
+      "per_micrograph": 187.1,
+      "n_truth": 2245
+     },
+     "train_s": 138.1,
+     "pick_s_per_mic": 0.084
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 1,
+     "own": {
+      "picks": 3287,
+      "recall": 0.9327,
+      "precision": 0.6371,
+      "per_micrograph": 273.9,
+      "n_truth": 2245
+     },
+     "matched": {
+      "picks": 2245,
+      "recall": 0.7644,
+      "precision": 0.7644,
+      "per_micrograph": 187.1,
+      "n_truth": 2245
+     },
+     "train_s": 134.9,
+     "pick_s_per_mic": 0.084
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 2,
+     "own": {
+      "picks": 3300,
+      "recall": 0.9341,
+      "precision": 0.6355,
+      "per_micrograph": 275.0,
+      "n_truth": 2245
+     },
+     "matched": {
+      "picks": 2245,
+      "recall": 0.7599,
+      "precision": 0.7599,
+      "per_micrograph": 187.1,
+      "n_truth": 2245
+     },
+     "train_s": 134.7,
+     "pick_s_per_mic": 0.091
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 0,
+     "own": {
+      "picks": 4986,
+      "recall": 0.9951,
+      "precision": 0.4481,
+      "per_micrograph": 415.5,
+      "n_truth": 2245
+     },
+     "matched": {
+      "picks": 2245,
+      "recall": 0.7332,
+      "precision": 0.7332,
+      "per_micrograph": 187.1,
+      "n_truth": 2245
+     },
+     "train_s": 133.0,
+     "pick_s_per_mic": 1.044
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 1,
+     "own": {
+      "picks": 4930,
+      "recall": 0.9929,
+      "precision": 0.4521,
+      "per_micrograph": 410.8,
+      "n_truth": 2245
+     },
+     "matched": {
+      "picks": 2245,
+      "recall": 0.7318,
+      "precision": 0.7318,
+      "per_micrograph": 187.1,
+      "n_truth": 2245
+     },
+     "train_s": 127.8,
+     "pick_s_per_mic": 1.11
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 2,
+     "own": {
+      "picks": 5281,
+      "recall": 0.9969,
+      "precision": 0.4238,
+      "per_micrograph": 440.1,
+      "n_truth": 2245
+     },
+     "matched": {
+      "picks": 2245,
+      "recall": 0.7359,
+      "precision": 0.7359,
+      "per_micrograph": 187.1,
+      "n_truth": 2245
+     },
+     "train_s": 123.9,
+     "pick_s_per_mic": 1.269
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 0,
+     "own": {
+      "picks": 4573,
+      "recall": 0.9942,
+      "precision": 0.4881,
+      "per_micrograph": 381.1,
+      "n_truth": 2245
+     },
+     "matched": {
+      "picks": 2245,
+      "recall": 0.7599,
+      "precision": 0.7599,
+      "per_micrograph": 187.1,
+      "n_truth": 2245
+     },
+     "train_s": 138.1,
+     "pick_s_per_mic": 0.89
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 1,
+     "own": {
+      "picks": 4519,
+      "recall": 0.992,
+      "precision": 0.4928,
+      "per_micrograph": 376.6,
+      "n_truth": 2245
+     },
+     "matched": {
+      "picks": 2245,
+      "recall": 0.7501,
+      "precision": 0.7501,
+      "per_micrograph": 187.1,
+      "n_truth": 2245
+     },
+     "train_s": 137.0,
+     "pick_s_per_mic": 0.9
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 2,
+     "own": {
+      "picks": 4901,
+      "recall": 0.9955,
+      "precision": 0.456,
+      "per_micrograph": 408.4,
+      "n_truth": 2245
+     },
+     "matched": {
+      "picks": 2245,
+      "recall": 0.7528,
+      "precision": 0.7528,
+      "per_micrograph": 187.1,
+      "n_truth": 2245
+     },
+     "train_s": 136.9,
+     "pick_s_per_mic": 0.896
+    }
+   ],
+   "verdict": {
+    "with2d": {
+     "spread": 0.2608,
+     "cells": {
+      "200_own": {
+       "band": {
+        "deeppick": 0.6772,
+        "topaz": 0.5407
+       },
+       "resolution": {
+        "deeppick": 3.243,
+        "topaz": 3.58
+       },
+       "winner": "tie"
+      },
+      "200_matched": {
+       "band": {
+        "deeppick": 0.6402,
+        "topaz": 0.634
+       },
+       "resolution": {
+        "deeppick": 3.34,
+        "topaz": 3.33
+       },
+       "winner": "tie"
+      },
+      "1000_own": {
+       "band": {
+        "deeppick": 0.6009,
+        "topaz": 0.6268
+       },
+       "resolution": {
+        "deeppick": 3.437,
+        "topaz": 3.36
+       },
+       "winner": "tie"
+      },
+      "1000_matched": {
+       "band": {
+        "deeppick": 0.6168,
+        "topaz": 0.6467
+       },
+       "resolution": {
+        "deeppick": 3.367,
+        "topaz": 3.317
+       },
+       "winner": "tie"
+      }
+     },
+     "wins": {
+      "deeppick": 0,
+      "topaz": 0
+     },
+     "verdict": "tie"
+    },
+    "no2d": {
+     "spread": 0.0088,
+     "cells": {
+      "200_own": {
+       "band": {
+        "deeppick": 0.7158,
+        "topaz": 0.7262
+       },
+       "resolution": {
+        "deeppick": 3.14,
+        "topaz": 3.163
+       },
+       "winner": "topaz"
+      },
+      "200_matched": {
+       "band": {
+        "deeppick": 0.6688,
+        "topaz": 0.6569
+       },
+       "resolution": {
+        "deeppick": 3.26,
+        "topaz": 3.307
+       },
+       "winner": "deeppick"
+      },
+      "1000_own": {
+       "band": {
+        "deeppick": 0.7114,
+        "topaz": 0.7244
+       },
+       "resolution": {
+        "deeppick": 3.153,
+        "topaz": 3.123
+       },
+       "winner": "topaz"
+      },
+      "1000_matched": {
+       "band": {
+        "deeppick": 0.6724,
+        "topaz": 0.6621
+       },
+       "resolution": {
+        "deeppick": 3.2,
+        "topaz": 3.273
+       },
+       "winner": "deeppick"
+      }
+     },
+     "wins": {
+      "deeppick": 2,
+      "topaz": 2
+     },
+     "verdict": "mixed"
+    }
+   }
+  },
+  {
+   "case": "pk_h2",
+   "role": "held out, seen",
+   "sym": "C4",
+   "band_a": [
+    8,
+    4.5
+   ],
+   "arms": [
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 0,
+     "op": "own",
+     "before": {
+      "picks": 24873,
+      "recall": 0.8897,
+      "precision": 0.7001,
+      "per_micrograph": 165.8,
+      "n_truth": 19572
+     },
+     "after_2d": {
+      "picks": 21253,
+      "recall": 0.8189,
+      "precision": 0.7542,
+      "per_micrograph": 141.7,
+      "n_truth": 19572
+     },
+     "class2d": {
+      "seconds": 111.5,
+      "limit_a": 15.0,
+      "classes": [
+       11,
+       33,
+       20,
+       19,
+       42,
+       38,
+       27,
+       49,
+       1,
+       14,
+       13,
+       16,
+       3,
+       7,
+       23,
+       31,
+       9,
+       45,
+       15,
+       46,
+       4,
+       5,
+       2,
+       37,
+       10,
+       36,
+       26,
+       32,
+       50,
+       18,
+       29,
+       34,
+       39,
+       47
+      ],
+      "of": 50,
+      "selected": 21253
+     },
+     "with2d": {
+      "seconds": 123.7,
+      "resolution_a": 4.05,
+      "particles": 21253,
+      "duplicates": null,
+      "mm_fsc05_a": 3.942,
+      "cc_mask": 0.6794,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7522,
+      "mm_8_5": 0.7431,
+      "mm_5_4": 0.7165,
+      "mm_4_3.5": 0.3512,
+      "mm_3.5_3": 0.1044,
+      "band": 0.7522
+     },
+     "no2d": {
+      "seconds": 110.6,
+      "resolution_a": 4.11,
+      "particles": 24873,
+      "duplicates": null,
+      "mm_fsc05_a": 3.954,
+      "cc_mask": 0.6861,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7495,
+      "mm_8_5": 0.7421,
+      "mm_5_4": 0.7108,
+      "mm_4_3.5": 0.3508,
+      "mm_3.5_3": 0.1023,
+      "band": 0.7495
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 535.9,
+     "train_s": 165.4,
+     "pick_s_per_mic": 0.111,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "1.9 labelled per training micrograph of ~146 expected (1%): the labels are sparse, nnPU",
+     "deeppick_expected": 145.8
+    },
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 0,
+     "op": "matched",
+     "before": {
+      "picks": 19572,
+      "recall": 0.7682,
+      "precision": 0.7682,
+      "per_micrograph": 130.5,
+      "n_truth": 19572
+     },
+     "after_2d": {
+      "picks": 17536,
+      "recall": 0.7132,
+      "precision": 0.796,
+      "per_micrograph": 116.9,
+      "n_truth": 19572
+     },
+     "class2d": {
+      "seconds": 217.4,
+      "limit_a": 15.0,
+      "classes": [
+       2,
+       32,
+       11,
+       8,
+       1,
+       4,
+       16,
+       43,
+       50,
+       25,
+       26,
+       42,
+       39,
+       44,
+       37,
+       21,
+       17,
+       47,
+       19,
+       34,
+       6,
+       3,
+       23,
+       35,
+       38,
+       12,
+       27,
+       18,
+       13,
+       14,
+       41,
+       7,
+       20,
+       46,
+       45,
+       30,
+       10
+      ],
+      "of": 50,
+      "selected": 17536
+     },
+     "with2d": {
+      "seconds": 113.1,
+      "resolution_a": 4.16,
+      "particles": 17536,
+      "duplicates": null,
+      "mm_fsc05_a": 3.9,
+      "cc_mask": 0.6738,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7486,
+      "mm_8_5": 0.7404,
+      "mm_5_4": 0.7114,
+      "mm_4_3.5": 0.3668,
+      "mm_3.5_3": 0.096,
+      "band": 0.7486
+     },
+     "no2d": {
+      "seconds": 91.3,
+      "resolution_a": 4.11,
+      "particles": 19572,
+      "duplicates": null,
+      "mm_fsc05_a": 3.923,
+      "cc_mask": 0.6783,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7508,
+      "mm_8_5": 0.7418,
+      "mm_5_4": 0.7133,
+      "mm_4_3.5": 0.3645,
+      "mm_3.5_3": 0.1062,
+      "band": 0.7508
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 626.5,
+     "train_s": 165.4,
+     "pick_s_per_mic": 0.111,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "1.9 labelled per training micrograph of ~146 expected (1%): the labels are sparse, nnPU",
+     "deeppick_expected": 145.8
+    },
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 1,
+     "op": "own",
+     "before": {
+      "picks": 25077,
+      "recall": 0.853,
+      "precision": 0.6657,
+      "per_micrograph": 167.2,
+      "n_truth": 19572
+     },
+     "after_2d": {
+      "picks": 22460,
+      "recall": 0.8007,
+      "precision": 0.6978,
+      "per_micrograph": 149.7,
+      "n_truth": 19572
+     },
+     "class2d": {
+      "seconds": 109.9,
+      "limit_a": 15.0,
+      "classes": [
+       49,
+       43,
+       1,
+       14,
+       42,
+       37,
+       30,
+       12,
+       26,
+       33,
+       48,
+       4,
+       27,
+       17,
+       10,
+       50,
+       2,
+       5,
+       19,
+       40,
+       47,
+       20,
+       23,
+       6,
+       15,
+       8,
+       21,
+       7,
+       22,
+       31,
+       11,
+       36,
+       35,
+       28,
+       44,
+       3
+      ],
+      "of": 50,
+      "selected": 22460
+     },
+     "with2d": {
+      "seconds": 124.8,
+      "resolution_a": 4.16,
+      "particles": 22460,
+      "duplicates": null,
+      "mm_fsc05_a": 3.934,
+      "cc_mask": 0.683,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7405,
+      "mm_8_5": 0.7313,
+      "mm_5_4": 0.7047,
+      "mm_4_3.5": 0.3381,
+      "mm_3.5_3": 0.0965,
+      "band": 0.7405
+     },
+     "no2d": {
+      "seconds": 104.5,
+      "resolution_a": 4.11,
+      "particles": 25077,
+      "duplicates": null,
+      "mm_fsc05_a": 3.984,
+      "cc_mask": 0.6875,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7355,
+      "mm_8_5": 0.7275,
+      "mm_5_4": 0.6975,
+      "mm_4_3.5": 0.3326,
+      "mm_3.5_3": 0.1086,
+      "band": 0.7355
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 597.1,
+     "train_s": 156.2,
+     "pick_s_per_mic": 0.113,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "2.0 labelled per training micrograph of ~124 expected (2%): the labels are sparse, nnPU",
+     "deeppick_expected": 123.9
+    },
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 1,
+     "op": "matched",
+     "before": {
+      "picks": 19572,
+      "recall": 0.7158,
+      "precision": 0.7158,
+      "per_micrograph": 130.5,
+      "n_truth": 19572
+     },
+     "after_2d": {
+      "picks": 16943,
+      "recall": 0.6444,
+      "precision": 0.7444,
+      "per_micrograph": 113.0,
+      "n_truth": 19572
+     },
+     "class2d": {
+      "seconds": 204.5,
+      "limit_a": 15.0,
+      "classes": [
+       6,
+       3,
+       28,
+       42,
+       40,
+       41,
+       32,
+       44,
+       46,
+       25,
+       20,
+       9,
+       11,
+       13,
+       18,
+       47,
+       14,
+       23,
+       7,
+       5,
+       39,
+       27,
+       48,
+       33,
+       17,
+       45,
+       38,
+       43,
+       21,
+       31,
+       50,
+       36,
+       15
+      ],
+      "of": 50,
+      "selected": 16943
+     },
+     "with2d": {
+      "seconds": 104.5,
+      "resolution_a": 4.22,
+      "particles": 16943,
+      "duplicates": null,
+      "mm_fsc05_a": 4.023,
+      "cc_mask": 0.6784,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7295,
+      "mm_8_5": 0.7226,
+      "mm_5_4": 0.6817,
+      "mm_4_3.5": 0.3155,
+      "mm_3.5_3": 0.0908,
+      "band": 0.7295
+     },
+     "no2d": {
+      "seconds": 85.6,
+      "resolution_a": 4.16,
+      "particles": 19572,
+      "duplicates": null,
+      "mm_fsc05_a": 4.017,
+      "cc_mask": 0.684,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7307,
+      "mm_8_5": 0.7244,
+      "mm_5_4": 0.6835,
+      "mm_4_3.5": 0.3126,
+      "mm_3.5_3": 0.0761,
+      "band": 0.7307
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 656.3,
+     "train_s": 156.2,
+     "pick_s_per_mic": 0.113,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "2.0 labelled per training micrograph of ~124 expected (2%): the labels are sparse, nnPU",
+     "deeppick_expected": 123.9
+    },
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 2,
+     "op": "own",
+     "before": {
+      "picks": 22662,
+      "recall": 0.8541,
+      "precision": 0.7377,
+      "per_micrograph": 151.1,
+      "n_truth": 19572
+     },
+     "after_2d": {
+      "picks": 19679,
+      "recall": 0.7721,
+      "precision": 0.7679,
+      "per_micrograph": 131.2,
+      "n_truth": 19572
+     },
+     "class2d": {
+      "seconds": 89.3,
+      "limit_a": 15.0,
+      "classes": [
+       4,
+       31,
+       40,
+       2,
+       38,
+       28,
+       33,
+       10,
+       9,
+       37,
+       15,
+       12,
+       43,
+       30,
+       47,
+       16,
+       45,
+       44,
+       21,
+       22,
+       1,
+       17,
+       5,
+       3,
+       42,
+       24,
+       20,
+       11,
+       41,
+       26,
+       18,
+       23,
+       34,
+       25
+      ],
+      "of": 50,
+      "selected": 19679
+     },
+     "with2d": {
+      "seconds": 102.6,
+      "resolution_a": 4.11,
+      "particles": 19679,
+      "duplicates": null,
+      "mm_fsc05_a": 3.941,
+      "cc_mask": 0.6713,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7547,
+      "mm_8_5": 0.7464,
+      "mm_5_4": 0.7192,
+      "mm_4_3.5": 0.3403,
+      "mm_3.5_3": 0.0908,
+      "band": 0.7547
+     },
+     "no2d": {
+      "seconds": 86.7,
+      "resolution_a": 4.05,
+      "particles": 22662,
+      "duplicates": null,
+      "mm_fsc05_a": 3.95,
+      "cc_mask": 0.6765,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7579,
+      "mm_8_5": 0.7497,
+      "mm_5_4": 0.7237,
+      "mm_4_3.5": 0.3742,
+      "mm_3.5_3": 0.1059,
+      "band": 0.7579
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 338.5,
+     "train_s": 162.6,
+     "pick_s_per_mic": 0.117,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "1.9 labelled per training micrograph of ~177 expected (1%): the labels are sparse, nnPU",
+     "deeppick_expected": 176.9
+    },
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 2,
+     "op": "matched",
+     "before": {
+      "picks": 19572,
+      "recall": 0.7745,
+      "precision": 0.7745,
+      "per_micrograph": 130.5,
+      "n_truth": 19572
+     },
+     "after_2d": {
+      "picks": 16524,
+      "recall": 0.6935,
+      "precision": 0.8215,
+      "per_micrograph": 110.2,
+      "n_truth": 19572
+     },
+     "class2d": {
+      "seconds": 224.9,
+      "limit_a": 15.0,
+      "classes": [
+       48,
+       14,
+       28,
+       33,
+       11,
+       29,
+       1,
+       32,
+       9,
+       36,
+       2,
+       27,
+       24,
+       41,
+       5,
+       15,
+       4,
+       26,
+       50,
+       47,
+       18,
+       34,
+       31,
+       43,
+       37,
+       6,
+       8,
+       45,
+       12,
+       39,
+       16
+      ],
+      "of": 50,
+      "selected": 16524
+     },
+     "with2d": {
+      "seconds": 108.0,
+      "resolution_a": 4.05,
+      "particles": 16524,
+      "duplicates": null,
+      "mm_fsc05_a": 3.947,
+      "cc_mask": 0.6609,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7566,
+      "mm_8_5": 0.7455,
+      "mm_5_4": 0.7308,
+      "mm_4_3.5": 0.3461,
+      "mm_3.5_3": 0.099,
+      "band": 0.7566
+     },
+     "no2d": {
+      "seconds": 89.5,
+      "resolution_a": 4.05,
+      "particles": 19572,
+      "duplicates": null,
+      "mm_fsc05_a": 3.913,
+      "cc_mask": 0.6672,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7522,
+      "mm_8_5": 0.7425,
+      "mm_5_4": 0.7199,
+      "mm_4_3.5": 0.373,
+      "mm_3.5_3": 0.1017,
+      "band": 0.7522
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 582.8,
+     "train_s": 162.6,
+     "pick_s_per_mic": 0.117,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "1.9 labelled per training micrograph of ~177 expected (1%): the labels are sparse, nnPU",
+     "deeppick_expected": 176.9
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 0,
+     "op": "own",
+     "before": {
+      "picks": 24475,
+      "recall": 0.9255,
+      "precision": 0.7401,
+      "per_micrograph": 163.2,
+      "n_truth": 19572
+     },
+     "after_2d": {
+      "picks": 21279,
+      "recall": 0.8471,
+      "precision": 0.7791,
+      "per_micrograph": 141.9,
+      "n_truth": 19572
+     },
+     "class2d": {
+      "seconds": 95.1,
+      "limit_a": 15.0,
+      "classes": [
+       14,
+       36,
+       27,
+       25,
+       49,
+       15,
+       2,
+       21,
+       12,
+       33,
+       48,
+       23,
+       47,
+       28,
+       22,
+       7,
+       4,
+       43,
+       45,
+       9,
+       3,
+       16,
+       34,
+       1,
+       29,
+       50,
+       44,
+       26,
+       38,
+       8,
+       32,
+       46
+      ],
+      "of": 50,
+      "selected": 21279
+     },
+     "with2d": {
+      "seconds": 105.7,
+      "resolution_a": 4.11,
+      "particles": 21279,
+      "duplicates": null,
+      "mm_fsc05_a": 3.937,
+      "cc_mask": 0.6749,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7595,
+      "mm_8_5": 0.752,
+      "mm_5_4": 0.722,
+      "mm_4_3.5": 0.3697,
+      "mm_3.5_3": 0.1087,
+      "band": 0.7595
+     },
+     "no2d": {
+      "seconds": 91.8,
+      "resolution_a": 4.05,
+      "particles": 24475,
+      "duplicates": null,
+      "mm_fsc05_a": 3.908,
+      "cc_mask": 0.6808,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7585,
+      "mm_8_5": 0.7498,
+      "mm_5_4": 0.7271,
+      "mm_4_3.5": 0.3745,
+      "mm_3.5_3": 0.1005,
+      "band": 0.7585
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 353.6,
+     "train_s": 172.7,
+     "pick_s_per_mic": 0.109,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "6.9 labelled per training micrograph of ~74 expected (9%): the labels are sparse, nnPU",
+     "deeppick_expected": 74.0
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 0,
+     "op": "matched",
+     "before": {
+      "picks": 19572,
+      "recall": 0.8134,
+      "precision": 0.8134,
+      "per_micrograph": 130.5,
+      "n_truth": 19572
+     },
+     "after_2d": {
+      "picks": 17809,
+      "recall": 0.7577,
+      "precision": 0.8327,
+      "per_micrograph": 118.7,
+      "n_truth": 19572
+     },
+     "class2d": {
+      "seconds": 174.3,
+      "limit_a": 15.0,
+      "classes": [
+       5,
+       44,
+       14,
+       39,
+       42,
+       35,
+       18,
+       23,
+       40,
+       36,
+       48,
+       41,
+       20,
+       19,
+       47,
+       25,
+       29,
+       21,
+       45,
+       26,
+       9,
+       28,
+       46,
+       33,
+       43,
+       1,
+       7,
+       6,
+       34,
+       2,
+       11,
+       15,
+       22,
+       37,
+       10,
+       16,
+       12,
+       32
+      ],
+      "of": 50,
+      "selected": 17809
+     },
+     "with2d": {
+      "seconds": 103.2,
+      "resolution_a": 4.16,
+      "particles": 17809,
+      "duplicates": null,
+      "mm_fsc05_a": 3.92,
+      "cc_mask": 0.671,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7549,
+      "mm_8_5": 0.7454,
+      "mm_5_4": 0.7244,
+      "mm_4_3.5": 0.3511,
+      "mm_3.5_3": 0.0936,
+      "band": 0.7549
+     },
+     "no2d": {
+      "seconds": 90.3,
+      "resolution_a": 4.05,
+      "particles": 19572,
+      "duplicates": null,
+      "mm_fsc05_a": 3.927,
+      "cc_mask": 0.6748,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7552,
+      "mm_8_5": 0.746,
+      "mm_5_4": 0.7249,
+      "mm_4_3.5": 0.365,
+      "mm_3.5_3": 0.0951,
+      "band": 0.7552
+     },
+     "gpu": "NVIDIA RTX A5000",
+     "down_s": 453.4,
+     "train_s": 172.7,
+     "pick_s_per_mic": 0.109,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "6.9 labelled per training micrograph of ~74 expected (9%): the labels are sparse, nnPU",
+     "deeppick_expected": 74.0
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 1,
+     "op": "own",
+     "before": {
+      "picks": 23100,
+      "recall": 0.9017,
+      "precision": 0.764,
+      "per_micrograph": 154.0,
+      "n_truth": 19572
+     },
+     "after_2d": {
+      "picks": 20535,
+      "recall": 0.8298,
+      "precision": 0.7908,
+      "per_micrograph": 136.9,
+      "n_truth": 19572
+     },
+     "class2d": {
+      "seconds": 91.1,
+      "limit_a": 15.0,
+      "classes": [
+       41,
+       47,
+       5,
+       24,
+       49,
+       4,
+       18,
+       14,
+       45,
+       12,
+       38,
+       19,
+       8,
+       48,
+       9,
+       44,
+       30,
+       13,
+       10,
+       17,
+       32,
+       37,
+       39,
+       23,
+       27,
+       35,
+       6,
+       43,
+       34,
+       28,
+       42,
+       1,
+       15,
+       21,
+       3,
+       26,
+       46
+      ],
+      "of": 50,
+      "selected": 20535
+     },
+     "with2d": {
+      "seconds": 111.3,
+      "resolution_a": 4.16,
+      "particles": 20535,
+      "duplicates": null,
+      "mm_fsc05_a": 3.896,
+      "cc_mask": 0.6788,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7576,
+      "mm_8_5": 0.7488,
+      "mm_5_4": 0.7254,
+      "mm_4_3.5": 0.3776,
+      "mm_3.5_3": 0.0976,
+      "band": 0.7576
+     },
+     "no2d": {
+      "seconds": 103.1,
+      "resolution_a": 4.11,
+      "particles": 23100,
+      "duplicates": null,
+      "mm_fsc05_a": 3.887,
+      "cc_mask": 0.679,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7586,
+      "mm_8_5": 0.7496,
+      "mm_5_4": 0.7286,
+      "mm_4_3.5": 0.3926,
+      "mm_3.5_3": 0.1049,
+      "band": 0.7586
+     },
+     "gpu": "NVIDIA RTX A5000",
+     "down_s": 394.3,
+     "train_s": 173.1,
+     "pick_s_per_mic": 0.106,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "6.8 labelled per training micrograph of ~35 expected (19%): the labels are sparse, nnPU",
+     "deeppick_expected": 35.1
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 1,
+     "op": "matched",
+     "before": {
+      "picks": 19572,
+      "recall": 0.8119,
+      "precision": 0.8119,
+      "per_micrograph": 130.5,
+      "n_truth": 19572
+     },
+     "after_2d": {
+      "picks": 17029,
+      "recall": 0.7317,
+      "precision": 0.841,
+      "per_micrograph": 113.5,
+      "n_truth": 19572
+     },
+     "class2d": {
+      "seconds": 205.2,
+      "limit_a": 15.0,
+      "classes": [
+       26,
+       38,
+       34,
+       29,
+       39,
+       21,
+       19,
+       14,
+       48,
+       15,
+       49,
+       27,
+       30,
+       1,
+       9,
+       40,
+       13,
+       22,
+       42,
+       46,
+       5,
+       35,
+       18,
+       12,
+       47,
+       11,
+       28,
+       16,
+       50,
+       32,
+       8,
+       4,
+       10,
+       2
+      ],
+      "of": 50,
+      "selected": 17029
+     },
+     "with2d": {
+      "seconds": 95.6,
+      "resolution_a": 4.11,
+      "particles": 17029,
+      "duplicates": null,
+      "mm_fsc05_a": 3.913,
+      "cc_mask": 0.6685,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.756,
+      "mm_8_5": 0.7467,
+      "mm_5_4": 0.7271,
+      "mm_4_3.5": 0.3638,
+      "mm_3.5_3": 0.0983,
+      "band": 0.756
+     },
+     "no2d": {
+      "seconds": 79.0,
+      "resolution_a": 4.11,
+      "particles": 19572,
+      "duplicates": null,
+      "mm_fsc05_a": 3.892,
+      "cc_mask": 0.6731,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7559,
+      "mm_8_5": 0.7469,
+      "mm_5_4": 0.7295,
+      "mm_4_3.5": 0.3718,
+      "mm_3.5_3": 0.0991,
+      "band": 0.7559
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 439.9,
+     "train_s": 173.1,
+     "pick_s_per_mic": 0.106,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "6.8 labelled per training micrograph of ~35 expected (19%): the labels are sparse, nnPU",
+     "deeppick_expected": 35.1
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 2,
+     "op": "own",
+     "before": {
+      "picks": 26362,
+      "recall": 0.9357,
+      "precision": 0.6947,
+      "per_micrograph": 175.7,
+      "n_truth": 19572
+     },
+     "after_2d": {
+      "picks": 22673,
+      "recall": 0.8433,
+      "precision": 0.728,
+      "per_micrograph": 151.2,
+      "n_truth": 19572
+     },
+     "class2d": {
+      "seconds": 108.8,
+      "limit_a": 15.0,
+      "classes": [
+       49,
+       12,
+       13,
+       19,
+       21,
+       34,
+       8,
+       39,
+       17,
+       14,
+       44,
+       9,
+       5,
+       20,
+       4,
+       25,
+       16,
+       3,
+       45,
+       31,
+       27,
+       23,
+       41,
+       29,
+       37,
+       47,
+       11,
+       30,
+       46,
+       22,
+       50,
+       15,
+       32
+      ],
+      "of": 50,
+      "selected": 22673
+     },
+     "with2d": {
+      "seconds": 128.8,
+      "resolution_a": 4.16,
+      "particles": 22673,
+      "duplicates": null,
+      "mm_fsc05_a": 3.931,
+      "cc_mask": 0.6819,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7475,
+      "mm_8_5": 0.7414,
+      "mm_5_4": 0.709,
+      "mm_4_3.5": 0.3716,
+      "mm_3.5_3": 0.0947,
+      "band": 0.7475
+     },
+     "no2d": {
+      "seconds": 106.4,
+      "resolution_a": 4.05,
+      "particles": 26362,
+      "duplicates": null,
+      "mm_fsc05_a": 3.922,
+      "cc_mask": 0.6835,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.751,
+      "mm_8_5": 0.7428,
+      "mm_5_4": 0.721,
+      "mm_4_3.5": 0.3732,
+      "mm_3.5_3": 0.1072,
+      "band": 0.751
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 552.7,
+     "train_s": 175.0,
+     "pick_s_per_mic": 0.103,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "6.8 labelled per training micrograph of ~25 expected (27%): the labels are sparse, nnPU",
+     "deeppick_expected": 24.8
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 2,
+     "op": "matched",
+     "before": {
+      "picks": 19572,
+      "recall": 0.8032,
+      "precision": 0.8032,
+      "per_micrograph": 130.5,
+      "n_truth": 19572
+     },
+     "after_2d": {
+      "picks": 17038,
+      "recall": 0.7249,
+      "precision": 0.8327,
+      "per_micrograph": 113.6,
+      "n_truth": 19572
+     },
+     "class2d": {
+      "seconds": 195.5,
+      "limit_a": 15.0,
+      "classes": [
+       40,
+       17,
+       2,
+       50,
+       42,
+       45,
+       11,
+       9,
+       30,
+       49,
+       8,
+       20,
+       43,
+       21,
+       34,
+       6,
+       41,
+       16,
+       14,
+       19,
+       48,
+       46,
+       5,
+       25,
+       15,
+       23,
+       28,
+       12,
+       37,
+       29,
+       35,
+       39,
+       44,
+       4,
+       1,
+       18,
+       7
+      ],
+      "of": 50,
+      "selected": 17038
+     },
+     "with2d": {
+      "seconds": 92.9,
+      "resolution_a": 4.16,
+      "particles": 17038,
+      "duplicates": null,
+      "mm_fsc05_a": 3.929,
+      "cc_mask": 0.672,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7553,
+      "mm_8_5": 0.7502,
+      "mm_5_4": 0.7154,
+      "mm_4_3.5": 0.3449,
+      "mm_3.5_3": 0.083,
+      "band": 0.7553
+     },
+     "no2d": {
+      "seconds": 78.7,
+      "resolution_a": 4.11,
+      "particles": 19572,
+      "duplicates": null,
+      "mm_fsc05_a": 3.925,
+      "cc_mask": 0.6762,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7508,
+      "mm_8_5": 0.7425,
+      "mm_5_4": 0.7189,
+      "mm_4_3.5": 0.3553,
+      "mm_3.5_3": 0.0863,
+      "band": 0.7508
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 425.7,
+     "train_s": 175.0,
+     "pick_s_per_mic": 0.103,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": null,
+     "deeppick_loss": "6.8 labelled per training micrograph of ~25 expected (27%): the labels are sparse, nnPU",
+     "deeppick_expected": 24.8
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 0,
+     "op": "own",
+     "before": {
+      "picks": 40044,
+      "recall": 0.9652,
+      "precision": 0.4717,
+      "per_micrograph": 267.0,
+      "n_truth": 19572
+     },
+     "after_2d": {
+      "picks": 32132,
+      "recall": 0.8947,
+      "precision": 0.545,
+      "per_micrograph": 214.2,
+      "n_truth": 19572
+     },
+     "class2d": {
+      "seconds": 90.3,
+      "limit_a": 15.0,
+      "classes": [
+       22,
+       14,
+       50,
+       23,
+       47,
+       1,
+       20,
+       41,
+       48,
+       13,
+       16,
+       42,
+       31,
+       6,
+       35,
+       3,
+       24,
+       34,
+       7,
+       49,
+       25,
+       37,
+       9,
+       32,
+       21,
+       26,
+       15,
+       27,
+       12,
+       11,
+       8,
+       5,
+       30,
+       44,
+       2,
+       18,
+       38
+      ],
+      "of": 50,
+      "selected": 32132
+     },
+     "with2d": {
+      "seconds": 134.7,
+      "resolution_a": 4.11,
+      "particles": 32132,
+      "duplicates": null,
+      "mm_fsc05_a": 4.015,
+      "cc_mask": 0.6907,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.728,
+      "mm_8_5": 0.7229,
+      "mm_5_4": 0.6837,
+      "mm_4_3.5": 0.3449,
+      "mm_3.5_3": 0.098,
+      "band": 0.728
+     },
+     "no2d": {
+      "seconds": 130.0,
+      "resolution_a": 4.11,
+      "particles": 37335,
+      "duplicates": null,
+      "mm_fsc05_a": 3.994,
+      "cc_mask": 0.6911,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7289,
+      "mm_8_5": 0.722,
+      "mm_5_4": 0.6811,
+      "mm_4_3.5": 0.3437,
+      "mm_3.5_3": 0.1097,
+      "band": 0.7289
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 430.9,
+     "train_s": 127.7,
+     "pick_s_per_mic": 0.761,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 132,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 0,
+     "op": "matched",
+     "before": {
+      "picks": 19572,
+      "recall": 0.6597,
+      "precision": 0.6597,
+      "per_micrograph": 130.5,
+      "n_truth": 19572
+     },
+     "after_2d": {
+      "picks": 16680,
+      "recall": 0.5716,
+      "precision": 0.6707,
+      "per_micrograph": 111.2,
+      "n_truth": 19572
+     },
+     "class2d": {
+      "seconds": 197.0,
+      "limit_a": 15.0,
+      "classes": [
+       38,
+       2,
+       7,
+       29,
+       36,
+       1,
+       37,
+       14,
+       4,
+       44,
+       6,
+       42,
+       26,
+       17,
+       34,
+       10,
+       16,
+       49,
+       24,
+       12,
+       39,
+       9,
+       32,
+       47,
+       43,
+       18,
+       22,
+       30,
+       31,
+       40,
+       3,
+       20,
+       15,
+       33,
+       45
+      ],
+      "of": 50,
+      "selected": 16680
+     },
+     "with2d": {
+      "seconds": 94.6,
+      "resolution_a": 4.22,
+      "particles": 16680,
+      "duplicates": null,
+      "mm_fsc05_a": 4.176,
+      "cc_mask": 0.6696,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.6972,
+      "mm_8_5": 0.6912,
+      "mm_5_4": 0.6262,
+      "mm_4_3.5": 0.2722,
+      "mm_3.5_3": 0.0729,
+      "band": 0.6972
+     },
+     "no2d": {
+      "seconds": 76.3,
+      "resolution_a": 4.27,
+      "particles": 19552,
+      "duplicates": null,
+      "mm_fsc05_a": 4.15,
+      "cc_mask": 0.682,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.6978,
+      "mm_8_5": 0.6913,
+      "mm_5_4": 0.6341,
+      "mm_4_3.5": 0.2745,
+      "mm_3.5_3": 0.0856,
+      "band": 0.6978
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 433.1,
+     "train_s": 127.7,
+     "pick_s_per_mic": 0.761,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 132,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 1,
+     "op": "own",
+     "before": {
+      "picks": 40665,
+      "recall": 0.957,
+      "precision": 0.4606,
+      "per_micrograph": 271.1,
+      "n_truth": 19572
+     },
+     "after_2d": {
+      "picks": 31618,
+      "recall": 0.8587,
+      "precision": 0.5316,
+      "per_micrograph": 210.8,
+      "n_truth": 19572
+     },
+     "class2d": {
+      "seconds": 87.7,
+      "limit_a": 15.0,
+      "classes": [
+       26,
+       9,
+       10,
+       6,
+       49,
+       2,
+       48,
+       15,
+       30,
+       45,
+       7,
+       16,
+       43,
+       29,
+       19,
+       42,
+       38,
+       28,
+       27,
+       12,
+       37,
+       33,
+       35,
+       17,
+       32,
+       46,
+       13,
+       22,
+       20,
+       5,
+       39,
+       23,
+       44,
+       21
+      ],
+      "of": 50,
+      "selected": 31618
+     },
+     "with2d": {
+      "seconds": 134.0,
+      "resolution_a": 4.11,
+      "particles": 31618,
+      "duplicates": null,
+      "mm_fsc05_a": 3.989,
+      "cc_mask": 0.6893,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7311,
+      "mm_8_5": 0.7256,
+      "mm_5_4": 0.6897,
+      "mm_4_3.5": 0.333,
+      "mm_3.5_3": 0.0962,
+      "band": 0.7311
+     },
+     "no2d": {
+      "seconds": 130.9,
+      "resolution_a": 4.16,
+      "particles": 38119,
+      "duplicates": null,
+      "mm_fsc05_a": 4.034,
+      "cc_mask": 0.691,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7216,
+      "mm_8_5": 0.7156,
+      "mm_5_4": 0.6735,
+      "mm_4_3.5": 0.3134,
+      "mm_3.5_3": 0.0971,
+      "band": 0.7216
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 429.1,
+     "train_s": 136.8,
+     "pick_s_per_mic": 0.753,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 132,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 1,
+     "op": "matched",
+     "before": {
+      "picks": 19572,
+      "recall": 0.6788,
+      "precision": 0.6788,
+      "per_micrograph": 130.5,
+      "n_truth": 19572
+     },
+     "after_2d": {
+      "picks": 17455,
+      "recall": 0.6124,
+      "precision": 0.6866,
+      "per_micrograph": 116.4,
+      "n_truth": 19572
+     },
+     "class2d": {
+      "seconds": 168.6,
+      "limit_a": 15.0,
+      "classes": [
+       19,
+       25,
+       29,
+       11,
+       22,
+       42,
+       16,
+       31,
+       26,
+       49,
+       35,
+       41,
+       14,
+       15,
+       2,
+       17,
+       27,
+       4,
+       43,
+       39,
+       20,
+       28,
+       1,
+       46,
+       44,
+       47,
+       24,
+       34,
+       9,
+       13,
+       5,
+       8,
+       37,
+       45,
+       10,
+       48,
+       6,
+       7,
+       23,
+       38,
+       36
+      ],
+      "of": 50,
+      "selected": 17455
+     },
+     "with2d": {
+      "seconds": 95.5,
+      "resolution_a": 4.27,
+      "particles": 17455,
+      "duplicates": null,
+      "mm_fsc05_a": 4.077,
+      "cc_mask": 0.6756,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7014,
+      "mm_8_5": 0.6939,
+      "mm_5_4": 0.6477,
+      "mm_4_3.5": 0.2546,
+      "mm_3.5_3": 0.0828,
+      "band": 0.7014
+     },
+     "no2d": {
+      "seconds": 92.0,
+      "resolution_a": 4.22,
+      "particles": 19542,
+      "duplicates": null,
+      "mm_fsc05_a": 4.046,
+      "cc_mask": 0.6788,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7166,
+      "mm_8_5": 0.7074,
+      "mm_5_4": 0.675,
+      "mm_4_3.5": 0.2981,
+      "mm_3.5_3": 0.0801,
+      "band": 0.7166
+     },
+     "gpu": "NVIDIA RTX A5000",
+     "down_s": 445.8,
+     "train_s": 136.8,
+     "pick_s_per_mic": 0.753,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 132,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 2,
+     "op": "own",
+     "before": {
+      "picks": 40157,
+      "recall": 0.9614,
+      "precision": 0.4686,
+      "per_micrograph": 267.7,
+      "n_truth": 19572
+     },
+     "after_2d": {
+      "picks": 31851,
+      "recall": 0.9074,
+      "precision": 0.5576,
+      "per_micrograph": 212.3,
+      "n_truth": 19572
+     },
+     "class2d": {
+      "seconds": 86.7,
+      "limit_a": 15.0,
+      "classes": [
+       47,
+       18,
+       39,
+       20,
+       4,
+       19,
+       50,
+       7,
+       42,
+       10,
+       26,
+       35,
+       38,
+       5,
+       36,
+       16,
+       31,
+       43,
+       33,
+       22,
+       21,
+       44,
+       1,
+       12,
+       45,
+       23,
+       3,
+       32,
+       6,
+       14,
+       11,
+       41,
+       49,
+       37,
+       8,
+       13
+      ],
+      "of": 50,
+      "selected": 31851
+     },
+     "with2d": {
+      "seconds": 145.2,
+      "resolution_a": 4.11,
+      "particles": 31851,
+      "duplicates": null,
+      "mm_fsc05_a": 4.002,
+      "cc_mask": 0.691,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7275,
+      "mm_8_5": 0.7196,
+      "mm_5_4": 0.6867,
+      "mm_4_3.5": 0.3328,
+      "mm_3.5_3": 0.0925,
+      "band": 0.7275
+     },
+     "no2d": {
+      "seconds": 149.8,
+      "resolution_a": 4.05,
+      "particles": 37210,
+      "duplicates": null,
+      "mm_fsc05_a": 3.965,
+      "cc_mask": 0.6934,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7237,
+      "mm_8_5": 0.7155,
+      "mm_5_4": 0.6915,
+      "mm_4_3.5": 0.3481,
+      "mm_3.5_3": 0.1046,
+      "band": 0.7237
+     },
+     "gpu": "NVIDIA RTX A5000",
+     "down_s": 475.1,
+     "train_s": 143.0,
+     "pick_s_per_mic": 0.765,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 132,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 2,
+     "op": "matched",
+     "before": {
+      "picks": 19572,
+      "recall": 0.6538,
+      "precision": 0.6538,
+      "per_micrograph": 130.5,
+      "n_truth": 19572
+     },
+     "after_2d": {
+      "picks": 16816,
+      "recall": 0.606,
+      "precision": 0.7053,
+      "per_micrograph": 112.1,
+      "n_truth": 19572
+     },
+     "class2d": {
+      "seconds": 179.3,
+      "limit_a": 15.0,
+      "classes": [
+       32,
+       28,
+       37,
+       45,
+       11,
+       12,
+       3,
+       31,
+       20,
+       44,
+       30,
+       27,
+       17,
+       33,
+       25,
+       19,
+       41,
+       14,
+       16,
+       7,
+       40,
+       9,
+       18,
+       24,
+       8,
+       5,
+       22,
+       42,
+       21,
+       2,
+       50,
+       48,
+       23,
+       1,
+       10,
+       26,
+       39
+      ],
+      "of": 50,
+      "selected": 16816
+     },
+     "with2d": {
+      "seconds": 90.7,
+      "resolution_a": 4.33,
+      "particles": 16816,
+      "duplicates": null,
+      "mm_fsc05_a": 4.078,
+      "cc_mask": 0.6725,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.696,
+      "mm_8_5": 0.6909,
+      "mm_5_4": 0.6367,
+      "mm_4_3.5": 0.2605,
+      "mm_3.5_3": 0.071,
+      "band": 0.696
+     },
+     "no2d": {
+      "seconds": 72.9,
+      "resolution_a": 4.27,
+      "particles": 19522,
+      "duplicates": null,
+      "mm_fsc05_a": 4.095,
+      "cc_mask": 0.678,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.6907,
+      "mm_8_5": 0.6854,
+      "mm_5_4": 0.6358,
+      "mm_4_3.5": 0.267,
+      "mm_3.5_3": 0.0837,
+      "band": 0.6907
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 398.9,
+     "train_s": 143.0,
+     "pick_s_per_mic": 0.765,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 132,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 0,
+     "op": "own",
+     "before": {
+      "picks": 38189,
+      "recall": 0.9611,
+      "precision": 0.4926,
+      "per_micrograph": 254.6,
+      "n_truth": 19572
+     },
+     "after_2d": {
+      "picks": 30558,
+      "recall": 0.8827,
+      "precision": 0.5654,
+      "per_micrograph": 203.7,
+      "n_truth": 19572
+     },
+     "class2d": {
+      "seconds": 90.9,
+      "limit_a": 15.0,
+      "classes": [
+       2,
+       35,
+       33,
+       34,
+       16,
+       14,
+       27,
+       20,
+       3,
+       39,
+       50,
+       10,
+       36,
+       17,
+       49,
+       31,
+       40,
+       7,
+       28,
+       44,
+       42,
+       11,
+       29,
+       19,
+       22,
+       15,
+       5,
+       24,
+       6,
+       43,
+       8,
+       4,
+       30,
+       12,
+       9,
+       37
+      ],
+      "of": 50,
+      "selected": 30558
+     },
+     "with2d": {
+      "seconds": 128.8,
+      "resolution_a": 4.11,
+      "particles": 30558,
+      "duplicates": null,
+      "mm_fsc05_a": 4.024,
+      "cc_mask": 0.687,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7354,
+      "mm_8_5": 0.7263,
+      "mm_5_4": 0.6967,
+      "mm_4_3.5": 0.3465,
+      "mm_3.5_3": 0.112,
+      "band": 0.7354
+     },
+     "no2d": {
+      "seconds": 131.2,
+      "resolution_a": 4.16,
+      "particles": 36432,
+      "duplicates": null,
+      "mm_fsc05_a": 4.022,
+      "cc_mask": 0.6904,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7211,
+      "mm_8_5": 0.7164,
+      "mm_5_4": 0.6719,
+      "mm_4_3.5": 0.3395,
+      "mm_3.5_3": 0.0912,
+      "band": 0.7211
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 424.7,
+     "train_s": 139.9,
+     "pick_s_per_mic": 0.746,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 132,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 0,
+     "op": "matched",
+     "before": {
+      "picks": 19572,
+      "recall": 0.6736,
+      "precision": 0.6736,
+      "per_micrograph": 130.5,
+      "n_truth": 19572
+     },
+     "after_2d": {
+      "picks": 16902,
+      "recall": 0.6122,
+      "precision": 0.7089,
+      "per_micrograph": 112.7,
+      "n_truth": 19572
+     },
+     "class2d": {
+      "seconds": 202.4,
+      "limit_a": 15.0,
+      "classes": [
+       15,
+       49,
+       30,
+       33,
+       20,
+       39,
+       37,
+       18,
+       47,
+       10,
+       40,
+       12,
+       2,
+       7,
+       43,
+       24,
+       16,
+       1,
+       6,
+       17,
+       19,
+       36,
+       9,
+       50,
+       41,
+       29,
+       35,
+       22,
+       31,
+       45,
+       34,
+       13,
+       48,
+       21
+      ],
+      "of": 50,
+      "selected": 16902
+     },
+     "with2d": {
+      "seconds": 93.3,
+      "resolution_a": 4.22,
+      "particles": 16902,
+      "duplicates": null,
+      "mm_fsc05_a": 4.078,
+      "cc_mask": 0.6724,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7086,
+      "mm_8_5": 0.7015,
+      "mm_5_4": 0.6577,
+      "mm_4_3.5": 0.2641,
+      "mm_3.5_3": 0.1036,
+      "band": 0.7086
+     },
+     "no2d": {
+      "seconds": 81.6,
+      "resolution_a": 4.27,
+      "particles": 19555,
+      "duplicates": null,
+      "mm_fsc05_a": 4.098,
+      "cc_mask": 0.6795,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7061,
+      "mm_8_5": 0.6989,
+      "mm_5_4": 0.656,
+      "mm_4_3.5": 0.2815,
+      "mm_3.5_3": 0.0881,
+      "band": 0.7061
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 437.1,
+     "train_s": 139.9,
+     "pick_s_per_mic": 0.746,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 132,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 1,
+     "op": "own",
+     "before": {
+      "picks": 39227,
+      "recall": 0.9682,
+      "precision": 0.4831,
+      "per_micrograph": 261.5,
+      "n_truth": 19572
+     },
+     "after_2d": {
+      "picks": 30919,
+      "recall": 0.9141,
+      "precision": 0.5786,
+      "per_micrograph": 206.1,
+      "n_truth": 19572
+     },
+     "class2d": {
+      "seconds": 82.5,
+      "limit_a": 15.0,
+      "classes": [
+       48,
+       22,
+       23,
+       29,
+       10,
+       4,
+       20,
+       31,
+       1,
+       6,
+       45,
+       41,
+       46,
+       50,
+       42,
+       24,
+       34,
+       19,
+       36,
+       5,
+       12,
+       27,
+       11,
+       40,
+       26,
+       37,
+       38,
+       3,
+       2,
+       15,
+       32,
+       8,
+       39,
+       14,
+       21,
+       13,
+       17,
+       44
+      ],
+      "of": 50,
+      "selected": 30919
+     },
+     "with2d": {
+      "seconds": 147.4,
+      "resolution_a": 4.11,
+      "particles": 30919,
+      "duplicates": null,
+      "mm_fsc05_a": 4.005,
+      "cc_mask": 0.6905,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7292,
+      "mm_8_5": 0.7222,
+      "mm_5_4": 0.6867,
+      "mm_4_3.5": 0.3244,
+      "mm_3.5_3": 0.1113,
+      "band": 0.7292
+     },
+     "no2d": {
+      "seconds": 152.9,
+      "resolution_a": 4.16,
+      "particles": 38054,
+      "duplicates": null,
+      "mm_fsc05_a": 4.032,
+      "cc_mask": 0.6939,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.723,
+      "mm_8_5": 0.716,
+      "mm_5_4": 0.6804,
+      "mm_4_3.5": 0.3152,
+      "mm_3.5_3": 0.0991,
+      "band": 0.723
+     },
+     "gpu": "NVIDIA RTX A5000",
+     "down_s": 481.2,
+     "train_s": 135.2,
+     "pick_s_per_mic": 0.724,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 132,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 1,
+     "op": "matched",
+     "before": {
+      "picks": 19572,
+      "recall": 0.6712,
+      "precision": 0.6712,
+      "per_micrograph": 130.5,
+      "n_truth": 19572
+     },
+     "after_2d": {
+      "picks": 17081,
+      "recall": 0.6148,
+      "precision": 0.7044,
+      "per_micrograph": 113.9,
+      "n_truth": 19572
+     },
+     "class2d": {
+      "seconds": 196.7,
+      "limit_a": 15.0,
+      "classes": [
+       36,
+       16,
+       39,
+       18,
+       14,
+       12,
+       34,
+       37,
+       27,
+       41,
+       25,
+       49,
+       21,
+       13,
+       26,
+       17,
+       24,
+       31,
+       38,
+       9,
+       6,
+       33,
+       5,
+       10,
+       28,
+       43,
+       20,
+       30,
+       1,
+       46,
+       42,
+       48,
+       45,
+       35
+      ],
+      "of": 50,
+      "selected": 17081
+     },
+     "with2d": {
+      "seconds": 93.7,
+      "resolution_a": 4.16,
+      "particles": 17081,
+      "duplicates": null,
+      "mm_fsc05_a": 4.066,
+      "cc_mask": 0.678,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7021,
+      "mm_8_5": 0.6933,
+      "mm_5_4": 0.6617,
+      "mm_4_3.5": 0.2762,
+      "mm_3.5_3": 0.0881,
+      "band": 0.7021
+     },
+     "no2d": {
+      "seconds": 73.7,
+      "resolution_a": 4.16,
+      "particles": 19567,
+      "duplicates": null,
+      "mm_fsc05_a": 4.054,
+      "cc_mask": 0.6839,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7022,
+      "mm_8_5": 0.6947,
+      "mm_5_4": 0.6529,
+      "mm_4_3.5": 0.2908,
+      "mm_3.5_3": 0.0818,
+      "band": 0.7022
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 423.7,
+     "train_s": 135.2,
+     "pick_s_per_mic": 0.724,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 132,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 2,
+     "op": "own",
+     "before": {
+      "picks": 39844,
+      "recall": 0.9625,
+      "precision": 0.4728,
+      "per_micrograph": 265.6,
+      "n_truth": 19572
+     },
+     "after_2d": {
+      "picks": 31934,
+      "recall": 0.8936,
+      "precision": 0.5477,
+      "per_micrograph": 212.9,
+      "n_truth": 19572
+     },
+     "class2d": {
+      "seconds": 88.0,
+      "limit_a": 15.0,
+      "classes": [
+       32,
+       16,
+       45,
+       35,
+       15,
+       42,
+       8,
+       12,
+       24,
+       25,
+       9,
+       18,
+       31,
+       36,
+       22,
+       43,
+       28,
+       50,
+       23,
+       46,
+       40,
+       47,
+       29,
+       26,
+       13,
+       10,
+       7,
+       5,
+       27,
+       41,
+       1,
+       6,
+       38,
+       14,
+       3,
+       30
+      ],
+      "of": 50,
+      "selected": 31934
+     },
+     "with2d": {
+      "seconds": 131.9,
+      "resolution_a": 4.16,
+      "particles": 31934,
+      "duplicates": null,
+      "mm_fsc05_a": 4.011,
+      "cc_mask": 0.6878,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7294,
+      "mm_8_5": 0.7228,
+      "mm_5_4": 0.6871,
+      "mm_4_3.5": 0.3322,
+      "mm_3.5_3": 0.1034,
+      "band": 0.7294
+     },
+     "no2d": {
+      "seconds": 129.2,
+      "resolution_a": 4.16,
+      "particles": 38372,
+      "duplicates": null,
+      "mm_fsc05_a": 4.024,
+      "cc_mask": 0.6903,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7184,
+      "mm_8_5": 0.7101,
+      "mm_5_4": 0.6771,
+      "mm_4_3.5": 0.3347,
+      "mm_3.5_3": 0.1132,
+      "band": 0.7184
+     },
+     "gpu": "NVIDIA RTX 4500 Ada Generation",
+     "down_s": 424.3,
+     "train_s": 141.3,
+     "pick_s_per_mic": 0.752,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 132,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 2,
+     "op": "matched",
+     "before": {
+      "picks": 19572,
+      "recall": 0.6779,
+      "precision": 0.6779,
+      "per_micrograph": 130.5,
+      "n_truth": 19572
+     },
+     "after_2d": {
+      "picks": 16817,
+      "recall": 0.6277,
+      "precision": 0.7305,
+      "per_micrograph": 112.1,
+      "n_truth": 19572
+     },
+     "class2d": {
+      "seconds": 154.6,
+      "limit_a": 15.0,
+      "classes": [
+       20,
+       1,
+       47,
+       50,
+       45,
+       43,
+       37,
+       11,
+       29,
+       5,
+       38,
+       30,
+       27,
+       40,
+       13,
+       25,
+       15,
+       23,
+       41,
+       10,
+       6,
+       31,
+       19,
+       39,
+       44,
+       22,
+       17,
+       26,
+       8,
+       7,
+       46,
+       49,
+       3,
+       42,
+       24,
+       16,
+       4
+      ],
+      "of": 50,
+      "selected": 16817
+     },
+     "with2d": {
+      "seconds": 99.5,
+      "resolution_a": 4.27,
+      "particles": 16817,
+      "duplicates": null,
+      "mm_fsc05_a": 4.064,
+      "cc_mask": 0.6742,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7124,
+      "mm_8_5": 0.704,
+      "mm_5_4": 0.6697,
+      "mm_4_3.5": 0.2794,
+      "mm_3.5_3": 0.0805,
+      "band": 0.7124
+     },
+     "no2d": {
+      "seconds": 84.0,
+      "resolution_a": 4.22,
+      "particles": 19568,
+      "duplicates": null,
+      "mm_fsc05_a": 4.101,
+      "cc_mask": 0.6792,
+      "hand_mirrored": false,
+      "mm_8_4.5": 0.7025,
+      "mm_8_5": 0.6921,
+      "mm_5_4": 0.6555,
+      "mm_4_3.5": 0.2529,
+      "mm_3.5_3": 0.072,
+      "band": 0.7025
+     },
+     "gpu": "NVIDIA RTX A5000",
+     "down_s": 421.4,
+     "train_s": 141.3,
+     "pick_s_per_mic": 0.752,
+     "pick_gpu": "NVIDIA RTX PRO 4000 Blackwell",
+     "n_expected_topaz": 132,
+     "deeppick_loss": null,
+     "deeppick_expected": null
+    }
+   ],
+   "pick_level": [
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 0,
+     "own": {
+      "picks": 24873,
+      "recall": 0.8897,
+      "precision": 0.7001,
+      "per_micrograph": 165.8,
+      "n_truth": 19572
+     },
+     "matched": {
+      "picks": 19572,
+      "recall": 0.7682,
+      "precision": 0.7682,
+      "per_micrograph": 130.5,
+      "n_truth": 19572
+     },
+     "train_s": 165.4,
+     "pick_s_per_mic": 0.111
+    },
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 1,
+     "own": {
+      "picks": 25077,
+      "recall": 0.853,
+      "precision": 0.6657,
+      "per_micrograph": 167.2,
+      "n_truth": 19572
+     },
+     "matched": {
+      "picks": 19572,
+      "recall": 0.7158,
+      "precision": 0.7158,
+      "per_micrograph": 130.5,
+      "n_truth": 19572
+     },
+     "train_s": 156.2,
+     "pick_s_per_mic": 0.113
+    },
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 2,
+     "own": {
+      "picks": 22662,
+      "recall": 0.8541,
+      "precision": 0.7377,
+      "per_micrograph": 151.1,
+      "n_truth": 19572
+     },
+     "matched": {
+      "picks": 19572,
+      "recall": 0.7745,
+      "precision": 0.7745,
+      "per_micrograph": 130.5,
+      "n_truth": 19572
+     },
+     "train_s": 162.6,
+     "pick_s_per_mic": 0.117
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 0,
+     "own": {
+      "picks": 24475,
+      "recall": 0.9255,
+      "precision": 0.7401,
+      "per_micrograph": 163.2,
+      "n_truth": 19572
+     },
+     "matched": {
+      "picks": 19572,
+      "recall": 0.8134,
+      "precision": 0.8134,
+      "per_micrograph": 130.5,
+      "n_truth": 19572
+     },
+     "train_s": 172.7,
+     "pick_s_per_mic": 0.109
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 1,
+     "own": {
+      "picks": 23100,
+      "recall": 0.9017,
+      "precision": 0.764,
+      "per_micrograph": 154.0,
+      "n_truth": 19572
+     },
+     "matched": {
+      "picks": 19572,
+      "recall": 0.8119,
+      "precision": 0.8119,
+      "per_micrograph": 130.5,
+      "n_truth": 19572
+     },
+     "train_s": 173.1,
+     "pick_s_per_mic": 0.106
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 2,
+     "own": {
+      "picks": 26362,
+      "recall": 0.9357,
+      "precision": 0.6947,
+      "per_micrograph": 175.7,
+      "n_truth": 19572
+     },
+     "matched": {
+      "picks": 19572,
+      "recall": 0.8032,
+      "precision": 0.8032,
+      "per_micrograph": 130.5,
+      "n_truth": 19572
+     },
+     "train_s": 175.0,
+     "pick_s_per_mic": 0.103
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 0,
+     "own": {
+      "picks": 40044,
+      "recall": 0.9652,
+      "precision": 0.4717,
+      "per_micrograph": 267.0,
+      "n_truth": 19572
+     },
+     "matched": {
+      "picks": 19572,
+      "recall": 0.6597,
+      "precision": 0.6597,
+      "per_micrograph": 130.5,
+      "n_truth": 19572
+     },
+     "train_s": 127.7,
+     "pick_s_per_mic": 0.761
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 1,
+     "own": {
+      "picks": 40665,
+      "recall": 0.957,
+      "precision": 0.4606,
+      "per_micrograph": 271.1,
+      "n_truth": 19572
+     },
+     "matched": {
+      "picks": 19572,
+      "recall": 0.6788,
+      "precision": 0.6788,
+      "per_micrograph": 130.5,
+      "n_truth": 19572
+     },
+     "train_s": 136.8,
+     "pick_s_per_mic": 0.753
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 2,
+     "own": {
+      "picks": 40157,
+      "recall": 0.9614,
+      "precision": 0.4686,
+      "per_micrograph": 267.7,
+      "n_truth": 19572
+     },
+     "matched": {
+      "picks": 19572,
+      "recall": 0.6538,
+      "precision": 0.6538,
+      "per_micrograph": 130.5,
+      "n_truth": 19572
+     },
+     "train_s": 143.0,
+     "pick_s_per_mic": 0.765
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 0,
+     "own": {
+      "picks": 38189,
+      "recall": 0.9611,
+      "precision": 0.4926,
+      "per_micrograph": 254.6,
+      "n_truth": 19572
+     },
+     "matched": {
+      "picks": 19572,
+      "recall": 0.6736,
+      "precision": 0.6736,
+      "per_micrograph": 130.5,
+      "n_truth": 19572
+     },
+     "train_s": 139.9,
+     "pick_s_per_mic": 0.746
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 1,
+     "own": {
+      "picks": 39227,
+      "recall": 0.9682,
+      "precision": 0.4831,
+      "per_micrograph": 261.5,
+      "n_truth": 19572
+     },
+     "matched": {
+      "picks": 19572,
+      "recall": 0.6712,
+      "precision": 0.6712,
+      "per_micrograph": 130.5,
+      "n_truth": 19572
+     },
+     "train_s": 135.2,
+     "pick_s_per_mic": 0.724
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 2,
+     "own": {
+      "picks": 39844,
+      "recall": 0.9625,
+      "precision": 0.4728,
+      "per_micrograph": 265.6,
+      "n_truth": 19572
+     },
+     "matched": {
+      "picks": 19572,
+      "recall": 0.6779,
+      "precision": 0.6779,
+      "per_micrograph": 130.5,
+      "n_truth": 19572
+     },
+     "train_s": 141.3,
+     "pick_s_per_mic": 0.752
+    }
+   ],
+   "verdict": {
+    "with2d": {
+     "spread": 0.0271,
+     "cells": {
+      "200_own": {
+       "band": {
+        "deeppick": 0.7491,
+        "topaz": 0.7289
+       },
+       "resolution": {
+        "deeppick": 4.107,
+        "topaz": 4.11
+       },
+       "winner": "tie"
+      },
+      "200_matched": {
+       "band": {
+        "deeppick": 0.7449,
+        "topaz": 0.6982
+       },
+       "resolution": {
+        "deeppick": 4.143,
+        "topaz": 4.273
+       },
+       "winner": "deeppick"
+      },
+      "1000_own": {
+       "band": {
+        "deeppick": 0.7549,
+        "topaz": 0.7313
+       },
+       "resolution": {
+        "deeppick": 4.143,
+        "topaz": 4.127
+       },
+       "winner": "tie"
+      },
+      "1000_matched": {
+       "band": {
+        "deeppick": 0.7554,
+        "topaz": 0.7077
+       },
+       "resolution": {
+        "deeppick": 4.143,
+        "topaz": 4.217
+       },
+       "winner": "deeppick"
+      }
+     },
+     "wins": {
+      "deeppick": 2,
+      "topaz": 0
+     },
+     "verdict": "tie"
+    },
+    "no2d": {
+     "spread": 0.0259,
+     "cells": {
+      "200_own": {
+       "band": {
+        "deeppick": 0.7476,
+        "topaz": 0.7247
+       },
+       "resolution": {
+        "deeppick": 4.09,
+        "topaz": 4.107
+       },
+       "winner": "tie"
+      },
+      "200_matched": {
+       "band": {
+        "deeppick": 0.7446,
+        "topaz": 0.7017
+       },
+       "resolution": {
+        "deeppick": 4.107,
+        "topaz": 4.253
+       },
+       "winner": "deeppick"
+      },
+      "1000_own": {
+       "band": {
+        "deeppick": 0.756,
+        "topaz": 0.7208
+       },
+       "resolution": {
+        "deeppick": 4.07,
+        "topaz": 4.16
+       },
+       "winner": "deeppick"
+      },
+      "1000_matched": {
+       "band": {
+        "deeppick": 0.754,
+        "topaz": 0.7036
+       },
+       "resolution": {
+        "deeppick": 4.09,
+        "topaz": 4.217
+       },
+       "winner": "deeppick"
+      }
+     },
+     "wins": {
+      "deeppick": 3,
+      "topaz": 0
+     },
+     "verdict": "deeppick"
+    }
+   }
+  },
+  {
+   "case": "pk_h3c",
+   "role": "held out, seen",
+   "sym": "C1",
+   "band_a": [
+    8,
+    4.5
+   ],
+   "arms": [],
+   "pick_level": [
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 0,
+     "own": {
+      "picks": 11398,
+      "recall": 0.8465,
+      "precision": 0.5845,
+      "per_micrograph": 77.5,
+      "n_truth": 7870
+     },
+     "matched": {
+      "picks": 7870,
+      "recall": 0.7055,
+      "precision": 0.7055,
+      "per_micrograph": 53.5,
+      "n_truth": 7870
+     },
+     "train_s": 153.9,
+     "pick_s_per_mic": 0.099
+    },
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 1,
+     "own": {
+      "picks": 7545,
+      "recall": 0.6648,
+      "precision": 0.6934,
+      "per_micrograph": 51.3,
+      "n_truth": 7870
+     },
+     "matched": {
+      "picks": 7870,
+      "recall": 0.685,
+      "precision": 0.685,
+      "per_micrograph": 53.5,
+      "n_truth": 7870
+     },
+     "train_s": 144.9,
+     "pick_s_per_mic": 0.099
+    },
+    {
+     "program": "deeppick",
+     "n": 200,
+     "seed": 2,
+     "own": {
+      "picks": 18479,
+      "recall": 0.9023,
+      "precision": 0.3843,
+      "per_micrograph": 125.7,
+      "n_truth": 7870
+     },
+     "matched": {
+      "picks": 7870,
+      "recall": 0.6869,
+      "precision": 0.6869,
+      "per_micrograph": 53.5,
+      "n_truth": 7870
+     },
+     "train_s": 155.5,
+     "pick_s_per_mic": 0.097
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 0,
+     "own": {
+      "picks": 13465,
+      "recall": 0.9072,
+      "precision": 0.5303,
+      "per_micrograph": 91.6,
+      "n_truth": 7870
+     },
+     "matched": {
+      "picks": 7870,
+      "recall": 0.7319,
+      "precision": 0.7319,
+      "per_micrograph": 53.5,
+      "n_truth": 7870
+     },
+     "train_s": 167.5,
+     "pick_s_per_mic": 0.095
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 1,
+     "own": {
+      "picks": 13677,
+      "recall": 0.9161,
+      "precision": 0.5272,
+      "per_micrograph": 93.0,
+      "n_truth": 7870
+     },
+     "matched": {
+      "picks": 7870,
+      "recall": 0.7299,
+      "precision": 0.7299,
+      "per_micrograph": 53.5,
+      "n_truth": 7870
+     },
+     "train_s": 163.8,
+     "pick_s_per_mic": 0.098
+    },
+    {
+     "program": "deeppick",
+     "n": 1000,
+     "seed": 2,
+     "own": {
+      "picks": 14144,
+      "recall": 0.9159,
+      "precision": 0.5096,
+      "per_micrograph": 96.2,
+      "n_truth": 7870
+     },
+     "matched": {
+      "picks": 7870,
+      "recall": 0.7301,
+      "precision": 0.7301,
+      "per_micrograph": 53.5,
+      "n_truth": 7870
+     },
+     "train_s": 162.9,
+     "pick_s_per_mic": 0.1
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 0,
+     "own": {
+      "picks": 22703,
+      "recall": 0.9323,
+      "precision": 0.3232,
+      "per_micrograph": 154.4,
+      "n_truth": 7870
+     },
+     "matched": {
+      "picks": 7870,
+      "recall": 0.6699,
+      "precision": 0.6699,
+      "per_micrograph": 53.5,
+      "n_truth": 7870
+     },
+     "train_s": 144.1,
+     "pick_s_per_mic": 1.013
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 1,
+     "own": {
+      "picks": 26783,
+      "recall": 0.9371,
+      "precision": 0.2754,
+      "per_micrograph": 182.2,
+      "n_truth": 7870
+     },
+     "matched": {
+      "picks": 7870,
+      "recall": 0.6612,
+      "precision": 0.6612,
+      "per_micrograph": 53.5,
+      "n_truth": 7870
+     },
+     "train_s": 144.2,
+     "pick_s_per_mic": 1.005
+    },
+    {
+     "program": "topaz",
+     "n": 200,
+     "seed": 2,
+     "own": {
+      "picks": 25684,
+      "recall": 0.9531,
+      "precision": 0.292,
+      "per_micrograph": 174.7,
+      "n_truth": 7870
+     },
+     "matched": {
+      "picks": 7870,
+      "recall": 0.6626,
+      "precision": 0.6626,
+      "per_micrograph": 53.5,
+      "n_truth": 7870
+     },
+     "train_s": 137.4,
+     "pick_s_per_mic": 1.047
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 0,
+     "own": {
+      "picks": 39576,
+      "recall": 0.9581,
+      "precision": 0.1905,
+      "per_micrograph": 269.2,
+      "n_truth": 7870
+     },
+     "matched": {
+      "picks": 7870,
+      "recall": 0.6545,
+      "precision": 0.6545,
+      "per_micrograph": 53.5,
+      "n_truth": 7870
+     },
+     "train_s": 132.4,
+     "pick_s_per_mic": 1.036
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 1,
+     "own": {
+      "picks": 25851,
+      "recall": 0.9474,
+      "precision": 0.2884,
+      "per_micrograph": 175.9,
+      "n_truth": 7870
+     },
+     "matched": {
+      "picks": 7870,
+      "recall": 0.6738,
+      "precision": 0.6738,
+      "per_micrograph": 53.5,
+      "n_truth": 7870
+     },
+     "train_s": 144.9,
+     "pick_s_per_mic": 1.043
+    },
+    {
+     "program": "topaz",
+     "n": 1000,
+     "seed": 2,
+     "own": {
+      "picks": 29606,
+      "recall": 0.9537,
+      "precision": 0.2535,
+      "per_micrograph": 201.4,
+      "n_truth": 7870
+     },
+     "matched": {
+      "picks": 7870,
+      "recall": 0.6614,
+      "precision": 0.6614,
+      "per_micrograph": 53.5,
+      "n_truth": 7870
+     },
+     "train_s": 132.1,
+     "pick_s_per_mic": 1.016
+    }
+   ],
+   "verdict": {
+    "with2d": {
+     "spread": null,
+     "cells": {
+      "200_own": {
+       "band": {
+        "deeppick": null,
+        "topaz": null
+       },
+       "resolution": {
+        "deeppick": null,
+        "topaz": null
+       },
+       "winner": "incomplete"
+      },
+      "200_matched": {
+       "band": {
+        "deeppick": null,
+        "topaz": null
+       },
+       "resolution": {
+        "deeppick": null,
+        "topaz": null
+       },
+       "winner": "incomplete"
+      },
+      "1000_own": {
+       "band": {
+        "deeppick": null,
+        "topaz": null
+       },
+       "resolution": {
+        "deeppick": null,
+        "topaz": null
+       },
+       "winner": "incomplete"
+      },
+      "1000_matched": {
+       "band": {
+        "deeppick": null,
+        "topaz": null
+       },
+       "resolution": {
+        "deeppick": null,
+        "topaz": null
+       },
+       "winner": "incomplete"
+      }
+     },
+     "wins": {
+      "deeppick": 0,
+      "topaz": 0
+     },
+     "verdict": "incomplete"
+    },
+    "no2d": {
+     "spread": null,
+     "cells": {
+      "200_own": {
+       "band": {
+        "deeppick": null,
+        "topaz": null
+       },
+       "resolution": {
+        "deeppick": null,
+        "topaz": null
+       },
+       "winner": "incomplete"
+      },
+      "200_matched": {
+       "band": {
+        "deeppick": null,
+        "topaz": null
+       },
+       "resolution": {
+        "deeppick": null,
+        "topaz": null
+       },
+       "winner": "incomplete"
+      },
+      "1000_own": {
+       "band": {
+        "deeppick": null,
+        "topaz": null
+       },
+       "resolution": {
+        "deeppick": null,
+        "topaz": null
+       },
+       "winner": "incomplete"
+      },
+      "1000_matched": {
+       "band": {
+        "deeppick": null,
+        "topaz": null
+       },
+       "resolution": {
+        "deeppick": null,
+        "topaz": null
+       },
+       "winner": "incomplete"
+      }
+     },
+     "wins": {
+      "deeppick": 0,
+      "topaz": 0
+     },
+     "verdict": "incomplete"
+    }
+   }
+  }
+ ],
+ "hosts": {
+  "pickers": "one workstation, RTX PRO 4000 Blackwell per process (up to three at a time)",
+  "downstream": "a GPU cluster's cryoSPARC queue, one GPU per arm (RTX 4500 Ada / RTX A5000; per arm in 'gpu')"
+ },
+ "topaz": "topaz-em 0.3.20 (torch 2.14.1+cu130), quick-start tutorial settings",
+ "draws": [
+  0,
+  1,
+  2
+ ],
+ "pk_h3_route_tests": "see the record's amendment tables (R0-R4 at the wrong pixel; R0, R1, R3 at 1.345 A / px): none valid"
+}

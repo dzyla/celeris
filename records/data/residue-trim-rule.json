@@ -1,0 +1,51 @@
+{
+ "primary": {
+  "feature": "dens_rel",
+  "threshold": 0.2,
+  "threshold2": 0.0,
+  "window": 1,
+  "min_run": 5,
+  "ss_guard": false,
+  "plddt_max": 0.0
+ },
+ "plddt_gated": {
+  "feature": "both",
+  "threshold": 0.3,
+  "threshold2": 0.3,
+  "window": 3,
+  "min_run": 5,
+  "ss_guard": false,
+  "plddt_max": 70.0
+ },
+ "chosen": "fallback: no admissible rule on the development split (protocol)",
+ "dev_primary": {
+  "rule": "dens_rel<0.2 w1 run5",
+  "rates": {
+   "cut": 1977,
+   "dsr": 330,
+   "dsr_share": 0.1669195751138088,
+   "precision": 0.8330804248861912,
+   "recall_loops": 0.39481481481481484,
+   "recall_termini": 0.6428159261396422,
+   "recall_omitted": 0.5342199156665586,
+   "dsr_of_modelled": 0.014431276512004198
+  },
+  "worst_entry_dsr": 0.062382360849690774,
+  "entries_within": 10
+ },
+ "dev_plddt_gated": {
+  "rule": "q_rel<0.3&dens_rel<0.3 w3 run5 plddt<70",
+  "rates": {
+   "cut": 239,
+   "dsr": 12,
+   "dsr_share": 0.0502092050209205,
+   "precision": 0.9497907949790795,
+   "recall_loops": 0.10296296296296296,
+   "recall_termini": 0.050778995960761686,
+   "recall_omitted": 0.07362958157638663,
+   "dsr_of_modelled": 0.0005247736913456073
+  },
+  "worst_entry_dsr": 0.0032266738370529714,
+  "entries_within": 12
+ }
+}

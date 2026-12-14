@@ -1,0 +1,61 @@
+{
+ "script": "scripts/modelprior_eval.py",
+ "command": "prereg",
+ "date": "2026-11-23",
+ "purpose": "Does RefineModel's prediction prior (prior prediction / auto on a recognised AlphaFold DB model) improve refinement of a predicted model in EMDB maps at 5.5 - 8 A enough to turn auto on by default for such maps? Written before any model of this set was refined.",
+ "status": "registered before selection results were looked at; no arm run",
+ "code": {
+  "base": "main at 0d9254c9 (modelprior.py WEIGHT 0.3, SCHEDULE 1 / 0.5 / 0.25, PAE_MAX 6, D_MAX 12, PLDDT_MIN 50) - unchanged for this test"
+ },
+ "selection": {
+  "draw": "coarse (the evaluation script's select with draw coarse, excluding the first draw's list)",
+  "seed": 20261124,
+  "resolution_a": [
+   5.5,
+   8.0
+  ],
+  "released": [
+   "2023-01-01",
+   "2026-11-20"
+  ],
+  "rules": "the first draw's rules: RCSB single-particle EM, one model, no nucleic acids, 1-3 protein entities and <= 4 protein chains each with one UniProt accession, >= 100 residues, box <= 400, every chain's AlphaFold DB model created before the entry's release, coverage >= 0.7, start C-alpha RMSD >= 1 A after per-chain core superposition, no accession twice",
+  "no_overlap": "no PDB entry, EMDB map or UniProt accession of the first draw (7 dev + 14 held-out + the excluded P05); the six first-draw maps at >= 5.5 A are development data, not evidence here",
+  "pool": 22,
+  "set": "the first 14 of the pool in draw order whose deposited model fits its map as read (CC_mask >= 0.4, score --tag deposited, checked before any arm is run); fewer than 12 such maps = the test is inconclusive (fails)"
+ },
+ "arms": {
+  "default": "refine_model with the RefineModel job's defaults (morph auto, cdl, peptide flips, b_max 999, final blur 0.15), prior off",
+  "prior": "the same + prior prediction with the chain's AlphaFold DB PAE (what prior auto does on these starts)"
+ },
+ "start": "each chain's AlphaFold DB model superposed on the deposited chain (Kabsch, refitted on pairs within 3 A), AlphaFold numbering, B = pLDDT, recognised as a prediction",
+ "metrics": "C-alpha RMSD to the deposited model over the start's aligned residues in the map's frame (global); masked map-model FSC 0.5 crossing, CC_mask, Q-score (modelval.report against the full map at the entry's resolution); also reported, not in the rule: per-domain RMSD, share within 3 A, Ramachandran, rotamers, clashscore",
+ "rule": {
+  "passes_when_all": [
+   "n >= 12 maps",
+   "primary: the median paired change in C-alpha RMSD (prior - default) is below 0 and the upper end of its 95 % bootstrap interval (10000 resamples of the cases, percentile) is below 0",
+   "safety: no map whose masked map-model FSC 0.5 crossing is worse with the prior by more than one Fourier shell at the default arm's crossing (crossing^2 / box size in A)",
+   "CC_mask: median paired change >= -0.005",
+   "Q-score: median paired change >= -0.005"
+  ],
+  "action_if_pass": "RefineModel's prior default becomes auto, with auto on only for a recognised prediction (pLDDT) and a map resolution of 5.5 A or coarser, as a new settings version whose migrate keeps older jobs' prior (off); README / jobguide / notes report these numbers",
+  "action_if_fail_or_mixed": "prior stays opt-in (off by default); the result is recorded only (no average gain hiding a regression on any map)"
+ },
+ "threshold_a": 5.5,
+ "amendments": [
+  {
+   "date": "2026-11-23",
+   "before": "any arm run and any score of a coarse case",
+   "what": "max protein chains 4 -> 8 and protein entities 3 -> 5 for the coarse draw; pool 22 -> 24",
+   "why": "with the first draw's limits only 6 of the 249 entries at 5.5 - 8 A qualified (96 were passed over for their chain / entity count, 60 for nucleic acids), short of the 12 the rule needs; small complexes of up to 8 chains are kept, every other rule and the decision rule unchanged",
+   "seen": "only the selection log (entry counts and skip reasons), no model refined or scored"
+  },
+  {
+   "date": "2026-11-23",
+   "before": "any arm run and any score of a coarse case",
+   "what": "deposited models that are C-alpha or backbone traces (under 5 atoms per residue) are taken; the deposited model's fit check (CC_mask >= 0.4) is computed without Q-scores or geometry",
+   "why": "after the first amendment 7 of 249 entries qualified; 60 were passed over as traces and 45 because the AlphaFold DB now dates most models 2025 (re-predicted entries; the older files are no longer served), which the release rule must keep out. The metrics of the test need only the deposited C-alphas (RMSD) and the refined models (FSC, CC_mask, Q); the decision rule is unchanged",
+   "seen": "only the selection log"
+  }
+ ],
+ "wording_edit": "two strings reworded after the run for the repository's path check (code.base, selection.draw); no rule, set or threshold changed"
+}

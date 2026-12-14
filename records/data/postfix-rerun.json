@@ -1,0 +1,5009 @@
+{
+ "record": "records / benchmarks / postfix-rerun.md",
+ "commit": "bf535b1b",
+ "note": "Celeris quality reruns after the 2026-11-25 refinement mask fix (1767a42a); times in this file are not speed-protocol evidence",
+ "workstation": [
+  {
+   "id": "R1-bgal-def",
+   "row": "1 Celeris vs cryoSPARC refinement",
+   "case": "EMPIAR-10204 beta-gal 4,452, D2, 6CVM, band 4.0-3.0 A",
+   "arm": "Refine3D defaults vs cryoSPARC homo J60",
+   "metrics": "corrected masked FSC 0.143 (shell rule) and interpolated, FSC 0.5, mean FSC in band, all in one common mask; map-model mean FSC in band, model docked per map (model mask / common mask) and one placement (dock_once)",
+   "published": "3.15 A (3.13), map-model 0.669; cryoSPARC 3.03 (3.03), 0.652",
+   "old": {
+    "source": "recorded score output (m_bgal_def_out.json)",
+    "celeris": {
+     "fsc0143_a": 3.154,
+     "fsc0143_interp_a": 3.126,
+     "fsc05_a": 3.54,
+     "band_fsc": 0.4002,
+     "mm_per_map_model_mask": 0.6689,
+     "mm_per_map_common_mask": 0.633,
+     "mm_once_model_mask": 0.6483,
+     "mm_once_common_mask": 0.6137
+    },
+    "other": {
+     "fsc0143_a": 3.034,
+     "fsc0143_interp_a": 3.027,
+     "fsc05_a": 3.62,
+     "band_fsc": 0.3984,
+     "mm_per_map_model_mask": 0.6516,
+     "mm_per_map_common_mask": 0.6133,
+     "mm_once_model_mask": 0.6411,
+     "mm_once_common_mask": 0.6035
+    },
+    "mask_nm3": 1376.0
+   },
+   "new": {
+    "celeris": {
+     "fsc0143_a": 3.154,
+     "fsc0143_interp_a": 3.125,
+     "fsc05_a": 3.54,
+     "band_fsc": 0.3945,
+     "mm_per_map_model_mask": 0.6487,
+     "mm_per_map_common_mask": 0.6141,
+     "mm_once_model_mask": 0.6471,
+     "mm_once_common_mask": 0.6126
+    },
+    "other": {
+     "fsc0143_a": 3.034,
+     "fsc0143_interp_a": 3.027,
+     "fsc05_a": 3.62,
+     "band_fsc": 0.3975,
+     "mm_per_map_model_mask": 0.6517,
+     "mm_per_map_common_mask": 0.6133,
+     "mm_once_model_mask": 0.6412,
+     "mm_once_common_mask": 0.6035
+    },
+    "mask_nm3": 1375.2
+   },
+   "run_commit": "bf535b1b",
+   "gpu": "<private>",
+   "job": "<private>"
+  },
+  {
+   "id": "R1-bgal-hr",
+   "row": "1 Celeris vs cryoSPARC refinement",
+   "case": "EMPIAR-10204 beta-gal 4,452, D2, 6CVM, band 4.0-3.0 A",
+   "arm": "High resolution vs cryoSPARC NU J59",
+   "metrics": "corrected masked FSC 0.143 (shell rule) and interpolated, FSC 0.5, mean FSC in band, all in one common mask; map-model mean FSC in band, model docked per map (model mask / common mask) and one placement (dock_once)",
+   "published": "3.01 A (2.98), map-model 0.661; cryoSPARC NU 3.03 (3.01), 0.651",
+   "old": {
+    "source": "recorded score output (m_bgal_hr_out.json)",
+    "celeris": {
+     "fsc0143_a": 3.006,
+     "fsc0143_interp_a": 2.981,
+     "fsc05_a": 3.501,
+     "band_fsc": 0.4356,
+     "mm_per_map_model_mask": 0.6609,
+     "mm_per_map_common_mask": 0.6294,
+     "mm_once_model_mask": 0.6627,
+     "mm_once_common_mask": 0.6312
+    },
+    "other": {
+     "fsc0143_a": 3.034,
+     "fsc0143_interp_a": 3.013,
+     "fsc05_a": 3.54,
+     "band_fsc": 0.4261,
+     "mm_per_map_model_mask": 0.6509,
+     "mm_per_map_common_mask": 0.6176,
+     "mm_once_model_mask": 0.6506,
+     "mm_once_common_mask": 0.6174
+    },
+    "mask_nm3": 1375.0
+   },
+   "new": {
+    "celeris": {
+     "fsc0143_a": 2.978,
+     "fsc0143_interp_a": 2.975,
+     "fsc05_a": 3.54,
+     "band_fsc": 0.4264,
+     "mm_per_map_model_mask": 0.6604,
+     "mm_per_map_common_mask": 0.6288,
+     "mm_once_model_mask": 0.6755,
+     "mm_once_common_mask": 0.643
+    },
+    "other": {
+     "fsc0143_a": 3.034,
+     "fsc0143_interp_a": 3.013,
+     "fsc05_a": 3.54,
+     "band_fsc": 0.419,
+     "mm_per_map_model_mask": 0.651,
+     "mm_per_map_common_mask": 0.6177,
+     "mm_once_model_mask": 0.6632,
+     "mm_once_common_mask": 0.6291
+    },
+    "mask_nm3": 1375.1
+   },
+   "run_commit": "bf535b1b",
+   "gpu": "<private>",
+   "job": "<private>"
+  },
+  {
+   "id": "R1-t20s-def",
+   "row": "1 Celeris vs cryoSPARC refinement",
+   "case": "EMPIAR-10025 T20S 10,113, D7, 3J9I, band 3.6-2.9 A",
+   "arm": "Refine3D defaults vs cryoSPARC homo J78",
+   "metrics": "corrected masked FSC 0.143 (shell rule) and interpolated, FSC 0.5, mean FSC in band, all in one common mask; map-model mean FSC in band, model docked per map (model mask / common mask) and one placement (dock_once)",
+   "published": "3.16 A (3.13), map-model 0.375; cryoSPARC 3.16 (3.15), 0.381",
+   "old": {
+    "source": "recorded score output (m_t20s_def_out.json)",
+    "celeris": {
+     "fsc0143_a": 3.156,
+     "fsc0143_interp_a": 3.133,
+     "fsc05_a": 3.539,
+     "band_fsc": 0.2385,
+     "mm_per_map_model_mask": 0.3752,
+     "mm_per_map_common_mask": 0.3049,
+     "mm_once_model_mask": 0.3738,
+     "mm_once_common_mask": 0.3038
+    },
+    "other": {
+     "fsc0143_a": 3.156,
+     "fsc0143_interp_a": 3.154,
+     "fsc05_a": 3.539,
+     "band_fsc": 0.2208,
+     "mm_per_map_model_mask": 0.381,
+     "mm_per_map_common_mask": 0.3032,
+     "mm_once_model_mask": 0.381,
+     "mm_once_common_mask": 0.3032
+    },
+    "mask_nm3": 4434.7
+   },
+   "new": {
+    "celeris": {
+     "fsc0143_a": 3.13,
+     "fsc0143_interp_a": 3.126,
+     "fsc05_a": 3.677,
+     "band_fsc": 0.2355,
+     "mm_per_map_model_mask": 0.3757,
+     "mm_per_map_common_mask": 0.3048,
+     "mm_once_model_mask": 0.3743,
+     "mm_once_common_mask": 0.3038
+    },
+    "other": {
+     "fsc0143_a": 3.156,
+     "fsc0143_interp_a": 3.154,
+     "fsc05_a": 3.573,
+     "band_fsc": 0.2196,
+     "mm_per_map_model_mask": 0.381,
+     "mm_per_map_common_mask": 0.3032,
+     "mm_once_model_mask": 0.381,
+     "mm_once_common_mask": 0.3032
+    },
+    "mask_nm3": 4432.6
+   },
+   "run_commit": "bf535b1b",
+   "gpu": "<private>",
+   "job": "<private>"
+  },
+  {
+   "id": "R1-t20s-hr",
+   "row": "1 Celeris vs cryoSPARC refinement",
+   "case": "EMPIAR-10025 T20S 10,113, D7, 3J9I, band 3.6-2.9 A",
+   "arm": "High resolution vs cryoSPARC NU J77",
+   "metrics": "corrected masked FSC 0.143 (shell rule) and interpolated, FSC 0.5, mean FSC in band, all in one common mask; map-model mean FSC in band, model docked per map (model mask / common mask) and one placement (dock_once)",
+   "published": "3.10 A (3.08), map-model 0.391; cryoSPARC NU 3.13 (3.12), 0.386",
+   "old": {
+    "source": "recorded score output (m_t20s_hr_out.json)",
+    "celeris": {
+     "fsc0143_a": 3.104,
+     "fsc0143_interp_a": 3.079,
+     "fsc05_a": 3.412,
+     "band_fsc": 0.3352,
+     "mm_per_map_model_mask": 0.3907,
+     "mm_per_map_common_mask": 0.35,
+     "mm_once_model_mask": 0.3895,
+     "mm_once_common_mask": 0.3491
+    },
+    "other": {
+     "fsc0143_a": 3.13,
+     "fsc0143_interp_a": 3.117,
+     "fsc05_a": 3.443,
+     "band_fsc": 0.2742,
+     "mm_per_map_model_mask": 0.3862,
+     "mm_per_map_common_mask": 0.3302,
+     "mm_once_model_mask": 0.3862,
+     "mm_once_common_mask": 0.3302
+    },
+    "mask_nm3": 4398.9
+   },
+   "new": {
+    "celeris": {
+     "fsc0143_a": 3.104,
+     "fsc0143_interp_a": 3.08,
+     "fsc05_a": 3.412,
+     "band_fsc": 0.325,
+     "mm_per_map_model_mask": 0.3898,
+     "mm_per_map_common_mask": 0.3487,
+     "mm_once_model_mask": 0.3886,
+     "mm_once_common_mask": 0.3477
+    },
+    "other": {
+     "fsc0143_a": 3.13,
+     "fsc0143_interp_a": 3.118,
+     "fsc05_a": 3.607,
+     "band_fsc": 0.2649,
+     "mm_per_map_model_mask": 0.3863,
+     "mm_per_map_common_mask": 0.33,
+     "mm_once_model_mask": 0.3863,
+     "mm_once_common_mask": 0.33
+    },
+    "mask_nm3": 4406.8
+   },
+   "run_commit": "bf535b1b",
+   "gpu": "<private>",
+   "job": "<private>"
+  },
+  {
+   "id": "R1-hcn1-def",
+   "row": "1 Celeris vs cryoSPARC refinement",
+   "case": "EMPIAR-10081 HCN1 39,352, C4, 5U6O, band 4.5-3.6 A",
+   "arm": "Refine3D defaults vs cryoSPARC homo J56",
+   "metrics": "corrected masked FSC 0.143 (shell rule) and interpolated, FSC 0.5, mean FSC in band, all in one common mask; map-model mean FSC in band, model docked per map (model mask / common mask) and one placement (dock_once)",
+   "published": "3.83 A (3.78), map-model 0.652; cryoSPARC 4.27 (4.25), 0.509",
+   "old": {
+    "source": "recorded score output (m_hcn1_def_out.json)",
+    "celeris": {
+     "fsc0143_a": 3.825,
+     "fsc0143_interp_a": 3.783,
+     "fsc05_a": 4.322,
+     "band_fsc": 0.3051,
+     "mm_per_map_model_mask": 0.6521,
+     "mm_per_map_common_mask": 0.5665,
+     "mm_once_model_mask": 0.6627,
+     "mm_once_common_mask": 0.5776
+    },
+    "other": {
+     "fsc0143_a": 4.267,
+     "fsc0143_interp_a": 4.247,
+     "fsc05_a": 6.933,
+     "band_fsc": 0.0962,
+     "mm_per_map_model_mask": 0.5094,
+     "mm_per_map_common_mask": 0.3549,
+     "mm_once_model_mask": 0.5164,
+     "mm_once_common_mask": 0.3596
+    },
+    "mask_nm3": 1548.0
+   },
+   "new": {
+    "celeris": {
+     "fsc0143_a": 3.782,
+     "fsc0143_interp_a": 3.761,
+     "fsc05_a": 4.437,
+     "band_fsc": 0.2955,
+     "mm_per_map_model_mask": 0.6607,
+     "mm_per_map_common_mask": 0.5739,
+     "mm_once_model_mask": 0.6708,
+     "mm_once_common_mask": 0.5843
+    },
+    "other": {
+     "fsc0143_a": 4.267,
+     "fsc0143_interp_a": 4.245,
+     "fsc05_a": 6.933,
+     "band_fsc": 0.0956,
+     "mm_per_map_model_mask": 0.5096,
+     "mm_per_map_common_mask": 0.3547,
+     "mm_once_model_mask": 0.5164,
+     "mm_once_common_mask": 0.3594
+    },
+    "mask_nm3": 1548.7
+   },
+   "run_commit": "bf535b1b",
+   "gpu": "<private>",
+   "job": "<private>"
+  },
+  {
+   "id": "R1-hcn1-mf",
+   "row": "1 Celeris vs cryoSPARC refinement",
+   "case": "EMPIAR-10081 HCN1 39,352, C4, 5U6O, band 4.5-3.6 A",
+   "arm": "Membrane or flexible vs cryoSPARC NU J41",
+   "metrics": "corrected masked FSC 0.143 (shell rule) and interpolated, FSC 0.5, mean FSC in band, all in one common mask; map-model mean FSC in band, model docked per map (model mask / common mask) and one placement (dock_once)",
+   "published": "3.66 A (3.63), map-model 0.700; cryoSPARC NU 3.74 (3.73), 0.680",
+   "old": {
+    "source": "recorded score output (m_hcn1_mf_out.json)",
+    "celeris": {
+     "fsc0143_a": 3.657,
+     "fsc0143_interp_a": 3.628,
+     "fsc05_a": 4.213,
+     "band_fsc": 0.399,
+     "mm_per_map_model_mask": 0.6999,
+     "mm_per_map_common_mask": 0.6341,
+     "mm_once_model_mask": 0.6938,
+     "mm_once_common_mask": 0.6297
+    },
+    "other": {
+     "fsc0143_a": 3.739,
+     "fsc0143_interp_a": 3.725,
+     "fsc05_a": 4.213,
+     "band_fsc": 0.3518,
+     "mm_per_map_model_mask": 0.6795,
+     "mm_per_map_common_mask": 0.609,
+     "mm_once_model_mask": 0.6797,
+     "mm_once_common_mask": 0.6091
+    },
+    "mask_nm3": 1550.1
+   },
+   "new": {
+    "celeris": {
+     "fsc0143_a": 3.698,
+     "fsc0143_interp_a": 3.67,
+     "fsc05_a": 4.213,
+     "band_fsc": 0.3883,
+     "mm_per_map_model_mask": 0.6986,
+     "mm_per_map_common_mask": 0.6329,
+     "mm_once_model_mask": 0.6924,
+     "mm_once_common_mask": 0.6287
+    },
+    "other": {
+     "fsc0143_a": 3.739,
+     "fsc0143_interp_a": 3.724,
+     "fsc05_a": 4.267,
+     "band_fsc": 0.3402,
+     "mm_per_map_model_mask": 0.6796,
+     "mm_per_map_common_mask": 0.609,
+     "mm_once_model_mask": 0.6798,
+     "mm_once_common_mask": 0.6092
+    },
+    "mask_nm3": 1550.0
+   },
+   "run_commit": "bf535b1b",
+   "gpu": "<private>",
+   "job": "<private>"
+  },
+  {
+   "id": "R1-cb1-def",
+   "row": "1 Celeris vs cryoSPARC refinement",
+   "case": "EMPIAR-10288 CB1-Gi 90,992, C1, 6N4B, band 4.5-3.6 A",
+   "arm": "Refine3D defaults vs cryoSPARC homo J81",
+   "metrics": "corrected masked FSC 0.143 (shell rule) and interpolated, FSC 0.5, mean FSC in band, all in one common mask; map-model mean FSC in band, model docked per map (model mask / common mask) and one placement (dock_once)",
+   "published": "3.81 A (3.788), map-model 0.596 / 0.510; cryoSPARC 4.20 (4.166), 0.358 / 0.253",
+   "old": {
+    "source": "recorded score output (refine_def2_out.json)",
+    "celeris": {
+     "fsc0143_a": 3.81,
+     "fsc0143_interp_a": 3.788,
+     "fsc05_a": 4.27,
+     "band_fsc": 0.3176,
+     "mm_per_map_model_mask": 0.5962,
+     "mm_per_map_common_mask": 0.5102,
+     "mm_once_model_mask": 0.5867,
+     "mm_once_common_mask": 0.5024
+    },
+    "other": {
+     "fsc0143_a": 4.198,
+     "fsc0143_interp_a": 4.166,
+     "fsc05_a": 6.694,
+     "band_fsc": 0.0978,
+     "mm_per_map_model_mask": 0.3575,
+     "mm_per_map_common_mask": 0.2525,
+     "mm_once_model_mask": 0.3573,
+     "mm_once_common_mask": 0.2526
+    },
+    "mask_nm3": 846.7
+   },
+   "new": {
+    "celeris": {
+     "fsc0143_a": 3.81,
+     "fsc0143_interp_a": 3.761,
+     "fsc05_a": 4.423,
+     "band_fsc": 0.3194,
+     "mm_per_map_model_mask": 0.5927,
+     "mm_per_map_common_mask": 0.5079,
+     "mm_once_model_mask": 0.5818,
+     "mm_once_common_mask": 0.4989
+    },
+    "other": {
+     "fsc0143_a": 4.198,
+     "fsc0143_interp_a": 4.17,
+     "fsc05_a": 6.694,
+     "band_fsc": 0.0972,
+     "mm_per_map_model_mask": 0.3575,
+     "mm_per_map_common_mask": 0.2522,
+     "mm_once_model_mask": 0.3574,
+     "mm_once_common_mask": 0.2523
+    },
+    "mask_nm3": 846.9
+   },
+   "run_commit": "bf535b1b",
+   "gpu": "<private>",
+   "job": "<private>"
+  },
+  {
+   "id": "R1-cb1-mf",
+   "row": "1 Celeris vs cryoSPARC refinement",
+   "case": "EMPIAR-10288 CB1-Gi 90,992, C1, 6N4B, band 4.5-3.6 A",
+   "arm": "Membrane or flexible vs cryoSPARC NU J79",
+   "metrics": "corrected masked FSC 0.143 (shell rule) and interpolated, FSC 0.5, mean FSC in band, all in one common mask; map-model mean FSC in band, model docked per map (model mask / common mask) and one placement (dock_once)",
+   "published": "3.64 A (3.599), map-model 0.643 / 0.569; cryoSPARC NU 3.87 (3.830), 0.486 / 0.415",
+   "old": {
+    "source": "recorded score output (mf_clean2_out.json)",
+    "celeris": {
+     "fsc0143_a": 3.642,
+     "fsc0143_interp_a": 3.599,
+     "fsc05_a": 4.198,
+     "band_fsc": 0.3931,
+     "mm_per_map_model_mask": 0.6429,
+     "mm_per_map_common_mask": 0.5686,
+     "mm_once_model_mask": 0.6407,
+     "mm_once_common_mask": 0.5669
+    },
+    "other": {
+     "fsc0143_a": 3.87,
+     "fsc0143_interp_a": 3.83,
+     "fsc05_a": 4.345,
+     "band_fsc": 0.2903,
+     "mm_per_map_model_mask": 0.4863,
+     "mm_per_map_common_mask": 0.4152,
+     "mm_once_model_mask": 0.4864,
+     "mm_once_common_mask": 0.4152
+    },
+    "mask_nm3": 848.9
+   },
+   "new": {
+    "celeris": {
+     "fsc0143_a": 3.642,
+     "fsc0143_interp_a": 3.613,
+     "fsc05_a": 4.198,
+     "band_fsc": 0.3786,
+     "mm_per_map_model_mask": 0.6399,
+     "mm_per_map_common_mask": 0.5647,
+     "mm_once_model_mask": 0.6374,
+     "mm_once_common_mask": 0.5627
+    },
+    "other": {
+     "fsc0143_a": 3.87,
+     "fsc0143_interp_a": 3.837,
+     "fsc05_a": 4.345,
+     "band_fsc": 0.2776,
+     "mm_per_map_model_mask": 0.4863,
+     "mm_per_map_common_mask": 0.4147,
+     "mm_once_model_mask": 0.4864,
+     "mm_once_common_mask": 0.4148
+    },
+    "mask_nm3": 849.4
+   },
+   "run_commit": "bf535b1b",
+   "gpu": "<private>",
+   "job": "<private>"
+  },
+  {
+   "id": "R1-b153",
+   "row": "1 Celeris vs cryoSPARC refinement",
+   "case": "EMPIAR-10204 beta-gal 153,345 at 320 px, D2, 6CVM, band 3.2-2.6 A",
+   "arm": "Refine3D defaults (large_set auto = on) vs cryoSPARC homo J85",
+   "metrics": "corrected masked FSC 0.143 (shell rule) and interpolated, FSC 0.5, mean FSC in band, all in one common mask; map-model mean FSC in band, model docked per map (model mask / common mask) and one placement (dock_once)",
+   "published": "2.67 A interp, map-model (one placement) 0.596 / 0.562; cryoSPARC 2.69 A, 0.590-0.591 / 0.549",
+   "old": {
+    "source": "recorded score output (b153_main_ls2_out.json)",
+    "celeris": {
+     "fsc0143_a": 2.673,
+     "fsc0143_interp_a": 2.665,
+     "fsc05_a": 2.95,
+     "band_fsc": 0.4038,
+     "mm_per_map_model_mask": 0.583,
+     "mm_per_map_common_mask": 0.5492,
+     "mm_once_model_mask": 0.596,
+     "mm_once_common_mask": 0.5615
+    },
+    "other": {
+     "fsc0143_a": 2.691,
+     "fsc0143_interp_a": 2.689,
+     "fsc05_a": 2.994,
+     "band_fsc": 0.3826,
+     "mm_per_map_model_mask": 0.5502,
+     "mm_per_map_common_mask": 0.5114,
+     "mm_once_model_mask": 0.5904,
+     "mm_once_common_mask": 0.5486
+    },
+    "mask_nm3": 1428.8
+   },
+   "new": {
+    "celeris": {
+     "fsc0143_a": 2.673,
+     "fsc0143_interp_a": 2.664,
+     "fsc05_a": 2.95,
+     "band_fsc": 0.4011,
+     "mm_per_map_model_mask": 0.5965,
+     "mm_per_map_common_mask": 0.562,
+     "mm_once_model_mask": 0.5963,
+     "mm_once_common_mask": 0.5618
+    },
+    "other": {
+     "fsc0143_a": 2.691,
+     "fsc0143_interp_a": 2.691,
+     "fsc05_a": 2.994,
+     "band_fsc": 0.3802,
+     "mm_per_map_model_mask": 0.5778,
+     "mm_per_map_common_mask": 0.5367,
+     "mm_once_model_mask": 0.5907,
+     "mm_once_common_mask": 0.5487
+    },
+    "mask_nm3": 1428.8
+   },
+   "run_commit": "bf535b1b",
+   "gpu": "<private>",
+   "job": "<private>"
+  },
+  {
+   "id": "CTL-bgal-def",
+   "row": "control",
+   "case": "bgal",
+   "arm": "def",
+   "what": "pre-fix code 02a07ebf rerun on the same stack copies: scored by the old scorer (02a07ebf) and by the new one (bf535b1b); OLD = the recorded median-run map",
+   "old": {
+    "celeris": {
+     "fsc0143_a": 3.154,
+     "fsc0143_interp_a": 3.126,
+     "fsc05_a": 3.54,
+     "band_fsc": 0.4002,
+     "mm_per_map_model_mask": 0.6689,
+     "mm_per_map_common_mask": 0.633,
+     "mm_once_model_mask": 0.6483,
+     "mm_once_common_mask": 0.6137
+    },
+    "other": {
+     "fsc0143_a": 3.034,
+     "fsc0143_interp_a": 3.027,
+     "fsc05_a": 3.62,
+     "band_fsc": 0.3984,
+     "mm_per_map_model_mask": 0.6516,
+     "mm_per_map_common_mask": 0.6133,
+     "mm_once_model_mask": 0.6411,
+     "mm_once_common_mask": 0.6035
+    }
+   },
+   "control_old_scorer": {
+    "celeris": {
+     "fsc0143_a": 3.154,
+     "fsc0143_interp_a": 3.126,
+     "fsc05_a": 3.54,
+     "band_fsc": 0.4002,
+     "mm_per_map_model_mask": 0.6689,
+     "mm_per_map_common_mask": 0.633,
+     "mm_once_model_mask": 0.6483,
+     "mm_once_common_mask": 0.6137
+    },
+    "other": {
+     "fsc0143_a": 3.034,
+     "fsc0143_interp_a": 3.027,
+     "fsc05_a": 3.62,
+     "band_fsc": 0.3984,
+     "mm_per_map_model_mask": 0.6516,
+     "mm_per_map_common_mask": 0.6133,
+     "mm_once_model_mask": 0.6411,
+     "mm_once_common_mask": 0.6035
+    }
+   },
+   "control_new_scorer": {
+    "celeris": {
+     "fsc0143_a": 3.154,
+     "fsc0143_interp_a": 3.126,
+     "fsc05_a": 3.54,
+     "band_fsc": 0.3935,
+     "mm_per_map_model_mask": 0.669,
+     "mm_per_map_common_mask": 0.6331,
+     "mm_once_model_mask": 0.6484,
+     "mm_once_common_mask": 0.6137
+    },
+    "other": {
+     "fsc0143_a": 3.034,
+     "fsc0143_interp_a": 3.027,
+     "fsc05_a": 3.62,
+     "band_fsc": 0.3973,
+     "mm_per_map_model_mask": 0.6517,
+     "mm_per_map_common_mask": 0.6132,
+     "mm_once_model_mask": 0.6412,
+     "mm_once_common_mask": 0.6034
+    }
+   },
+   "run_commit": "02a07ebf (control)",
+   "gpu": "<private>"
+  },
+  {
+   "id": "CTL-bgal-hr",
+   "row": "control",
+   "case": "bgal",
+   "arm": "hr",
+   "what": "pre-fix code 02a07ebf rerun on the same stack copies: scored by the old scorer (02a07ebf) and by the new one (bf535b1b); OLD = the recorded median-run map",
+   "old": {
+    "celeris": {
+     "fsc0143_a": 3.006,
+     "fsc0143_interp_a": 2.981,
+     "fsc05_a": 3.501,
+     "band_fsc": 0.4356,
+     "mm_per_map_model_mask": 0.6609,
+     "mm_per_map_common_mask": 0.6294,
+     "mm_once_model_mask": 0.6627,
+     "mm_once_common_mask": 0.6312
+    },
+    "other": {
+     "fsc0143_a": 3.034,
+     "fsc0143_interp_a": 3.013,
+     "fsc05_a": 3.54,
+     "band_fsc": 0.4261,
+     "mm_per_map_model_mask": 0.6509,
+     "mm_per_map_common_mask": 0.6176,
+     "mm_once_model_mask": 0.6506,
+     "mm_once_common_mask": 0.6174
+    }
+   },
+   "control_old_scorer": {
+    "celeris": {
+     "fsc0143_a": 3.006,
+     "fsc0143_interp_a": 2.981,
+     "fsc05_a": 3.501,
+     "band_fsc": 0.4356,
+     "mm_per_map_model_mask": 0.6609,
+     "mm_per_map_common_mask": 0.6294,
+     "mm_once_model_mask": 0.6627,
+     "mm_once_common_mask": 0.6312
+    },
+    "other": {
+     "fsc0143_a": 3.034,
+     "fsc0143_interp_a": 3.013,
+     "fsc05_a": 3.54,
+     "band_fsc": 0.4261,
+     "mm_per_map_model_mask": 0.6509,
+     "mm_per_map_common_mask": 0.6176,
+     "mm_once_model_mask": 0.6506,
+     "mm_once_common_mask": 0.6174
+    }
+   },
+   "control_new_scorer": {
+    "celeris": {
+     "fsc0143_a": 3.006,
+     "fsc0143_interp_a": 2.979,
+     "fsc05_a": 3.54,
+     "band_fsc": 0.4272,
+     "mm_per_map_model_mask": 0.6612,
+     "mm_per_map_common_mask": 0.6297,
+     "mm_once_model_mask": 0.6629,
+     "mm_once_common_mask": 0.6313
+    },
+    "other": {
+     "fsc0143_a": 3.034,
+     "fsc0143_interp_a": 3.013,
+     "fsc05_a": 3.54,
+     "band_fsc": 0.419,
+     "mm_per_map_model_mask": 0.6511,
+     "mm_per_map_common_mask": 0.6177,
+     "mm_once_model_mask": 0.6508,
+     "mm_once_common_mask": 0.6175
+    }
+   },
+   "run_commit": "02a07ebf (control)",
+   "gpu": "<private>"
+  },
+  {
+   "id": "CTL-hcn1-def",
+   "row": "control",
+   "case": "hcn1",
+   "arm": "def",
+   "what": "pre-fix code 02a07ebf rerun on the same stack copies: scored by the old scorer (02a07ebf) and by the new one (bf535b1b); OLD = the recorded median-run map",
+   "old": {
+    "celeris": {
+     "fsc0143_a": 3.825,
+     "fsc0143_interp_a": 3.783,
+     "fsc05_a": 4.322,
+     "band_fsc": 0.3051,
+     "mm_per_map_model_mask": 0.6521,
+     "mm_per_map_common_mask": 0.5665,
+     "mm_once_model_mask": 0.6627,
+     "mm_once_common_mask": 0.5776
+    },
+    "other": {
+     "fsc0143_a": 4.267,
+     "fsc0143_interp_a": 4.247,
+     "fsc05_a": 6.933,
+     "band_fsc": 0.0962,
+     "mm_per_map_model_mask": 0.5094,
+     "mm_per_map_common_mask": 0.3549,
+     "mm_once_model_mask": 0.5164,
+     "mm_once_common_mask": 0.3596
+    }
+   },
+   "control_old_scorer": {
+    "celeris": {
+     "fsc0143_a": 3.825,
+     "fsc0143_interp_a": 3.784,
+     "fsc05_a": 4.322,
+     "band_fsc": 0.3043,
+     "mm_per_map_model_mask": 0.6551,
+     "mm_per_map_common_mask": 0.5685,
+     "mm_once_model_mask": 0.6658,
+     "mm_once_common_mask": 0.5794
+    },
+    "other": {
+     "fsc0143_a": 4.267,
+     "fsc0143_interp_a": 4.247,
+     "fsc05_a": 6.933,
+     "band_fsc": 0.0962,
+     "mm_per_map_model_mask": 0.5094,
+     "mm_per_map_common_mask": 0.3549,
+     "mm_once_model_mask": 0.5164,
+     "mm_once_common_mask": 0.3596
+    }
+   },
+   "control_new_scorer": {
+    "celeris": {
+     "fsc0143_a": 3.825,
+     "fsc0143_interp_a": 3.785,
+     "fsc05_a": 4.437,
+     "band_fsc": 0.2915,
+     "mm_per_map_model_mask": 0.6553,
+     "mm_per_map_common_mask": 0.5686,
+     "mm_once_model_mask": 0.6659,
+     "mm_once_common_mask": 0.5794
+    },
+    "other": {
+     "fsc0143_a": 4.267,
+     "fsc0143_interp_a": 4.246,
+     "fsc05_a": 6.933,
+     "band_fsc": 0.0955,
+     "mm_per_map_model_mask": 0.5094,
+     "mm_per_map_common_mask": 0.3548,
+     "mm_once_model_mask": 0.5164,
+     "mm_once_common_mask": 0.3595
+    }
+   },
+   "run_commit": "02a07ebf (control)",
+   "gpu": "<private>"
+  },
+  {
+   "id": "CTL-hcn1-mf",
+   "row": "control",
+   "case": "hcn1",
+   "arm": "mf",
+   "what": "pre-fix code 02a07ebf rerun on the same stack copies: scored by the old scorer (02a07ebf) and by the new one (bf535b1b); OLD = the recorded median-run map",
+   "old": {
+    "celeris": {
+     "fsc0143_a": 3.657,
+     "fsc0143_interp_a": 3.628,
+     "fsc05_a": 4.213,
+     "band_fsc": 0.399,
+     "mm_per_map_model_mask": 0.6999,
+     "mm_per_map_common_mask": 0.6341,
+     "mm_once_model_mask": 0.6938,
+     "mm_once_common_mask": 0.6297
+    },
+    "other": {
+     "fsc0143_a": 3.739,
+     "fsc0143_interp_a": 3.725,
+     "fsc05_a": 4.213,
+     "band_fsc": 0.3518,
+     "mm_per_map_model_mask": 0.6795,
+     "mm_per_map_common_mask": 0.609,
+     "mm_once_model_mask": 0.6797,
+     "mm_once_common_mask": 0.6091
+    }
+   },
+   "control_old_scorer": {
+    "celeris": {
+     "fsc0143_a": 3.657,
+     "fsc0143_interp_a": 3.632,
+     "fsc05_a": 4.213,
+     "band_fsc": 0.3982,
+     "mm_per_map_model_mask": 0.6998,
+     "mm_per_map_common_mask": 0.634,
+     "mm_once_model_mask": 0.6935,
+     "mm_once_common_mask": 0.6295
+    },
+    "other": {
+     "fsc0143_a": 3.739,
+     "fsc0143_interp_a": 3.725,
+     "fsc05_a": 4.213,
+     "band_fsc": 0.3518,
+     "mm_per_map_model_mask": 0.6795,
+     "mm_per_map_common_mask": 0.609,
+     "mm_once_model_mask": 0.6797,
+     "mm_once_common_mask": 0.6091
+    }
+   },
+   "control_new_scorer": {
+    "celeris": {
+     "fsc0143_a": 3.657,
+     "fsc0143_interp_a": 3.635,
+     "fsc05_a": 4.213,
+     "band_fsc": 0.3853,
+     "mm_per_map_model_mask": 0.6999,
+     "mm_per_map_common_mask": 0.634,
+     "mm_once_model_mask": 0.6936,
+     "mm_once_common_mask": 0.6295
+    },
+    "other": {
+     "fsc0143_a": 3.739,
+     "fsc0143_interp_a": 3.724,
+     "fsc05_a": 4.267,
+     "band_fsc": 0.3402,
+     "mm_per_map_model_mask": 0.6795,
+     "mm_per_map_common_mask": 0.609,
+     "mm_once_model_mask": 0.6797,
+     "mm_once_common_mask": 0.6091
+    }
+   },
+   "run_commit": "02a07ebf (control)",
+   "gpu": "<private>"
+  },
+  {
+   "id": "CTL-oldmap-newscorer-cb1_def",
+   "row": "control",
+   "case": "cb1_def",
+   "what": "the recorded (pre-fix) map scored again by the bf535b1b scorer, same config",
+   "old": {
+    "celeris": {
+     "fsc0143_a": 3.81,
+     "fsc0143_interp_a": 3.788,
+     "fsc05_a": 4.27,
+     "band_fsc": 0.3176,
+     "mm_per_map_model_mask": 0.5962,
+     "mm_per_map_common_mask": 0.5102,
+     "mm_once_model_mask": 0.5867,
+     "mm_once_common_mask": 0.5024
+    },
+    "other": {
+     "fsc0143_a": 4.198,
+     "fsc0143_interp_a": 4.166,
+     "fsc05_a": 6.694,
+     "band_fsc": 0.0978,
+     "mm_per_map_model_mask": 0.3575,
+     "mm_per_map_common_mask": 0.2525,
+     "mm_once_model_mask": 0.3573,
+     "mm_once_common_mask": 0.2526
+    }
+   },
+   "old_map_new_scorer": {
+    "celeris": {
+     "fsc0143_a": 3.81,
+     "fsc0143_interp_a": 3.791,
+     "fsc05_a": 4.423,
+     "band_fsc": 0.3035,
+     "mm_per_map_model_mask": 0.5962,
+     "mm_per_map_common_mask": 0.5102,
+     "mm_once_model_mask": 0.5867,
+     "mm_once_common_mask": 0.5024
+    },
+    "other": {
+     "fsc0143_a": 4.198,
+     "fsc0143_interp_a": 4.171,
+     "fsc05_a": 6.694,
+     "band_fsc": 0.0969,
+     "mm_per_map_model_mask": 0.3575,
+     "mm_per_map_common_mask": 0.2523,
+     "mm_once_model_mask": 0.3573,
+     "mm_once_common_mask": 0.2524
+    }
+   },
+   "run_commit": "scorer bf535b1b",
+   "gpu": "<private>"
+  },
+  {
+   "id": "CTL-oldmap-newscorer-cb1_mf",
+   "row": "control",
+   "case": "cb1_mf",
+   "what": "the recorded (pre-fix) map scored again by the bf535b1b scorer, same config",
+   "old": {
+    "celeris": {
+     "fsc0143_a": 3.642,
+     "fsc0143_interp_a": 3.599,
+     "fsc05_a": 4.198,
+     "band_fsc": 0.3931,
+     "mm_per_map_model_mask": 0.6429,
+     "mm_per_map_common_mask": 0.5686,
+     "mm_once_model_mask": 0.6407,
+     "mm_once_common_mask": 0.5669
+    },
+    "other": {
+     "fsc0143_a": 3.87,
+     "fsc0143_interp_a": 3.83,
+     "fsc05_a": 4.345,
+     "band_fsc": 0.2903,
+     "mm_per_map_model_mask": 0.4863,
+     "mm_per_map_common_mask": 0.4152,
+     "mm_once_model_mask": 0.4864,
+     "mm_once_common_mask": 0.4152
+    }
+   },
+   "old_map_new_scorer": {
+    "celeris": {
+     "fsc0143_a": 3.642,
+     "fsc0143_interp_a": 3.601,
+     "fsc05_a": 4.198,
+     "band_fsc": 0.38,
+     "mm_per_map_model_mask": 0.6429,
+     "mm_per_map_common_mask": 0.5683,
+     "mm_once_model_mask": 0.6407,
+     "mm_once_common_mask": 0.5667
+    },
+    "other": {
+     "fsc0143_a": 3.87,
+     "fsc0143_interp_a": 3.837,
+     "fsc05_a": 4.345,
+     "band_fsc": 0.2776,
+     "mm_per_map_model_mask": 0.4863,
+     "mm_per_map_common_mask": 0.4148,
+     "mm_once_model_mask": 0.4864,
+     "mm_once_common_mask": 0.4148
+    }
+   },
+   "run_commit": "scorer bf535b1b",
+   "gpu": "<private>"
+  },
+  {
+   "id": "CTL-oldmap-newscorer-b153",
+   "row": "control",
+   "case": "b153",
+   "what": "the recorded (pre-fix) map scored again by the bf535b1b scorer, same config",
+   "old": {
+    "celeris": {
+     "fsc0143_a": 2.673,
+     "fsc0143_interp_a": 2.665,
+     "fsc05_a": 2.95,
+     "band_fsc": 0.4038,
+     "mm_per_map_model_mask": 0.583,
+     "mm_per_map_common_mask": 0.5492,
+     "mm_once_model_mask": 0.596,
+     "mm_once_common_mask": 0.5615
+    },
+    "other": {
+     "fsc0143_a": 2.691,
+     "fsc0143_interp_a": 2.689,
+     "fsc05_a": 2.994,
+     "band_fsc": 0.3826,
+     "mm_per_map_model_mask": 0.5502,
+     "mm_per_map_common_mask": 0.5114,
+     "mm_once_model_mask": 0.5904,
+     "mm_once_common_mask": 0.5486
+    }
+   },
+   "old_map_new_scorer": {
+    "celeris": {
+     "fsc0143_a": 2.673,
+     "fsc0143_interp_a": 2.665,
+     "fsc05_a": 2.95,
+     "band_fsc": 0.401,
+     "mm_per_map_model_mask": 0.5833,
+     "mm_per_map_common_mask": 0.5494,
+     "mm_once_model_mask": 0.5963,
+     "mm_once_common_mask": 0.5617
+    },
+    "other": {
+     "fsc0143_a": 2.691,
+     "fsc0143_interp_a": 2.691,
+     "fsc05_a": 2.994,
+     "band_fsc": 0.3802,
+     "mm_per_map_model_mask": 0.5916,
+     "mm_per_map_common_mask": 0.5496,
+     "mm_once_model_mask": 0.5907,
+     "mm_once_common_mask": 0.5487
+    }
+   },
+   "run_commit": "scorer bf535b1b",
+   "gpu": "<private>"
+  },
+  {
+   "id": "R2-bgal",
+   "row": "2 RELION comparison, Celeris side",
+   "case": "EMPIAR-10204 beta-gal 4,452, D2, 6CVM, 4.0-3.0 A",
+   "arm": "Refine3D defaults from the paper's ab initio start map (2 runs) vs RELION 5 auto-refine",
+   "metrics": "relion_postprocess rlnFinalResolution in one common mask (interpolated crossing); map-model mean FSC in band, one placement docked into the mean of all maps: model mask / common mask",
+   "published": {
+    "celeris": "3.15 (3.12), 0.652 / 0.618 (runs 1, 2 identical); own 3.06 A",
+    "relion": "3.19 (3.17), 0.615 / 0.576"
+   },
+   "new": {
+    "RELION Refine3D": {
+     "res_a": 3.186,
+     "interp_a": 3.181,
+     "mm_model_mask": 0.6117,
+     "mm_common_mask": 0.5728
+    },
+    "Celeris Refine3D run 1": {
+     "res_a": 3.124,
+     "interp_a": 3.12,
+     "mm_model_mask": 0.6513,
+     "mm_common_mask": 0.6173
+    },
+    "Celeris Refine3D run 2": {
+     "res_a": 3.124,
+     "interp_a": 3.12,
+     "mm_model_mask": 0.6513,
+     "mm_common_mask": 0.6173
+    },
+    "mask_nm3": 1366.9
+   },
+   "celeris_own_resolution": [
+    [
+     "006_refine3d_rc_refine",
+     3.06,
+     3.035
+    ],
+    [
+     "007_refine3d_rc_refine_2",
+     3.06,
+     3.035
+    ]
+   ],
+   "relion_rerun": {
+    "program": "RELION",
+    "step": "refine3d",
+    "tag": "",
+    "job": "<private>",
+    "status": "finished",
+    "version": "RELION version: 5.0.1-commit-d476e6 \nPrecision: BASE=double, CUDA-ACC=single",
+    "job_seconds": 363.8,
+    "wall_s": 370.2,
+    "command": "<private>",
+    "options": {
+     "fn_img": "<private>",
+     "fn_ref": "<private>",
+     "ref_correct_greyscale": "No",
+     "ini_high": "30",
+     "sym_name": "D2",
+     "particle_diameter": "191",
+     "nr_mpi": "3",
+     "nr_threads": "6",
+     "use_gpu": "Yes",
+     "gpu_ids": "0",
+     "do_preread_images": "Yes",
+     "nr_pool": "30"
+    },
+    "job_type": "relion.refine3d",
+    "mpi": 3,
+    "threads": 6,
+    "gpu": 0,
+    "pipeliner_rc": 0,
+    "note": "<private>",
+    "deleted_iteration_maps_gb": 2.42,
+    "load1_mean": 11.33,
+    "load1_max": 15.04,
+    "load_samples": 38,
+    "gpu_mem_used_max_mib": 22196,
+    "gpu_mem_samples": 174,
+    "gpu_mem_per_process_max_mib": {
+     "<private 1>": 11280
+    },
+    "set": "bgal",
+    "recorded": "2026-11-27 12:01:30",
+    "commit": "bf535b1b"
+   },
+   "run_commit": "bf535b1b",
+   "gpu": "<private>",
+   "note": "the study's RELION maps were deleted (2026-11-26 cleanup): RELION's default Refine3D was run again with the recorded command (relion_compare.py relion SET refine3d, RELION 5.0.1, same particles and half split exported from this rerun's Celeris refinement) to rebuild the mask"
+  },
+  {
+   "id": "R2-t20s",
+   "row": "2 RELION comparison, Celeris side",
+   "case": "EMPIAR-10025 T20S 10,074, D7, 3J9I, 3.6-2.9 A",
+   "arm": "Refine3D defaults from the paper's ab initio start map (2 runs) vs RELION 5 auto-refine",
+   "metrics": "relion_postprocess rlnFinalResolution in one common mask (interpolated crossing); map-model mean FSC in band, one placement docked into the mean of all maps: model mask / common mask",
+   "published": {
+    "celeris": "3.13 (3.12), 0.375 / 0.311; own 2.96 A",
+    "relion": "3.18 (3.16), 0.344 / 0.277"
+   },
+   "new": {
+    "RELION Refine3D": {
+     "res_a": 3.183,
+     "interp_a": 3.163,
+     "mm_model_mask": 0.3431,
+     "mm_common_mask": 0.2757
+    },
+    "Celeris Refine3D run 1": {
+     "res_a": 3.13,
+     "interp_a": 3.119,
+     "mm_model_mask": 0.3748,
+     "mm_common_mask": 0.3105
+    },
+    "Celeris Refine3D run 2": {
+     "res_a": 3.13,
+     "interp_a": 3.119,
+     "mm_model_mask": 0.3748,
+     "mm_common_mask": 0.3105
+    },
+    "mask_nm3": 4050.7
+   },
+   "celeris_own_resolution": [
+    [
+     "006_refine3d_rc_refine",
+     2.96,
+     2.957
+    ],
+    [
+     "007_refine3d_rc_refine_2",
+     2.96,
+     2.957
+    ]
+   ],
+   "relion_rerun": {
+    "program": "RELION",
+    "step": "refine3d",
+    "tag": "",
+    "job": "<private>",
+    "status": "finished",
+    "version": "RELION version: 5.0.1-commit-d476e6 \nPrecision: BASE=double, CUDA-ACC=single",
+    "job_seconds": 1323.5,
+    "wall_s": 1330.2,
+    "command": "<private>",
+    "options": {
+     "fn_img": "<private>",
+     "fn_ref": "<private>",
+     "ref_correct_greyscale": "No",
+     "ini_high": "30",
+     "sym_name": "D7",
+     "particle_diameter": "227",
+     "nr_mpi": "3",
+     "nr_threads": "6",
+     "use_gpu": "Yes",
+     "gpu_ids": "0",
+     "do_preread_images": "Yes",
+     "nr_pool": "30"
+    },
+    "job_type": "relion.refine3d",
+    "mpi": 3,
+    "threads": 6,
+    "gpu": 0,
+    "pipeliner_rc": 0,
+    "note": "<private>",
+    "deleted_iteration_maps_gb": 4.01,
+    "load1_mean": 13.93,
+    "load1_max": 18.75,
+    "load_samples": 134,
+    "gpu_mem_used_max_mib": 22358,
+    "gpu_mem_samples": 629,
+    "gpu_mem_per_process_max_mib": {
+     "<private 2>": 11444
+    },
+    "set": "t20s",
+    "recorded": "2026-11-27 11:47:59",
+    "commit": "bf535b1b"
+   },
+   "run_commit": "bf535b1b",
+   "gpu": "<private>",
+   "note": "the study's RELION maps were deleted (2026-11-26 cleanup): RELION's default Refine3D was run again with the recorded command (relion_compare.py relion SET refine3d, RELION 5.0.1, same particles and half split exported from this rerun's Celeris refinement) to rebuild the mask"
+  },
+  {
+   "id": "R2-hcn1-mask_new",
+   "row": "2 RELION comparison, Celeris side",
+   "case": "EMPIAR-10081 HCN1 random 8,000 (numpy seed 0), C4, 5U6O, 4.5-3.6 A",
+   "arm": "Refine3D defaults (2 runs) vs RELION 5 (kept idle runs and arms)",
+   "metrics": "relion_postprocess rlnFinalResolution in one common mask (interpolated crossing); map-model mean FSC in band, one placement docked into the mean of all maps: model mask / common mask",
+   "published": "Celeris 4.56 (4.555), 0.353 / 0.234 (idle median); RELION default 7.08 (6.97), 0.127 / 0.069 (idle median)",
+   "old": {
+    "RELION Refine3D": {
+     "res_a": 7.081,
+     "interp_a": 7.077,
+     "mm_model_mask": 0.1109,
+     "mm_common_mask": 0.0588
+    },
+    "RELION Refine3D repeat": {
+     "res_a": 6.933,
+     "interp_a": 6.884,
+     "mm_model_mask": 0.1172,
+     "mm_common_mask": 0.0643
+    },
+    "RELION Refine3D mask from first map": {
+     "res_a": 6.933,
+     "interp_a": 6.797,
+     "mm_model_mask": 0.2253,
+     "mm_common_mask": 0.1378
+    },
+    "RELION Refine3D mask from start": {
+     "res_a": 6.933,
+     "interp_a": 6.838,
+     "mm_model_mask": 0.2153,
+     "mm_common_mask": 0.1331
+    },
+    "RELION Refine3D Blush": {
+     "res_a": 5.839,
+     "interp_a": 5.778,
+     "mm_model_mask": 0.2727,
+     "mm_common_mask": 0.1731
+    },
+    "RELION Refine3D mask from start Blush": {
+     "res_a": 4.687,
+     "interp_a": 4.68,
+     "mm_model_mask": 0.3204,
+     "mm_common_mask": 0.2097
+    },
+    "Celeris Refine3D idle 1": {
+     "res_a": 4.559,
+     "interp_a": 4.556,
+     "mm_model_mask": 0.3528,
+     "mm_common_mask": 0.2339
+    },
+    "Celeris Refine3D idle 2": {
+     "res_a": 4.559,
+     "interp_a": 4.553,
+     "mm_model_mask": 0.353,
+     "mm_common_mask": 0.2339
+    },
+    "Celeris Refine3D idle 3": {
+     "res_a": 4.559,
+     "interp_a": 4.555,
+     "mm_model_mask": 0.3529,
+     "mm_common_mask": 0.2339
+    },
+    "RELION Refine3D idle 1": {
+     "res_a": 6.933,
+     "interp_a": 6.82,
+     "mm_model_mask": 0.1315,
+     "mm_common_mask": 0.0719
+    },
+    "RELION Refine3D idle 2": {
+     "res_a": 7.081,
+     "interp_a": 6.974,
+     "mm_model_mask": 0.1265,
+     "mm_common_mask": 0.0685
+    },
+    "RELION Refine3D idle 3": {
+     "res_a": 7.081,
+     "interp_a": 7.017,
+     "mm_model_mask": 0.1199,
+     "mm_common_mask": 0.0652
+    }
+   },
+   "new": {
+    "mask_from": [
+     "RELION Refine3D idle 1",
+     "RELION Refine3D idle 2",
+     "RELION Refine3D mask from first map",
+     "RELION Refine3D mask from start",
+     "Celeris Refine3D run 1 (bf535b1b)",
+     "Celeris Refine3D run 2 (bf535b1b)"
+    ],
+    "mask_nm3": 1533.3,
+    "maps": {
+     "RELION Refine3D idle 1": {
+      "res_a": 6.933,
+      "interp_a": 6.821,
+      "mm_model_mask": 0.1316,
+      "mm_common_mask": 0.0718
+     },
+     "RELION Refine3D idle 2": {
+      "res_a": 7.081,
+      "interp_a": 6.985,
+      "mm_model_mask": 0.1268,
+      "mm_common_mask": 0.0687
+     },
+     "RELION Refine3D idle 3": {
+      "res_a": 7.081,
+      "interp_a": 7.013,
+      "mm_model_mask": 0.1198,
+      "mm_common_mask": 0.0653
+     },
+     "RELION Refine3D mask from first map": {
+      "res_a": 6.933,
+      "interp_a": 6.799,
+      "mm_model_mask": 0.2247,
+      "mm_common_mask": 0.1376
+     },
+     "RELION Refine3D mask from start": {
+      "res_a": 6.933,
+      "interp_a": 6.843,
+      "mm_model_mask": 0.2148,
+      "mm_common_mask": 0.133
+     },
+     "RELION Refine3D Blush": {
+      "res_a": 5.839,
+      "interp_a": 5.779,
+      "mm_model_mask": 0.2729,
+      "mm_common_mask": 0.1731
+     },
+     "RELION Refine3D mask from start Blush": {
+      "res_a": 4.687,
+      "interp_a": 4.677,
+      "mm_model_mask": 0.3209,
+      "mm_common_mask": 0.2097
+     },
+     "Celeris Refine3D idle 1 (pre-fix)": {
+      "res_a": 4.559,
+      "interp_a": 4.557,
+      "mm_model_mask": 0.3527,
+      "mm_common_mask": 0.2335
+     },
+     "Celeris Refine3D idle 2 (pre-fix)": {
+      "res_a": 4.559,
+      "interp_a": 4.555,
+      "mm_model_mask": 0.3529,
+      "mm_common_mask": 0.2336
+     },
+     "Celeris Refine3D idle 3 (pre-fix)": {
+      "res_a": 4.559,
+      "interp_a": 4.557,
+      "mm_model_mask": 0.3528,
+      "mm_common_mask": 0.2335
+     },
+     "Celeris Refine3D run 1 (bf535b1b)": {
+      "res_a": 4.559,
+      "interp_a": 4.543,
+      "mm_model_mask": 0.333,
+      "mm_common_mask": 0.2196
+     },
+     "Celeris Refine3D run 2 (bf535b1b)": {
+      "res_a": 4.559,
+      "interp_a": 4.557,
+      "mm_model_mask": 0.3341,
+      "mm_common_mask": 0.2202
+     }
+    }
+   },
+   "run_commit": "bf535b1b",
+   "gpu": "<private>"
+  },
+  {
+   "id": "R2-hcn1-mask_old",
+   "row": "2 RELION comparison, Celeris side",
+   "case": "EMPIAR-10081 HCN1 random 8,000 (numpy seed 0), C4, 5U6O, 4.5-3.6 A",
+   "arm": "Refine3D defaults (2 runs) vs RELION 5 (kept idle runs and arms)",
+   "metrics": "relion_postprocess rlnFinalResolution in one common mask (interpolated crossing); map-model mean FSC in band, one placement docked into the mean of all maps: model mask / common mask",
+   "published": "Celeris 4.56 (4.555), 0.353 / 0.234 (idle median); RELION default 7.08 (6.97), 0.127 / 0.069 (idle median)",
+   "old": {
+    "RELION Refine3D": {
+     "res_a": 7.081,
+     "interp_a": 7.077,
+     "mm_model_mask": 0.1109,
+     "mm_common_mask": 0.0588
+    },
+    "RELION Refine3D repeat": {
+     "res_a": 6.933,
+     "interp_a": 6.884,
+     "mm_model_mask": 0.1172,
+     "mm_common_mask": 0.0643
+    },
+    "RELION Refine3D mask from first map": {
+     "res_a": 6.933,
+     "interp_a": 6.797,
+     "mm_model_mask": 0.2253,
+     "mm_common_mask": 0.1378
+    },
+    "RELION Refine3D mask from start": {
+     "res_a": 6.933,
+     "interp_a": 6.838,
+     "mm_model_mask": 0.2153,
+     "mm_common_mask": 0.1331
+    },
+    "RELION Refine3D Blush": {
+     "res_a": 5.839,
+     "interp_a": 5.778,
+     "mm_model_mask": 0.2727,
+     "mm_common_mask": 0.1731
+    },
+    "RELION Refine3D mask from start Blush": {
+     "res_a": 4.687,
+     "interp_a": 4.68,
+     "mm_model_mask": 0.3204,
+     "mm_common_mask": 0.2097
+    },
+    "Celeris Refine3D idle 1": {
+     "res_a": 4.559,
+     "interp_a": 4.556,
+     "mm_model_mask": 0.3528,
+     "mm_common_mask": 0.2339
+    },
+    "Celeris Refine3D idle 2": {
+     "res_a": 4.559,
+     "interp_a": 4.553,
+     "mm_model_mask": 0.353,
+     "mm_common_mask": 0.2339
+    },
+    "Celeris Refine3D idle 3": {
+     "res_a": 4.559,
+     "interp_a": 4.555,
+     "mm_model_mask": 0.3529,
+     "mm_common_mask": 0.2339
+    },
+    "RELION Refine3D idle 1": {
+     "res_a": 6.933,
+     "interp_a": 6.82,
+     "mm_model_mask": 0.1315,
+     "mm_common_mask": 0.0719
+    },
+    "RELION Refine3D idle 2": {
+     "res_a": 7.081,
+     "interp_a": 6.974,
+     "mm_model_mask": 0.1265,
+     "mm_common_mask": 0.0685
+    },
+    "RELION Refine3D idle 3": {
+     "res_a": 7.081,
+     "interp_a": 7.017,
+     "mm_model_mask": 0.1199,
+     "mm_common_mask": 0.0652
+    }
+   },
+   "new": {
+    "mask_from": [
+     "RELION Refine3D idle 1",
+     "RELION Refine3D idle 2",
+     "RELION Refine3D mask from first map",
+     "RELION Refine3D mask from start",
+     "Celeris Refine3D idle 1 (pre-fix)",
+     "Celeris Refine3D idle 2 (pre-fix)"
+    ],
+    "mask_nm3": 1533.1,
+    "maps": {
+     "RELION Refine3D idle 1": {
+      "res_a": 6.933,
+      "interp_a": 6.819,
+      "mm_model_mask": 0.1319,
+      "mm_common_mask": 0.0719
+     },
+     "RELION Refine3D idle 2": {
+      "res_a": 7.081,
+      "interp_a": 6.986,
+      "mm_model_mask": 0.1268,
+      "mm_common_mask": 0.0687
+     },
+     "RELION Refine3D idle 3": {
+      "res_a": 7.081,
+      "interp_a": 7.013,
+      "mm_model_mask": 0.1202,
+      "mm_common_mask": 0.0654
+     },
+     "RELION Refine3D mask from first map": {
+      "res_a": 6.933,
+      "interp_a": 6.799,
+      "mm_model_mask": 0.2254,
+      "mm_common_mask": 0.1377
+     },
+     "RELION Refine3D mask from start": {
+      "res_a": 6.933,
+      "interp_a": 6.844,
+      "mm_model_mask": 0.2154,
+      "mm_common_mask": 0.1331
+     },
+     "RELION Refine3D Blush": {
+      "res_a": 5.839,
+      "interp_a": 5.779,
+      "mm_model_mask": 0.2731,
+      "mm_common_mask": 0.1733
+     },
+     "RELION Refine3D mask from start Blush": {
+      "res_a": 4.687,
+      "interp_a": 4.676,
+      "mm_model_mask": 0.3208,
+      "mm_common_mask": 0.2097
+     },
+     "Celeris Refine3D idle 1 (pre-fix)": {
+      "res_a": 4.559,
+      "interp_a": 4.557,
+      "mm_model_mask": 0.3532,
+      "mm_common_mask": 0.2339
+     },
+     "Celeris Refine3D idle 2 (pre-fix)": {
+      "res_a": 4.559,
+      "interp_a": 4.555,
+      "mm_model_mask": 0.3533,
+      "mm_common_mask": 0.2339
+     },
+     "Celeris Refine3D idle 3 (pre-fix)": {
+      "res_a": 4.559,
+      "interp_a": 4.557,
+      "mm_model_mask": 0.3532,
+      "mm_common_mask": 0.2338
+     },
+     "Celeris Refine3D run 1 (bf535b1b)": {
+      "res_a": 4.559,
+      "interp_a": 4.543,
+      "mm_model_mask": 0.3336,
+      "mm_common_mask": 0.2199
+     },
+     "Celeris Refine3D run 2 (bf535b1b)": {
+      "res_a": 4.559,
+      "interp_a": 4.557,
+      "mm_model_mask": 0.3347,
+      "mm_common_mask": 0.2205
+     }
+    }
+   },
+   "run_commit": "bf535b1b",
+   "gpu": "<private>"
+  },
+  {
+   "id": "R3-c5",
+   "row": "3 one-machine beta-gal chain (quality only)",
+   "case": "EMPIAR-10204 24 movies, D2, 6CVM, band 4.0-3.0 A",
+   "published": "Sharpen 2.92 A (2.91); Refine3D 1 / 2 / 3 own 3.03 / 2.95 / 2.87 A; common tool map-model 0.701 (Celeris frame) / 0.708 (RELION frame); matched-particle Refine3D own 2.90 (2.88), common tool 2.92 (2.90), map-model 0.690 (RELION 2.95 (2.93), 0.683)",
+   "chain_steps": {
+    "ImportMovies": [
+     "24 movies",
+     0.0,
+     "001_import_Movies"
+    ],
+    "MotionCtf": [
+     "24 mics",
+     39.7,
+     "002_motionctf_0.885apx"
+    ],
+    "Pick": [
+     "11,138 picks",
+     12.1,
+     "003_pick_blob150_th0.15"
+    ],
+    "Extract binned": [
+     "11,138 ptcls \u00b7 96 px",
+     5.9,
+     "004_extract_340A_3.54apx"
+    ],
+    "Class2D K50": [
+     "11,138 ptcls \u00b7 K44",
+     47.7,
+     "005_class2d_K50"
+    ],
+    "Select auto": [
+     "5,199 kept",
+     1.8,
+     "006_select_auto"
+    ],
+    "InitialModel D2": [
+     "7.08 \u00c5 D2 \u00b7 \u26a0",
+     44.9,
+     "007_initialmodel_D2"
+    ],
+    "Extract re-centred": [
+     "4,647 ptcls \u00b7 256 px",
+     10.1,
+     "009_extract_319A_1.24apx_rc"
+    ],
+    "Refine3D 1": [
+     "3.03 \u00c5 D2",
+     29.8,
+     "010_refine3d_D2_r1"
+    ],
+    "CtfRefine": [
+     "4,647 ptcls \u00b7 |\u0394df| 22 \u00c5",
+     17.7,
+     "011_ctfrefine_on_r1"
+    ],
+    "Refine3D 2": [
+     "2.98 \u00c5 D2",
+     20.5,
+     "012_refine3d_D2_r2_ctf"
+    ],
+    "Polish": [
+     "4,638 ptcls \u00b7 256 px",
+     24.3,
+     "013_polish_on_r2"
+    ],
+    "Refine3D 3": [
+     "2.92 \u00c5 D2",
+     25.3,
+     "014_refine3d_D2_r3_polished"
+    ],
+    "Sharpen": [
+     "2.92 \u00c5 \u00b7 B -51 \u00b7 \u26a0",
+     6.8,
+     "015_sharpen_on_r3"
+    ]
+   },
+   "common_tool": {
+    "out_celref": {
+     "old": {
+      "Celeris chain": {
+       "fsc0143_a": 2.923,
+       "fsc0143_interp_a": 2.914,
+       "fsc05_a": 3.501,
+       "band_fsc": 0.4688,
+       "mm_per_map_model_mask": 0.7007,
+       "mm_per_map_common_mask": null,
+       "mm_once_model_mask": null,
+       "mm_once_common_mask": null
+      },
+      "RELION 5 tutorial chain": {
+       "fsc0143_a": 2.923,
+       "fsc0143_interp_a": 2.917,
+       "fsc05_a": 3.426,
+       "band_fsc": 0.4834,
+       "mm_per_map_model_mask": 0.6996,
+       "mm_per_map_common_mask": null,
+       "mm_once_model_mask": null,
+       "mm_once_common_mask": null
+      }
+     },
+     "new": {
+      "Celeris chain": {
+       "fsc0143_a": 2.978,
+       "fsc0143_interp_a": 2.956,
+       "fsc05_a": 3.501,
+       "band_fsc": 0.459,
+       "mm_per_map_model_mask": 0.6901,
+       "mm_per_map_common_mask": 0.6577,
+       "mm_once_model_mask": 0.6939,
+       "mm_once_common_mask": 0.6613
+      },
+      "RELION 5 tutorial chain": {
+       "fsc0143_a": 2.923,
+       "fsc0143_interp_a": 2.911,
+       "fsc05_a": 3.62,
+       "band_fsc": 0.4757,
+       "mm_per_map_model_mask": 0.6743,
+       "mm_per_map_common_mask": 0.6425,
+       "mm_once_model_mask": 0.7112,
+       "mm_once_common_mask": 0.6775
+      }
+     },
+     "mask_old": 1397.2,
+     "mask_new": 1399.8
+    },
+    "out_relref": {
+     "old": {
+      "RELION 5 tutorial chain": {
+       "fsc0143_a": 2.924,
+       "fsc0143_interp_a": 2.921,
+       "fsc05_a": 3.427,
+       "band_fsc": 0.48,
+       "mm_per_map_model_mask": 0.6747,
+       "mm_per_map_common_mask": null,
+       "mm_once_model_mask": null,
+       "mm_once_common_mask": null
+      },
+      "Celeris chain": {
+       "fsc0143_a": 2.924,
+       "fsc0143_interp_a": 2.916,
+       "fsc05_a": 3.502,
+       "band_fsc": 0.4743,
+       "mm_per_map_model_mask": 0.708,
+       "mm_per_map_common_mask": null,
+       "mm_once_model_mask": null,
+       "mm_once_common_mask": null
+      }
+     },
+     "new": {
+      "RELION 5 tutorial chain": {
+       "fsc0143_a": 2.924,
+       "fsc0143_interp_a": 2.922,
+       "fsc05_a": 3.427,
+       "band_fsc": 0.4714,
+       "mm_per_map_model_mask": 0.6747,
+       "mm_per_map_common_mask": 0.6421,
+       "mm_once_model_mask": 0.6873,
+       "mm_once_common_mask": 0.654
+      },
+      "Celeris chain": {
+       "fsc0143_a": 2.978,
+       "fsc0143_interp_a": 2.957,
+       "fsc05_a": 3.502,
+       "band_fsc": 0.462,
+       "mm_per_map_model_mask": 0.7152,
+       "mm_per_map_common_mask": 0.683,
+       "mm_once_model_mask": 0.683,
+       "mm_once_common_mask": 0.6523
+      }
+     },
+     "mask_old": 1393.9,
+     "mask_new": 1395.5
+    },
+    "out_matched": {
+     "old": {
+      "RELION 5 Refine3D (polished)": {
+       "fsc0143_a": 2.951,
+       "fsc0143_interp_a": 2.925,
+       "fsc05_a": 3.464,
+       "band_fsc": 0.4743,
+       "mm_per_map_model_mask": 0.6826,
+       "mm_per_map_common_mask": null,
+       "mm_once_model_mask": null,
+       "mm_once_common_mask": null
+      },
+      "Celeris Refine3D (same particles)": {
+       "fsc0143_a": 2.924,
+       "fsc0143_interp_a": 2.898,
+       "fsc05_a": 3.427,
+       "band_fsc": 0.4986,
+       "mm_per_map_model_mask": 0.6898,
+       "mm_per_map_common_mask": null,
+       "mm_once_model_mask": null,
+       "mm_once_common_mask": null
+      }
+     },
+     "new": {
+      "RELION 5 Refine3D (polished)": {
+       "fsc0143_a": 2.951,
+       "fsc0143_interp_a": 2.924,
+       "fsc05_a": 3.464,
+       "band_fsc": 0.4662,
+       "mm_per_map_model_mask": 0.6829,
+       "mm_per_map_common_mask": 0.6469,
+       "mm_once_model_mask": 0.6838,
+       "mm_once_common_mask": 0.6478
+      },
+      "Celeris Refine3D (same particles)": {
+       "fsc0143_a": 2.924,
+       "fsc0143_interp_a": 2.9,
+       "fsc05_a": 3.427,
+       "band_fsc": 0.4904,
+       "mm_per_map_model_mask": 0.6899,
+       "mm_per_map_common_mask": 0.6576,
+       "mm_once_model_mask": 0.6909,
+       "mm_once_common_mask": 0.6587
+      }
+     },
+     "mask_old": 1429.9,
+     "mask_new": 1429.9
+    }
+   },
+   "run_commit": "bf535b1b",
+   "gpu": "<private>"
+  },
+  {
+   "id": "R4-bgalfit",
+   "row": "4 BGALFIT chain",
+   "case": "EMPIAR-10204 24 movies, D2, 6CVM",
+   "published": "Refine3D 015 2.90 A (2.882), 5,105 particles; DensityModify 2.63 A; Q Glu684-Gln693 chain A 0.481 (DM) / 0.442 (sharpened)",
+   "new": {
+    "new": {
+     "001_import_Movies": {
+      "seconds": 0.0
+     },
+     "002_motionctf_0.885apx": {
+      "seconds": 34.0
+     },
+     "003_pick_blob150_th0.15": {
+      "seconds": 14.2
+     },
+     "004_extract_340A_3.54apx": {
+      "particles": 11138,
+      "seconds": 3.5
+     },
+     "005_class2d_K50": {
+      "particles": 11138,
+      "seconds": 43.7
+     },
+     "006_select_auto": {
+      "particles": 5199,
+      "seconds": 1.6
+     },
+     "007_initialmodel_D2": {
+      "resolution_a": 7.23,
+      "resolution_unmasked_a": 7.39,
+      "particles": 5167,
+      "seconds": 52.2
+     },
+     "008_select_rejected_30cls_of005": {
+      "particles": 5939,
+      "seconds": 0.1
+     },
+     "009_extract_319A_1.24apx_rc": {
+      "particles": 4646,
+      "seconds": 5.1
+     },
+     "010_refine3d_D2_r1": {
+      "resolution_a": 3.01,
+      "resolution_interp_a": 2.994,
+      "resolution_unmasked_a": 3.98,
+      "particles": 4646,
+      "seconds": 29.2
+     },
+     "011_polish_on_r1": {
+      "particles": 4646,
+      "seconds": 26.3
+     },
+     "012_refine3d_D2_r2_polished": {
+      "resolution_a": 3.01,
+      "resolution_interp_a": 2.979,
+      "resolution_unmasked_a": 3.98,
+      "particles": 4637,
+      "seconds": 23.4
+     },
+     "013_ctfrefine_on_r2": {
+      "particles": 4646,
+      "seconds": 17.5
+     },
+     "014_refine3d_D2_r3_ctf": {
+      "resolution_a": 2.92,
+      "resolution_interp_a": 2.914,
+      "resolution_unmasked_a": 3.84,
+      "particles": 4637,
+      "seconds": 18.4
+     },
+     "015_densitymodify_on_r3": {
+      "resolution_a": 2.68,
+      "seconds": 14.7
+     },
+     "016_fitmodel_6CVM_in_dm": {
+      "resolution_a": 2.68,
+      "seconds": 90.9,
+      "cc": 0.7694,
+      "hand_flipped": true,
+      "fit_resolution_a": 2.68,
+      "morph_cc_mask": 0.8772,
+      "morph_q": 0.5941
+     }
+    },
+    "old": {
+     "011_refine3d_D2_r1": {
+      "resolution_a": 3.01,
+      "resolution_interp_a": 2.995,
+      "particles": 5126
+     },
+     "012_polish_on_r1": {
+      "particles": 5126
+     },
+     "013_refine3d_D2_r2_polished": {
+      "resolution_a": 3.01,
+      "resolution_interp_a": 2.979,
+      "particles": 5106
+     },
+     "014_ctfrefine_on_r2": {
+      "particles": 5126
+     },
+     "015_refine3d_D2_r3_ctf": {
+      "resolution_a": 2.9,
+      "resolution_interp_a": 2.882,
+      "particles": 5105
+     },
+     "016_densitymodify_on_r3": {
+      "resolution_a": 2.63
+     },
+     "017_fitmodel_6CVM_in_dm": {
+      "resolution_a": 2.63,
+      "cc": 0.7759,
+      "hand_flipped": false,
+      "morph_cc_mask": 0.8699,
+      "morph_q": 0.5924
+     }
+    }
+   },
+   "q_old_recomputed": {
+    "sharpened": 0.4416,
+    "sharpened_masked": 0.4416,
+    "dm": 0.4815
+   },
+   "q_new": {
+    "sharpened": 0.437,
+    "sharpened_masked": 0.437,
+    "dm": 0.4604,
+    "dm_as_fitted": 0.4604
+   },
+   "run_commit": "bf535b1b",
+   "gpu": "<private>"
+  },
+  {
+   "id": "R4-e2e",
+   "row": "4 e2e_bench betagal",
+   "case": "EMPIAR-10204 24 movies, Select auto",
+   "published": "median of 9 (2026-11-19, 40d947af): final 2.97 A (2.965), map-model FSC 0.5 2.988 A, bands 8-5 / 5-4 / 4-3.5 / 3.5-3.0 0.882 / 0.912 / 0.833 / 0.657; first Refine3D 3.09 A, 3.5-3.0 0.596-0.599",
+   "new": [
+    {
+     "run": 1,
+     "job_seconds": 498.1,
+     "first": {
+      "job": 9,
+      "name": "009_refine3d_D2_on006",
+      "type": "Refine3D",
+      "resolution_a": 3.09,
+      "resolution_interp_a": 3.086,
+      "apix": 0.885,
+      "box": 450,
+      "cc_mask": 0.6568,
+      "mm_fsc05_a": 3.124,
+      "hand_mirrored": true,
+      "dock_log": [
+       "[dock] flipped True, rotation 179.976 deg, scale 1.001, mean FSC 8-3.5 A 0.864"
+      ],
+      "mm_8_5": 0.8848,
+      "mm_5_4": 0.9061,
+      "mm_4_3.5": 0.8114,
+      "mm_3.5_3": 0.588
+     },
+     "final": {
+      "job": 13,
+      "name": "013_refine3d_D2_on012",
+      "type": "Refine3D",
+      "resolution_a": 2.99,
+      "resolution_interp_a": 2.983,
+      "apix": 0.885,
+      "box": 450,
+      "cc_mask": 0.6647,
+      "mm_fsc05_a": 2.991,
+      "hand_mirrored": true,
+      "dock_log": [
+       "[dock] flipped True, rotation 179.986 deg, scale 1.001, mean FSC 8-3.5 A 0.870"
+      ],
+      "mm_8_5": 0.8822,
+      "mm_5_4": 0.9096,
+      "mm_4_3.5": 0.8328,
+      "mm_3.5_3": 0.6523
+     }
+    },
+    {
+     "run": 2,
+     "job_seconds": 481.0,
+     "first": {
+      "job": 9,
+      "name": "009_refine3d_D2_on006",
+      "type": "Refine3D",
+      "resolution_a": 3.09,
+      "resolution_interp_a": 3.075,
+      "apix": 0.885,
+      "box": 450,
+      "cc_mask": 0.6568,
+      "mm_fsc05_a": 3.126,
+      "hand_mirrored": true,
+      "dock_log": [
+       "[dock] flipped True, rotation 179.986 deg, scale 1.001, mean FSC 8-3.5 A 0.864"
+      ],
+      "mm_8_5": 0.8845,
+      "mm_5_4": 0.9056,
+      "mm_4_3.5": 0.8106,
+      "mm_3.5_3": 0.5886
+     },
+     "final": {
+      "job": 13,
+      "name": "013_refine3d_D2_on012",
+      "type": "Refine3D",
+      "resolution_a": 2.99,
+      "resolution_interp_a": 2.977,
+      "apix": 0.885,
+      "box": 450,
+      "cc_mask": 0.6645,
+      "mm_fsc05_a": 2.989,
+      "hand_mirrored": true,
+      "dock_log": [
+       "[dock] flipped True, rotation 179.986 deg, scale 1.001, mean FSC 8-3.5 A 0.870"
+      ],
+      "mm_8_5": 0.8824,
+      "mm_5_4": 0.91,
+      "mm_4_3.5": 0.834,
+      "mm_3.5_3": 0.6527
+     }
+    },
+    {
+     "run": 3,
+     "job_seconds": 485.0,
+     "first": {
+      "job": 9,
+      "name": "009_refine3d_D2_on006",
+      "type": "Refine3D",
+      "resolution_a": 3.09,
+      "resolution_interp_a": 3.083,
+      "apix": 0.885,
+      "box": 450,
+      "cc_mask": 0.6569,
+      "mm_fsc05_a": 3.121,
+      "hand_mirrored": true,
+      "dock_log": [
+       "[dock] flipped True, rotation 179.986 deg, scale 1.001, mean FSC 8-3.5 A 0.864"
+      ],
+      "mm_8_5": 0.8845,
+      "mm_5_4": 0.9054,
+      "mm_4_3.5": 0.8096,
+      "mm_3.5_3": 0.5879
+     },
+     "final": {
+      "job": 13,
+      "name": "013_refine3d_D2_on012",
+      "type": "Refine3D",
+      "resolution_a": 2.99,
+      "resolution_interp_a": 2.975,
+      "apix": 0.885,
+      "box": 450,
+      "cc_mask": 0.6642,
+      "mm_fsc05_a": 2.991,
+      "hand_mirrored": true,
+      "dock_log": [
+       "[dock] flipped True, rotation 179.976 deg, scale 1.001, mean FSC 8-3.5 A 0.870"
+      ],
+      "mm_8_5": 0.8819,
+      "mm_5_4": 0.9096,
+      "mm_4_3.5": 0.832,
+      "mm_3.5_3": 0.6506
+     }
+    }
+   ],
+   "run_commit": "bf535b1b",
+   "gpu": "<private>",
+   "note": "3 runs instead of 9"
+  },
+  {
+   "id": "CTL-commits-bgal-def",
+   "row": "control",
+   "case": "bgal",
+   "arm": "def",
+   "what": "the same csbench arm at 1ca9d6be (pre-fix main) and 1767a42a (the fix), new scorer, RTX PRO 4000",
+   "1ca9d6be": {
+    "celeris": {
+     "fsc0143_a": 3.154,
+     "fsc0143_interp_a": 3.126,
+     "fsc05_a": 3.54,
+     "band_fsc": 0.3935,
+     "mm_per_map_model_mask": 0.669,
+     "mm_per_map_common_mask": 0.6331,
+     "mm_once_model_mask": 0.6484,
+     "mm_once_common_mask": 0.6137
+    },
+    "other": {
+     "fsc0143_a": 3.034,
+     "fsc0143_interp_a": 3.027,
+     "fsc05_a": 3.62,
+     "band_fsc": 0.3973,
+     "mm_per_map_model_mask": 0.6517,
+     "mm_per_map_common_mask": 0.6132,
+     "mm_once_model_mask": 0.6412,
+     "mm_once_common_mask": 0.6034
+    }
+   },
+   "1767a42a": {
+    "celeris": {
+     "fsc0143_a": 3.154,
+     "fsc0143_interp_a": 3.125,
+     "fsc05_a": 3.54,
+     "band_fsc": 0.3936,
+     "mm_per_map_model_mask": 0.6495,
+     "mm_per_map_common_mask": 0.6148,
+     "mm_once_model_mask": 0.6478,
+     "mm_once_common_mask": 0.6132
+    },
+    "other": {
+     "fsc0143_a": 3.034,
+     "fsc0143_interp_a": 3.027,
+     "fsc05_a": 3.62,
+     "band_fsc": 0.3974,
+     "mm_per_map_model_mask": 0.6517,
+     "mm_per_map_common_mask": 0.6132,
+     "mm_once_model_mask": 0.6412,
+     "mm_once_common_mask": 0.6034
+    }
+   }
+  },
+  {
+   "id": "CTL-commits-bgal-hr",
+   "row": "control",
+   "case": "bgal",
+   "arm": "hr",
+   "what": "the same csbench arm at 1ca9d6be (pre-fix main) and 1767a42a (the fix), new scorer, RTX PRO 4000",
+   "1ca9d6be": {
+    "celeris": {
+     "fsc0143_a": 3.006,
+     "fsc0143_interp_a": 2.979,
+     "fsc05_a": 3.54,
+     "band_fsc": 0.4272,
+     "mm_per_map_model_mask": 0.6612,
+     "mm_per_map_common_mask": 0.6297,
+     "mm_once_model_mask": 0.6629,
+     "mm_once_common_mask": 0.6313
+    },
+    "other": {
+     "fsc0143_a": 3.034,
+     "fsc0143_interp_a": 3.013,
+     "fsc05_a": 3.54,
+     "band_fsc": 0.419,
+     "mm_per_map_model_mask": 0.651,
+     "mm_per_map_common_mask": 0.6177,
+     "mm_once_model_mask": 0.6508,
+     "mm_once_common_mask": 0.6175
+    }
+   },
+   "1767a42a": {
+    "celeris": {
+     "fsc0143_a": 2.978,
+     "fsc0143_interp_a": 2.976,
+     "fsc05_a": 3.54,
+     "band_fsc": 0.4266,
+     "mm_per_map_model_mask": 0.674,
+     "mm_per_map_common_mask": 0.6417,
+     "mm_once_model_mask": 0.6755,
+     "mm_once_common_mask": 0.6431
+    },
+    "other": {
+     "fsc0143_a": 3.034,
+     "fsc0143_interp_a": 3.013,
+     "fsc05_a": 3.54,
+     "band_fsc": 0.419,
+     "mm_per_map_model_mask": 0.651,
+     "mm_per_map_common_mask": 0.6177,
+     "mm_once_model_mask": 0.6632,
+     "mm_once_common_mask": 0.6291
+    }
+   }
+  },
+  {
+   "id": "CTL-commits-hcn1-def",
+   "row": "control",
+   "case": "hcn1",
+   "arm": "def",
+   "what": "the same csbench arm at 1ca9d6be (pre-fix main) and 1767a42a (the fix), new scorer, RTX PRO 4000",
+   "1ca9d6be": {
+    "celeris": {
+     "fsc0143_a": 3.825,
+     "fsc0143_interp_a": 3.783,
+     "fsc05_a": 4.437,
+     "band_fsc": 0.2914,
+     "mm_per_map_model_mask": 0.6523,
+     "mm_per_map_common_mask": 0.5667,
+     "mm_once_model_mask": 0.6629,
+     "mm_once_common_mask": 0.5778
+    },
+    "other": {
+     "fsc0143_a": 4.267,
+     "fsc0143_interp_a": 4.247,
+     "fsc05_a": 6.933,
+     "band_fsc": 0.0955,
+     "mm_per_map_model_mask": 0.5094,
+     "mm_per_map_common_mask": 0.3548,
+     "mm_once_model_mask": 0.5164,
+     "mm_once_common_mask": 0.3594
+    }
+   },
+   "1767a42a": {
+    "celeris": {
+     "fsc0143_a": 3.739,
+     "fsc0143_interp_a": 3.734,
+     "fsc05_a": 4.437,
+     "band_fsc": 0.291,
+     "mm_per_map_model_mask": 0.6604,
+     "mm_per_map_common_mask": 0.5731,
+     "mm_once_model_mask": 0.6684,
+     "mm_once_common_mask": 0.5818
+    },
+    "other": {
+     "fsc0143_a": 4.267,
+     "fsc0143_interp_a": 4.245,
+     "fsc05_a": 6.933,
+     "band_fsc": 0.0955,
+     "mm_per_map_model_mask": 0.5094,
+     "mm_per_map_common_mask": 0.3547,
+     "mm_once_model_mask": 0.5164,
+     "mm_once_common_mask": 0.3594
+    }
+   }
+  },
+  {
+   "id": "CTL-commits-hcn1-mf",
+   "row": "control",
+   "case": "hcn1",
+   "arm": "mf",
+   "what": "the same csbench arm at 1ca9d6be (pre-fix main) and 1767a42a (the fix), new scorer, RTX PRO 4000",
+   "1ca9d6be": {
+    "celeris": {
+     "fsc0143_a": 3.657,
+     "fsc0143_interp_a": 3.632,
+     "fsc05_a": 4.213,
+     "band_fsc": 0.3854,
+     "mm_per_map_model_mask": 0.6997,
+     "mm_per_map_common_mask": 0.634,
+     "mm_once_model_mask": 0.6935,
+     "mm_once_common_mask": 0.6295
+    },
+    "other": {
+     "fsc0143_a": 3.739,
+     "fsc0143_interp_a": 3.724,
+     "fsc05_a": 4.267,
+     "band_fsc": 0.3402,
+     "mm_per_map_model_mask": 0.6795,
+     "mm_per_map_common_mask": 0.609,
+     "mm_once_model_mask": 0.6797,
+     "mm_once_common_mask": 0.6091
+    }
+   },
+   "1767a42a": {
+    "celeris": {
+     "fsc0143_a": 3.698,
+     "fsc0143_interp_a": 3.679,
+     "fsc05_a": 4.213,
+     "band_fsc": 0.3853,
+     "mm_per_map_model_mask": 0.7022,
+     "mm_per_map_common_mask": 0.6361,
+     "mm_once_model_mask": 0.6962,
+     "mm_once_common_mask": 0.632
+    },
+    "other": {
+     "fsc0143_a": 3.739,
+     "fsc0143_interp_a": 3.725,
+     "fsc05_a": 4.267,
+     "band_fsc": 0.3402,
+     "mm_per_map_model_mask": 0.6796,
+     "mm_per_map_common_mask": 0.609,
+     "mm_once_model_mask": 0.6798,
+     "mm_once_common_mask": 0.6091
+    }
+   }
+  },
+  {
+   "id": "CTL-commits-rc-hcn1",
+   "row": "control",
+   "what": "RELION-comparison HCN1 Celeris refine at 1ca9d6be and 1767a42a, scored in the R2 'new' mask",
+   "maps": {
+    "Celeris Refine3D idle 1 (pre-fix)": {
+     "res_a": 4.559,
+     "interp_a": 4.557,
+     "mm_model_mask": 0.3527,
+     "mm_common_mask": 0.2335
+    },
+    "Celeris Refine3D idle 2 (pre-fix)": {
+     "res_a": 4.559,
+     "interp_a": 4.555,
+     "mm_model_mask": 0.3529,
+     "mm_common_mask": 0.2336
+    },
+    "Celeris Refine3D idle 3 (pre-fix)": {
+     "res_a": 4.559,
+     "interp_a": 4.557,
+     "mm_model_mask": 0.3528,
+     "mm_common_mask": 0.2335
+    },
+    "Celeris Refine3D run 1 (bf535b1b)": {
+     "res_a": 4.559,
+     "interp_a": 4.543,
+     "mm_model_mask": 0.333,
+     "mm_common_mask": 0.2196
+    },
+    "Celeris Refine3D run 2 (bf535b1b)": {
+     "res_a": 4.559,
+     "interp_a": 4.557,
+     "mm_model_mask": 0.3341,
+     "mm_common_mask": 0.2202
+    },
+    "Celeris Refine3D 1ca9d6be control": {
+     "res_a": 4.559,
+     "interp_a": 4.558,
+     "mm_model_mask": 0.3526,
+     "mm_common_mask": 0.2333
+    },
+    "Celeris Refine3D 1767a42a control": {
+     "res_a": 4.559,
+     "interp_a": 4.548,
+     "mm_model_mask": 0.343,
+     "mm_common_mask": 0.2274
+    },
+    "Celeris Refine3D control": {
+     "res_a": 4.559,
+     "interp_a": 4.543,
+     "mm_model_mask": 0.3348,
+     "mm_common_mask": 0.2208
+    }
+   }
+  },
+  {
+   "id": "CTL-c5-1ca9d6be",
+   "row": "control",
+   "gpu": "<private>",
+   "what": "<private>",
+   "chain_steps": {
+    "ImportMovies": [
+     "24 movies",
+     "001_import_Movies"
+    ],
+    "MotionCtf": [
+     "24 mics",
+     "002_motionctf_0.885apx"
+    ],
+    "Pick": [
+     "11,138 picks",
+     "003_pick_blob150_th0.15"
+    ],
+    "Extract binned": [
+     "11,138 ptcls \u00b7 96 px",
+     "004_extract_340A_3.54apx"
+    ],
+    "Class2D K50": [
+     "11,138 ptcls \u00b7 K44",
+     "005_class2d_K50"
+    ],
+    "Select auto": [
+     "5,199 kept",
+     "006_select_auto"
+    ],
+    "InitialModel D2": [
+     "7.08 \u00c5 D2 \u00b7 \u26a0",
+     "007_initialmodel_D2"
+    ],
+    "Extract re-centred": [
+     "4,646 ptcls \u00b7 256 px",
+     "009_extract_319A_1.24apx_rc"
+    ],
+    "Refine3D 1": [
+     "3.01 \u00c5 D2",
+     "010_refine3d_D2_r1"
+    ],
+    "CtfRefine": [
+     "4,646 ptcls \u00b7 |\u0394df| 23 \u00c5",
+     "011_ctfrefine_on_r1"
+    ],
+    "Refine3D 2": [
+     "2.95 \u00c5 D2",
+     "012_refine3d_D2_r2_ctf"
+    ],
+    "Polish": [
+     "4,638 ptcls \u00b7 256 px",
+     "013_polish_on_r2"
+    ],
+    "Refine3D 3": [
+     "2.92 \u00c5 D2",
+     "014_refine3d_D2_r3_polished"
+    ],
+    "Sharpen": [
+     "2.92 \u00c5 \u00b7 B -51 \u00b7 \u26a0",
+     "015_sharpen_on_r3"
+    ]
+   },
+   "common_tool": {
+    "out_celref": {
+     "Celeris chain": {
+      "fsc0143_a": 2.95,
+      "fsc0143_interp_a": 2.937,
+      "fsc05_a": 3.463,
+      "band_fsc": 0.4665,
+      "mm_per_map_model_mask": 0.7035,
+      "mm_per_map_common_mask": 0.6707,
+      "mm_once_model_mask": 0.6943,
+      "mm_once_common_mask": 0.6619
+     },
+     "RELION 5 tutorial chain": {
+      "fsc0143_a": 2.923,
+      "fsc0143_interp_a": 2.911,
+      "fsc05_a": 3.62,
+      "band_fsc": 0.4756,
+      "mm_per_map_model_mask": 0.6751,
+      "mm_per_map_common_mask": 0.6432,
+      "mm_once_model_mask": 0.7107,
+      "mm_once_common_mask": 0.677
+     }
+    },
+    "out_relref": {
+     "RELION 5 tutorial chain": {
+      "fsc0143_a": 2.924,
+      "fsc0143_interp_a": 2.922,
+      "fsc05_a": 3.427,
+      "band_fsc": 0.4712,
+      "mm_per_map_model_mask": 0.6748,
+      "mm_per_map_common_mask": 0.6421,
+      "mm_once_model_mask": 0.6866,
+      "mm_once_common_mask": 0.6533
+     },
+     "Celeris chain": {
+      "fsc0143_a": 2.951,
+      "fsc0143_interp_a": 2.928,
+      "fsc05_a": 3.464,
+      "band_fsc": 0.469,
+      "mm_per_map_model_mask": 0.7137,
+      "mm_per_map_common_mask": 0.6817,
+      "mm_once_model_mask": 0.6832,
+      "mm_once_common_mask": 0.6527
+     }
+    }
+   }
+  },
+  {
+   "id": "CTL-c5-2397d412",
+   "row": "control",
+   "gpu": "<private>",
+   "what": "<private>",
+   "chain_steps": {
+    "ImportMovies": [
+     "24 movies",
+     "001_import_Movies"
+    ],
+    "MotionCtf": [
+     "24 mics",
+     "002_motionctf_0.885apx"
+    ],
+    "Pick": [
+     "11,138 picks",
+     "003_pick_blob150_th0.15"
+    ],
+    "Extract binned": [
+     "11,138 ptcls \u00b7 96 px",
+     "004_extract_340A_3.54apx"
+    ],
+    "Class2D K50": [
+     "11,138 ptcls \u00b7 K44",
+     "005_class2d_K50"
+    ],
+    "Select auto": [
+     "4,645 kept",
+     "006_select_auto"
+    ],
+    "InitialModel D2": [
+     "7.08 \u00c5 D2 \u00b7 \u26a0",
+     "007_initialmodel_D2"
+    ],
+    "Extract re-centred": [
+     "4,159 ptcls \u00b7 256 px",
+     "009_extract_319A_1.24apx_rc"
+    ],
+    "Refine3D 1": [
+     "3.03 \u00c5 D2",
+     "010_refine3d_D2_r1"
+    ],
+    "CtfRefine": [
+     "4,159 ptcls \u00b7 |\u0394df| 24 \u00c5",
+     "011_ctfrefine_on_r1"
+    ],
+    "Refine3D 2": [
+     "3.01 \u00c5 D2",
+     "012_refine3d_D2_r2_ctf"
+    ],
+    "Polish": [
+     "4,153 ptcls \u00b7 256 px",
+     "013_polish_on_r2"
+    ],
+    "Refine3D 3": [
+     "2.98 \u00c5 D2",
+     "014_refine3d_D2_r3_polished"
+    ],
+    "Sharpen": [
+     "2.98 \u00c5 \u00b7 B -49 \u00b7 \u26a0",
+     "015_sharpen_on_r3"
+    ]
+   },
+   "common_tool": {
+    "out_celref": {
+     "Celeris chain": {
+      "fsc0143_a": 2.978,
+      "fsc0143_interp_a": 2.969,
+      "fsc05_a": 3.501,
+      "band_fsc": 0.4415,
+      "mm_per_map_model_mask": 0.6764,
+      "mm_per_map_common_mask": 0.6423,
+      "mm_once_model_mask": 0.674,
+      "mm_once_common_mask": 0.64
+     },
+     "RELION 5 tutorial chain": {
+      "fsc0143_a": 2.923,
+      "fsc0143_interp_a": 2.917,
+      "fsc05_a": 3.662,
+      "band_fsc": 0.4756,
+      "mm_per_map_model_mask": 0.7002,
+      "mm_per_map_common_mask": 0.6669,
+      "mm_once_model_mask": 0.6846,
+      "mm_once_common_mask": 0.6521
+     }
+    },
+    "out_relref": {
+     "RELION 5 tutorial chain": {
+      "fsc0143_a": 2.924,
+      "fsc0143_interp_a": 2.922,
+      "fsc05_a": 3.427,
+      "band_fsc": 0.4706,
+      "mm_per_map_model_mask": 0.6767,
+      "mm_per_map_common_mask": 0.6435,
+      "mm_once_model_mask": 0.7031,
+      "mm_once_common_mask": 0.6685
+     },
+     "Celeris chain": {
+      "fsc0143_a": 2.978,
+      "fsc0143_interp_a": 2.969,
+      "fsc05_a": 3.502,
+      "band_fsc": 0.4418,
+      "mm_per_map_model_mask": 0.6779,
+      "mm_per_map_common_mask": 0.6437,
+      "mm_once_model_mask": 0.6884,
+      "mm_once_common_mask": 0.6537
+     }
+    }
+   }
+  },
+  {
+   "id": "CTL-e2e-1ca9d6be",
+   "row": "control",
+   "gpu": "<private>",
+   "what": "e2e_bench betagal once at 1ca9d6be",
+   "first": {
+    "job": 9,
+    "name": "009_refine3d_D2_on006",
+    "type": "Refine3D",
+    "resolution_a": 3.09,
+    "resolution_interp_a": 3.076,
+    "apix": 0.885,
+    "box": 450,
+    "cc_mask": 0.6566,
+    "mm_fsc05_a": 3.126,
+    "hand_mirrored": true,
+    "dock_log": [
+     "[dock] flipped True, rotation 179.986 deg, scale 1.001, mean FSC 8-3.5 A 0.864"
+    ],
+    "mm_8_5": 0.8847,
+    "mm_5_4": 0.9054,
+    "mm_4_3.5": 0.811,
+    "mm_3.5_3": 0.5864
+   },
+   "final": {
+    "job": 13,
+    "name": "013_refine3d_D2_on012",
+    "type": "Refine3D",
+    "resolution_a": 2.99,
+    "resolution_interp_a": 2.983,
+    "apix": 0.885,
+    "box": 450,
+    "cc_mask": 0.664,
+    "mm_fsc05_a": 2.992,
+    "hand_mirrored": true,
+    "dock_log": [
+     "[dock] flipped True, rotation 179.986 deg, scale 1.001, mean FSC 8-3.5 A 0.869"
+    ],
+    "mm_8_5": 0.8821,
+    "mm_5_4": 0.909,
+    "mm_4_3.5": 0.8321,
+    "mm_3.5_3": 0.6482
+   }
+  },
+  {
+   "id": "CTL-bgalfit-1ca9d6be",
+   "row": "control",
+   "gpu": "RTX PRO 4000",
+   "what": "BGALFIT chain at 1ca9d6be: Select 5,439, 4,841 particles, Refine3D 3 2.92 A (2.914), DM 2.66 A, map mirrored",
+   "q": {
+    "sharpened": 0.4149,
+    "dm": 0.4594,
+    "dm_as_fitted": 0.4594
+   }
+  }
+ ],
+ "cluster": [
+  {
+   "row": "panel default route (Import..Sharpen, Refine3D mask auto), records / benchmarks / panel-rerun.md Phase 1; README 5 of 8",
+   "case": "EMPIAR-10025",
+   "arm": "default (full route rerun)",
+   "metrics": [
+    "resolution_a",
+    "map_model_fsc05_a",
+    "cc_mask",
+    "correct",
+    "docking"
+   ],
+   "old": {
+    "resolution_a": 2.69,
+    "map_model_fsc05_a": 2.782,
+    "cc_mask": 0.8333,
+    "correct": true,
+    "docking": "dock",
+    "fit_cc": null,
+    "classes_kept": 36,
+    "select_max_res_a": 10.0,
+    "warnings_saying_map_may_be_wrong": []
+   },
+   "new": {
+    "resolution_a": 2.71,
+    "map_model_fsc05_a": 2.782,
+    "cc_mask": 0.8335,
+    "correct": true,
+    "docking": "dock",
+    "fit_cc": null,
+    "fit_cc_other_hand": null,
+    "classes_kept": 37,
+    "select_max_res_a": 10.0,
+    "mm_bands": {
+     "mm_8_5": 0.8789,
+     "mm_5_4": 0.9248,
+     "mm_4_3.5": 0.8903
+    },
+    "map_vs_emdb_masked_fsc05_a": 2.98,
+    "warnings_saying_map_may_be_wrong": [],
+    "wall_min_shared_plus_default": 26.4
+   },
+   "old_commit": "8328b63c",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX 4500 Ada (24 GB) (11-21: RTX 4500 Ada)",
+   "scoring": "panel_run.py / e2e_bench.score, map-model FSC 0.5 in model mask; correct = mm <= 2 x res and <= 12 A (abinitio_panel.RIGHT_A)"
+  },
+  {
+   "row": "panel default route (Import..Sharpen, Refine3D mask auto), records / benchmarks / panel-rerun.md Phase 1; README 5 of 8",
+   "case": "EMPIAR-10216",
+   "arm": "default (full route rerun)",
+   "metrics": [
+    "resolution_a",
+    "map_model_fsc05_a",
+    "cc_mask",
+    "correct",
+    "docking"
+   ],
+   "old": {
+    "resolution_a": 2.12,
+    "map_model_fsc05_a": 2.112,
+    "cc_mask": 0.8362,
+    "correct": true,
+    "docking": "dock",
+    "fit_cc": null,
+    "classes_kept": 8,
+    "select_max_res_a": 10.0,
+    "warnings_saying_map_may_be_wrong": []
+   },
+   "new": {
+    "resolution_a": 2.15,
+    "map_model_fsc05_a": 2.152,
+    "cc_mask": 0.8303,
+    "correct": true,
+    "docking": "dock",
+    "fit_cc": null,
+    "fit_cc_other_hand": null,
+    "classes_kept": 8,
+    "select_max_res_a": 10.0,
+    "mm_bands": {
+     "mm_8_5": 0.828,
+     "mm_5_4": 0.9361,
+     "mm_4_3.5": 0.9409
+    },
+    "map_vs_emdb_masked_fsc05_a": 2.43,
+    "warnings_saying_map_may_be_wrong": [],
+    "wall_min_shared_plus_default": 26.1
+   },
+   "old_commit": "8328b63c",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX 4500 Ada (24 GB) (11-21: RTX 4500 Ada)",
+   "scoring": "panel_run.py / e2e_bench.score, map-model FSC 0.5 in model mask; correct = mm <= 2 x res and <= 12 A (abinitio_panel.RIGHT_A)"
+  },
+  {
+   "row": "panel default route (Import..Sharpen, Refine3D mask auto), records / benchmarks / panel-rerun.md Phase 1; README 5 of 8",
+   "case": "EMPIAR-10028",
+   "arm": "default (full route rerun)",
+   "metrics": [
+    "resolution_a",
+    "map_model_fsc05_a",
+    "cc_mask",
+    "correct",
+    "docking"
+   ],
+   "old": {
+    "resolution_a": 4.16,
+    "map_model_fsc05_a": 4.426,
+    "cc_mask": 0.7758,
+    "correct": true,
+    "docking": "dock",
+    "fit_cc": null,
+    "classes_kept": 13,
+    "select_max_res_a": 15.0,
+    "warnings_saying_map_may_be_wrong": []
+   },
+   "new": {
+    "resolution_a": 4.16,
+    "map_model_fsc05_a": 4.44,
+    "cc_mask": 0.7741,
+    "correct": true,
+    "docking": "dock",
+    "fit_cc": null,
+    "fit_cc_other_hand": null,
+    "classes_kept": 19,
+    "select_max_res_a": 15.0,
+    "mm_bands": {
+     "mm_8_5": 0.6803,
+     "mm_5_4": 0.495,
+     "mm_4_3.5": 0.2622
+    },
+    "map_vs_emdb_masked_fsc05_a": 4.19,
+    "warnings_saying_map_may_be_wrong": [],
+    "wall_min_shared_plus_default": 32.8
+   },
+   "old_commit": "8328b63c",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX 4500 Ada (24 GB) (11-21: RTX 4500 Ada)",
+   "scoring": "panel_run.py / e2e_bench.score, map-model FSC 0.5 in model mask; correct = mm <= 2 x res and <= 12 A (abinitio_panel.RIGHT_A)"
+  },
+  {
+   "row": "panel default route (Import..Sharpen, Refine3D mask auto), records / benchmarks / panel-rerun.md Phase 1; README 5 of 8",
+   "case": "EMPIAR-10097",
+   "arm": "default (full route rerun)",
+   "metrics": [
+    "resolution_a",
+    "map_model_fsc05_a",
+    "cc_mask",
+    "correct",
+    "docking"
+   ],
+   "old": {
+    "resolution_a": 7.45,
+    "map_model_fsc05_a": 7.77,
+    "cc_mask": 0.628,
+    "correct": true,
+    "docking": "dock",
+    "fit_cc": null,
+    "classes_kept": 15,
+    "select_max_res_a": 10.0,
+    "warnings_saying_map_may_be_wrong": []
+   },
+   "new": {
+    "resolution_a": 3.42,
+    "map_model_fsc05_a": 4.551,
+    "cc_mask": 0.7331,
+    "correct": true,
+    "docking": "dock",
+    "fit_cc": null,
+    "fit_cc_other_hand": null,
+    "classes_kept": 28,
+    "select_max_res_a": 10.0,
+    "mm_bands": {
+     "mm_8_5": 0.5876,
+     "mm_5_4": 0.5307,
+     "mm_4_3.5": 0.4533
+    },
+    "map_vs_emdb_masked_fsc05_a": 4.25,
+    "warnings_saying_map_may_be_wrong": [
+     "refine3d: note: the micrographs were collected tilted (42 deg, from their local-defocus planes). On tilted data the 2.5 x difference in resolution between directions (7.6 A along the worst vs 3.0 A along the best) cannot tell the views the tilt did not fill from a wrong map: check the map against a model of a known structure or a refinement from an independent start"
+    ],
+    "wall_min_shared_plus_default": 37.4
+   },
+   "old_commit": "8328b63c",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX 4500 Ada (24 GB) (11-21: RTX 4500 Ada)",
+   "scoring": "panel_run.py / e2e_bench.score, map-model FSC 0.5 in model mask; correct = mm <= 2 x res and <= 12 A (abinitio_panel.RIGHT_A)"
+  },
+  {
+   "row": "panel default route (Import..Sharpen, Refine3D mask auto), records / benchmarks / panel-rerun.md Phase 1; README 5 of 8",
+   "case": "EMPIAR-10671",
+   "arm": "default (full route rerun)",
+   "metrics": [
+    "resolution_a",
+    "map_model_fsc05_a",
+    "cc_mask",
+    "correct",
+    "docking"
+   ],
+   "old": {
+    "resolution_a": 11.95,
+    "map_model_fsc05_a": 14.008,
+    "cc_mask": 0.1954,
+    "correct": false,
+    "docking": "fitmodel",
+    "fit_cc": 0.4098033010959625,
+    "classes_kept": 6,
+    "select_max_res_a": 10.0,
+    "warnings_saying_map_may_be_wrong": []
+   },
+   "new": {
+    "resolution_a": 12.45,
+    "map_model_fsc05_a": 14.107,
+    "cc_mask": 0.1796,
+    "correct": false,
+    "docking": "fitmodel",
+    "fit_cc": 0.38627326488494873,
+    "fit_cc_other_hand": 0.3531653583049774,
+    "classes_kept": 8,
+    "select_max_res_a": 10.0,
+    "mm_bands": {
+     "mm_8_5": 0.03,
+     "mm_5_4": 0.0285,
+     "mm_4_3.5": 0.0054
+    },
+    "map_vs_emdb_masked_fsc05_a": 17.58,
+    "warnings_saying_map_may_be_wrong": [
+     "initialmodel: anisotropic resolution (sphericity 0.61, cFAR 0.12): 18.2 A along the worst direction vs 7.1 A along the best, the cones' FSC 2.2 x as spread as noise alone makes it - preferred orientation; the map may be wrong - its resolution differs 2.6 x between directions. Preferred views do this, and so does a wrong start whose half maps agree only along the directions its views constrain, where a clean hal",
+     "refine3d: anisotropic resolution (sphericity 0.66, cFAR 0.10): 18.1 A along the worst direction vs 7.1 A along the best, the cones' FSC 2.4 x as spread as noise alone makes it - preferred orientation; the map may be wrong - its resolution differs 2.5 x between directions. Preferred views do this, and so does a wrong start whose half maps agree only along the directions its views constrain, where a clean hal"
+    ],
+    "wall_min_shared_plus_default": 18.8
+   },
+   "old_commit": "8328b63c",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX PRO 4500 Blackwell (32 GB) (11-21: RTX 4500 Ada)",
+   "scoring": "panel_run.py / e2e_bench.score, map-model FSC 0.5 in model mask; correct = mm <= 2 x res and <= 12 A (abinitio_panel.RIGHT_A)"
+  },
+  {
+   "row": "panel default route (Import..Sharpen, Refine3D mask auto), records / benchmarks / panel-rerun.md Phase 1; README 5 of 8",
+   "case": "EMPIAR-10345",
+   "arm": "default (full route rerun)",
+   "metrics": [
+    "resolution_a",
+    "map_model_fsc05_a",
+    "cc_mask",
+    "correct",
+    "docking"
+   ],
+   "old": {
+    "resolution_a": 9.22,
+    "map_model_fsc05_a": 31.351,
+    "cc_mask": 0.1065,
+    "correct": false,
+    "docking": "fitmodel",
+    "fit_cc": 0.2897091507911682,
+    "classes_kept": 3,
+    "select_max_res_a": 10.0,
+    "warnings_saying_map_may_be_wrong": []
+   },
+   "new": {
+    "resolution_a": 19.37,
+    "map_model_fsc05_a": 20.68,
+    "cc_mask": 0.2014,
+    "correct": false,
+    "docking": "fitmodel",
+    "fit_cc": 0.5620156526565552,
+    "fit_cc_other_hand": 0.5600558519363403,
+    "classes_kept": 27,
+    "select_max_res_a": 20.0,
+    "mm_bands": {
+     "mm_8_5": -0.0696,
+     "mm_5_4": 0.0061,
+     "mm_4_3.5": 0.017
+    },
+    "map_vs_emdb_masked_fsc05_a": 48.42,
+    "warnings_saying_map_may_be_wrong": [
+     "initialmodel: the map may be wrong: its projections reproduce little of the 2D classes' shapes (particle-weighted cc 0.59 after taking out what a ball of the particle's size matches; below 0.6); 34 % of the particles are in classes that no projection matches (cc < 0.4). A clean half-set split does not show this. This check compares the shapes of the 2D classes with the map's projections: a wrong map reads low, ",
+     "refine3d: the map may be wrong: 34 % of the particles are in classes that no projection matches (cc < 0.4). A clean half-set split does not show this. This check compares the shapes of the 2D classes with the map's projections: a wrong map reads low, but so can a right one of a near-spherical particle or from crowded classes, and a wrong map made from these same classes can read high. Check the map against "
+    ],
+    "wall_min_shared_plus_default": 18.5
+   },
+   "old_commit": "8328b63c",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX PRO 4500 Blackwell (32 GB) (11-21: RTX 4500 Ada)",
+   "scoring": "panel_run.py / e2e_bench.score, map-model FSC 0.5 in model mask; correct = mm <= 2 x res and <= 12 A (abinitio_panel.RIGHT_A)"
+  },
+  {
+   "row": "panel default route (Import..Sharpen, Refine3D mask auto), records / benchmarks / panel-rerun.md Phase 1; README 5 of 8",
+   "case": "EMPIAR-10444",
+   "arm": "default (full route rerun)",
+   "metrics": [
+    "resolution_a",
+    "map_model_fsc05_a",
+    "cc_mask",
+    "correct",
+    "docking"
+   ],
+   "old": {
+    "resolution_a": 3.54,
+    "map_model_fsc05_a": 21.217,
+    "cc_mask": 0.3026,
+    "correct": false,
+    "docking": "fitmodel",
+    "fit_cc": 0.42947161197662354,
+    "classes_kept": 15,
+    "select_max_res_a": 10.0,
+    "warnings_saying_map_may_be_wrong": []
+   },
+   "new": {
+    "resolution_a": 3.43,
+    "map_model_fsc05_a": 7.212,
+    "cc_mask": 0.4465,
+    "correct": false,
+    "docking": "fitmodel",
+    "fit_cc": 0.6016628742218018,
+    "fit_cc_other_hand": 0.3602457046508789,
+    "classes_kept": 12,
+    "select_max_res_a": 10.0,
+    "mm_bands": {
+     "mm_8_5": 0.4471,
+     "mm_5_4": 0.439,
+     "mm_4_3.5": 0.3655
+    },
+    "map_vs_emdb_masked_fsc05_a": 3.79,
+    "warnings_saying_map_may_be_wrong": [
+     "refine3d: anisotropic resolution (sphericity 0.81, cFAR 0.01; isotropic half maps at these shells read 0.99 / 0.89): 11.8 A along the worst direction vs 2.8 A along the best, the cones' FSC 37.4 x as spread as noise alone makes it - preferred orientation; the map may be wrong - its resolution differs 4.2 x between directions. Preferred views do this, and so does a wrong start whose half maps agree only alon"
+    ],
+    "wall_min_shared_plus_default": 21.2
+   },
+   "old_commit": "8328b63c",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX PRO 4500 Blackwell (32 GB) (11-21: RTX 4500 Ada)",
+   "scoring": "panel_run.py / e2e_bench.score, map-model FSC 0.5 in model mask; correct = mm <= 2 x res and <= 12 A (abinitio_panel.RIGHT_A)"
+  },
+  {
+   "row": "panel default route (Import..Sharpen, Refine3D mask auto), records / benchmarks / panel-rerun.md Phase 1; README 5 of 8",
+   "case": "EMPIAR-10031",
+   "arm": "default (full route rerun)",
+   "metrics": [
+    "resolution_a",
+    "map_model_fsc05_a",
+    "cc_mask",
+    "correct",
+    "docking"
+   ],
+   "old": {
+    "resolution_a": 4.26,
+    "map_model_fsc05_a": 7.164,
+    "cc_mask": 0.7961,
+    "correct": true,
+    "docking": "dock",
+    "fit_cc": null,
+    "classes_kept": 39,
+    "select_max_res_a": 15.0,
+    "warnings_saying_map_may_be_wrong": [
+     "refine3d: started from a featureless cylinder: a wrong map can report the same resolution. Compare it with a known map or model (3 random starts were tried, the best-fitting one kept; 2 of the other 2 gave the same map)"
+    ]
+   },
+   "new": {
+    "resolution_a": 4.38,
+    "map_model_fsc05_a": 7.041,
+    "cc_mask": 0.7845,
+    "correct": true,
+    "docking": "dock",
+    "fit_cc": null,
+    "fit_cc_other_hand": null,
+    "classes_kept": 22,
+    "select_max_res_a": 15.0,
+    "mm_bands": {
+     "mm_8_5": 0.4292,
+     "mm_5_4": 0.2874,
+     "mm_4_3.5": 0.1477
+    },
+    "map_vs_emdb_masked_fsc05_a": 4.58,
+    "warnings_saying_map_may_be_wrong": [
+     "refine3d: the helical symmetry may be wrong: the half maps agree unevenly over directions (cFAR 0.33, below 0.5) although segments view the filament from all round the axis - a wrong rise / twist of the same pitch reports a good resolution and this. Refine the layer-line index's other lattices (helical_candidates) and compare the maps with a known structure",
+     "refine3d: started from a featureless cylinder: a wrong map can report the same resolution. Compare it with a known map or model (3 random starts were tried, the best-fitting one kept; 2 of the other 2 gave the same map)"
+    ],
+    "wall_min_shared_plus_default": 21.8
+   },
+   "old_commit": "8328b63c",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX PRO 4500 Blackwell (32 GB) (11-21: RTX 4500 Ada)",
+   "scoring": "panel_run.py / e2e_bench.score, map-model FSC 0.5 in model mask; correct = mm <= 2 x res and <= 12 A (abinitio_panel.RIGHT_A)"
+  },
+  {
+   "row": "panel Refine3D only (isolates the 1767a42a fix): same InitialModel input / settings as the 11-21 Refine3D",
+   "case": "EMPIAR-10025",
+   "arm": "fix-only Refine3D (extra, not in the record)",
+   "metrics": [
+    "resolution_a",
+    "map_model_fsc05_a",
+    "cc_mask",
+    "correct"
+   ],
+   "old": {
+    "resolution_a": 2.69,
+    "map_model_fsc05_a": 2.782,
+    "cc_mask": 0.8333,
+    "correct": true,
+    "docking": "dock"
+   },
+   "new": {
+    "resolution_a": 2.69,
+    "map_model_fsc05_a": 2.781,
+    "cc_mask": 0.833,
+    "docking": "dock",
+    "fit_cc": null,
+    "fit_cc_other_hand": null,
+    "correct": true,
+    "map_vs_emdb_masked_fsc05_a": 2.98,
+    "refine3d_seconds": 239.1,
+    "refine3d_warnings": [
+     "the resolution (2.69 A) is within 1.1 x Nyquist (2.63 A at 1.315 A / px): limited by the pixel size, a bound rather than a measurement - re-extract at a finer pixel size to measure further"
+    ],
+    "warnings_saying_map_may_be_wrong": []
+   },
+   "old_commit": "8328b63c",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX 4500 Ada (24 GB)",
+   "scoring": "panel_run.py score (same as the route)"
+  },
+  {
+   "row": "panel Refine3D only (isolates the 1767a42a fix): same InitialModel input / settings as the 11-21 Refine3D",
+   "case": "EMPIAR-10028",
+   "arm": "fix-only Refine3D (extra, not in the record)",
+   "metrics": [
+    "resolution_a",
+    "map_model_fsc05_a",
+    "cc_mask",
+    "correct"
+   ],
+   "old": {
+    "resolution_a": 4.16,
+    "map_model_fsc05_a": 4.426,
+    "cc_mask": 0.7758,
+    "correct": true,
+    "docking": "dock"
+   },
+   "new": {
+    "resolution_a": 4.16,
+    "map_model_fsc05_a": 4.4,
+    "cc_mask": 0.7777,
+    "docking": "dock",
+    "fit_cc": null,
+    "fit_cc_other_hand": null,
+    "correct": true,
+    "map_vs_emdb_masked_fsc05_a": 4.16,
+    "refine3d_seconds": 211.3,
+    "refine3d_warnings": [
+     "narrow range of views: 35% of directions occupied, busiest 10% hold 66% of the particles",
+     "anisotropic resolution (sphericity 0.96, cFAR 0.36; isotropic half maps at these shells read 0.99 / 0.85): 4.7 A along the worst direction vs 3.8 A along the best, the cones' FSC 12.7 x as spread as noise alone makes it - preferred orientation"
+    ],
+    "warnings_saying_map_may_be_wrong": []
+   },
+   "old_commit": "8328b63c",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX 4500 Ada (24 GB)",
+   "scoring": "panel_run.py score (same as the route)"
+  },
+  {
+   "row": "panel Refine3D only (isolates the 1767a42a fix): same InitialModel input / settings as the 11-21 Refine3D",
+   "case": "EMPIAR-10097",
+   "arm": "fix-only Refine3D (extra, not in the record)",
+   "metrics": [
+    "resolution_a",
+    "map_model_fsc05_a",
+    "cc_mask",
+    "correct"
+   ],
+   "old": {
+    "resolution_a": 7.45,
+    "map_model_fsc05_a": 7.77,
+    "cc_mask": 0.628,
+    "correct": true,
+    "docking": "dock"
+   },
+   "new": {
+    "resolution_a": 7.29,
+    "map_model_fsc05_a": 8.387,
+    "cc_mask": 0.62,
+    "docking": "dock",
+    "fit_cc": null,
+    "fit_cc_other_hand": null,
+    "correct": true,
+    "map_vs_emdb_masked_fsc05_a": 6.99,
+    "refine3d_seconds": 107.4,
+    "refine3d_warnings": [
+     "directional FSC not measured: too few independent Fourier samples per cone (box 256, the mask keeps 1.9% of it) - 0% of the 300 cones hold enough independent samples near 7.1 A, each cone's FSC there is noise of +-0.12: no cFAR, sphericity or per-cone resolution",
+     "anisotropic resolution (its size not measured): the cones' FSC in 14.0 - 7.1 A is 10.0 x as spread as noise alone makes it, weakest along (0.00, -0.24, 0.97) - preferred orientation likely"
+    ],
+    "warnings_saying_map_may_be_wrong": []
+   },
+   "old_commit": "8328b63c",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX 4500 Ada (24 GB)",
+   "scoring": "panel_run.py score (same as the route)"
+  },
+  {
+   "row": "panel Refine3D only (isolates the 1767a42a fix): same InitialModel input / settings as the 11-21 Refine3D",
+   "case": "EMPIAR-10216",
+   "arm": "fix-only Refine3D (extra, not in the record)",
+   "metrics": [
+    "resolution_a",
+    "map_model_fsc05_a",
+    "cc_mask",
+    "correct"
+   ],
+   "old": {
+    "resolution_a": 2.12,
+    "map_model_fsc05_a": 2.112,
+    "cc_mask": 0.8362,
+    "correct": true,
+    "docking": "dock"
+   },
+   "new": {
+    "resolution_a": 2.12,
+    "map_model_fsc05_a": 2.112,
+    "cc_mask": 0.8362,
+    "docking": "dock",
+    "fit_cc": null,
+    "fit_cc_other_hand": null,
+    "correct": true,
+    "map_vs_emdb_masked_fsc05_a": 2.36,
+    "refine3d_seconds": 306.3,
+    "refine3d_warnings": [],
+    "warnings_saying_map_may_be_wrong": []
+   },
+   "old_commit": "8328b63c",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX 4500 Ada (24 GB)",
+   "scoring": "panel_run.py score (same as the route)"
+  },
+  {
+   "row": "panel Refine3D only (isolates the 1767a42a fix): same InitialModel input / settings as the 11-21 Refine3D",
+   "case": "EMPIAR-10345",
+   "arm": "fix-only Refine3D (extra, not in the record)",
+   "metrics": [
+    "resolution_a",
+    "map_model_fsc05_a",
+    "cc_mask",
+    "correct"
+   ],
+   "old": {
+    "resolution_a": 9.22,
+    "map_model_fsc05_a": 31.351,
+    "cc_mask": 0.1065,
+    "correct": false,
+    "docking": "fitmodel"
+   },
+   "new": {
+    "resolution_a": 9.68,
+    "map_model_fsc05_a": 30.992,
+    "cc_mask": 0.108,
+    "docking": "fitmodel",
+    "fit_cc": 0.3002435863018036,
+    "fit_cc_other_hand": 0.29429373145103455,
+    "correct": false,
+    "map_vs_emdb_masked_fsc05_a": 64.56,
+    "refine3d_seconds": 46.2,
+    "refine3d_warnings": [
+     "narrow range of views: the map may be wrong - 99% of the particles are in the busiest 10% of directions and 8% are occupied at all, so the map is fixed only across those views and its shape along the others is not measured; its half maps agree regardless. Check it against the 2D class averages or a known structure; choose 2D classes of more views (or tilt the grid)",
+     "uneven Fourier sampling (SCF 0.04, 47.0% of directions almost empty): the map is smeared along the missing directions whatever its FSC says",
+     "mask-edge check: the corrected FSC in the edge shell of the mask crosses 0.143 at 9.45 A, in its core (from 18 A inside the mask's half-height surface) at 16.14 A (17 shells coarser): the resolution comes from the mask's edge, where both half maps can carry the same imprint of the mask (each half set's noise aligned to the edge of a masked reference), which the phase-randomisation correction does not remove - read the core's number, and compare with a refinement in a looser mask or one at sites without particles",
+     "directional FSC not measured: too few independent Fourier samples per cone (box 288, the mask keeps 8.3% of it) - 0% of the 300 cones hold enough independent samples near 9.3 A, each cone's FSC there is noise of +-0.07: no cFAR, sphericity or per-cone resolution",
+     "anisotropic resolution (its size not measured): the cones' FSC in 18.4 - 9.2 A is 11.8 x as spread as noise alone makes it, weakest along (0.26, -0.02, 0.96) - preferred orientation likely"
+    ],
+    "warnings_saying_map_may_be_wrong": [
+     "narrow range of views: the map may be wrong - 99% of the particles are in the busiest 10% of directions and 8% are occupied at all, so the map is fixed only across those views and its shape along the others is not measured; its half maps agree regardless. Check it against the 2D class averages or a known structure; choose 2D classes of more views (or tilt the grid)"
+    ]
+   },
+   "old_commit": "8328b63c",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX PRO 4500 Blackwell (32 GB)",
+   "scoring": "panel_run.py score (same as the route)"
+  },
+  {
+   "row": "panel Refine3D only (isolates the 1767a42a fix): same InitialModel input / settings as the 11-21 Refine3D",
+   "case": "EMPIAR-10444",
+   "arm": "fix-only Refine3D (extra, not in the record)",
+   "metrics": [
+    "resolution_a",
+    "map_model_fsc05_a",
+    "cc_mask",
+    "correct"
+   ],
+   "old": {
+    "resolution_a": 3.54,
+    "map_model_fsc05_a": 21.217,
+    "cc_mask": 0.3026,
+    "correct": false,
+    "docking": "fitmodel"
+   },
+   "new": {
+    "resolution_a": 3.43,
+    "map_model_fsc05_a": 21.186,
+    "cc_mask": 0.3079,
+    "docking": "fitmodel",
+    "fit_cc": 0.43363332748413086,
+    "fit_cc_other_hand": 0.29961973428726196,
+    "correct": false,
+    "map_vs_emdb_masked_fsc05_a": 39.84,
+    "refine3d_seconds": 420.0,
+    "refine3d_warnings": [
+     "anisotropic resolution (sphericity 0.77, cFAR 0.01; isotropic half maps at these shells read 0.99 / 0.85): 12.4 A along the worst direction vs 2.8 A along the best, the cones' FSC 30.6 x as spread as noise alone makes it - preferred orientation; the map may be wrong - its resolution differs 4.4 x between directions. Preferred views do this, and so does a wrong start whose half maps agree only along the directions its views constrain, where a clean half-set split still reports a fine resolution. Check the map against the 2D class averages or a known structure before reporting its resolution"
+    ],
+    "warnings_saying_map_may_be_wrong": [
+     "anisotropic resolution (sphericity 0.77, cFAR 0.01; isotropic half maps at these shells read 0.99 / 0.85): 12.4 A along the worst direction vs 2.8 A along the best, the cones' FSC 30.6 x as spread as noise alone makes it - preferred orientation; the map may be wrong - its resolution differs 4.4 x between directions. Preferred views do this, and so does a wrong start whose half maps agree only along the directions its views constrain, where a clean half-set split still reports a fine resolution. Check the map against the 2D class averages or a known structure before reporting its resolution"
+    ]
+   },
+   "old_commit": "8328b63c",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX 4500 Ada (24 GB)",
+   "scoring": "panel_run.py score (same as the route)"
+  },
+  {
+   "row": "panel Refine3D only (isolates the 1767a42a fix): same InitialModel input / settings as the 11-21 Refine3D",
+   "case": "EMPIAR-10671",
+   "arm": "fix-only Refine3D (extra, not in the record)",
+   "metrics": [
+    "resolution_a",
+    "map_model_fsc05_a",
+    "cc_mask",
+    "correct"
+   ],
+   "old": {
+    "resolution_a": 11.95,
+    "map_model_fsc05_a": 14.008,
+    "cc_mask": 0.1954,
+    "correct": false,
+    "docking": "fitmodel"
+   },
+   "new": {
+    "resolution_a": 11.95,
+    "map_model_fsc05_a": 14.057,
+    "cc_mask": 0.1891,
+    "docking": "fitmodel",
+    "fit_cc": 0.4098392426967621,
+    "fit_cc_other_hand": 0.35510751605033875,
+    "correct": false,
+    "map_vs_emdb_masked_fsc05_a": 17.58,
+    "refine3d_seconds": 86.7,
+    "refine3d_warnings": [
+     "the tight-mask FSC (7.86 A) is much finer than the corrected one (11.95 A): the mask correlates the half maps by itself (too sharp an edge, or it cuts density) - a softer or larger mask is safer",
+     "mask too tight for the mask correction (phase randomisation from 18.7 A; the corrected FSC dips below 0.143 at 17.6 - 15.7 A, where the mask alone correlates the randomised halves (>= 0.66) and the correction does not measure): the unmasked FSC is used and reported (11.95 A); the masked corrected curve reads 18.68 A (secondary) - use a looser mask (diagnostic: the halves high-passed at the randomisation shell give a masked FSC of 0.56 - 0.76 there; not used for the resolution)",
+     "anisotropic resolution: the map may be wrong - its resolution differs 2.7 x between directions. Preferred views do this, and so does a wrong start whose half maps agree only along the directions its views constrain, where a clean half-set split still reports a fine resolution. Check the map against the 2D class averages or a known structure before reporting its resolution (17.9 A along the worst vs 6.6 A along the best)"
+    ],
+    "warnings_saying_map_may_be_wrong": [
+     "anisotropic resolution: the map may be wrong - its resolution differs 2.7 x between directions. Preferred views do this, and so does a wrong start whose half maps agree only along the directions its views constrain, where a clean half-set split still reports a fine resolution. Check the map against the 2D class averages or a known structure before reporting its resolution (17.9 A along the worst vs 6.6 A along the best)"
+    ]
+   },
+   "old_commit": "8328b63c",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX PRO 4500 Blackwell (32 GB)",
+   "scoring": "panel_run.py score (same as the route)"
+  },
+  {
+   "row": "local_reg held-out / development (records / benchmarks / localreg-heldout.md, C6)",
+   "case": "H1 EMPIAR-10059",
+   "arm": "off / on / lr, seeds 0 1 2 (start jitter)",
+   "metrics": [
+    "mm_3.6_2.8",
+    "paired on-off D, reading (T = max(0.004, 2 s / sqrt 3))"
+   ],
+   "old": {
+    "off": 0.4844,
+    "on": 0.5219,
+    "lr": 0.5222,
+    "off_sd": 0.0004,
+    "on_sd": 0.0005,
+    "lr_sd": 0.0005,
+    "off_half_map_143_common_mask_a": 3.113,
+    "on_half_map_143_common_mask_a": 2.867,
+    "lr_half_map_143_common_mask_a": 2.868,
+    "on_minus_off": {
+     "mean": 0.0375,
+     "sd": 0.0005,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0371,
+      0.0374,
+      0.0381
+     ]
+    },
+    "lr_minus_off": {
+     "mean": 0.0379,
+     "sd": 0.0008,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.037,
+      0.0381,
+      0.0385
+     ]
+    },
+    "on_minus_lr": {
+     "mean": -0.0003,
+     "sd": 0.0004,
+     "threshold": 0.004,
+     "reading": "unchanged",
+     "per_seed": [
+      0.0001,
+      -0.0007,
+      -0.0004
+     ]
+    },
+    "map_model_fsc05_a": {
+     "off": [
+      3.15,
+      3.155,
+      3.166
+     ],
+     "on": [
+      3.098,
+      3.104,
+      3.105
+     ],
+     "lr": [
+      3.099,
+      3.103,
+      3.104
+     ]
+    },
+    "membrane_detected_on_arm": [
+     false,
+     false,
+     false
+    ]
+   },
+   "new": {
+    "off": 0.4857,
+    "on": 0.5218,
+    "lr": 0.5217,
+    "off_sd": 0.0013,
+    "on_sd": 0.001,
+    "lr_sd": 0.001,
+    "off_half_map_143_common_mask_a": 3.126,
+    "on_half_map_143_common_mask_a": 2.88,
+    "lr_half_map_143_common_mask_a": 2.877,
+    "on_minus_off": {
+     "mean": 0.0361,
+     "sd": 0.0021,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0339,
+      0.038,
+      0.0365
+     ]
+    },
+    "lr_minus_off": {
+     "mean": 0.036,
+     "sd": 0.002,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0339,
+      0.0379,
+      0.0362
+     ]
+    },
+    "on_minus_lr": {
+     "mean": 0.0001,
+     "sd": 0.0002,
+     "threshold": 0.004,
+     "reading": "unchanged",
+     "per_seed": [
+      0.0,
+      0.0001,
+      0.0003
+     ]
+    },
+    "map_model_fsc05_a": {
+     "off": [
+      3.142,
+      3.148,
+      3.146
+     ],
+     "on": [
+      3.1,
+      3.104,
+      3.103
+     ],
+     "lr": [
+      3.099,
+      3.104,
+      3.102
+     ]
+    },
+    "membrane_detected_on_arm": [
+     false,
+     false,
+     false
+    ]
+   },
+   "old_commit": "407d253e",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX 4500 Ada (24 GB) (11-17: RTX 4500 Ada)",
+   "scoring": "soft_insert_eval.py score (mean map-model FSC over band in model mask); placed models as 11-17"
+  },
+  {
+   "row": "local_reg held-out / development (records / benchmarks / localreg-heldout.md, C6)",
+   "case": "H2 EMPIAR-10673",
+   "arm": "off / on / lr, seeds 0 1 2 (start jitter)",
+   "metrics": [
+    "mm_4.6_3.6",
+    "paired on-off D, reading (T = max(0.004, 2 s / sqrt 3))"
+   ],
+   "old": {
+    "off": 0.3584,
+    "on": 0.4521,
+    "lr": 0.4312,
+    "off_sd": 0.0061,
+    "on_sd": 0.0038,
+    "lr_sd": 0.0018,
+    "off_half_map_143_common_mask_a": 4.037,
+    "on_half_map_143_common_mask_a": 3.422,
+    "lr_half_map_143_common_mask_a": 3.5,
+    "on_minus_off": {
+     "mean": 0.0937,
+     "sd": 0.0028,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.091,
+      0.0935,
+      0.0965
+     ]
+    },
+    "lr_minus_off": {
+     "mean": 0.0728,
+     "sd": 0.007,
+     "threshold": 0.008,
+     "reading": "improved",
+     "per_seed": [
+      0.0654,
+      0.0738,
+      0.0792
+     ]
+    },
+    "on_minus_lr": {
+     "mean": 0.0209,
+     "sd": 0.0043,
+     "threshold": 0.0049,
+     "reading": "improved",
+     "per_seed": [
+      0.0256,
+      0.0197,
+      0.0173
+     ]
+    },
+    "map_model_fsc05_a": {
+     "off": [
+      4.546,
+      5.865,
+      4.566
+     ],
+     "on": [
+      4.241,
+      4.271,
+      4.281
+     ],
+     "lr": [
+      4.315,
+      4.316,
+      4.33
+     ]
+    },
+    "membrane_detected_on_arm": [
+     true,
+     true,
+     true
+    ]
+   },
+   "new": {
+    "off": 0.3514,
+    "on": 0.4518,
+    "lr": 0.4323,
+    "off_sd": 0.0017,
+    "on_sd": 0.0027,
+    "lr_sd": 0.0008,
+    "off_half_map_143_common_mask_a": 4.044,
+    "on_half_map_143_common_mask_a": 3.421,
+    "lr_half_map_143_common_mask_a": 3.517,
+    "on_minus_off": {
+     "mean": 0.1004,
+     "sd": 0.0043,
+     "threshold": 0.005,
+     "reading": "improved",
+     "per_seed": [
+      0.1035,
+      0.0955,
+      0.1022
+     ]
+    },
+    "lr_minus_off": {
+     "mean": 0.0809,
+     "sd": 0.0011,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0819,
+      0.0797,
+      0.0812
+     ]
+    },
+    "on_minus_lr": {
+     "mean": 0.0195,
+     "sd": 0.0032,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0216,
+      0.0158,
+      0.021
+     ]
+    },
+    "map_model_fsc05_a": {
+     "off": [
+      5.887,
+      5.848,
+      5.813
+     ],
+     "on": [
+      4.239,
+      4.277,
+      4.263
+     ],
+     "lr": [
+      4.308,
+      4.31,
+      4.33
+     ]
+    },
+    "membrane_detected_on_arm": [
+     true,
+     true,
+     true
+    ]
+   },
+   "old_commit": "407d253e",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX PRO 4500 Blackwell (32 GB) (11-17: RTX 4500 Ada)",
+   "scoring": "soft_insert_eval.py score (mean map-model FSC over band in model mask); placed models as 11-17"
+  },
+  {
+   "row": "local_reg held-out / development (records / benchmarks / localreg-heldout.md, C6)",
+   "case": "H3 EMPIAR-10073",
+   "arm": "off / on / lr, seeds 0 1 2 (start jitter)",
+   "metrics": [
+    "mm_4.6_3.6",
+    "paired on-off D, reading (T = max(0.004, 2 s / sqrt 3))"
+   ],
+   "old": {
+    "off": 0.2713,
+    "on": 0.3078,
+    "lr": 0.3023,
+    "off_sd": 0.0002,
+    "on_sd": 0.0003,
+    "lr_sd": 0.0004,
+    "off_half_map_143_common_mask_a": 3.951,
+    "on_half_map_143_common_mask_a": 3.74,
+    "lr_half_map_143_common_mask_a": 3.794,
+    "on_minus_off": {
+     "mean": 0.0365,
+     "sd": 0.0003,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0368,
+      0.0365,
+      0.0363
+     ]
+    },
+    "lr_minus_off": {
+     "mean": 0.031,
+     "sd": 0.0003,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0307,
+      0.0311,
+      0.0313
+     ]
+    },
+    "on_minus_lr": {
+     "mean": 0.0055,
+     "sd": 0.0006,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0061,
+      0.0054,
+      0.005
+     ]
+    },
+    "map_model_fsc05_a": {
+     "off": [
+      4.805,
+      4.836,
+      4.81
+     ],
+     "on": [
+      4.533,
+      4.533,
+      4.535
+     ],
+     "lr": [
+      4.542,
+      4.544,
+      4.543
+     ]
+    },
+    "membrane_detected_on_arm": [
+     true,
+     true,
+     true
+    ]
+   },
+   "new": {
+    "off": 0.2717,
+    "on": 0.3084,
+    "lr": 0.3024,
+    "off_sd": 0.0005,
+    "on_sd": 0.0004,
+    "lr_sd": 0.0001,
+    "off_half_map_143_common_mask_a": 3.946,
+    "on_half_map_143_common_mask_a": 3.745,
+    "lr_half_map_143_common_mask_a": 3.815,
+    "on_minus_off": {
+     "mean": 0.0367,
+     "sd": 0.0003,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0371,
+      0.0365,
+      0.0366
+     ]
+    },
+    "lr_minus_off": {
+     "mean": 0.0307,
+     "sd": 0.0005,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0309,
+      0.0302,
+      0.0311
+     ]
+    },
+    "on_minus_lr": {
+     "mean": 0.006,
+     "sd": 0.0004,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0062,
+      0.0063,
+      0.0055
+     ]
+    },
+    "map_model_fsc05_a": {
+     "off": [
+      4.622,
+      4.762,
+      4.785
+     ],
+     "on": [
+      4.531,
+      4.532,
+      4.535
+     ],
+     "lr": [
+      4.541,
+      4.546,
+      4.543
+     ]
+    },
+    "membrane_detected_on_arm": [
+     true,
+     true,
+     true
+    ]
+   },
+   "old_commit": "407d253e",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX 4500 Ada (24 GB) (11-17: RTX 4500 Ada)",
+   "scoring": "soft_insert_eval.py score (mean map-model FSC over band in model mask); placed models as 11-17"
+  },
+  {
+   "row": "local_reg held-out / development (records / benchmarks / localreg-heldout.md, C6)",
+   "case": "H4 EMPIAR-10028",
+   "arm": "off / on / lr, seeds 0 1 2 (start jitter)",
+   "metrics": [
+    "mm_3.6_2.9",
+    "paired on-off D, reading (T = max(0.004, 2 s / sqrt 3))"
+   ],
+   "old": {
+    "off": 0.3791,
+    "on": 0.3904,
+    "lr": 0.3904,
+    "off_sd": 0.0007,
+    "on_sd": 0.0007,
+    "lr_sd": 0.0007,
+    "off_half_map_143_common_mask_a": 3.166,
+    "on_half_map_143_common_mask_a": 3.138,
+    "lr_half_map_143_common_mask_a": 3.139,
+    "on_minus_off": {
+     "mean": 0.0113,
+     "sd": 0.0002,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0115,
+      0.0112,
+      0.0113
+     ]
+    },
+    "lr_minus_off": {
+     "mean": 0.0113,
+     "sd": 0.0003,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0117,
+      0.0111,
+      0.0112
+     ]
+    },
+    "on_minus_lr": {
+     "mean": 0.0,
+     "sd": 0.0002,
+     "threshold": 0.004,
+     "reading": "unchanged",
+     "per_seed": [
+      -0.0002,
+      0.0001,
+      0.0001
+     ]
+    },
+    "map_model_fsc05_a": {
+     "off": [
+      3.389,
+      3.387,
+      3.385
+     ],
+     "on": [
+      3.356,
+      3.358,
+      3.355
+     ],
+     "lr": [
+      3.356,
+      3.358,
+      3.355
+     ]
+    },
+    "membrane_detected_on_arm": [
+     false,
+     false,
+     false
+    ]
+   },
+   "new": {
+    "off": 0.3872,
+    "on": 0.3979,
+    "lr": 0.3979,
+    "off_sd": 0.0006,
+    "on_sd": 0.0008,
+    "lr_sd": 0.0007,
+    "off_half_map_143_common_mask_a": 3.149,
+    "on_half_map_143_common_mask_a": 3.129,
+    "lr_half_map_143_common_mask_a": 3.129,
+    "on_minus_off": {
+     "mean": 0.0108,
+     "sd": 0.0008,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0116,
+      0.0106,
+      0.0101
+     ]
+    },
+    "lr_minus_off": {
+     "mean": 0.0107,
+     "sd": 0.0007,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0115,
+      0.0106,
+      0.0101
+     ]
+    },
+    "on_minus_lr": {
+     "mean": 0.0,
+     "sd": 0.0001,
+     "threshold": 0.004,
+     "reading": "unchanged",
+     "per_seed": [
+      0.0001,
+      0.0,
+      0.0
+     ]
+    },
+    "map_model_fsc05_a": {
+     "off": [
+      3.364,
+      3.364,
+      3.36
+     ],
+     "on": [
+      3.321,
+      3.327,
+      3.323
+     ],
+     "lr": [
+      3.321,
+      3.327,
+      3.323
+     ]
+    },
+    "membrane_detected_on_arm": [
+     false,
+     false,
+     false
+    ]
+   },
+   "old_commit": "407d253e",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX 4500 Ada (24 GB) (11-17: RTX 4500 Ada)",
+   "scoring": "soft_insert_eval.py score (mean map-model FSC over band in model mask); placed models as 11-17"
+  },
+  {
+   "row": "local_reg held-out / development (records / benchmarks / localreg-heldout.md, C6)",
+   "case": "H5 EMPIAR-10146",
+   "arm": "off / on / lr, seeds 0 1 2 (start jitter)",
+   "metrics": [
+    "mm_3.7_3.2",
+    "paired on-off D, reading (T = max(0.004, 2 s / sqrt 3))"
+   ],
+   "old": {
+    "off": 0.4791,
+    "on": 0.4902,
+    "lr": 0.4902,
+    "off_sd": 0.0083,
+    "on_sd": 0.0072,
+    "lr_sd": 0.0071,
+    "off_half_map_143_common_mask_a": 3.066,
+    "on_half_map_143_common_mask_a": 3.103,
+    "lr_half_map_143_common_mask_a": 3.102,
+    "on_minus_off": {
+     "mean": 0.0111,
+     "sd": 0.0154,
+     "threshold": 0.0178,
+     "reading": "unchanged",
+     "per_seed": [
+      -0.0037,
+      0.0271,
+      0.0099
+     ]
+    },
+    "lr_minus_off": {
+     "mean": 0.0112,
+     "sd": 0.0153,
+     "threshold": 0.0177,
+     "reading": "unchanged",
+     "per_seed": [
+      -0.0035,
+      0.0271,
+      0.0099
+     ]
+    },
+    "on_minus_lr": {
+     "mean": -0.0001,
+     "sd": 0.0001,
+     "threshold": 0.004,
+     "reading": "unchanged",
+     "per_seed": [
+      -0.0002,
+      0.0,
+      0.0
+     ]
+    },
+    "map_model_fsc05_a": {
+     "off": [
+      3.428,
+      3.497,
+      3.42
+     ],
+     "on": [
+      3.426,
+      3.408,
+      3.404
+     ],
+     "lr": [
+      3.424,
+      3.408,
+      3.404
+     ]
+    },
+    "membrane_detected_on_arm": [
+     false,
+     false,
+     false
+    ]
+   },
+   "new": {
+    "off": 0.478,
+    "on": 0.4916,
+    "lr": 0.4905,
+    "off_sd": 0.0067,
+    "on_sd": 0.0031,
+    "lr_sd": 0.0031,
+    "off_half_map_143_common_mask_a": 3.095,
+    "on_half_map_143_common_mask_a": 3.076,
+    "lr_half_map_143_common_mask_a": 3.07,
+    "on_minus_off": {
+     "mean": 0.0136,
+     "sd": 0.0058,
+     "threshold": 0.0066,
+     "reading": "improved",
+     "per_seed": [
+      0.0132,
+      0.0195,
+      0.008
+     ]
+    },
+    "lr_minus_off": {
+     "mean": 0.0125,
+     "sd": 0.0048,
+     "threshold": 0.0055,
+     "reading": "improved",
+     "per_seed": [
+      0.012,
+      0.0175,
+      0.008
+     ]
+    },
+    "on_minus_lr": {
+     "mean": 0.0011,
+     "sd": 0.001,
+     "threshold": 0.004,
+     "reading": "unchanged",
+     "per_seed": [
+      0.0012,
+      0.002,
+      0.0
+     ]
+    },
+    "map_model_fsc05_a": {
+     "off": [
+      3.426,
+      3.499,
+      3.441
+     ],
+     "on": [
+      3.415,
+      3.413,
+      3.416
+     ],
+     "lr": [
+      3.417,
+      3.415,
+      3.416
+     ]
+    },
+    "membrane_detected_on_arm": [
+     false,
+     false,
+     false
+    ]
+   },
+   "old_commit": "407d253e",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX PRO 4500 Blackwell (32 GB) (11-17: RTX 4500 Ada)",
+   "scoring": "soft_insert_eval.py score (mean map-model FSC over band in model mask); placed models as 11-17"
+  },
+  {
+   "row": "local_reg held-out / development (records / benchmarks / localreg-heldout.md, C6)",
+   "case": "X1 EMPIAR-10330",
+   "arm": "off / on / lr, seeds 0 1 2 (start jitter)",
+   "metrics": [
+    "mm_4.5_3.5",
+    "paired on-off D, reading (T = max(0.004, 2 s / sqrt 3))"
+   ],
+   "old": {
+    "off": 0.6366,
+    "on": 0.688,
+    "lr": 0.6879,
+    "off_sd": 0.003,
+    "on_sd": 0.001,
+    "lr_sd": 0.0009,
+    "off_half_map_143_common_mask_a": 3.937,
+    "on_half_map_143_common_mask_a": 3.654,
+    "lr_half_map_143_common_mask_a": 3.654,
+    "on_minus_off": {
+     "mean": 0.0514,
+     "sd": 0.0039,
+     "threshold": 0.0045,
+     "reading": "improved",
+     "per_seed": [
+      0.0551,
+      0.0518,
+      0.0473
+     ]
+    },
+    "lr_minus_off": {
+     "mean": 0.0513,
+     "sd": 0.0038,
+     "threshold": 0.0044,
+     "reading": "improved",
+     "per_seed": [
+      0.0549,
+      0.0518,
+      0.0473
+     ]
+    },
+    "on_minus_lr": {
+     "mean": 0.0001,
+     "sd": 0.0001,
+     "threshold": 0.004,
+     "reading": "unchanged",
+     "per_seed": [
+      0.0002,
+      0.0,
+      0.0
+     ]
+    },
+    "map_model_fsc05_a": {
+     "off": [
+      3.697,
+      3.699,
+      3.676
+     ],
+     "on": [
+      3.511,
+      3.497,
+      3.5
+     ],
+     "lr": [
+      3.512,
+      3.498,
+      3.499
+     ]
+    },
+    "membrane_detected_on_arm": [
+     false,
+     false,
+     false
+    ]
+   },
+   "new": {
+    "off": 0.6373,
+    "on": 0.6881,
+    "lr": 0.6881,
+    "off_sd": 0.0013,
+    "on_sd": 0.0011,
+    "lr_sd": 0.0013,
+    "off_half_map_143_common_mask_a": 3.941,
+    "on_half_map_143_common_mask_a": 3.645,
+    "lr_half_map_143_common_mask_a": 3.644,
+    "on_minus_off": {
+     "mean": 0.0507,
+     "sd": 0.0003,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0506,
+      0.0511,
+      0.0505
+     ]
+    },
+    "lr_minus_off": {
+     "mean": 0.0508,
+     "sd": 0.0001,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0507,
+      0.0508,
+      0.0508
+     ]
+    },
+    "on_minus_lr": {
+     "mean": -0.0,
+     "sd": 0.0003,
+     "threshold": 0.004,
+     "reading": "unchanged",
+     "per_seed": [
+      -0.0001,
+      0.0003,
+      -0.0003
+     ]
+    },
+    "map_model_fsc05_a": {
+     "off": [
+      3.691,
+      3.695,
+      3.673
+     ],
+     "on": [
+      3.512,
+      3.498,
+      3.498
+     ],
+     "lr": [
+      3.509,
+      3.498,
+      3.498
+     ]
+    },
+    "membrane_detected_on_arm": [
+     false,
+     false,
+     false
+    ]
+   },
+   "old_commit": "407d253e",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX 4500 Ada (24 GB) (11-17: RTX 4500 Ada)",
+   "scoring": "soft_insert_eval.py score (mean map-model FSC over band in model mask); placed models as 11-17"
+  },
+  {
+   "row": "local_reg held-out / development (records / benchmarks / localreg-heldout.md, C6)",
+   "case": "D1 EMPIAR-10081",
+   "arm": "off / on / lr, seeds 0 1 2 (start jitter)",
+   "metrics": [
+    "mm_4.5_3.6",
+    "paired on-off D, reading (T = max(0.004, 2 s / sqrt 3))"
+   ],
+   "old": {
+    "off": 0.5258,
+    "on": 0.6667,
+    "lr": 0.644,
+    "off_sd": 0.0015,
+    "on_sd": 0.0013,
+    "lr_sd": 0.0033,
+    "off_half_map_143_common_mask_a": 4.309,
+    "on_half_map_143_common_mask_a": 3.777,
+    "lr_half_map_143_common_mask_a": 3.824,
+    "on_minus_off": {
+     "mean": 0.1409,
+     "sd": 0.0019,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.1392,
+      0.1407,
+      0.1429
+     ]
+    },
+    "lr_minus_off": {
+     "mean": 0.1182,
+     "sd": 0.0045,
+     "threshold": 0.0052,
+     "reading": "improved",
+     "per_seed": [
+      0.1134,
+      0.1189,
+      0.1223
+     ]
+    },
+    "on_minus_lr": {
+     "mean": 0.0227,
+     "sd": 0.0027,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0258,
+      0.0218,
+      0.0206
+     ]
+    },
+    "map_model_fsc05_a": {
+     "off": [
+      3.953,
+      3.983,
+      3.975
+     ],
+     "on": [
+      3.685,
+      3.678,
+      3.682
+     ],
+     "lr": [
+      3.742,
+      3.729,
+      3.727
+     ]
+    },
+    "membrane_detected_on_arm": [
+     true,
+     true,
+     true
+    ]
+   },
+   "new": {
+    "off": 0.5259,
+    "on": 0.668,
+    "lr": 0.6497,
+    "off_sd": 0.0068,
+    "on_sd": 0.0016,
+    "lr_sd": 0.0016,
+    "off_half_map_143_common_mask_a": 4.306,
+    "on_half_map_143_common_mask_a": 3.793,
+    "lr_half_map_143_common_mask_a": 3.823,
+    "on_minus_off": {
+     "mean": 0.1421,
+     "sd": 0.0056,
+     "threshold": 0.0065,
+     "reading": "improved",
+     "per_seed": [
+      0.1356,
+      0.145,
+      0.1456
+     ]
+    },
+    "lr_minus_off": {
+     "mean": 0.1238,
+     "sd": 0.0057,
+     "threshold": 0.0066,
+     "reading": "improved",
+     "per_seed": [
+      0.1177,
+      0.1246,
+      0.129
+     ]
+    },
+    "on_minus_lr": {
+     "mean": 0.0183,
+     "sd": 0.0019,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0179,
+      0.0204,
+      0.0166
+     ]
+    },
+    "map_model_fsc05_a": {
+     "off": [
+      3.956,
+      3.97,
+      3.989
+     ],
+     "on": [
+      3.67,
+      3.661,
+      3.68
+     ],
+     "lr": [
+      3.73,
+      3.724,
+      3.718
+     ]
+    },
+    "membrane_detected_on_arm": [
+     true,
+     true,
+     true
+    ]
+   },
+   "old_commit": "407d253e",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX A5000 (24 GB) (11-17: RTX A5000)",
+   "scoring": "soft_insert_eval.py score (mean map-model FSC over band in model mask); placed models as 11-17"
+  },
+  {
+   "row": "local_reg held-out / development (records / benchmarks / localreg-heldout.md, C6)",
+   "case": "D2 EMPIAR-10288",
+   "arm": "off / on / lr, seeds 0 1 2 (start jitter)",
+   "metrics": [
+    "mm_4.5_3.6",
+    "paired on-off D, reading (T = max(0.004, 2 s / sqrt 3))"
+   ],
+   "old": {
+    "off": 0.4864,
+    "on": 0.5869,
+    "lr": 0.575,
+    "off_sd": 0.0053,
+    "on_sd": 0.0035,
+    "lr_sd": 0.0015,
+    "off_half_map_143_common_mask_a": 4.079,
+    "on_half_map_143_common_mask_a": 3.711,
+    "lr_half_map_143_common_mask_a": 3.793,
+    "on_minus_off": {
+     "mean": 0.1005,
+     "sd": 0.0078,
+     "threshold": 0.009,
+     "reading": "improved",
+     "per_seed": [
+      0.1076,
+      0.1016,
+      0.0922
+     ]
+    },
+    "lr_minus_off": {
+     "mean": 0.0885,
+     "sd": 0.0061,
+     "threshold": 0.007,
+     "reading": "improved",
+     "per_seed": [
+      0.0934,
+      0.0905,
+      0.0817
+     ]
+    },
+    "on_minus_lr": {
+     "mean": 0.0119,
+     "sd": 0.002,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0142,
+      0.0111,
+      0.0105
+     ]
+    },
+    "map_model_fsc05_a": {
+     "off": [
+      4.056,
+      4.059,
+      4.037
+     ],
+     "on": [
+      3.797,
+      3.801,
+      3.809
+     ],
+     "lr": [
+      3.841,
+      3.827,
+      3.839
+     ]
+    },
+    "membrane_detected_on_arm": [
+     true,
+     true,
+     true
+    ]
+   },
+   "new": {
+    "off": 0.4892,
+    "on": 0.5943,
+    "lr": 0.5803,
+    "off_sd": 0.0028,
+    "on_sd": 0.0072,
+    "lr_sd": 0.0041,
+    "off_half_map_143_common_mask_a": 4.078,
+    "on_half_map_143_common_mask_a": 3.761,
+    "lr_half_map_143_common_mask_a": 3.786,
+    "on_minus_off": {
+     "mean": 0.105,
+     "sd": 0.0094,
+     "threshold": 0.0108,
+     "reading": "improved",
+     "per_seed": [
+      0.0942,
+      0.1104,
+      0.1105
+     ]
+    },
+    "lr_minus_off": {
+     "mean": 0.0911,
+     "sd": 0.0014,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0926,
+      0.09,
+      0.0906
+     ]
+    },
+    "on_minus_lr": {
+     "mean": 0.014,
+     "sd": 0.0107,
+     "threshold": 0.0124,
+     "reading": "improved",
+     "per_seed": [
+      0.0016,
+      0.0204,
+      0.0199
+     ]
+    },
+    "map_model_fsc05_a": {
+     "off": [
+      4.039,
+      4.044,
+      4.043
+     ],
+     "on": [
+      3.812,
+      3.772,
+      3.772
+     ],
+     "lr": [
+      3.832,
+      3.815,
+      3.826
+     ]
+    },
+    "membrane_detected_on_arm": [
+     true,
+     true,
+     true
+    ]
+   },
+   "old_commit": "407d253e",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX A5000 (24 GB) (11-17: RTX A5000)",
+   "scoring": "soft_insert_eval.py score (mean map-model FSC over band in model mask); placed models as 11-17"
+  },
+  {
+   "row": "local_reg held-out / development (records / benchmarks / localreg-heldout.md, C6)",
+   "case": "D3 EMPIAR-10204",
+   "arm": "off / on / lr, seeds 0 1 2 (start jitter)",
+   "metrics": [
+    "mm_3.5_2.8",
+    "paired on-off D, reading (T = max(0.004, 2 s / sqrt 3))"
+   ],
+   "old": {
+    "off": 0.5223,
+    "on": 0.527,
+    "lr": 0.527,
+    "off_sd": 0.0019,
+    "on_sd": 0.0028,
+    "lr_sd": 0.0028,
+    "off_half_map_143_common_mask_a": 3.047,
+    "on_half_map_143_common_mask_a": 3.025,
+    "lr_half_map_143_common_mask_a": 3.025,
+    "on_minus_off": {
+     "mean": 0.0047,
+     "sd": 0.0018,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0061,
+      0.0027,
+      0.0054
+     ]
+    },
+    "lr_minus_off": {
+     "mean": 0.0047,
+     "sd": 0.0018,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0061,
+      0.0027,
+      0.0054
+     ]
+    },
+    "on_minus_lr": {
+     "mean": 0.0,
+     "sd": 0.0,
+     "threshold": 0.004,
+     "reading": "unchanged",
+     "per_seed": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "map_model_fsc05_a": {
+     "off": [
+      3.095,
+      3.099,
+      3.095
+     ],
+     "on": [
+      3.039,
+      3.053,
+      3.05
+     ],
+     "lr": [
+      3.039,
+      3.053,
+      3.05
+     ]
+    },
+    "membrane_detected_on_arm": [
+     false,
+     false,
+     false
+    ]
+   },
+   "new": {
+    "off": 0.5223,
+    "on": 0.5271,
+    "lr": 0.5271,
+    "off_sd": 0.0016,
+    "on_sd": 0.0018,
+    "lr_sd": 0.0018,
+    "off_half_map_143_common_mask_a": 3.062,
+    "on_half_map_143_common_mask_a": 3.032,
+    "lr_half_map_143_common_mask_a": 3.033,
+    "on_minus_off": {
+     "mean": 0.0048,
+     "sd": 0.0003,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0049,
+      0.0044,
+      0.005
+     ]
+    },
+    "lr_minus_off": {
+     "mean": 0.0048,
+     "sd": 0.0003,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0049,
+      0.0044,
+      0.005
+     ]
+    },
+    "on_minus_lr": {
+     "mean": 0.0,
+     "sd": 0.0,
+     "threshold": 0.004,
+     "reading": "unchanged",
+     "per_seed": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "map_model_fsc05_a": {
+     "off": [
+      3.061,
+      3.109,
+      3.058
+     ],
+     "on": [
+      3.034,
+      3.097,
+      3.047
+     ],
+     "lr": [
+      3.034,
+      3.097,
+      3.047
+     ]
+    },
+    "membrane_detected_on_arm": [
+     false,
+     false,
+     false
+    ]
+   },
+   "old_commit": "407d253e",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX A5000 (24 GB) (11-17: RTX A5000)",
+   "scoring": "soft_insert_eval.py score (mean map-model FSC over band in model mask); placed models as 11-17"
+  },
+  {
+   "row": "local_reg held-out / development (records / benchmarks / localreg-heldout.md, C6)",
+   "case": "D4 EMPIAR-10025",
+   "arm": "off / on / lr, seeds 0 1 2 (start jitter)",
+   "metrics": [
+    "mm_3.5_3",
+    "paired on-off D, reading (T = max(0.004, 2 s / sqrt 3))"
+   ],
+   "old": {
+    "off": 0.6153,
+    "on": 0.6267,
+    "lr": 0.6267,
+    "off_sd": 0.0021,
+    "on_sd": 0.0005,
+    "lr_sd": 0.0005,
+    "off_half_map_143_common_mask_a": 3.095,
+    "on_half_map_143_common_mask_a": 3.079,
+    "lr_half_map_143_common_mask_a": 3.079,
+    "on_minus_off": {
+     "mean": 0.0114,
+     "sd": 0.0016,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0128,
+      0.0118,
+      0.0096
+     ]
+    },
+    "lr_minus_off": {
+     "mean": 0.0114,
+     "sd": 0.0016,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0128,
+      0.0118,
+      0.0096
+     ]
+    },
+    "on_minus_lr": {
+     "mean": 0.0,
+     "sd": 0.0,
+     "threshold": 0.004,
+     "reading": "unchanged",
+     "per_seed": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "map_model_fsc05_a": {
+     "off": [
+      3.103,
+      3.105,
+      3.097
+     ],
+     "on": [
+      3.084,
+      3.089,
+      3.089
+     ],
+     "lr": [
+      3.084,
+      3.089,
+      3.089
+     ]
+    },
+    "membrane_detected_on_arm": [
+     false,
+     false,
+     false
+    ]
+   },
+   "new": {
+    "off": 0.6148,
+    "on": 0.6267,
+    "lr": 0.6267,
+    "off_sd": 0.0006,
+    "on_sd": 0.0004,
+    "lr_sd": 0.0004,
+    "off_half_map_143_common_mask_a": 3.091,
+    "on_half_map_143_common_mask_a": 3.006,
+    "lr_half_map_143_common_mask_a": 3.006,
+    "on_minus_off": {
+     "mean": 0.012,
+     "sd": 0.0008,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0125,
+      0.0124,
+      0.011
+     ]
+    },
+    "lr_minus_off": {
+     "mean": 0.012,
+     "sd": 0.0008,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0125,
+      0.0124,
+      0.011
+     ]
+    },
+    "on_minus_lr": {
+     "mean": 0.0,
+     "sd": 0.0,
+     "threshold": 0.004,
+     "reading": "unchanged",
+     "per_seed": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "map_model_fsc05_a": {
+     "off": [
+      3.099,
+      3.106,
+      3.1
+     ],
+     "on": [
+      3.083,
+      3.091,
+      3.088
+     ],
+     "lr": [
+      3.083,
+      3.091,
+      3.088
+     ]
+    },
+    "membrane_detected_on_arm": [
+     false,
+     false,
+     false
+    ]
+   },
+   "old_commit": "407d253e",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX A5000 (24 GB) (11-17: RTX A5000)",
+   "scoring": "soft_insert_eval.py score (mean map-model FSC over band in model mask); placed models as 11-17"
+  },
+  {
+   "row": "local_reg held-out / development (records / benchmarks / localreg-heldout.md, C6)",
+   "case": "D5 EMPIAR-10291",
+   "arm": "off / on / lr, seeds 0 1 2 (start jitter)",
+   "metrics": [
+    "mm_4_3.3",
+    "paired on-off D, reading (T = max(0.004, 2 s / sqrt 3))"
+   ],
+   "old": {
+    "off": 0.4694,
+    "on": 0.4847,
+    "lr": 0.482,
+    "off_sd": 0.002,
+    "on_sd": 0.0036,
+    "lr_sd": 0.0008,
+    "off_half_map_143_common_mask_a": 3.591,
+    "on_half_map_143_common_mask_a": 3.473,
+    "lr_half_map_143_common_mask_a": 3.47,
+    "on_minus_off": {
+     "mean": 0.0153,
+     "sd": 0.0036,
+     "threshold": 0.0042,
+     "reading": "improved",
+     "per_seed": [
+      0.0161,
+      0.0184,
+      0.0113
+     ]
+    },
+    "lr_minus_off": {
+     "mean": 0.0126,
+     "sd": 0.002,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0148,
+      0.0109,
+      0.0121
+     ]
+    },
+    "on_minus_lr": {
+     "mean": 0.0027,
+     "sd": 0.0043,
+     "threshold": 0.005,
+     "reading": "unchanged",
+     "per_seed": [
+      0.0013,
+      0.0075,
+      -0.0008
+     ]
+    },
+    "map_model_fsc05_a": {
+     "off": [
+      3.623,
+      3.617,
+      3.62
+     ],
+     "on": [
+      3.603,
+      3.595,
+      3.607
+     ],
+     "lr": [
+      3.604,
+      3.608,
+      3.606
+     ]
+    },
+    "membrane_detected_on_arm": [
+     true,
+     true,
+     true
+    ]
+   },
+   "new": {
+    "off": 0.4756,
+    "on": 0.491,
+    "lr": 0.4878,
+    "off_sd": 0.0018,
+    "on_sd": 0.0011,
+    "lr_sd": 0.0014,
+    "off_half_map_143_common_mask_a": 3.599,
+    "on_half_map_143_common_mask_a": 3.473,
+    "lr_half_map_143_common_mask_a": 3.498,
+    "on_minus_off": {
+     "mean": 0.0153,
+     "sd": 0.0008,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0146,
+      0.0153,
+      0.0161
+     ]
+    },
+    "lr_minus_off": {
+     "mean": 0.0121,
+     "sd": 0.0006,
+     "threshold": 0.004,
+     "reading": "improved",
+     "per_seed": [
+      0.0115,
+      0.0123,
+      0.0126
+     ]
+    },
+    "on_minus_lr": {
+     "mean": 0.0032,
+     "sd": 0.0003,
+     "threshold": 0.004,
+     "reading": "unchanged",
+     "per_seed": [
+      0.0031,
+      0.003,
+      0.0035
+     ]
+    },
+    "map_model_fsc05_a": {
+     "off": [
+      3.615,
+      3.613,
+      3.618
+     ],
+     "on": [
+      3.591,
+      3.596,
+      3.602
+     ],
+     "lr": [
+      3.6,
+      3.602,
+      3.608
+     ]
+    },
+    "membrane_detected_on_arm": [
+     true,
+     true,
+     true
+    ]
+   },
+   "old_commit": "407d253e",
+   "run_commit": "bf535b1b",
+   "gpu": "RTX A5000 (24 GB) (11-17: RTX A5000)",
+   "scoring": "soft_insert_eval.py score (mean map-model FSC over band in model mask); placed models as 11-17"
+  },
+  {
+   "row": "local_reg verdicts (prespecified rule)",
+   "case": "held-out H1-H5 / development D1-D5",
+   "arm": "on - off",
+   "old": {
+    "heldout": {
+     "sets": 5,
+     "improved": 4,
+     "unchanged": 1,
+     "worse": 0,
+     "median_difference": 0.0365,
+     "helps": true,
+     "no_harm": true
+    },
+    "development": {
+     "sets": 5,
+     "improved": 5,
+     "unchanged": 0,
+     "worse": 0,
+     "median_difference": 0.0153,
+     "helps": true,
+     "no_harm": true
+    }
+   },
+   "new": {
+    "heldout": {
+     "sets": 5,
+     "improved": 5,
+     "unchanged": 0,
+     "worse": 0,
+     "median_difference": 0.0361,
+     "helps": true,
+     "no_harm": true
+    },
+    "development": {
+     "sets": 5,
+     "improved": 5,
+     "unchanged": 0,
+     "worse": 0,
+     "median_difference": 0.0153,
+     "helps": true,
+     "no_harm": true
+    }
+   },
+   "old_commit": "407d253e",
+   "run_commit": "bf535b1b"
+  }
+ ],
+ "cryosparc_idle_times": {
+  "program": "cryoSPARC v5.0.6",
+  "gpu": "RTX PRO 4000 Blackwell",
+  "seeds": [
+   1,
+   2,
+   3
+  ],
+  "unit": "s",
+  "note": "median (range) of random_seed 1-3 on an idle machine; recorded = the single run of 2026-11-04 made while other jobs used the workstation's other cards",
+  "rows": [
+   {
+    "row": "C2D-1",
+    "set": "beta-gal EMPIAR-10204, 4,452",
+    "job": "2D K 20",
+    "median": 125.7,
+    "range": [
+     125.0,
+     125.7
+    ],
+    "recorded": 123.4
+   },
+   {
+    "row": "C2D-2",
+    "set": "HCN1 EMPIAR-10081, 39,352",
+    "job": "2D K 50",
+    "median": 146.2,
+    "range": [
+     145.3,
+     148.0
+    ],
+    "recorded": 136.4
+   },
+   {
+    "row": "C2D-3",
+    "set": "T20S EMPIAR-10025, 10,113",
+    "job": "2D K 50",
+    "median": 138.0,
+    "range": [
+     137.7,
+     138.5
+    ],
+    "recorded": 132.4
+   },
+   {
+    "row": "C2D-4",
+    "set": "beta-gal 348,241 at 64 px",
+    "job": "2D K 100",
+    "median": 442.2,
+    "range": [
+     441.6,
+     442.2
+    ],
+    "recorded": 431.6
+   },
+   {
+    "row": "AB-1",
+    "set": "beta-gal 4,452",
+    "job": "ab initio, D2",
+    "median": 207.2,
+    "range": [
+     205.7,
+     208.3
+    ],
+    "recorded": 193.8
+   },
+   {
+    "row": "AB-2",
+    "set": "HCN1",
+    "job": "ab initio, C4",
+    "median": 238.9,
+    "range": [
+     234.9,
+     240.5
+    ],
+    "recorded": 218.0
+   },
+   {
+    "row": "AB-3",
+    "set": "T20S",
+    "job": "ab initio, D7",
+    "median": 569.1,
+    "range": [
+     380.1,
+     1029.2
+    ],
+    "recorded": 1370.8
+   },
+   {
+    "row": "REF-1",
+    "set": "beta-gal 4,452",
+    "job": "NU, D2",
+    "median": 199.0,
+    "range": [
+     197.7,
+     199.6
+    ],
+    "recorded": 195.8
+   },
+   {
+    "row": "REF-2",
+    "set": "T20S",
+    "job": "NU, D7",
+    "median": 349.9,
+    "range": [
+     347.2,
+     350.0
+    ],
+    "recorded": 342.1
+   },
+   {
+    "row": "REF-3",
+    "set": "HCN1",
+    "job": "NU, C4",
+    "median": 412.2,
+    "range": [
+     410.4,
+     414.1
+    ],
+    "recorded": 431.0
+   },
+   {
+    "row": "REF-4",
+    "set": "CB1-Gi EMPIAR-10288, 90,992",
+    "job": "NU, C1",
+    "median": 361.9,
+    "range": [
+     302.9,
+     364.6
+    ],
+    "recorded": 312.2
+   },
+   {
+    "row": "DEF-1",
+    "set": "beta-gal 4,452",
+    "job": "homogeneous, D2",
+    "median": 109.5,
+    "range": [
+     109.4,
+     109.9
+    ],
+    "recorded": 100.7
+   },
+   {
+    "row": "DEF-2",
+    "set": "T20S",
+    "job": "homogeneous, D7",
+    "median": 127.1,
+    "range": [
+     125.1,
+     127.4
+    ],
+    "recorded": 127.4
+   },
+   {
+    "row": "DEF-3",
+    "set": "HCN1",
+    "job": "homogeneous, C4",
+    "median": 203.4,
+    "range": [
+     203.0,
+     226.8
+    ],
+    "recorded": 210.8
+   },
+   {
+    "row": "CB1-Gi",
+    "set": "CB1-Gi",
+    "job": "homogeneous, C1",
+    "median": 209.2,
+    "range": [
+     203.8,
+     211.1
+    ],
+    "recorded": 194.8
+   }
+  ]
+ }
+}

@@ -1,0 +1,14 @@
+[
+    {
+        "Name":  "Intel(R) UHD Graphics 770",
+        "AdapterRAM":  1073741824,
+        "DriverVersion":  "31.0.101.5186",
+        "PNPDeviceID":  "PCI\\VEN_8086&DEV_4680&SUBSYS_0B031028&REV_0C\\3&11583659&0&00108"
+    },
+    {
+        "Name":  "NVIDIA GeForce RTX 4070",
+        "AdapterRAM":  4293918720,
+        "DriverVersion":  "32.0.15.7602",
+        "PNPDeviceID":  "PCI\\VEN_10DE&DEV_2786&SUBSYS_88AD1043&REV_A1\\4&0&00000019"
+    }
+]

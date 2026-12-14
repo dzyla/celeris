@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Sat Nov 21 21:50:08 2026
+ ++++ with the following command(s): 
+`which relion_refine_mpi` --o Refine3D/job005/run --auto_refine --split_random_halves --i particles.star --ref Refine3D/job001/run_class001.mrc --trust_ref_size --ini_high 15 --dont_combine_weights_via_disc --preread_images  --pool 30 --pad 2  --ctf --particle_diameter 200 --flatten_solvent --zero_mask --solvent_mask MaskCreate/job004/mask.mrc --solvent_correct_fsc  --oversampling 1 --healpix_order 2 --auto_local_healpix_order 4 --offset_range 5 --offset_step 2 --sym C4 --low_resol_join_halves 40 --norm --scale  --j 6 --gpu "0"  --pipeline_control Refine3D/job005/
+ ++++ 

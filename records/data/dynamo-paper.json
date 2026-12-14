@@ -1,0 +1,2216 @@
+{
+ "record": "dynamo-paper",
+ "made_by": "scripts/dynamo_paper.py (poses, halfbands, mra, collect)",
+ "code": "Celeris commit 62039d3a (base: main 44a3d32d)",
+ "hardware": "workstation: poses on the CPU; halfbands and mra on GPU 3, RTX PRO 4000 Blackwell, alone on its card",
+ "inputs": "poses and halfbands read the EMPIAR-10045 project of record dynamo-compare (jobs 1, 5, 10, 11, 14, 16, 17, 19, 20, 23); mra makes synthetic data",
+ "copied": "nucleosomes_11344_*: copied unchanged from the EMPIAR-11344 comparison (Celeris 1503d2b4 + c9df9779, before the dynamo merge; not re-run here); D time files are the Dynamo 1.1.582 halves on two RTX PRO 4000 Blackwell",
+ "poses": {
+  "intent": "Pre-stated: show the shape of each arm's orientation-difference distribution against RELION's poses behind the 'within 10 degrees' shares (a tail of moderate errors or particles turned far away), whether the two programs miss the same particles, whether the difference in the shares is larger than particle sampling explains (paired: same particles), whether it holds in every tomogram, and how many particles both programs place alike but away from RELION (which would make RELION's pose the questionable one).",
+  "relion_job": 1,
+  "arms": {
+   "C_global": {
+    "job": 8,
+    "n": 2974,
+    "frame_deg": 161.813,
+    "median_deg": 0.983,
+    "p90_deg": 9.405,
+    "within_5deg": 0.8964,
+    "within_10deg": 0.9001,
+    "outliers": {
+     "n": 297,
+     "deg_10_30": 4,
+     "deg_30_90": 61,
+     "deg_90_150": 107,
+     "deg_150_180": 125,
+     "median_deg": 139.18
+    },
+    "per_tomogram": {
+     "5": {
+      "n": 385,
+      "within_10deg": 0.9221
+     },
+     "6": {
+      "n": 477,
+      "within_10deg": 0.9203
+     },
+     "7": {
+      "n": 362,
+      "within_10deg": 0.8508
+     },
+     "8": {
+      "n": 410,
+      "within_10deg": 0.9415
+     },
+     "9": {
+      "n": 363,
+      "within_10deg": 0.9174
+     },
+     "10": {
+      "n": 424,
+      "within_10deg": 0.8892
+     },
+     "11": {
+      "n": 553,
+      "within_10deg": 0.8662
+     }
+    },
+    "hist_edges_deg": [
+     0,
+     180,
+     1
+    ],
+    "hist": [
+     1521,
+     992,
+     120,
+     20,
+     13,
+     6,
+     2,
+     1,
+     1,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     1,
+     0,
+     1,
+     1,
+     0,
+     1,
+     0,
+     0,
+     0,
+     2,
+     1,
+     0,
+     0,
+     2,
+     0,
+     0,
+     2,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     2,
+     0,
+     0,
+     1,
+     2,
+     1,
+     0,
+     2,
+     1,
+     0,
+     0,
+     3,
+     0,
+     0,
+     1,
+     1,
+     1,
+     3,
+     1,
+     0,
+     1,
+     3,
+     2,
+     1,
+     1,
+     2,
+     3,
+     0,
+     3,
+     2,
+     3,
+     1,
+     2,
+     2,
+     1,
+     1,
+     0,
+     2,
+     1,
+     1,
+     1,
+     0,
+     0,
+     0,
+     2,
+     2,
+     2,
+     1,
+     1,
+     2,
+     0,
+     1,
+     1,
+     0,
+     2,
+     1,
+     1,
+     1,
+     0,
+     0,
+     2,
+     1,
+     4,
+     1,
+     1,
+     4,
+     1,
+     2,
+     4,
+     1,
+     2,
+     2,
+     2,
+     3,
+     2,
+     3,
+     1,
+     0,
+     4,
+     5,
+     2,
+     1,
+     3,
+     5,
+     2,
+     2,
+     2,
+     2,
+     3,
+     3,
+     3,
+     1,
+     3,
+     2,
+     4,
+     2,
+     2,
+     0,
+     1,
+     2,
+     2,
+     1,
+     2,
+     2,
+     6,
+     2,
+     4,
+     4,
+     3,
+     6,
+     2,
+     2,
+     2,
+     5,
+     4,
+     5,
+     3,
+     4,
+     3,
+     5,
+     6,
+     6,
+     5,
+     6,
+     3,
+     7,
+     6,
+     9,
+     8
+    ]
+   },
+   "D_global": {
+    "job": 14,
+    "n": 2960,
+    "frame_deg": 161.781,
+    "median_deg": 1.002,
+    "p90_deg": 2.444,
+    "within_5deg": 0.9291,
+    "within_10deg": 0.9318,
+    "outliers": {
+     "n": 202,
+     "deg_10_30": 5,
+     "deg_30_90": 32,
+     "deg_90_150": 71,
+     "deg_150_180": 94,
+     "median_deg": 145.42
+    },
+    "per_tomogram": {
+     "5": {
+      "n": 380,
+      "within_10deg": 0.9658
+     },
+     "6": {
+      "n": 477,
+      "within_10deg": 0.9455
+     },
+     "7": {
+      "n": 362,
+      "within_10deg": 0.8895
+     },
+     "8": {
+      "n": 407,
+      "within_10deg": 0.9484
+     },
+     "9": {
+      "n": 361,
+      "within_10deg": 0.9307
+     },
+     "10": {
+      "n": 422,
+      "within_10deg": 0.9242
+     },
+     "11": {
+      "n": 551,
+      "within_10deg": 0.9183
+     }
+    },
+    "hist_edges_deg": [
+     0,
+     180,
+     1
+    ],
+    "hist": [
+     1472,
+     1087,
+     153,
+     25,
+     13,
+     5,
+     1,
+     0,
+     1,
+     1,
+     1,
+     0,
+     0,
+     0,
+     1,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     1,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     2,
+     0,
+     0,
+     1,
+     0,
+     1,
+     1,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     1,
+     2,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     1,
+     1,
+     0,
+     0,
+     1,
+     2,
+     1,
+     1,
+     1,
+     1,
+     0,
+     1,
+     0,
+     1,
+     2,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     1,
+     2,
+     1,
+     0,
+     0,
+     2,
+     1,
+     2,
+     3,
+     0,
+     1,
+     1,
+     0,
+     0,
+     1,
+     0,
+     0,
+     2,
+     1,
+     1,
+     0,
+     0,
+     2,
+     0,
+     1,
+     2,
+     0,
+     4,
+     1,
+     1,
+     3,
+     3,
+     1,
+     0,
+     1,
+     3,
+     1,
+     0,
+     1,
+     0,
+     0,
+     2,
+     0,
+     1,
+     2,
+     3,
+     3,
+     0,
+     1,
+     0,
+     0,
+     1,
+     4,
+     2,
+     2,
+     1,
+     1,
+     1,
+     1,
+     0,
+     2,
+     0,
+     4,
+     2,
+     1,
+     0,
+     2,
+     2,
+     6,
+     3,
+     1,
+     2,
+     3,
+     3,
+     0,
+     0,
+     3,
+     0,
+     2,
+     1,
+     4,
+     2,
+     1,
+     3,
+     3,
+     2,
+     5,
+     3,
+     3,
+     3,
+     6,
+     7,
+     5,
+     5,
+     5,
+     9
+    ]
+   },
+   "C_local": {
+    "job": 10,
+    "n": 2961,
+    "frame_deg": 161.867,
+    "median_deg": 0.899,
+    "p90_deg": 7.256,
+    "within_5deg": 0.8977,
+    "within_10deg": 0.9004,
+    "outliers": {
+     "n": 295,
+     "deg_10_30": 6,
+     "deg_30_90": 61,
+     "deg_90_150": 102,
+     "deg_150_180": 126,
+     "median_deg": 139.13
+    },
+    "per_tomogram": {
+     "5": {
+      "n": 380,
+      "within_10deg": 0.9237
+     },
+     "6": {
+      "n": 477,
+      "within_10deg": 0.9203
+     },
+     "7": {
+      "n": 362,
+      "within_10deg": 0.8508
+     },
+     "8": {
+      "n": 407,
+      "within_10deg": 0.9435
+     },
+     "9": {
+      "n": 360,
+      "within_10deg": 0.9194
+     },
+     "10": {
+      "n": 423,
+      "within_10deg": 0.8889
+     },
+     "11": {
+      "n": 552,
+      "within_10deg": 0.8641
+     }
+    },
+    "hist_edges_deg": [
+     0,
+     180,
+     1
+    ],
+    "hist": [
+     1718,
+     822,
+     88,
+     21,
+     9,
+     5,
+     1,
+     1,
+     1,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     2,
+     0,
+     1,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     2,
+     0,
+     1,
+     0,
+     2,
+     0,
+     1,
+     1,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     1,
+     1,
+     0,
+     0,
+     4,
+     0,
+     0,
+     2,
+     0,
+     1,
+     0,
+     3,
+     0,
+     0,
+     0,
+     2,
+     0,
+     4,
+     1,
+     0,
+     2,
+     1,
+     4,
+     2,
+     0,
+     2,
+     3,
+     0,
+     3,
+     1,
+     1,
+     4,
+     1,
+     2,
+     1,
+     0,
+     2,
+     0,
+     3,
+     1,
+     0,
+     0,
+     0,
+     1,
+     2,
+     1,
+     2,
+     1,
+     1,
+     2,
+     1,
+     0,
+     1,
+     0,
+     1,
+     2,
+     1,
+     1,
+     0,
+     0,
+     1,
+     3,
+     2,
+     1,
+     3,
+     2,
+     1,
+     0,
+     6,
+     2,
+     1,
+     3,
+     2,
+     1,
+     3,
+     1,
+     2,
+     2,
+     3,
+     5,
+     1,
+     3,
+     2,
+     3,
+     3,
+     2,
+     2,
+     2,
+     4,
+     2,
+     2,
+     1,
+     5,
+     2,
+     2,
+     2,
+     0,
+     2,
+     0,
+     3,
+     1,
+     1,
+     1,
+     6,
+     4,
+     2,
+     2,
+     4,
+     4,
+     6,
+     2,
+     2,
+     3,
+     4,
+     6,
+     4,
+     3,
+     4,
+     1,
+     5,
+     5,
+     9,
+     3,
+     7,
+     5,
+     7,
+     4,
+     12,
+     6
+    ]
+   },
+   "D_local": {
+    "job": 23,
+    "n": 2959,
+    "frame_deg": 161.8,
+    "median_deg": 0.854,
+    "p90_deg": 2.044,
+    "within_5deg": 0.9287,
+    "within_10deg": 0.9321,
+    "outliers": {
+     "n": 201,
+     "deg_10_30": 5,
+     "deg_30_90": 33,
+     "deg_90_150": 69,
+     "deg_150_180": 94,
+     "median_deg": 145.77
+    },
+    "per_tomogram": {
+     "5": {
+      "n": 380,
+      "within_10deg": 0.9658
+     },
+     "6": {
+      "n": 477,
+      "within_10deg": 0.9455
+     },
+     "7": {
+      "n": 362,
+      "within_10deg": 0.8895
+     },
+     "8": {
+      "n": 407,
+      "within_10deg": 0.9484
+     },
+     "9": {
+      "n": 360,
+      "within_10deg": 0.9333
+     },
+     "10": {
+      "n": 422,
+      "within_10deg": 0.9242
+     },
+     "11": {
+      "n": 551,
+      "within_10deg": 0.9183
+     }
+    },
+    "hist_edges_deg": [
+     0,
+     180,
+     1
+    ],
+    "hist": [
+     1851,
+     803,
+     69,
+     17,
+     8,
+     3,
+     6,
+     0,
+     0,
+     1,
+     1,
+     0,
+     0,
+     1,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     2,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     2,
+     0,
+     0,
+     1,
+     1,
+     1,
+     0,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     2,
+     0,
+     2,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     1,
+     0,
+     3,
+     1,
+     0,
+     1,
+     2,
+     0,
+     0,
+     2,
+     0,
+     1,
+     1,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     2,
+     0,
+     1,
+     1,
+     0,
+     3,
+     1,
+     3,
+     1,
+     0,
+     0,
+     2,
+     0,
+     1,
+     0,
+     0,
+     0,
+     1,
+     1,
+     3,
+     1,
+     0,
+     0,
+     0,
+     1,
+     2,
+     1,
+     2,
+     0,
+     1,
+     4,
+     2,
+     1,
+     2,
+     0,
+     1,
+     2,
+     2,
+     0,
+     0,
+     1,
+     0,
+     1,
+     1,
+     0,
+     3,
+     3,
+     3,
+     0,
+     1,
+     0,
+     0,
+     2,
+     3,
+     4,
+     0,
+     1,
+     0,
+     1,
+     1,
+     1,
+     3,
+     1,
+     2,
+     1,
+     1,
+     6,
+     3,
+     3,
+     3,
+     0,
+     2,
+     3,
+     1,
+     2,
+     0,
+     1,
+     2,
+     1,
+     2,
+     3,
+     2,
+     2,
+     2,
+     0,
+     7,
+     3,
+     1,
+     3,
+     5,
+     6,
+     5,
+     5,
+     6,
+     9,
+     6
+    ]
+   },
+   "C_local_raw": {
+    "job": 11,
+    "n": 2961,
+    "frame_deg": 161.874,
+    "median_deg": 0.881,
+    "p90_deg": 6.74,
+    "within_5deg": 0.8983,
+    "within_10deg": 0.9004,
+    "outliers": {
+     "n": 295,
+     "deg_10_30": 5,
+     "deg_30_90": 61,
+     "deg_90_150": 104,
+     "deg_150_180": 125,
+     "median_deg": 139.15
+    },
+    "per_tomogram": {
+     "5": {
+      "n": 380,
+      "within_10deg": 0.9237
+     },
+     "6": {
+      "n": 477,
+      "within_10deg": 0.9203
+     },
+     "7": {
+      "n": 362,
+      "within_10deg": 0.8508
+     },
+     "8": {
+      "n": 407,
+      "within_10deg": 0.9435
+     },
+     "9": {
+      "n": 360,
+      "within_10deg": 0.9194
+     },
+     "10": {
+      "n": 423,
+      "within_10deg": 0.8889
+     },
+     "11": {
+      "n": 552,
+      "within_10deg": 0.8641
+     }
+    },
+    "hist_edges_deg": [
+     0,
+     180,
+     1
+    ],
+    "hist": [
+     1745,
+     819,
+     66,
+     19,
+     11,
+     2,
+     3,
+     0,
+     1,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     2,
+     1,
+     0,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1,
+     1,
+     1,
+     1,
+     0,
+     1,
+     2,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     2,
+     0,
+     1,
+     0,
+     1,
+     3,
+     0,
+     1,
+     1,
+     0,
+     0,
+     0,
+     1,
+     3,
+     1,
+     0,
+     1,
+     0,
+     4,
+     1,
+     1,
+     1,
+     3,
+     1,
+     3,
+     0,
+     0,
+     3,
+     3,
+     2,
+     3,
+     2,
+     1,
+     1,
+     1,
+     2,
+     0,
+     2,
+     1,
+     1,
+     1,
+     1,
+     0,
+     1,
+     0,
+     1,
+     1,
+     3,
+     1,
+     0,
+     2,
+     2,
+     0,
+     0,
+     1,
+     1,
+     3,
+     0,
+     1,
+     1,
+     0,
+     1,
+     1,
+     4,
+     0,
+     3,
+     2,
+     3,
+     3,
+     2,
+     0,
+     2,
+     3,
+     2,
+     2,
+     2,
+     3,
+     0,
+     2,
+     4,
+     4,
+     2,
+     1,
+     2,
+     6,
+     0,
+     1,
+     5,
+     1,
+     4,
+     1,
+     4,
+     3,
+     4,
+     1,
+     1,
+     2,
+     0,
+     2,
+     1,
+     3,
+     1,
+     1,
+     2,
+     2,
+     4,
+     4,
+     5,
+     2,
+     6,
+     2,
+     5,
+     2,
+     3,
+     2,
+     4,
+     5,
+     5,
+     3,
+     2,
+     5,
+     3,
+     8,
+     7,
+     3,
+     6,
+     4,
+     10,
+     9,
+     7
+    ]
+   }
+  },
+  "pairs": {
+   "C_global|D_global": {
+    "n": 2960,
+    "within_10deg": [
+     0.9003,
+     0.9318
+    ],
+    "table": {
+     "both_within": 2608,
+     "only_first": 57,
+     "only_second": 150,
+     "neither": 145
+    },
+    "mcnemar_exact_p": 7.75457346854026e-11,
+    "diff_second_minus_first": 0.0314,
+    "bootstrap_95": [
+     0.022,
+     0.0416
+    ],
+    "per_tomogram_diff": {
+     "5": 0.0447,
+     "6": 0.0252,
+     "7": 0.0387,
+     "8": 0.0074,
+     "9": 0.0139,
+     "10": 0.0332,
+     "11": 0.0508
+    },
+    "between_arms": {
+     "frame_deg": 0.163,
+     "median_deg": 1.092,
+     "within_10deg": 0.8905
+    },
+    "both_off_relion_but_agreeing": 27
+   },
+   "C_local|D_local": {
+    "n": 2957,
+    "within_10deg": [
+     0.9009,
+     0.932
+    ],
+    "table": {
+     "both_within": 2608,
+     "only_first": 56,
+     "only_second": 148,
+     "neither": 145
+    },
+    "mcnemar_exact_p": 9.016864116721105e-11,
+    "diff_second_minus_first": 0.0311,
+    "bootstrap_95": [
+     0.022,
+     0.0406
+    ],
+    "per_tomogram_diff": {
+     "5": 0.0422,
+     "6": 0.0252,
+     "7": 0.0387,
+     "8": 0.0049,
+     "9": 0.0139,
+     "10": 0.0332,
+     "11": 0.0526
+    },
+    "between_arms": {
+     "frame_deg": 0.172,
+     "median_deg": 1.012,
+     "within_10deg": 0.8908
+    },
+    "both_off_relion_but_agreeing": 26
+   }
+  }
+ },
+ "halfbands": {
+  "intent": "Pre-stated: give a scale for the sampling variation of the model-FSC band means that the comparison quotes (differences of 0.001-0.03 between arms): each half map (half the particles) is scored against the model alone after the fit used for the full map; if the half-to-half differences are of the size of the between-arm differences, those differences are not resolved by this measurement.",
+  "model_job": 5,
+  "defocus_a": "37600:405,36940:494,44640:376,37770:454,43610:380,32880:439,43140:572",
+  "arms": {
+   "A_relion_b2": {
+    "job": 19,
+    "signed": true,
+    "fit": {
+     "angle_deg": 161.78,
+     "shift_a": [
+      7.019999980926514,
+      -6.269999980926514,
+      4.059999942779541
+     ],
+     "flipped": false,
+     "score": 0.5335
+    },
+    "bands_a": [
+     [
+      40,
+      26
+     ],
+     [
+      25,
+      20
+     ],
+     [
+      20,
+      15
+     ]
+    ],
+    "full": [
+     0.6015,
+     0.7219,
+     0.3117
+    ],
+    "half1": [
+     0.5954,
+     0.6972,
+     0.289
+    ],
+    "half2": [
+     0.6018,
+     0.7128,
+     0.2659
+    ],
+    "half_diff": [
+     0.0064,
+     0.0156,
+     0.0231
+    ]
+   },
+   "C_global_at_b2": {
+    "job": 20,
+    "signed": true,
+    "fit": {
+     "angle_deg": 0.07,
+     "shift_a": [
+      3.25,
+      -1.2999999523162842,
+      2.180000066757202
+     ],
+     "flipped": false,
+     "score": 0.553
+    },
+    "bands_a": [
+     [
+      40,
+      26
+     ],
+     [
+      25,
+      20
+     ],
+     [
+      20,
+      15
+     ]
+    ],
+    "full": [
+     0.5954,
+     0.7067,
+     0.3043
+    ],
+    "half1": [
+     0.5914,
+     0.684,
+     0.2865
+    ],
+    "half2": [
+     0.5935,
+     0.691,
+     0.2513
+    ],
+    "half_diff": [
+     0.0021,
+     0.007,
+     0.0352
+    ]
+   },
+   "D_global_at_b2": {
+    "job": 16,
+    "signed": true,
+    "fit": {
+     "angle_deg": 1.27,
+     "shift_a": [
+      1.5399999618530273,
+      -0.5899999737739563,
+      0.800000011920929
+     ],
+     "flipped": false,
+     "score": 0.5351
+    },
+    "bands_a": [
+     [
+      40,
+      26
+     ],
+     [
+      25,
+      20
+     ],
+     [
+      20,
+      15
+     ]
+    ],
+    "full": [
+     0.5878,
+     0.6809,
+     0.28
+    ],
+    "half1": [
+     0.579,
+     0.6501,
+     0.2565
+    ],
+    "half2": [
+     0.5886,
+     0.6721,
+     0.2373
+    ],
+    "half_diff": [
+     0.0096,
+     0.022,
+     0.0192
+    ]
+   },
+   "C_local_off": {
+    "job": 10,
+    "signed": true,
+    "fit": {
+     "angle_deg": 0.07,
+     "shift_a": [
+      3.440000057220459,
+      -1.309999942779541,
+      2.299999952316284
+     ],
+     "flipped": false,
+     "score": 0.5487
+    },
+    "bands_a": [
+     [
+      40,
+      26
+     ],
+     [
+      25,
+      20
+     ],
+     [
+      20,
+      15
+     ]
+    ],
+    "full": [
+     0.5981,
+     0.71,
+     0.3048
+    ],
+    "half1": [
+     0.5942,
+     0.6855,
+     0.2827
+    ],
+    "half2": [
+     0.5959,
+     0.6962,
+     0.2564
+    ],
+    "half_diff": [
+     0.0017,
+     0.0107,
+     0.0263
+    ]
+   },
+   "C_local_auto": {
+    "job": 17,
+    "signed": true,
+    "fit": {
+     "angle_deg": 0.07,
+     "shift_a": [
+      3.5799999237060547,
+      -1.340000033378601,
+      2.509999990463257
+     ],
+     "flipped": false,
+     "score": 0.5468
+    },
+    "bands_a": [
+     [
+      40,
+      26
+     ],
+     [
+      25,
+      20
+     ],
+     [
+      20,
+      15
+     ]
+    ],
+    "full": [
+     0.595,
+     0.7079,
+     0.303
+    ],
+    "half1": [
+     0.5915,
+     0.6841,
+     0.2824
+    ],
+    "half2": [
+     0.5927,
+     0.693,
+     0.2537
+    ],
+    "half_diff": [
+     0.0012,
+     0.0089,
+     0.0287
+    ]
+   },
+   "D_local_b2": {
+    "job": 23,
+    "signed": true,
+    "fit": {
+     "angle_deg": 0.06,
+     "shift_a": [
+      1.4299999475479126,
+      -0.8100000023841858,
+      1.9199999570846558
+     ],
+     "flipped": false,
+     "score": 0.5457
+    },
+    "bands_a": [
+     [
+      40,
+      26
+     ],
+     [
+      25,
+      20
+     ],
+     [
+      20,
+      15
+     ]
+    ],
+    "full": [
+     0.5986,
+     0.716,
+     0.2982
+    ],
+    "half1": [
+     0.5893,
+     0.6876,
+     0.2763
+    ],
+    "half2": [
+     0.5979,
+     0.7017,
+     0.2496
+    ],
+    "half_diff": [
+     0.0086,
+     0.0141,
+     0.0267
+    ]
+   },
+   "C_local_raw": {
+    "job": 11,
+    "signed": false,
+    "fit": {
+     "angle_deg": 0.06,
+     "shift_a": [
+      3.5999999046325684,
+      -1.4299999475479126,
+      2.440000057220459
+     ],
+     "flipped": false,
+     "score": 0.7685
+    },
+    "bands_a": [
+     [
+      40,
+      26
+     ],
+     [
+      25,
+      20
+     ],
+     [
+      20,
+      15
+     ]
+    ],
+    "full": [
+     0.8646,
+     0.8625,
+     0.7087
+    ],
+    "half1": [
+     0.8466,
+     0.8306,
+     0.6182
+    ],
+    "half2": [
+     0.8614,
+     0.8465,
+     0.6381
+    ],
+    "half_diff": [
+     0.0148,
+     0.0159,
+     0.0199
+    ]
+   }
+  }
+ },
+ "mra": {
+  "intent": "Pre-stated: measure how well multireference alignment (nref 2, swap) assigns particles to two known states as the signal-to-noise ratio falls, and whether the half-set reproducibility r tells a real split (two states) from a split of one population (one state) at each level; synthetic data only, no comparison with Dynamo's multireference alignment.",
+  "n": 600,
+  "rounds": [
+   {
+    "cone_range": 20,
+    "cone_sampling": 10,
+    "inplane_range": 20,
+    "inplane_sampling": 10,
+    "refine": 0,
+    "iterations": 1,
+    "shift_limit_px": 2,
+    "shift_modus": 2
+   },
+   {
+    "cone_range": 10,
+    "cone_sampling": 5,
+    "inplane_range": 10,
+    "inplane_sampling": 5,
+    "refine": 1,
+    "refine_factor": 1,
+    "iterations": 3,
+    "shift_limit_px": 2,
+    "shift_modus": 2
+   }
+  ],
+  "perturb_deg": 10.0,
+  "wedge_deg": [
+   -54.0,
+   66.0
+  ],
+  "voxel_a": 10.8,
+  "box": 32,
+  "difference_power": 0.2975,
+  "snr_definition": "variance of one noise-free particle in a 32-voxel cube / noise variance, before the wedge",
+  "runs": [
+   {
+    "kind": "two_states",
+    "snr": 0.3,
+    "seed": 4,
+    "n": 600,
+    "right_class": 1.0,
+    "class_sizes": [
+     300,
+     300
+    ],
+    "r": [
+     0.988,
+     0.988
+    ],
+    "reproduced": 2,
+    "warned_not_reproduced": false,
+    "refine_s": 20.0,
+    "total_s": 23.3,
+    "resolution_a": [
+     26.58,
+     26.58
+    ]
+   },
+   {
+    "kind": "one_state",
+    "snr": 0.3,
+    "seed": 4,
+    "n": 600,
+    "right_class": null,
+    "class_sizes": [
+     323,
+     277
+    ],
+    "r": [
+     0.001,
+     0.001
+    ],
+    "reproduced": 0,
+    "warned_not_reproduced": true,
+    "refine_s": 15.0,
+    "total_s": 16.1,
+    "resolution_a": [
+     26.58,
+     26.58
+    ]
+   },
+   {
+    "kind": "two_states",
+    "snr": 0.3,
+    "seed": 5,
+    "n": 600,
+    "right_class": 1.0,
+    "class_sizes": [
+     300,
+     300
+    ],
+    "r": [
+     0.991,
+     0.991
+    ],
+    "reproduced": 2,
+    "warned_not_reproduced": false,
+    "refine_s": 15.3,
+    "total_s": 16.3,
+    "resolution_a": [
+     26.58,
+     26.58
+    ]
+   },
+   {
+    "kind": "two_states",
+    "snr": 0.1,
+    "seed": 4,
+    "n": 600,
+    "right_class": 1.0,
+    "class_sizes": [
+     300,
+     300
+    ],
+    "r": [
+     0.977,
+     0.977
+    ],
+    "reproduced": 2,
+    "warned_not_reproduced": false,
+    "refine_s": 14.7,
+    "total_s": 15.9,
+    "resolution_a": [
+     28.8,
+     28.8
+    ]
+   },
+   {
+    "kind": "one_state",
+    "snr": 0.1,
+    "seed": 4,
+    "n": 600,
+    "right_class": null,
+    "class_sizes": [
+     316,
+     284
+    ],
+    "r": [
+     0.008,
+     0.008
+    ],
+    "reproduced": 0,
+    "warned_not_reproduced": true,
+    "refine_s": 15.1,
+    "total_s": 16.1,
+    "resolution_a": [
+     28.8,
+     28.8
+    ]
+   },
+   {
+    "kind": "two_states",
+    "snr": 0.1,
+    "seed": 5,
+    "n": 600,
+    "right_class": 1.0,
+    "class_sizes": [
+     300,
+     300
+    ],
+    "r": [
+     0.979,
+     0.979
+    ],
+    "reproduced": 2,
+    "warned_not_reproduced": false,
+    "refine_s": 15.0,
+    "total_s": 16.1,
+    "resolution_a": [
+     28.8,
+     28.8
+    ]
+   },
+   {
+    "kind": "two_states",
+    "snr": 0.05,
+    "seed": 4,
+    "n": 600,
+    "right_class": 1.0,
+    "class_sizes": [
+     300,
+     300
+    ],
+    "r": [
+     0.965,
+     0.965
+    ],
+    "reproduced": 2,
+    "warned_not_reproduced": false,
+    "refine_s": 15.2,
+    "total_s": 16.6,
+    "resolution_a": [
+     31.42,
+     31.42
+    ]
+   },
+   {
+    "kind": "one_state",
+    "snr": 0.05,
+    "seed": 4,
+    "n": 600,
+    "right_class": null,
+    "class_sizes": [
+     297,
+     303
+    ],
+    "r": [
+     0.016,
+     0.016
+    ],
+    "reproduced": 0,
+    "warned_not_reproduced": true,
+    "refine_s": 14.9,
+    "total_s": 15.9,
+    "resolution_a": [
+     28.8,
+     31.42
+    ]
+   },
+   {
+    "kind": "two_states",
+    "snr": 0.05,
+    "seed": 5,
+    "n": 600,
+    "right_class": 1.0,
+    "class_sizes": [
+     300,
+     300
+    ],
+    "r": [
+     0.966,
+     0.966
+    ],
+    "reproduced": 2,
+    "warned_not_reproduced": false,
+    "refine_s": 15.1,
+    "total_s": 16.6,
+    "resolution_a": [
+     31.42,
+     31.42
+    ]
+   }
+  ]
+ },
+ "nucleosomes_11344_eval": {
+  "source": "<run dir>/compare11344/arms/eval_3_4_5_8.json",
+  "data": {
+   "3": {
+    "name": "003_subtomorefine_A11344",
+    "particles": 1879,
+    "apix": 5.28000020980835,
+    "box": 64,
+    "resolution_a": 25.99,
+    "fsc_set": {
+     "resolution_corrected_a": 25.994,
+     "resolution_tight_a": 25.994,
+     "resolution_loose_a": 25.994,
+     "resolution_spherical_a": 25.994,
+     "resolution_unmasked_a": 28.16,
+     "resolution_regularised_a": 22.528,
+     "resolution_regularised_interp_a": 21.987
+    },
+    "crossings": {
+     "corrected": {
+      "first_below_a": 24.14,
+      "last_at_or_above_a": 25.99
+     },
+     "tight": {
+      "first_below_a": 24.14,
+      "last_at_or_above_a": 25.99
+     },
+     "loose": {
+      "first_below_a": 24.14,
+      "last_at_or_above_a": 25.99
+     },
+     "spherical": {
+      "first_below_a": 24.14,
+      "last_at_or_above_a": 25.99
+     },
+     "unmasked": {
+      "first_below_a": 25.99,
+      "last_at_or_above_a": 28.16
+     },
+     "regularised": {
+      "first_below_a": 21.12,
+      "last_at_or_above_a": 22.53
+     }
+    },
+    "validation": "unknown",
+    "not_a_test": "not a test: the crossing lies in or near the band the halves shared",
+    "seconds": 9.3,
+    "iter_seconds": [
+     2.9
+    ],
+    "direct": null,
+    "emd": null,
+    "model": null,
+    "poses": {
+     "n": 1879,
+     "G_angle_deg": 0.0,
+     "offset_a": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "median_angle_deg": 0.0,
+     "mean_angle_deg": 0.01,
+     "within_10deg": 1.0,
+     "within_20deg": 1.0,
+     "median_shift_a": 0.0,
+     "within_10a": 1.0
+    }
+   },
+   "4": {
+    "name": "004_subtomorefine_C11344",
+    "particles": 1879,
+    "apix": 5.28000020980835,
+    "box": 64,
+    "resolution_a": 24.14,
+    "fsc_set": {
+     "resolution_corrected_a": 24.137,
+     "resolution_tight_a": 24.137,
+     "resolution_loose_a": 25.994,
+     "resolution_spherical_a": 25.994,
+     "resolution_unmasked_a": 25.994,
+     "resolution_regularised_a": 24.137,
+     "resolution_regularised_interp_a": 23.307
+    },
+    "crossings": {
+     "corrected": {
+      "first_below_a": 22.53,
+      "last_at_or_above_a": 18.77
+     },
+     "tight": {
+      "first_below_a": 22.53,
+      "last_at_or_above_a": 18.77
+     },
+     "loose": {
+      "first_below_a": 24.14,
+      "last_at_or_above_a": 19.88
+     },
+     "spherical": {
+      "first_below_a": 24.14,
+      "last_at_or_above_a": 25.99
+     },
+     "unmasked": {
+      "first_below_a": 24.14,
+      "last_at_or_above_a": 25.99
+     },
+     "regularised": {
+      "first_below_a": 22.53,
+      "last_at_or_above_a": 18.77
+     }
+    },
+    "validation": "unknown",
+    "not_a_test": "not a test: the crossing lies in or near the band the halves shared",
+    "seconds": 110.6,
+    "iter_seconds": [
+     34.9,
+     35.0,
+     34.6
+    ],
+    "direct": null,
+    "emd": null,
+    "model": null,
+    "poses": {
+     "n": 1879,
+     "G_angle_deg": 0.3,
+     "offset_a": [
+      -0.3,
+      -0.4,
+      -0.2
+     ],
+     "median_angle_deg": 6.01,
+     "mean_angle_deg": 7.61,
+     "within_10deg": 0.748,
+     "within_20deg": 0.966,
+     "median_shift_a": 10.53,
+     "within_10a": 0.433
+    }
+   },
+   "5": {
+    "name": "005_subtomorefine_Cfix11344",
+    "particles": 1879,
+    "apix": 5.28000020980835,
+    "box": 64,
+    "resolution_a": 24.14,
+    "fsc_set": {
+     "resolution_corrected_a": 24.137,
+     "resolution_tight_a": 24.137,
+     "resolution_loose_a": 25.994,
+     "resolution_spherical_a": 25.994,
+     "resolution_unmasked_a": 25.994,
+     "resolution_regularised_a": 18.773,
+     "resolution_regularised_interp_a": 18.024
+    },
+    "crossings": {
+     "corrected": {
+      "first_below_a": 22.53,
+      "last_at_or_above_a": 18.77
+     },
+     "tight": {
+      "first_below_a": 22.53,
+      "last_at_or_above_a": 18.77
+     },
+     "loose": {
+      "first_below_a": 24.14,
+      "last_at_or_above_a": 19.88
+     },
+     "spherical": {
+      "first_below_a": 24.14,
+      "last_at_or_above_a": 19.88
+     },
+     "unmasked": {
+      "first_below_a": 24.14,
+      "last_at_or_above_a": 25.99
+     },
+     "regularised": {
+      "first_below_a": 17.79,
+      "last_at_or_above_a": 18.77
+     }
+    },
+    "validation": "unknown",
+    "not_a_test": "not a test: the crossing lies in or near the band the halves shared",
+    "seconds": 110.7,
+    "iter_seconds": [
+     35.0,
+     35.0,
+     35.0
+    ],
+    "direct": null,
+    "emd": null,
+    "model": null,
+    "poses": {
+     "n": 1879,
+     "G_angle_deg": 0.28,
+     "offset_a": [
+      -0.3,
+      -0.2,
+      0.0
+     ],
+     "median_angle_deg": 5.51,
+     "mean_angle_deg": 6.89,
+     "within_10deg": 0.796,
+     "within_20deg": 0.978,
+     "median_shift_a": 10.25,
+     "within_10a": 0.47
+    }
+   },
+   "8": {
+    "name": "008_subtomorefine_D11344_at",
+    "particles": 1864,
+    "apix": 5.28000020980835,
+    "box": 64,
+    "resolution_a": 24.14,
+    "fsc_set": {
+     "resolution_corrected_a": 24.137,
+     "resolution_tight_a": 24.137,
+     "resolution_loose_a": 25.994,
+     "resolution_spherical_a": 25.994,
+     "resolution_unmasked_a": 25.994,
+     "resolution_regularised_a": 17.785,
+     "resolution_regularised_interp_a": 17.709
+    },
+    "crossings": {
+     "corrected": {
+      "first_below_a": 22.53,
+      "last_at_or_above_a": 18.77
+     },
+     "tight": {
+      "first_below_a": 22.53,
+      "last_at_or_above_a": 18.77
+     },
+     "loose": {
+      "first_below_a": 24.14,
+      "last_at_or_above_a": 19.88
+     },
+     "spherical": {
+      "first_below_a": 24.14,
+      "last_at_or_above_a": 19.88
+     },
+     "unmasked": {
+      "first_below_a": 24.14,
+      "last_at_or_above_a": 25.99
+     },
+     "regularised": {
+      "first_below_a": 16.9,
+      "last_at_or_above_a": 17.79
+     }
+    },
+    "validation": "unknown",
+    "not_a_test": "not a test: the crossing lies in or near the band the halves shared",
+    "seconds": 10.2,
+    "iter_seconds": [
+     3.9
+    ],
+    "direct": null,
+    "emd": null,
+    "model": null,
+    "poses": {
+     "n": 1864,
+     "G_angle_deg": 0.15,
+     "offset_a": [
+      -0.4,
+      -0.4,
+      0.2
+     ],
+     "median_angle_deg": 4.97,
+     "mean_angle_deg": 6.16,
+     "within_10deg": 0.838,
+     "within_20deg": 0.986,
+     "median_shift_a": 10.03,
+     "within_10a": 0.495
+    }
+   }
+  }
+ },
+ "nucleosomes_11344_poses": {
+  "source": "<run dir>/compare11344/arms/pose_agreement.json",
+  "data": {
+   "deposited vs celeris_C": {
+    "n": 1879,
+    "median_angle_deg": 5.94,
+    "within_5deg": 0.351,
+    "within_10deg": 0.754,
+    "centre_offset_a": [
+     -5.22,
+     -5.16,
+     -6.34
+    ],
+    "median_shift_a": 4.33,
+    "median_raw_shift_a": 10.49
+   },
+   "deposited vs celeris_Cfix": {
+    "n": 1879,
+    "median_angle_deg": 5.59,
+    "within_5deg": 0.415,
+    "within_10deg": 0.796,
+    "centre_offset_a": [
+     -5.2,
+     -5.13,
+     -6.27
+    ],
+    "median_shift_a": 3.96,
+    "median_raw_shift_a": 10.23
+   },
+   "deposited vs dynamo": {
+    "n": 1879,
+    "median_angle_deg": 5.0,
+    "within_5deg": 0.498,
+    "within_10deg": 0.835,
+    "centre_offset_a": [
+     -5.14,
+     -5.15,
+     -6.07
+    ],
+    "median_shift_a": 3.54,
+    "median_raw_shift_a": 9.98
+   },
+   "celeris_C vs celeris_Cfix": {
+    "n": 1879,
+    "median_angle_deg": 2.5,
+    "within_5deg": 0.8,
+    "within_10deg": 0.911,
+    "centre_offset_a": [
+     0.01,
+     0.02,
+     -0.01
+    ],
+    "median_shift_a": 1.29,
+    "median_raw_shift_a": 1.29
+   },
+   "celeris_C vs dynamo": {
+    "n": 1879,
+    "median_angle_deg": 3.85,
+    "within_5deg": 0.624,
+    "within_10deg": 0.852,
+    "centre_offset_a": [
+     0.04,
+     0.08,
+     0.03
+    ],
+    "median_shift_a": 2.35,
+    "median_raw_shift_a": 2.37
+   },
+   "celeris_Cfix vs dynamo": {
+    "n": 1879,
+    "median_angle_deg": 3.01,
+    "within_5deg": 0.72,
+    "within_10deg": 0.892,
+    "centre_offset_a": [
+     0.04,
+     0.03,
+     0.06
+    ],
+    "median_shift_a": 1.66,
+    "median_raw_shift_a": 1.7
+   }
+  }
+ },
+ "nucleosomes_11344_dynamo_h1_time": {
+  "source": "<run dir>/compare11344/dynamo/b64/projects/D11344_h1_time.json",
+  "data": {
+   "project": "D11344_h1",
+   "gpu": "0",
+   "setup_s": 12.259243114,
+   "run_s": 293.429960351
+  }
+ },
+ "nucleosomes_11344_dynamo_h2_time": {
+  "source": "<run dir>/compare11344/dynamo/b64/projects/D11344_h2_time.json",
+  "data": {
+   "project": "D11344_h2",
+   "gpu": "0",
+   "setup_s": 10.611304901,
+   "run_s": 294.519257536
+  }
+ }
+}

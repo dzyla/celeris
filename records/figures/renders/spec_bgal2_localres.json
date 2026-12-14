@@ -1,0 +1,1 @@
+{"maps": [{"job": "15", "which": "sharpened"}], "surface": "solid", "style": "paper", "lighting": "soft", "outlines": true, "background": "white", "level": {"sigma": 3}, "size": 384, "dust": true, "smooth": true, "camera": {"axis": "z", "turn_deg": [0, 20, 0], "zoom": 1.75}, "localres": true, "localres_range": [2.6, 3.5]}

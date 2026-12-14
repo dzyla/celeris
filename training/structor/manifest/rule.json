@@ -1,0 +1,29 @@
+{
+ "description": "How manifest/split.json was made (training/structor/fetch.py list + split). The EMDB search and the RCSB cluster file change as entries are released: running list + split again gives another split, so split.json is the record of the entries the structor-w1 weights were trained, validated and tested on.",
+ "source": {
+  "entries": "EMDB search API (https://www.ebi.ac.uk/emdb/api/search/), one query per release year 2014-2026: structure_determination_method singleParticle, resolution 2.0-4.5 A, fitted_pdbs present; 32,215 rows in entries.csv",
+  "clusters": "RCSB clusters-by-entity-30.txt (30 % sequence identity, https://cdn.rcsb.org/resources/sequence/clusters/clusters-by-entity-30.txt)",
+  "maps": "https://ftp.ebi.ac.uk/pub/databases/emdb/structures/<EMDB>/map/emd_<N>.map.gz",
+  "models": "https://files.rcsb.org/download/<pdb>.cif.gz"
+ },
+ "filters": [
+  "exactly one fitted PDB entry",
+  "map size at most 250,000 kB",
+  "resolution 2.0-4.5 A",
+  "the PDB entry has an entity in the RCSB 30 % clusters (a protein chain)"
+ ],
+ "selection": {
+  "shuffle": "random.Random(0).shuffle over the filtered entries",
+  "resolution_bins_A": [[2.0, 2.5], [2.5, 3.0], [3.0, 3.5], [3.5, 4.0], [4.0, 4.5]],
+  "per_bin": "n // 5 entries per bin, taken in shuffled order; an entry is skipped when it shares a 30 % cluster with an entry already chosen (at most one entry per cluster)",
+  "train": {"n": 650, "released": "before 2024-01-01"},
+  "test": {"n": 40, "released": "from 2025-06-01", "excludes": "every cluster of the training entries"},
+  "val": {"n": 25, "released": "2024-01-01 to 2024-12-31", "excludes": "every cluster of the training and test entries"}
+ },
+ "preprocessing": "fetch.py get: the map resampled to ~1 A voxels by an exact Fourier crop / pad, normalised as (x - median) / (p99.99 - median) of the whole map, cropped to the model's box + 10 A, stored as float16; the model's C-alpha, N, C, P, C4' and heavy atoms in the crop's voxel frame. An entry whose model does not sit in the map (mean normalised density at its atoms < 0.25 in p99.5 units) or has fewer than 30 C-alphas + P atoms is left out.",
+ "revisions": {
+  "split.json": "the current split, as fetch.py split makes it (val excludes the test clusters as well as the training clusters). The fine-tuned detector of structor-w1 was validated (checkpoint choice) on this val list; the linker's validation cache was made from it too.",
+  "split_v1_val.json": "an earlier revision whose val list did not exclude the test clusters: one val entry differs (EMD-43099 instead of EMD-36029); train and test are identical. The base detectors S and M were trained by an earlier train.py while this val list was current."
+ },
+ "not_in_split": "fetch.py extend adds a 'train_ext' list (2,315 further pre-2024 entries, at most 3 per cluster counting the training entries, none sharing a cluster with val or test). It was not used for the detector or the linker; the second-stage network of structor-w2 was trained on it. manifest/split_ext.json = split.json plus that train_ext list; manifest/train_full.json = every 7th train_ext entry (331), used as whole maps (dl_full.py)."
+}

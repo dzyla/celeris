@@ -1,0 +1,192 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+  SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+  Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+  terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+-->
+
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installation · Celeris</title>
+<meta name="description" content="Installing Celeris from a release with its installer, or with conda or uv, for NVIDIA, AMD, Intel and Apple GPUs or the CPU, and the first run of the dashboard.">
+<meta property="og:title" content="Installation · Celeris">
+<meta property="og:description" content="Installing Celeris from a release with its installer, or with conda or uv, for NVIDIA, AMD, Intel and Apple GPUs or the CPU, and the first run of the dashboard.">
+<meta property="og:image" content="assets/dashboard_refine3d.jpg">
+<meta name="theme-color" content="#F6F7F9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1014" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html"><img src="assets/logo.svg" alt="" width="26" height="26">Celeris <span class="ver">alpha<!-- package-version --></span></a>
+<nav class="nav" aria-label="Pages">
+<a href="index.html">Overview</a>
+<a href="single-particle.html">Single particle</a>
+<a href="tomography.html">Tomography</a>
+<a href="helical.html">Helical and stain</a>
+<a href="models.html">Models</a>
+<a href="python.html">Python</a>
+<a href="wiki/index.html">Wiki</a>
+<a href="benchmarks.html">Results</a>
+<a href="install.html" aria-current="page">Install</a>
+</nav>
+<div class="tools">
+<button class="iconbtn" id="theme" type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg></button>
+<a class="iconbtn" href="https://github.com/dzyla/celeris" aria-label="Celeris on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
+</div>
+</div></header>
+<main id="main" class="wrap">
+<div class="pagehead">
+<p class="kicker">Installation</p>
+<h1>Install and first run</h1>
+<p class="lede">Download the latest <a href="https://github.com/dzyla/celeris/releases">release</a>, unpack it and run the
+install file. The installer chooses the PyTorch build for the GPU and needs no administrator rights.</p>
+<ul class="toc"><li><a href="#release">Release install</a></li><li><a href="#manual">Manual installation</a></li>
+<li><a href="#conda">conda</a></li><li><a href="#uv">uv</a></li><li><a href="#gpus">Other GPUs</a></li>
+<li><a href="#run">First run</a></li><li><a href="#update">Updates and tests</a></li></ul>
+</div>
+
+<section class="block" id="release" aria-labelledby="rl-h">
+<h2 id="rl-h">Install a release</h2>
+<p>Download <i>Source code (zip)</i> of the latest
+<a href="https://github.com/dzyla/celeris/releases">release</a> and unpack the whole zip.</p>
+<div class="tabs" data-tabs="rel" role="tablist"><button type="button" data-tab="win">Windows</button><button type="button" data-tab="mac">macOS</button><button type="button" data-tab="linux">Linux, WSL, clusters</button></div>
+<div data-tabpanel="rel:win"><p>Double-click install.bat. At "Windows protected your PC", click <i>More info</i>, then
+<i>Run anyway</i>.</p></div>
+<div data-tabpanel="rel:mac"><p>Double-click install.command. If macOS refuses to open it, right-click it and choose
+<i>Open</i>.</p></div>
+<div class="code" data-tabpanel="rel:linux"><pre>cd celeris-&lt;version&gt;
+sh install.sh                                <span class="c"># on a cluster's login node: sh install.sh --cluster</span></pre></div>
+<p>The installer puts Python, PyTorch and Celeris (about 4 GB) in a folder of your own, checks the GPU with
+<code>celeris doctor</code> and opens the dashboard. <code>sh install.sh --help</code> lists its options
+(<a href="https://github.com/dzyla/celeris/blob/main/docs/clusters.md#install-on-the-cluster">clusters</a>).</p>
+<dl class="kv">
+<dt>Updating</dt><dd>Close the dashboard before updating, then run the newer release's install file. For a custom
+installation, pass <code>--prefix</code> with the original folder when updating or uninstalling with the install file.</dd>
+<dt>Updates from git</dt><dd>Run <code>sh install.sh --git</code> on Linux, WSL or macOS; on Windows
+<code>.\install.bat --git</code> in PowerShell or <code>install.bat --git</code> in Command Prompt. The dashboard can
+then update itself from the repository.</dd>
+<dt>Managed updates</dt><dd><code>--updates off</code>, <code>notify</code> or <code>allowed</code> sets the policy for
+every account (<a href="https://github.com/dzyla/celeris/blob/main/docs/admin-config.md">administrator's configuration</a>).</dd>
+<dt>Uninstalling</dt><dd>Settings <span class="arr" role="img" aria-label="then"><svg viewBox="0 0 14 10" aria-hidden="true"><path d="M1 5h11M8 1.5 12 5 8 8.5"/></svg></span> Apps on Windows, <i>Uninstall Celeris</i> on macOS,
+<code>celeris uninstall</code> on Linux. Projects and data are never removed.</dd>
+</dl>
+</section>
+
+<section class="block" id="manual" aria-labelledby="mn-h">
+<h2 id="mn-h">Manual installation (for development)</h2>
+<p>A Git checkout in a Python 3.12 environment with a GPU build of PyTorch 2.6 or newer. Minimum NVIDIA driver versions
+(Linux / Windows and WSL):</p>
+<p>cu132 580 on both; cu128 570.26 / 570.65; cu126 525.60.13 / 527.41; cu118 450.80.02 / 452.39. GB10 GPUs require cu132 or cu130.</p>
+<p>The installer uses PyTorch 2.15.0 where it is published, and an earlier pinned version for the other builds.</p>
+</section>
+
+<section class="block" id="conda" aria-labelledby="cd-h">
+<h2 id="cd-h">With conda</h2>
+<div class="code"><pre>git clone https://github.com/dzyla/celeris.git
+cd celeris
+conda create -n celeris python=3.12 -y
+conda activate celeris
+pip install torch --index-url https://download.pytorch.org/whl/cu132   <span class="c"># the build matching the GPU driver</span>
+pip install -e .                                                       <span class="c"># celeris, celeris-web, celeris-mcp, exemplar</span></pre></div>
+<p class="small muted"><code>celeris doctor</code> says whether the installed build runs on the GPU.</p>
+</section>
+
+<section class="block" id="uv" aria-labelledby="uv-h">
+<h2 id="uv-h">With uv, without conda</h2>
+<p><a href="https://docs.astral.sh/uv/">uv</a> creates the environment in <code>.venv</code> and downloads Python 3.12 if
+needed.</p>
+<dl class="kv">
+<dt>PowerShell</dt><dd>Activate with <code>.\.venv\Scripts\Activate.ps1</code>; CPU mode
+<code>$env:CELERIS_DEVICE = "cpu"</code>.</dd>
+<dt>Command Prompt</dt><dd>Activate with <code>.venv\Scripts\activate.bat</code>; CPU mode
+<code>set CELERIS_DEVICE=cpu</code>.</dd>
+</dl>
+<div class="tabs" data-tabs="uv" role="tablist"><button type="button" data-tab="cuda">NVIDIA</button><button type="button" data-tab="rocm">AMD</button><button type="button" data-tab="cpu">CPU only</button></div>
+<div class="code" data-tabpanel="uv:cuda"><pre>git clone https://github.com/dzyla/celeris.git
+cd celeris
+uv venv --python 3.12 --seed
+. .venv/bin/activate
+uv pip install torch --index-url https://download.pytorch.org/whl/cu132
+uv pip install -e .</pre></div>
+<div class="code" data-tabpanel="uv:rocm"><pre>git clone https://github.com/dzyla/celeris.git && cd celeris
+uv venv --python 3.12 --seed
+. .venv/bin/activate
+uv pip install torch --index-url https://download.pytorch.org/whl/rocm7.1
+uv pip install -e .</pre></div>
+<div class="code" data-tabpanel="uv:cpu"><pre>git clone https://github.com/dzyla/celeris.git
+cd celeris
+uv venv --python 3.12 --seed
+. .venv/bin/activate
+uv pip install torch --index-url https://download.pytorch.org/whl/cpu
+uv pip install -e .
+export CELERIS_DEVICE=cpu                    <span class="c"># tests and small jobs without a GPU</span></pre></div>
+<p class="small muted"><code>uv run --no-sync celeris-web --open</code> runs the dashboard without changing the
+environment's packages.</p>
+</section>
+
+<section class="block" id="gpus" aria-labelledby="gp-h">
+<h2 id="gp-h">Other GPUs and systems</h2>
+<dl class="kv">
+<dt>NVIDIA</dt><dd>CUDA on Linux, WSL2 and Windows.</dd>
+<dt>AMD</dt><dd>AMD (ROCm): best effort, tested on an MI100 (<a href="https://github.com/dzyla/celeris/blob/main/docs/amd-gpu-guide.md">AMD guide</a>).</dd>
+<dt>Intel</dt><dd>Arc GPUs through XPU, on Windows (<a href="https://github.com/dzyla/celeris/blob/main/docs/intel-gpu-guide.md">Intel guide</a>).</dd>
+<dt>Apple Silicon</dt><dd>Metal through MPS (<a href="https://github.com/dzyla/celeris/blob/main/docs/apple-silicon-guide.md">Apple Silicon guide</a>).</dd>
+<dt>CPU</dt><dd><code>CELERIS_DEVICE=cpu</code>, for tests and small maps.</dd>
+</dl>
+</section>
+
+<section class="block" id="run" aria-labelledby="rn-h">
+<h2 id="rn-h">First run</h2>
+<div class="code"><pre>celeris-web --open                           <span class="c"># dashboard at http://127.0.0.1:8765</span>
+ssh -L 8765:localhost:8765 gpu-machine       <span class="c"># from another computer</span></pre></div>
+<p><i>New project…</i> on the start page makes a project; <i>Project <span class="arr" role="img" aria-label="then"><svg viewBox="0 0 14 10" aria-hidden="true"><path d="M1 5h11M8 1.5 12 5 8 8.5"/></svg></span> Tutorials…</i> downloads a public data set and
+queues the jobs from movies to a map.</p>
+<p>Every dashboard needs a login; <code>celeris web --show-password</code> prints the account's password. When your own dashboard already serves the port, the start reuses
+it; when another program has the port, a new dashboard uses the next free port.</p>
+</section>
+
+<section class="block" id="update" aria-labelledby="up-h">
+<h2 id="up-h">Updates and tests</h2>
+<p>In a Git checkout, <i>Update and restart</i> in the dashboard pulls and restarts; running jobs continue. From a
+terminal, enable updates from scripts in <i>Project → Compute &amp; storage</i>, then run <code>celeris web update</code>.
+<code>pip install pytest httpx</code> and <code>pytest -q tests</code> run the tests.</p>
+<p class="small"><a href="https://github.com/dzyla/celeris/blob/main/docs/guide-shared.md">User guide: the dashboard, its password and updates</a></p>
+</section>
+</main>
+<footer class="foot"><div class="wrap">
+<div>
+<p><b>Celeris</b> is alpha software<!-- package-version-detail -->, developed by Dawid S. Zyla at the University of Colorado Anschutz Medical
+Campus. It is source-available under the <a href="https://github.com/dzyla/celeris/blob/main/LICENSE">PolyForm Noncommercial
+License 1.0.0</a>: academic and non-profit use is free; commercial use, including by or for a for-profit organisation, requires a commercial
+licence from <a href="https://www.cuanschutz.edu/cu-innovations">CU Anschutz Innovations</a>. Celeris comes with no warranty.</p>
+<p>The charts on this site are drawn by <a href="https://github.com/dzyla/celeris/blob/main/scripts/site_figures.py">scripts/site_figures.py</a>
+from the recorded measurements, and the map images by the dashboard viewer's path tracer from public data. The site loads no external scripts,
+fonts or trackers.</p>
+</div>
+<div><h4>Pages</h4><ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="single-particle.html">Single particle</a></li>
+<li><a href="tomography.html">Tomography</a></li>
+<li><a href="helical.html">Helical filaments and negative stain</a></li>
+<li><a href="models.html">Atomic models</a></li>
+<li><a href="python.html">Python, command line and MCP</a></li>
+<li><a href="benchmarks.html">Measured results</a></li>
+<li><a href="install.html">Installation</a></li>
+</ul></div>
+<div><h4>Documents</h4><ul>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/guide-spa.md">User guides</a></li>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/wiki/index.md">Wiki: methods and equations</a></li>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/results.md">All measured results</a></li>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/python-api.md">Python API reference</a></li>
+<li><a href="https://github.com/dzyla/celeris/issues">Report an issue</a></li>
+</ul></div>
+</div></footer>
+</body>
+</html>

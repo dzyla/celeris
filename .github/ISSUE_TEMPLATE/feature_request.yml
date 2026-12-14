@@ -1,0 +1,26 @@
+# Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+# terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+
+name: Suggestion
+description: A job type, setting, file format or workflow that Celeris does not offer, or a change to an existing one.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you would like to do
+      description: The processing step or task, and how you do it today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+      description: What Celeris could do, and on which data it could be tested (EMPIAR / EMDB entries if public).
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it matters for your work
+      description: How often you would use it, and what it would replace in your current processing.

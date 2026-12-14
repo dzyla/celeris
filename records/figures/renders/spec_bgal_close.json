@@ -1,0 +1,2 @@
+{"model": "104", "model_mode": "sticks", "surface": "mesh", "color_by": "element", "style": "paper", "colors": {"base": "#2a78d6"},
+ "level": {"sigma": 4.5}, "size": 384, "smooth": false, "camera": {"residue": "A:62", "span_a": 20}, "background": "white"}

@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Sun Mar 17 07:36:32 2024
+ ++++ with the following command(s): 
+`which relion_tomo_subtomo_mpi` --i Polish/job060/optimisation_set.star --theme classic --o Extract/job061/ --b 512 --crop 192 --bin 1 --max_dose 50 --min_frames 1 --float16  --stack2d  --j 12  --pipeline_control Extract/job061/
+ ++++ 

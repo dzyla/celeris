@@ -1,0 +1,592 @@
+/*
+ * Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ * Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+ * terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+ */
+
+/* The job pages' layout system, loaded after project.html's own styles: the colours, type
+   and parts stay there; this file sizes and places them. Sizes follow the window through clamp() and, inside a job
+   page, the page's own width (container queries on .jpage, named jp): the rail takes 230 - 320 px, so the page - not
+   the window - decides when a hero gets its side panel. Breakpoints of the job area: < 56rem one column; >= 56rem
+   hero + side panel; >= 100rem wide side panels go to two columns (their own container queries). */
+:root {
+  --rail-w: clamp(248px, 19vw, 318px);
+  --gut: clamp(12px, 1.3vw, 28px);           /* page gutter */
+  --gap: clamp(10px, .8vw, 16px);            /* between the parts of a page */
+  --pad: clamp(10px, .75vw, 14px);           /* inside a card */
+  --t-title: clamp(17px, .45vw + 11.5px, 22px);
+  --t-num: clamp(16px, .35vw + 11.5px, 21px);
+  --page-max: 3000px;                        /* a job page on a 4K screen: centred, not stretched (2240 left an empty band on 2560 px) */
+}
+/* Job builder: one connection group per input, with explicit cardinality and connection state. */
+.jobinputs > .help { color: var(--ink3); font-size: 13px; line-height: 1.5; }
+.fr.ingroup { margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: 9px; }
+.fr.ingroup.inconnected { border-left-color: var(--data); }   /* the accent: green is "finished" */
+.fr.ingroup.inmissing { border-left-color: var(--serious); }
+.inrequirements { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; color: var(--ink3); font-size: 12px; margin-bottom: 8px; max-width: 680px; }
+.instate { color: var(--data); margin-left: auto; font-weight: 500; }
+.inmissing .instate { color: var(--serious); }
+.ingroup > div { min-width: 0; }
+.ingroup .inpick { flex-wrap: wrap; }
+.ingroup .inpb { flex-wrap: wrap; }
+.ingroup .inpt { flex-basis: 12rem; overflow-wrap: anywhere; }
+.ingroup .insel-empty { flex-wrap: wrap; }
+.ingroup .jlist li { position: relative; padding-right: 64px; }
+.ingroup .jlist [data-remove-ref] { position: absolute; right: 0; top: 0; padding: 2px 6px; font-size: 11px; }
+.jobpaths { display: grid; gap: 8px; margin-bottom: 14px; }
+.jobpath { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.jobpath label { width: 6rem; flex: none; color: var(--ink3); font-size: 12px; }
+.jobpath input { flex: 1; min-width: 0; font: 12px ui-monospace, monospace; }
+.jobpath button { flex: none; }
+/* the rail: default width, or the width dragged to / the Flow view's lanes need (--rail-now, set by dash.js applyRail);
+   folded away to a thin strip; the grip on its edge resizes it (drag, arrow keys) and folds it (Enter, double-click) */
+.wrap { position: relative; grid-template-columns: var(--rail-now, var(--rail-w)) minmax(0, 1fr); height: calc(100dvh - 50px - var(--connection-h, 0px)); }
+.connection { height: 40px; display: flex; align-items: center; gap: 12px; padding: 4px 16px; background: var(--you-dim); border-bottom: 1px solid var(--you); font-size: 13px; }
+.connection[hidden] { display: none; }
+.connection button { margin-left: auto; padding: 3px 8px; white-space: nowrap; }
+.connection #connection-message { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.primarynav { display: flex; gap: 4px; flex: none; }
+.primarynav button { background: transparent; padding-inline: 8px; }
+.primarynav button[aria-current="page"] { color: var(--data); background: var(--data-dim); border-color: var(--data); }
+.top .narrowpage { display: none; }
+.homehead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.homehead > div:first-child { flex: 1 1 24rem; }
+.homeactions { display: flex; flex-wrap: wrap; gap: 6px; }
+.homebranch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.homebranch select { flex: 0 1 34rem; min-width: 0; max-width: 100%; }
+.homebranch .muted { font-size: 12.5px; }
+.home .stages4 { grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); }
+.home #home-evidence:empty { display: none; }
+.home #home-evidence .jchk { margin: 0; }
+.home .stc .stbig { font-size: clamp(22px, 2vw, 30px); }
+.jtgoals { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 18px; }
+.jtall > summary { cursor: pointer; padding: 12px 0; color: var(--ink2); font-weight: 600; }
+.jtall > summary:hover { color: var(--data); }
+.jtpane #picker-next { margin-bottom: 22px; }
+.jtpane #picker-suggestions .jtb { display: block; }
+.rgpage .rgc .body .rgevidence { font-size: 11.5px; }
+.rgpage .rgc .rgevidence.bad { color: var(--serious); }
+.rgpage .rgc .rgevidence.good { color: var(--good); }
+@media (max-width: 1100px) { .top .primarynav { display: none; } .top .narrowpage { display: block; } }
+@media (max-width: 600px) { .connection #connection-time { display: none; } }
+.wrap.flowing { grid-template-columns: var(--rail-now, clamp(300px, 24vw, 380px)) minmax(0, 1fr); }
+.wrap.railoff, .wrap.railoff.flowing { grid-template-columns: 0 minmax(0, 1fr); }
+.wrap.railoff > .rail { visibility: hidden; overflow: hidden; border: 0; }
+.railgrip { position: absolute; top: 0; bottom: 0; left: calc(var(--rail-now, var(--rail-w)) - 5px); width: 10px; z-index: 6; cursor: col-resize; touch-action: none; }
+.wrap.flowing > .railgrip { left: calc(var(--rail-now, clamp(300px, 24vw, 380px)) - 5px); }
+.railgrip::before { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; background: transparent; transition: background .12s; }
+.railgrip:hover::before, .railgrip.drag::before { background: var(--data); }
+.railgrip:focus-visible { outline: none; } .railgrip:focus-visible::before { background: var(--data); width: 3px; }
+.railgrip .railopen { display: none; }
+.wrap.railoff > .railgrip { left: 0; width: 18px; cursor: default; background: var(--surface); border-right: 1px solid var(--line); }
+.wrap.railoff > .railgrip::before { display: none; }
+.wrap.railoff > .railgrip .railopen { display: block; position: absolute; top: 8px; left: 1px; width: 16px; padding: 6px 0; font-size: 13px; border-radius: 5px; }
+.wrap.railoff > main { padding-left: 18px; }
+.railbar .railfold { padding: 2px 8px; font-size: 14px; line-height: 1.2; margin-left: 4px; }
+.railbar { gap: 6px; } .railbar h2 { margin-right: auto; }
+@media (max-width: 900px) { .wrap, .wrap.flowing { grid-template-columns: 1fr; } .railgrip, .railbar .railfold { display: none; } }
+/* under 900 px the rail is folded away: the top bar's Jobs (dash.js railNarrow, .railshow) opens it over the page, a
+   scrim beside it closes it; the top bar stays at the top (sticky) so the list hangs under it */
+.railtog, .railscrim { display: none; }
+@media (max-width: 900px) {
+  .top { position: sticky; top: 0; z-index: 46; }
+  .top .railtog { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; padding: 6px 8px; font-size: 13px; }
+  .top .railtog[aria-expanded="true"] { color: var(--ink); border-color: var(--line); background: var(--well); }
+  .top .railtog.asks::after { content: ""; width: 7px; height: 7px; margin-left: 4px; border-radius: 50%; background: var(--you); }
+  .wrap > .rail, .wrap.railoff > .rail { position: fixed; top: 50px; left: 0; bottom: 0; z-index: 45; width: min(22rem, 88vw);
+    max-height: none; overflow-y: auto; border-right: 1px solid var(--axis); box-shadow: 0 8px 28px rgb(0 0 0 / .5);
+    visibility: hidden; transform: translateX(-104%); transition: transform .18s ease, visibility 0s linear .18s; }
+  .wrap.railshow > .rail, .wrap.railshow.railoff > .rail { visibility: visible; transform: none; transition: transform .18s ease; }
+  .wrap.railshow > .railscrim { display: block; position: fixed; inset: 50px 0 0 0; z-index: 44; background: color-mix(in srgb, var(--plane) 55%, transparent); }
+  .wrap.railoff > main { padding-left: 0; }
+  .lnform { scroll-margin-top: 50px; }   /* the top bar's height: Add a cluster / Review (compute.js) scrolls the form to below it */
+}
+@media (max-width: 900px) and (prefers-reduced-motion: reduce) { .wrap > .rail, .wrap.railshow > .rail { transition: none; } }
+@media (max-width: 600px) { .top .railtog .rtl { display: none; } }
+
+/* ------------------------------------------------------------------ the page */
+.jpage { container: jp / inline-size; max-width: var(--page-max); margin-inline: auto; padding: 0 var(--gut) 8px; gap: var(--gap); }
+/* the Live page's stage view (live.js #lfhead + #stage) shows a job's page view: the same container, so its hero is the
+   job page's (the micrograph beside its side panel, not one column 1,200 px tall) */
+.lv-focus { container: jp / inline-size; min-width: 0; }
+.jpage > .jhead { padding: clamp(10px, 1.1vw, 18px) 0 0; }
+.jhead { gap: 8px 14px; flex-wrap: wrap; align-items: flex-start; }
+/* icon, title and actions on the title's line: centred on a header of three lines, the icon and the buttons floated
+   beside the "next" list, below the title */
+.jhead > .ico.big { margin-top: -2px; }
+.jhead .title { flex: 1 1 30rem; }   /* on a narrow page the actions go under the title, so its sub line keeps the width (4 lines at 1280 px) */
+.jhead h1 { font-size: var(--t-title); }
+.jhead .sub { font-size: 12.5px; gap: 2px 14px; }
+.jhead .acts { gap: 6px; margin-left: auto; justify-content: flex-end; }
+.jhead .acts > button, .jhead .acts .nextslot > button, .jhead .menu summary { padding: 5px 11px; font-size: 12.5px; }
+.ico.big { width: clamp(30px, 2vw, 38px); height: clamp(30px, 2vw, 38px); }
+
+/* inputs and key numbers: one row - the input jobs as compact cards, then the strip, as wide as its numbers need
+   (it fills the row only when it has to wrap) */
+.jtop, .jtop.withins { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.jtop .jflow { flex: 0 1 auto; flex-wrap: wrap; max-width: 100%; gap: 8px; }
+.jtop .jcard { max-width: 19rem; padding: 4px 10px 4px 4px; gap: 8px; }
+.jtop .jcard .snap { width: clamp(48px, 3.6vw, 72px); } .jtop .jcard .snap.none { width: 36px; }
+.jtop .jcard .jct span { font-size: 11.5px; }
+/* the strip: one row of --n cells (set where it is filled), each at most 16rem - a page with two numbers gets a short
+   strip, not two stretched cells; a narrow page wraps them */
+/* at most 16rem a cell for 1-3 cells; from 4 cells the strip spans the row, as the cards under it (Import's 4 ended
+   short of them): max() of the cap and (n - 3) x 100vw, which is negative below 4 */
+.jtop .kstrip { flex: 1 1 calc(var(--n, 6) * 7.5rem); max-width: max(calc(var(--n, 6) * 16rem), calc((var(--n, 6) - 3) * 100vw)); min-height: 0; }
+.kstrip { display: grid; grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)); min-height: 0; }
+.kstrip > .kc { min-width: 0; padding: 7px 14px 6px; }
+@container jp (max-width: 48rem) { .kstrip { grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); } }
+/* a narrow page: the inputs are named in the header's "from" line (and under Made from), the numbers take the row */
+@container jp (max-width: 80rem) { .jtop .jflow { display: none; } .jtop .kstrip { flex: 1 1 100%; } }
+.kstrip.local { margin-bottom: var(--gap); }
+.kc .v { font-size: var(--t-num); }
+.kc .v small { font-size: 12px; }
+/* a caption reads whole: as many lines as it needs (the cell grows), never cut to "particle tracks, rms (me…" - a
+   qualifier such as "(optimistic)" is part of the number, and the Numbers card leaves out what the strip shows */
+.kc .c { font-size: 12px; white-space: normal; overflow-wrap: anywhere; display: block; overflow: visible;
+  text-overflow: clip; line-height: 1.25; }
+.kc .v { white-space: nowrap; }
+.kc .spark { position: static; display: block; width: 100%; max-width: 9rem; height: 12px; margin-top: 3px; opacity: .8; }
+@media (max-width: 1600px) { .kstrip > .kc { padding: 7px 12px 6px; } .kstrip .kc .v { font-size: var(--t-num); } .kstrip .kc .spark { display: block; } }
+
+/* the hero: the main result, sized to the window below the page head (--hero-h, fitHero), with a side panel from
+   56rem of page width */
+.jpage { --side-w: clamp(17.5rem, 27cqi, 30rem); }
+.hero, .imhero, .numhero { grid-template-columns: minmax(0, 1fr); }
+@container jp (min-width: 56rem) {
+  .hero { grid-template-columns: minmax(0, 1fr) var(--side-w); }
+  .imhero { grid-template-columns: minmax(0, 1.7fr) minmax(19rem, 1fr); } .imhero > .imtab { order: -1; }   /* narrow: the jobs it made first */
+  .numhero { grid-template-columns: minmax(0, 1.9fr) minmax(18rem, 1fr); } .numhero.nofig { grid-template-columns: 1fr; }
+  .l3grid { grid-template-columns: minmax(0, 1fr) var(--side-w); }
+}
+@container jp (max-width: 56rem) { .l3grid { grid-template-columns: 1fr; } }
+/* map pages (.vgrid): see "the reading order" below - the evidence column stays one card wide at any width (two
+   columns of cards beside an open 3D viewer and its inspector read as four columns at 2560 px) */
+/* the still picture of the map, with the strip of views and its caption below it inside the window */
+.v3still { min-height: clamp(300px, calc(var(--hero-h) - 230px), 860px); }
+.v3still img { width: auto; max-width: min(100%, 900px); max-height: max(160px, calc(var(--hero-h) - 330px)); object-fit: contain; }
+.v3still:not(:has(img)) { min-height: clamp(220px, calc(var(--hero-h) * .5), 420px); }
+.vrow { grid-template-columns: repeat(9, minmax(0, 168px)); justify-content: start; }
+.hside { gap: var(--gap); }
+.panel, .vcard { padding: var(--pad) calc(var(--pad) + 2px); }
+.vside { gap: var(--gap); }
+
+/* results: figures in cards of one size; a lone wide figure takes the row */
+.rgrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr)); gap: var(--gap); }
+.rgrid .plot img, .rcard > img { max-height: min(520px, 62vh); }
+.fig:not(.big) .plot img { max-height: min(460px, 60vh); }
+.outs { grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr); gap: var(--gap); }
+@container jp (max-width: 62rem) { .outs { grid-template-columns: 1fr; } }
+.nexts { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+.pane { padding: 14px 0 48px; }
+.tabs { margin-top: 0; padding-top: 6px; }
+
+/* the slot for cards that belong to a page type but not to its hero (per-class statistics of a multi-class job ...):
+   below the hero, before Results, in the results grid's columns */
+.jcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr)); gap: var(--gap); }
+.jcards:empty { display: none; }
+
+/* ------------------------------------------------------------------ the run strip
+   a running job's stages (dash.js runStrip, pages.js ImportParticles, tomoview.js) and its time left beside them. The
+   stages are cells of at least --rs-cell that wrap to more rows when the page is narrow, so any number of them fits
+   the page's width (one column per stage pushed 8 or 12 of them past its right edge). A stage name takes up to two
+   lines, and the cells are as wide as the longest name needs for that (--rs-name: its length in characters, set by
+   dash.js runStrip; 8.5rem to 13rem): at 1440 px the 12 stages of a mask job were cut to ~16 characters on one line.
+   A name longer still ends in an ellipsis on its second line (the whole name is the cell's title). With such names
+   (.rs2) every stage's head is two lines tall, so the bars of a row stay level. The running stage takes two cells
+   where the strip has room for two, and its detail line ("rotamers placed: 5 of 48 residue groups") goes under its
+   bar at the stage's full width, not in a narrow column beside its name. Below 44rem of page the time left goes under
+   the stages. */
+.rsteps { --rs-cell: clamp(8.5rem, calc(3rem + var(--rs-name, 0) * 0.25rem), 13rem); container: rsteps / inline-size;
+  display: grid; gap: 10px 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--rs-cell)), 1fr)); }
+@container rsteps (min-width: 18rem) { .rstep.now { grid-column: span 2; } }
+.rstep { min-width: 0; }
+.rsh { min-width: 0; }
+.rsteps.rs2 .rsh { min-height: 2.5em; }
+.rsh > b, .rsh > .rslog { min-width: 0; line-height: 1.25; text-align: left; }
+.rsh > b, .rsh .rsn { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow: hidden; overflow-wrap: break-word; white-space: normal; }
+.rsh > .muted { flex: none; white-space: nowrap; }
+.rsub { margin-top: 5px; font-size: 12px; line-height: 1.35; color: var(--ink2); overflow-wrap: anywhere; }
+.reta { white-space: normal; max-width: 18rem; }     /* (a long note after the time left wraps in its column) */
+@container jp (max-width: 44rem) { .runstrip { grid-template-columns: minmax(0, 1fr); } .reta { text-align: left; max-width: none; } }
+
+/* ------------------------------------------------------------------ movie jobs: the micrograph panel
+   the micrograph as tall as the hero allows at its own aspect (--ar), never leaving the side less than --side-min */
+.mphero { --side-min: clamp(17.5rem, 30cqi, 26rem); }
+@container jp (min-width: 56rem) {
+  .mphero { grid-template-columns: minmax(0, min(calc((var(--hero-h) - 34px) * var(--ar, 1)), calc(100% - var(--side-min) - var(--gap)))) minmax(var(--side-min), 1fr); }
+}
+.mpmic canvas { max-height: calc(var(--hero-h) - 40px); width: 100%; object-fit: contain; }
+/* the bar above the micrograph and its Tools panel (web/mictools.js CelerisMicTools.panel): the figure lets the panel
+   reach past a short micrograph; the canvases keep the rounded foot */
+.mpmic.mtp-host { overflow: visible; }
+.mpmic > .mtp-bar { border-radius: var(--r-hero) var(--r-hero) 0 0; }
+.mpcv { position: relative; overflow: hidden; background: #000; }
+.mpmic > .mpcv:last-child { border-radius: 0 0 var(--r-hero) var(--r-hero); }
+.mpcv.side { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+.mpcv canvas[hidden] { display: none; }
+.mpdnrow { display: flex; flex-direction: column; gap: 5px; } .mpdnrow[hidden] { display: none; }
+.mpdnrow .seg { display: flex; flex-wrap: wrap; } .mpdnrow .seg button { flex: 1; padding: 4px 6px; }
+.mpdnh { font-size: 12.5px; color: var(--ink); }
+/* a Denoise job: the micrograph alone, centred, its held-out line below */
+.mphero.dn { grid-template-columns: minmax(0, min(100%, calc((var(--hero-h) - 70px) * var(--ar, 1)))) !important; justify-content: center; }
+.mp.dn .mpmic canvas { max-height: calc(var(--hero-h) - 70px); }
+.mpmic .mpheld { font-size: 12.5px; color: var(--ink2); padding: 7px 10px; background: var(--surface); border-radius: 0 0 var(--r-hero) var(--r-hero); white-space: normal; }
+.mpmic .mpheld b { color: var(--data); font-weight: 600; }
+.mpgrid { gap: var(--gap); }
+/* the micrograph's numbers: each value beside its label (a table stretched to a wide card put them 500 px apart) */
+.mpctl .mpt { align-self: flex-start; max-width: 100%; }
+.mpctl .mpt td:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* MotionCtf: one grid of equal columns for the spectrum, the micrograph's numbers and its four plots (the plots'
+   wrapper takes no box: display contents), as many columns as the side holds at >= 15rem each, at most five; the 1D
+   CTF fit last, across the cells its row has left (2 / 3 columns: one cell, 4: three, 5: the row). The plots' heights
+   follow their cards' widths and their content (dash.js drawDetail); the spectrum is square in its cell. */
+.mc .mpgrid { grid-template-columns: minmax(0, 1fr); align-items: start; }
+.mc .mpgrid > .mcplots { display: contents; }
+.mc .mpps { max-width: none; }
+/* (the #mpctf spans below hold only until the first draw: drawDetail sets the span inline from the columns it finds) */
+@container (min-width: 31rem) { .mc .mpgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (min-width: 47rem) { .mc .mpgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (min-width: 63rem) { .mc .mpgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .mc #mpctf { grid-column: span 3; } }
+@container (min-width: 79rem) { .mc .mpgrid { grid-template-columns: repeat(5, minmax(0, 1fr)); } .mc #mpctf { grid-column: 1 / -1; } }
+/* Pick / DeepPick / filament picking: controls and the micrograph list | the threshold group (two columns when the
+   side is wide), the training numbers of a learned picker below the controls */
+.pk .mpgrid { grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 34rem) {
+  .pk .mpgrid { grid-template-columns: minmax(16rem, .9fr) minmax(0, 1.1fr); grid-template-rows: auto auto 1fr; grid-template-areas: "ctl th" "list th" "train th"; }
+  .pk .mpctl { grid-area: ctl; } .pk .thg { grid-area: th; } .pk .mpl { grid-area: list; } .pk .mptrain { grid-area: train; }
+}
+.pk .pkplots { display: none; }
+/* Extract (dash.js stageMicPanel exMode, pages.js stageExtract): Every micrograph first, then the micrograph with its
+   boxes - side: controls and the micrograph list | the clicked particle - then the particles, then the box */
+.mp.ex { display: flex; flex-direction: column; gap: calc(var(--gap) * 1.4); }
+.mp.ex > .jsec, .xextra > .jsec { margin: 0; }
+.xextra { display: flex; flex-direction: column; gap: calc(var(--gap) * 1.4); }
+.ex .mpmic canvas { cursor: pointer; }
+.ex .mpgrid { grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 34rem) {
+  .ex .mpgrid { grid-template-columns: minmax(15rem, 1fr) minmax(12rem, .8fr); grid-template-rows: auto 1fr; grid-template-areas: "list sel" "ctl sel"; }   /* the list (and its order menu) first: below the
+     micrograph's numbers it started under the window at 1440 x 900 */
+  .ex .mpctl { grid-area: ctl; } .ex .exsel { grid-area: sel; align-self: start; } .ex .mpl { grid-area: list; }
+}
+.exsel { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; min-width: 0; }
+.exsel figure { margin: 0; } .exsel img { width: 100%; max-width: 288px; aspect-ratio: 1; display: block; background: #000; border-radius: 6px; }
+.exsel figcaption { font-size: 11.5px; color: var(--ink3); margin-top: 3px; }
+.exsel .mpt td:last-child { overflow-wrap: anywhere; }
+.exselh { display: flex; flex-direction: column; gap: 1px; font-size: 13px; } .exselh .muted { font-size: 11.5px; overflow-wrap: anywhere; }
+.exleg { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; } .exleg:empty { display: none; }
+.exsw { display: inline-block; width: 11px; height: 8px; border: 2px solid; margin-right: 5px; vertical-align: -1px; } .exsw.dash { border-style: dashed; }
+.exdot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #DCDCDC; margin-right: 5px; vertical-align: 1px; }
+.xparts { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr); }
+@container jp (min-width: 56rem) { .xparts { grid-template-columns: minmax(0, 1fr) clamp(18rem, 30cqi, 30rem); } .xparts.noph { grid-template-columns: minmax(0, 1fr); } }
+.xph { display: grid; gap: var(--gap); align-content: start; } .xph > div { min-width: 0; min-height: 220px; }
+.xbsec .panel { max-width: 62rem; }
+.xbl { display: flex; flex-wrap: wrap; gap: 3px 14px; align-items: baseline; font-size: 13.5px; margin-bottom: 4px; }
+.xbl.muted { font-size: 12.5px; }
+.xbw { margin: 8px 0; padding: 8px 12px; border-radius: 8px; font-size: 13px; line-height: 1.45; border: 1px solid; }
+.xbw.bad { border-color: var(--serious); background: color-mix(in srgb, var(--serious) 12%, transparent); }
+.xbw.some { border-color: var(--you); background: color-mix(in srgb, var(--you) 10%, transparent); }
+table.xbt { max-width: 40rem; } table.xbt tr.tgt td { font-weight: 600; }
+.xbd { margin-top: 10px; } .xbd > summary { cursor: pointer; font-size: 13px; color: var(--ink2); } .xbd[open] > summary { margin-bottom: 8px; }
+.mpl { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.mpl .mplh { display: flex; align-items: center; gap: 8px; padding: 9px 12px 7px; font-size: 13px; }
+.mpl .mplh b { margin-right: auto; } .mpl .mplh select { font-size: 12px; padding: 2px 6px; }
+.mpl .mplw { overflow-y: auto; max-height: clamp(9rem, calc(var(--hero-h, 600px) * .42), 26rem); border-top: 1px solid var(--line); }
+.mpl table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; table-layout: fixed; }
+.mpl th { position: sticky; top: 0; background: var(--surface); color: var(--ink3); font-weight: 500; text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.mpl td { padding: 3px 8px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.mpl th:nth-child(2), .mpl td:nth-child(2) { text-align: left; width: auto; }
+.mpl th:first-child, .mpl td:first-child { width: 4.2em; color: var(--ink3); padding-left: 10px; padding-right: 4px; }
+.mpl th.n, .mpl td.n { width: 4.6em; }
+.mpl tbody tr { cursor: pointer; } .mpl tbody tr:hover td { background: var(--well); }
+.mpl tr.on td { background: var(--data-dim); color: var(--ink); } .mpl td.zero { color: var(--serious); }
+.mptrain table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.mptrain td { padding: 2px 0; } .mptrain td:first-child { color: var(--ink2); padding-right: 10px; } .mptrain td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.mptrain .note { color: var(--ink3); font-size: 12px; margin: 6px 0 0; line-height: 1.4; }
+.pkc { grid-template-columns: repeat(auto-fill, minmax(clamp(56px, 4.2vw, 76px), 1fr)); }
+/* the per-micrograph plots of a pick job under "Every micrograph", beside the scatter charts */
+.mpsum { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--gap); }
+.mpsum > div { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; min-height: 120px; min-width: 0; }
+.mpsum:empty { display: none; }
+/* "Every micrograph" (dash.js stageMicPanel charts, CHART_ROW / chartCols): compact rows in as many columns as the card
+   holds; the card is never taller than --mpch-h - the rows past it scroll inside it - so the micrograph and its tools
+   stay on the screen; the heading folds the section (localStorage celeris-mpall-fold) */
+.mpall { --mpch-h: clamp(200px, calc(100vh - 560px), 540px); }      /* 1280 x 800: 240 px; 1920 x 1080: 520 px */
+/* Extract: the charts come first, the micrograph's bar below them inside a 900 px window (its limits bar takes ~90 px) */
+.ex .mpall { --mpch-h: clamp(200px, calc(100vh - 620px), 540px); }
+.mpall > .mpallb { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.mpall.fold > .mpallb { display: none; }
+.mpcharts { max-height: var(--mpch-h); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.mpall > h2 { flex-wrap: wrap; row-gap: 2px; }
+.mpall > h2 .mpfold { padding: 0 6px 0 0; font: inherit; font-weight: 600; color: var(--ink2); border: 0; }
+.mpall > h2 .mpfold::before { content: "▾"; display: inline-block; width: 1.1em; color: var(--ink3); transition: transform .12s; }
+.mpall.fold > h2 .mpfold::before { transform: rotate(-90deg); }
+.mpall > h2 .mpfold:hover:not(:disabled) { color: var(--ink); border: 0; }
+.mpall.fold > h2 .mpallh, .mpall.fold > h2 .mpchn { display: none; }
+@media (prefers-reduced-motion: reduce) { .mpall > h2 .mpfold::before { transition: none; } }
+
+/* helical refinement: the refined screw beside the map */
+.helc table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.helc td { padding: 2px 0; } .helc td:first-child { color: var(--ink2); padding-right: 10px; white-space: nowrap; } .helc td:last-child { text-align: right; }
+.helc .help { min-height: 150px; margin-top: 6px; }
+
+.top > button, .top > .menu > summary { white-space: nowrap; flex-shrink: 0; }
+.top .proj { flex: 1 0 auto; } .top .proj .path { flex: 1 1 0; width: 0; min-width: 0; } .top .pulse { min-width: 0; flex-shrink: 1; overflow: hidden; }   /* the project's name stays whole */
+/* ... while the bar has room: a long name (a 36-character folder name made the bar 172 px wider than a 1280 px window)
+   gives way with an ellipsis (its full path in its title); in a bar still too full (several projects open) the sample
+   chip shortens with an ellipsis too, as in a narrow window */
+@media (min-width: 901px) {
+  .top .proj { flex-shrink: 1; min-width: 0; overflow: hidden; }
+  .top .proj .name { flex: 0 1 auto; min-width: 6em; overflow: hidden; text-overflow: ellipsis; }
+  .top .proj > button { flex: none; }
+  .top .proj > .smpchip { flex: 0 1 auto; min-width: 4em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .top .pulse { flex: none; overflow: visible; }   /* the queue status whole: the bar's steps (monitor.js fitHeader) make room */
+}
+@media (max-width: 1400px) { .monhd .mg small { display: none; } .top { gap: 10px; } }   /* the bar's added buttons: 4 px too wide at 1280 */
+/* the header's ⋯ menu (#hdmore: Results, End to end, Live): the bar stays one line at any width; a running live session
+   shows on the ⋯ itself (dash.js liveButton) */
+.top .hdmore > summary { padding: 6px 11px; letter-spacing: 1px; }
+.top .hdmore > summary::after { content: none; }
+.top .hdmore > summary.liveon { border-color: var(--good); color: var(--good); }
+.top .hdmore > summary.liveon::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: var(--good); vertical-align: 1px; animation: blink 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .top .hdmore > summary.liveon::before { animation: none; } }
+.top .hdmore > .menu-list { min-width: 180px; }
+.top .hdmore > .menu-list > button:focus-visible, .top .menu > .menu-list > button:focus-visible { outline-offset: -2px; background: var(--well); }
+/* a phone's width: one line still - the path, the resource indicator and the version (unless it has news) go, the
+   name gives way; under 600 px the brand is its icon, the sample chip waits in the Project menu; the page scrolls */
+@media (max-width: 900px) {
+  .top { gap: 8px; padding: 0 10px 0 12px; }
+  .monhd { display: none; } .wrap { height: auto; }
+  .top .proj { flex: 1 1 auto; min-width: 0; padding-left: 10px; overflow: hidden; } .proj .path { display: none; }
+  .proj .name { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; min-width: 2.5em; }
+  .top .updhd:not(.on) { display: none; }
+  .top .updhd.on, .top .smpchip { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 600px) {
+  .top { gap: 6px; }
+  .top .brand { font-size: 0; gap: 0; }
+  .top .proj { border-left: 0; padding-left: 2px; }
+  .top .smpchip { display: none; }
+  .top .pulse { font-size: 0; gap: 0; }        /* its dot only: the rail lists what runs and what waits */
+  .top > button, .top > .menu > summary { padding-inline: 9px; }
+  .top .hdmore > summary { padding-inline: 9px; }
+}
+
+/* ------------------------------------------------------------------ Learn: a panel beside the page (web/learn.js). A grid
+   column, so the job page beside it reflows by its own container queries; below 900 px a sheet at the window's foot. */
+.wrap.learnon { --learn-w: clamp(270px, 21vw, 360px); grid-template-columns: var(--rail-now, var(--rail-w)) minmax(0, 1fr) var(--learn-w); }
+.wrap.learnon.flowing { grid-template-columns: var(--rail-now, clamp(300px, 24vw, 380px)) minmax(0, 1fr) var(--learn-w); }
+.wrap.learnon.railoff, .wrap.learnon.railoff.flowing { grid-template-columns: 0 minmax(0, 1fr) var(--learn-w); }
+.wrap.learnon.learnfold { --learn-w: 34px; }
+.learn { display: flex; flex-direction: column; min-height: 0; min-width: 0; height: 100%; overflow: hidden; background: var(--surface); border-left: 1px solid var(--line); font-size: 13px; line-height: 1.45; }
+.learn[hidden] { display: none; }
+.learnhead { display: flex; align-items: center; gap: 8px; padding: 8px 8px 6px 14px; }
+.learnhead .muted { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.learnhead button { padding: 2px 7px; }
+.learnunfold { writing-mode: vertical-rl; padding: 12px 6px; text-align: left; height: 100%; overflow: hidden; white-space: nowrap; font-size: 12.5px; }
+.learndots { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 14px 8px; border-bottom: 1px solid var(--line); }
+.learndot { width: 14px; height: 14px; min-width: 0; padding: 0; border-radius: 50%; border: 1.5px solid var(--axis); background: transparent; }
+.learndot.finished { background: var(--good); border-color: var(--good); }
+.learndot.running { background: var(--data); border-color: var(--data); }
+.learndot.waiting { background: var(--you); border-color: var(--you); }
+.learndot.failed { background: var(--bad); border-color: var(--bad); }
+.learndot.on { outline: 2px solid var(--ink); outline-offset: 1px; }
+.learnbody { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 14px 14px; }
+.learnbody h2 { font-size: 15px; margin: 0 0 6px; outline: none; }
+.learnbody h3 { font-size: 12.5px; font-weight: 600; color: var(--ink2); margin: 12px 0 2px; }
+.learnbody p { margin: 4px 0; } .learnbody ul { margin: 4px 0; padding-left: 16px; } .learnbody li { margin: 3px 0; }
+.learnshow { padding: 0 6px; font-size: 12px; color: var(--data); }
+.learnst { font-size: 12.5px; color: var(--ink2); margin: 2px 0 6px; overflow-wrap: anywhere; }
+.learnst.failed { color: var(--bad); }
+.learnyou { border-left: 3px solid var(--you); background: var(--you-dim); padding: 6px 10px; border-radius: 0 7px 7px 0; margin: 6px 0; }
+.learnnote { border-left: 3px solid var(--axis); background: var(--well); padding: 6px 10px; border-radius: 0 7px 7px 0; margin: 6px 0; font-size: 12.5px; }
+.learnmeas { color: var(--ink); }
+.learntry { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 6px; } .learntry .tog { margin: 0; }
+.learnguide { margin-top: 12px !important; }
+.learnmodes { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; } .learnmodes button { text-align: left; white-space: normal; }
+.learnhead .learnmode button { padding: 2px 7px; font-size: 11.5px; }
+.learnfoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; border-top: 1px solid var(--line); }
+.learnfoot:empty { display: none; }
+.learndl { margin: 4px 0 10px; } .learndl button { margin-top: 4px; }
+.learnbar { height: 8px; border-radius: 4px; background: var(--well); overflow: hidden; margin-bottom: 6px; } .learnbar i { display: block; height: 100%; background: var(--data); }
+.learnfacts { margin: 8px 0; font-size: 12.5px; } .learnfacts dt { color: var(--ink3); margin-top: 6px; } .learnfacts dd { margin: 0; overflow-wrap: anywhere; }
+.learnhl { outline: 2px solid var(--you) !important; outline-offset: 3px; border-radius: 6px; transition: outline-color .3s; }
+@media (max-width: 900px) {
+  .wrap.learnon, .wrap.learnon.flowing, .wrap.learnon.railoff { grid-template-columns: 1fr; }
+  .learn { position: fixed; left: 0; right: 0; bottom: 0; height: auto; max-height: 48vh; z-index: 30; border-left: 0; border-top: 1px solid var(--axis); box-shadow: 0 -6px 18px rgb(0 0 0 / .4); }
+  .wrap.learnon > main { padding-bottom: 50vh; }
+  .wrap.learnon.learnfold > main { padding-bottom: 44px; }
+  .learnunfold { writing-mode: horizontal-tb; height: auto; width: 100%; padding: 10px 14px; }
+  /* folded (the start on every page load: learn.js sheetOpen): a handle at the foot, the lesson's title on it */
+  .wrap.learnfold > .learn .learnunfold { padding: 6px 14px 10px; text-overflow: ellipsis; color: var(--ink2); }
+  .wrap.learnfold > .learn .learnunfold::before { content: ""; display: block; width: 36px; height: 4px; margin: 0 auto 6px; border-radius: 2px; background: var(--axis); }
+}
+/* Tutorials page */
+.tutgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+@container jp (min-width: 56rem) { .tutgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tutcard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--pad) calc(var(--pad) + 4px); display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tutcard h2 { margin: 0; font-size: 15px; } .tutcard p { margin: 0; }
+.tutfield { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--ink2); } .tutfield input { width: 100%; min-width: 0; box-sizing: border-box; }
+.tutadv summary { font-size: 12.5px; color: var(--ink2); cursor: pointer; }
+.tutcheck { font-size: 12.5px; min-height: 1.3em; overflow-wrap: anywhere; } .tutcheck.err { color: var(--bad); }
+.tutgo { align-self: flex-start; }
+.tutmode { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 6px; }
+.tutmode .seg { flex-wrap: wrap; } .tutmode .seg button { padding: 5px 12px; font-size: 13px; }
+.tutroute { margin: 0 0 var(--gap); max-width: 72ch; }
+.tutadv p { margin: 4px 0 0; font-size: 12.5px; overflow-wrap: anywhere; }
+
+/* ------------------------------------------------------------------ End to end (web/e2e.js): stages top to bottom, one row per
+   job on the chain; at the page's narrow widths each row stacks */
+.e2esum { display: flex; flex-wrap: wrap; gap: 10px 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--pad) calc(var(--pad) + 4px); align-items: center; }
+.e2efun { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; flex: 1 1 24rem; min-width: 0; }
+.e2ef { display: flex; flex-direction: column; color: inherit; line-height: 1.2; padding: 2px 4px; border-radius: 6px; } .e2ef:hover { background: var(--well); text-decoration: none; }
+.e2ef b { font-size: var(--t-num); font-variant-numeric: tabular-nums; } .e2ef span { font-size: 12px; } .e2ef.map b { color: var(--data); } .e2ef small { font-weight: 400; font-size: 12px; }
+.e2earrow { color: var(--ink3); }
+.e2etotal { flex: 1 1 16rem; min-width: 0; font-size: 13px; }
+.e2estack { display: flex; height: 8px; gap: 1px; margin-top: 6px; border-radius: 4px; overflow: hidden; } .e2estack i { display: block; min-width: 2px; flex-basis: 0; background: var(--data); }
+.e2estack .s1 { background: #6f8fe0; } .e2estack .s2 { background: var(--good); } .e2estack .s3 { background: var(--you); } .e2estack .s4 { background: #b78be0; } .e2estack .s5 { background: var(--serious); }
+.e2elist { display: flex; flex-direction: column; gap: var(--gap); }
+.e2estage { display: flex; flex-direction: column; gap: 4px; min-width: 0; } .e2estage > h2 { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--ink2); }
+.e2erow { display: grid; grid-template-columns: 56px minmax(11rem, 1.3fr) minmax(9rem, 1.2fr) minmax(7rem, .8fr) minmax(8rem, 1fr); gap: 2px 14px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 6px 10px; color: inherit; min-width: 0; }
+.e2erow:hover { border-color: var(--axis); text-decoration: none; background: var(--well); }
+.e2erow.lost, .e2erow.failed { border-color: var(--bad); border-left-width: 4px; } .e2erow.waiting { border-left: 4px solid var(--you); }
+.e2ethumb { width: 56px; height: 44px; display: flex; align-items: center; justify-content: center; background: #000; border-radius: 5px; overflow: hidden; }
+.e2ethumb img { width: 100%; height: 100%; object-fit: cover; } .e2ethumb .ico { background: var(--well); width: 100%; height: 100%; }
+.e2ejob, .e2eq { display: flex; flex-direction: column; min-width: 0; font-size: 12.5px; } .e2ejob b { font-size: 13.5px; } .e2eq b { font-size: 14px; font-variant-numeric: tabular-nums; } .e2eq small { font-weight: 400; }
+.e2elab { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.e2ejob .state { font-size: 12px; color: var(--ink2); }
+.e2ecount { font-size: 13px; font-variant-numeric: tabular-nums; min-width: 0; }
+.e2ekept { display: block; font-size: 12px; color: var(--ink2); } .e2ekept.low { color: var(--serious); }
+.e2etime { font-size: 13px; font-variant-numeric: tabular-nums; min-width: 0; }
+.e2ebar { display: block; height: 4px; background: var(--well); border-radius: 2px; overflow: hidden; margin-top: 3px; } .e2ebar i { display: block; height: 100%; background: var(--data); }
+.e2ewarn, .e2enote { grid-column: 2 / -1; overflow-wrap: anywhere; }
+.e2ewarn { display: flex; flex-direction: column; gap: 1px; font-size: 12.5px; color: var(--serious); margin-top: 3px; }
+.e2erow.lost .e2ewarn { color: var(--bad); font-weight: 600; }
+.e2ebranches summary { font-size: 12.5px; color: var(--ink2); cursor: pointer; padding: 2px 4px; }
+.e2ebrl { display: flex; flex-direction: column; gap: 1px; padding: 2px 0 2px 10px; border-left: 2px solid var(--line); margin-left: 6px; }
+.e2ebr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; font-size: 12.5px; color: inherit; padding: 2px 6px; border-radius: 5px; } .e2ebr:hover { background: var(--well); text-decoration: none; }
+.e2elostw { color: var(--bad); }
+.e2eend { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink2); min-width: 0; flex-wrap: wrap; } .e2eend select { max-width: 100%; }
+@container jp (max-width: 46rem) {
+  .e2erow { grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1fr); }
+  .e2ecount { grid-column: 2; } .e2etime { grid-column: 3; grid-row: 1; } .e2eq { grid-column: 3; }
+  .e2ejob { grid-column: 2; grid-row: 1; } .e2ethumb { grid-row: 1 / span 2; }
+  .e2ewarn, .e2enote { grid-column: 1 / -1; }
+}
+
+@media (prefers-reduced-motion: reduce) { .jpage *, .jpage *::before { transition: none !important; animation: none !important; } }
+
+/* the Numbers card (stageNumbers, CtfRefine): plain names that may take two lines, values that wrap (never out of the
+   card), and the job's own times under Time */
+dl.nums div { align-items: baseline; }
+dl.nums dt { white-space: normal; min-width: 0; flex: 1 1 auto; }
+dl.nums dd { white-space: normal; text-align: right; overflow-wrap: anywhere; min-width: 0; max-width: 62%; }
+.numcard h3.numt { margin-top: 12px; }
+.numcard .numnote { font-size: 11.5px; margin: 6px 0 0; }
+/* a selection made by values / a map score / views (stageSelection) */
+.selcard .selnum { font-size: 13.5px; margin: 2px 0 6px; } .selcard .selnum b { font-size: var(--t-num); }
+.selcard .bar.selb { height: 6px; margin: 0 0 6px; }
+.selrules { margin: 4px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }
+.selact { margin-top: 12px; }
+
+/* ------------------------------------------------------------------ a figure of several plots as a board of cards
+   (plots.js board): each plot its own card, titled; pictures of one row together; the cards wrap with the page */
+.pboard { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); gap: var(--gap); align-items: start; }
+.pbc { margin: 0; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 8px 10px 6px; display: flex; flex-direction: column; gap: 4px; }
+.pbc figcaption { font-size: 12.5px; font-weight: 600; color: var(--ink); line-height: 1.3; }
+.pbc.wide { grid-column: 1 / -1; }
+.pbp { min-width: 0; display: flex; justify-content: center; }
+.pbp > .js-plotly-plot { max-width: 100%; }
+/* a hero or results card holding a board: the board's cards are the frames */
+.nfig.boarded { background: none; border: 0; padding: 0; }
+.nfig.boarded > h3 { margin: 0 0 8px; }
+.fig .pboard { padding: 10px 14px 12px; gap: 14px 18px; }       /* inside a Results card: its frame holds the plots */
+.fig .pbc { border: 0; padding: 0; background: none; border-radius: 0; }
+.nfig .pboard { grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }   /* the hero's column: two cards at 1440 px */
+.vmore { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); gap: var(--gap); margin-top: var(--gap); align-items: start; }
+.vmore .vcard { min-width: 0; }
+
+/* ------------------------------------------------------------------ the reading order: Checks
+   in one place, most serious first - a folded line under the key numbers, or the first card of a map page's evidence
+   column. The left rule and the chips carry the severity: --bad, --serious (caution), --ink3 (a note), --good */
+.jchk { margin: 0; background: var(--well); border-left: 3px solid var(--line); border-radius: 0 7px 7px 0; font-size: 13px; }
+.jchk.bad { border-left-color: var(--bad); } .jchk.caution { border-left-color: var(--serious); }
+.jchk.info { border-left-color: var(--ink3); } .jchk.good { border-left-color: var(--good); }
+.jchk > summary { display: flex; align-items: center; gap: 10px; padding: 6px 12px; cursor: pointer; min-width: 0; list-style: none; }
+.jchk > summary::-webkit-details-marker { display: none; }
+.jchk > summary::before { content: "▸"; color: var(--ink3); flex: none; transition: transform .12s; }
+.jchk[open] > summary::before { transform: rotate(90deg); }
+.jchk .cksum { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink2); }
+.jchk[open] .cksum { visibility: hidden; }
+.ckchips { display: flex; gap: 6px; flex: none; }
+.ckchip { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 9px; border: 1px solid currentColor; white-space: nowrap; }
+.ckchip.bad { color: var(--bad); } .ckchip.caution { color: var(--serious); } .ckchip.info { color: var(--ink2); } .ckchip.good { color: var(--good); }
+.cklist { list-style: none; margin: 0; padding: 0 12px 8px; display: flex; flex-direction: column; gap: 6px; }
+.vcard.jchk { border-left: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); padding: var(--pad) calc(var(--pad) + 2px); }
+.vcard.jchk .cklist { padding: 0; }
+.ck { position: relative; padding-left: 16px; font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.ck::before { content: ""; position: absolute; left: 2px; top: .45em; width: 8px; height: 8px; border-radius: 50%; background: var(--ink3); }
+.ck.bad::before { background: var(--bad); } .ck.caution::before { background: var(--serious); } .ck.good::before { background: var(--good); }
+.ck .valnote { margin: 0; padding: 0; border: 0; background: none; font-size: 12.5px; }
+.ck .ckt { color: var(--ink); }
+
+/* map pages: hero | evidence, the details under the hero; one column in the same order on a narrow page */
+.vgrid { grid-template-areas: "main" "side" "more"; grid-template-columns: minmax(0, 1fr); }
+.vgrid > .vmain { grid-area: main; } .vgrid > .vside { grid-area: side; } .vgrid > .vmore { grid-area: more; margin-top: 0; }
+@container jp (min-width: 56rem) {
+  .vgrid { grid-template-columns: minmax(0, 1fr) var(--side-w); grid-template-areas: "main side" "more side"; grid-template-rows: auto 1fr; }
+  .vgrid.noside { grid-template-columns: minmax(0, 1fr); grid-template-areas: "main" "more"; }
+}
+@container jp (min-width: 110rem) { .vgrid:not(.noside) { grid-template-columns: minmax(0, 1fr) clamp(26rem, 24cqi, 34rem); } }
+.vgrid > .vmore { grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); align-content: start; }
+#jchecks:empty { display: none; }
+/* an open 3D viewer with its inspector (canvas + 400 px panel) beside the evidence column left the map ~300 px wide at
+   1280 px: under 90rem of page the evidence goes under the viewer while the viewer is open */
+@container jp (max-width: 90rem) {
+  .vgrid:has(.v3-inspector-workspace:not(.v3-panel-closed)) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "main" "side" "more"; grid-template-rows: auto; }
+  .vgrid:has(.v3-inspector-workspace:not(.v3-panel-closed)) > .vside { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); align-items: start; }
+}
+/* Curate: the micrograph (sized by its column's width) is no taller than the window below the page head less its bar,
+   limits, step buttons and display row - at 2560 px the square micrograph pushed ‹ › and the display controls below
+   the window */
+.curview canvas, .curview img { width: auto; max-width: 100%; max-height: max(18rem, calc(var(--hero-h, 80vh) - 210px)); margin-inline: auto; }
+
+/* a setting's 0 / empty value said in words beside its box (dash.js zeroMeaning) */
+.fr .zeromeans { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 12px; color: var(--data);
+  background: var(--data-dim); vertical-align: middle; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr .zeromeans[hidden] { display: none; }
+
+/* Project > Compute & storage (compute.js computePage): three parts - This machine, Project storage, Clusters - each a
+   column of cards with no space of its own between them. The page (.cspage, container cs) decides: under 70rem one
+   column in that order; from 70rem This machine on the left, Project storage and Clusters under each other on the right
+   (the machine's cards - resources, GPUs, scratch, version - are about as tall as storage and clusters together, and a
+   column ends with the page, so no empty band opens between parts); from 120rem the three side by side. The storage
+   card's own table follows its width (container stg). */
+.cspage.form2 { max-width: var(--page-max); padding-inline: var(--gut); container: cs / inline-size; }
+.cscols { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--gap) * 1.6) calc(var(--gap) * 1.4); align-items: start; margin-top: 8px; }
+.cssec { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.cssec > .vcard { padding: var(--pad) calc(var(--pad) + 2px); }
+.cslanesec .lnnote, .cslanesec .cshm { margin: 0; }
+#csstore { container: stg / inline-size; }
+@container stg (max-width: 40rem) { .stg .stgtab .wide { display: none; } }
+@container cs (min-width: 70rem) {
+  .cscols { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); grid-template-areas: "m p" "m c"; grid-template-rows: auto 1fr; }
+  .cscols > #csmachine { grid-area: m; } .cscols > #csproject { grid-area: p; } .cscols > #csclusters { grid-area: c; }
+}
+@container cs (min-width: 120rem) {
+  .cscols { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr); grid-template-areas: "m p c"; grid-template-rows: auto; }
+}
+/* the Resources card in a narrow column (two columns from 70rem): the GPU table's bars and sparklines go (the numbers
+   stay; the CPU / memory rows below keep theirs) and the GPU name wraps, so Power and Jobs stay in view instead of the
+   card scrolling sideways */
+#csmachine { container: mach / inline-size; }
+@container mach (max-width: 56rem) {
+  #csmon .mtab .msp, #csmon .mtab .mbar { display: none; }
+  #csmon .mtab td:first-child { white-space: normal; min-width: 7rem; }
+  #csmon .mtab td { padding-right: 8px; }
+}
+/* a key number is never cut: it wraps at its spaces ("12.34 → / 10.93 Å" in a narrow cell) instead of ending in an
+   ellipsis - the Numbers card leaves out what the strip shows, so the strip must show all of it */
+.kc .v { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }

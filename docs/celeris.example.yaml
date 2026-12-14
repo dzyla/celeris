@@ -1,0 +1,38 @@
+# Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+# terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+
+# Celeris: the administrator's machine-wide configuration (docs/admin-config.md).
+#
+#   Linux:    /etc/celeris/celeris.yaml                          (root:root, 0644, in a 0755 folder of root's)
+#   macOS:    /Library/Application Support/Celeris/celeris.yaml  (the same)
+#   Windows:  C:\ProgramData\Celeris\celeris.yaml                (Administrators and SYSTEM may change it, Users read it)
+#
+# Every account reads this file; no account can override what it sets as a policy key or under locked:.
+# A file that cannot be read or parsed (or that another account than root could change) is not used: every policy key
+# then takes its strictest value. `celeris config` shows what applies and why.
+
+# ---- policy keys (a key left out keeps the behaviour of Celeris without this file) ----
+updates: notify           # allowed: each account decides | notify: say a new version exists, never apply it |
+                          # off: no update check and no update (no contact with the update source)
+dashboard_network: off    # allowed | off: dashboards listen on this computer only (reach them through an ssh tunnel)
+dashboard_password: required   # optional | required: CELERIS_WEB_NO_PASSWORD is ignored
+clusters: allowed         # allowed | off: jobs run on this computer only, no cluster lane
+downloads: allowed        # allowed | off: no download from public archives (EMPIAR, PDB, EMDB, AlphaFold DB, UniProt,
+                          # the CZ cryoET portal, tutorials, OneDep)
+mcp: allowed              # allowed | off: celeris-mcp (the server AI agents use) does not start
+contact: "Research computing, rc-help@example.org"    # shown with every refusal
+
+# ---- defaults: for every account; an account's own environment or lanes.yaml overrides them ----
+defaults:
+  CELERIS_VRAM_GB: 40                    # GPU memory one Celeris process may use (GB)
+  local.scratch: /scratch/celeris        # the local scratch disk for particle stacks (docs/scratch.md)
+  local.scratch_gb: 500
+  local.update_check: true
+
+# ---- locked: for every account; no account can change them ----
+locked:
+  CELERIS_GPU_LOCKS: /var/lib/celeris/gpulocks   # one GPU ledger for every account (docs/gpu-locks.md)
+  CELERIS_AUDIT_HASH: "on"                       # checksums of every project's files in the background
+  local.update_auto: false

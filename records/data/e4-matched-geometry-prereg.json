@@ -1,0 +1,186 @@
+{
+  "record": "e4-matched-geometry-prereg",
+  "day": 0,
+  "time_note": "day: days after the pre-registration (day 0)",
+  "status": "Fixed before any run on a listed entry. Written after calibration runs on one public entry outside the list (section calibration). Nothing below changes after a listed entry has run; an amendment before an arm's first listed run is added here with its reason and date.",
+  "question": {
+    "a": "RefineModel against phenix.real_space_refine at matched geometry: Celeris's map weight scanned until its MolProbity bond and angle RMSD, clashscore and Ramachandran outliers match Phenix's on the same start; then map-model FSC, CC_mask / Q-score and time compared.",
+    "b": "From a predicted model: phenix.process_predicted_model followed by phenix.dock_and_rebuild, against Celeris's route from the same prediction (ModelFromSequence with the prediction as the component's structure, then RefineModel)."
+  },
+  "code": {
+    "celeris": "tag bench-2026-11-27 (348ada74), copied by git archive to every machine before the runs; jobs at that commit's settings versions",
+    "why_this_commit": "No commit on main after the tag touches the model code (git log of origin's main since bench-2026-11-27 over the celeris package's modelrefine.py, restraints.py, modelval.py, modelprior.py, globalfit.py, morphfit.py, sidechains.py, seqmodel.py, fragments.py, fragfit.py, fragassign.py, modelfit.py, seqfind.py, modelgeom.py, importmap.py, chainsupport.py, ligandcif.py, disulfide.py: empty on 2026-11-30).",
+    "harness": "scripts/model_matched_geometry.py (this branch; runs, predicted-arm inputs and scoring, analysis); scripts/modelrefine_heldout.py score, unchanged from the tag, for every half-map / full-map score of arm A.",
+    "phenix": "Phenix 2.1-6048 (the same version as model-benchmark), used as an installed program; nothing from its installation enters the repository.",
+    "harness_fixes": "Only a pure input / output bug of the harness may be fixed during the runs; it is recorded and the affected runs are repeated. A Celeris problem found by the runs is a result."
+  },
+  "list": {
+    "file": "records/data/model-benchmark-list.json",
+    "entries": 19,
+    "used_as_is": true,
+    "note": "The brief named 36 held-out structures; this list (the one named in the brief, model-benchmark) holds 19 entries (20 slots, the O-link slot empty). All 19 are used, nothing added or removed. Structure classes = the list's categories (symmetric, protein-DNA, protein-RNA, glycoprotein, modified residue + ligand, membrane, soluble).",
+    "case_ids": "E01 - E19 by a seeded permutation (numpy default_rng(20261130)); the mapping to PDB / EMDB ids is kept in private configuration. Records name entries only by case ID, category, resolution bin and resolution."
+  },
+  "calibration": {
+    "entry": "one public EMDB / PDB pair outside the list and outside every model record's lists (the earlier benchmark's harness-check entry: soluble, D5, 3.0 A, 10 copies), half map 1, the perturbed start (1 A smooth + 0.15 A per atom)",
+    "phenix_default": {
+      "bond": 0.0036,
+      "angle": 0.85,
+      "clash": 10.62,
+      "rama_out": 0.09,
+      "fsc_h2": 0.7043,
+      "cc_mask_h2": 0.8614,
+      "q_h2": 0.582,
+      "seconds": 309
+    },
+    "celeris_cdl_on": [
+      {
+        "map_weight": "trials (default)",
+        "bond": 0.0092,
+        "angle": 1.22,
+        "clash": 3.38,
+        "rama_out": 0.0,
+        "fsc_h2": 0.747
+      },
+      {
+        "map_weight": 40,
+        "bond": 0.0118,
+        "angle": 1.33,
+        "clash": 3.81,
+        "fsc_h2": 0.7502
+      },
+      {
+        "map_weight": 20,
+        "bond": 0.0067,
+        "angle": 1.13,
+        "clash": 2.65,
+        "fsc_h2": 0.7418
+      },
+      {
+        "map_weight": 10,
+        "bond": 0.0048,
+        "angle": 1.05,
+        "clash": 2.18,
+        "fsc_h2": 0.7229
+      },
+      {
+        "map_weight": 5,
+        "bond": 0.0043,
+        "angle": 1.03,
+        "clash": 1.83,
+        "fsc_h2": 0.6909
+      },
+      {
+        "map_weight": 2.5,
+        "bond": 0.0042,
+        "angle": 1.02,
+        "clash": 2.07,
+        "fsc_h2": 0.6399
+      },
+      {
+        "map_weight": 1.25,
+        "bond": 0.004,
+        "angle": 1.0,
+        "clash": 2.36,
+        "fsc_h2": 0.5922
+      },
+      {
+        "map_weight": 0.6,
+        "bond": 0.004,
+        "angle": 1.0,
+        "clash": 2.27,
+        "fsc_h2": 0.5606
+      }
+    ],
+    "celeris_cdl_off": [
+      {
+        "map_weight": "trials",
+        "bond": 0.0053,
+        "angle": 0.97,
+        "clash": 2.27,
+        "fsc_h2": 0.7316
+      },
+      {
+        "map_weight": 5,
+        "bond": 0.0033,
+        "angle": 0.87,
+        "clash": 2.68,
+        "rama_out": 0.0,
+        "fsc_h2": 0.7098,
+        "cc_mask_h2": 0.8688,
+        "q_h2": 0.58
+      },
+      {
+        "map_weight": 2.5,
+        "bond": 0.0028,
+        "angle": 0.82,
+        "clash": 2.44,
+        "fsc_h2": 0.6772
+      }
+    ],
+    "decisions": [
+      "With the job's default restraints (cdl on) MolProbity's angle RMSD did not fall below 1.00 deg at any map weight (0.6 - 10), against Phenix's 0.85: angles cannot be matched by the weight alone. With cdl off (geostd's fixed backbone targets, a RefineModel setting) bonds and angles reach Phenix's (5: 0.0033 A / 0.87 deg). Arm A therefore scans the map weight twice, cdl off and cdl on, and takes the cdl-off scan first (matching order below).",
+      "Grids (fixed map weight at every blur level, RefineModel setting map_weight): cdl off 1.8, 2.5, 3.5, 5, 7, 10; cdl on 2.5, 3.5, 5, 7, 10, 14; plus the default (map_weight 0: the weight trials, cdl on) for reference. Steps of about sqrt(2): in the matching region one step moved bonds by 0.0003 - 0.0005 A.",
+      "ModelFromSequence with copies 1 refused this 10-copy map (its gap test: other copies fit as well); the job is told the entity's number of deposited copies (a user states the stoichiometry), copies N.",
+      "Phenix commands as below (process_predicted_model writes with processed_model_prefix; dock_and_rebuild needs crystal_info.resolution and control.nproc). The first dock_and_rebuild calibration run on the shared workstation was killed (exit 137) when another user's jobs filled its memory; dock_and_rebuild therefore runs on cluster CPU nodes (below)."
+    ]
+  },
+  "arm_A_matched_geometry": {
+    "starts": "The start files of model-benchmark, unchanged: half1_af (AlphaFold DB models placed per chain on the deposited C-alphas) where the entry has one, else half1_p1.0 (the deposited model perturbed, seed 1), refined against half map 1 = the primary start (half-map arm, primary); p1.0 against the full map (full-map arm, secondary).",
+    "exclusions_fixed_in_advance": [
+      "half-map arm: the 2 entries whose deposited half maps are of the other hand than the full map (model-benchmark record, descriptive.half_maps_vs_map_cc: halves' mean correlates better with the map mirrored); their full-map runs stay.",
+      "any run Phenix refuses or fails: excluded from the paired analysis and listed with its reason (expected from model-benchmark: 1 primary start and 5 full-map starts with ligands / links / modified residues Phenix does not interpret without restraint files; none are made). Celeris scans run only for cases Phenix completed."
+    ],
+    "phenix": "phenix.real_space_refine <start> <map or half map 1> resolution=<d> nproc=8, defaults otherwise, on the 32-thread workstation with the Phenix install (2 runs at once; that workstation is shared with other users' jobs: wall time, CPU time of the run and the load average before / after are recorded). 6 h limit.",
+    "celeris": "RefineModel jobs through the project queue (each in its own process, one GPU from the machine's ledger), the job's settings at their defaults except map_weight (the grid) and, for the cdl-off scan, cdl false; use_half 1 for half-map starts; resolution = the entry's. 4 h limit per job. GPUs: whichever is free (workstation RTX PRO 4000 / 6000 Blackwell, the second workstation's RTX 5090 when idle, cluster GPUs); each record names the card.",
+    "scoring": "modelrefine_heldout.py score (as model-benchmark): phenix.molprobity (keep_hydrogens=False), phenix.map_correlations against full map and both halves, cctbx Q-score (full map; half 2 for half-map runs), phenix.mtriage FSC against each half averaged over 1 / (2d) - 1 / d, C-alpha RMSD to the deposited model. Every number in the comparison is from these, none from Celeris's own validator.",
+    "matching_rule": {
+      "matched": "A Celeris model matches Phenix's model of the same case when, by phenix.molprobity: RMS bonds <= Phenix's + 0.001 A, RMS angles <= Phenix's + 0.10 deg, clashscore <= Phenix's, Ramachandran outliers <= Phenix's + 0.10 percentage points.",
+      "matched_point": "The largest map weight with a matched model in the cdl-off scan; if that scan has none, the largest in the cdl-on scan; else the case is unmatched (listed with its nearest values). The default-trials run is never the matched point. The choice uses geometry only, never a map metric.",
+      "sensitivity": "The same with every tolerance doubled (0.002 A, 0.20 deg, 0.20 points; the brief's example) - reported, not used for the verdict."
+    },
+    "endpoints": {
+      "primary": "Half-map arm: free FSC (mtriage against half map 2, mean over 1 / (2d) - 1 / d) of the matched Celeris model minus Phenix's, paired per case.",
+      "secondary": "Half-map arm: free CC_mask, free Q, FSC work - free, CC_mask and Q against the full map, MolProbity score, clashscore, Ramachandran favoured / outliers, rotamer outliers, Rama-Z, C-alpha RMSD to the deposited model, wall time. Full-map arm: CC_mask (full map) as its primary, the rest as above. Both arms also at the default (trials, cdl on; geometry not matched) for reference.",
+      "time": "Celeris: the matched run's job time (a run at a known weight) and the scan's summed job time (finding the weight); Phenix: wall and CPU time of real_space_refine (its weight is chosen inside the run). Different hardware (GPU vs CPU) and shared machines: reported as measured, not as a controlled speed comparison."
+    },
+    "ahead_rule": {
+      "statistic": "Median of the paired differences (Celeris - Phenix) over matched cases, 95 % percentile bootstrap interval resampling cases (10,000 resamples, numpy default_rng(20261130)).",
+      "verdict": "ahead: the interval's lower bound > 0; behind: its upper bound < 0; otherwise tied (no detectable difference). Not decided when more than a third of the arm's cases are unmatched.",
+      "per_entry": "ahead when the difference > +0.005, behind when < -0.005, tied otherwise (the model-benchmark tolerance).",
+      "per_class": "descriptive (1 - 4 entries a class): ahead when every matched entry of the class is ahead or tied and at least one ahead; behind likewise; tied when all are tied; mixed otherwise.",
+      "applies_to": "The verdict of question (a) is the half-map arm's primary endpoint. The full-map arm's verdict (CC_mask) is secondary."
+    }
+  },
+  "arm_B_predicted_model": {
+    "entries": "Per entry, the protein entity with exactly one UniProt accession and an AlphaFold DB model in the benchmark's data (fetched for model-benchmark, version 6) with the most residues modelled in its first deposited chain; the entry has no run when that prediction covers < 50 % of the chain's modelled residues (sequence alignment) or none exists (listed).",
+    "inputs_same_for_both": "The AlphaFold DB model (full length, pLDDT in B), its PAE (AlphaFold DB, version 6, fetched by Celeris's own AlphaFold DB client), the prediction's own sequence (amendment 1; the entity's RCSB SEQRES only for scoring), the deposited full map and resolution. The prediction is in its own frame (never placed with deposited information).",
+    "phenix": "phenix.process_predicted_model <prediction> pae_file=<pae> b_value_field_is=plddt processed_model_prefix=processed; then phenix.dock_and_rebuild full_map=<map> processed_model_file=<processed> predicted_model=<prediction> pae_file=<pae> seq_file=<sequence> crystal_info.resolution=<d> control.nproc=8, defaults otherwise. Cluster CPU nodes (8 slots on one host, Intel nodes), 6 h limit for both steps together.",
+    "celeris_primary": "ModelFromSequence (fasta = the entity's sequence with copies = its number of deposited chains; structures = the prediction, its PAE beside it; find off; refine off; defaults otherwise, on the ImportMap job of the deposited map with its stated point group), then RefineModel on its model (model_job; defaults). Time = both jobs.",
+    "celeris_secondary": "FitModel (the prediction, copies 1; defaults otherwise) then RefineModel (defaults): the guide's route for a predicted model; descriptive.",
+    "scoring": "Each final model against the full map: phenix.molprobity, phenix.map_correlations (CC_mask), cctbx Q-score. Accuracy: every protein chain of the model and every deposited copy of the entity aligned to the entity's sequence (seqfind.align); for the deposited copy with most residues within 3 A, the fraction of its modelled residues whose C-alpha at the same sequence position lies within 3 A (and 1, 2 A) in the map's frame, no superposition.",
+    "primary": "Fraction of the deposited chain's modelled residues within 3 A, Celeris (ModelFromSequence route) - Phenix, paired per entry; a route that runs and writes no model scores 0.",
+    "ahead_rule": "As arm A (median, the same bootstrap; ahead / behind / tied by the interval); per entry ahead / behind beyond +-0.02 (2 percentage points), tied otherwise.",
+    "secondary": "Within 1 A, RMSD of the residues within 3 A, residues built, CC_mask, Q-score, MolProbity score, clashscore, Ramachandran outliers, wall time (Phenix: also CPU time)."
+  },
+  "compute": "Phenix real_space_refine on the 32-thread workstation (2 at once, nproc 8); dock_and_rebuild and the external scoring on cluster CPU nodes (the same Phenix version, a copy of the install); Celeris jobs on free GPUs. Every unattended runner writes a first-step check to its log and stops with a message when its first item fails.",
+  "amendments": [
+    {
+      "arm": "B (before any predicted-arm model existed)",
+      "what": "Both programs get the prediction's own sequence (its residues as modelled, = the UniProt entry) instead of the entity's SEQRES; the SEQRES is used only to score (aligning model and deposited chains).",
+      "why": "phenix.dock_and_rebuild refused 9 of the first 15 runs within 20 s: 'The sequences from predicted models need to match those from sequence.fa (They can differ only in start / end positions)' - the deposited constructs carry tags and mutations the AlphaFold DB model has not. A user runs it with the sequence the prediction was made from. Every arm-B run (both programs) was stopped and is run again from the start with the amended inputs; no score had been computed.",
+      "day": 0
+    },
+    {
+      "arm": "A and B (additions only; no rule above changed)",
+      "what": [
+        "Arm A, post hoc and labelled so: for a case with no matched model, the model whose geometry is nearest Phenix's (smallest largest excess over the four limits, in units of their tolerances) is reported, and a summary over matched-or-nearest cases is added. Reason: on several AlphaFold DB starts Phenix's angle RMSD was 0.61 - 0.67 deg, below the calibration's 0.85, and the cdl-off scan's lowest weight (1.8) reached 0.71 - 0.86 deg.",
+        "Arm A, diagnostic: cdl-off weights 1.25 and 0.6 on three such cases (not in the grid, not in any summary): angles stayed at 0.83 deg on one (Phenix 0.61), i.e. below weight 1.8 the angle RMSD does not fall further.",
+        "Arm B: a Phenix run killed by the system (exit 137) or crashing (exit 139) is run once more on a host with its memory reserved (8 slots x 40 GB); the record keeps both attempts and the analysis uses the second where the first failed. The first attempts peaked at 323 GB and 205 GB (two multi-copy maps).",
+        "Arm B, post hoc: dock_and_rebuild's final models carry B factors in the thousands (mean B 6,308 A^2 on one entry), so their CC_mask / Q-score are near 0 although their C-alpha positions are right; phenix.real_space_refine (defaults) is run on each dock_and_rebuild model against the full map and its CC_mask / Q / MolProbity are reported beside the unrefined ones. The primary metric (C-alpha within 3 A) does not depend on B."
+      ],
+      "day": 0,
+      "note": "arm A scored, arm B partly run"
+    }
+  ]
+}

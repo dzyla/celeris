@@ -1,0 +1,1280 @@
+{
+ "record": "IMOD image / volume centre conventions measured from its programs' outputs (black box)",
+ "date": "2026-12-11",
+ "imod_version": "5.1.13",
+ "arguments": {
+  "work": "<private>",
+  "stack": [
+   "<private>",
+   "<private>"
+  ],
+  "tilts": "<private>",
+  "axis": 85.3,
+  "apix": 5.4,
+  "thickness": [
+   301,
+   300
+  ],
+  "skip_synthetic": false,
+  "keep": false
+ },
+ "conventions": "0-based array indices; x = column, y = row of an MRC section; pixel i's centre at i",
+ "rotation": [
+  {
+   "nx": 64,
+   "ny": 64,
+   "out_nx": 64,
+   "out_ny": 64,
+   "turn_deg": 90.0,
+   "kind": "pixel",
+   "centre_x": 31.5,
+   "centre_y": 31.5,
+   "n_minus_1_over_2": [
+    31.5,
+    31.5
+   ],
+   "n_over_2": [
+    32.0,
+    32.0
+   ],
+   "max_residual_px": 0.0,
+   "single_pixel_kept_whole": true
+  },
+  {
+   "nx": 64,
+   "ny": 64,
+   "out_nx": 64,
+   "out_ny": 64,
+   "turn_deg": -90.0,
+   "kind": "pixel",
+   "centre_x": 31.5,
+   "centre_y": 31.5,
+   "n_minus_1_over_2": [
+    31.5,
+    31.5
+   ],
+   "n_over_2": [
+    32.0,
+    32.0
+   ],
+   "max_residual_px": 0.0,
+   "single_pixel_kept_whole": true
+  },
+  {
+   "nx": 64,
+   "ny": 64,
+   "out_nx": 64,
+   "out_ny": 64,
+   "turn_deg": 90.0,
+   "kind": "blob",
+   "centre_x": 31.5,
+   "centre_y": 31.5,
+   "n_minus_1_over_2": [
+    31.5,
+    31.5
+   ],
+   "n_over_2": [
+    32.0,
+    32.0
+   ],
+   "max_residual_px": 0.0,
+   "single_pixel_kept_whole": null
+  },
+  {
+   "nx": 64,
+   "ny": 64,
+   "out_nx": 64,
+   "out_ny": 64,
+   "turn_deg": 30.0,
+   "kind": "blob",
+   "centre_x": 31.4634,
+   "centre_y": 31.4583,
+   "n_minus_1_over_2": [
+    31.5,
+    31.5
+   ],
+   "n_over_2": [
+    32.0,
+    32.0
+   ],
+   "max_residual_px": 0.0207,
+   "single_pixel_kept_whole": null
+  },
+  {
+   "nx": 64,
+   "ny": 64,
+   "out_nx": 64,
+   "out_ny": 64,
+   "turn_deg": 135.0,
+   "kind": "blob",
+   "centre_x": 31.5131,
+   "centre_y": 31.4812,
+   "n_minus_1_over_2": [
+    31.5,
+    31.5
+   ],
+   "n_over_2": [
+    32.0,
+    32.0
+   ],
+   "max_residual_px": 0.0201,
+   "single_pixel_kept_whole": null
+  },
+  {
+   "nx": 65,
+   "ny": 65,
+   "out_nx": 65,
+   "out_ny": 65,
+   "turn_deg": 90.0,
+   "kind": "pixel",
+   "centre_x": 32.0,
+   "centre_y": 32.0,
+   "n_minus_1_over_2": [
+    32.0,
+    32.0
+   ],
+   "n_over_2": [
+    32.5,
+    32.5
+   ],
+   "max_residual_px": 0.0,
+   "single_pixel_kept_whole": true
+  },
+  {
+   "nx": 65,
+   "ny": 65,
+   "out_nx": 65,
+   "out_ny": 65,
+   "turn_deg": -90.0,
+   "kind": "pixel",
+   "centre_x": 32.0,
+   "centre_y": 32.0,
+   "n_minus_1_over_2": [
+    32.0,
+    32.0
+   ],
+   "n_over_2": [
+    32.5,
+    32.5
+   ],
+   "max_residual_px": 0.0,
+   "single_pixel_kept_whole": true
+  },
+  {
+   "nx": 65,
+   "ny": 65,
+   "out_nx": 65,
+   "out_ny": 65,
+   "turn_deg": 90.0,
+   "kind": "blob",
+   "centre_x": 32.0,
+   "centre_y": 32.0,
+   "n_minus_1_over_2": [
+    32.0,
+    32.0
+   ],
+   "n_over_2": [
+    32.5,
+    32.5
+   ],
+   "max_residual_px": 0.0,
+   "single_pixel_kept_whole": null
+  },
+  {
+   "nx": 65,
+   "ny": 65,
+   "out_nx": 65,
+   "out_ny": 65,
+   "turn_deg": 30.0,
+   "kind": "blob",
+   "centre_x": 31.9643,
+   "centre_y": 31.9717,
+   "n_minus_1_over_2": [
+    32.0,
+    32.0
+   ],
+   "n_over_2": [
+    32.5,
+    32.5
+   ],
+   "max_residual_px": 0.0185,
+   "single_pixel_kept_whole": null
+  },
+  {
+   "nx": 65,
+   "ny": 65,
+   "out_nx": 65,
+   "out_ny": 65,
+   "turn_deg": 135.0,
+   "kind": "blob",
+   "centre_x": 32.013,
+   "centre_y": 31.9896,
+   "n_minus_1_over_2": [
+    32.0,
+    32.0
+   ],
+   "n_over_2": [
+    32.5,
+    32.5
+   ],
+   "max_residual_px": 0.0203,
+   "single_pixel_kept_whole": null
+  },
+  {
+   "nx": 64,
+   "ny": 47,
+   "out_nx": 47,
+   "out_ny": 64,
+   "turn_deg": 90.0,
+   "kind": "blob",
+   "centre_x": 31.5,
+   "centre_y": 23.0,
+   "n_minus_1_over_2": [
+    31.5,
+    23.0
+   ],
+   "n_over_2": [
+    32.0,
+    23.5
+   ],
+   "max_residual_px": 0.0,
+   "single_pixel_kept_whole": null
+  },
+  {
+   "nx": 64,
+   "ny": 47,
+   "out_nx": 64,
+   "out_ny": 47,
+   "turn_deg": 30.0,
+   "kind": "blob",
+   "centre_x": 31.4954,
+   "centre_y": 22.9531,
+   "n_minus_1_over_2": [
+    31.5,
+    23.0
+   ],
+   "n_over_2": [
+    32.0,
+    23.5
+   ],
+   "max_residual_px": 0.0184,
+   "single_pixel_kept_whole": null
+  },
+  {
+   "nx": 64,
+   "ny": 47,
+   "out_nx": 64,
+   "out_ny": 47,
+   "turn_deg": 135.0,
+   "kind": "blob",
+   "centre_x": 31.5052,
+   "centre_y": 22.9904,
+   "n_minus_1_over_2": [
+    31.5,
+    23.0
+   ],
+   "n_over_2": [
+    32.0,
+    23.5
+   ],
+   "max_residual_px": 0.0199,
+   "single_pixel_kept_whole": null
+  },
+  {
+   "nx": 47,
+   "ny": 64,
+   "out_nx": 64,
+   "out_ny": 47,
+   "turn_deg": 90.0,
+   "kind": "blob",
+   "centre_x": 23.0,
+   "centre_y": 31.5,
+   "n_minus_1_over_2": [
+    23.0,
+    31.5
+   ],
+   "n_over_2": [
+    23.5,
+    32.0
+   ],
+   "max_residual_px": 0.0,
+   "single_pixel_kept_whole": null
+  },
+  {
+   "nx": 47,
+   "ny": 64,
+   "out_nx": 47,
+   "out_ny": 64,
+   "turn_deg": 30.0,
+   "kind": "blob",
+   "centre_x": 22.9636,
+   "centre_y": 31.4791,
+   "n_minus_1_over_2": [
+    23.0,
+    31.5
+   ],
+   "n_over_2": [
+    23.5,
+    32.0
+   ],
+   "max_residual_px": 0.0277,
+   "single_pixel_kept_whole": null
+  },
+  {
+   "nx": 47,
+   "ny": 64,
+   "out_nx": 47,
+   "out_ny": 64,
+   "turn_deg": 135.0,
+   "kind": "blob",
+   "centre_x": 23.0036,
+   "centre_y": 31.4953,
+   "n_minus_1_over_2": [
+    23.0,
+    31.5
+   ],
+   "n_over_2": [
+    23.5,
+    32.0
+   ],
+   "max_residual_px": 0.0216,
+   "single_pixel_kept_whole": null
+  }
+ ],
+ "shift": {
+  "unbinned": {
+   "nx": 64,
+   "ny": 65,
+   "dx": 3.25,
+   "dy": -2.5,
+   "moved_x": 3.2312,
+   "moved_y": -2.4893
+  },
+  "bin2": [
+   {
+    "nx": 128,
+    "ny": 128,
+    "binned_size": [
+     64,
+     64
+    ],
+    "unbinned_pos": [
+     60.2962,
+     57.6024
+    ],
+    "binned_pos": [
+     29.9028,
+     28.5383
+    ],
+    "offset_k": [
+     0.4906,
+     0.5258
+    ],
+    "k_if_centres_match": [
+     0.5,
+     0.5
+    ],
+    "dx": 6.5,
+    "dy": -4.0,
+    "moved_binned": [
+     3.2345,
+     -1.9969
+    ]
+   },
+   {
+    "nx": 129,
+    "ny": 129,
+    "binned_size": [
+     65,
+     65
+    ],
+    "unbinned_pos": [
+     60.2962,
+     57.6024
+    ],
+    "binned_pos": [
+     30.4251,
+     29.0482
+    ],
+    "offset_k": [
+     -0.5541,
+     -0.494
+    ],
+    "k_if_centres_match": [
+     0.0,
+     0.0
+    ],
+    "dx": 6.5,
+    "dy": -4.0,
+    "moved_binned": [
+     3.1897,
+     -1.9967
+    ]
+   },
+   {
+    "nx": 128,
+    "ny": 131,
+    "binned_size": [
+     64,
+     65
+    ],
+    "unbinned_pos": [
+     60.2962,
+     57.6024
+    ],
+    "binned_pos": [
+     29.9028,
+     28.5383
+    ],
+    "offset_k": [
+     0.4906,
+     0.5258
+    ],
+    "k_if_centres_match": [
+     0.5,
+     1.0
+    ],
+    "dx": 6.5,
+    "dy": -4.0,
+    "moved_binned": [
+     3.2345,
+     -1.9969
+    ]
+   }
+  ]
+ },
+ "xcorr": {
+  "content_displacement": [
+   [
+    4.3,
+    -2.6
+   ],
+   [
+    0.0,
+    0.0
+   ],
+   [
+    -3.1,
+    5.4
+   ]
+  ],
+  "prexf_dxdy": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    4.257,
+    -2.57
+   ],
+   [
+    3.06,
+    -5.337
+   ]
+  ],
+  "prexg_dxdy": [
+   [
+    -3.858,
+    3.492
+   ],
+   [
+    0.399,
+    0.922
+   ],
+   [
+    3.459,
+    -4.415
+   ]
+  ],
+  "aligned_residual": [
+   [
+    0.005,
+    0.006
+   ],
+   [
+    0.0,
+    0.0
+   ],
+   [
+    -0.006,
+    0.005
+   ]
+  ]
+ },
+ "axis": [
+  {
+   "nx": 64,
+   "thickness": 40,
+   "delxx": 0.0,
+   "u": 35.3,
+   "axis_u": 31.4996,
+   "axis_x": 31.5004,
+   "axis_k_native": 19.5084,
+   "zero_tilt_line_minus_u": -0.0044,
+   "slope_over_tan": 1.0002,
+   "intercept_residual_px": 0.0175,
+   "line_residual_px": 0.0861,
+   "n_minus_1_over_2": [
+    31.5,
+    19.5
+   ],
+   "n_over_2": [
+    32.0,
+    20.0
+   ]
+  },
+  {
+   "nx": 64,
+   "thickness": 40,
+   "delxx": 0.0,
+   "u": 27.4,
+   "axis_u": 31.5037,
+   "axis_x": 31.5056,
+   "axis_k_native": 19.4959,
+   "zero_tilt_line_minus_u": -0.0065,
+   "slope_over_tan": 0.9998,
+   "intercept_residual_px": 0.0347,
+   "line_residual_px": 0.0689,
+   "n_minus_1_over_2": [
+    31.5,
+    19.5
+   ],
+   "n_over_2": [
+    32.0,
+    20.0
+   ]
+  },
+  {
+   "nx": 64,
+   "thickness": 40,
+   "delxx": 2.0,
+   "u": 37.3,
+   "axis_u": 33.5035,
+   "axis_x": 33.5046,
+   "axis_k_native": 19.5088,
+   "zero_tilt_line_minus_u": -0.0044,
+   "slope_over_tan": 1.0001,
+   "intercept_residual_px": 0.024,
+   "line_residual_px": 0.086,
+   "n_minus_1_over_2": [
+    31.5,
+    19.5
+   ],
+   "n_over_2": [
+    32.0,
+    20.0
+   ]
+  },
+  {
+   "nx": 64,
+   "thickness": 40,
+   "delxx": 2.0,
+   "u": 29.4,
+   "axis_u": 33.5034,
+   "axis_x": 33.5054,
+   "axis_k_native": 19.4968,
+   "zero_tilt_line_minus_u": -0.0065,
+   "slope_over_tan": 0.9996,
+   "intercept_residual_px": 0.0272,
+   "line_residual_px": 0.0691,
+   "n_minus_1_over_2": [
+    31.5,
+    19.5
+   ],
+   "n_over_2": [
+    32.0,
+    20.0
+   ]
+  },
+  {
+   "nx": 65,
+   "thickness": 41,
+   "delxx": 0.0,
+   "u": 35.8,
+   "axis_u": 32.0071,
+   "axis_x": 31.5015,
+   "axis_k_native": 19.5061,
+   "zero_tilt_line_minus_u": -0.5425,
+   "slope_over_tan": 1.0011,
+   "intercept_residual_px": 0.037,
+   "line_residual_px": 0.0958,
+   "n_minus_1_over_2": [
+    32.0,
+    20.0
+   ],
+   "n_over_2": [
+    32.5,
+    20.5
+   ]
+  },
+  {
+   "nx": 65,
+   "thickness": 41,
+   "delxx": 0.0,
+   "u": 27.9,
+   "axis_u": 31.9959,
+   "axis_x": 31.4872,
+   "axis_k_native": 19.4978,
+   "zero_tilt_line_minus_u": -0.5566,
+   "slope_over_tan": 1.0009,
+   "intercept_residual_px": 0.0479,
+   "line_residual_px": 0.1078,
+   "n_minus_1_over_2": [
+    32.0,
+    20.0
+   ],
+   "n_over_2": [
+    32.5,
+    20.5
+   ]
+  },
+  {
+   "nx": 65,
+   "thickness": 41,
+   "delxx": 2.0,
+   "u": 37.8,
+   "axis_u": 34.008,
+   "axis_x": 33.5042,
+   "axis_k_native": 19.5066,
+   "zero_tilt_line_minus_u": -0.5425,
+   "slope_over_tan": 1.0012,
+   "intercept_residual_px": 0.0388,
+   "line_residual_px": 0.0937,
+   "n_minus_1_over_2": [
+    32.0,
+    20.0
+   ],
+   "n_over_2": [
+    32.5,
+    20.5
+   ]
+  },
+  {
+   "nx": 65,
+   "thickness": 41,
+   "delxx": 2.0,
+   "u": 29.9,
+   "axis_u": 33.9955,
+   "axis_x": 33.4851,
+   "axis_k_native": 19.4969,
+   "zero_tilt_line_minus_u": -0.5566,
+   "slope_over_tan": 1.0009,
+   "intercept_residual_px": 0.0462,
+   "line_residual_px": 0.0991,
+   "n_minus_1_over_2": [
+    32.0,
+    20.0
+   ],
+   "n_over_2": [
+    32.5,
+    20.5
+   ]
+  },
+  {
+   "nx": 64,
+   "thickness": 41,
+   "delxx": 0.0,
+   "u": 35.3,
+   "axis_u": 31.4996,
+   "axis_x": 31.5004,
+   "axis_k_native": 19.5084,
+   "zero_tilt_line_minus_u": -0.0044,
+   "slope_over_tan": 1.0002,
+   "intercept_residual_px": 0.0175,
+   "line_residual_px": 0.0861,
+   "n_minus_1_over_2": [
+    31.5,
+    20.0
+   ],
+   "n_over_2": [
+    32.0,
+    20.5
+   ]
+  },
+  {
+   "nx": 64,
+   "thickness": 41,
+   "delxx": 0.0,
+   "u": 27.4,
+   "axis_u": 31.5037,
+   "axis_x": 31.5056,
+   "axis_k_native": 19.4959,
+   "zero_tilt_line_minus_u": -0.0065,
+   "slope_over_tan": 0.9998,
+   "intercept_residual_px": 0.0347,
+   "line_residual_px": 0.0689,
+   "n_minus_1_over_2": [
+    31.5,
+    20.0
+   ],
+   "n_over_2": [
+    32.0,
+    20.5
+   ]
+  },
+  {
+   "nx": 64,
+   "thickness": 41,
+   "delxx": 2.0,
+   "u": 37.3,
+   "axis_u": 33.5035,
+   "axis_x": 33.5046,
+   "axis_k_native": 19.5088,
+   "zero_tilt_line_minus_u": -0.0044,
+   "slope_over_tan": 1.0001,
+   "intercept_residual_px": 0.024,
+   "line_residual_px": 0.086,
+   "n_minus_1_over_2": [
+    31.5,
+    20.0
+   ],
+   "n_over_2": [
+    32.0,
+    20.5
+   ]
+  },
+  {
+   "nx": 64,
+   "thickness": 41,
+   "delxx": 2.0,
+   "u": 29.4,
+   "axis_u": 33.5034,
+   "axis_x": 33.5054,
+   "axis_k_native": 19.4968,
+   "zero_tilt_line_minus_u": -0.0065,
+   "slope_over_tan": 0.9996,
+   "intercept_residual_px": 0.0272,
+   "line_residual_px": 0.0691,
+   "n_minus_1_over_2": [
+    31.5,
+    20.0
+   ],
+   "n_over_2": [
+    32.0,
+    20.5
+   ]
+  },
+  {
+   "nx": 65,
+   "thickness": 40,
+   "delxx": 0.0,
+   "u": 35.8,
+   "axis_u": 32.0071,
+   "axis_x": 31.5015,
+   "axis_k_native": 19.5061,
+   "zero_tilt_line_minus_u": -0.5425,
+   "slope_over_tan": 1.0011,
+   "intercept_residual_px": 0.037,
+   "line_residual_px": 0.0958,
+   "n_minus_1_over_2": [
+    32.0,
+    19.5
+   ],
+   "n_over_2": [
+    32.5,
+    20.0
+   ]
+  },
+  {
+   "nx": 65,
+   "thickness": 40,
+   "delxx": 0.0,
+   "u": 27.9,
+   "axis_u": 31.9959,
+   "axis_x": 31.4872,
+   "axis_k_native": 19.4978,
+   "zero_tilt_line_minus_u": -0.5566,
+   "slope_over_tan": 1.0009,
+   "intercept_residual_px": 0.0479,
+   "line_residual_px": 0.1078,
+   "n_minus_1_over_2": [
+    32.0,
+    19.5
+   ],
+   "n_over_2": [
+    32.5,
+    20.0
+   ]
+  },
+  {
+   "nx": 65,
+   "thickness": 40,
+   "delxx": 2.0,
+   "u": 37.8,
+   "axis_u": 34.0079,
+   "axis_x": 33.5041,
+   "axis_k_native": 19.5066,
+   "zero_tilt_line_minus_u": -0.5425,
+   "slope_over_tan": 1.0012,
+   "intercept_residual_px": 0.0387,
+   "line_residual_px": 0.0937,
+   "n_minus_1_over_2": [
+    32.0,
+    19.5
+   ],
+   "n_over_2": [
+    32.5,
+    20.0
+   ]
+  },
+  {
+   "nx": 65,
+   "thickness": 40,
+   "delxx": 2.0,
+   "u": 29.9,
+   "axis_u": 33.9953,
+   "axis_x": 33.4848,
+   "axis_k_native": 19.4968,
+   "zero_tilt_line_minus_u": -0.5566,
+   "slope_over_tan": 1.0009,
+   "intercept_residual_px": 0.0461,
+   "line_residual_px": 0.0991,
+   "n_minus_1_over_2": [
+    32.0,
+    19.5
+   ],
+   "n_over_2": [
+    32.5,
+    20.0
+   ]
+  }
+ ],
+ "volume": [
+  {
+   "nx": 64,
+   "ny": 48,
+   "thickness": 40,
+   "axis_u": 31.501649999999998,
+   "z_index_per_plus_Z": 1.0,
+   "centre_x": 31.503,
+   "centre_y": 23.5,
+   "centre_z": 19.5004,
+   "spread_px": 0.0511,
+   "n_minus_1_over_2": [
+    31.5,
+    23.5,
+    19.5
+   ],
+   "n_over_2": [
+    32.0,
+    24.0,
+    20.0
+   ]
+  },
+  {
+   "nx": 65,
+   "ny": 49,
+   "thickness": 41,
+   "axis_u": 32.0015,
+   "z_index_per_plus_Z": 1.0,
+   "centre_x": 31.5013,
+   "centre_y": 24.0,
+   "centre_z": 20.5,
+   "spread_px": 0.0215,
+   "n_minus_1_over_2": [
+    32.0,
+    24.0,
+    20.0
+   ],
+   "n_over_2": [
+    32.5,
+    24.5,
+    20.5
+   ]
+  },
+  {
+   "nx": 64,
+   "ny": 49,
+   "thickness": 41,
+   "axis_u": 31.501649999999998,
+   "z_index_per_plus_Z": 1.0,
+   "centre_x": 31.5021,
+   "centre_y": 24.0,
+   "centre_z": 20.4999,
+   "spread_px": 0.0215,
+   "n_minus_1_over_2": [
+    31.5,
+    24.0,
+    20.0
+   ],
+   "n_over_2": [
+    32.0,
+    24.5,
+    20.5
+   ]
+  },
+  {
+   "nx": 65,
+   "ny": 48,
+   "thickness": 40,
+   "axis_u": 32.0015,
+   "z_index_per_plus_Z": 1.0,
+   "centre_x": 31.5022,
+   "centre_y": 23.5,
+   "centre_z": 19.4999,
+   "spread_px": 0.0513,
+   "n_minus_1_over_2": [
+    32.0,
+    23.5,
+    19.5
+   ],
+   "n_over_2": [
+    32.5,
+    24.0,
+    20.0
+   ]
+  }
+ ],
+ "tilt_options": {
+  "65x49x41": {
+   "base_offset_from_prediction_px": 0.0114,
+   "views_xtilt_+6_rec_XAXISTILT_+6_max_offset_px": 1.844,
+   "views_xtilt_+6_rec_XAXISTILT_-6_max_offset_px": 0.0417,
+   "views_xtilt_+6_rec_XTILTFILE_+3_XAXISTILT_+3_max_offset_px": 0.9403,
+   "views_xtilt_+6_rec_XTILTFILE_+3_XAXISTILT_-3_max_offset_px": 0.0417,
+   "views_xtilt_+6_rec_XTILTFILE_+6_max_offset_px": 0.0417,
+   "views_xtilt_-6_rec_XAXISTILT_+6_max_offset_px": 0.0548,
+   "views_xtilt_-6_rec_XAXISTILT_-6_max_offset_px": 1.9723,
+   "views_xtilt_-6_rec_XTILTFILE_-3_XAXISTILT_-3_max_offset_px": 0.9769,
+   "views_xtilt_-6_rec_XTILTFILE_-3_XAXISTILT_+3_max_offset_px": 0.0548,
+   "views_xtilt_-6_rec_XTILTFILE_-6_max_offset_px": 0.0548,
+   "XAXISTILT_+20_turn": {
+    "deg_in_y_z": 19.998,
+    "centre_y": 24.009,
+    "centre_z": 20.498,
+    "max_residual_px": 0.015
+   },
+   "views_at_t+5_rec_OFFSET_+5_max_offset_px": 0.014,
+   "views_at_t+5_rec_OFFSET_-5_max_offset_px": 2.0056,
+   "views_at_t-5_rec_OFFSET_-5_max_offset_px": 0.0036,
+   "views_at_t-5_rec_OFFSET_+5_max_offset_px": 1.7972,
+   "OFFSET_+20_turn": {
+    "deg_in_x_z": 20.035,
+    "centre_x": 31.484,
+    "centre_z": 20.501,
+    "max_residual_px": 0.012
+   },
+   "SHIFT_2.5_1.5_moved_xyz": [
+    2.499,
+    0.0,
+    -1.5
+   ]
+  },
+  "64x48x40": {
+   "base_offset_from_prediction_px": 0.0274,
+   "views_xtilt_+6_rec_XAXISTILT_+6_max_offset_px": 1.8075,
+   "views_xtilt_+6_rec_XAXISTILT_-6_max_offset_px": 0.0361,
+   "views_xtilt_+6_rec_XTILTFILE_+3_XAXISTILT_+3_max_offset_px": 0.9289,
+   "views_xtilt_+6_rec_XTILTFILE_+3_XAXISTILT_-3_max_offset_px": 0.0361,
+   "views_xtilt_+6_rec_XTILTFILE_+6_max_offset_px": 0.0361,
+   "views_xtilt_-6_rec_XAXISTILT_+6_max_offset_px": 0.0488,
+   "views_xtilt_-6_rec_XAXISTILT_-6_max_offset_px": 1.9516,
+   "views_xtilt_-6_rec_XTILTFILE_-3_XAXISTILT_-3_max_offset_px": 0.9588,
+   "views_xtilt_-6_rec_XTILTFILE_-3_XAXISTILT_+3_max_offset_px": 0.0488,
+   "views_xtilt_-6_rec_XTILTFILE_-6_max_offset_px": 0.0488,
+   "XAXISTILT_+20_turn": {
+    "deg_in_y_z": 19.988,
+    "centre_y": 23.496,
+    "centre_z": 19.504,
+    "max_residual_px": 0.02
+   },
+   "views_at_t+5_rec_OFFSET_+5_max_offset_px": 0.0108,
+   "views_at_t+5_rec_OFFSET_-5_max_offset_px": 2.004,
+   "views_at_t-5_rec_OFFSET_-5_max_offset_px": 0.0134,
+   "views_at_t-5_rec_OFFSET_+5_max_offset_px": 1.794,
+   "OFFSET_+20_turn": {
+    "deg_in_x_z": 19.959,
+    "centre_x": 31.49,
+    "centre_z": 19.493,
+    "max_residual_px": 0.018
+   },
+   "SHIFT_2.5_1.5_moved_xyz": [
+    2.499,
+    -0.0,
+    -1.501
+   ]
+  }
+ },
+ "rotate": {
+  "trimvol_rx_49x41x65": {
+   "native_shape_jki": [
+    49,
+    41,
+    65
+   ],
+   "shape_zyx": [
+    41,
+    49,
+    65
+   ],
+   "z": "-1.001 k +40.013",
+   "y": "+1.000 j +0.007",
+   "x": "+1.000 i -0.008"
+  },
+  "clip_rotx_49x41x65": {
+   "native_shape_jki": [
+    49,
+    41,
+    65
+   ],
+   "shape_zyx": [
+    41,
+    49,
+    65
+   ],
+   "z": "-1.001 k +40.013",
+   "y": "+1.000 j +0.007",
+   "x": "+1.000 i -0.008"
+  },
+  "trimvol_rx_48x40x64": {
+   "native_shape_jki": [
+    48,
+    40,
+    64
+   ],
+   "shape_zyx": [
+    40,
+    48,
+    64
+   ],
+   "z": "-1.001 k +39.013",
+   "y": "+1.000 j +0.007",
+   "x": "+1.000 i -0.008"
+  },
+  "clip_rotx_48x40x64": {
+   "native_shape_jki": [
+    48,
+    40,
+    64
+   ],
+   "shape_zyx": [
+    40,
+    48,
+    64
+   ],
+   "z": "-1.001 k +39.013",
+   "y": "+1.000 j +0.007",
+   "x": "+1.000 i -0.008"
+  }
+ },
+ "volume_rule": {
+  "rule": "tilt + trimvol -rx: x = floor(nx / 2) - 0.5, y = (ny - 1) / 2, z = th - 1 - (floor(th / 2) - 0.5) (native thickness index floor(th / 2) - 0.5)",
+  "max_deviation_px": 0.003
+ },
+ "celeris_xtilt": {
+  "65x49x41_XAXISTILT_+6": {
+   "celeris_x_tilt": 6.0,
+   "max_offset_px": 1.8327
+  },
+  "65x49x41_XAXISTILT_-6": {
+   "celeris_x_tilt": -6.0,
+   "max_offset_px": 1.9837
+  },
+  "65x49x41_XTILTFILE_+6": {
+   "celeris_x_tilt": 6.0,
+   "max_offset_px": 0.0475
+  },
+  "65x49x41_XTILTFILE_-6": {
+   "celeris_x_tilt": -6.0,
+   "max_offset_px": 0.0605
+  },
+  "64x48x40_XAXISTILT_+6": {
+   "celeris_x_tilt": 6.0,
+   "max_offset_px": 1.7802
+  },
+  "64x48x40_XAXISTILT_-6": {
+   "celeris_x_tilt": -6.0,
+   "max_offset_px": 1.9789
+  },
+  "64x48x40_XTILTFILE_+6": {
+   "celeris_x_tilt": 6.0,
+   "max_offset_px": 0.0421
+  },
+  "64x48x40_XTILTFILE_-6": {
+   "celeris_x_tilt": -6.0,
+   "max_offset_px": 0.0571
+  }
+ },
+ "synthetic_seconds": 5.0,
+ "real": [
+  {
+   "case": "T1a",
+   "raw_stack_px": [
+    927,
+    959,
+    41
+   ],
+   "aligned_stack_px": [
+    959,
+    927
+   ],
+   "apix": 5.4,
+   "thickness": 301,
+   "tilt_axis_deg": 85.3,
+   "tilts": 41,
+   "tilt_range": [
+    -60.0,
+    60.0
+   ],
+   "imod_seconds": 26.9,
+   "celeris_seconds": 93.2,
+   "comparisons": {
+    "plain_none": {
+     "shift_zyx": [
+      -0.4903,
+      0.0005,
+      0.499
+     ],
+     "cc": 0.823
+    },
+    "plain_z": {
+     "shift_zyx": [
+      27.0119,
+      0.0027,
+      0.5002
+     ],
+     "cc": 0.0305
+    },
+    "fullimage_aligned_size_none": {
+     "shift_zyx": [
+      -0.4903,
+      0.0005,
+      0.499
+     ],
+     "cc": 0.823
+    },
+    "fullimage_raw_size_none": {
+     "shift_zyx": [
+      0.1526,
+      0.0009,
+      0.0369
+     ],
+     "cc": 0.2587
+    }
+   },
+   "hand": "none",
+   "expected_shift_zyx": [
+    -0.5,
+    0.0,
+    0.5
+   ],
+   "measured_minus_expected_zyx": {
+    "plain_none": [
+     0.0097,
+     0.0005,
+     -0.001
+    ],
+    "fullimage_aligned_size_none": [
+     0.0097,
+     0.0005,
+     -0.001
+    ],
+    "fullimage_raw_size_none": [
+     0.6526,
+     0.0009,
+     -0.4631
+    ]
+   },
+   "import_info": {
+    "scale": "927 x 959 px images",
+    "matched": 41
+   }
+  },
+  {
+   "case": "T1b",
+   "raw_stack_px": [
+    926,
+    958,
+    41
+   ],
+   "aligned_stack_px": [
+    958,
+    926
+   ],
+   "apix": 5.4,
+   "thickness": 300,
+   "tilt_axis_deg": 85.3,
+   "tilts": 41,
+   "tilt_range": [
+    -60.0,
+    60.0
+   ],
+   "imod_seconds": 26.4,
+   "celeris_seconds": 112.9,
+   "comparisons": {
+    "plain_none": {
+     "shift_zyx": [
+      0.4908,
+      0.4983,
+      0.4992
+     ],
+     "cc": 0.8063
+    },
+    "plain_z": {
+     "shift_zyx": [
+      26.9367,
+      0.4969,
+      0.501
+     ],
+     "cc": 0.0382
+    },
+    "fullimage_aligned_size_none": {
+     "shift_zyx": [
+      0.4908,
+      0.4983,
+      0.4992
+     ],
+     "cc": 0.8063
+    },
+    "fullimage_raw_size_none": {
+     "shift_zyx": [
+      -0.4093,
+      0.4959,
+      0.0721
+     ],
+     "cc": 0.2558
+    }
+   },
+   "hand": "none",
+   "expected_shift_zyx": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "measured_minus_expected_zyx": {
+    "plain_none": [
+     -0.0092,
+     -0.0017,
+     -0.0008
+    ],
+    "fullimage_aligned_size_none": [
+     -0.0092,
+     -0.0017,
+     -0.0008
+    ],
+    "fullimage_raw_size_none": [
+     -0.9093,
+     -0.0041,
+     -0.4279
+    ]
+   },
+   "import_info": {
+    "scale": "926 x 958 px images",
+    "matched": 41
+   }
+  }
+ ],
+ "summary": {
+  "image_centre": "(n - 1) / 2 for even and odd n: newstack -xform turns single pixels by +-90 deg about it exactly (0.0000 px), Gaussian blobs by 30 / 90 / 135 deg within 0.047 px; a turn near 90 deg of a non-square image swaps the output size, each image about its own (n - 1) / 2",
+  "xf_shift": "x' = M (x - c_in) + d + c_out: the content moves by +d (DX 3.25 -> +3.231, DY -2.5 -> -2.489 px, linear interpolation); with -bin 2, d is in unbinned pixels; tiltxcorr + xftoxg transforms move each view's content back onto the reference",
+  "bin2_grid": "newstack -bin 2: even n, the binned centre (nb - 1) / 2 is the unbinned (n - 1) / 2; odd n, it is the unbinned (n - 1) / 2 - 0.5",
+  "tilt_axis_in_image": "x = (nx - 1) / 2 of the aligned views for even and odd nx (within 0.007 px); OFFSET 0,DELXX moves it by +DELXX (within 0.004 px)",
+  "tilt_volume_native": "PERPENDICULAR output [slice j = view row, thickness index k, x index i]: the axis at i = floor(nx / 2) - 0.5 (within 0.013 px; so an odd nx puts voxel i at view x i + 0.5) and k = floor(th / 2) - 0.5 (within 0.008 px), for even and odd th",
+  "trimvol_rx": "trimvol -rx and clip rotx: z = th - 1 - k, y = j, x = i; volume centre (z, y, x) = (th - 1 - (floor(th / 2) - 0.5), (ny - 1) / 2, floor(nx / 2) - 0.5) (max deviation over the sizes 0.003 px)",
+  "projection_model": "in the trimvol -rx frame a point P (voxels from that centre) is seen at view position (c_x, c_y) + [Ry(tilt) Rx(b) P]_xy, c = ((nx - 1) / 2, (ny - 1) / 2), right-handed active rotations (Ry: x' = x cos t + z sin t), b = the XTILTFILE value - XAXISTILT; OFFSET adds DELANG to every tilt angle",
+  "real_data": "IMOD's reconstruction (newstack + tilt + trimvol -rx) and Celeris's (read_imod + to_columns + weighted back-projection from the raw stack) of one tilt series, odd and even crops: the measured shift equals the one predicted from the centres above within 0.010 px on every axis",
+  "celeris_import": "read_imod / to_columns: image centre and .xtilt (XTILTFILE) agree with IMOD (points within 0.060 px); tilt.com XAXISTILT b is taken as x_tilt = +b, IMOD's geometry is x_tilt = -b (points 1.78 px or more off at 6 deg)"
+ },
+ "real_input": "case T1: one public tilt series (41 tilts, -60..60 deg in 3 deg steps); each tilt movie's frames summed without motion correction, binned 8 by block averaging to 5.4 A/px, views sorted by tilt angle; T1a the 927 x 959 px stack, T1b the same cut to 926 x 958; tilt-axis angle 85.3 deg given to tiltxcorr; CPU only",
+ "rotation_rerun": "the rotation block was rerun alone (same script, deterministic) after the fit for size-swapping 90 deg turns"
+}

@@ -1,0 +1,149 @@
+{
+"em_3d_reconstruction": [
+{
+"algorithm": "FOURIER SPACE",
+"id": "1",
+"image_processing_id": "1",
+"num_particles": 150321,
+"resolution": 1.9,
+"resolution_method": "FSC 0.143 CUT-OFF",
+"symmetry_type": "POINT"
+}
+],
+"exptl": [
+{
+"method": "ELECTRON MICROSCOPY"
+}
+],
+"rcsb_entry_container_identifiers": {
+"assembly_ids": [
+"1"
+],
+"emdb_ids": [
+"EMD-7770"
+],
+"entity_ids": [
+"1",
+"2",
+"3",
+"4",
+"5"
+],
+"entry_id": "6CVM",
+"model_ids": [
+1
+],
+"non_polymer_entity_ids": [
+"2",
+"3",
+"4"
+],
+"polymer_entity_ids": [
+"1"
+],
+"pubmed_id": 29754826,
+"rcsb_id": "6CVM"
+},
+"rcsb_entry_info": {
+"assembly_count": 1,
+"branched_entity_count": 0,
+"cis_peptide_count": 32,
+"deposited_atom_count": 37062,
+"deposited_branched_entity_instance_count": 0,
+"deposited_deuterated_water_count": 0,
+"deposited_hydrogen_atom_count": 0,
+"deposited_model_count": 1,
+"deposited_modeled_polymer_monomer_count": 4084,
+"deposited_nonpolymer_entity_instance_count": 20,
+"deposited_polymer_entity_instance_count": 4,
+"deposited_polymer_monomer_count": 4084,
+"deposited_solvent_atom_count": 4194,
+"deposited_unmodeled_polymer_monomer_count": 0,
+"disulfide_bond_count": 0,
+"entity_count": 5,
+"experimental_method": "EM",
+"experimental_method_count": 1,
+"inter_mol_covalent_bond_count": 0,
+"inter_mol_metalic_bond_count": 76,
+"molecular_weight": 466.3,
+"na_polymer_entity_types": "Other",
+"nonpolymer_bound_components": [
+"MG",
+"NA",
+"PTQ"
+],
+"nonpolymer_entity_count": 3,
+"nonpolymer_molecular_weight_maximum": 0.3,
+"nonpolymer_molecular_weight_minimum": 0.02,
+"polymer_composition": "homomeric protein",
+"polymer_entity_count": 1,
+"polymer_entity_count_DNA": 0,
+"polymer_entity_count_RNA": 0,
+"polymer_entity_count_nucleic_acid": 0,
+"polymer_entity_count_nucleic_acid_hybrid": 0,
+"polymer_entity_count_protein": 1,
+"polymer_entity_taxonomy_count": 1,
+"polymer_molecular_weight_maximum": 116.18,
+"polymer_molecular_weight_minimum": 116.18,
+"polymer_monomer_count_maximum": 1021,
+"polymer_monomer_count_minimum": 1021,
+"resolution_combined": [
+1.9
+],
+"selected_polymer_entity_types": "Protein (only)",
+"software_programs_combined": [
+"CTFFIND",
+"FREALIGN",
+"PHENIX",
+"UCSF CHIMERA"
+],
+"solvent_entity_count": 1,
+"structure_determination_methodology": "experimental",
+"structure_determination_methodology_priority": 10
+},
+"rcsb_primary_citation": {
+"country": "UK",
+"id": "primary",
+"journal_abbrev": "Structure",
+"journal_id_ASTM": "STRUE6",
+"journal_id_CSD": "2005",
+"journal_id_ISSN": "1878-4186",
+"journal_volume": "26",
+"page_first": "848",
+"pdbx_database_id_DOI": "10.1016/j.str.2018.04.004",
+"pdbx_database_id_PubMed": 29754826,
+"rcsb_ORCID_identifiers": [
+"?",
+"?",
+"?",
+"?",
+"?",
+"?",
+"?",
+"?",
+"?",
+"?",
+"?"
+],
+"rcsb_authors": [
+"Bartesaghi, A.",
+"Aguerrebere, C.",
+"Falconieri, V.",
+"Banerjee, S.",
+"Earl, L.A.",
+"Zhu, X.",
+"Grigorieff, N.",
+"Milne, J.L.S.",
+"Sapiro, G.",
+"Wu, X.",
+"Subramaniam, S."
+],
+"rcsb_journal_abbrev": "Structure",
+"title": "Atomic Resolution Cryo-EM Structure of beta-Galactosidase.",
+"year": 2018
+},
+"struct": {
+"pdbx_CASP_flag": "N",
+"title": "Atomic resolution cryo-EM structure of beta-galactosidase"
+}
+}

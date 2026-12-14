@@ -1,0 +1,262 @@
+# Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+# terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+
+# Release build: the packages, the two container images and a draft GitHub release for a version tag.
+#
+# On a tag vX.Y.Z pushed to the PUBLIC repository (we push the tag):
+#   build   - the wheel and sdist (scripts/build_dist.py), the source zip (git archive, = "Source code (zip)"), twine
+#             check, the wheel installed with PyTorch's CPU build in a new venv: `celeris doctor` and
+#             `celeris bug-report --print` must run; SHA256SUMS over every file.
+#   image   - the two images from that wheel, each tested (`celeris doctor` on the CPU, `celeris --help`) with an SPDX
+#             software bill of materials. The main image (Dockerfile, Linux NVIDIA driver 580 or newer) is pushed to
+#             ghcr.io/<owner>/celeris:X.Y.Z. The CUDA 12.6 image (Linux driver 525.60.13 or newer, Maxwell to Hopper)
+#             is pushed to :X.Y.Z-cu126. Each image has a signed build-provenance attestation (Sigstore).
+#   latest  - once both are pushed, :latest and :latest-cu126 (a version without a pre-release suffix).
+#   release - a DRAFT GitHub release with the packages, source ZIP, SHA256SUMS and the image SBOMs. File provenance
+#             covers celeris-X.Y.Z-py3-none-any.whl, celeris-X.Y.Z.tar.gz and celeris-X.Y.Z-source.zip.
+# Anywhere else (another repository, a fork) and for tags release-test-* the same jobs build and test
+# everything and push or publish nothing: the files are the run's artifacts. Attestations need a public repository.
+#
+# Check a downloaded file:  sha256sum -c SHA256SUMS --ignore-missing
+#                           gh attestation verify celeris-X.Y.Z-py3-none-any.whl --repo <owner>/celeris
+# Check an image:           gh attestation verify oci://ghcr.io/<owner>/celeris:X.Y.Z --repo <owner>/celeris
+#                           gh attestation verify oci://ghcr.io/<owner>/celeris:X.Y.Z-cu126 --repo <owner>/celeris
+name: release
+
+on:
+  push:
+    tags: ["v*", "release-test-*"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Push the image and draft the release (public repository and a v* tag only)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Publishing: a public repository, a version tag, and a push of that tag (or a manual run asking for it).
+  PUBLISH: ${{ github.event.repository.visibility == 'public' && startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.publish) }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Version
+        id: ver
+        run: |
+          v=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          case "$GITHUB_REF" in
+            refs/tags/v*) [ "${GITHUB_REF#refs/tags/v}" = "$v" ] || { echo "::error::tag ${GITHUB_REF#refs/tags/} but pyproject.toml says $v"; exit 1; } ;;
+          esac
+          echo "Celeris $v, publish: $PUBLISH"
+      - name: Packages
+        run: |
+          python -m pip install build twine
+          python scripts/build_dist.py --rev HEAD --out dist
+          git archive --format=zip --prefix="celeris-${{ steps.ver.outputs.version }}/" HEAD -o "dist/celeris-${{ steps.ver.outputs.version }}-source.zip"
+          python -m twine check dist/*.whl dist/*.tar.gz
+          python -m zipfile -l dist/*.whl > "$RUNNER_TEMP/wheel.txt"
+          for f in celeris/_docs/ celeris/restraint_data/ celeris/picknet.pt celeris/structor_data/nucleotides.npz; do
+            grep -qF "$f" "$RUNNER_TEMP/wheel.txt" || { echo "::error::the wheel lacks $f"; exit 1; }
+          done
+          ls -l dist
+      - name: The wheel installed and run (PyTorch CPU build)
+        run: |
+          python -m venv "$RUNNER_TEMP/env"
+          . "$RUNNER_TEMP/env/bin/activate"
+          pip install -q torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q dist/*.whl
+          cd "$RUNNER_TEMP"
+          export CELERIS_DEVICE=cpu CELERIS_CONFIG_DIR="$RUNNER_TEMP/config"
+          celeris doctor --json | tee doctor.txt
+          python -I -c 'import json; r = json.loads(open("doctor.txt").read().strip().splitlines()[-1]); assert r["ok"], r'
+          celeris bug-report --print > bug-report.md && head -40 bug-report.md
+          celeris --help > /dev/null
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  image:
+    needs: build
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false                                # a failing image never cancels the other mid-push / attestation
+      matrix:
+        include:
+          - dockerfile: Dockerfile                    # Linux driver 580 or newer, PyTorch's CUDA 13.2 build
+            suffix: ""
+          - dockerfile: container/Dockerfile.cu126    # Linux driver 525.60.13 or newer, CUDA 12.6 build, Maxwell to Hopper
+            suffix: "-cu126"
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      SUFFIX: ${{ matrix.suffix }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Disk space (the image is about 8 GB unpacked)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          docker system prune -af > /dev/null
+          df -h /
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - name: Build
+        run: |
+          rm -f dist/*.tar.gz dist/*-source.zip dist/SHA256SUMS      # the build context: one wheel and container/
+          docker build -f "${{ matrix.dockerfile }}" --build-arg WHEEL="celeris-$VERSION-py3-none-any.whl" -t celeris:build .
+          docker image ls celeris:build
+      - name: Test
+        run: |
+          docker run --rm celeris:build celeris --help > /dev/null
+          # Triton's launcher is compiled at the first GPU kernel: a C compiler and Python.h must be in the image
+          docker run --rm celeris:build python -c "import os, shutil, sysconfig; assert shutil.which('gcc'), 'no gcc'; assert os.path.exists(os.path.join(sysconfig.get_paths()['include'], 'Python.h')), 'no Python.h'"
+          # the image names its own tag suffix (celeris update says which image to pull): the one it is pushed under
+          docker run --rm -e WANT="$SUFFIX" celeris:build python -c "import os; assert os.environ['CELERIS_IMAGE_SUFFIX'] == os.environ['WANT'], os.environ['CELERIS_IMAGE_SUFFIX']"
+          docker run --rm -e CELERIS_DEVICE=cpu celeris:build celeris doctor
+          docker run --rm -e CELERIS_DEVICE=cpu celeris:build celeris bug-report --no-gpu-test --print > bug-report.md
+          head -20 bug-report.md
+      - name: Software bill of materials (SPDX)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56   # v0.24.4
+        with:
+          image: celeris:build
+          format: spdx-json
+          output-file: celeris-${{ env.VERSION }}${{ matrix.suffix }}-image.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sbom${{ matrix.suffix }}
+          path: celeris-${{ env.VERSION }}${{ matrix.suffix }}-image.spdx.json
+          if-no-files-found: error
+      - name: Log in to the GitHub container registry
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550   # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push
+        id: push
+        if: env.PUBLISH == 'true'
+        run: |
+          img="ghcr.io/$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')/celeris"
+          docker tag celeris:build "$img:$VERSION$SUFFIX"
+          docker push "$img:$VERSION$SUFFIX"                # :latest only once both images passed (job latest)
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$img:$VERSION$SUFFIX" | cut -d@ -f2)
+          echo "image=$img" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: Provenance of the image
+        if: env.PUBLISH == 'true'
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ steps.push.outputs.image }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      - name: SBOM attestation of the image
+        if: env.PUBLISH == 'true'
+        uses: actions/attest-sbom@v4
+        with:
+          subject-name: ${{ steps.push.outputs.image }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          sbom-path: celeris-${{ env.VERSION }}${{ matrix.suffix }}-image.spdx.json
+          push-to-registry: true
+
+  latest:
+    # :latest and :latest-cu126 move together, after both images were pushed and attested (no pre-release suffix)
+    needs: [build, image]
+    if: github.event.repository.visibility == 'public' && startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.publish)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550   # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tag latest
+        run: |
+          set -o pipefail
+          case "$VERSION" in *[a-z]*) echo "pre-release $VERSION: no :latest"; exit 0 ;; esac
+          img="ghcr.io/$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')/celeris"
+          for s in "" "-cu126"; do
+            # (--prefer-index=false: the version tag's manifest itself, same digest - its provenance and SBOM name that
+            # digest; a new index around it would make a verification of :latest fail)
+            docker buildx imagetools create --prefer-index=false --tag "$img:latest$s" "$img:$VERSION$s"
+            want=$(docker buildx imagetools inspect --raw "$img:$VERSION$s" | sha256sum | cut -d' ' -f1)
+            got=$(docker buildx imagetools inspect --raw "$img:latest$s" | sha256sum | cut -d' ' -f1)
+            [ "$want" = "$got" ] || { echo "::error::$img:latest$s is sha256:$got, not $VERSION$s's sha256:$want"; exit 1; }
+          done
+
+  release:
+    needs: [build, image]
+    if: github.event.repository.visibility == 'public' && startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.publish)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: sbom*
+          merge-multiple: true
+          path: dist/
+      - name: Provenance of the files
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            dist/*.whl
+            dist/*.tar.gz
+            dist/*-source.zip
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          (cd dist && sha256sum "celeris-$VERSION-image.spdx.json" "celeris-$VERSION-cu126-image.spdx.json" >> SHA256SUMS)
+          notes="docs/release-notes/v$VERSION.md"
+          if [ ! -f "$notes" ]; then
+            notes="$RUNNER_TEMP/notes.md"
+            printf 'Celeris %s. Installation: README.md. Check the files with SHA256SUMS and `gh attestation verify`.\n' "$VERSION" > "$notes"
+          fi
+          pre=""; case "$VERSION" in *[a-z]*) pre="--prerelease" ;; esac
+          gh release create "v$VERSION" --draft --verify-tag $pre --title "Celeris $VERSION" --notes-file "$notes" dist/*

@@ -1,0 +1,25 @@
+{
+ "name": "cb1_all",
+ "title": "CB1-Gi complex, EMPIAR-10288, all movies (both gain references)",
+ "source": "EMPIAR-10288 (Krishna Kumar et al. 2019): Titan Krios, K2 Summit counting, 0.86 A/px, 300 kV, 40 frames, 50 e/A2 (EMD-0339); 2,756 TIFF movies; two gain references in the deposition (CountRef 00000 for movies 00004-00825, 00826 for the rest)",
+ "movies": "$CELERIS_E2E_DATA/10288/data/*.tif",
+ "gain": "estimate",
+ "gain_note": "a MotionCtf job takes one gain file; the deposition has two (a re-gain at movie 00826). gain 'estimate' estimates one gain per segment between detected change points (guide-spa.md, Gain estimated from the movies)",
+ "acquisition": {
+  "apix": 0.86,
+  "kv": 300.0,
+  "cs_mm": 2.7,
+  "amp_contrast": 0.1,
+  "dose_total": 50.0
+ },
+ "sym": "C1",
+ "diameter_a": 100.0,
+ "job_gpus": "all",
+ "post": [
+  "CtfRefine",
+  "Refine3D",
+  "Polish",
+  "Refine3D"
+ ],
+ "reference": "EMD-0339 (3.0 A, all 2,756 movies, per the paper); model 6N4B scored separately (scripts/csbench_score.py)"
+}

@@ -1,0 +1,238 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+  SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+  Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+  terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+-->
+
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measured results · Celeris</title>
+<meta name="description" content="Measurements of Celeris against cryoSPARC, RELION, Phenix, AreTomo2 and pytom-match-pick on the same data, with conditions, including where Celeris is behind.">
+<meta property="og:title" content="Measured results · Celeris">
+<meta property="og:description" content="Measurements of Celeris against cryoSPARC, RELION, Phenix, AreTomo2 and pytom-match-pick on the same data, with conditions, including where Celeris is behind.">
+<meta property="og:image" content="assets/dashboard_refine3d.jpg">
+<meta name="theme-color" content="#F6F7F9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1014" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html"><img src="assets/logo.svg" alt="" width="26" height="26">Celeris <span class="ver">alpha<!-- package-version --></span></a>
+<nav class="nav" aria-label="Pages">
+<a href="index.html">Overview</a>
+<a href="single-particle.html">Single particle</a>
+<a href="tomography.html">Tomography</a>
+<a href="helical.html">Helical and stain</a>
+<a href="models.html">Models</a>
+<a href="python.html">Python</a>
+<a href="wiki/index.html">Wiki</a>
+<a href="benchmarks.html" aria-current="page">Results</a>
+<a href="install.html">Install</a>
+</nav>
+<div class="tools">
+<button class="iconbtn" id="theme" type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg></button>
+<a class="iconbtn" href="https://github.com/dzyla/celeris" aria-label="Celeris on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
+</div>
+</div></header>
+<main id="main" class="wrap">
+<div class="pagehead">
+<p class="kicker">Measured results</p>
+<h1>What was measured, and under which conditions</h1>
+<p class="lede">Celeris against other programs on the same public data, with the key conditions. Every row with its
+full conditions and protocol is in <a href="https://github.com/dzyla/celeris/blob/main/docs/results.md">docs/results.md</a>.</p>
+<ul class="toc"><li><a href="#rules">How we measure</a></li>
+<li><a href="#release-refine">Refinement at the release defaults</a></li><li><a href="#refine">Earlier refinement comparison</a></li><li><a href="#speed">Time</a></li>
+<li><a href="#chains">Movies to maps</a></li><li><a href="#models">Models</a></li><li><a href="#tomo">Tomography</a></li>
+<li><a href="#behind">Where Celeris is behind</a></li></ul>
+</div>
+
+<section class="block" id="rules" aria-labelledby="ru-h">
+<h2 id="ru-h">How we measure</h2>
+<p>Resolution is the corrected masked FSC 0.143 read with RELION's shell rule; maps are also scored against an
+independent deposited model ("map-model FSC") in one common mask. Most results are one run on one data set
+(<a href="https://github.com/dzyla/celeris/blob/main/docs/results.md#conventions">conventions</a>).</p>
+<p>cryoSPARC NU refinement reports the FSC of filtered half maps; comparisons here use unfiltered half maps or the
+map-model FSC. Celeris times marked "development version" predate the release defaults, under which Refine3D takes about
+1.6–2.1 times as long on seven of nine sets (record <a href="https://github.com/dzyla/celeris/blob/main/records/benchmarks/heldout-refine-current.md">heldout-refine-current</a>).</p>
+</section>
+
+<section class="block" id="release-refine" aria-labelledby="rr-h">
+<h2 id="rr-h">Refinement at the release defaults</h2>
+<p>Same deposited particles, 30-Å start and symmetry for every program, three seeds; score: map-model FSC in a
+resolution band. "Higher" means every seed above every seed under a pre-set threshold.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>EMPIAR (sample)</th><th>vs cryoSPARC v5.0.6 NU</th><th>vs RELION 5.0.1 with a mask (± Blush)</th><th>vs RELION at GUI defaults</th></tr></thead>
+<tbody>
+<tr><td>10470 (fatty acid synthase)</td><td>higher, +0.024</td><td>within threshold, +0.015</td><td>higher</td></tr>
+<tr><td>12708 (ROOL RNA nanocage)</td><td>higher, +0.004</td><td>higher, +0.005</td><td>higher</td></tr>
+<tr><td>10722 (CNGA1)</td><td>not compared (optics lost on import)</td><td>higher, +0.106</td><td>higher</td></tr>
+<tr><td>10166 (26S proteasome)</td><td>higher, +0.077</td><td>within threshold, +0.103</td><td>higher</td></tr>
+<tr><td>10482 (ISWI–nucleosome)</td><td>higher, +0.070</td><td>higher, +0.040</td><td>higher</td></tr>
+<tr><td>10253 (TRPV5)</td><td>higher, +0.107</td><td>higher, +0.218</td><td>higher</td></tr>
+<tr><td>10309 (A<sub>2A</sub> receptor; development)</td><td>higher, +0.263</td><td>lower, −0.055</td><td>higher</td></tr>
+<tr><td>12180 (sulfite reductase; development)</td><td>within seed spread, −0.001</td><td>higher, +0.127</td><td>higher</td></tr>
+<tr><td>11797 (RNA polymerase; development)</td><td>lower by one rule, −0.021</td><td>within seed spread, +0.014</td><td>higher</td></tr>
+</tbody>
+<caption>Median differences, Celeris minus the other program; the first six sets were refined at the defaults during their evaluation (record <a href="https://github.com/dzyla/celeris/blob/main/records/benchmarks/heldout-refine-rc-2026-12.md">heldout-refine-rc-2026-12</a>).</caption>
+</table></div>
+<p><b>Local regularisation</b> raised the map-model FSC on five sets not used to develop it (median +0.034). Against
+other local filters on those sets: higher than NU refinement on 3, than Blush on 3, than SIDESPLITTER 1.3 on 5,
+indistinguishable on the rest (records <a href="https://github.com/dzyla/celeris/blob/main/records/benchmarks/localreg-heldout-rc.md">localreg-heldout-rc</a>, <a href="https://github.com/dzyla/celeris/blob/main/records/benchmarks/refine-controls-rc.md">refine-controls-rc</a>).</p>
+<p><b>Noise controls.</b> With phases randomised beyond 1.25 times the reference resolution, 20 of 21 refinements met
+every criterion; refined from pure noise and a 30-Å start, no program's runs met all criteria (none of 7 Celeris sets,
+none of 35 cryoSPARC and RELION refinements).</p>
+</section>
+
+<section class="block" id="refine" aria-labelledby="rf-h">
+<h2 id="rf-h">Earlier refinement comparison (development version)</h2>
+<figure class="chart">
+<img class="only-light" src="assets/fig/refine_vs_cryosparc.light.svg" width="960" height="410" loading="lazy" alt="Chart: map-model FSC and refinement time for Celeris and cryoSPARC on four data sets">
+<img class="only-dark" src="assets/fig/refine_vs_cryosparc.dark.svg" width="960" height="410" loading="lazy" alt="Chart: map-model FSC and refinement time for Celeris and cryoSPARC on four data sets">
+<figcaption>Same particles and starting map, one RTX PRO 4000 Blackwell each.</figcaption>
+</figure>
+<div class="tablewrap"><table>
+<thead><tr><th>Data set</th><th>Celeris</th><th>cryoSPARC v5.0.6 NU</th></tr></thead>
+<tbody>
+<tr><td>β-galactosidase, EMPIAR-10204, 4,452 particles</td><td>map-model 0.660; 53 s</td><td>0.651; 199 s</td></tr>
+<tr><td>T20S, EMPIAR-10025</td><td>0.390; 100 s</td><td>0.386; 350 s</td></tr>
+<tr><td>HCN1, EMPIAR-10081</td><td>0.698; 221 s</td><td>0.680; 412 s</td></tr>
+<tr><td>CB1–Gi, EMPIAR-10288</td><td>0.640; 379 s</td><td>0.486; 362 s</td></tr>
+</tbody>
+<caption>HCN1 and CB1–Gi presets were tuned on tests that included these sets (<a href="https://github.com/dzyla/celeris/blob/main/docs/benchmark-vs-cryosparc.md">protocol, every arm and map</a>).</caption>
+</table></div>
+</section>
+
+<section class="block" id="speed" aria-labelledby="sp-h">
+<h2 id="sp-h">Time</h2>
+<figure class="chart">
+<img class="only-light" src="assets/fig/speed_vs_cryosparc.light.svg" width="960" height="530" loading="lazy" alt="Chart: wall time of fourteen tasks in Celeris and cryoSPARC on a log scale">
+<img class="only-dark" src="assets/fig/speed_vs_cryosparc.dark.svg" width="960" height="530" loading="lazy" alt="Chart: wall time of fourteen tasks in Celeris and cryoSPARC on a log scale">
+<figcaption>Wall time per job on the same particles and GPU model, log scale (development version).</figcaption>
+</figure>
+<div class="tablewrap"><table>
+<thead><tr><th>Task, same particles</th><th class="num">Celeris</th><th class="num">cryoSPARC v5.0.6</th></tr></thead>
+<tbody>
+<tr><td>2D classes, β-gal 4,452</td><td class="num">33.1 s</td><td class="num">126 s</td></tr>
+<tr><td>2D classes, HCN1 39,352</td><td class="num">106.2 s</td><td class="num">146 s</td></tr>
+<tr><td>2D classes, T20S 10,113</td><td class="num">136.1 s</td><td class="num">138 s</td></tr>
+<tr><td>2D classes, β-gal 348,241 at 64 px</td><td class="num">441 s</td><td class="num">442 s</td></tr>
+<tr><td>Ab initio, β-galactosidase</td><td class="num">120.0 s</td><td class="num">207.2 s</td></tr>
+<tr><td>Ab initio, HCN1</td><td class="num">239.3 s</td><td class="num">238.9 s</td></tr>
+<tr><td>Ab initio, T20S</td><td class="num">284.8 s</td><td class="num">569.1 s</td></tr>
+</tbody>
+<caption>Idle machine; cryoSPARC medians of three runs, Celeris ab initio one run (including its Class2D).</caption>
+</table></div>
+</section>
+
+<section class="block" id="chains" aria-labelledby="ch-h">
+<h2 id="ch-h">Movies to maps</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>Comparison</th><th>Celeris</th><th>Other program</th></tr></thead>
+<tbody>
+<tr><td>RELION 5 tutorial, 24 movies, one RTX 5090 (0.4.0 candidate)</td><td>2.87 Å in 305 s</td><td>RELION 5.0.1: 2.92 Å in 2,381 s</td></tr>
+<tr><td>The same movies, one RTX PRO 4000 Blackwell (0.4.0 candidate)</td><td>2.85 Å in 9.2 min</td><td>cryoSPARC v5.0.6: 2.98 Å in 31.0 min</td></tr>
+<tr><td>Eight development entries, thresholds adjusted per entry</td><td>correct on 6 of 8</td><td>RELION 5.0.1: correct on 3 of 7</td></tr>
+</tbody>
+<caption>Records <a href="https://github.com/dzyla/celeris/blob/main/records/benchmarks/speed-controlled-rc.md">speed-controlled-rc</a>, <a href="https://github.com/dzyla/celeris/blob/main/records/benchmarks/speed-controlled-cryosparc.md">speed-controlled-cryosparc</a>, <a href="https://github.com/dzyla/celeris/blob/main/records/benchmarks/panel-rerun-second.md">panel-rerun-second</a>, <a href="https://github.com/dzyla/celeris/blob/main/records/benchmarks/panel-relion.md">panel-relion</a>.</caption>
+</table></div>
+<p><b>Without a selection of classes or maps</b> (0.4.0 candidate): a correct map on 4 of 5 public sets in 14.5–35.9 min,
+3 of 5 passing the full pre-registered rule; EMPIAR-10444 failed (record <a href="https://github.com/dzyla/celeris/blob/main/records/benchmarks/auto-chain-rc.md">auto-chain-rc</a>).
+<b>Live</b> on 17 entries not processed before: a correct map on 4 (records <a href="https://github.com/dzyla/celeris/blob/main/records/benchmarks/e2-unattended-panel.md">e2-unattended-panel</a>,
+<a href="https://github.com/dzyla/celeris/blob/main/records/benchmarks/e2-unattended-panel-rc.md">e2-unattended-panel-rc</a>).</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Data set (Celeris only, one RTX PRO 4500 Blackwell)</th><th>Resolution</th><th class="num">Map-model FSC 0.5</th><th class="num">Time</th></tr></thead>
+<tbody>
+<tr><td>T20S, 20 movies (EMPIAR-10025)</td><td>2.87 Å</td><td class="num">3.21 Å</td><td class="num">10.2 min</td></tr>
+<tr><td>INX-6 in nanodiscs, 300 micrographs (EMPIAR-10291)</td><td>3.48 Å</td><td class="num">3.58 Å</td><td class="num">23.8 min</td></tr>
+<tr><td>GLP-1R–Gs, 300 movies (EMPIAR-10673)</td><td>3.29 Å</td><td class="num">3.93 Å</td><td class="num">48 min</td></tr>
+<tr><td>TRPV1 in a nanodisc, 1,200 micrographs (EMPIAR-10059)</td><td>2.76 Å</td><td class="num">2.99 Å</td><td class="num">71 min</td></tr>
+<tr><td>Pf80S ribosome, particles (EMPIAR-10028)</td><td>2.98 Å</td><td class="num">3.13 Å</td><td class="num">29 min</td></tr>
+<tr><td>U4/U6.U5 tri-snRNP, particles (EMPIAR-10073)</td><td>3.64 Å</td><td class="num">4.09 Å</td><td class="num">42 min</td></tr>
+</tbody>
+<caption>Development version; summed job time.</caption>
+</table></div>
+</section>
+
+<section class="block" id="models" aria-labelledby="md-h">
+<h2 id="md-h">Atomic models</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>Comparison</th><th>Celeris</th><th>Other program</th></tr></thead>
+<tbody>
+<tr><td>Real-space refinement, 16 EMDB entries, both at defaults (0.4.0 candidate)</td><td>free FSC higher on 16 of 16, median +0.042; angles 1.33°</td><td>Phenix 2.1: angles 0.83°</td></tr>
+<tr><td>Building from map and sequence, 40 EMDB maps</td><td>Structor: 0.810 traced, precision 0.597</td><td>ModelAngelo: 0.677 traced, precision 0.929</td></tr>
+<tr><td>Density modification, β-galactosidase half maps</td><td>map-model FSC 0.5 2.83 Å in 1.5 s</td><td>Phenix <code>resolve_cryo_em</code>: 2.83 Å in 4 min</td></tr>
+</tbody>
+<caption>At matched geometry only 5 entries matched, so that comparison gave no result (records <a href="https://github.com/dzyla/celeris/blob/main/records/benchmarks/e4-matched-geometry-rc.md">e4-matched-geometry-rc</a>, <a href="https://github.com/dzyla/celeris/blob/main/records/benchmarks/structor-sealed-test.md">structor-sealed-test</a>).</caption>
+</table></div>
+<p>FitModel placed 35 of 38 whole models correctly on 19 EMDB entries. Validation agrees with the reference programs
+within tolerance on 99 % of 150 pairs. Earlier development comparisons: <a href="models.html#refine">Atomic models</a>.</p>
+</section>
+
+<section class="block" id="tomo" aria-labelledby="tm-h">
+<h2 id="tm-h">Tomography</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>Measurement</th><th>Celeris</th><th>Other program</th></tr></thead>
+<tbody>
+<tr><td>Template matching, ribosomes (EMPIAR-10988)</td><td>F1 0.751 in 87 s</td><td>pytom-match-pick 0.14: F1 0.753 in 2,012 s</td></tr>
+<tr><td>Tilt-series alignment without beads, held-out score, 47 series (EMPIAR-11983)</td><td>0.0494 (progressive engine)</td><td>AreTomo2: 0.0485</td></tr>
+<tr><td>Subtomogram average, HIV-1 capsid (EMPIAR-10164)</td><td>3.32 Å</td><td>RELION 5 tutorial map: 3.32 Å</td></tr>
+<tr><td>From the movies (EMPIAR-10499)</td><td>5.32–5.35 Å</td><td>deposited M map: 3.50 Å</td></tr>
+<tr><td>Per-particle refinement, same inputs (EMPIAR-11983)</td><td>5.59 / 5.58 Å</td><td>M: 5.55 / 5.54 Å</td></tr>
+</tbody></table></div>
+<p class="small"><a href="tomography.html">Tomography page</a></p>
+</section>
+
+<section class="block" id="behind" aria-labelledby="bh-h">
+<h2 id="bh-h">Where Celeris is behind</h2>
+<ul class="plain">
+<li><b>Development refinement sets</b>: RELION with a mask scored higher on EMPIAR-10309 (0.325 against 0.270); NU
+refinement on EMPIAR-11797 by one rule; NU and Blush on GLP-1R with per-map docking.</li>
+<li><b>Subtomogram averaging from movies</b>: 5.32–5.35 Å against the deposited M map's 3.50 Å on EMPIAR-10499.</li>
+<li><b>Model building</b>: Structor's precision 0.597 against ModelAngelo's 0.929; ModelAngelo's MolProbity score lower (1.19 against 1.69).</li>
+<li><b>Model geometry</b>: at defaults, Phenix's angle deviations are smaller (0.83° against 1.33°).</li>
+<li><b>Our data sets</b>: NU refinement scored higher on three of our sets by unfiltered half maps (development version), and its poses gave a more isotropic map on a fourth.</li>
+<li><b>Large sets</b>: on 153,345 β-galactosidase particles, cryoSPARC's homogeneous refinement took 374 s against 406.7 s.</li>
+<li><b>2D classes</b>: on 348,241 β-galactosidase particles, class-average FRC 11.8 Å against cryoSPARC's 11.1 Å.</li>
+<li><b>Tomography</b>: the earlier engines without the progressive one scored 0.0424 against AreTomo2's 0.0485 on 47 series; on a thick lamella IMOD's alignment with per-view magnification gave 22.4 Å against 23.1 Å; on 12 EMPIAR-11983 series AreTomo2's maps scored higher.</li>
+<li><b>Density modification</b>: Phenix <code>resolve_cryo_em</code>'s β-galactosidase map had the higher mean FSC over 2.99–2.39 Å (0.42 against 0.37).</li>
+<li><b>Picking without training</b>: the general picking model fails on EMPIAR-10345 (average precision 0.26 against Topaz's 0.44).</li>
+</ul>
+</section>
+</main>
+<footer class="foot"><div class="wrap">
+<div>
+<p><b>Celeris</b> is alpha software (version 0.4), developed by Dawid S. Zyla at the University of Colorado Anschutz Medical
+Campus. It is source-available under the <a href="https://github.com/dzyla/celeris/blob/main/LICENSE">PolyForm Noncommercial
+License 1.0.0</a>: academic and non-profit use is free; commercial use, including by or for a for-profit organisation, requires a commercial
+licence from <a href="https://www.cuanschutz.edu/cu-innovations">CU Anschutz Innovations</a>. Celeris comes with no warranty.</p>
+<p>The charts on this site are drawn by <a href="https://github.com/dzyla/celeris/blob/main/scripts/site_figures.py">scripts/site_figures.py</a>
+from the recorded measurements, and the map images by the dashboard viewer's path tracer from public data. The site loads no external scripts,
+fonts or trackers.</p>
+</div>
+<div><h4>Pages</h4><ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="single-particle.html">Single particle</a></li>
+<li><a href="tomography.html">Tomography</a></li>
+<li><a href="helical.html">Helical filaments and negative stain</a></li>
+<li><a href="models.html">Atomic models</a></li>
+<li><a href="python.html">Python, command line and MCP</a></li>
+<li><a href="benchmarks.html">Measured results</a></li>
+<li><a href="install.html">Installation</a></li>
+</ul></div>
+<div><h4>Documents</h4><ul>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/guide-spa.md">User guides</a></li>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/wiki/index.md">Wiki: methods and equations</a></li>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/results.md">All measured results</a></li>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/python-api.md">Python API reference</a></li>
+<li><a href="https://github.com/dzyla/celeris/issues">Report an issue</a></li>
+</ul></div>
+</div></footer>
+</body>
+</html>

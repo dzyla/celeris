@@ -1,0 +1,103 @@
+{
+ "script": "scripts/globalfit_eval.py",
+ "command": "preregister",
+ "date": "2026-11-23 09:55",
+ "arguments": {
+  "cmd": "preregister",
+  "cases": [],
+  "list": "<private>",
+  "data": "data",
+  "arm": "default",
+  "tag": "",
+  "tags": "",
+  "split": "test",
+  "starts": 0,
+  "set": "",
+  "record": "<private>",
+  "gpus": "",
+  "kw": "",
+  "force": false
+ },
+ "rule": {
+  "unit": "one fit per test map (the start: the other state's deposited model; for a map with several other states, the one farthest from the map's model after superposition, fixed before any run)",
+  "success": [
+   "P1: global vs default, median paired change of C-alpha RMSD in the map's frame < 0 and its bootstrap 95 % interval's upper end < 0",
+   "P2: no test fit with C-alpha RMSD in the map's frame worse than default by more than 1.0 A",
+   "P3: no test fit with masked map-model FSC 0.5 worse than default by more than one Fourier shell (crossing^2 / box_a at default's crossing)"
+  ],
+  "default": [
+   "success (P1 - P3)",
+   "D1: control fits (each test map's own deposited model as the start): global vs default median |change| of C-alpha RMSD <= 0.05 A and no FSC 0.5 loss beyond one shell",
+   "D2: median time of global <= 1.5 x default's on the test fits"
+  ],
+  "secondary": "global vs rigid (paired, same statistics); C-alpha RMSD after superposition against the published numbers of Raghu et al. 2025 (their best of 25 samples by all-atom RMSD to the deposited model, from the sequence: not like for like - quoted, not run)"
+ },
+ "test_cases": [
+  "T01",
+  "T02",
+  "T03",
+  "T04",
+  "T05",
+  "T06",
+  "T07",
+  "T08",
+  "T09",
+  "T10"
+ ],
+ "control_cases": [
+  "C01",
+  "C02",
+  "C03",
+  "C04",
+  "C05",
+  "C06",
+  "C07",
+  "C08",
+  "C09",
+  "C10"
+ ],
+ "dev_cases": [
+  "D01",
+  "D02",
+  "D03",
+  "D04",
+  "D05",
+  "D06"
+ ],
+ "constants": {
+  "LEVELS": [
+   [
+    12.0,
+    6.0
+   ],
+   [
+    8.0,
+    4.0
+   ],
+   [
+    6.0,
+    3.0
+   ]
+  ],
+  "REACH_A": 10.0,
+  "VOLUME": 0.8,
+  "MAX_PER_RES": 6,
+  "PAD_A": 20.0,
+  "SINK_ITERS": 40,
+  "SELF_ITERS": 15,
+  "STEPS": 12,
+  "STOP_A": 0.1,
+  "LINK_W": 5.0,
+  "RIGID_ITERS": 40,
+  "STARTS": 8,
+  "PERTURB_DEG": 12.0,
+  "PERTURB_A": 3.0,
+  "MIN_GAIN": 0.005
+ },
+ "method": "RefineModel global_fit on (global_starts 8): refine_model with the global stage and, when the stage moved the model, again from the model as given; the refined model with the higher map local correlation kept (globalfit.two_paths). Constants as listed, fixed on the dev cases before any test or control run of the global arm. Arms default and rigid do not depend on them.",
+ "arms": {
+  "default": "refine_model with the RefineModel job's defaults (morph auto)",
+  "rigid": "+ modelprior's rigid domain stage (prior mode rigid, structural domains, no pLDDT)",
+  "global": "+ global_fit on"
+ }
+}

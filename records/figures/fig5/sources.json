@@ -1,0 +1,6 @@
+{
+ "micrograph": "113_Sep12_19.20.31_197_1.mrc",
+ "picks": "tm2d_audit.py run output of the release-candidate run (record tm2d-audit-rc), 113_Sep12_19.20.31_197_1.npz",
+ "lowpass_a": 40.0,
+ "bin": 4
+}

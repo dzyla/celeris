@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Thu Oct 19 11:17:19 2023
+ ++++ with the following command(s): 
+`which relion_autopick` --i CtfFind/job003/micrographs_ctf.star --odir AutoPick/job011/ --pickname autopick --particle_diameter 180 --topaz_extract --topaz_model AutoPick/job010/model_epoch10.sav --gpu "1"  --pipeline_control AutoPick/job011/
+ ++++ 

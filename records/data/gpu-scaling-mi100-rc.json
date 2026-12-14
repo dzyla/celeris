@@ -1,0 +1,889 @@
+{
+  "what": "The seven gpu-scaling jobs (record gpu-scaling) on an AMD Instinct MI100 at the 0.4.0 release candidate's code; rows of every series (warm-up tag w, timed r1-r3), the development-version medians on the same card type for comparison.",
+  "commit": "d69c56e0b009a0b13e8ae11ebfa6706830f0d465",
+  "machine": {
+    "card": "AMD Instinct MI100",
+    "gpu": "AMD Instinct MI100",
+    "gfx": "gfx908",
+    "gpu_mem_mib": "32752",
+    "power_limit_w": "290.0",
+    "driver": "amdgpu 6.12.12",
+    "backend": "rocm",
+    "torch": "2.13.0+rocm7.1",
+    "triton": "3.7.1",
+    "hip": "7.1.52802",
+    "python": "3.12.16",
+    "model_name": "AMD EPYC 7543 32-Core Processor",
+    "cpus": "64",
+    "ram_gib": 251,
+    "data_fs": "ext4",
+    "data_disk": [
+      "ssd"
+    ],
+    "commit": "d69c56e0b009a0b13e8ae11ebfa6706830f0d465"
+  },
+  "node": "one MI100 of a cluster's MI100 node, shared with other jobs (16 cores, 78 GB of the node); bundle staged to the node's local disk and checked against its manifest",
+  "host_gb": 64.0,
+  "development_medians_s_673eec85": {
+    "class2d_A": 94.5,
+    "class2d_B": 22.9,
+    "initmodel_B": 93.8,
+    "refine_A": 737.8,
+    "refine_C": 2280.6,
+    "class3d_D": 338.5,
+    "motionctf_E": 92.7
+  },
+  "series": {
+    "five": {
+      "env": {},
+      "rows": [
+        {
+          "job": "class2d_A",
+          "tag": "w",
+          "status": "finished",
+          "seconds": 242.5,
+          "torch_peak_allocated_gib": 3.91,
+          "torch_peak_reserved_gib": 5.04,
+          "quality": {
+            "classes": 50,
+            "particles": 39352
+          },
+          "per_s": 162.28,
+          "rc": 0,
+          "clean": false,
+          "not_clean": [
+            "other runnable tasks"
+          ],
+          "during": {
+            "gpu_util_mean": 25.8,
+            "gpu_mem_max_mib": 5732.0,
+            "power_mean_w": 89.1,
+            "others_running_mean": 8.9,
+            "job_rss_max_gib": 3.31
+          }
+        },
+        {
+          "job": "class2d_B",
+          "tag": "w",
+          "status": "finished",
+          "seconds": 83.8,
+          "torch_peak_allocated_gib": 1.99,
+          "torch_peak_reserved_gib": 2.62,
+          "quality": {
+            "classes": 17,
+            "particles": 4452
+          },
+          "per_s": 53.13,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 13.1,
+            "gpu_mem_max_mib": 3250.0,
+            "power_mean_w": 66.4,
+            "others_running_mean": 3.06,
+            "job_rss_max_gib": 2.89
+          }
+        },
+        {
+          "job": "initmodel_B",
+          "tag": "w",
+          "status": "finished",
+          "seconds": 158.4,
+          "torch_peak_allocated_gib": 8.55,
+          "torch_peak_reserved_gib": 10.72,
+          "quality": {
+            "resolution_a": 5.69,
+            "particles": 4452
+          },
+          "per_s": 28.11,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 49.0,
+            "gpu_mem_max_mib": 11639.0,
+            "power_mean_w": 140.4,
+            "others_running_mean": 6.31,
+            "job_rss_max_gib": 3.62
+          }
+        },
+        {
+          "job": "class3d_D",
+          "tag": "w",
+          "status": "finished",
+          "seconds": 323.6,
+          "torch_peak_allocated_gib": 6.6,
+          "torch_peak_reserved_gib": 7.73,
+          "quality": {
+            "classes": 5,
+            "particles": 80509,
+            "ari": 0.8158,
+            "class_sizes": [
+              20053,
+              20662,
+              10865,
+              26829,
+              2100
+            ],
+            "recall": [
+              0.9275,
+              0.9723,
+              0.9445,
+              0.9346,
+              0.8841
+            ],
+            "precision": [
+              0.64,
+              0.8091,
+              0.9332,
+              0.9232,
+              0.9818
+            ]
+          },
+          "per_s": 248.8,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 72.3,
+            "gpu_mem_max_mib": 8765.0,
+            "power_mean_w": 143.2,
+            "others_running_mean": 3.32,
+            "job_rss_max_gib": 9.56
+          }
+        },
+        {
+          "job": "motionctf_E",
+          "tag": "w",
+          "status": "finished",
+          "seconds": 222.4,
+          "torch_peak_allocated_gib": 3.21,
+          "torch_peak_reserved_gib": 3.65,
+          "quality": {
+            "micrographs": 24
+          },
+          "per_s": 0.11,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 27.4,
+            "gpu_mem_max_mib": 4467.0,
+            "power_mean_w": 72.6,
+            "others_running_mean": 4.64,
+            "job_rss_max_gib": 6.89
+          }
+        },
+        {
+          "job": "class2d_A",
+          "tag": "r1",
+          "status": "finished",
+          "seconds": 109.9,
+          "torch_peak_allocated_gib": 4.13,
+          "torch_peak_reserved_gib": 5.04,
+          "quality": {
+            "classes": 50,
+            "particles": 39352
+          },
+          "per_s": 358.07,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 79.9,
+            "gpu_mem_max_mib": 5719.0,
+            "power_mean_w": 230.0,
+            "others_running_mean": 5.18,
+            "job_rss_max_gib": 3.04
+          }
+        },
+        {
+          "job": "class2d_B",
+          "tag": "r1",
+          "status": "finished",
+          "seconds": 34.1,
+          "torch_peak_allocated_gib": 1.99,
+          "torch_peak_reserved_gib": 2.62,
+          "quality": {
+            "classes": 17,
+            "particles": 4452
+          },
+          "per_s": 130.56,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 60.6,
+            "gpu_mem_max_mib": 2764.0,
+            "power_mean_w": 175.9,
+            "others_running_mean": 7.29,
+            "job_rss_max_gib": 2.54
+          }
+        },
+        {
+          "job": "initmodel_B",
+          "tag": "r1",
+          "status": "finished",
+          "seconds": 125.4,
+          "torch_peak_allocated_gib": 8.55,
+          "torch_peak_reserved_gib": 10.72,
+          "quality": {
+            "resolution_a": 5.69,
+            "particles": 4452
+          },
+          "per_s": 35.5,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 53.8,
+            "gpu_mem_max_mib": 11664.0,
+            "power_mean_w": 143.5,
+            "others_running_mean": 5.28,
+            "job_rss_max_gib": 3.15
+          }
+        },
+        {
+          "job": "class3d_D",
+          "tag": "r1",
+          "status": "finished",
+          "seconds": 314.1,
+          "torch_peak_allocated_gib": 6.6,
+          "torch_peak_reserved_gib": 7.73,
+          "quality": {
+            "classes": 5,
+            "particles": 80509,
+            "ari": 0.8158,
+            "class_sizes": [
+              20053,
+              20662,
+              10865,
+              26829,
+              2100
+            ],
+            "recall": [
+              0.9275,
+              0.9723,
+              0.9445,
+              0.9346,
+              0.8841
+            ],
+            "precision": [
+              0.64,
+              0.8091,
+              0.9332,
+              0.9232,
+              0.9818
+            ]
+          },
+          "per_s": 256.32,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 68.4,
+            "gpu_mem_max_mib": 8765.0,
+            "power_mean_w": 139.3,
+            "others_running_mean": 6.06,
+            "job_rss_max_gib": 6.56
+          }
+        },
+        {
+          "job": "motionctf_E",
+          "tag": "r1",
+          "status": "finished",
+          "seconds": 133.2,
+          "torch_peak_allocated_gib": 3.21,
+          "torch_peak_reserved_gib": 3.65,
+          "quality": {
+            "micrographs": 24
+          },
+          "per_s": 0.18,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 46.1,
+            "gpu_mem_max_mib": 4467.0,
+            "power_mean_w": 83.2,
+            "others_running_mean": 4.65,
+            "job_rss_max_gib": 6.8
+          }
+        },
+        {
+          "job": "class2d_A",
+          "tag": "r2",
+          "status": "finished",
+          "seconds": 119.2,
+          "torch_peak_allocated_gib": 3.93,
+          "torch_peak_reserved_gib": 5.04,
+          "quality": {
+            "classes": 50,
+            "particles": 39352
+          },
+          "per_s": 330.13,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 80.2,
+            "gpu_mem_max_mib": 5037.0,
+            "power_mean_w": 228.0,
+            "others_running_mean": 5.12,
+            "job_rss_max_gib": 3.19
+          }
+        },
+        {
+          "job": "class2d_B",
+          "tag": "r2",
+          "status": "finished",
+          "seconds": 33.4,
+          "torch_peak_allocated_gib": 1.99,
+          "torch_peak_reserved_gib": 2.62,
+          "quality": {
+            "classes": 17,
+            "particles": 4452
+          },
+          "per_s": 133.29,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 42.4,
+            "gpu_mem_max_mib": 3238.0,
+            "power_mean_w": 137.3,
+            "others_running_mean": 5.57,
+            "job_rss_max_gib": 2.55
+          }
+        },
+        {
+          "job": "initmodel_B",
+          "tag": "r2",
+          "status": "finished",
+          "seconds": 127.8,
+          "torch_peak_allocated_gib": 8.55,
+          "torch_peak_reserved_gib": 10.72,
+          "quality": {
+            "resolution_a": 5.69,
+            "particles": 4452
+          },
+          "per_s": 34.84,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 58.1,
+            "gpu_mem_max_mib": 11656.0,
+            "power_mean_w": 167.3,
+            "others_running_mean": 4.96,
+            "job_rss_max_gib": 3.14
+          }
+        },
+        {
+          "job": "class3d_D",
+          "tag": "r2",
+          "status": "finished",
+          "seconds": 298.4,
+          "torch_peak_allocated_gib": 6.6,
+          "torch_peak_reserved_gib": 7.73,
+          "quality": {
+            "classes": 5,
+            "particles": 80509,
+            "ari": 0.8158,
+            "class_sizes": [
+              20053,
+              20662,
+              10865,
+              26829,
+              2100
+            ],
+            "recall": [
+              0.9275,
+              0.9723,
+              0.9445,
+              0.9346,
+              0.8841
+            ],
+            "precision": [
+              0.64,
+              0.8091,
+              0.9332,
+              0.9232,
+              0.9818
+            ]
+          },
+          "per_s": 269.81,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 75.1,
+            "gpu_mem_max_mib": 8765.0,
+            "power_mean_w": 137.5,
+            "others_running_mean": 5.51,
+            "job_rss_max_gib": 9.93
+          }
+        },
+        {
+          "job": "motionctf_E",
+          "tag": "r2",
+          "status": "finished",
+          "seconds": 119.0,
+          "torch_peak_allocated_gib": 3.21,
+          "torch_peak_reserved_gib": 3.65,
+          "quality": {
+            "micrographs": 24
+          },
+          "per_s": 0.2,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 63.5,
+            "gpu_mem_max_mib": 4465.0,
+            "power_mean_w": 123.6,
+            "others_running_mean": 5.12,
+            "job_rss_max_gib": 6.36
+          }
+        },
+        {
+          "job": "class2d_A",
+          "tag": "r3",
+          "status": "finished",
+          "seconds": 106.1,
+          "torch_peak_allocated_gib": 3.91,
+          "torch_peak_reserved_gib": 5.04,
+          "quality": {
+            "classes": 50,
+            "particles": 39352
+          },
+          "per_s": 370.9,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 79.6,
+            "gpu_mem_max_mib": 3819.0,
+            "power_mean_w": 219.4,
+            "others_running_mean": 5.1,
+            "job_rss_max_gib": 3.06
+          }
+        },
+        {
+          "job": "class2d_B",
+          "tag": "r3",
+          "status": "finished",
+          "seconds": 36.6,
+          "torch_peak_allocated_gib": 1.99,
+          "torch_peak_reserved_gib": 2.62,
+          "quality": {
+            "classes": 17,
+            "particles": 4452
+          },
+          "per_s": 121.64,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 57.0,
+            "gpu_mem_max_mib": 3264.0,
+            "power_mean_w": 175.9,
+            "others_running_mean": 5.86,
+            "job_rss_max_gib": 2.54
+          }
+        },
+        {
+          "job": "initmodel_B",
+          "tag": "r3",
+          "status": "finished",
+          "seconds": 128.3,
+          "torch_peak_allocated_gib": 8.55,
+          "torch_peak_reserved_gib": 10.72,
+          "quality": {
+            "resolution_a": 5.69,
+            "particles": 4452
+          },
+          "per_s": 34.7,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 52.4,
+            "gpu_mem_max_mib": 11639.0,
+            "power_mean_w": 153.2,
+            "others_running_mean": 5.31,
+            "job_rss_max_gib": 3.27
+          }
+        },
+        {
+          "job": "class3d_D",
+          "tag": "r3",
+          "status": "finished",
+          "seconds": 297.3,
+          "torch_peak_allocated_gib": 6.6,
+          "torch_peak_reserved_gib": 7.73,
+          "quality": {
+            "classes": 5,
+            "particles": 80509,
+            "ari": 0.8158,
+            "class_sizes": [
+              20053,
+              20662,
+              10865,
+              26829,
+              2100
+            ],
+            "recall": [
+              0.9275,
+              0.9723,
+              0.9445,
+              0.9346,
+              0.8841
+            ],
+            "precision": [
+              0.64,
+              0.8091,
+              0.9332,
+              0.9232,
+              0.9818
+            ]
+          },
+          "per_s": 270.81,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 69.3,
+            "gpu_mem_max_mib": 8966.0,
+            "power_mean_w": 139.6,
+            "others_running_mean": 5.12,
+            "job_rss_max_gib": 6.57
+          }
+        },
+        {
+          "job": "motionctf_E",
+          "tag": "r3",
+          "status": "finished",
+          "seconds": 125.1,
+          "torch_peak_allocated_gib": 3.21,
+          "torch_peak_reserved_gib": 3.65,
+          "quality": {
+            "micrographs": 24
+          },
+          "per_s": 0.19,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 59.7,
+            "gpu_mem_max_mib": 4465.0,
+            "power_mean_w": 96.6,
+            "others_running_mean": 5.08,
+            "job_rss_max_gib": 6.39
+          }
+        }
+      ]
+    },
+    "refA_fused": {
+      "env": {
+        "CELERIS_SPLAT_SCORE": "1"
+      },
+      "rows": [
+        {
+          "job": "refine_A",
+          "tag": "w",
+          "status": "finished",
+          "seconds": 1515.5,
+          "torch_peak_allocated_gib": 8.82,
+          "torch_peak_reserved_gib": 10.99,
+          "quality": {
+            "resolution_a": 3.74,
+            "resolution_interp_a": 3.709,
+            "particles": 39352
+          },
+          "per_s": 25.97,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 93.5,
+            "gpu_mem_max_mib": 13498.0,
+            "power_mean_w": 167.8,
+            "others_running_mean": 7.29,
+            "job_rss_max_gib": 7.19
+          }
+        }
+      ]
+    },
+    "refine_A": {
+      "env": {},
+      "rows": [
+        {
+          "job": "refine_A",
+          "tag": "w",
+          "status": "finished",
+          "seconds": 1770.3,
+          "torch_peak_allocated_gib": 8.82,
+          "torch_peak_reserved_gib": 10.99,
+          "quality": {
+            "resolution_a": 3.74,
+            "resolution_interp_a": 3.712,
+            "particles": 39352
+          },
+          "per_s": 22.23,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 68.9,
+            "gpu_mem_max_mib": 14040.0,
+            "power_mean_w": 140.3,
+            "others_running_mean": 5.64,
+            "job_rss_max_gib": 7.05
+          }
+        },
+        {
+          "job": "refine_A",
+          "tag": "r1",
+          "status": "finished",
+          "seconds": 1391.8,
+          "torch_peak_allocated_gib": 8.82,
+          "torch_peak_reserved_gib": 10.99,
+          "quality": {
+            "resolution_a": 3.74,
+            "resolution_interp_a": 3.701,
+            "particles": 39352
+          },
+          "per_s": 28.27,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 87.3,
+            "gpu_mem_max_mib": 13522.0,
+            "power_mean_w": 166.6,
+            "others_running_mean": 5.62,
+            "job_rss_max_gib": 6.77
+          }
+        },
+        {
+          "job": "refine_A",
+          "tag": "r2",
+          "status": "finished",
+          "seconds": 1331.7,
+          "torch_peak_allocated_gib": 8.82,
+          "torch_peak_reserved_gib": 10.99,
+          "quality": {
+            "resolution_a": 3.74,
+            "resolution_interp_a": 3.706,
+            "particles": 39352
+          },
+          "per_s": 29.55,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 85.0,
+            "gpu_mem_max_mib": 13510.0,
+            "power_mean_w": 161.9,
+            "others_running_mean": 4.73,
+            "job_rss_max_gib": 7.05
+          }
+        },
+        {
+          "job": "refine_A",
+          "tag": "r3",
+          "status": "finished",
+          "seconds": 1252.9,
+          "torch_peak_allocated_gib": 8.82,
+          "torch_peak_reserved_gib": 10.99,
+          "quality": {
+            "resolution_a": 3.74,
+            "resolution_interp_a": 3.705,
+            "particles": 39352
+          },
+          "per_s": 31.41,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 87.1,
+            "gpu_mem_max_mib": 14211.0,
+            "power_mean_w": 168.9,
+            "others_running_mean": 3.62,
+            "job_rss_max_gib": 6.8
+          }
+        }
+      ]
+    },
+    "refine_C2": {
+      "env": {},
+      "rows": [
+        {
+          "job": "refine_C",
+          "tag": "w",
+          "status": "finished",
+          "seconds": 10400.5,
+          "torch_peak_allocated_gib": 10.19,
+          "torch_peak_reserved_gib": 11.72,
+          "quality": {
+            "resolution_a": 2.65,
+            "resolution_interp_a": 2.651,
+            "particles": 153345
+          },
+          "per_s": 14.74,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 88.0,
+            "gpu_mem_max_mib": 15667.0,
+            "power_mean_w": 164.9,
+            "others_running_mean": 2.41,
+            "job_rss_max_gib": 19.43
+          }
+        },
+        {
+          "job": "refine_C",
+          "tag": "r1",
+          "status": "finished",
+          "seconds": 10303.1,
+          "torch_peak_allocated_gib": 10.19,
+          "torch_peak_reserved_gib": 11.72,
+          "quality": {
+            "resolution_a": 2.65,
+            "resolution_interp_a": 2.651,
+            "particles": 153345
+          },
+          "per_s": 14.88,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 89.3,
+            "gpu_mem_max_mib": 15801.0,
+            "power_mean_w": 169.0,
+            "others_running_mean": 0.11,
+            "job_rss_max_gib": 19.15
+          }
+        }
+      ]
+    },
+    "refine_C3": {
+      "env": {},
+      "rows": [
+        {
+          "job": "refine_C",
+          "tag": "w",
+          "status": "finished",
+          "seconds": 10608.4,
+          "torch_peak_allocated_gib": 10.19,
+          "torch_peak_reserved_gib": 11.72,
+          "quality": {
+            "resolution_a": 2.65,
+            "resolution_interp_a": 2.652,
+            "particles": 153345
+          },
+          "per_s": 14.46,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 87.8,
+            "gpu_mem_max_mib": 15547.0,
+            "power_mean_w": 158.9,
+            "others_running_mean": 5.72,
+            "job_rss_max_gib": 18.89
+          }
+        },
+        {
+          "job": "refine_C",
+          "tag": "r1",
+          "status": "finished",
+          "seconds": 10554.9,
+          "torch_peak_allocated_gib": 10.19,
+          "torch_peak_reserved_gib": 11.72,
+          "quality": {
+            "resolution_a": 2.65,
+            "resolution_interp_a": 2.651,
+            "particles": 153345
+          },
+          "per_s": 14.53,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 88.8,
+            "gpu_mem_max_mib": 15928.0,
+            "power_mean_w": 159.6,
+            "others_running_mean": 5.51,
+            "job_rss_max_gib": 18.81
+          }
+        }
+      ]
+    },
+    "refine_C": {
+      "env": {},
+      "rows": [
+        {
+          "job": "refine_C",
+          "tag": "w",
+          "status": "finished",
+          "seconds": 10606.7,
+          "torch_peak_allocated_gib": 10.19,
+          "torch_peak_reserved_gib": 11.72,
+          "quality": {
+            "resolution_a": 2.65,
+            "resolution_interp_a": 2.652,
+            "particles": 153345
+          },
+          "per_s": 14.46,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 86.1,
+            "gpu_mem_max_mib": 15749.0,
+            "power_mean_w": 168.6,
+            "others_running_mean": 6.37,
+            "job_rss_max_gib": 19.53
+          }
+        },
+        {
+          "job": "refine_C",
+          "tag": "r1",
+          "status": "finished",
+          "seconds": 10420.0,
+          "torch_peak_allocated_gib": 10.19,
+          "torch_peak_reserved_gib": 11.72,
+          "quality": {
+            "resolution_a": 2.65,
+            "resolution_interp_a": 2.651,
+            "particles": 153345
+          },
+          "per_s": 14.72,
+          "rc": 0,
+          "clean": true,
+          "not_clean": [],
+          "during": {
+            "gpu_util_mean": 87.6,
+            "gpu_mem_max_mib": 15256.0,
+            "power_mean_w": 171.5,
+            "others_running_mean": 6.56,
+            "job_rss_max_gib": 19.08
+          }
+        }
+      ]
+    }
+  },
+  "refine_C_median": {
+    "timed_s": [
+      10420.0,
+      10303.1,
+      10554.9
+    ],
+    "median_s": 10420.0,
+    "of": "the first three timed runs: refine_C r1, refine_C2 r1, refine_C3 r1 (series refine_C stopped after its r1)"
+  }
+}

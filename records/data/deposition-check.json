@@ -1,0 +1,714 @@
+{
+  "record": "deposition-check",
+  "date": "2026-11-21",
+  "what": "Celeris deposition files (celeris.deposition, celeris.modelval.write_cif) checked against the archives' current dictionary and schemas (the script deposition_check.py), and the public case sent to the wwPDB OneDep validation web service",
+  "versions": {
+    "pdbx_dictionary": "5.419",
+    "gemmi": "0.7.5",
+    "fsc_schema": "1.2",
+    "jsonschema": "4.26.0",
+    "mrcfile": "1.5.4",
+    "fsc_schema_file": "EMDB FSC schema, the current emdb_fsc.xsd (version 1.2, 2013-04-25)",
+    "empiar_schema": "empiar-depositor 1.6b30 (PyPI) = repository head 8f46851 (2023-08-16)",
+    "xmllint": "libxml 2.13.5",
+    "onedep_api": "0.19 (onedep-apiws.wwpdb.org, anonymous session)"
+  },
+  "cases": {
+    "test_project": {
+      "description": "the test project of test_deposition.py: the chain Import -> MotionCtf -> Extract -> Refine3D -> Sharpen -> ModelValidate with small synthetic files; model = Celeris mmCIF export of PDB 6CVM",
+      "arguments": {
+        "case": "test_project",
+        "dir": "<private>",
+        "dic": "<private>",
+        "fsc_xsd": "<private>",
+        "empiar_schema": "<private>",
+        "model": [
+          "<private>"
+        ],
+        "reference": "<private>"
+      },
+      "versions": {
+        "pdbx_dictionary": "5.419",
+        "gemmi": "0.7.5",
+        "fsc_schema": "1.2",
+        "jsonschema": "4.26.0",
+        "mrcfile": "1.5.4"
+      },
+      "mmcif": [
+        {
+          "file": "EMDB metadata mmCIF",
+          "ddl_ok": true,
+          "errors": [],
+          "error_kinds": [],
+          "context_notes": 16,
+          "dictionary_notes": [],
+          "categories": 21,
+          "items": 111,
+          "deposition_items_missing": [],
+          "error_kinds_not_in_reference": []
+        },
+        {
+          "file": "model (Celeris mmCIF export)",
+          "ddl_ok": true,
+          "errors": [
+            "4290 missing parent(s) in item-linked-group atom_site 8:\n  child:  _atom_site.label_comp_id+label_entity_id+label_seq_id\n  parent: _entity_poly_seq.mon_id+entity_id+num",
+            "4290 missing parent(s) in item-linked-group atom_site 9:\n  child:  _atom_site.auth_asym_id+auth_comp_id+auth_seq_id+label_asym_id+label_comp_id+label_entity_id+label_seq_id+pdbx_PDB_ins_code\n  parent: _pdbx_poly_seq_scheme.pdb_strand_id+pdb_mon_id+pdb_seq_num+asym_id+mon_id+entity_id+seq_id+pdb_ins_code"
+          ],
+          "error_kinds": [
+            "missing parent(s) in item-linked-group atom_site 8:\n  child:  _atom_site.label_comp_id+label_entity_id+label_seq_id\n  parent: _entity_poly_seq.mon_id+entity_id+num",
+            "missing parent(s) in item-linked-group atom_site 9:\n  child:  _atom_site.auth_asym_id+auth_comp_id+auth_seq_id+label_asym_id+label_comp_id+label_entity_id+label_seq_id+pdbx_PDB_ins_code\n  parent: _pdbx_poly_seq_scheme.pdb_strand_id+pdb_mon_id+pdb_seq_num+asym_id+mon_id+entity_id+seq_id+pdb_ins_code"
+          ],
+          "context_notes": 2,
+          "dictionary_notes": [],
+          "categories": 10,
+          "items": 61,
+          "deposition_items_missing": [],
+          "error_kinds_not_in_reference": []
+        }
+      ],
+      "fsc": [
+        {
+          "file": "FSC XML",
+          "valid": true,
+          "points": 100,
+          "errors": []
+        }
+      ],
+      "empiar": [
+        {
+          "file": "EMPIAR deposition JSON",
+          "errors_as_written": [
+            [
+              "corresponding_author.country",
+              "'TODO' is not one of ['AD', 'AE', 'AF', 'AG', 'AI', 'AL', 'AM', 'AO', 'AQ', 'AR', 'AS', 'AT', 'AU', 'AW', 'AZ', 'BA', 'B"
+            ],
+            [
+              "principal_investigator.0.country",
+              "'TODO' is not one of ['AD', 'AE', 'AF', 'AG', 'AI', 'AL', 'AM', 'AO', 'AQ', 'AR', 'AS', 'AT', 'AU', 'AW', 'AZ', 'BA', 'B"
+            ]
+          ],
+          "only_placeholders_fail": true,
+          "errors_filled": [],
+          "imagesets": 3
+        }
+      ],
+      "maps": {
+        "maps": [
+          {
+            "slot": "vo-map (primary map)",
+            "mrc2014_valid": true,
+            "problems": [],
+            "mode": 2,
+            "shape": [
+              16,
+              16,
+              16
+            ],
+            "nstart": [
+              0,
+              0,
+              0
+            ],
+            "grid": [
+              16,
+              16,
+              16
+            ],
+            "voxel": [
+              0.885,
+              0.885,
+              0.885
+            ],
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "axes": [
+              1,
+              2,
+              3
+            ],
+            "ispg": 1,
+            "nversion": 20141,
+            "exttyp": "",
+            "positive_density": false,
+            "range": [
+              -3.8994,
+              3.2572
+            ],
+            "cubic_voxels": true,
+            "mode_float32": true
+          },
+          {
+            "slot": "half-map",
+            "mrc2014_valid": true,
+            "problems": [],
+            "mode": 2,
+            "shape": [
+              16,
+              16,
+              16
+            ],
+            "nstart": [
+              0,
+              0,
+              0
+            ],
+            "grid": [
+              16,
+              16,
+              16
+            ],
+            "voxel": [
+              0.885,
+              0.885,
+              0.885
+            ],
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "axes": [
+              1,
+              2,
+              3
+            ],
+            "ispg": 1,
+            "nversion": 20141,
+            "exttyp": "",
+            "positive_density": false,
+            "range": [
+              -3.8994,
+              3.2572
+            ],
+            "cubic_voxels": true,
+            "mode_float32": true
+          },
+          {
+            "slot": "half-map",
+            "mrc2014_valid": true,
+            "problems": [],
+            "mode": 2,
+            "shape": [
+              16,
+              16,
+              16
+            ],
+            "nstart": [
+              0,
+              0,
+              0
+            ],
+            "grid": [
+              16,
+              16,
+              16
+            ],
+            "voxel": [
+              0.885,
+              0.885,
+              0.885
+            ],
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "axes": [
+              1,
+              2,
+              3
+            ],
+            "ispg": 1,
+            "nversion": 20141,
+            "exttyp": "",
+            "positive_density": false,
+            "range": [
+              -3.8994,
+              3.2572
+            ],
+            "cubic_voxels": true,
+            "mode_float32": true
+          },
+          {
+            "slot": "mask-map",
+            "mrc2014_valid": true,
+            "problems": [],
+            "mode": 2,
+            "shape": [
+              16,
+              16,
+              16
+            ],
+            "nstart": [
+              0,
+              0,
+              0
+            ],
+            "grid": [
+              16,
+              16,
+              16
+            ],
+            "voxel": [
+              0.885,
+              0.885,
+              0.885
+            ],
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "axes": [
+              1,
+              2,
+              3
+            ],
+            "ispg": 1,
+            "nversion": 20141,
+            "exttyp": "",
+            "positive_density": false,
+            "range": [
+              -3.8994,
+              3.2572
+            ],
+            "cubic_voxels": true,
+            "mode_float32": true
+          },
+          {
+            "slot": "add-map (additional map)",
+            "mrc2014_valid": true,
+            "problems": [],
+            "mode": 2,
+            "shape": [
+              16,
+              16,
+              16
+            ],
+            "nstart": [
+              0,
+              0,
+              0
+            ],
+            "grid": [
+              16,
+              16,
+              16
+            ],
+            "voxel": [
+              0.885,
+              0.885,
+              0.885
+            ],
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "axes": [
+              1,
+              2,
+              3
+            ],
+            "ispg": 1,
+            "nversion": 20141,
+            "exttyp": "",
+            "positive_density": false,
+            "range": [
+              -3.8994,
+              3.2572
+            ],
+            "cubic_voxels": true,
+            "mode_float32": true
+          }
+        ],
+        "same_geometry_as_primary": {
+          "vo-map": [
+            true
+          ],
+          "half-map": [
+            true,
+            true
+          ],
+          "mask-map": [
+            true
+          ],
+          "add-map": [
+            true
+          ]
+        },
+        "half_maps_identical": true,
+        "half_maps_cubic": true
+      },
+      "reference": {
+        "file": "wwPDB entry mmCIF (archive copy)",
+        "ddl_ok": true,
+        "error_kinds": [
+          "missing parent(s) in item-linked-group atom_site 8:\n  child:  _atom_site.label_comp_id+label_entity_id+label_seq_id\n  parent: _entity_poly_seq.mon_id+entity_id+num",
+          "missing parent(s) in item-linked-group atom_site 9:\n  child:  _atom_site.auth_asym_id+auth_comp_id+auth_seq_id+label_asym_id+label_comp_id+label_entity_id+label_seq_id+pdbx_PDB_ins_code\n  parent: _pdbx_poly_seq_scheme.pdb_strand_id+pdb_mon_id+pdb_seq_num+asym_id+mon_id+entity_id+seq_id+pdb_ins_code",
+          "missing parent(s) in item-linked-group pdbx_struct_conn_angle 1:\n  child:  _pdbx_struct_conn_angle.ptnr1_label_alt_id+ptnr1_label_asym_id+ptnr1_label_atom_id+ptnr1_label_comp_id+ptnr1_label_seq_id+ptnr1_auth_asym_id+ptnr1_auth_atom_id+ptnr1_auth_comp_id+ptnr1_auth_seq_id+ptnr1_PDB_ins_code\n  parent: _atom_site.label_alt_id+label_asym_id+label_atom_id+label_comp_id+label_seq_id+auth_asym_id+auth_atom_id+auth_comp_id+auth_seq_id+pdbx_PDB_ins_code",
+          "missing parent(s) in item-linked-group pdbx_struct_conn_angle 2:\n  child:  _pdbx_struct_conn_angle.ptnr2_label_alt_id+ptnr2_label_asym_id+ptnr2_label_atom_id+ptnr2_label_comp_id+ptnr2_label_seq_id+ptnr2_auth_asym_id+ptnr2_auth_atom_id+ptnr2_auth_comp_id+ptnr2_auth_seq_id+ptnr2_PDB_ins_code\n  parent: _atom_site.label_alt_id+label_asym_id+label_atom_id+label_comp_id+label_seq_id+auth_asym_id+auth_atom_id+auth_comp_id+auth_seq_id+pdbx_PDB_ins_code",
+          "missing parent(s) in item-linked-group pdbx_struct_conn_angle 3:\n  child:  _pdbx_struct_conn_angle.ptnr3_auth_asym_id+ptnr3_auth_atom_id+ptnr3_auth_comp_id+ptnr3_PDB_ins_code+ptnr3_auth_seq_id+ptnr3_label_alt_id+ptnr3_label_asym_id+ptnr3_label_atom_id+ptnr3_label_comp_id+ptnr3_label_seq_id\n  parent: _atom_site.auth_asym_id+auth_atom_id+auth_comp_id+pdbx_PDB_ins_code+auth_seq_id+label_alt_id+label_asym_id+label_atom_id+label_comp_id+label_seq_id"
+        ]
+      }
+    },
+    "public_emd7770": {
+      "description": "EMD-7770 map and half maps (ImportMap, files linked as EMDB distributes them) and PDB 6CVM refined into it by Celeris RefineModel (defaults; 105 s on an RTX 5080); reference for gemmi's messages: the PDB's own 6CVM mmCIF",
+      "arguments": {
+        "case": "public_emd7770",
+        "dir": "<private>",
+        "dic": "<private>",
+        "fsc_xsd": "<private>",
+        "empiar_schema": "<private>",
+        "model": [
+          "<private>"
+        ],
+        "reference": "<private>"
+      },
+      "versions": {
+        "pdbx_dictionary": "5.419",
+        "gemmi": "0.7.5",
+        "fsc_schema": "1.2",
+        "jsonschema": "4.26.0",
+        "mrcfile": "1.5.4"
+      },
+      "mmcif": [
+        {
+          "file": "EMDB metadata mmCIF",
+          "ddl_ok": true,
+          "errors": [],
+          "error_kinds": [],
+          "context_notes": 15,
+          "dictionary_notes": [],
+          "categories": 20,
+          "items": 110,
+          "deposition_items_missing": [],
+          "error_kinds_not_in_reference": []
+        },
+        {
+          "file": "co-cif (model + em_* metadata)",
+          "ddl_ok": true,
+          "errors": [
+            "4290 missing parent(s) in item-linked-group atom_site 8:\n  child:  _atom_site.label_comp_id+label_entity_id+label_seq_id\n  parent: _entity_poly_seq.mon_id+entity_id+num",
+            "4290 missing parent(s) in item-linked-group atom_site 9:\n  child:  _atom_site.auth_asym_id+auth_comp_id+auth_seq_id+label_asym_id+label_comp_id+label_entity_id+label_seq_id+pdbx_PDB_ins_code\n  parent: _pdbx_poly_seq_scheme.pdb_strand_id+pdb_mon_id+pdb_seq_num+asym_id+mon_id+entity_id+seq_id+pdb_ins_code"
+          ],
+          "error_kinds": [
+            "missing parent(s) in item-linked-group atom_site 8:\n  child:  _atom_site.label_comp_id+label_entity_id+label_seq_id\n  parent: _entity_poly_seq.mon_id+entity_id+num",
+            "missing parent(s) in item-linked-group atom_site 9:\n  child:  _atom_site.auth_asym_id+auth_comp_id+auth_seq_id+label_asym_id+label_comp_id+label_entity_id+label_seq_id+pdbx_PDB_ins_code\n  parent: _pdbx_poly_seq_scheme.pdb_strand_id+pdb_mon_id+pdb_seq_num+asym_id+mon_id+entity_id+seq_id+pdb_ins_code"
+          ],
+          "context_notes": 17,
+          "dictionary_notes": [],
+          "categories": 29,
+          "items": 170,
+          "deposition_items_missing": [],
+          "error_kinds_not_in_reference": []
+        },
+        {
+          "file": "model (Celeris mmCIF export)",
+          "ddl_ok": true,
+          "errors": [
+            "4290 missing parent(s) in item-linked-group atom_site 8:\n  child:  _atom_site.label_comp_id+label_entity_id+label_seq_id\n  parent: _entity_poly_seq.mon_id+entity_id+num",
+            "4290 missing parent(s) in item-linked-group atom_site 9:\n  child:  _atom_site.auth_asym_id+auth_comp_id+auth_seq_id+label_asym_id+label_comp_id+label_entity_id+label_seq_id+pdbx_PDB_ins_code\n  parent: _pdbx_poly_seq_scheme.pdb_strand_id+pdb_mon_id+pdb_seq_num+asym_id+mon_id+entity_id+seq_id+pdb_ins_code"
+          ],
+          "error_kinds": [
+            "missing parent(s) in item-linked-group atom_site 8:\n  child:  _atom_site.label_comp_id+label_entity_id+label_seq_id\n  parent: _entity_poly_seq.mon_id+entity_id+num",
+            "missing parent(s) in item-linked-group atom_site 9:\n  child:  _atom_site.auth_asym_id+auth_comp_id+auth_seq_id+label_asym_id+label_comp_id+label_entity_id+label_seq_id+pdbx_PDB_ins_code\n  parent: _pdbx_poly_seq_scheme.pdb_strand_id+pdb_mon_id+pdb_seq_num+asym_id+mon_id+entity_id+seq_id+pdb_ins_code"
+          ],
+          "context_notes": 2,
+          "dictionary_notes": [],
+          "categories": 10,
+          "items": 61,
+          "deposition_items_missing": [],
+          "error_kinds_not_in_reference": []
+        }
+      ],
+      "fsc": [
+        {
+          "file": "FSC XML",
+          "valid": true,
+          "points": 170,
+          "errors": []
+        }
+      ],
+      "empiar": [],
+      "maps": {
+        "maps": [
+          {
+            "slot": "vo-map (primary map)",
+            "mrc2014_valid": false,
+            "problems": [
+              "File does not declare MRC format version 20140 or 20141: nversion = 0"
+            ],
+            "mode": 2,
+            "shape": [
+              338,
+              338,
+              338
+            ],
+            "nstart": [
+              0,
+              0,
+              0
+            ],
+            "grid": [
+              338,
+              338,
+              338
+            ],
+            "voxel": [
+              0.637,
+              0.637,
+              0.637
+            ],
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "axes": [
+              1,
+              2,
+              3
+            ],
+            "ispg": 1,
+            "nversion": 0,
+            "exttyp": "",
+            "positive_density": true,
+            "range": [
+              -1.0224,
+              2.9114
+            ],
+            "cubic_voxels": true,
+            "mode_float32": true
+          },
+          {
+            "slot": "half-map",
+            "mrc2014_valid": false,
+            "problems": [
+              "File does not declare MRC format version 20140 or 20141: nversion = 0"
+            ],
+            "mode": 2,
+            "shape": [
+              338,
+              338,
+              338
+            ],
+            "nstart": [
+              0,
+              0,
+              0
+            ],
+            "grid": [
+              338,
+              338,
+              338
+            ],
+            "voxel": [
+              0.637,
+              0.637,
+              0.637
+            ],
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "axes": [
+              1,
+              2,
+              3
+            ],
+            "ispg": 1,
+            "nversion": 0,
+            "exttyp": "",
+            "positive_density": true,
+            "range": [
+              -1.1784,
+              2.9215
+            ],
+            "cubic_voxels": true,
+            "mode_float32": true
+          },
+          {
+            "slot": "half-map",
+            "mrc2014_valid": false,
+            "problems": [
+              "File does not declare MRC format version 20140 or 20141: nversion = 0"
+            ],
+            "mode": 2,
+            "shape": [
+              338,
+              338,
+              338
+            ],
+            "nstart": [
+              0,
+              0,
+              0
+            ],
+            "grid": [
+              338,
+              338,
+              338
+            ],
+            "voxel": [
+              0.637,
+              0.637,
+              0.637
+            ],
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "axes": [
+              1,
+              2,
+              3
+            ],
+            "ispg": 1,
+            "nversion": 0,
+            "exttyp": "",
+            "positive_density": true,
+            "range": [
+              -1.0649,
+              2.6948
+            ],
+            "cubic_voxels": true,
+            "mode_float32": true
+          }
+        ],
+        "same_geometry_as_primary": {
+          "vo-map": [
+            true
+          ],
+          "half-map": [
+            true,
+            true
+          ]
+        },
+        "half_maps_identical": true,
+        "half_maps_cubic": true
+      },
+      "reference": {
+        "file": "wwPDB entry mmCIF (archive copy)",
+        "ddl_ok": true,
+        "error_kinds": [
+          "missing parent(s) in item-linked-group atom_site 8:\n  child:  _atom_site.label_comp_id+label_entity_id+label_seq_id\n  parent: _entity_poly_seq.mon_id+entity_id+num",
+          "missing parent(s) in item-linked-group atom_site 9:\n  child:  _atom_site.auth_asym_id+auth_comp_id+auth_seq_id+label_asym_id+label_comp_id+label_entity_id+label_seq_id+pdbx_PDB_ins_code\n  parent: _pdbx_poly_seq_scheme.pdb_strand_id+pdb_mon_id+pdb_seq_num+asym_id+mon_id+entity_id+seq_id+pdb_ins_code",
+          "missing parent(s) in item-linked-group pdbx_struct_conn_angle 1:\n  child:  _pdbx_struct_conn_angle.ptnr1_label_alt_id+ptnr1_label_asym_id+ptnr1_label_atom_id+ptnr1_label_comp_id+ptnr1_label_seq_id+ptnr1_auth_asym_id+ptnr1_auth_atom_id+ptnr1_auth_comp_id+ptnr1_auth_seq_id+ptnr1_PDB_ins_code\n  parent: _atom_site.label_alt_id+label_asym_id+label_atom_id+label_comp_id+label_seq_id+auth_asym_id+auth_atom_id+auth_comp_id+auth_seq_id+pdbx_PDB_ins_code",
+          "missing parent(s) in item-linked-group pdbx_struct_conn_angle 2:\n  child:  _pdbx_struct_conn_angle.ptnr2_label_alt_id+ptnr2_label_asym_id+ptnr2_label_atom_id+ptnr2_label_comp_id+ptnr2_label_seq_id+ptnr2_auth_asym_id+ptnr2_auth_atom_id+ptnr2_auth_comp_id+ptnr2_auth_seq_id+ptnr2_PDB_ins_code\n  parent: _atom_site.label_alt_id+label_asym_id+label_atom_id+label_comp_id+label_seq_id+auth_asym_id+auth_atom_id+auth_comp_id+auth_seq_id+pdbx_PDB_ins_code",
+          "missing parent(s) in item-linked-group pdbx_struct_conn_angle 3:\n  child:  _pdbx_struct_conn_angle.ptnr3_auth_asym_id+ptnr3_auth_atom_id+ptnr3_auth_comp_id+ptnr3_PDB_ins_code+ptnr3_auth_seq_id+ptnr3_label_alt_id+ptnr3_label_asym_id+ptnr3_label_atom_id+ptnr3_label_comp_id+ptnr3_label_seq_id\n  parent: _atom_site.auth_asym_id+auth_atom_id+auth_comp_id+pdbx_PDB_ins_code+auth_seq_id+label_alt_id+label_asym_id+label_atom_id+label_comp_id+label_seq_id"
+        ]
+      }
+    }
+  },
+  "notes": [
+    "gemmi reads a non-polymer atom's label_seq_id '.' as a missing parent in the atom_site item-linked groups 8 and 9; the PDB's own 6CVM mmCIF gives the same two messages, so they are not counted as failures",
+    "the EMD-7770 map files as EMDB distributes them have nversion 0 (CCP4 format, not MRC2014-declared); maps Celeris writes declare MRC2014 (test project: valid)",
+    "public case: no EMPIAR JSON (a project of imported maps holds no image set; the schema needs one)",
+    "wwPDB service: the first run read the co-cif as X-ray (no _exptl.method); deposition.py now writes _exptl.method ELECTRON MICROSCOPY and the service then reports it as a cryo-EM entry; its map-model section was not run in any run: it needs an _em_map contour level (written by OneDep at deposition) and, with one added by hand, asked for an EMDB accession code ('Entry has map information but no assigned EMDB code'); the PDB's own 6CVM file gave the same sections and the same server-side ERROR lines (pdfwriter getDataStatsTable_em, POLYMERIC_RSRZ, snfg copy), so these are the service's, not the file's",
+    "times: the service was polled every 60 s, so 481.8 s is the first poll after completion",
+    "not checked: an actual OneDep deposition (needs an account and creates a deposition; the Pipeliner / Phenix deposition API path was not used); EMDB's own map validation (EMDB's validation analysis runs after deposition; no public API takes a map without a deposition); the EMPIAR upload (needs an EMPIAR token)"
+  ],
+  "wwpdb_validation_service": {
+    "service": "wwPDB OneDep validation web service (onedep-apiws.wwpdb.org), anonymous session, onedep_api 0.19",
+    "runs": {
+      "before_fix": {
+        "sent": "co-cif as first written (no _exptl) + EMD-7770 map file from EMDB",
+        "seconds_submit_to_report": 481.8,
+        "method_read": "X-RAY DIFFRACTION",
+        "steps": "molprobity,mogul,validation_schema,percentiles,writexml,writecif,writepdf",
+        "entry": {
+          "percentilebins": "all,1.96,xray",
+          "attemptedValidationSteps": "molprobity,validation-pack,mogul,buster-report,percentiles,writexml",
+          "PDB-resolution": "1.96",
+          "clashscore": "2.39",
+          "percent-rama-outliers": "0.00",
+          "percent-rota-outliers": "0.23",
+          "relative-percentile-clashscore": "80.6",
+          "numPDBids-relative-percentile-clashscore": "3612"
+        },
+        "errors_in_log": [
+          "[CRITICAL] - pdfwriterbase - makeBadligandsTable - hola11 []",
+          "[ERROR] - pdfwriterbase - fillTemplate - Cannot fill template arg 'GLOBAL_STATISTICS'",
+          "[ERROR] - utils - copy_file_maybe_gzip - final copy snfg images cannot make copy file <server path> to <server path> as input file does not exist?"
+        ]
+      },
+      "after_fix": {
+        "sent": "co-cif with _exptl.method ELECTRON MICROSCOPY + EMD-7770 map file from EMDB",
+        "seconds_submit_to_report": 481.8,
+        "method_read": "ELECTRON MICROSCOPY",
+        "steps": "molprobity,mogul,validation_schema,percentiles,writexml,writecif,writepdf",
+        "entry": {
+          "percentilebins": "all,em",
+          "attemptedValidationSteps": "molprobity,validation-pack,mogul,buster-report,percentiles,writexml",
+          "PDB-resolution": "1.96",
+          "clashscore": "2.39",
+          "percent-rama-outliers": "0.00",
+          "percent-rota-outliers": "0.23",
+          "relative-percentile-clashscore": "89.1",
+          "numPDBids-relative-percentile-clashscore": "23984"
+        },
+        "errors_in_log": [
+          "[CRITICAL] - pdfwriterbase - makeBadligandsTable - hola11 []",
+          "[ERROR] - pdfwriter - getDataStatsTable_em - \"POINT\"",
+          "[ERROR] - pdfwriter - getDataStatsTable_em - {'type': 'POINT', 'point': 'D2'}",
+          "[ERROR] - pdfwriterbase - fillTemplate - Cannot fill template arg 'POLYMERIC_RSRZ'",
+          "[ERROR] - utils - copy_file_maybe_gzip - final copy snfg images cannot make copy file <server path> to <server path> as input file does not exist?"
+        ]
+      },
+      "archive_control": {
+        "sent": "the PDB's own 6CVM mmCIF + EMD-7770 map file (control)",
+        "seconds_submit_to_report": 481.8,
+        "method_read": "ELECTRON MICROSCOPY",
+        "steps": "molprobity,mogul,validation_schema,percentiles,writexml,writecif,writepdf",
+        "entry": {
+          "percentilebins": "all,em",
+          "attemptedValidationSteps": "molprobity,validation-pack,mogul,buster-report,percentiles,writexml",
+          "PDB-resolution": "1.90",
+          "clashscore": "3.73",
+          "percent-rama-outliers": "0.00",
+          "percent-rota-outliers": "0.00",
+          "relative-percentile-clashscore": "80.5",
+          "numPDBids-relative-percentile-clashscore": "23984"
+        },
+        "errors_in_log": [
+          "[CRITICAL] - pdfwriterbase - makeBadligandsTable - hola11 []",
+          "[ERROR] - pdfwriter - getDataStatsTable_em - \"POINT\"",
+          "[ERROR] - pdfwriter - getDataStatsTable_em - {'type': 'POINT', 'point': 'D2'}",
+          "[ERROR] - pdfwriterbase - fillTemplate - Cannot fill template arg 'POLYMERIC_RSRZ'",
+          "[ERROR] - utils - copy_file_maybe_gzip - final copy snfg images cannot make copy file <server path> to <server path> as input file does not exist?"
+        ]
+      },
+      "with_contour": {
+        "sent": "co-cif + a hand-added _em_map row with EMD-7770's author contour 0.52 (the value a depositor types into OneDep) + EMD-7770 map file",
+        "seconds_submit_to_report": 481.8,
+        "method_read": "ELECTRON MICROSCOPY",
+        "steps": "molprobity,mogul,validation_schema,percentiles,writexml,writecif,writepdf",
+        "entry": {
+          "percentilebins": "all,em",
+          "attemptedValidationSteps": "molprobity,validation-pack,mogul,buster-report,percentiles,writexml",
+          "PDB-resolution": "1.96",
+          "clashscore": "2.39",
+          "percent-rama-outliers": "0.00",
+          "percent-rota-outliers": "0.23",
+          "relative-percentile-clashscore": "89.1",
+          "numPDBids-relative-percentile-clashscore": "23984"
+        },
+        "errors_in_log": [
+          "[CRITICAL] - pdfwriterbase - makeBadligandsTable - hola11 []",
+          "[ERROR] - pdfwriter - getDataStatsTable_em - \"POINT\"",
+          "[ERROR] - pdfwriter - getDataStatsTable_em - {'type': 'POINT', 'point': 'D2'}",
+          "[ERROR] - pdfwriterbase - fillTemplate - Cannot fill template arg 'POLYMERIC_RSRZ'",
+          "[ERROR] - runvalidation - __setup_emdbid - Entry has map information but no assigned EMDB code",
+          "[ERROR] - utils - copy_file_maybe_gzip - final copy snfg images cannot make copy file <server path> to <server path> as input file does not exist?"
+        ]
+      }
+    },
+    "sent_note": "only public files were sent: EMD-7770's map as EMDB distributes it, and Celeris's model of PDB 6CVM refined into it (em_software details without the repository URL); no in-house data"
+  }
+}

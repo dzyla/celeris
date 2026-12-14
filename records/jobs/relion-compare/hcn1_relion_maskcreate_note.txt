@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Sat Nov 21 21:49:56 2026
+ ++++ with the following command(s): 
+`which relion_mask_create` --i Refine3D/job001/run_class001.mrc --o MaskCreate/job004/mask.mrc --lowpass 15 --ini_threshold 0.00647 --extend_inimask 3 --width_soft_edge 8 --j 12  --pipeline_control MaskCreate/job004/
+ ++++ 

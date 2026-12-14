@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Thu Oct 19 09:52:58 2023
+ ++++ with the following command(s): 
+`which relion_autopick_mpi` --i Select/job005/micrographs_split1.star --odir AutoPick/job006/ --pickname autopick --LoG  --LoG_diam_min 150 --LoG_diam_max 180 --shrink 0 --lowpass 20 --LoG_adjust_threshold 0 --LoG_upper_threshold 5  --pipeline_control AutoPick/job006/
+ ++++ 

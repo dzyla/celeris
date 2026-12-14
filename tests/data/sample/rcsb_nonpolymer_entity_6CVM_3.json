@@ -1,0 +1,36 @@
+{
+"pdbx_entity_nonpoly": {
+"comp_id": "MG",
+"entity_id": "3",
+"name": "MAGNESIUM ION"
+},
+"rcsb_id": "6CVM_3",
+"rcsb_nonpolymer_entity": {
+"formula_weight": 0.024,
+"pdbx_description": "MAGNESIUM ION",
+"pdbx_number_of_molecules": 8
+},
+"rcsb_nonpolymer_entity_container_identifiers": {
+"asym_ids": [
+"F",
+"G",
+"K",
+"L",
+"P",
+"Q",
+"U",
+"V"
+],
+"auth_asym_ids": [
+"A",
+"B",
+"C",
+"D"
+],
+"chem_ref_def_id": "MG",
+"entity_id": "3",
+"entry_id": "6CVM",
+"nonpolymer_comp_id": "MG",
+"rcsb_id": "6CVM_3"
+}
+}

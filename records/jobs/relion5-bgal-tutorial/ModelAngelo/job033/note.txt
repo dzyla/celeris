@@ -1,0 +1,11 @@
+
+ ++++ Executing new job on Fri Oct 20 13:06:21 2023
+ ++++ with the following command(s): 
+relion_python_modelangelo build_no_seq  -v PostProcess/job030/postprocess_masked.mrc -o ModelAngelo/job033/ -d 1,2,3  --pipeline-control ModelAngelo/job033/
+relion_python_modelangelo hmm_search  -i ModelAngelo/job033/ -f Ecoli.fasta -o ModelAngelo/job033/ -a amino --F1 0.02 --F2 0.001 --F3 1e-05 --E 10 --pipeline-control   --pipeline-control ModelAngelo/job033/
+ ++++ 
+
+ ++++ Executing new job on Fri Oct 20 13:59:41 2023
+ ++++ with the following command(s): 
+relion_python_modelangelo hmm_search  -i ModelAngelo/job033/ -f Ecoli.fasta -o ModelAngelo/job033/ -a amino --F1 0.02 --F2 0.001 --F3 1e-05 --E 10  --pipeline-control ModelAngelo/job033/
+ ++++ 

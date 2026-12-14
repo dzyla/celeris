@@ -1,0 +1,622 @@
+{
+ "geostd": {
+  "url": "https://github.com/phenix-project/geostd",
+  "licence": "BSD-style (LBNL), see LICENSE.geostd.txt",
+  "attribution": "geostd, The Regents of the University of California, through Lawrence Berkeley National Laboratory; its entries used here are marked as made with eLBOW (DNA and many sugars 'Directly from eLBOW using geometry from QM'); geostd's copies of CCP4 Monomer Library entries (the amino acids, MSE, PSU), TRP, SEP, its entries without a source note (A, C, G, U, 2MG, AMP, ADP, BCL) and its link / modification blocks are not used",
+  "commit": "f4d21cc5f4dbf84f55cc972fb6b287354300ab2d",
+  "date": "2026-09-28T10:54:21-07:00"
+ },
+ "reference_data": {
+  "url": "https://github.com/rlabduke/reference_data",
+  "licence": "CC-BY-4.0, see LICENSE.reference_data.txt",
+  "attribution": "Top8000 rotamer and Ramachandran tables, Richardson Laboratory, Duke University; Williams et al. 2018 (MolProbity), Hintze et al. 2016. Changes: percentile values log-quantised to 8 bits, arrays reshaped",
+  "commit": "5ee6875fc29eccc3c9dc7cbe705ff9fd1b505d7d",
+  "date": "2026-09-14T11:12:57-04:00"
+ },
+ "command": "python scripts/build_restraints.py --geostd geostd --reference reference_data",
+ "monomers": [
+  "1MA",
+  "2MA",
+  "4SU",
+  "5BU",
+  "5MC",
+  "5MU",
+  "6MZ",
+  "7MG",
+  "A2G",
+  "A2M",
+  "ABA",
+  "ACE",
+  "ACO",
+  "ACP",
+  "ACT",
+  "AGM",
+  "AGS",
+  "AHR",
+  "AIB",
+  "ALY",
+  "ANP",
+  "ARA",
+  "ATP",
+  "BDP",
+  "BGC",
+  "BMA",
+  "BME",
+  "BOG",
+  "BRU",
+  "BTN",
+  "CAS",
+  "CDL",
+  "CDP",
+  "CGU",
+  "CHD",
+  "CIT",
+  "CLA",
+  "CLR",
+  "CME",
+  "COA",
+  "CSD",
+  "CSO",
+  "CSX",
+  "CTP",
+  "DA",
+  "DAB",
+  "DAL",
+  "DAR",
+  "DAS",
+  "DC",
+  "DCP",
+  "DCY",
+  "DG",
+  "DGA",
+  "DGL",
+  "DGN",
+  "DHI",
+  "DI",
+  "DIL",
+  "DLE",
+  "DLY",
+  "DMS",
+  "DPN",
+  "DPR",
+  "DSG",
+  "DSN",
+  "DT",
+  "DTH",
+  "DTP",
+  "DTR",
+  "DTT",
+  "DTY",
+  "DU",
+  "DVA",
+  "EDO",
+  "EPE",
+  "FAD",
+  "FME",
+  "FMN",
+  "FMT",
+  "FOR",
+  "FRU",
+  "FUC",
+  "FUL",
+  "GAL",
+  "GCP",
+  "GCS",
+  "GCU",
+  "GL0",
+  "GLA",
+  "GLC",
+  "GMP",
+  "GNP",
+  "GOL",
+  "GSH",
+  "H2U",
+  "HIC",
+  "HYP",
+  "I",
+  "IDR",
+  "IDS",
+  "IMD",
+  "KCX",
+  "LAT",
+  "LHG",
+  "LLP",
+  "LMN",
+  "LMT",
+  "M2G",
+  "M3L",
+  "MA6",
+  "MAN",
+  "MES",
+  "MHS",
+  "MLY",
+  "MLZ",
+  "MPD",
+  "MYR",
+  "N",
+  "NAD",
+  "NAG",
+  "NAI",
+  "NAP",
+  "NDG",
+  "NDP",
+  "NEP",
+  "NGA",
+  "NH2",
+  "NLE",
+  "NME",
+  "NO3",
+  "OCS",
+  "OLA",
+  "OLC",
+  "OMC",
+  "OMG",
+  "OMU",
+  "ORN",
+  "P6G",
+  "PC1",
+  "PCA",
+  "PCW",
+  "PEE",
+  "PEG",
+  "PG4",
+  "PGE",
+  "PGV",
+  "PLC",
+  "PLM",
+  "PLP",
+  "PO4",
+  "POV",
+  "PSC",
+  "PTR",
+  "PTY",
+  "QUO",
+  "RAM",
+  "RHA",
+  "SAH",
+  "SAM",
+  "SCY",
+  "SEC",
+  "SIA",
+  "SLB",
+  "SO4",
+  "STE",
+  "TDP",
+  "TPO",
+  "TPP",
+  "TRS",
+  "TTP",
+  "TYS",
+  "UDP",
+  "UMP",
+  "UTP",
+  "XYL",
+  "XYP",
+  "XYS",
+  "Y01",
+  "YG"
+ ],
+ "missing_from_geostd": [
+  "1MG",
+  "T6A",
+  "MAL",
+  "TRE",
+  "SUC",
+  "GTP",
+  "GDP",
+  "GSP",
+  "CMP",
+  "DGT",
+  "HEM",
+  "HEC",
+  "B12"
+ ],
+ "cablam": {
+  "url": "https://www.rcsb.org (search API v2; coordinates from https://files.rcsb.org/download/<id>.cif.gz)",
+  "licence": "PDB coordinates: CC0 1.0 (wwPDB); the grids are Celeris' own (no MolProbity / Phenix data used)",
+  "attribution": "Built by scripts/build_cablam.py from the PDB entries listed in cablam_entities.txt.gz: X-ray, <= 1.8 A, R-free <= 0.24, >= 50 residues, one entity per 30 % sequence-identity cluster; definitions of Williams et al. 2018 / Prisant et al. 2020",
+  "query": {
+   "query": {
+    "type": "group",
+    "logical_operator": "and",
+    "nodes": [
+     {
+      "type": "terminal",
+      "service": "text",
+      "parameters": {
+       "attribute": "rcsb_entry_info.resolution_combined",
+       "operator": "less_or_equal",
+       "value": 1.8
+      }
+     },
+     {
+      "type": "terminal",
+      "service": "text",
+      "parameters": {
+       "attribute": "exptl.method",
+       "operator": "exact_match",
+       "value": "X-RAY DIFFRACTION"
+      }
+     },
+     {
+      "type": "terminal",
+      "service": "text",
+      "parameters": {
+       "attribute": "refine.ls_R_factor_R_free",
+       "operator": "less_or_equal",
+       "value": 0.24
+      }
+     },
+     {
+      "type": "terminal",
+      "service": "text",
+      "parameters": {
+       "attribute": "entity_poly.rcsb_entity_polymer_type",
+       "operator": "exact_match",
+       "value": "Protein"
+      }
+     },
+     {
+      "type": "terminal",
+      "service": "text",
+      "parameters": {
+       "attribute": "entity_poly.rcsb_sample_sequence_length",
+       "operator": "greater_or_equal",
+       "value": 50
+      }
+     }
+    ]
+   },
+   "return_type": "polymer_entity",
+   "request_options": {
+    "group_by": {
+     "aggregation_method": "sequence_identity",
+     "similarity_cutoff": 30,
+     "ranking_criteria_type": {
+      "sort_by": "rcsb_entry_info.resolution_combined",
+      "direction": "asc"
+     }
+    },
+    "group_by_return_type": "representatives",
+    "paginate": {
+     "start": 0,
+     "rows": 10000
+    },
+    "results_content_type": [
+     "experimental"
+    ]
+   }
+  },
+  "date": "2026-11-07",
+  "command": "python scripts/build_cablam.py query|measure|grids",
+  "chains": 11160,
+  "residues": 1761872,
+  "classes": [
+   1546379,
+   134552,
+   80941
+  ],
+  "helix": 568971,
+  "strand": 169511,
+  "dih_step": 5.0,
+  "theta_step": 2.5,
+  "sigma": 0.7,
+  "sigma_ca": 0.85,
+  "lambda_bins": [
+   0.6,
+   0.8,
+   1.0,
+   1.3,
+   1.7,
+   2.2,
+   3.0
+  ],
+  "b_max": 30.0
+ },
+ "cdl": {
+  "url": "https://github.com/cctbx/cctbx_project (mmtbx/conformation_dependent_library/cdl_database.py)",
+  "licence": "BSD-style (LBNL), see LICENSE.cctbx.txt",
+  "version": "CDL v1.2",
+  "attribution": "Conformation-dependent library of backbone geometry, Berkholz, Shapovalov, Dunbrack & Karplus 2009 (Structure 17, 1316), Moriarty, Tronrud, Adams & Karplus 2014; table from cctbx, The Regents of the University of California, through Lawrence Berkeley National Laboratory",
+  "commit": "6a84e062cd60e71bfa2d01b011e5c089178ab6b3",
+  "command": "python scripts/build_cdl.py cdl_database.py LICENSE.txt --commit SHA"
+ },
+ "reduce_het_codes": {
+  "url": "https://github.com/rlabduke/reduce (reduce_wwPDB_het_dict.txt)",
+  "licence": "Apache-2.0, see ../licenses/Apache-2.0.txt and ../licenses/NOTICE",
+  "attribution": "Reduce, Richardson Laboratory, Duke University; residue names only (wwPDB Chemical Component Dictionary codes)",
+  "commit": "0ff2dc5e9116ef464d996a2db6596d86ace2c33d",
+  "date": "2023-02-16T19:44:56Z"
+ },
+ "denmod_histograms": {
+  "url": "https://www.rcsb.org (PDB entries 1AKE, 4LZT, 1UBQ, 5P21, 1EMA, 7RSA, 1C3W, 2PTC, 1TIM, 3PGK, 2LZM, 1A28: X-ray structures)",
+  "licence": "PDB data are public domain (CC0 1.0)",
+  "attribution": "wwPDB / RCSB PDB; the table holds only standardised quantiles of model maps computed from these coordinates (no coordinates)",
+  "command": "python scripts/denmod_histograms.py --out celeris/restraint_data/denmod_histograms.npz 1AKE.cif 4LZT.cif 1UBQ.cif 5P21.cif 1EMA.cif 7RSA.cif 1C3W.cif 2PTC.cif 1TIM.cif 3PGK.cif 2LZM.cif 1A28.cif",
+  "date": "2026-11-30"
+ },
+ "celeris_monomers": {
+  "licence": "Celeris licence (our own work)",
+  "method": "scripts/make_monomer_restraints.py: topology, chirality and planes from the PDB Chemical Component Dictionary, every target measured in PDB entries (wwPDB, CC0 1.0; peptide omega at 180 / 0 deg), sigma = 1.0 x the measured sd after floors (bonds, angles, planes; A / C / G / U: 1.0 x; 2MG / BCL / MSE / PSU / SEP: 1.5 x more, with wider floors), torsions measured with floors; no restraint library read",
+  "fallback": [],
+  "dropped": [
+   "ARG|t|chi4|CG CD NE CZ (R 0.44)",
+   "GLU|t|chi3|CB CG CD OE1 (R 0.47)",
+   "AMP|t|beta|P O5' C5' C4' (R 0.13)",
+   "ADP|t|beta|PA O5' C5' C4' (R 0.38)"
+  ],
+  "monomers": [
+   "ALA",
+   "ARG",
+   "ASN",
+   "ASP",
+   "CYS",
+   "GLN",
+   "GLU",
+   "GLY",
+   "HIS",
+   "ILE",
+   "LEU",
+   "LYS",
+   "MET",
+   "PHE",
+   "PRO",
+   "SER",
+   "THR",
+   "TRP",
+   "TYR",
+   "VAL",
+   "MSE",
+   "SEP",
+   "PSU",
+   "A",
+   "C",
+   "G",
+   "U",
+   "2MG",
+   "AMP",
+   "ADP",
+   "BCL"
+  ],
+  "links": [
+   "CIS",
+   "PCIS",
+   "PTRANS",
+   "TRANS",
+   "p",
+   "rna2p",
+   "rna3p"
+  ],
+  "mods": [
+   "COO",
+   "rna2p",
+   "rna2p_pur",
+   "rna2p_pyr",
+   "rna3p",
+   "rna3p_pur",
+   "rna3p_pyr"
+  ],
+  "entries": "monomer_entries.txt.gz",
+  "revisions": "monomer_revisions.txt.gz",
+  "sets": {
+   "protein": {
+    "res": 1.0,
+    "rfree": 0.2,
+    "poly": "Protein",
+    "min_len": 50,
+    "cluster": true,
+    "b_max": 25.0,
+    "entries": 406
+   },
+   "mse": {
+    "res": 1.2,
+    "rfree": 0.22,
+    "monomer": "MSE",
+    "b_max": 30.0,
+    "entries": 116
+   },
+   "sep": {
+    "res": 1.5,
+    "rfree": 0.25,
+    "monomer": "SEP",
+    "b_max": 35.0,
+    "entries": 296
+   },
+   "psu": {
+    "res": 2.5,
+    "rfree": 0.3,
+    "monomer": "PSU",
+    "b_max": 60.0,
+    "max_entries": 40,
+    "entries": 40
+   },
+   "dna": {
+    "res": 1.2,
+    "poly": "DNA",
+    "b_max": 30.0,
+    "entries": 152
+   },
+   "rna": {
+    "res": 1.5,
+    "poly": "RNA",
+    "b_max": 35.0,
+    "entries": 284
+   },
+   "glycan": {
+    "res": 1.5,
+    "branched": true,
+    "b_max": 35.0,
+    "max_entries": 150,
+    "entries": 150
+   },
+   "2mg": {
+    "res": 3.0,
+    "rfree": 0.3,
+    "monomer": "2MG",
+    "b_max": 80.0,
+    "max_entries": 40,
+    "entries": 40
+   },
+   "amp": {
+    "res": 1.5,
+    "rfree": 0.25,
+    "nonpolymer": "AMP",
+    "b_max": 35.0,
+    "max_entries": 100,
+    "entries": 57
+   },
+   "adp": {
+    "res": 1.5,
+    "rfree": 0.25,
+    "nonpolymer": "ADP",
+    "b_max": 35.0,
+    "max_entries": 100,
+    "entries": 100
+   },
+   "bcl": {
+    "res": 2.5,
+    "rfree": 0.3,
+    "nonpolymer": "BCL",
+    "b_max": 30.0,
+    "max_entries": 40,
+    "entries": 40
+   }
+  },
+  "ccd": {
+   "ALA": {
+    "modified": "2024-09-27",
+    "sha256": "6d32b34d4f7b3ddf0cd3dff3f98ddaf7649bc5303ff9a8bd95ba62283f47a1ca"
+   },
+   "ARG": {
+    "modified": "2024-09-27",
+    "sha256": "191c437cfa501e0a87d275ca3d39974a1a9c8dc704df61bfc442a4c314e196ac"
+   },
+   "ASN": {
+    "modified": "2024-09-27",
+    "sha256": "81491bbdb49f96e2945192c07510324d206298d3479029b76defba2ed6ab2dc7"
+   },
+   "ASP": {
+    "modified": "2024-09-27",
+    "sha256": "82c4a2d0b5eda0a32c36f106f0bb00edbc5bc51172db414fdc494025b7b8c858"
+   },
+   "CYS": {
+    "modified": "2024-09-27",
+    "sha256": "b28c79381f9f41fe57a9e97468fc8101d5fd1064272a22da1eed6d05d27a24cc"
+   },
+   "GLN": {
+    "modified": "2024-09-27",
+    "sha256": "b542ea5c013fbe0c7acee8e3f42d5dc4e392bd16c0aa545edbf6cb3c335ca30f"
+   },
+   "GLU": {
+    "modified": "2024-09-27",
+    "sha256": "99fa19054d31b07e7101b33ad9cc847cc6a209da60de279aed5e6a9236bb6da4"
+   },
+   "GLY": {
+    "modified": "2024-09-27",
+    "sha256": "c49458946b0ebc057db6ad0a4e1557a1caaed4c80a203accd458efddccbf92ff"
+   },
+   "HIS": {
+    "modified": "2023-11-03",
+    "sha256": "89355e09d9c622dd514738e559d7a75ab0a1659df9a179978e88e1a44704a46f"
+   },
+   "ILE": {
+    "modified": "2023-11-03",
+    "sha256": "8166adcc6acb4661f4a167b0a4295879612dfad3f1a6b6f1b7bd0589c5bded93"
+   },
+   "LEU": {
+    "modified": "2024-09-27",
+    "sha256": "fc56e022bc8baa25dc6e543b2c46664e365779aa1dda9831576fdf10b30ab84b"
+   },
+   "LYS": {
+    "modified": "2024-09-27",
+    "sha256": "318a0f6fa8f98682b35e1793517d5b683b9045c1e6174bc564b7d43e07e4c07c"
+   },
+   "MET": {
+    "modified": "2024-09-27",
+    "sha256": "a89adea8738d069b0a7bb0c3efc26b362dcc624ef9abd3b3f4bfaedd785f3afd"
+   },
+   "PHE": {
+    "modified": "2024-09-27",
+    "sha256": "002c626d24aec78fd622459d4f4470c682c7c3f9f97d32414fec4313d780496e"
+   },
+   "PRO": {
+    "modified": "2024-09-27",
+    "sha256": "08674e4d60bc40ad5702b8de6e5e4abb66c2bbb603832c021c31194f4b4e593c"
+   },
+   "SER": {
+    "modified": "2024-09-27",
+    "sha256": "46db0296a07732854d2c3ca67ed0f74f4c82ddc5698d0e59f433039a5d7c88a0"
+   },
+   "THR": {
+    "modified": "2023-11-03",
+    "sha256": "feb75dfac5bfcc7045de7a75a31575f3bf3e5b411716a06e92712924759dd554"
+   },
+   "TRP": {
+    "modified": "2023-11-03",
+    "sha256": "4cea7e281ee404f3e72fc20d3ba98064373cdd9309a7f5c75479a04c4b6e36d6"
+   },
+   "TYR": {
+    "modified": "2024-09-27",
+    "sha256": "fa0ef32f9d623e087a527b0a146c0494a5a656037c6448d956072dd2406fa554"
+   },
+   "VAL": {
+    "modified": "2023-11-03",
+    "sha256": "9c3c807970c817b1e1a4b43164db91a5bf1e7bf438b3269c5649f6ce84d4c0ed"
+   },
+   "MSE": {
+    "modified": "2024-09-27",
+    "sha256": "2f8373207105fd6e18aa25ec22cfb229987da61cc79a3980e64d7ee31fb4d31c"
+   },
+   "SEP": {
+    "modified": "2025-08-24",
+    "sha256": "8a64575a99938ed0960684067183d8b7a85daabb204fda3c13c24fa9353e86a9"
+   },
+   "PSU": {
+    "modified": "2011-06-04",
+    "sha256": "297308d5c29e331d4099cb99e4871e01adf4f8c2ebb68f3e8fcff94d5e557af5"
+   },
+   "A": {
+    "modified": "2026-11-24",
+    "sha256": "b56595909fc7d85b18463d5ec53f6b83deeb11c7d40e300c03d930cd66b5cd23"
+   },
+   "C": {
+    "modified": "2011-06-04",
+    "sha256": "4937647bc2142b3a67fedb3db7e4f24c0ecad844ca5330356f2e95a981e9544e"
+   },
+   "G": {
+    "modified": "2026-06-18",
+    "sha256": "4fbcf5b5222d7c7f0a761676cffa9bb997daa8f76d41fdb7657aa59e969b85fa"
+   },
+   "U": {
+    "modified": "2011-06-04",
+    "sha256": "de78a1e4a9860baaefc17c5e509fad96b0b25e0b62f90352976f9079cd4b051b"
+   },
+   "2MG": {
+    "modified": "2011-06-04",
+    "sha256": "4350fd6d8e69e76ecf5484979c305acc965d51389c9be1aa4029b8c76e748b37"
+   },
+   "AMP": {
+    "modified": "2025-04-15",
+    "sha256": "50778509f49ff4f4086f3904e7b7fe7a22592e06720a429d6b6f5a65db0cc3db"
+   },
+   "ADP": {
+    "modified": "2025-10-10",
+    "sha256": "fa9eabb464c85c7c5a44146d492b907acd3151a250a4598001cc6abba8da84af"
+   },
+   "BCL": {
+    "modified": "2026-09-22",
+    "sha256": "659be3cfce84a6bfe297ebfee6a46191a0e7edbad80ed87be3ad49724ca0be3a"
+   }
+  },
+  "pdb_files": 1602,
+  "pdb_sha256": "5aa04eda9ba7162850123ea4def85ee3e47340a74a2007049d82afb6e179470c",
+  "pdb_newest_revision": "2026-12-09",
+  "built": "2026-12-13",
+  "versions": {
+   "python": "3.13.13",
+   "numpy": "1.26.4",
+   "gemmi": "0.7.5"
+  },
+  "command": "python scripts/make_monomer_restraints.py fetch / measure / write --write --work W"
+ }
+}

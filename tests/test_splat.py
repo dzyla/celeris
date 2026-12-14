@@ -1,0 +1,397 @@
+# Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+# terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+
+"""splat.py's fused kernels (Triton) give the torch paths' numbers: Volume.project (keep mask or the whole half plane,
+both spectrum layouts, magnification) and Volume.insert (with and without symmetry operators, pad 1 and 2).
+On a CUDA GPU the compiled kernels; without one, Triton's interpreter on the CPU (skipped without Triton)."""
+import importlib.util
+import os
+
+import pytest
+import torch
+
+from celeris import abinitio as ab, gpu, splat
+
+pytestmark = pytest.mark.skipif(importlib.util.find_spec("triton") is None, reason="Triton not installed")
+
+
+@pytest.fixture
+def kernels(monkeypatch):
+    """The kernels on the device the tests run on: compiled on a GPU, interpreted on the CPU (built afresh, and
+    dropped afterwards so no other test gets interpreted kernels)."""
+    dev = gpu.default()
+    cpu = not gpu.is_gpu(dev)
+    if cpu:
+        import sys
+        tl = sys.modules.get("triton.language")
+        if tl is not None and type(tl.zeros).__name__ != "InterpretedFunction":
+            # Triton's language was imported for compiled kernels earlier in this process (another test): its
+            # built-in functions are not the interpreter's, and interpreted kernels calling them fail
+            pytest.skip("Triton was imported without its interpreter earlier in this process: run test_splat alone")
+        monkeypatch.setenv("TRITON_INTERPRET", "1")
+        monkeypatch.setattr(splat, "_K", {})
+        monkeypatch.setattr(splat, "_STATE", {"ok": None, "why": ""})
+    monkeypatch.setenv("CELERIS_SPLAT", "1")
+    if not splat.enabled(torch.zeros(1, device=dev)):
+        pytest.skip(f"fused kernels unavailable: {splat._STATE['why']}")
+    return dev
+
+
+def _need_scatter(dev):
+    """The grid-adding kernels are not built below compute capability 7.0 (splat._old_nvidia): a test of them skips."""
+    if gpu.is_gpu(dev) and splat._old_nvidia(torch.zeros(1, device=dev)):
+        pytest.skip("the grid-adding kernels need compute capability 7.0")
+
+
+def _both(fn, monkeypatch):
+    monkeypatch.setenv("CELERIS_SPLAT", "0")
+    a = fn()
+    monkeypatch.setenv("CELERIS_SPLAT", "1")
+    return a, fn()
+
+
+@pytest.mark.parametrize("pad,layout,mag", [(2, False, False), (1, True, False), (2, True, True)])
+def test_project_matches_torch(kernels, monkeypatch, pad, layout, mag):
+    dev = kernels
+    b = 32 if gpu.is_gpu(dev) else 20
+    torch.manual_seed(0)
+    V = ab.Volume(b, dev, pad=pad, grid_correct=pad == 1)
+    V.set_real(torch.randn(b, b, b, device=dev))
+    if layout:
+        V.projection_layout()
+    if mag:
+        V.mag = torch.tensor([[1.02, 0.01], [-0.01, 0.98]], device=dev)
+    A = ab.euler_to_matrix(torch.rand(7) * 360, torch.rand(7) * 180, torch.rand(7) * 360)
+    keep = V.kr <= b / 2 - 3
+    for k in (keep, None):
+        p0, p1 = _both(lambda: V.project(A, k), monkeypatch)
+        assert p0.shape == p1.shape
+        assert float((p0 - p1).abs().max() / p0.abs().max()) < 1e-5
+
+
+@pytest.mark.parametrize("pad,sym,mag,ewald", [(2, "C1", False, False), (1, "D2", False, False), (2, "C3", True, False),
+                                               (2, "C1", False, True), (1, "C3", True, True)])
+def test_insert_matches_torch(kernels, monkeypatch, pad, sym, mag, ewald):
+    """... and with an Ewald side band (insert(kz=): every frequency lifted along the beam, reconstruct.backproject(
+    ewald=)), the kernel's lift = the torch path's."""
+    dev = kernels
+    b = 32 if gpu.is_gpu(dev) else 20
+    torch.manual_seed(1)
+    n = 9
+    A = ab.euler_to_matrix(torch.rand(n) * 360, torch.rand(n) * 180, torch.rand(n) * 360).to(dev)
+    x = torch.randn(n, b, b // 2 + 1, dtype=torch.complex64, device=dev)
+    w = torch.rand(n, b, b // 2 + 1, device=dev)
+    ops = ab.symmetry_ops(sym).to(dev)
+    kz = None
+    if ewald:                                        # an exaggerated curvature: up to ~1 cycle / box off the plane
+        V0 = ab.Volume(b, dev, pad=pad, spectrum=False)
+        kz = 0.1 * (V0.fy[:, None] ** 2 + V0.fx[None, :] ** 2) / b
+
+    def run():
+        W = ab.Volume(b, dev, pad=pad, spectrum=False)
+        if mag:
+            W.mag = torch.tensor([[1.02, 0.01], [-0.01, 0.98]], device=dev)
+        W.insert(x, w, A, kmax=b / 2 - 2, ops=ops if len(ops) > 1 else None, kz=kz)
+        W.insert(x[:3], w[:3], A[:3], kmax=b / 2 - 5, kz=None if kz is None else -kz)
+        # (completed: a point on the x = 0 plane may go in as itself or as its mate, by the sign of a rounding error -
+        # the 2-fold operators of D2 put many there; the completed plane holds both either way)
+        W._finish()
+        return W.acc.clone()
+    a0, a1 = _both(run, monkeypatch)
+    assert float((a0 - a1).abs().max() / a0.abs().max()) < 1e-5
+
+
+@pytest.mark.parametrize("pad,sym", [(2, "C1"), (1, "C3")])
+def test_insert_support_matches_shifted_inserts(kernels, monkeypatch, pad, sym):
+    """Volume.insert_support (each particle at K rotations and shifts, weighted; only some rows) = K insert() calls
+    of the shifted, weighted images of those rows (refine_particles' marginalised back-projection)."""
+    _need_scatter(kernels)
+    dev = kernels
+    b = 32 if gpu.is_gpu(dev) else 20
+    torch.manual_seed(2)
+    n, K, box_a = 8, 3, 40.0
+    ph = 2 * torch.pi / box_a
+    A = ab.euler_to_matrix(torch.rand(n) * 360, torch.rand(n) * 180, torch.rand(n) * 360).to(dev)
+    D = ab.euler_to_matrix(torch.rand(n * K) * 4, torch.rand(n * K) * 4, torch.rand(n * K) * 4).to(dev).reshape(n, K, 3, 3)
+    Ak = D @ A[:, None]
+    tk = (torch.rand(n, K, 2, device=dev) - 0.5) * 6
+    wv, wd = torch.rand(n, K, device=dev), torch.rand(n, K, device=dev)
+    wd[0, 1] = 0.0                                   # a left-out point
+    x = torch.randn(n, b, b // 2 + 1, dtype=torch.complex64, device=dev)
+    ctf = torch.randn(n, b, b // 2 + 1, device=dev)
+    rows = torch.tensor([0, 2, 3, 6], device=dev)
+    ops = ab.symmetry_ops(sym).to(dev) if sym != "C1" else None
+    kmax = b / 2 - 3
+
+    def fused():
+        W = ab.Volume(b, dev, pad=pad, spectrum=False)
+        assert W.insert_support(x, ctf, rows, Ak, tk, wv, wd, kmax, ph, ops)
+        W._finish()
+        return W.acc.clone()
+
+    def plain():
+        W = ab.Volume(b, dev, pad=pad, spectrum=False)
+        fy, fx = W.fy, W.fx
+        for k in range(K):
+            keep = rows[wd[rows, k] != 0]
+            t_ = tk[keep, k]
+            e = torch.exp(1j * ph * (fx[None, None, :] * t_[:, 0, None, None] + fy[None, :, None] * t_[:, 1, None, None]))
+            W.insert(x[keep] * e * ctf[keep] * wv[keep, k, None, None], ctf[keep] ** 2 * wd[keep, k, None, None],
+                     Ak[keep, k], kmax=kmax, ops=ops)
+        W._finish()
+        return W.acc.clone()
+    monkeypatch.setenv("CELERIS_SPLAT", "0")
+    a0 = plain()
+    monkeypatch.setenv("CELERIS_SPLAT", "1")
+    monkeypatch.setenv("CELERIS_SPLAT_SCATTER", "1")     # the kernel itself, also on ROCm (off there by default)
+    a1 = fused()
+    assert float((a0 - a1).abs().max() / a0.abs().max()) < 1e-5
+
+
+
+def test_score_local_matches_projections(kernels, monkeypatch):
+    """Volume.score_local (slices scored where they are sampled) = refine_particles' scores of stored projections:
+    cross over the 3 x 3 shift grid (s = row-major in y, x) and the CTF-weighted power."""
+    dev = kernels
+    if not gpu.is_gpu(dev):
+        # Triton's CPU interpreter cannot run this kernel: from Triton 3.6 its per-row scalar loads (tl.load(rows_ptr +
+        # r)) raise "only 0-dimensional arrays can be converted to Python scalars", even in a process of its own (and
+        # before, the interpreter's state between kernels broke it after other suites). The compiled kernel is checked
+        # on a GPU (12 passed on an RTX 5080).
+        pytest.skip("score_local's kernel runs compiled on a GPU only (Triton's CPU interpreter cannot run it)")
+    b = 32 if gpu.is_gpu(dev) else 20
+    torch.manual_seed(4)
+    V = ab.Volume(b, dev, pad=2).projection_layout()
+    V.set_real(torch.randn(b, b, b, device=dev))
+    n, J, box_a, d = 6, 9, 40.0, 0.7
+    ph = 2 * torch.pi / box_a
+    keep = V.kr <= b / 2 - 3
+    F = int(keep.sum())
+    A = ab.euler_to_matrix(torch.rand(n) * 360, torch.rand(n) * 180, torch.rand(n) * 360).to(dev)
+    Al = ab.local_rotations(2.0, 1).to(dev)[None] @ A[:, None]                   # (n, 9, 3, 3)
+    q = torch.randn(n, F, dtype=torch.complex64, device=dev)
+    c2 = torch.rand(n, F, device=dev)
+    _, kx, ky = V._masked(keep)[:3]
+    ts = torch.tensor([-1.0, 0.0, 1.0], device=dev) * d
+    sx, sy = torch.meshgrid(ts, ts, indexing="xy")
+    sg = torch.stack([sx.reshape(-1), sy.reshape(-1)], 1)
+    E = torch.exp(-1j * ph * (sg[:, 0, None] * kx[None] + sg[:, 1, None] * ky[None]))     # (9, F)
+    rows = torch.tensor([1, 4, 5], device=dev)
+    monkeypatch.setenv("CELERIS_SPLAT", "0")
+    P = V.project(Al[rows].reshape(-1, 3, 3), keep).reshape(len(rows), J, F)
+    cr0 = (P @ (q[rows][..., None] * E.T[None])).real
+    pw0 = (P.abs() ** 2 * c2[rows][:, None]).sum(-1)
+    monkeypatch.setenv("CELERIS_SPLAT", "1")
+    cr1, pw1 = V.score_local(Al[rows], keep, rows, q, c2, torch.exp(-1j * ph * d * kx), torch.exp(-1j * ph * d * ky))
+    assert float((cr0 - cr1).abs().max() / cr0.abs().max()) < 1e-4
+    assert float((pw0 - pw1).abs().max() / pw0.abs().max()) < 1e-4
+
+
+@pytest.mark.parametrize("C", [1, 8, 12])
+def test_slices_match_torch(kernels, monkeypatch, C):
+    """covmodes' multi-channel half-grid slices and their adjoint: the kernel = the grid_sample path."""
+    from celeris import covmodes as cm
+    dev = kernels
+    b, n = (24 if gpu.is_gpu(dev) else 12), 6
+    torch.manual_seed(2)
+    G = 2 * b
+    fth = cm.ft_half(torch.randn(C, b, b, b, device=dev), G)
+    A = ab.euler_to_matrix(torch.rand(n) * 360, torch.rand(n) * 180, torch.rand(n) * 360).to(dev)
+    from celeris.engine import freqs
+    fy, fx = freqs(b, dev)
+    band = torch.sqrt(fy[:, None] ** 2 + fx[None, :] ** 2) <= b / 2 - 1
+    kx = fx[None, :].expand(b, -1)[band].float() * 2
+    ky = fy[:, None].expand(-1, len(fx))[band].float() * 2
+    w = torch.rand(n, len(kx), device=dev)
+    ref = cm._slices_torch(fth, A, kx, ky, w)
+    out = splat.slices(fth, A, kx, ky, w)
+    assert float((out - ref).abs().max()) < 1e-5 * float(ref.abs().max())
+    _need_scatter(dev)
+    R = torch.randn_like(ref)
+    x = torch.zeros_like(fth).requires_grad_(True)
+    (cm._slices_torch(x, A, kx, ky, w) * R).sum().backward()
+    g = splat.slices_adjoint(torch.zeros_like(fth), R, A, kx, ky, w)
+    assert float((g - x.grad).abs().max()) < 1e-5 * float(x.grad.abs().max())
+
+
+def test_ramp_grad_is_the_matrix_products(kernels):
+    """Polish's fused track-gradient kernel (splat.ramp_grad) against its matrix-product form (polish._ramp_grad)."""
+    from celeris import polish as po
+    dev = kernels
+    g = torch.Generator().manual_seed(4)
+    # one row block (R 37 < BR 64), three with a partial last one (R 150, BR 64), five narrow blocks with BC 256 > C
+    for B, n, R, C in ((3, 7, 37, 19), (2, 5, 150, 19), (2, 4, 37, 140)):
+        G = torch.randn(B, n, R, C, generator=g, dtype=torch.complex64).to(dev)
+        cf = torch.randn(B, 3, 2, generator=g).to(dev)
+        ky, kx = (torch.randn(R, generator=g) * 0.2).to(dev), (torch.rand(C, generator=g) * 0.2).to(dev)
+        basis = po._basis(n, dev)
+        M = torch.cat([G.real, G.imag], -1).reshape(B * n, R, 2 * C)
+        a = po._ramp_grad(M, cf, basis, ky, kx)
+        b = po._ramp_grad_fused(G.reshape(B * n, R, C), cf, basis, ky, kx)
+        assert float((a - b).abs().max() / a.abs().max()) < 1e-5, (R, C)
+
+
+@pytest.mark.parametrize("b,pad,sym,sh,mag", [(32, 2, "C1", 9, False), (31, 1, "C3", 25, True)])
+def test_soft_insert_matches_individual_hypotheses(kernels, monkeypatch, b, pad, sym, sh, mag):
+    """The grouped kernel equals explicit posterior-weighted insertions, including repeated particles, odd-box
+    centring, anisotropic magnification, symmetry, zero weights and unequal contrast / particle weights."""
+    _need_scatter(kernels)
+    dev = kernels
+    torch.manual_seed(71)
+    n, R = 4, 7
+    rows = torch.tensor([0, 0, 1, 1, 1, 3, 3], device=dev)
+    A = ab.euler_to_matrix(torch.rand(R) * 360, torch.rand(R) * 180, torch.rand(R) * 360).to(dev)
+    t0 = torch.randn(n, 2, device=dev)
+    t = t0[rows]
+    weights = torch.rand(R, sh, device=dev)
+    weights[weights < 0.5] = 0
+    weights[0] = 0
+    weights /= weights.sum().clamp_min(1e-30)
+    wv = torch.rand(n, device=dev)[rows]
+    wd = wv * (0.2 + torch.rand(n, device=dev)[rows])
+    x = torch.randn(n, b, b // 2 + 1, dtype=torch.complex64, device=dev)
+    ctf = torch.randn(n, b, b // 2 + 1, device=dev)
+    gs = torch.arange(int(sh ** 0.5), device=dev).float() - int(sh ** 0.5) // 2
+    sg = torch.stack(torch.meshgrid(gs, gs, indexing="xy"), -1).reshape(-1, 2) * 0.3
+    ph, kmax = 2 * torch.pi / 43, b / 2 - 3
+    ops = ab.symmetry_ops(sym).to(dev)
+
+    def volume():
+        v = ab.Volume(b, dev, pad=pad, spectrum=False)
+        if mag:
+            v.mag = torch.tensor([[1.02, 0.01], [-0.01, 0.98]], device=dev)
+        return v
+
+    monkeypatch.setenv("CELERIS_SPLAT", "0")
+    plain = volume()
+    for s in range(sh):
+        tk = t + sg[s]
+        ramp = torch.exp(1j * ph * (plain.fx[None, None, :] * tk[:, 0, None, None]
+                                   + plain.fy[None, :, None] * tk[:, 1, None, None]))
+        w = weights[:, s, None, None]
+        plain.insert(x[rows] * ctf[rows] * ramp * (wv[:, None, None] * w),
+                     ctf[rows].square() * (wd[:, None, None] * w), A, kmax, ops)
+    plain._finish()
+    monkeypatch.setenv("CELERIS_SPLAT", "1")
+    monkeypatch.setenv("CELERIS_SPLAT_SCATTER", "1")
+    fused = volume()
+    assert fused.insert_soft(x, ctf, rows, A, t, wv, wd * weights.sum(1), weights, sg, kmax, ph, ops)
+    fused._finish()
+    assert (plain.acc - fused.acc).abs().max() / plain.acc.abs().max() < 2e-5
+
+
+@pytest.mark.parametrize("b,pad,sh,layout", [(32, 2, 9, True), (31, 1, 25, False)])
+def test_soft_moments_keep_posterior_variance(kernels, monkeypatch, b, pad, sh, layout):
+    dev = kernels
+    if not gpu.is_gpu(dev):
+        pytest.skip("streaming moments require compiled GPU kernels")
+    torch.manual_seed(72)
+    n, J = 3, 11  # not a multiple of the rotation tile
+    v = ab.Volume(b, dev, pad=pad)
+    v.set_real(torch.randn(b, b, b, device=dev))
+    if layout:
+        v.projection_layout()
+    v.mag = torch.tensor([[1.02, 0.01], [-0.01, 0.98]], device=dev)
+    A = ab.euler_to_matrix(torch.rand(n * J) * 360, torch.rand(n * J) * 180, torch.rand(n * J) * 360).to(dev).reshape(n, J, 3, 3)
+    keep = v.kr <= b / 2 - 3
+    weights = torch.rand(n, J, sh, device=dev)
+    weights[:, ::3] = 0
+    weights /= weights.sum((1, 2), keepdim=True)
+    # Also exercise a concentrated posterior and a best slice whose posterior mass was left out.
+    weights[0] = 0
+    weights[0, 1, 0] = 1
+    best_j = torch.tensor([0, 4, 7], device=dev)
+    _, fx, fy = v._masked(keep)[:3]
+    sg = torch.randn(sh, 2, device=dev)
+    phases = torch.exp(-1j * 0.15 * (sg[:, 0, None] * fx + sg[:, 1, None] * fy))
+    monkeypatch.setenv("CELERIS_SPLAT", "0")
+    P = v.project(A.reshape(-1, 3, 3), keep).reshape(n, J, -1)
+    H = ((weights.transpose(1, 2).to(torch.complex64) @ P) * phases).sum(1)
+    power = (weights.sum(2)[..., None] * P.abs().square()).sum(1)
+    monkeypatch.setenv("CELERIS_SPLAT", "1")
+    hm, pm, bm = v.soft_moments(A, keep, weights, phases, best_j)
+    for actual, expected in ((hm, H), (pm, power), (bm, P[torch.arange(n, device=dev), best_j])):
+        assert (actual - expected).abs().max() / expected.abs().max() < 2e-5
+    # The expected residual equals the explicit sum over every hypothesis; |x - E(model)|^2 is insufficient.
+    x = torch.randn_like(H) * P.abs().mean()
+    residual = x.abs().square() - 2 * (x.conj() * hm).real + pm
+    explicit = torch.zeros_like(residual)
+    for s in range(sh):
+        explicit += (weights[:, :, s, None] * (x[:, None] - P * phases[s]).abs().square()).sum(1)
+    # A concentrated posterior can nearly cancel x and the model. Bound roundoff by the input power,
+    # rather than requiring relative accuracy against a residual arbitrarily close to zero.
+    error_bound = 3e-5 * (x.abs().square() + power)
+    assert ((residual - explicit).abs() <= error_bound.clamp_min(1e-10)).all()
+    mean_only = (x - hm).abs().square()
+    assert (explicit[1:] - mean_only[1:]).abs().max() > 0.1 * power[1:].max()
+
+
+@pytest.mark.skipif(not gpu.available() or gpu.count() < 2, reason="needs two GPUs")
+def test_a_run_on_the_second_gpu_uses_the_fused_kernels(monkeypatch, capsys):
+    """An inline / API run pinned to GPU 1 left GPU 0 current: Triton launches on the current device, refused every
+    fused kernel ("Pointer argument cannot be accessed from Triton (cpu tensor?)") and the run went on the torch
+    paths. pick_devices makes the run's GPU current, and the projection there is the fused kernel's."""
+    from celeris import cli
+    monkeypatch.setenv("CELERIS_GPU_LOCKS", "off")
+    monkeypatch.setattr(splat, "_STATE", {"ok": None, "why": ""})
+    monkeypatch.setenv("CELERIS_SPLAT", "1")
+    torch.cuda.set_device(0)
+    try:
+        devs = cli.pick_devices("1", 10)
+        assert devs == [gpu.device(1)] and torch.cuda.current_device() == 1
+        dev = devs[0]
+        V = ab.Volume(32, dev, pad=2)
+        V.set_real(torch.randn(32, 32, 32, device=dev))
+        A = ab.euler_to_matrix(torch.rand(5) * 360, torch.rand(5) * 180, torch.rand(5) * 360)
+        p = V.project(A)
+        torch.cuda.synchronize(dev)
+        assert splat._STATE["ok"] is True and p.device == torch.device(dev)
+        assert "unavailable" not in capsys.readouterr().out
+    finally:
+        torch.cuda.set_device(0)
+
+
+def test_fused_kernels_on_a_gpu_that_is_not_current(monkeypatch):
+    """Triton launches on the current device: a projection / insertion on another card, the current device left
+    alone (a run that did not go through pick_devices: api inline, scripts), read that card's memory from the wrong
+    one. Every launch goes through gpu.launch(kernel, grid, the tensors' device): the fused kernels on the last card
+    equal the torch paths there. Needs two GPUs."""
+    if not gpu.is_gpu(gpu.default()) or gpu.count() < 2:
+        pytest.skip("needs two GPUs")
+    other = gpu.device(gpu.count() - 1)
+    assert torch.device(other).index != gpu._current()
+    monkeypatch.setattr(splat, "_STATE", {"ok": None, "why": ""})
+    torch.manual_seed(0)
+    V = ab.Volume(32, other, pad=2)
+    V.set_real(torch.randn(32, 32, 32, device=other))
+    A = ab.euler_to_matrix(torch.rand(5) * 360, torch.rand(5) * 180, torch.rand(5) * 360)
+    p0, p1 = _both(lambda: V.project(A), monkeypatch)
+    gpu.synchronize(other)
+    assert splat._STATE["ok"] is True and p1.device == torch.device(other)
+    assert float((p0 - p1).abs().max() / p0.abs().max()) < 1e-5
+
+
+def test_grid_adding_kernels_are_not_built_below_sm70(monkeypatch):
+    """On an NVIDIA GPU below compute capability 7.0 (GTX 1080 Ti: ptxas refuses the relaxed float atomics) the
+    grid-adding kernels are not tried - before any build - and the reading kernels stay on (a failed build turned
+    off every kernel); the capability is read per device."""
+    import types
+    built = []
+    monkeypatch.setattr(splat, "_STATE", {"ok": None, "why": ""})
+    monkeypatch.setattr(splat, "_OLD", {})
+    monkeypatch.setattr(splat, "_build", lambda: built.append(1))
+    monkeypatch.setattr(splat.gpu, "is_rocm", lambda: False)
+    monkeypatch.setattr(splat.gpu, "kernel_fallback", lambda *a, **k: pytest.fail("a kernel was turned off"))
+    for var in ("CELERIS_SPLAT", "CELERIS_SPLAT_SCATTER", "CELERIS_SPLAT_SCORE"):
+        monkeypatch.delenv(var, raising=False)
+    caps = {0: (6, 1), 1: (8, 9), 2: (7, 0)}
+    monkeypatch.setattr(splat.gpu, "nvidia_arch", lambda dev: ("GPU", caps[dev.index], []))
+    t = {i: types.SimpleNamespace(is_cuda=True, device=torch.device("cuda", i)) for i in caps}
+    assert splat.enabled(t[0], scatter=True) is False and not built        # refused before the build
+    assert splat.enabled(t[1], scatter=True) is True and splat.enabled(t[2], scatter=True) is True
+    assert splat.enabled(t[0]) and splat.enabled(t[0], score=True)         # reading / scoring kernels on
+    assert splat.enabled(t[0], scatter=True) is False and splat._STATE["ok"] and len(built) == 1
+    monkeypatch.setenv("CELERIS_SPLAT_SCATTER", "1")
+    assert splat.enabled(t[0], scatter=True) is False                      # cannot be built there at all

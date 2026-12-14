@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Sun Mar 17 01:40:52 2024
+ ++++ with the following command(s): 
+`which relion_tomo_refine_ctf_mpi` --i Refine3D/job044/run_optimisation_set.star --ref1 Reconstruct/job045/half1.mrc --ref2 Reconstruct/job045/half2.mrc --mask mask_align.mrc --fsc PostProcess/job046/postprocess.star --theme classic --o CtfRefine/job047/ --b 512 --do_defocus --d0 -3000 --d1 3000 --do_reg_defocus --lambda 0.1 --do_scale --per_frame_scale --j 12  --pipeline_control CtfRefine/job047/
+ ++++ 

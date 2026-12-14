@@ -1,0 +1,575 @@
+# Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+# terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+
+"""Movie files read for decoding: on a spinning disk one file at a time, whole, in large sequential reads.
+
+The movie readers (pipeline._run, polish._MovieReader, gainest, tomography, Denoise's halves) decode movies in worker
+processes or threads, two or more at once. Each reading its own file (tifffile reads a TIFF segment by segment), on
+a hard disk the interleaved streams would make the head move between files. On a single HDD (a workstation's, 227 MB TIFF movies
+of 50 x 4092 x 5760) two decoding processes read 151-153 MB/s together, one file at a time 196-215 MB/s (the disk's
+sequential rate; scripts/movie_read_bench.py), and MotionCtf on two GPUs went from 1.90 to 1.23 s per movie. Here each
+file is read by one thread per disk (disk_reader), whole, in reads of CHUNK bytes, into shared memory (Fetching, for
+decoding processes) or into this process (fetch, for threads); the bytes are decoded from memory by the same tifffile /
+mrcfile / EER code on a file object over them (decode), so the frames are the same bit for bit. Decoding stays parallel.
+
+mode(path) picks it: "sequential" on a rotational disk (/sys/block/<dev>/queue/rotational, through partitions, LVM, md
+and the mount's device to the disks under them), "parallel" (each decoder reads its own file, as before) on SSD / NVMe,
+network and unknown file systems (not measured on network storage, which usually serves parallel reads better). The
+MotionCtf setting movie_read (auto / sequential / parallel) chooses it for a job's movies; CELERIS_MOVIE_READ overrides
+both.
+"""
+import io
+import os
+import sys
+import threading
+from concurrent.futures import Future
+
+import numpy as np
+
+from . import pathmap
+
+CHUNK = 16 << 20                    # bytes per read() of a sequential read
+MODES = ("auto", "sequential", "parallel")
+KINDS = ("rotational", "ssd", "network", "unknown")
+NETWORK_FS = {"nfs", "nfs4", "cifs", "smb3", "smbfs", "9p", "fuse.sshfs", "sshfs", "lustre", "beegfs", "gpfs",
+              "fuse.glusterfs", "glusterfs", "ceph", "fuse.ceph", "fuse.cephfs", "panfs", "afs", "orangefs",
+              "fuse.rclone", "wekafs", "virtiofs", "fuse.s3fs", "fuse.juicefs", "fuse.lizardfs", "fuse.moosefs"}
+LOCAL_FUSE = {"fuse.ntfs-3g", "fuse.mergerfs", "fuse.exfat"}     # (fuse file systems on local disks: by their device)
+
+
+# ------------------------------------------------------------------------------------------------- the disk
+_kind_cache: dict = {}
+
+
+def _mounts() -> list:
+    """(mount point, fs type, source) of /proc/self/mounts, longest mount point first (of mounts on one point, the
+    last mounted: autofs under its NFS mount)."""
+    out = []
+    try:
+        with open("/proc/self/mounts") as f:
+            for line in f:
+                p = line.split()
+                if len(p) >= 3:
+                    out.append((p[1].replace("\\040", " "), p[2], p[0]))
+    except OSError:
+        return []
+    return [m for _, m in sorted(enumerate(out), key=lambda im: (-len(im[1][0]), -im[0]))]   # (stacked: the top one)
+
+
+def mount_of(path: str) -> tuple:
+    """(mount point, fs type, source) of the mount holding path (empty strings when unknown)."""
+    try:
+        real = os.path.realpath(path)
+    except OSError:
+        return "", "", ""
+    for mnt, typ, src in _mounts():
+        if real == mnt or real.startswith(mnt.rstrip("/") + "/"):
+            return mnt, typ, src
+    return "", "", ""
+
+
+def fs_type(path: str) -> str:
+    """The file system type of the mount holding path ("" when unknown)."""
+    return mount_of(path)[1]
+
+
+def _block_root(sysdir: str) -> str:
+    """The whole-disk sysfs folder of a block device folder (a partition's parent)."""
+    if os.path.exists(os.path.join(sysdir, "partition")):
+        return os.path.dirname(os.path.realpath(sysdir))
+    return os.path.realpath(sysdir)
+
+
+def _disks(sysdir: str, seen=None) -> list:
+    """The physical disks (sysfs folders) under a block device: partitions to their disk, LVM / dm-crypt / md to
+    their slaves, recursively."""
+    seen = set() if seen is None else seen
+    root = _block_root(sysdir)
+    if root in seen:
+        return []
+    seen.add(root)
+    sl = os.path.join(root, "slaves")
+    kids = sorted(os.listdir(sl)) if os.path.isdir(sl) else []
+    if kids:
+        out = []
+        for k in kids:
+            out += _disks(os.path.join(sl, k), seen)
+        return out
+    return [root]
+
+
+def disk_kind(path: str) -> str:
+    """"rotational" (any disk under the file is a spinning one), "ssd", "network" or "unknown"."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return "unknown"
+    key = st.st_dev
+    if key in _kind_cache:
+        return _kind_cache[key]
+    kind = "unknown"
+    _mnt, typ, src = mount_of(path)
+    if typ in NETWORK_FS or (typ.startswith("fuse.") and typ not in LOCAL_FUSE):
+        kind = "network"
+    elif hasattr(os, "major") and sys.platform.startswith("linux"):   # (Windows: no os.major, macOS: no /sys: the
+        # disk kind stays unknown there, so movies are read in parallel)
+        sysdir = f"/sys/dev/block/{os.major(key)}:{os.minor(key)}"
+        if not os.path.exists(sysdir) and src.startswith("/dev/"):
+            try:                                         # (btrfs, ntfs-3g: an anonymous st_dev - the mount's device)
+                rdev = os.stat(src).st_rdev
+                sysdir = f"/sys/dev/block/{os.major(rdev)}:{os.minor(rdev)}"
+            except OSError:
+                pass
+        if os.path.exists(sysdir):
+            rot = []
+            for d in _disks(sysdir):
+                try:
+                    with open(os.path.join(d, "queue", "rotational")) as f:
+                        rot.append(f.read().strip() == "1")
+                except OSError:
+                    pass
+            if rot:
+                kind = "rotational" if any(rot) else "ssd"
+    _kind_cache[key] = kind
+    return kind
+
+
+def disk_key(path: str):
+    """One key per physical disk set (the device of the file system): files with the same key share one reader."""
+    try:
+        return os.stat(path).st_dev
+    except OSError:
+        return None
+
+
+def mode(path: str, setting: str | None = None) -> str:
+    """"sequential" or "parallel" for the movies at path: CELERIS_MOVIE_READ, else setting (auto / sequential /
+    parallel), else auto = sequential on a rotational disk."""
+    m = (os.environ.get("CELERIS_MOVIE_READ") or setting or "auto")
+    m = str(m).strip().lower()
+    if m in ("sequential", "parallel"):
+        return m
+    return "sequential" if disk_kind(path) == "rotational" else "parallel"
+
+
+# ------------------------------------------------------------------------------------------------- reading
+def _fadvise(fd: int, advice: str):
+    if hasattr(os, "posix_fadvise"):
+        try:
+            os.posix_fadvise(fd, 0, 0, getattr(os, advice))
+        except OSError:
+            pass
+
+
+def file_size(path: str) -> int:
+    return os.stat(path).st_size
+
+
+ALIGN = 4096                        # O_DIRECT: buffer address, offsets and lengths in multiples of this
+
+
+def direct_wanted() -> bool:
+    """O_DIRECT reads (no page cache at all) when CELERIS_MOVIE_DIRECT=1."""
+    return (os.environ.get("CELERIS_MOVIE_DIRECT") or "") in ("1", "on", "yes")
+
+
+def padded(size: int) -> int:
+    """size rounded up to ALIGN (a buffer O_DIRECT can read the file's last block into)."""
+    return -(-int(size) // ALIGN) * ALIGN
+
+
+def read_into(path: str, buf, chunk: int | None = None, direct: bool | None = None) -> int:
+    """The whole file into buf (a writable buffer of at least its size), in reads of `chunk` bytes, front to back;
+    its pages leave the page cache afterwards (as preprocess.drop_cache). Returns the bytes read. direct: O_DIRECT
+    (buf page-aligned and padded(size) long: shared memory / mmap), else buffered with POSIX_FADV_SEQUENTIAL."""
+    chunk = int(chunk or CHUNK)
+    mv = memoryview(buf).cast("B")
+    direct = direct_wanted() if direct is None else direct
+    fd = -1
+    if direct and hasattr(os, "O_DIRECT") and len(mv) % ALIGN == 0:
+        try:
+            fd = os.open(path, os.O_RDONLY | os.O_DIRECT)
+        except OSError:                                  # (a file system without O_DIRECT: buffered)
+            fd = -1
+    direct = fd >= 0
+    if direct:
+        chunk = max(ALIGN, chunk // ALIGN * ALIGN)
+    if fd < 0:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_BINARY", 0))
+    with io.FileIO(fd, "rb", closefd=True) as f:        # (unbuffered: each readinto one read() of the OS)
+        if not direct:
+            _fadvise(fd, "POSIX_FADV_SEQUENTIAL")
+        n = 0
+        while n < len(mv):
+            k = f.readinto(mv[n:n + chunk])
+            if not k:
+                break
+            n += k
+            if direct and n % ALIGN:                     # (O_DIRECT: a short read is the file's end)
+                break
+        if not direct and n == len(mv) and f.read(1):
+            raise OSError(f"{path}: larger than its {len(mv)} byte buffer (still being written?)")
+        if not direct:
+            _fadvise(fd, "POSIX_FADV_DONTNEED")
+        return n
+
+
+def read_bytes(path: str, chunk: int | None = None, direct: bool | None = None):
+    """The whole file, read as read_into (a bytes-like object of the file's length)."""
+    size = file_size(path)
+    direct = direct_wanted() if direct is None else direct
+    if direct:
+        import mmap
+        buf = mmap.mmap(-1, max(ALIGN, padded(size)))
+    else:
+        buf = bytearray(size)
+    n = read_into(path, buf, chunk, direct)
+    return memoryview(buf)[:min(n, size)]
+
+
+def fetch(path: str):
+    """The whole file read by its disk's reader thread (disk_reader: the callers of this process take turns)."""
+    path = pathmap.located(path, "movie")
+    return disk_reader(path).submit(path, read_bytes).result()
+
+
+def sequential(path: str, setting: str | None = None) -> bool:
+    """path is read whole by its disk's reader (mode sequential and a format decode() reads from memory)."""
+    return is_plain(path) and mode(pathmap.native(path), setting) == "sequential"
+
+
+class MemFile(io.RawIOBase):
+    """A read-only, seekable binary file over bytes in memory (no copy), named after the file they came from:
+    tifffile and mrcfile read it as they read the file."""
+
+    def __init__(self, data, name: str = ""):
+        super().__init__()
+        self._mv = memoryview(data).cast("B")
+        self._pos = 0
+        self.name = name
+
+    def readable(self):
+        return True
+
+    def seekable(self):
+        return True
+
+    def tell(self):
+        return self._pos
+
+    def seek(self, offset, whence=io.SEEK_SET):
+        if whence == io.SEEK_SET:
+            p = offset
+        elif whence == io.SEEK_CUR:
+            p = self._pos + offset
+        elif whence == io.SEEK_END:
+            p = len(self._mv) + offset
+        else:
+            raise ValueError(f"whence {whence}")
+        if p < 0:
+            raise ValueError("negative seek position")
+        self._pos = int(p)
+        return self._pos
+
+    def readinto(self, b):
+        b = memoryview(b).cast("B")
+        n = max(0, min(len(b), len(self._mv) - self._pos))
+        b[:n] = self._mv[self._pos:self._pos + n]
+        self._pos += n
+        return n
+
+    def read(self, size=-1):
+        end = len(self._mv) if size is None or size < 0 else min(len(self._mv), self._pos + size)
+        out = bytes(self._mv[self._pos:end]) if end > self._pos else b""
+        self._pos = max(self._pos, end)
+        return out
+
+    def readall(self):
+        return self.read(-1)
+
+    def close(self):
+        try:
+            self._mv.release()
+        except BufferError:                                  # (a view of it still alive: released with it)
+            pass
+        super().close()
+
+
+def is_plain(path: str) -> bool:
+    """A movie format decode() reads from memory (others - .mrc.gz, .bz2 ... - are read from their files)."""
+    return path.lower().endswith((".tif", ".tiff", ".eer", ".mrc", ".mrcs"))
+
+
+def decode(path: str, data, eer_grouping: int = 40, eer_upsampling: int = 1, alloc=None) -> np.ndarray:
+    """The frames of the movie whose file's bytes are `data` (path: its name, for the format and messages), as
+    preprocess.read_movie reads them from the file. alloc(shape, dtype) -> array: where a TIFF's frames are decoded
+    to (default a new array)."""
+    from . import preprocess as pp
+    low = path.lower()
+    with MemFile(data, path) as fh:
+        if low.endswith(".eer"):
+            return pp.read_eer(path, eer_grouping, eer_upsampling, fh=fh)
+        if low.endswith((".tif", ".tiff")):
+            import tifffile
+            with tifffile.TiffFile(fh) as tf:
+                ser = tf.series[0]
+                if alloc is None:
+                    return ser.asarray(maxworkers=pp.tiff_workers(tf))
+                return tiff_into(tf, alloc, pp.tiff_workers(tf))
+        from mrcfile.mrcinterpreter import MrcInterpreter
+        m = MrcInterpreter(iostream=fh, permissive=True)     # (read in its constructor; never closed: close() writes)
+        return np.array(m.data)                              # (its own copy: the bytes are freed after this)
+
+
+def tiff_into(tf, alloc, workers: int = 8) -> np.ndarray:
+    """A TIFF movie's frames decoded into alloc(shape, dtype)'s array. Counting movies stored as 16- or 32-bit integers
+    whose values all lie in 0 - 255 go into uint8, half the memory of each decoded movie the movie reader holds (it
+    holds up to five at once: a K2 TIFF of 40 frames, counts <= 80, 1.14 -> 0.57 GB each; the frames are the same
+    numbers, EER fractions are uint8 already). Frames are decoded page by page on `workers` threads (0.58 s vs 0.56 s
+    for tifffile's own on that movie). A value outside 0 - 255: the movie is decoded again in its stored dtype into a
+    second alloc (the caller frees the first)."""
+    from concurrent.futures import ThreadPoolExecutor
+    ser = tf.series[0]
+    shape, dt = tuple(ser.shape), np.dtype(ser.dtype)
+    pages = tf.pages
+    if dt.kind not in "ui" or dt.itemsize < 2 or len(shape) != 3 or len(pages) != shape[0]:
+        out = alloc(shape, dt)
+        ser.asarray(out=out, maxworkers=workers)
+        return out
+    pl = [pages[i] for i in range(shape[0])]     # (each page's header read here, in order, on one thread)
+    out = alloc(shape, np.dtype(np.uint8))
+    try:
+        tf.filehandle.set_lock(True)             # (pages read from one file handle on several threads: its seeks and
+    except AttributeError:                       # reads under the handle's lock, as tifffile's own maxworkers)
+        workers = 1                              # (a tifffile without it: one page at a time)
+
+    def one(i):
+        f = pl[i].asarray(maxworkers=1)
+        if f.shape != shape[1:] or f.max() > 255 or (dt.kind == "i" and f.min() < 0):
+            return False
+        np.copyto(out[i], f, casting="unsafe")
+        return True
+
+    with ThreadPoolExecutor(max(1, int(workers))) as ex:
+        ok = all(list(ex.map(one, range(shape[0]))))
+    if ok:
+        return out
+    out = None
+    wide = alloc(shape, dt)                      # (rare: a count above 255 - the movie in its stored dtype)
+    ser.asarray(out=wide, maxworkers=workers)
+    return wide
+
+
+# ------------------------------------------------------------------------------------------------- one reader per disk
+class _DiskReader:
+    """A thread reading files one after another, in the order asked (one per physical disk and process)."""
+
+    def __init__(self, key):
+        import queue
+        self.key, self.q = key, queue.Queue()
+        self.t = threading.Thread(target=self._run, daemon=True, name=f"movie-reader-{key}")
+        self.t.start()
+
+    def _run(self):
+        while True:
+            job = self.q.get()
+            if job is None:
+                return
+            path, fut, make = job
+            if not fut.set_running_or_notify_cancel():
+                continue
+            try:
+                fut.set_result(make(path))
+            except BaseException as e:                    # noqa: BLE001 - handed to whoever waits for this file
+                fut.set_exception(e)
+
+    def submit(self, path: str, make) -> Future:
+        fut: Future = Future()
+        self.q.put((path, fut, make))
+        return fut
+
+
+_readers: dict = {}
+_readers_lock = threading.Lock()
+
+
+def disk_reader(path: str) -> _DiskReader:
+    """The reader thread of path's disk in this process."""
+    key = disk_key(path)
+    with _readers_lock:
+        r = _readers.get(key)
+        if r is None or not r.t.is_alive():
+            r = _readers[key] = _DiskReader(key)
+        return r
+
+
+SHM_PREFIX = "celeris_"          # shared blocks of a job's movie reading: celeris_<job process pid>_<random> (POSIX)
+
+
+def new_shared(size: int, owner: int | None = None):
+    """A new shared memory block named for the job process that owns it (owner: default this process - a decode
+    worker passes its parent), so the blocks a killed job left in /dev/shm can be found and removed (sweep_shared;
+    each block a decoded movie, 1.1 GB for a K2 TIFF: a 10 GB memory limit filled with 7 of them after kills in a
+    fault replay). Windows: the system's own names (a mapping ends with its last handle)."""
+    from multiprocessing import shared_memory
+    if sys.platform == "win32":
+        return shared_memory.SharedMemory(create=True, size=size)
+    import secrets
+    pid = os.getpid() if owner is None else int(owner)
+    for _ in range(5):
+        try:
+            return shared_memory.SharedMemory(name=f"{SHM_PREFIX}{pid}_{secrets.token_hex(6)}", create=True, size=size)
+        except FileExistsError:
+            continue
+    return shared_memory.SharedMemory(create=True, size=size)
+
+
+def sweep_shared(pids=None, log=None) -> int:
+    """Remove the shared blocks of job processes that are gone (pids: of these processes only, gone or not - the
+    queue's sweep after a job's process ended): what a job killed by the kernel (out of memory) or by kill -9 left
+    in /dev/shm, held against the machine's (or a memory limit's) memory until removed. Returns the bytes freed."""
+    d = "/dev/shm"
+    if sys.platform == "win32" or not os.path.isdir(d):
+        return 0
+    freed, want = 0, None if pids is None else {int(p) for p in pids}
+    for n in os.listdir(d):
+        if not n.startswith(SHM_PREFIX):
+            continue
+        try:
+            pid = int(n[len(SHM_PREFIX):].split("_", 1)[0])
+        except ValueError:
+            continue
+        if want is not None and pid not in want:
+            continue
+        if want is None:
+            from .project import is_process_alive
+            try:
+                if is_process_alive(pid):            # (its job still runs, or another user's)
+                    continue
+            except OSError:
+                continue
+        try:
+            p = os.path.join(d, n)
+            size = os.path.getsize(p)
+            os.remove(p)
+            freed += size
+        except OSError:
+            continue
+    if freed and log is not None:
+        log(f"{freed / 1e9:.1f} GB of shared memory left by ended job processes removed")
+    return freed
+
+
+def read_shared(path: str):
+    """The whole file read (read_into) into a new shared memory block: (block, bytes read). The caller frees it."""
+    from multiprocessing import shared_memory
+    path = pathmap.located(path, "movie")
+    size = file_size(path)
+    if size <= 0:
+        raise OSError(f"{path}: empty file")
+    direct = direct_wanted()
+    total = padded(size) if direct else size
+    shm = new_shared(total)
+    try:
+        n = min(size, read_into(path, shm.buf[:total], direct=direct))
+    except BaseException:
+        free(shm)
+        raise
+    return shm, n
+
+
+def free(shm):
+    """Unlink and close a shared block (closed later if a view of it is still alive)."""
+    for f in (shm.unlink, shm.close):
+        try:
+            f()
+        except (FileNotFoundError, BufferError):
+            pass
+
+
+class Fetching:
+    """pool.submit(decode, path, **kw) for movies, with a spinning disk's files read first, one at a time and whole, by
+    the disk's reader thread (disk_reader) into shared memory and decoded from there (decode(path, raw=(name, size),
+    **kw): pipeline._decode_shm). In mode parallel, or for a format decode() does not read from memory, the worker
+    reads the file itself as before. pool: the executor, or a function returning the current one (a broken pool is
+    replaced by its owner). The raw bytes are freed once the decode has ended either way."""
+
+    def __init__(self, pool, decode_fn, setting: str | None = None):
+        self._pool = pool if callable(pool) and not hasattr(pool, "submit") else (lambda: pool)
+        self.decode_fn, self.setting = decode_fn, setting
+        self._reads: set = set()
+        self._lock = threading.Lock()
+        self.closed = False
+
+    def sequential(self, path: str, setting: str | None = None) -> bool:
+        """setting: the job's movie_read ("auto" or none: this reader's own setting)."""
+        return sequential(path, setting if setting and setting != "auto" else self.setting)
+
+    def submit(self, path: str, **kw) -> Future:
+        """decode(path, **kw) in the pool (kw movie_read: the job's setting, else this reader's). The pool is the one
+        current now, also for a decode that starts after the read: a read still waiting for the disk when its pool
+        broke fails with that pool and is never decoded in the owner's new one (pipeline._run renews the pool and asks
+        for the movies again itself) - decoded there, a movie that ends its workers broke the new pool too, and the loss
+        was counted for the next movie read (tests/test_wpd_pipeline.py::test_a_reading_worker_that_dies_is_replaced
+        skipped a good movie as "ended its worker twice" when the disk reader ran late)."""
+        path = pathmap.native(path)                      # (a project made on WSL opened on Windows, or the reverse)
+        pool = self._pool()
+        if not self.sequential(path, kw.get("movie_read")):
+            return pool.submit(self.decode_fn, path, **kw)
+        out: Future = Future()
+        if self.closed:
+            out.cancel()
+            return out
+        rf = disk_reader(path).submit(path, read_shared)
+        with self._lock:
+            self._reads.add(rf)
+
+        def decoded(df, shm):
+            free(shm)
+            if df.cancelled():                               # (its pool shut down: out is running, so an error)
+                from concurrent.futures import CancelledError
+                out.set_exception(CancelledError(f"{path}: decoding cancelled"))
+                return
+            e = df.exception()
+            if e is not None:
+                out.set_exception(e)
+            else:
+                out.set_result(df.result())
+
+        def read(f):
+            with self._lock:
+                self._reads.discard(f)
+            if f.cancelled():
+                out.cancel()
+                return
+            e = f.exception()
+            if e is not None:
+                if out.set_running_or_notify_cancel():
+                    out.set_exception(e)
+                return
+            shm, n = f.result()
+            if self.closed:
+                out.cancel()
+            if not out.set_running_or_notify_cancel():       # cancelled: nothing decoded, the bytes freed
+                free(shm)
+                return
+            try:                                             # (running from here: cancel() no longer stops it, the
+                df = pool.submit(self.decode_fn, path, raw=(shm.name, n), **kw)   # caller frees its frames)
+            except BaseException as e:                       # noqa: BLE001 - e.g. a broken pool: its owner renews it
+                free(shm)
+                out.set_exception(e)
+                return
+            df.add_done_callback(lambda d: decoded(d, shm))
+
+        rf.add_done_callback(read)
+        return out
+
+    def close(self):
+        """Reads not started yet are dropped (their futures cancelled)."""
+        self.closed = True
+        with self._lock:
+            reads = list(self._reads)
+        for f in reads:
+            f.cancel()

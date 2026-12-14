@@ -1,0 +1,822 @@
+{
+  "chain": {
+    "betagal": {
+      "shared_wall_s": 302.1,
+      "extracted": 6191,
+      "routes": {
+        "A": {
+          "particles": 6163,
+          "resolution_a": 2.93,
+          "mm_fsc05_a": 2.973,
+          "cc_mask": 0.7708,
+          "vs_emdb_a": 3.02,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 2.985,
+          "pass": true,
+          "wall_s": 565.6,
+          "interventions": [],
+          "review": {}
+        },
+        "B1": {
+          "particles": 5460,
+          "resolution_a": 2.93,
+          "mm_fsc05_a": 2.975,
+          "cc_mask": 0.7674,
+          "vs_emdb_a": 3.02,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 2.985,
+          "pass": true,
+          "wall_s": 465.2,
+          "interventions": [],
+          "review": {}
+        },
+        "B2": {
+          "particles": 4443,
+          "resolution_a": 2.93,
+          "mm_fsc05_a": 2.974,
+          "cc_mask": 0.7541,
+          "vs_emdb_a": 3.02,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 2.985,
+          "pass": true,
+          "wall_s": 440.5,
+          "interventions": [],
+          "review": {}
+        },
+        "R": {
+          "particles": 3157,
+          "resolution_a": 3.16,
+          "mm_fsc05_a": 3.146,
+          "cc_mask": 0.6813,
+          "vs_emdb_a": 3.16,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 2.985,
+          "pass": true,
+          "wall_s": 387.5,
+          "interventions": [],
+          "review": {}
+        },
+        "B3": {
+          "particles": 5465,
+          "resolution_a": 2.93,
+          "mm_fsc05_a": 2.976,
+          "cc_mask": 0.7675,
+          "vs_emdb_a": 3.02,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 2.985,
+          "pass": true,
+          "wall_s": 426.5,
+          "interventions": [],
+          "review": {}
+        },
+        "C": {
+          "particles": 5088,
+          "resolution_a": 2.99,
+          "mm_fsc05_a": 2.985,
+          "cc_mask": 0.7586,
+          "vs_emdb_a": 3.02,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 2.985,
+          "pass": true,
+          "wall_s": 470.8,
+          "interventions": [],
+          "review": {}
+        }
+      },
+      "totals": {
+        "job_seconds": 2985.1,
+        "gpu_hours": 0.692,
+        "wall_s": 3345.6,
+        "jobs": 25,
+        "failures": 0,
+        "waits": 0
+      },
+      "elapsed_s": 3345.6,
+      "env": "d69c56e0b009a0b13e8ae11ebfa6706830f0d465",
+      "gpus": [
+        "0, NVIDIA RTX A5000, 24564 MiB"
+      ],
+      "host": "<host 2>",
+      "interventions": []
+    },
+    "t20s": {
+      "shared_wall_s": 498.5,
+      "extracted": 13294,
+      "routes": {
+        "A": {
+          "particles": 12946,
+          "resolution_a": 2.94,
+          "mm_fsc05_a": 2.989,
+          "cc_mask": 0.8066,
+          "vs_emdb_a": 3.18,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 3.084,
+          "pass": true,
+          "wall_s": 464.0,
+          "interventions": [],
+          "review": {}
+        },
+        "B1": {
+          "particles": 2211,
+          "resolution_a": 3.38,
+          "mm_fsc05_a": 3.37,
+          "cc_mask": 0.7432,
+          "vs_emdb_a": 3.61,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 3.084,
+          "pass": true,
+          "wall_s": 336.1,
+          "interventions": [],
+          "review": {}
+        },
+        "B2": {
+          "particles": 7891,
+          "resolution_a": 2.85,
+          "mm_fsc05_a": 2.962,
+          "cc_mask": 0.8149,
+          "vs_emdb_a": 3.13,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 3.084,
+          "pass": true,
+          "wall_s": 371.1,
+          "interventions": [],
+          "review": {}
+        },
+        "R": {
+          "particles": 8887,
+          "resolution_a": 2.96,
+          "mm_fsc05_a": 3.1,
+          "cc_mask": 0.8035,
+          "vs_emdb_a": 3.21,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 3.084,
+          "pass": true,
+          "wall_s": 393.0,
+          "interventions": [],
+          "review": {}
+        },
+        "B3": {
+          "particles": 11094,
+          "resolution_a": 2.96,
+          "mm_fsc05_a": 2.978,
+          "cc_mask": 0.8086,
+          "vs_emdb_a": 3.18,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 3.084,
+          "pass": true,
+          "wall_s": 395.9,
+          "interventions": [],
+          "review": {}
+        },
+        "C": {
+          "particles": 9747,
+          "resolution_a": 2.96,
+          "mm_fsc05_a": 3.084,
+          "cc_mask": 0.8057,
+          "vs_emdb_a": 3.18,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 3.084,
+          "pass": true,
+          "wall_s": 429.5,
+          "interventions": [],
+          "review": {}
+        }
+      },
+      "totals": {
+        "job_seconds": 2816.8,
+        "gpu_hours": 0.716,
+        "wall_s": 3116.0,
+        "jobs": 25,
+        "failures": 0,
+        "waits": 0
+      },
+      "elapsed_s": 3116.0,
+      "env": "d69c56e0b009a0b13e8ae11ebfa6706830f0d465",
+      "gpus": [
+        "0, NVIDIA RTX A5000, 24564 MiB"
+      ],
+      "host": "<host 1>",
+      "interventions": []
+    },
+    "10028": {
+      "shared_wall_s": 906.5,
+      "extracted": 13855,
+      "routes": {
+        "A": {
+          "particles": 13770,
+          "resolution_a": 3.89,
+          "mm_fsc05_a": 4.103,
+          "cc_mask": 0.8002,
+          "vs_emdb_a": 3.94,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 4.156,
+          "pass": true,
+          "wall_s": 1250.4,
+          "interventions": [],
+          "review": {}
+        },
+        "B1": {
+          "particles": 12571,
+          "resolution_a": 3.89,
+          "mm_fsc05_a": 4.095,
+          "cc_mask": 0.8001,
+          "vs_emdb_a": 3.94,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 4.156,
+          "pass": true,
+          "wall_s": 652.2,
+          "interventions": [],
+          "review": {}
+        },
+        "B2": {
+          "particles": 11704,
+          "resolution_a": 3.89,
+          "mm_fsc05_a": 4.107,
+          "cc_mask": 0.8008,
+          "vs_emdb_a": 3.94,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 4.156,
+          "pass": true,
+          "wall_s": 533.4,
+          "interventions": [],
+          "review": {}
+        },
+        "R": {
+          "particles": 7977,
+          "resolution_a": 4.16,
+          "mm_fsc05_a": 4.402,
+          "cc_mask": 0.7786,
+          "vs_emdb_a": 4.16,
+          "docking": "dock",
+          "U": false,
+          "C": true,
+          "Q": true,
+          "ref": 4.156,
+          "pass": false,
+          "wall_s": 1119.9,
+          "interventions": [
+            "select_R [decision] select rule relaxed to 15.0 A: at 10.0 A it kept fewer than 3 classes"
+          ],
+          "review": {}
+        },
+        "B3": {
+          "particles": 12520,
+          "resolution_a": 3.89,
+          "mm_fsc05_a": 4.092,
+          "cc_mask": 0.7998,
+          "vs_emdb_a": 3.94,
+          "docking": "dock",
+          "U": false,
+          "C": true,
+          "Q": true,
+          "ref": 4.156,
+          "pass": false,
+          "wall_s": 638.0,
+          "interventions": [
+            "select_R [decision] select rule relaxed to 15.0 A: at 10.0 A it kept fewer than 3 classes"
+          ],
+          "review": {}
+        },
+        "C": {
+          "particles": 11153,
+          "resolution_a": 3.94,
+          "mm_fsc05_a": 4.156,
+          "cc_mask": 0.7973,
+          "vs_emdb_a": 3.97,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 4.156,
+          "pass": true,
+          "wall_s": 1202.4,
+          "interventions": [],
+          "review": {}
+        }
+      },
+      "totals": {
+        "job_seconds": 6238.5,
+        "gpu_hours": 1.601,
+        "wall_s": 6614.1,
+        "jobs": 25,
+        "failures": 0,
+        "waits": 0
+      },
+      "elapsed_s": 6614.1,
+      "env": "d69c56e0b009a0b13e8ae11ebfa6706830f0d465",
+      "gpus": [
+        "0, NVIDIA RTX A5000, 24564 MiB"
+      ],
+      "host": "<host 1>",
+      "interventions": [
+        "select_R [decision] select rule relaxed to 15.0 A: at 10.0 A it kept fewer than 3 classes"
+      ]
+    },
+    "10345": {
+      "shared_wall_s": 837.9,
+      "extracted": 35611,
+      "routes": {
+        "A": {
+          "particles": 34813,
+          "resolution_a": 7.45,
+          "mm_fsc05_a": 8.063,
+          "cc_mask": 0.487,
+          "vs_emdb_a": 9.01,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": false,
+          "ref": 7.256,
+          "pass": false,
+          "wall_s": 519.9,
+          "interventions": [],
+          "review": {}
+        },
+        "B1": {
+          "particles": 14753,
+          "resolution_a": 4.56,
+          "mm_fsc05_a": 4.629,
+          "cc_mask": 0.5903,
+          "vs_emdb_a": 5.16,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 7.256,
+          "pass": true,
+          "wall_s": 395.8,
+          "interventions": [],
+          "review": {}
+        },
+        "B2": {
+          "particles": 9237,
+          "resolution_a": 6.35,
+          "mm_fsc05_a": 7.02,
+          "cc_mask": 0.49,
+          "vs_emdb_a": 7.75,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 7.256,
+          "pass": true,
+          "wall_s": 198.2,
+          "interventions": [],
+          "review": {}
+        },
+        "R": {
+          "particles": 18330,
+          "resolution_a": 19.37,
+          "mm_fsc05_a": 13.328,
+          "cc_mask": 0.2593,
+          "vs_emdb_a": 24.21,
+          "docking": "fitmodel",
+          "U": false,
+          "C": false,
+          "Q": false,
+          "ref": 7.256,
+          "pass": false,
+          "wall_s": 387.4,
+          "interventions": [
+            "select_R [decision] select rule relaxed to 20.0 A: at 10.0 A it kept fewer than 3 classes"
+          ],
+          "review": {
+            "initialmodel_R": [
+              "mask_correlates"
+            ],
+            "refine3d_R": [
+              "mask_correlates"
+            ]
+          }
+        },
+        "B3": {
+          "particles": 13179,
+          "resolution_a": 9.93,
+          "mm_fsc05_a": 9.518,
+          "cc_mask": 0.32,
+          "vs_emdb_a": 10.47,
+          "docking": "dock",
+          "U": false,
+          "C": true,
+          "Q": false,
+          "ref": 7.256,
+          "pass": false,
+          "wall_s": 308.2,
+          "interventions": [
+            "select_R [decision] select rule relaxed to 20.0 A: at 10.0 A it kept fewer than 3 classes"
+          ],
+          "review": {
+            "initialmodel_R": [
+              "mask_correlates"
+            ],
+            "refine3d_R": [
+              "mask_correlates"
+            ],
+            "hetero_B3": [
+              "mask_correlates"
+            ]
+          }
+        },
+        "C": {
+          "particles": 5850,
+          "resolution_a": 7.04,
+          "mm_fsc05_a": 7.256,
+          "cc_mask": 0.4529,
+          "vs_emdb_a": 7.6,
+          "docking": "dock",
+          "U": true,
+          "C": true,
+          "Q": true,
+          "ref": 7.256,
+          "pass": true,
+          "wall_s": 370.4,
+          "interventions": [],
+          "review": {}
+        }
+      },
+      "totals": {
+        "job_seconds": 2951.9,
+        "gpu_hours": 0.768,
+        "wall_s": 3432.2,
+        "jobs": 25,
+        "failures": 0,
+        "waits": 0
+      },
+      "elapsed_s": 3432.2,
+      "env": "d69c56e0b009a0b13e8ae11ebfa6706830f0d465",
+      "gpus": [
+        "0, NVIDIA RTX A5000, 24564 MiB"
+      ],
+      "host": "<host 1>",
+      "interventions": [
+        "select_R [decision] select rule relaxed to 20.0 A: at 10.0 A it kept fewer than 3 classes"
+      ]
+    },
+    "10444": {
+      "shared_wall_s": 898.9,
+      "extracted": 84758,
+      "routes": {
+        "A": {
+          "particles": 80952,
+          "resolution_a": 3.43,
+          "mm_fsc05_a": 101.669,
+          "cc_mask": 0.4607,
+          "vs_emdb_a": 3.78,
+          "docking": "fitmodel",
+          "U": true,
+          "C": false,
+          "Q": false,
+          "ref": null,
+          "pass": false,
+          "wall_s": 1802.0,
+          "interventions": [],
+          "review": {
+            "refine3d_A": [
+              "class_check",
+              "anisotropy"
+            ],
+            "initialmodel_A": [
+              "class_check"
+            ]
+          }
+        },
+        "B1": {
+          "particles": 33572,
+          "resolution_a": 3.28,
+          "mm_fsc05_a": 7.662,
+          "cc_mask": 0.4758,
+          "vs_emdb_a": 5.43,
+          "docking": "dock",
+          "U": true,
+          "C": false,
+          "Q": false,
+          "ref": null,
+          "pass": false,
+          "wall_s": 672.0,
+          "interventions": [],
+          "review": {
+            "hetero_B1": [
+              "anisotropy_unsized"
+            ],
+            "refine3d_B1": [
+              "anisotropy"
+            ]
+          }
+        },
+        "B2": {
+          "particles": 79816,
+          "resolution_a": 3.21,
+          "mm_fsc05_a": 101.112,
+          "cc_mask": 0.4709,
+          "vs_emdb_a": 3.73,
+          "docking": "fitmodel",
+          "U": true,
+          "C": false,
+          "Q": false,
+          "ref": null,
+          "pass": false,
+          "wall_s": 1546.9,
+          "interventions": [],
+          "review": {
+            "refine3d_B2": [
+              "class_check",
+              "anisotropy"
+            ]
+          }
+        },
+        "R": {
+          "particles": 53092,
+          "resolution_a": 3.4,
+          "mm_fsc05_a": 102.858,
+          "cc_mask": 0.4674,
+          "vs_emdb_a": 149.4,
+          "docking": "fitmodel",
+          "U": true,
+          "C": false,
+          "Q": false,
+          "ref": null,
+          "pass": false,
+          "wall_s": 1421.1,
+          "interventions": [],
+          "review": {
+            "initialmodel_R": [
+              "anisotropy_unsized"
+            ],
+            "refine3d_R": [
+              "anisotropy"
+            ]
+          }
+        },
+        "B3": {
+          "particles": 36376,
+          "resolution_a": 3.25,
+          "mm_fsc05_a": 7.597,
+          "cc_mask": 0.4807,
+          "vs_emdb_a": 5.24,
+          "docking": "dock",
+          "U": true,
+          "C": false,
+          "Q": false,
+          "ref": null,
+          "pass": false,
+          "wall_s": 1022.9,
+          "interventions": [],
+          "review": {
+            "refine3d_B3": [
+              "anisotropy"
+            ],
+            "initialmodel_R": [
+              "anisotropy_unsized"
+            ],
+            "hetero_B3": [
+              "anisotropy"
+            ],
+            "refine3d_R": [
+              "anisotropy"
+            ]
+          }
+        },
+        "C": {
+          "particles": 80933,
+          "resolution_a": 3.36,
+          "mm_fsc05_a": 102.841,
+          "cc_mask": 0.4506,
+          "vs_emdb_a": 3.69,
+          "docking": "fitmodel",
+          "U": true,
+          "C": false,
+          "Q": false,
+          "ref": null,
+          "pass": false,
+          "wall_s": 1904.1,
+          "interventions": [],
+          "review": {
+            "refine3d_C": [
+              "class_check",
+              "anisotropy"
+            ],
+            "initialmodel_C": [
+              "class_check"
+            ]
+          }
+        }
+      },
+      "totals": {
+        "job_seconds": 9208.6,
+        "gpu_hours": 2.471,
+        "wall_s": 9605.9,
+        "jobs": 25,
+        "failures": 0,
+        "waits": 0
+      },
+      "elapsed_s": 9605.9,
+      "env": "d69c56e0b009a0b13e8ae11ebfa6706830f0d465",
+      "gpus": [
+        "0, NVIDIA RTX A5000, 24564 MiB"
+      ],
+      "host": "<host 1>",
+      "interventions": []
+    }
+  },
+  "suite": {
+    "EMPIAR-10025.json": {
+      "finished": true,
+      "rows": [
+        {
+          "job": 9,
+          "name": "009_refine3d_D7_on006",
+          "type": "Refine3D",
+          "resolution_a": 2.67,
+          "resolution_interp_a": 2.666,
+          "apix": 1.315,
+          "box": 288,
+          "cc_mask": 0.821,
+          "mm_fsc05_a": 2.781,
+          "hand_mirrored": false,
+          "dock_log": [
+            "[dock] flipped False, rotation 179.776 deg, scale 0.999, mean FSC 8-3.5 A 0.879"
+          ],
+          "mm_8_5": 0.8699,
+          "mm_5_4": 0.9075,
+          "mm_4_3.5": 0.8678,
+          "mm_3.5_3": 0.7687,
+          "map_fsc05_a": 3.16,
+          "map_fsc0143_a": 2.81,
+          "map_fsc05_masked_a": 2.98,
+          "map_score": 0.8814,
+          "map_hand_mirrored": false,
+          "docking": "dock",
+          "branches": [
+            "rule",
+            "rule"
+          ]
+        }
+      ],
+      "totals": {
+        "job_seconds": 2090.2,
+        "gpu_hours": 0.567,
+        "wall_s": 2180.2,
+        "jobs": 9,
+        "failures": 0,
+        "waits": 0
+      },
+      "arm_wall_s": {
+        "shared": 930.2,
+        "default": 1184.9
+      },
+      "interventions": [
+        "select [decision] Select's default mode is 'wait': the user chooses the 2D classes (automatic class selection is not relied on)"
+      ],
+      "host": "<host 2>",
+      "commit": ""
+    },
+    "EMPIAR-10028.json": {
+      "finished": true,
+      "rows": [
+        {
+          "job": 9,
+          "name": "009_refine3d_C1_on006",
+          "type": "Refine3D",
+          "resolution_a": 4.16,
+          "resolution_interp_a": 4.14,
+          "apix": 1.34,
+          "box": 450,
+          "cc_mask": 0.7789,
+          "mm_fsc05_a": 4.398,
+          "hand_mirrored": false,
+          "dock_log": [
+            "[dock] flipped False, rotation 136.631 deg, scale 0.994, mean FSC 8-3.5 A 0.524"
+          ],
+          "mm_8_5": 0.6846,
+          "mm_5_4": 0.5083,
+          "mm_4_3.5": 0.2762,
+          "mm_3.5_3": 0.1027,
+          "map_fsc05_a": 10.4,
+          "map_fsc0143_a": 4.43,
+          "map_fsc05_masked_a": 4.16,
+          "map_score": 0.9407,
+          "map_hand_mirrored": false,
+          "docking": "dock",
+          "branches": [
+            "rule",
+            "rule"
+          ]
+        }
+      ],
+      "totals": {
+        "job_seconds": 2206.4,
+        "gpu_hours": 0.589,
+        "wall_s": 2311.0,
+        "jobs": 9,
+        "failures": 0,
+        "waits": 0
+      },
+      "arm_wall_s": {
+        "shared": 651.2,
+        "default": 1582.0
+      },
+      "interventions": [
+        "select [decision] Select's default mode is 'wait': the user chooses the 2D classes (automatic class selection is not relied on)",
+        "select_rule [decision] select rule relaxed to 15.0 A: at 10.0 A it kept fewer than 3 classes"
+      ],
+      "host": "<host 2>",
+      "commit": ""
+    },
+    "EMPIAR-10097.json": {
+      "finished": true,
+      "rows": [
+        {
+          "job": 9,
+          "name": "009_refine3d_C3_on006",
+          "type": "Refine3D",
+          "resolution_a": 3.42,
+          "resolution_interp_a": 3.413,
+          "apix": 1.31,
+          "box": 256,
+          "cc_mask": 0.7388,
+          "mm_fsc05_a": 4.544,
+          "hand_mirrored": true,
+          "dock_log": [
+            "[dock] flipped True, rotation 179.967 deg, scale 1.000, mean FSC 8-3.5 A 0.539"
+          ],
+          "mm_8_5": 0.5854,
+          "mm_5_4": 0.5221,
+          "mm_4_3.5": 0.4432,
+          "mm_3.5_3": 0.2288,
+          "map_fsc05_a": 5.99,
+          "map_fsc0143_a": 4.25,
+          "map_fsc05_masked_a": 4.25,
+          "map_score": 0.9296,
+          "map_hand_mirrored": true,
+          "docking": "dock",
+          "branches": [
+            "rule",
+            "rule"
+          ]
+        }
+      ],
+      "totals": {
+        "job_seconds": 2970.4,
+        "gpu_hours": 0.818,
+        "wall_s": 3060.1,
+        "jobs": 9,
+        "failures": 0,
+        "waits": 0
+      },
+      "arm_wall_s": {
+        "shared": 2013.2,
+        "default": 979.4
+      },
+      "interventions": [
+        "select [decision] Select's default mode is 'wait': the user chooses the 2D classes (automatic class selection is not relied on)"
+      ],
+      "host": "<host 2>",
+      "commit": ""
+    }
+  }
+}

@@ -1,0 +1,16 @@
+# Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+# terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation and guides
+    url: https://dzyla.github.io/celeris
+    about: Installation, first run, the job guides and the measured results.
+  - name: Security vulnerability
+    url: https://github.com/dzyla/celeris/security/advisories/new
+    about: Report a vulnerability privately (SECURITY.md), not in a public issue.
+  - name: Commercial licence
+    url: https://www.cuanschutz.edu/cu-innovations
+    about: Use by or for a for-profit organisation needs a commercial licence from CU Anschutz Innovations (LICENSE, section 2).

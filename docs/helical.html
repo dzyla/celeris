@@ -1,0 +1,137 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+  SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+  Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+  terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+-->
+
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Helical filaments and negative stain · Celeris</title>
+<meta name="description" content="Celeris helical processing (filament picking, layer lines, symmetry search, helical refinement and classes) and negative-stain processing.">
+<meta property="og:title" content="Helical filaments and negative stain · Celeris">
+<meta property="og:description" content="Celeris helical processing (filament picking, layer lines, symmetry search, helical refinement and classes) and negative-stain processing.">
+<meta property="og:image" content="assets/dashboard_refine3d.jpg">
+<meta name="theme-color" content="#F6F7F9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1014" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html"><img src="assets/logo.svg" alt="" width="26" height="26">Celeris <span class="ver">alpha<!-- package-version --></span></a>
+<nav class="nav" aria-label="Pages">
+<a href="index.html">Overview</a>
+<a href="single-particle.html">Single particle</a>
+<a href="tomography.html">Tomography</a>
+<a href="helical.html" aria-current="page">Helical and stain</a>
+<a href="models.html">Models</a>
+<a href="python.html">Python</a>
+<a href="wiki/index.html">Wiki</a>
+<a href="benchmarks.html">Results</a>
+<a href="install.html">Install</a>
+</nav>
+<div class="tools">
+<button class="iconbtn" id="theme" type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg></button>
+<a class="iconbtn" href="https://github.com/dzyla/celeris" aria-label="Celeris on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
+</div>
+</div></header>
+<main id="main" class="wrap">
+<div class="pagehead">
+<p class="kicker">Helical filaments and negative stain</p>
+<h1>Filaments and stained samples</h1>
+<p class="lede">Helical processing follows RELION's conventions for segments, priors and half sets. Negative-stain data
+go through the single-particle chain with defaults set for stain.</p>
+<ul class="toc"><li><a href="#trace">Filament picking</a></li><li><a href="#sym">Symmetry</a></li>
+<li><a href="#refine">Refinement and classes</a></li><li><a href="#stain">Negative stain</a></li></ul>
+</div>
+
+<figure class="shot launch"><video controls muted playsinline preload="none" poster="assets/release/launch_pilus.jpg" width="1280" height="720">
+<source src="assets/release/launch_pilus.mp4" type="video/mp4">
+<source src="assets/release/launch_pilus.webm" type="video/webm">
+</video>
+<figcaption>A type IVb pilus from raw movies to the refined map in Celeris (EMPIAR-13411).</figcaption></figure>
+
+<section class="block" id="trace" aria-labelledby="tr-h">
+<h2 id="tr-h">Filament picking and layer lines</h2>
+<div class="split">
+<div>
+<p>Filaments are traced automatically, drawn by hand, or found by a network trained on hand-drawn filaments. On TMV
+(EMPIAR-13339) the tracer found 92 % of 58 filaments checked by eye, with 97 % of its picks on them.</p>
+<p>The layer-line card shows the summed power spectra of a class's segments beside that of the class average.</p>
+</div>
+<figure class="shot"><img src="assets/dashboard_helical.jpg" width="1920" height="1200" loading="lazy" alt="Layer lines card of a TMV 2D classification: class average, sum of power spectra and power spectrum of the sum">
+<figcaption>Layer lines of tobacco mosaic virus segments (EMPIAR-13339).</figcaption></figure>
+</div>
+</section>
+
+<section class="block" id="sym" aria-labelledby="sy-h">
+<h2 id="sy-h">Helical symmetry from a map</h2>
+<p>The symmetry search lists candidate rises and twists of a C1 map with the evidence for each. On a TMV map it found
+1.402 Å and −22.04°. Symmetry is never imposed without the user's choice.</p>
+</section>
+
+<section class="block" id="refine" aria-labelledby="hr-h">
+<h2 id="hr-h">Helical refinement and classes</h2>
+<div class="split rev">
+<div class="maps" style="grid-template-columns:1fr;margin:0">
+<figure><div class="pic"><img src="assets/fig/map_mavs.webp" width="646" height="1100" loading="lazy" alt="Helical map of a MAVS filament on a diagonal, coloured by local resolution from cyan through amber to red"></div>
+<figcaption><b>MAVS filament</b>EMPIAR-10031, 4.26 Å, coloured by local resolution</figcaption></figure>
+</div>
+<div>
+<p>Refinement starts from a C1 map, a lattice of blobs or a cylinder; rise and twist are refined per half set.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Data set</th><th>Result</th><th>Conditions</th></tr></thead>
+<tbody>
+<tr><td>TMV, EMPIAR-13339</td><td>2.18 Å; map-model FSC 0.5 2.19 Å</td><td>13,125 segments, 944 s on one GPU (development version)</td></tr>
+<tr><td>MAVS, EMPIAR-10031</td><td>3.36 Å; map-model FSC 0.5 4.03 Å</td><td>512 movies to the map in 43 min (development version)</td></tr>
+<tr><td>Tau PHF / SF, EMPIAR-10230</td><td>92.9 % of segments in their deposited class (2D); 68.7 % (3D)</td><td>RELION 4 3D classification: 72.3 %</td></tr>
+</tbody>
+</table></div>
+</div>
+</div>
+</section>
+
+<section class="block" id="stain" aria-labelledby="st-h">
+<h2 id="st-h">Negative stain</h2>
+<p>Marking a motion-correction job as stain sets the chain's defaults for stain; single images are read as micrographs.
+On NF155 (EMPIAR-11400, 93 images) phase flipping gave a refinement at 18.4 Å.</p>
+<p class="small"><a href="https://github.com/dzyla/celeris/blob/main/docs/guide-helical.md">Helical user guide</a> ·
+<a href="https://github.com/dzyla/celeris/blob/main/docs/guide-negative-stain.md">Negative-stain user guide</a></p>
+</section>
+</main>
+<footer class="foot"><div class="wrap">
+<div>
+<p><b>Celeris</b> is alpha software (version 0.4), developed by Dawid S. Zyla at the University of Colorado Anschutz Medical
+Campus. It is source-available under the <a href="https://github.com/dzyla/celeris/blob/main/LICENSE">PolyForm Noncommercial
+License 1.0.0</a>: academic and non-profit use is free; commercial use, including by or for a for-profit organisation, requires a commercial
+licence from <a href="https://www.cuanschutz.edu/cu-innovations">CU Anschutz Innovations</a>. Celeris comes with no warranty.</p>
+<p>The charts on this site are drawn by <a href="https://github.com/dzyla/celeris/blob/main/scripts/site_figures.py">scripts/site_figures.py</a>
+from the recorded measurements, and the map images by the dashboard viewer's path tracer from public data. The site loads no external scripts,
+fonts or trackers.</p>
+</div>
+<div><h4>Pages</h4><ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="single-particle.html">Single particle</a></li>
+<li><a href="tomography.html">Tomography</a></li>
+<li><a href="helical.html">Helical filaments and negative stain</a></li>
+<li><a href="models.html">Atomic models</a></li>
+<li><a href="python.html">Python, command line and MCP</a></li>
+<li><a href="benchmarks.html">Measured results</a></li>
+<li><a href="install.html">Installation</a></li>
+</ul></div>
+<div><h4>Documents</h4><ul>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/guide-spa.md">User guides</a></li>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/wiki/index.md">Wiki: methods and equations</a></li>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/results.md">All measured results</a></li>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/python-api.md">Python API reference</a></li>
+<li><a href="https://github.com/dzyla/celeris/issues">Report an issue</a></li>
+</ul></div>
+</div></footer>
+</body>
+</html>

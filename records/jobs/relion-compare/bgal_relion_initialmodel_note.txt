@@ -1,0 +1,8 @@
+
+ ++++ Executing new job on Sat Nov 21 21:05:35 2026
+ ++++ with the following command(s): 
+`which relion_refine` --o InitialModel/job003/run --iter 200 --grad --denovo_3dref  --i particles.star --ctf --K 1 --sym C1  --flatten_solvent  --zero_mask  --dont_combine_weights_via_disc --preread_images  --pool 30 --pad 1  --particle_diameter 191 --oversampling 1  --healpix_order 1  --offset_range 6  --offset_step 2 --auto_sampling  --tau2_fudge 4 --j 6 --gpu "0"  --pipeline_control InitialModel/job003/
+rm -f InitialModel/job003/RELION_JOB_EXIT_SUCCESS
+`which relion_align_symmetry` --i InitialModel/job003/run_it200_model.star --o InitialModel/job003/initial_model.mrc --sym D2 --apply_sym --select_largest_class  --pipeline_control InitialModel/job003/
+touch InitialModel/job003/RELION_JOB_EXIT_SUCCESS
+ ++++ 

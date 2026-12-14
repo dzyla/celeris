@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Fri Mar 15 12:50:43 2024
+ ++++ with the following command(s): 
+`which relion_run_ctffind_mpi` --i MotionCorr/job002/corrected_tilt_series.star --o CtfFind/job003/ --Box 512 --ResMin 50 --ResMax 5 --dFMin 5000 --dFMax 50000 --FStep 500 --dAst 100 --localsearch_nominal_defocus 10000 --exp_factor_dose 100 --ctffind_exe /public/EM/ctffind/ctffind.exe --ctfWin -1 --is_ctffind4  --fast_search  --use_given_ps   --pipeline_control CtfFind/job003/
+ ++++ 

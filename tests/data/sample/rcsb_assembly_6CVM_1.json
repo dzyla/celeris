@@ -1,0 +1,13 @@
+{
+"rcsb_struct_symmetry": [
+{
+"kind": "Global Symmetry",
+"oligomeric_state": "Homo 4-mer",
+"stoichiometry": [
+"A4"
+],
+"symbol": "D2",
+"type": "Dihedral"
+}
+]
+}

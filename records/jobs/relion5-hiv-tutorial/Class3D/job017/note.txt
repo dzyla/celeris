@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Sat Mar 16 07:26:18 2024
+ ++++ with the following command(s): 
+`which relion_refine_mpi` --o Class3D/job017/run --i Select/job016/particles.star --tomograms Denoise/job008/tomograms.star --sigma_tilt 10 --ref Refine3D/job015/run_class001.mrc --trust_ref_size --ini_high 60 --dont_combine_weights_via_disc --scratch_dir $RELION_SCRATCH_DIR --pool 30 --pad 2  --ctf --iter 25 --tau2_fudge 1 --particle_diameter 230 --K 9 --flatten_solvent --zero_mask --oversampling 1 --healpix_order 4 --sigma_ang 1.66667 --offset_range 5 --offset_step 2 --sym C1 --norm --scale  --j 6 --gpu ""  --pipeline_control Class3D/job017/
+ ++++ 

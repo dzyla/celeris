@@ -1,0 +1,1401 @@
+{
+ "benchmark": "gain estimate from the movies vs the deposited gain vs none (gain_eval.py bench)",
+ "date": "2026-11-17",
+ "arguments": {
+  "results": [
+   "<private>",
+   "<private>",
+   "<private>",
+   "<private>"
+  ]
+ },
+ "code": "main 59d728d7 with the bench subcommand of gain_eval",
+ "cases": [
+  {
+   "case": "bgal",
+   "entry": "EMPIAR-10204",
+   "n_best": 40,
+   "started": "2026-11-17 23:17",
+   "selection": {
+    "source_refine_resolution_a": 3.26,
+    "source_micrographs": 100,
+    "set_micrographs": 40,
+    "good_particles_set": 5511,
+    "good_particles_all": 6931,
+    "good_per_micrograph_set": [
+     198,
+     180,
+     180,
+     177,
+     173,
+     173,
+     166,
+     161,
+     161,
+     160,
+     158,
+     152,
+     151,
+     151,
+     149,
+     145,
+     145,
+     140,
+     138,
+     137,
+     136,
+     134,
+     133,
+     132,
+     131,
+     131,
+     130,
+     118,
+     117,
+     116,
+     116,
+     112,
+     108,
+     106,
+     102,
+     102,
+     101,
+     100,
+     98,
+     93
+    ]
+   },
+   "elapsed_s": 1344.5,
+   "motion_settings": {
+    "apix": 0.885,
+    "dose_total": 62.6,
+    "bin": 1.0,
+    "kv": 200.0,
+    "cs_mm": 1.4,
+    "amp_contrast": 0.1,
+    "patches": 5,
+    "align_bfactor_final": 1.0,
+    "patch_ctf": "auto",
+    "patch_ctf_grid": 3,
+    "ice_mfp_a": 1770.0,
+    "flip_y": false,
+    "mode": "default",
+    "dtype": "float16",
+    "eer_grouping": 40,
+    "eer_upsampling": 1,
+    "movie_read": "auto",
+    "first_frame": 0,
+    "last_frame": 0,
+    "ctf": "fit",
+    "ctf_res_lo_a": 30.0,
+    "ctf_res_hi_a": 4.2,
+    "defocus_min_a": 1000.0,
+    "defocus_max_a": 50000.0,
+    "stain": false,
+    "junk_mask": "auto",
+    "keep_halves": 64
+   },
+   "arms": [
+    "deposited gain",
+    "no gain",
+    "gain estimate"
+   ],
+   "extract_settings": {
+    "raw_box": 450,
+    "box_px": 450,
+    "micrograph_limits": "none"
+   },
+   "arms_results": {
+    "deposited gain": {
+     "refine3d": {
+      "job": "011_refine3d_ref_deposited_gain",
+      "resolution_a": 3.26,
+      "interpolated_a": 3.249,
+      "mean_fsc_band": 0.3893,
+      "particles": 5505,
+      "resolution_interp_a": 3.249,
+      "cc_mask": 0.7027,
+      "mm_fsc05_a": 3.227,
+      "hand_mirrored": false,
+      "mm_8_5": 0.8688,
+      "mm_5_4": 0.8889,
+      "mm_4_3.5": 0.7612,
+      "mm_3.5_3": 0.5003,
+      "mm_3_2.6": 0.1835
+     },
+     "reconstruct_at_first_arm_poses": {
+      "job": "014_reconstruct_at_deposited_gain_deposited_gain",
+      "resolution_a": 3.26,
+      "interpolated_a": 3.249,
+      "mean_fsc_band": 0.3891,
+      "particles": 5498,
+      "resolution_interp_a": 3.249,
+      "cc_mask": 0.7027,
+      "mm_fsc05_a": 3.227,
+      "hand_mirrored": false,
+      "mm_8_5": 0.8689,
+      "mm_5_4": 0.8889,
+      "mm_4_3.5": 0.7613,
+      "mm_3.5_3": 0.5003,
+      "mm_3_2.6": 0.1836
+     },
+     "particles_extracted": 5505,
+     "ctf": {
+      "defocus_diff_a": 0.0,
+      "fit_res_a": 3.93,
+      "fit_res_median_a": 3.53,
+      "micrographs": 40
+     },
+     "motion": {
+      "shift_rms_vs_gain_file_a": 0.0,
+      "drift_a": 25.59
+     },
+     "fixed_pattern_in_job": {
+      "shape": "3838x3710",
+      "verdict": "corrected",
+      "movies": 40,
+      "raw_pct": 6.758,
+      "corrected_pct": 2.0014,
+      "r": 0.2896,
+      "windows": 1,
+      "flagged_windows": 0,
+      "match": 0.9286,
+      "own_pct": 2.1518,
+      "left_pct": 0.4829,
+      "shapes": null
+     },
+     "gain_estimated": null,
+     "motion_seconds": 127.9
+    },
+    "no gain": {
+     "refine3d": {
+      "job": "012_refine3d_ref_no_gain",
+      "resolution_a": 3.38,
+      "interpolated_a": 3.355,
+      "mean_fsc_band": 0.3142,
+      "particles": 5505,
+      "resolution_interp_a": 3.355,
+      "cc_mask": 0.6683,
+      "mm_fsc05_a": 3.404,
+      "hand_mirrored": false,
+      "mm_8_5": 0.838,
+      "mm_5_4": 0.8361,
+      "mm_4_3.5": 0.6779,
+      "mm_3.5_3": 0.3952,
+      "mm_3_2.6": 0.1321
+     },
+     "reconstruct_at_first_arm_poses": {
+      "job": "015_reconstruct_at_deposited_gain_no_gain",
+      "resolution_a": 4.33,
+      "interpolated_a": 4.293,
+      "mean_fsc_band": 0.0199,
+      "particles": 5498,
+      "resolution_interp_a": 4.293,
+      "cc_mask": 0.4488,
+      "mm_fsc05_a": 5.079,
+      "hand_mirrored": false,
+      "mm_8_5": 0.6143,
+      "mm_5_4": 0.3911,
+      "mm_4_3.5": 0.1531,
+      "mm_3.5_3": 0.0469,
+      "mm_3_2.6": 0.0033
+     },
+     "particles_extracted": 5505,
+     "ctf": {
+      "defocus_diff_a": 10.0,
+      "fit_res_a": 4.36,
+      "fit_res_median_a": 4.06,
+      "micrographs": 40
+     },
+     "motion": {
+      "shift_rms_vs_gain_file_a": 1.972,
+      "drift_a": 19.03
+     },
+     "fixed_pattern_in_job": {
+      "shape": "3838x3710",
+      "verdict": "uncorrected",
+      "movies": 40,
+      "raw_pct": 6.7582,
+      "corrected_pct": null,
+      "r": 0.82359,
+      "windows": 1,
+      "flagged_windows": 1,
+      "shapes": null
+     },
+     "gain_estimated": null,
+     "motion_seconds": 111.1
+    },
+    "gain estimate": {
+     "refine3d": {
+      "job": "013_refine3d_ref_gain_estimate",
+      "resolution_a": 3.26,
+      "interpolated_a": 3.258,
+      "mean_fsc_band": 0.3945,
+      "particles": 5505,
+      "resolution_interp_a": 3.258,
+      "cc_mask": 0.6994,
+      "mm_fsc05_a": 3.237,
+      "hand_mirrored": false,
+      "mm_8_5": 0.8683,
+      "mm_5_4": 0.8887,
+      "mm_4_3.5": 0.7629,
+      "mm_3.5_3": 0.5024,
+      "mm_3_2.6": 0.1846
+     },
+     "reconstruct_at_first_arm_poses": {
+      "job": "016_reconstruct_at_deposited_gain_gain_estimate",
+      "resolution_a": 3.26,
+      "interpolated_a": 3.26,
+      "mean_fsc_band": 0.3575,
+      "particles": 5498,
+      "resolution_interp_a": 3.26,
+      "cc_mask": 0.6912,
+      "mm_fsc05_a": 3.261,
+      "hand_mirrored": false,
+      "mm_8_5": 0.8671,
+      "mm_5_4": 0.8844,
+      "mm_4_3.5": 0.7459,
+      "mm_3.5_3": 0.4744,
+      "mm_3_2.6": 0.1711
+     },
+     "particles_extracted": 5505,
+     "ctf": {
+      "defocus_diff_a": 0.0,
+      "fit_res_a": 3.97,
+      "fit_res_median_a": 3.58,
+      "micrographs": 40
+     },
+     "motion": {
+      "shift_rms_vs_gain_file_a": 0.313,
+      "drift_a": 26.76
+     },
+     "fixed_pattern_in_job": {
+      "shape": "3838x3710",
+      "verdict": "estimated",
+      "movies": 40,
+      "raw_pct": 6.7582,
+      "corrected_pct": null,
+      "r": 0.82359,
+      "windows": 1,
+      "flagged_windows": 0,
+      "shapes": null
+     },
+     "gain_estimated": {
+      "movies_used": 40,
+      "movies_available": 40,
+      "groups": [
+       {
+        "shape": "3838x3710",
+        "movies": 40,
+        "segments": [
+         {
+          "movies": 40,
+          "first_movie": 4,
+          "last_movie": 38,
+          "pattern_pct": 6.8336,
+          "pixel_noise_pct": 2.2284,
+          "residual_pct": 2.119,
+          "counts_per_pixel": 2075.2,
+          "poisson_pct": 2.1952,
+          "defects": 2609
+         }
+        ],
+        "changes": []
+       }
+      ],
+      "segments": 1,
+      "version": 1,
+      "order": "file times",
+      "base": null,
+      "residual_pct": 2.119,
+      "pixel_noise_pct": 2.2284,
+      "seconds": 84.6
+     },
+     "motion_seconds": 205.4
+    }
+   },
+   "band_a": [
+    3.26,
+    4.074999999999999
+   ],
+   "deposited_orientation": "rotate 270",
+   "estimate_orientation": "as is",
+   "estimate_segments": 1,
+   "gain_agreement": {
+    "frame_px_box33": {
+     "r": 0.9065,
+     "rms_deposited_pct": 6.56,
+     "rms_estimate_pct": 6.427
+    },
+    "frame_px_box129": {
+     "r": 0.9074,
+     "rms_deposited_pct": 6.607,
+     "rms_estimate_pct": 6.478
+    },
+    "defects": {
+     "deposited": 7,
+     "estimate": 2609,
+     "both": 3
+    },
+    "rms_difference_mic_px_pct": 2.851
+   },
+   "heldout_pattern": {
+    "movies": 30,
+    "bin": 1,
+    "apix_a": 0.885,
+    "variants": {
+     "as read": {
+      "rms_pct": 6.7808,
+      "r": 0.78735,
+      "z": 66.3,
+      "noise_pct": 3.5248,
+      "pixels": 13996672,
+      "row_lines_vs_near": 11.46,
+      "column_lines_vs_near": 1.06,
+      "total_power": 32554.400788
+     },
+     "deposited gain": {
+      "rms_pct": 2.1021,
+      "r": 0.26167,
+      "z": 36.8,
+      "noise_pct": 3.5322,
+      "pixels": 13996672,
+      "row_lines_vs_near": 8.19,
+      "column_lines_vs_near": 1.02,
+      "total_power": 3147.125659
+     },
+     "gain estimate": {
+      "rms_pct": 2.1278,
+      "r": 0.26641,
+      "z": 358.8,
+      "noise_pct": 3.532,
+      "pixels": 13995858,
+      "row_lines_vs_near": 1.49,
+      "column_lines_vs_near": 1.02,
+      "total_power": 3222.016403
+     }
+    },
+    "seconds": 114.2
+   },
+   "finished": "2026-11-17 23:39"
+  },
+  {
+   "case": "t20s",
+   "entry": "EMPIAR-10025",
+   "n_best": 40,
+   "started": "2026-11-17 22:57",
+   "selection": {
+    "source_refine_resolution_a": 2.69,
+    "source_micrographs": 100,
+    "set_micrographs": 40,
+    "good_particles_set": 21975,
+    "good_particles_all": 48475,
+    "good_per_micrograph_set": [
+     601,
+     591,
+     586,
+     586,
+     584,
+     578,
+     577,
+     574,
+     571,
+     570,
+     567,
+     561,
+     561,
+     558,
+     553,
+     552,
+     552,
+     550,
+     549,
+     547,
+     543,
+     541,
+     540,
+     540,
+     540,
+     538,
+     537,
+     536,
+     535,
+     535,
+     533,
+     533,
+     531,
+     527,
+     523,
+     517,
+     517,
+     515,
+     513,
+     513
+    ]
+   },
+   "elapsed_s": 1589.6,
+   "motion_settings": {
+    "apix": 0.6575,
+    "dose_total": 53.0,
+    "bin": 2.0,
+    "kv": 300.0,
+    "cs_mm": 2.7,
+    "amp_contrast": 0.1,
+    "patches": 5,
+    "align_bfactor_final": 1.0,
+    "patch_ctf": "auto",
+    "patch_ctf_grid": 3,
+    "ice_mfp_a": 1770.0,
+    "flip_y": false,
+    "mode": "default",
+    "dtype": "float16",
+    "eer_grouping": 40,
+    "eer_upsampling": 1,
+    "movie_read": "auto",
+    "first_frame": 0,
+    "last_frame": 0,
+    "ctf": "fit",
+    "ctf_res_lo_a": 30.0,
+    "ctf_res_hi_a": 4.2,
+    "defocus_min_a": 1000.0,
+    "defocus_max_a": 50000.0,
+    "stain": false,
+    "junk_mask": "auto",
+    "keep_halves": 64
+   },
+   "arms": [
+    "deposited gain",
+    "no gain",
+    "gain estimate"
+   ],
+   "extract_settings": {
+    "raw_box": 288,
+    "box_px": 288,
+    "micrograph_limits": "none"
+   },
+   "arms_results": {
+    "deposited gain": {
+     "refine3d": {
+      "job": "011_refine3d_ref_deposited_gain",
+      "resolution_a": 2.83,
+      "interpolated_a": 2.821,
+      "mean_fsc_band": 0.4894,
+      "particles": 21905,
+      "resolution_interp_a": 2.821,
+      "cc_mask": 0.8276,
+      "mm_fsc05_a": 2.9,
+      "hand_mirrored": false,
+      "mm_8_5": 0.8762,
+      "mm_5_4": 0.9215,
+      "mm_4_3.5": 0.8816,
+      "mm_3.5_3": 0.7433,
+      "mm_3_2.6": 0.3855
+     },
+     "reconstruct_at_first_arm_poses": {
+      "job": "014_reconstruct_at_deposited_gain_deposited_gain",
+      "resolution_a": 2.83,
+      "interpolated_a": 2.821,
+      "mean_fsc_band": 0.4889,
+      "particles": 21855,
+      "resolution_interp_a": 2.821,
+      "cc_mask": 0.8276,
+      "mm_fsc05_a": 2.9,
+      "hand_mirrored": false,
+      "mm_8_5": 0.8762,
+      "mm_5_4": 0.9216,
+      "mm_4_3.5": 0.8816,
+      "mm_3.5_3": 0.7434,
+      "mm_3_2.6": 0.3858
+     },
+     "particles_extracted": 21905,
+     "ctf": {
+      "defocus_diff_a": 0.0,
+      "fit_res_a": 3.58,
+      "fit_res_median_a": 3.52,
+      "micrographs": 40
+     },
+     "motion": {
+      "shift_rms_vs_gain_file_a": 0.0,
+      "drift_a": 11.87
+     },
+     "fixed_pattern_in_job": {
+      "shape": "7676x7420",
+      "verdict": "noisy_gain",
+      "movies": 40,
+      "raw_pct": 2.1177,
+      "corrected_pct": 4.2064,
+      "r": 0.68128,
+      "windows": 1,
+      "flagged_windows": 0,
+      "match": 0.6307,
+      "own_pct": 4.1747,
+      "left_pct": 0.7821,
+      "shapes": null
+     },
+     "gain_estimated": null,
+     "motion_seconds": 182.9
+    },
+    "no gain": {
+     "refine3d": {
+      "job": "012_refine3d_ref_no_gain",
+      "resolution_a": 2.83,
+      "interpolated_a": 2.822,
+      "mean_fsc_band": 0.4929,
+      "particles": 21905,
+      "resolution_interp_a": 2.822,
+      "cc_mask": 0.8275,
+      "mm_fsc05_a": 2.888,
+      "hand_mirrored": false,
+      "mm_8_5": 0.8764,
+      "mm_5_4": 0.9216,
+      "mm_4_3.5": 0.8825,
+      "mm_3.5_3": 0.7442,
+      "mm_3_2.6": 0.3833
+     },
+     "reconstruct_at_first_arm_poses": {
+      "job": "015_reconstruct_at_deposited_gain_no_gain",
+      "resolution_a": 2.85,
+      "interpolated_a": 2.837,
+      "mean_fsc_band": 0.4543,
+      "particles": 21855,
+      "resolution_interp_a": 2.837,
+      "cc_mask": 0.823,
+      "mm_fsc05_a": 2.953,
+      "hand_mirrored": false,
+      "mm_8_5": 0.8765,
+      "mm_5_4": 0.9211,
+      "mm_4_3.5": 0.8793,
+      "mm_3.5_3": 0.7301,
+      "mm_3_2.6": 0.3472
+     },
+     "particles_extracted": 21905,
+     "ctf": {
+      "defocus_diff_a": 0.0,
+      "fit_res_a": 3.57,
+      "fit_res_median_a": 3.54,
+      "micrographs": 40
+     },
+     "motion": {
+      "shift_rms_vs_gain_file_a": 0.118,
+      "drift_a": 12.42
+     },
+     "fixed_pattern_in_job": {
+      "shape": "7676x7420",
+      "verdict": "corrected",
+      "movies": 40,
+      "raw_pct": 2.1177,
+      "corrected_pct": null,
+      "r": 0.35425,
+      "windows": 1,
+      "flagged_windows": 0,
+      "shapes": null
+     },
+     "gain_estimated": null,
+     "motion_seconds": 183.8
+    },
+    "gain estimate": {
+     "refine3d": {
+      "job": "013_refine3d_ref_gain_estimate",
+      "resolution_a": 2.83,
+      "interpolated_a": 2.808,
+      "mean_fsc_band": 0.4932,
+      "particles": 21905,
+      "resolution_interp_a": 2.808,
+      "cc_mask": 0.8276,
+      "mm_fsc05_a": 2.899,
+      "hand_mirrored": false,
+      "mm_8_5": 0.8766,
+      "mm_5_4": 0.922,
+      "mm_4_3.5": 0.8833,
+      "mm_3.5_3": 0.7429,
+      "mm_3_2.6": 0.3807
+     },
+     "reconstruct_at_first_arm_poses": {
+      "job": "016_reconstruct_at_deposited_gain_gain_estimate",
+      "resolution_a": 2.85,
+      "interpolated_a": 2.843,
+      "mean_fsc_band": 0.416,
+      "particles": 21855,
+      "resolution_interp_a": 2.843,
+      "cc_mask": 0.8167,
+      "mm_fsc05_a": 2.979,
+      "hand_mirrored": false,
+      "mm_8_5": 0.8755,
+      "mm_5_4": 0.9189,
+      "mm_4_3.5": 0.8737,
+      "mm_3.5_3": 0.7061,
+      "mm_3_2.6": 0.3076
+     },
+     "particles_extracted": 21905,
+     "ctf": {
+      "defocus_diff_a": 0.0,
+      "fit_res_a": 3.58,
+      "fit_res_median_a": 3.55,
+      "micrographs": 40
+     },
+     "motion": {
+      "shift_rms_vs_gain_file_a": 0.177,
+      "drift_a": 12.73
+     },
+     "fixed_pattern_in_job": {
+      "shape": "7676x7420",
+      "verdict": "estimated",
+      "movies": 40,
+      "raw_pct": 2.1177,
+      "corrected_pct": null,
+      "r": 0.35425,
+      "windows": 1,
+      "flagged_windows": 0,
+      "shapes": null
+     },
+     "gain_estimated": {
+      "movies_used": 40,
+      "movies_available": 40,
+      "groups": [
+       {
+        "shape": "7676x7420",
+        "movies": 40,
+        "segments": [
+         {
+          "movies": 40,
+          "first_movie": 1,
+          "last_movie": 40,
+          "pattern_pct": 8.2611,
+          "pixel_noise_pct": 3.9931,
+          "residual_pct": 2.5519,
+          "counts_per_pixel": 641.8,
+          "poisson_pct": 3.9473,
+          "defects": 350
+         }
+        ],
+        "changes": []
+       }
+      ],
+      "segments": 1,
+      "version": 1,
+      "order": "file times",
+      "base": null,
+      "residual_pct": 2.5519,
+      "pixel_noise_pct": 3.9931,
+      "seconds": 160.2
+     },
+     "motion_seconds": 312.8
+    }
+   },
+   "band_a": [
+    2.83,
+    3.5375
+   ],
+   "deposited_orientation": "flip y",
+   "estimate_orientation": "as is",
+   "estimate_segments": 1,
+   "gain_agreement": {
+    "frame_px_box33": {
+     "r": 0.6678,
+     "rms_deposited_pct": 11.076,
+     "rms_estimate_pct": 7.647
+    },
+    "frame_px_box129": {
+     "r": 0.6754,
+     "rms_deposited_pct": 11.186,
+     "rms_estimate_pct": 7.801
+    },
+    "mic_px_bin2": {
+     "r": 0.2325,
+     "rms_deposited_pct": 4.281,
+     "rms_estimate_pct": 1.243
+    },
+    "defects": {
+     "deposited": 0,
+     "estimate": 350,
+     "both": 0
+    },
+    "rms_difference_mic_px_pct": 4.319
+   },
+   "heldout_pattern": {
+    "movies": 30,
+    "bin": 2,
+    "apix_a": 1.315,
+    "variants": {
+     "as read": {
+      "rms_pct": 2.2507,
+      "r": 0.31544,
+      "z": 141.2,
+      "noise_pct": 3.3158,
+      "pixels": 13998463,
+      "row_lines_vs_near": 81.26,
+      "column_lines_vs_near": 1.65,
+      "total_power": 3507.540291
+     },
+     "deposited gain": {
+      "rms_pct": 4.275,
+      "r": 0.62139,
+      "z": 938.2,
+      "noise_pct": 3.337,
+      "pixels": 13998463,
+      "row_lines_vs_near": 5.03,
+      "column_lines_vs_near": 1.04,
+      "total_power": 12995.401742
+     },
+     "gain estimate": {
+      "rms_pct": 1.6277,
+      "r": 0.19324,
+      "z": 194.3,
+      "noise_pct": 3.326,
+      "pixels": 13998382,
+      "row_lines_vs_near": 3.35,
+      "column_lines_vs_near": 1.43,
+      "total_power": 1884.083338
+     }
+    },
+    "seconds": 156.4
+   },
+   "finished": "2026-11-17 23:24"
+  },
+  {
+   "case": "calhm1",
+   "entry": "EMPIAR-10444",
+   "n_best": 40,
+   "started": "2026-11-17 22:57",
+   "selection": {
+    "source_refine_resolution_a": 3.39,
+    "source_micrographs": 100,
+    "set_micrographs": 40,
+    "good_particles_set": 3646,
+    "good_particles_all": 8412,
+    "good_per_micrograph_set": [
+     123,
+     106,
+     105,
+     97,
+     97,
+     95,
+     95,
+     93,
+     92,
+     92,
+     92,
+     92,
+     92,
+     91,
+     91,
+     91,
+     91,
+     91,
+     90,
+     90,
+     90,
+     89,
+     89,
+     89,
+     89,
+     89,
+     88,
+     88,
+     87,
+     87,
+     87,
+     87,
+     86,
+     86,
+     86,
+     86,
+     85,
+     84,
+     84,
+     84
+    ]
+   },
+   "elapsed_s": 1523.9,
+   "motion_settings": {
+    "apix": 0.83,
+    "dose_total": 59.0,
+    "bin": 1.0,
+    "kv": 300.0,
+    "cs_mm": 2.7,
+    "amp_contrast": 0.1,
+    "patches": 5,
+    "align_bfactor_final": 1.0,
+    "patch_ctf": "auto",
+    "patch_ctf_grid": 3,
+    "ice_mfp_a": 1770.0,
+    "flip_y": false,
+    "mode": "default",
+    "dtype": "float16",
+    "eer_grouping": 40,
+    "eer_upsampling": 1,
+    "movie_read": "auto",
+    "first_frame": 0,
+    "last_frame": 0,
+    "ctf": "fit",
+    "ctf_res_lo_a": 30.0,
+    "ctf_res_hi_a": 4.2,
+    "defocus_min_a": 1000.0,
+    "defocus_max_a": 50000.0,
+    "stain": false,
+    "junk_mask": "auto",
+    "keep_halves": 64
+   },
+   "arms": [
+    "deposited gain",
+    "no gain",
+    "gain estimate"
+   ],
+   "extract_settings": {
+    "raw_box": 384,
+    "box_px": 0,
+    "micrograph_limits": "none"
+   },
+   "arms_results": {
+    "deposited gain": {
+     "refine3d": {
+      "job": "011_refine3d_ref_deposited_gain",
+      "resolution_a": 3.58,
+      "interpolated_a": 3.563,
+      "mean_fsc_band": 0.285,
+      "particles": 3646,
+      "resolution_interp_a": 3.563,
+      "cc_mask": 0.4669,
+      "mm_fsc05_a": 6.409,
+      "hand_mirrored": true,
+      "mm_8_5": 0.6177,
+      "mm_5_4": 0.7578,
+      "mm_4_3.5": 0.5947,
+      "mm_3.5_3": 0.2676,
+      "mm_3_2.6": 0.084
+     },
+     "reconstruct_at_first_arm_poses": {
+      "job": "014_reconstruct_at_deposited_gain_deposited_gain",
+      "resolution_a": 3.58,
+      "interpolated_a": 3.563,
+      "mean_fsc_band": 0.285,
+      "particles": 3646,
+      "resolution_interp_a": 3.563,
+      "cc_mask": 0.4669,
+      "mm_fsc05_a": 6.409,
+      "hand_mirrored": true,
+      "mm_8_5": 0.6177,
+      "mm_5_4": 0.7578,
+      "mm_4_3.5": 0.5947,
+      "mm_3.5_3": 0.2676,
+      "mm_3_2.6": 0.084
+     },
+     "particles_extracted": 3646,
+     "ctf": {
+      "defocus_diff_a": 0.0,
+      "fit_res_a": 3.27,
+      "fit_res_median_a": 3.22,
+      "micrographs": 40
+     },
+     "motion": {
+      "shift_rms_vs_gain_file_a": 0.0,
+      "drift_a": 13.65
+     },
+     "fixed_pattern_in_job": {
+      "shape": "4092x5760",
+      "verdict": "corrected",
+      "movies": 40,
+      "raw_pct": 1.5476,
+      "corrected_pct": 1.0182,
+      "r": 0.06146,
+      "windows": 1,
+      "flagged_windows": 0,
+      "match": 0.8926,
+      "own_pct": 1.0297,
+      "left_pct": 0.1661,
+      "shapes": null
+     },
+     "gain_estimated": null,
+     "motion_seconds": 166.2
+    },
+    "no gain": {
+     "refine3d": {
+      "job": "012_refine3d_ref_no_gain",
+      "resolution_a": 3.58,
+      "interpolated_a": 3.568,
+      "mean_fsc_band": 0.3244,
+      "particles": 3646,
+      "resolution_interp_a": 3.568,
+      "cc_mask": 0.4555,
+      "mm_fsc05_a": 6.387,
+      "hand_mirrored": true,
+      "mm_8_5": 0.6044,
+      "mm_5_4": 0.722,
+      "mm_4_3.5": 0.5899,
+      "mm_3.5_3": 0.2459,
+      "mm_3_2.6": 0.0542
+     },
+     "reconstruct_at_first_arm_poses": {
+      "job": "015_reconstruct_at_deposited_gain_no_gain",
+      "resolution_a": 3.58,
+      "interpolated_a": 3.572,
+      "mean_fsc_band": 0.2831,
+      "particles": 3646,
+      "resolution_interp_a": 3.572,
+      "cc_mask": 0.4672,
+      "mm_fsc05_a": 6.414,
+      "hand_mirrored": true,
+      "mm_8_5": 0.6165,
+      "mm_5_4": 0.7572,
+      "mm_4_3.5": 0.5933,
+      "mm_3.5_3": 0.2662,
+      "mm_3_2.6": 0.0839
+     },
+     "particles_extracted": 3646,
+     "ctf": {
+      "defocus_diff_a": 0.0,
+      "fit_res_a": 3.28,
+      "fit_res_median_a": 3.22,
+      "micrographs": 40
+     },
+     "motion": {
+      "shift_rms_vs_gain_file_a": 0.108,
+      "drift_a": 12.83
+     },
+     "fixed_pattern_in_job": {
+      "shape": "4092x5760",
+      "verdict": "corrected",
+      "movies": 40,
+      "raw_pct": 1.5782,
+      "corrected_pct": null,
+      "r": 0.13596,
+      "windows": 1,
+      "flagged_windows": 0,
+      "shapes": null
+     },
+     "gain_estimated": null,
+     "motion_seconds": 161.4
+    },
+    "gain estimate": {
+     "refine3d": {
+      "job": "013_refine3d_ref_gain_estimate",
+      "resolution_a": 3.62,
+      "interpolated_a": 3.589,
+      "mean_fsc_band": 0.2947,
+      "particles": 3646,
+      "resolution_interp_a": 3.589,
+      "cc_mask": 0.4567,
+      "mm_fsc05_a": 6.515,
+      "hand_mirrored": true,
+      "mm_8_5": 0.6089,
+      "mm_5_4": 0.7215,
+      "mm_4_3.5": 0.582,
+      "mm_3.5_3": 0.2491,
+      "mm_3_2.6": 0.0794
+     },
+     "reconstruct_at_first_arm_poses": {
+      "job": "016_reconstruct_at_deposited_gain_gain_estimate",
+      "resolution_a": 3.58,
+      "interpolated_a": 3.563,
+      "mean_fsc_band": 0.2831,
+      "particles": 3646,
+      "resolution_interp_a": 3.563,
+      "cc_mask": 0.4663,
+      "mm_fsc05_a": 6.403,
+      "hand_mirrored": true,
+      "mm_8_5": 0.6178,
+      "mm_5_4": 0.7585,
+      "mm_4_3.5": 0.595,
+      "mm_3.5_3": 0.2671,
+      "mm_3_2.6": 0.0863
+     },
+     "particles_extracted": 3646,
+     "ctf": {
+      "defocus_diff_a": 0.0,
+      "fit_res_a": 3.26,
+      "fit_res_median_a": 3.21,
+      "micrographs": 40
+     },
+     "motion": {
+      "shift_rms_vs_gain_file_a": 0.143,
+      "drift_a": 14.7
+     },
+     "fixed_pattern_in_job": {
+      "shape": "4092x5760",
+      "verdict": "estimated",
+      "movies": 40,
+      "raw_pct": 1.5782,
+      "corrected_pct": null,
+      "r": 0.13597,
+      "windows": 1,
+      "flagged_windows": 0,
+      "shapes": null
+     },
+     "gain_estimated": {
+      "movies_used": 40,
+      "movies_available": 40,
+      "groups": [
+       {
+        "shape": "4092x5760",
+        "movies": 40,
+        "segments": [
+         {
+          "movies": 40,
+          "first_movie": 20,
+          "last_movie": 7,
+          "pattern_pct": 1.6187,
+          "pixel_noise_pct": 2.8212,
+          "residual_pct": 1.1982,
+          "counts_per_pixel": 1311.9,
+          "poisson_pct": 2.7609,
+          "defects": 8297
+         }
+        ],
+        "changes": []
+       }
+      ],
+      "segments": 1,
+      "version": 1,
+      "order": "time stamps in the file names",
+      "base": null,
+      "residual_pct": 1.1982,
+      "pixel_noise_pct": 2.8212,
+      "seconds": 86.3
+     },
+     "motion_seconds": 247.4
+    }
+   },
+   "band_a": [
+    3.58,
+    4.475
+   ],
+   "deposited_orientation": "as is",
+   "estimate_orientation": "as is",
+   "estimate_segments": 1,
+   "gain_agreement": {
+    "frame_px_box33": {
+     "r": 0.5467,
+     "rms_deposited_pct": 1.744,
+     "rms_estimate_pct": 1.009
+    },
+    "frame_px_box129": {
+     "r": 0.5361,
+     "rms_deposited_pct": 1.739,
+     "rms_estimate_pct": 0.997
+    },
+    "defects": {
+     "deposited": 10343,
+     "estimate": 8297,
+     "both": 120
+    },
+    "rms_difference_mic_px_pct": 2.345
+   },
+   "heldout_pattern": {
+    "movies": 30,
+    "bin": 1,
+    "apix_a": 0.83,
+    "variants": {
+     "as read": {
+      "rms_pct": 1.584,
+      "r": 0.10641,
+      "z": 56.2,
+      "noise_pct": 4.5904,
+      "pixels": 23255571,
+      "row_lines_vs_near": 11.17,
+      "column_lines_vs_near": 64.78,
+      "total_power": 1920.24839
+     },
+     "deposited gain": {
+      "rms_pct": 1.1409,
+      "r": 0.05819,
+      "z": 340.1,
+      "noise_pct": 4.5901,
+      "pixels": 23255571,
+      "row_lines_vs_near": 12.5,
+      "column_lines_vs_near": 885.35,
+      "total_power": 1199.791886
+     },
+     "gain estimate": {
+      "rms_pct": 1.1599,
+      "r": 0.06001,
+      "z": 64.5,
+      "noise_pct": 4.5906,
+      "pixels": 23255567,
+      "row_lines_vs_near": 7.84,
+      "column_lines_vs_near": 0.28,
+      "total_power": 1580.588787
+     }
+    },
+    "seconds": 139.7
+   },
+   "finished": "2026-11-17 23:23"
+  },
+  {
+   "case": "apof",
+   "entry": "EMPIAR-10216",
+   "n_best": 40,
+   "started": "2026-11-17 23:22",
+   "selection": {
+    "source_refine_resolution_a": 2.08,
+    "source_micrographs": 97,
+    "set_micrographs": 40,
+    "good_particles_set": 8661,
+    "good_particles_all": 18964,
+    "good_per_micrograph_set": [
+     252,
+     250,
+     242,
+     240,
+     237,
+     237,
+     236,
+     233,
+     231,
+     227,
+     227,
+     224,
+     223,
+     223,
+     221,
+     215,
+     215,
+     214,
+     213,
+     212,
+     212,
+     211,
+     209,
+     209,
+     208,
+     208,
+     207,
+     207,
+     206,
+     206,
+     205,
+     204,
+     204,
+     202,
+     202,
+     200,
+     198,
+     198,
+     197,
+     196
+    ]
+   },
+   "elapsed_s": 967.5,
+   "motion_settings": {
+    "apix": 0.517,
+    "dose_total": 50.0,
+    "bin": 1.0,
+    "kv": 300.0,
+    "cs_mm": 2.7,
+    "amp_contrast": 0.1,
+    "patches": 5,
+    "align_bfactor_final": 1.0,
+    "patch_ctf": "auto",
+    "patch_ctf_grid": 3,
+    "ice_mfp_a": 1770.0,
+    "flip_y": false,
+    "mode": "default",
+    "dtype": "float16",
+    "eer_grouping": 40,
+    "eer_upsampling": 1,
+    "movie_read": "auto",
+    "first_frame": 0,
+    "last_frame": 0,
+    "ctf": "fit",
+    "ctf_res_lo_a": 30.0,
+    "ctf_res_hi_a": 4.2,
+    "defocus_min_a": 1000.0,
+    "defocus_max_a": 50000.0,
+    "stain": false,
+    "junk_mask": "auto",
+    "keep_halves": 64
+   },
+   "arms": [
+    "no gain",
+    "gain estimate"
+   ],
+   "extract_settings": {
+    "raw_box": 640,
+    "box_px": 512,
+    "micrograph_limits": "none"
+   },
+   "arms_results": {
+    "no gain": {
+     "refine3d": {
+      "job": "009_refine3d_ref_no_gain",
+      "resolution_a": 2.22,
+      "interpolated_a": 2.216,
+      "mean_fsc_band": 0.3721,
+      "particles": 8661,
+      "resolution_interp_a": 2.216,
+      "cc_mask": 0.8311,
+      "mm_fsc05_a": 2.158,
+      "hand_mirrored": false,
+      "mm_8_5": 0.8301,
+      "mm_5_4": 0.9346,
+      "mm_4_3.5": 0.9353,
+      "mm_3.5_3": 0.9087,
+      "mm_3_2.6": 0.8291
+     },
+     "reconstruct_at_first_arm_poses": {
+      "job": "011_reconstruct_at_no_gain_no_gain",
+      "resolution_a": 2.22,
+      "interpolated_a": 2.216,
+      "mean_fsc_band": 0.3721,
+      "particles": 8661,
+      "resolution_interp_a": 2.216,
+      "cc_mask": 0.8311,
+      "mm_fsc05_a": 2.158,
+      "hand_mirrored": false,
+      "mm_8_5": 0.8301,
+      "mm_5_4": 0.9346,
+      "mm_4_3.5": 0.9353,
+      "mm_3.5_3": 0.9087,
+      "mm_3_2.6": 0.8291
+     },
+     "particles_extracted": 8661,
+     "ctf": {
+      "defocus_diff_a": 0.0,
+      "fit_res_a": 3.15,
+      "fit_res_median_a": 3.13,
+      "micrographs": 40
+     },
+     "motion": {
+      "shift_rms_vs_gain_file_a": 0.0,
+      "drift_a": 36.13
+     },
+     "fixed_pattern_in_job": {
+      "shape": "4096x4096",
+      "verdict": "corrected",
+      "movies": 40,
+      "raw_pct": 0.0965,
+      "corrected_pct": null,
+      "r": 0.00125,
+      "windows": 1,
+      "flagged_windows": 0,
+      "shapes": null
+     },
+     "gain_estimated": null,
+     "motion_seconds": 165.4
+    },
+    "gain estimate": {
+     "refine3d": {
+      "job": "010_refine3d_ref_gain_estimate",
+      "resolution_a": 2.24,
+      "interpolated_a": 2.227,
+      "mean_fsc_band": 0.3731,
+      "particles": 8661,
+      "resolution_interp_a": 2.227,
+      "cc_mask": 0.8313,
+      "mm_fsc05_a": 2.168,
+      "hand_mirrored": false,
+      "mm_8_5": 0.83,
+      "mm_5_4": 0.9348,
+      "mm_4_3.5": 0.9357,
+      "mm_3.5_3": 0.9096,
+      "mm_3_2.6": 0.8282
+     },
+     "reconstruct_at_first_arm_poses": {
+      "job": "012_reconstruct_at_no_gain_gain_estimate",
+      "resolution_a": 2.24,
+      "interpolated_a": 2.226,
+      "mean_fsc_band": 0.3667,
+      "particles": 8661,
+      "resolution_interp_a": 2.226,
+      "cc_mask": 0.831,
+      "mm_fsc05_a": 2.169,
+      "hand_mirrored": false,
+      "mm_8_5": 0.8302,
+      "mm_5_4": 0.9347,
+      "mm_4_3.5": 0.9352,
+      "mm_3.5_3": 0.9089,
+      "mm_3_2.6": 0.8286
+     },
+     "particles_extracted": 8661,
+     "ctf": {
+      "defocus_diff_a": 0.0,
+      "fit_res_a": 3.15,
+      "fit_res_median_a": 3.13,
+      "micrographs": 40
+     },
+     "motion": {
+      "shift_rms_vs_gain_file_a": 0.01,
+      "drift_a": 36.12
+     },
+     "fixed_pattern_in_job": {
+      "shape": "4096x4096",
+      "verdict": "estimated",
+      "movies": 40,
+      "raw_pct": 0.0965,
+      "corrected_pct": null,
+      "r": 0.00125,
+      "windows": 1,
+      "flagged_windows": 0,
+      "shapes": null
+     },
+     "gain_estimated": {
+      "movies_used": 40,
+      "movies_available": 40,
+      "groups": [
+       {
+        "shape": "4096x4096",
+        "movies": 40,
+        "segments": [
+         {
+          "movies": 40,
+          "first_movie": 1,
+          "last_movie": 40,
+          "pattern_pct": 0.1102,
+          "pixel_noise_pct": 1.9347,
+          "residual_pct": 0.11,
+          "counts_per_pixel": 59288.5,
+          "poisson_pct": 0.4107,
+          "defects": 0
+         }
+        ],
+        "changes": []
+       }
+      ],
+      "segments": 1,
+      "version": 1,
+      "order": "time stamps in the file names",
+      "base": null,
+      "residual_pct": 0.11,
+      "pixel_noise_pct": 1.9347,
+      "seconds": 99.6
+     },
+     "motion_seconds": 261.2
+    }
+   },
+   "band_a": [
+    2.22,
+    2.7750000000000004
+   ],
+   "estimate_orientation": "as is",
+   "estimate_segments": 1,
+   "heldout_pattern": {
+    "movies": 30,
+    "bin": 1,
+    "apix_a": 0.517,
+    "variants": {
+     "as read": {
+      "rms_pct": 0.1011,
+      "r": 0.00103,
+      "z": 2.9,
+      "noise_pct": 3.1466,
+      "pixels": 16516096,
+      "row_lines_vs_near": -3.17,
+      "column_lines_vs_near": 2.14,
+      "total_power": 8.442319
+     },
+     "gain estimate": {
+      "rms_pct": 0.1011,
+      "r": 0.00103,
+      "z": 2.9,
+      "noise_pct": 3.1466,
+      "pixels": 16516096,
+      "row_lines_vs_near": -3.09,
+      "column_lines_vs_near": 2.23,
+      "total_power": 8.437992
+     }
+    },
+    "seconds": 98.7
+   },
+   "finished": "2026-11-17 23:38"
+  }
+ ]
+}

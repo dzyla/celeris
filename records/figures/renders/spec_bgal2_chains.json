@@ -1,0 +1,1 @@
+{"maps": ["16"], "model": "17", "model_mode": "off", "surface": "solid", "map_by_model": true, "style": "paper", "lighting": "soft", "outlines": true, "background": "white", "level": {"sigma": 3}, "size": 384, "dust": true, "smooth": true, "camera": {"axis": "z", "turn_deg": [0, 20, 0], "zoom": 1.75}}

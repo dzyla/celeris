@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Thu Oct 19 09:52:05 2023
+ ++++ with the following command(s): 
+`which relion_star_handler` --i CtfFind/job003/micrographs_ctf.star --o Select/job005/micrographs.star --split  --size_split 10  --pipeline_control Select/job005/
+ ++++ 

@@ -1,0 +1,2723 @@
+{
+  "record": "Tilt-series alignment: progressive projection matching against AreTomo2, split held-out test",
+  "date_runs": "2026-11-14 / 2026-11-15",
+  "date_record": "2026-11-18",
+  "arguments": {
+    "data": "<private>",
+    "series": 48,
+    "stack_apix_a": 5.47,
+    "folds": 2,
+    "split": "stripes across the tilt axis; each fold aligned on its own stripes, the images outside them filled with the kept pixels mean",
+    "scorer": "tomo_quality.feature_holdout on the features in the other fold stripes (480 features found in the arm own tomogram); series score = mean of the two folds",
+    "arms": {
+      "progressive": "TomoAlign engine progressive, thickness estimated (FWHM of the slab + 300 A)",
+      "progressive_given_thickness": "engine progressive, the thickness AreTomo2 was given",
+      "aretomo2": "AreTomo2 per fold: -AlignZ the lamella thickness (px), -TiltAxis 84.4 1, -PixSize 5.47, -Sart 20 5, -Patch 0 0, -VolZ 0",
+      "auto": "TomoAlign engine auto, the settings of the project alignment job (contours / features engines)"
+    }
+  },
+  "code": {
+    "arms": "Celeris working tree of 2026-11-14 19:52, between commits b9b44931 and 69ca5df3 (69ca5df3 commits the engine change; the snapshot files match neither exactly)",
+    "auto_arm": "Celeris working tree of 2026-11-14 (earlier snapshot)",
+    "aretomo2_version": "not recorded"
+  },
+  "metric": "feature hold-out score: each tilt predicted at compact 3D objects of the tomogram from the reconstruction of the other tilts and correlated with its own image (80-40 A band); higher is better",
+  "summary": {
+    "progressive_vs_aretomo2": {
+      "a": "progressive",
+      "b": "aretomo2",
+      "n": 47,
+      "median_a": 0.0494,
+      "median_b": 0.0485,
+      "a_higher": 24,
+      "ties": 0,
+      "wilcoxon_p_normal": 0.4212,
+      "wilcoxon_p_exact": 0.4278,
+      "sign_test_p": 1.0
+    },
+    "aretomo2_vs_auto": {
+      "a": "aretomo2",
+      "b": "auto",
+      "n": 47,
+      "median_a": 0.0485,
+      "median_b": 0.0424,
+      "a_higher": 43,
+      "ties": 0,
+      "wilcoxon_p_normal": 2.28e-07,
+      "wilcoxon_p_exact": 7.04e-09,
+      "sign_test_p": 2.78e-09
+    },
+    "progressive_vs_given_thickness": {
+      "a": "progressive",
+      "b": "progressive_given_thickness",
+      "n": 47,
+      "median_a": 0.0494,
+      "median_b": 0.05,
+      "a_higher": 31,
+      "ties": 1,
+      "wilcoxon_p_normal": 0.0327,
+      "wilcoxon_p_exact": null,
+      "sign_test_p": 0.0259
+    },
+    "medians_all_scored": {
+      "progressive": {
+        "n": 47,
+        "median": 0.0494
+      },
+      "aretomo2": {
+        "n": 48,
+        "median": 0.0479
+      },
+      "progressive_given_thickness": {
+        "n": 48,
+        "median": 0.0488
+      },
+      "auto": {
+        "n": 47,
+        "median": 0.0424
+      }
+    },
+    "not_scored": {
+      "progressive": [
+        "TS_046"
+      ],
+      "aretomo2": [],
+      "progressive_given_thickness": [],
+      "auto": [
+        "TS_046"
+      ]
+    }
+  },
+  "series": [
+    {
+      "series": "NAV_189",
+      "aretomo2_alignz_px": [
+        219,
+        219
+      ],
+      "progressive": {
+        "score": 0.08055,
+        "folds": [
+          0.0837,
+          0.0774
+        ],
+        "tilts": [
+          24,
+          24
+        ],
+        "offset_rms_a": 7.91
+      },
+      "aretomo2": {
+        "score": 0.0827,
+        "folds": [
+          0.086,
+          0.0794
+        ],
+        "tilts": [
+          24,
+          24
+        ],
+        "offset_rms_a": 3.38
+      },
+      "progressive_given_thickness": {
+        "score": 0.08035,
+        "folds": [
+          0.0835,
+          0.0772
+        ],
+        "tilts": [
+          24,
+          24
+        ],
+        "offset_rms_a": 7.45
+      },
+      "auto": {
+        "score": 0.0772,
+        "folds": [
+          0.0805,
+          0.0739
+        ],
+        "tilts": [
+          24,
+          24
+        ],
+        "offset_rms_a": 5.17
+      }
+    },
+    {
+      "series": "NAV_195",
+      "aretomo2_alignz_px": [
+        201,
+        201
+      ],
+      "progressive": {
+        "score": 0.04185,
+        "folds": [
+          0.0451,
+          0.0386
+        ],
+        "tilts": [
+          22,
+          22
+        ],
+        "offset_rms_a": 13.03
+      },
+      "aretomo2": {
+        "score": 0.0398,
+        "folds": [
+          0.0407,
+          0.0389
+        ],
+        "tilts": [
+          22,
+          22
+        ],
+        "offset_rms_a": 11.35
+      },
+      "progressive_given_thickness": {
+        "score": 0.0458,
+        "folds": [
+          0.0473,
+          0.0443
+        ],
+        "tilts": [
+          22,
+          22
+        ],
+        "offset_rms_a": 11.22
+      },
+      "auto": {
+        "score": 0.03825,
+        "folds": [
+          0.0448,
+          0.0317
+        ],
+        "tilts": [
+          22,
+          22
+        ],
+        "offset_rms_a": 10.96
+      }
+    },
+    {
+      "series": "TS_041",
+      "aretomo2_alignz_px": [
+        365,
+        365
+      ],
+      "progressive": {
+        "score": 0.0313,
+        "folds": [
+          0.032,
+          0.0306
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 8.46
+      },
+      "aretomo2": {
+        "score": 0.03495,
+        "folds": [
+          0.0355,
+          0.0344
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 4.63
+      },
+      "progressive_given_thickness": {
+        "score": 0.03175,
+        "folds": [
+          0.0322,
+          0.0313
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 6.22
+      },
+      "auto": {
+        "score": 0.02305,
+        "folds": [
+          0.0245,
+          0.0216
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 10.13
+      }
+    },
+    {
+      "series": "TS_042",
+      "aretomo2_alignz_px": [
+        272,
+        272
+      ],
+      "progressive": {
+        "score": 0.04445,
+        "folds": [
+          0.045,
+          0.0439
+        ],
+        "tilts": [
+          38,
+          38
+        ],
+        "offset_rms_a": 4.12
+      },
+      "aretomo2": {
+        "score": 0.04645,
+        "folds": [
+          0.0478,
+          0.0451
+        ],
+        "tilts": [
+          38,
+          38
+        ],
+        "offset_rms_a": 3.8
+      },
+      "progressive_given_thickness": {
+        "score": 0.0433,
+        "folds": [
+          0.044,
+          0.0426
+        ],
+        "tilts": [
+          38,
+          38
+        ],
+        "offset_rms_a": 4.17
+      },
+      "auto": {
+        "score": 0.0393,
+        "folds": [
+          0.0378,
+          0.0408
+        ],
+        "tilts": [
+          38,
+          38
+        ],
+        "offset_rms_a": 7.13
+      }
+    },
+    {
+      "series": "TS_043",
+      "aretomo2_alignz_px": [
+        214,
+        214
+      ],
+      "progressive": {
+        "score": 0.09225,
+        "folds": [
+          0.0844,
+          0.1001
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 2.29
+      },
+      "aretomo2": {
+        "score": 0.0895,
+        "folds": [
+          0.0863,
+          0.0927
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 1.82
+      },
+      "progressive_given_thickness": {
+        "score": 0.09275,
+        "folds": [
+          0.0858,
+          0.0997
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 2.18
+      },
+      "auto": {
+        "score": 0.0865,
+        "folds": [
+          0.0835,
+          0.0895
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 6.06
+      }
+    },
+    {
+      "series": "TS_044",
+      "aretomo2_alignz_px": [
+        308,
+        308
+      ],
+      "progressive": {
+        "score": 0.0395,
+        "folds": [
+          0.0432,
+          0.0358
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 5.24
+      },
+      "aretomo2": {
+        "score": 0.0373,
+        "folds": [
+          0.0384,
+          0.0362
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 7.79
+      },
+      "progressive_given_thickness": {
+        "score": 0.0367,
+        "folds": [
+          0.0364,
+          0.037
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 7.26
+      },
+      "auto": {
+        "score": 0.02725,
+        "folds": [
+          0.0251,
+          0.0294
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 8.76
+      }
+    },
+    {
+      "series": "TS_045",
+      "aretomo2_alignz_px": [
+        288,
+        288
+      ],
+      "progressive": {
+        "score": 0.0262,
+        "folds": [
+          0.0251,
+          0.0273
+        ],
+        "tilts": [
+          26,
+          26
+        ],
+        "offset_rms_a": 8.05
+      },
+      "aretomo2": {
+        "score": 0.03785,
+        "folds": [
+          0.036,
+          0.0397
+        ],
+        "tilts": [
+          26,
+          26
+        ],
+        "offset_rms_a": 5.76
+      },
+      "progressive_given_thickness": {
+        "score": 0.0361,
+        "folds": [
+          0.0364,
+          0.0358
+        ],
+        "tilts": [
+          26,
+          26
+        ],
+        "offset_rms_a": 7.09
+      },
+      "auto": {
+        "score": 0.02495,
+        "folds": [
+          0.0255,
+          0.0244
+        ],
+        "tilts": [
+          26,
+          26
+        ],
+        "offset_rms_a": 8.58
+      }
+    },
+    {
+      "series": "TS_046",
+      "aretomo2_alignz_px": [
+        365,
+        365
+      ],
+      "progressive": {
+        "score": null,
+        "folds": [],
+        "tilts": [],
+        "offset_rms_a": null,
+        "error": "no alignment of one fold (the series was not aligned)"
+      },
+      "aretomo2": {
+        "score": 0.01325,
+        "folds": [
+          0.0133,
+          0.0132
+        ],
+        "tilts": [
+          30,
+          29
+        ],
+        "offset_rms_a": 18.5
+      },
+      "progressive_given_thickness": {
+        "score": 0.0202,
+        "folds": [
+          0.0185,
+          0.0219
+        ],
+        "tilts": [
+          30,
+          25
+        ],
+        "offset_rms_a": 14.88
+      },
+      "auto": {
+        "score": null,
+        "folds": [],
+        "tilts": [],
+        "offset_rms_a": null,
+        "error": "no alignment of one fold (the series was not aligned)"
+      }
+    },
+    {
+      "series": "TS_047",
+      "aretomo2_alignz_px": [
+        365,
+        365
+      ],
+      "progressive": {
+        "score": 0.03025,
+        "folds": [
+          0.0282,
+          0.0323
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 11.09
+      },
+      "aretomo2": {
+        "score": 0.02885,
+        "folds": [
+          0.0271,
+          0.0306
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 9.99
+      },
+      "progressive_given_thickness": {
+        "score": 0.0244,
+        "folds": [
+          0.0238,
+          0.025
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 11.85
+      },
+      "auto": {
+        "score": 0.0273,
+        "folds": [
+          0.0297,
+          0.0249
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 12.14
+      }
+    },
+    {
+      "series": "TS_048",
+      "aretomo2_alignz_px": [
+        306,
+        306
+      ],
+      "progressive": {
+        "score": 0.0367,
+        "folds": [
+          0.0344,
+          0.039
+        ],
+        "tilts": [
+          38,
+          38
+        ],
+        "offset_rms_a": 8.6
+      },
+      "aretomo2": {
+        "score": 0.03175,
+        "folds": [
+          0.0338,
+          0.0297
+        ],
+        "tilts": [
+          38,
+          38
+        ],
+        "offset_rms_a": 8.58
+      },
+      "progressive_given_thickness": {
+        "score": 0.03165,
+        "folds": [
+          0.0289,
+          0.0344
+        ],
+        "tilts": [
+          38,
+          38
+        ],
+        "offset_rms_a": 8.95
+      },
+      "auto": {
+        "score": 0.02705,
+        "folds": [
+          0.0253,
+          0.0288
+        ],
+        "tilts": [
+          38,
+          38
+        ],
+        "offset_rms_a": 8.89
+      }
+    },
+    {
+      "series": "TS_049",
+      "aretomo2_alignz_px": [
+        333,
+        333
+      ],
+      "progressive": {
+        "score": 0.0528,
+        "folds": [
+          0.0562,
+          0.0494
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 10.11
+      },
+      "aretomo2": {
+        "score": 0.0492,
+        "folds": [
+          0.0491,
+          0.0493
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 9.3
+      },
+      "progressive_given_thickness": {
+        "score": 0.05005,
+        "folds": [
+          0.0523,
+          0.0478
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 9.38
+      },
+      "auto": {
+        "score": 0.0524,
+        "folds": [
+          0.047,
+          0.0578
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 7.68
+      }
+    },
+    {
+      "series": "TS_050",
+      "aretomo2_alignz_px": [
+        358,
+        358
+      ],
+      "progressive": {
+        "score": 0.0453,
+        "folds": [
+          0.0468,
+          0.0438
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 7.02
+      },
+      "aretomo2": {
+        "score": 0.0474,
+        "folds": [
+          0.0477,
+          0.0471
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 4.44
+      },
+      "progressive_given_thickness": {
+        "score": 0.04555,
+        "folds": [
+          0.0441,
+          0.047
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 6.07
+      },
+      "auto": {
+        "score": 0.0424,
+        "folds": [
+          0.0444,
+          0.0404
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 9.37
+      }
+    },
+    {
+      "series": "TS_051",
+      "aretomo2_alignz_px": [
+        252,
+        252
+      ],
+      "progressive": {
+        "score": 0.0816,
+        "folds": [
+          0.0773,
+          0.0859
+        ],
+        "tilts": [
+          37,
+          37
+        ],
+        "offset_rms_a": 5.43
+      },
+      "aretomo2": {
+        "score": 0.07825,
+        "folds": [
+          0.0801,
+          0.0764
+        ],
+        "tilts": [
+          37,
+          37
+        ],
+        "offset_rms_a": 6.41
+      },
+      "progressive_given_thickness": {
+        "score": 0.07825,
+        "folds": [
+          0.0711,
+          0.0854
+        ],
+        "tilts": [
+          37,
+          37
+        ],
+        "offset_rms_a": 7.68
+      },
+      "auto": {
+        "score": 0.0733,
+        "folds": [
+          0.0695,
+          0.0771
+        ],
+        "tilts": [
+          37,
+          37
+        ],
+        "offset_rms_a": 9.47
+      }
+    },
+    {
+      "series": "TS_052",
+      "aretomo2_alignz_px": [
+        281,
+        281
+      ],
+      "progressive": {
+        "score": 0.0722,
+        "folds": [
+          0.0679,
+          0.0765
+        ],
+        "tilts": [
+          40,
+          40
+        ],
+        "offset_rms_a": 7.99
+      },
+      "aretomo2": {
+        "score": 0.07305,
+        "folds": [
+          0.0714,
+          0.0747
+        ],
+        "tilts": [
+          40,
+          40
+        ],
+        "offset_rms_a": 8.18
+      },
+      "progressive_given_thickness": {
+        "score": 0.0688,
+        "folds": [
+          0.0658,
+          0.0718
+        ],
+        "tilts": [
+          40,
+          40
+        ],
+        "offset_rms_a": 9.62
+      },
+      "auto": {
+        "score": 0.0715,
+        "folds": [
+          0.0705,
+          0.0725
+        ],
+        "tilts": [
+          40,
+          40
+        ],
+        "offset_rms_a": 6.06
+      }
+    },
+    {
+      "series": "TS_053",
+      "aretomo2_alignz_px": [
+        365,
+        365
+      ],
+      "progressive": {
+        "score": 0.03755,
+        "folds": [
+          0.0384,
+          0.0367
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 6.33
+      },
+      "aretomo2": {
+        "score": 0.03805,
+        "folds": [
+          0.0429,
+          0.0332
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 5.9
+      },
+      "progressive_given_thickness": {
+        "score": 0.03525,
+        "folds": [
+          0.0342,
+          0.0363
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 5.45
+      },
+      "auto": {
+        "score": 0.02355,
+        "folds": [
+          0.0223,
+          0.0248
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 9.65
+      }
+    },
+    {
+      "series": "TS_054",
+      "aretomo2_alignz_px": [
+        312,
+        312
+      ],
+      "progressive": {
+        "score": 0.0449,
+        "folds": [
+          0.0428,
+          0.047
+        ],
+        "tilts": [
+          37,
+          37
+        ],
+        "offset_rms_a": 4.43
+      },
+      "aretomo2": {
+        "score": 0.0468,
+        "folds": [
+          0.0453,
+          0.0483
+        ],
+        "tilts": [
+          37,
+          37
+        ],
+        "offset_rms_a": 4.47
+      },
+      "progressive_given_thickness": {
+        "score": 0.04755,
+        "folds": [
+          0.0455,
+          0.0496
+        ],
+        "tilts": [
+          37,
+          37
+        ],
+        "offset_rms_a": 3.67
+      },
+      "auto": {
+        "score": 0.03815,
+        "folds": [
+          0.0378,
+          0.0385
+        ],
+        "tilts": [
+          37,
+          37
+        ],
+        "offset_rms_a": 8.6
+      }
+    },
+    {
+      "series": "TS_055",
+      "aretomo2_alignz_px": [
+        343,
+        343
+      ],
+      "progressive": {
+        "score": 0.036,
+        "folds": [
+          0.0371,
+          0.0349
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 6.39
+      },
+      "aretomo2": {
+        "score": 0.0392,
+        "folds": [
+          0.0398,
+          0.0386
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 6.82
+      },
+      "progressive_given_thickness": {
+        "score": 0.0356,
+        "folds": [
+          0.0382,
+          0.033
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 8.68
+      },
+      "auto": {
+        "score": 0.0327,
+        "folds": [
+          0.0389,
+          0.0265
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 11.0
+      }
+    },
+    {
+      "series": "TS_056",
+      "aretomo2_alignz_px": [
+        391,
+        391
+      ],
+      "progressive": {
+        "score": 0.03895,
+        "folds": [
+          0.0371,
+          0.0408
+        ],
+        "tilts": [
+          40,
+          40
+        ],
+        "offset_rms_a": 6.97
+      },
+      "aretomo2": {
+        "score": 0.03775,
+        "folds": [
+          0.0413,
+          0.0342
+        ],
+        "tilts": [
+          40,
+          40
+        ],
+        "offset_rms_a": 5.57
+      },
+      "progressive_given_thickness": {
+        "score": 0.0403,
+        "folds": [
+          0.0404,
+          0.0402
+        ],
+        "tilts": [
+          40,
+          40
+        ],
+        "offset_rms_a": 5.74
+      },
+      "auto": {
+        "score": 0.03165,
+        "folds": [
+          0.0327,
+          0.0306
+        ],
+        "tilts": [
+          40,
+          40
+        ],
+        "offset_rms_a": 7.09
+      }
+    },
+    {
+      "series": "TS_057",
+      "aretomo2_alignz_px": [
+        374,
+        374
+      ],
+      "progressive": {
+        "score": 0.03645,
+        "folds": [
+          0.0356,
+          0.0373
+        ],
+        "tilts": [
+          36,
+          36
+        ],
+        "offset_rms_a": 8.1
+      },
+      "aretomo2": {
+        "score": 0.036,
+        "folds": [
+          0.0345,
+          0.0375
+        ],
+        "tilts": [
+          36,
+          36
+        ],
+        "offset_rms_a": 9.14
+      },
+      "progressive_given_thickness": {
+        "score": 0.0329,
+        "folds": [
+          0.0308,
+          0.035
+        ],
+        "tilts": [
+          36,
+          36
+        ],
+        "offset_rms_a": 8.27
+      },
+      "auto": {
+        "score": 0.032,
+        "folds": [
+          0.0326,
+          0.0314
+        ],
+        "tilts": [
+          36,
+          36
+        ],
+        "offset_rms_a": 8.49
+      }
+    },
+    {
+      "series": "TS_058",
+      "aretomo2_alignz_px": [
+        365,
+        365
+      ],
+      "progressive": {
+        "score": 0.0301,
+        "folds": [
+          0.0265,
+          0.0337
+        ],
+        "tilts": [
+          36,
+          36
+        ],
+        "offset_rms_a": 8.26
+      },
+      "aretomo2": {
+        "score": 0.0346,
+        "folds": [
+          0.0365,
+          0.0327
+        ],
+        "tilts": [
+          36,
+          36
+        ],
+        "offset_rms_a": 5.99
+      },
+      "progressive_given_thickness": {
+        "score": 0.02785,
+        "folds": [
+          0.0242,
+          0.0315
+        ],
+        "tilts": [
+          36,
+          36
+        ],
+        "offset_rms_a": 10.8
+      },
+      "auto": {
+        "score": 0.0252,
+        "folds": [
+          0.0231,
+          0.0273
+        ],
+        "tilts": [
+          36,
+          36
+        ],
+        "offset_rms_a": 11.32
+      }
+    },
+    {
+      "series": "TS_059",
+      "aretomo2_alignz_px": [
+        365,
+        365
+      ],
+      "progressive": {
+        "score": 0.0227,
+        "folds": [
+          0.0227,
+          0.0227
+        ],
+        "tilts": [
+          34,
+          34
+        ],
+        "offset_rms_a": 9.22
+      },
+      "aretomo2": {
+        "score": 0.02705,
+        "folds": [
+          0.0288,
+          0.0253
+        ],
+        "tilts": [
+          34,
+          34
+        ],
+        "offset_rms_a": 9.36
+      },
+      "progressive_given_thickness": {
+        "score": 0.0238,
+        "folds": [
+          0.0275,
+          0.0201
+        ],
+        "tilts": [
+          34,
+          34
+        ],
+        "offset_rms_a": 9.52
+      },
+      "auto": {
+        "score": 0.02155,
+        "folds": [
+          0.0266,
+          0.0165
+        ],
+        "tilts": [
+          34,
+          34
+        ],
+        "offset_rms_a": 10.56
+      }
+    },
+    {
+      "series": "TS_060",
+      "aretomo2_alignz_px": [
+        297,
+        297
+      ],
+      "progressive": {
+        "score": 0.0433,
+        "folds": [
+          0.0457,
+          0.0409
+        ],
+        "tilts": [
+          32,
+          32
+        ],
+        "offset_rms_a": 3.67
+      },
+      "aretomo2": {
+        "score": 0.0411,
+        "folds": [
+          0.0386,
+          0.0436
+        ],
+        "tilts": [
+          32,
+          32
+        ],
+        "offset_rms_a": 3.76
+      },
+      "progressive_given_thickness": {
+        "score": 0.04085,
+        "folds": [
+          0.0383,
+          0.0434
+        ],
+        "tilts": [
+          32,
+          32
+        ],
+        "offset_rms_a": 6.15
+      },
+      "auto": {
+        "score": 0.036,
+        "folds": [
+          0.036,
+          0.036
+        ],
+        "tilts": [
+          32,
+          32
+        ],
+        "offset_rms_a": 7.13
+      }
+    },
+    {
+      "series": "TS_061",
+      "aretomo2_alignz_px": [
+        365,
+        365
+      ],
+      "progressive": {
+        "score": 0.04095,
+        "folds": [
+          0.0418,
+          0.0401
+        ],
+        "tilts": [
+          36,
+          36
+        ],
+        "offset_rms_a": 6.81
+      },
+      "aretomo2": {
+        "score": 0.04185,
+        "folds": [
+          0.0433,
+          0.0404
+        ],
+        "tilts": [
+          36,
+          36
+        ],
+        "offset_rms_a": 4.32
+      },
+      "progressive_given_thickness": {
+        "score": 0.04,
+        "folds": [
+          0.04,
+          0.04
+        ],
+        "tilts": [
+          36,
+          36
+        ],
+        "offset_rms_a": 6.2
+      },
+      "auto": {
+        "score": 0.03895,
+        "folds": [
+          0.0443,
+          0.0336
+        ],
+        "tilts": [
+          36,
+          36
+        ],
+        "offset_rms_a": 5.97
+      }
+    },
+    {
+      "series": "TS_062",
+      "aretomo2_alignz_px": [
+        259,
+        259
+      ],
+      "progressive": {
+        "score": 0.0584,
+        "folds": [
+          0.0611,
+          0.0557
+        ],
+        "tilts": [
+          37,
+          37
+        ],
+        "offset_rms_a": 2.65
+      },
+      "aretomo2": {
+        "score": 0.05895,
+        "folds": [
+          0.0612,
+          0.0567
+        ],
+        "tilts": [
+          37,
+          37
+        ],
+        "offset_rms_a": 2.64
+      },
+      "progressive_given_thickness": {
+        "score": 0.0584,
+        "folds": [
+          0.0623,
+          0.0545
+        ],
+        "tilts": [
+          37,
+          37
+        ],
+        "offset_rms_a": 2.68
+      },
+      "auto": {
+        "score": 0.0562,
+        "folds": [
+          0.0583,
+          0.0541
+        ],
+        "tilts": [
+          37,
+          37
+        ],
+        "offset_rms_a": 5.97
+      }
+    },
+    {
+      "series": "TS_063",
+      "aretomo2_alignz_px": [
+        274,
+        274
+      ],
+      "progressive": {
+        "score": 0.0625,
+        "folds": [
+          0.0596,
+          0.0654
+        ],
+        "tilts": [
+          27,
+          27
+        ],
+        "offset_rms_a": 2.08
+      },
+      "aretomo2": {
+        "score": 0.0627,
+        "folds": [
+          0.0594,
+          0.066
+        ],
+        "tilts": [
+          27,
+          27
+        ],
+        "offset_rms_a": 2.48
+      },
+      "progressive_given_thickness": {
+        "score": 0.06215,
+        "folds": [
+          0.0602,
+          0.0641
+        ],
+        "tilts": [
+          27,
+          27
+        ],
+        "offset_rms_a": 3.98
+      },
+      "auto": {
+        "score": 0.06005,
+        "folds": [
+          0.0591,
+          0.061
+        ],
+        "tilts": [
+          27,
+          27
+        ],
+        "offset_rms_a": 4.36
+      }
+    },
+    {
+      "series": "TS_065",
+      "aretomo2_alignz_px": [
+        368,
+        368
+      ],
+      "progressive": {
+        "score": 0.0404,
+        "folds": [
+          0.0425,
+          0.0383
+        ],
+        "tilts": [
+          32,
+          32
+        ],
+        "offset_rms_a": 5.75
+      },
+      "aretomo2": {
+        "score": 0.0453,
+        "folds": [
+          0.0447,
+          0.0459
+        ],
+        "tilts": [
+          32,
+          32
+        ],
+        "offset_rms_a": 4.48
+      },
+      "progressive_given_thickness": {
+        "score": 0.0446,
+        "folds": [
+          0.0433,
+          0.0459
+        ],
+        "tilts": [
+          32,
+          32
+        ],
+        "offset_rms_a": 3.45
+      },
+      "auto": {
+        "score": 0.0421,
+        "folds": [
+          0.042,
+          0.0422
+        ],
+        "tilts": [
+          32,
+          32
+        ],
+        "offset_rms_a": 5.26
+      }
+    },
+    {
+      "series": "TS_067",
+      "aretomo2_alignz_px": [
+        302,
+        302
+      ],
+      "progressive": {
+        "score": 0.0849,
+        "folds": [
+          0.0873,
+          0.0825
+        ],
+        "tilts": [
+          40,
+          40
+        ],
+        "offset_rms_a": 4.91
+      },
+      "aretomo2": {
+        "score": 0.0994,
+        "folds": [
+          0.1017,
+          0.0971
+        ],
+        "tilts": [
+          40,
+          40
+        ],
+        "offset_rms_a": 2.67
+      },
+      "progressive_given_thickness": {
+        "score": 0.08805,
+        "folds": [
+          0.0875,
+          0.0886
+        ],
+        "tilts": [
+          40,
+          40
+        ],
+        "offset_rms_a": 4.51
+      },
+      "auto": {
+        "score": 0.0866,
+        "folds": [
+          0.0851,
+          0.0881
+        ],
+        "tilts": [
+          40,
+          40
+        ],
+        "offset_rms_a": 7.68
+      }
+    },
+    {
+      "series": "TS_068",
+      "aretomo2_alignz_px": [
+        356,
+        356
+      ],
+      "progressive": {
+        "score": 0.0819,
+        "folds": [
+          0.0959,
+          0.0679
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 7.22
+      },
+      "aretomo2": {
+        "score": 0.1122,
+        "folds": [
+          0.1159,
+          0.1085
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 5.37
+      },
+      "progressive_given_thickness": {
+        "score": 0.07265,
+        "folds": [
+          0.065,
+          0.0803
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 6.42
+      },
+      "auto": {
+        "score": 0.0488,
+        "folds": [
+          0.0583,
+          0.0393
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 12.4
+      }
+    },
+    {
+      "series": "TS_069",
+      "aretomo2_alignz_px": [
+        365,
+        365
+      ],
+      "progressive": {
+        "score": 0.03135,
+        "folds": [
+          0.0318,
+          0.0309
+        ],
+        "tilts": [
+          37,
+          37
+        ],
+        "offset_rms_a": 9.59
+      },
+      "aretomo2": {
+        "score": 0.033,
+        "folds": [
+          0.0356,
+          0.0304
+        ],
+        "tilts": [
+          37,
+          37
+        ],
+        "offset_rms_a": 9.14
+      },
+      "progressive_given_thickness": {
+        "score": 0.0299,
+        "folds": [
+          0.0328,
+          0.027
+        ],
+        "tilts": [
+          37,
+          37
+        ],
+        "offset_rms_a": 7.13
+      },
+      "auto": {
+        "score": 0.01615,
+        "folds": [
+          0.0122,
+          0.0201
+        ],
+        "tilts": [
+          37,
+          37
+        ],
+        "offset_rms_a": 13.09
+      }
+    },
+    {
+      "series": "TS_079",
+      "aretomo2_alignz_px": [
+        213,
+        213
+      ],
+      "progressive": {
+        "score": 0.0638,
+        "folds": [
+          0.0648,
+          0.0628
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 3.16
+      },
+      "aretomo2": {
+        "score": 0.06235,
+        "folds": [
+          0.0627,
+          0.062
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 2.9
+      },
+      "progressive_given_thickness": {
+        "score": 0.063,
+        "folds": [
+          0.0628,
+          0.0632
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 3.02
+      },
+      "auto": {
+        "score": 0.0561,
+        "folds": [
+          0.0579,
+          0.0543
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 5.68
+      }
+    },
+    {
+      "series": "TS_080",
+      "aretomo2_alignz_px": [
+        263,
+        263
+      ],
+      "progressive": {
+        "score": 0.0507,
+        "folds": [
+          0.0487,
+          0.0527
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 6.16
+      },
+      "aretomo2": {
+        "score": 0.0498,
+        "folds": [
+          0.0476,
+          0.052
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 5.13
+      },
+      "progressive_given_thickness": {
+        "score": 0.0501,
+        "folds": [
+          0.0495,
+          0.0507
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 5.46
+      },
+      "auto": {
+        "score": 0.04435,
+        "folds": [
+          0.0424,
+          0.0463
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 7.79
+      }
+    },
+    {
+      "series": "TS_081",
+      "aretomo2_alignz_px": [
+        258,
+        258
+      ],
+      "progressive": {
+        "score": 0.05205,
+        "folds": [
+          0.0517,
+          0.0524
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 5.77
+      },
+      "aretomo2": {
+        "score": 0.0485,
+        "folds": [
+          0.0488,
+          0.0482
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 4.56
+      },
+      "progressive_given_thickness": {
+        "score": 0.05165,
+        "folds": [
+          0.0551,
+          0.0482
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 4.34
+      },
+      "auto": {
+        "score": 0.0448,
+        "folds": [
+          0.0467,
+          0.0429
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 8.22
+      }
+    },
+    {
+      "series": "TS_082",
+      "aretomo2_alignz_px": [
+        291,
+        291
+      ],
+      "progressive": {
+        "score": 0.05645,
+        "folds": [
+          0.0584,
+          0.0545
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 7.35
+      },
+      "aretomo2": {
+        "score": 0.0583,
+        "folds": [
+          0.0598,
+          0.0568
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 5.8
+      },
+      "progressive_given_thickness": {
+        "score": 0.05615,
+        "folds": [
+          0.0582,
+          0.0541
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 7.22
+      },
+      "auto": {
+        "score": 0.05585,
+        "folds": [
+          0.0531,
+          0.0586
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 7.52
+      }
+    },
+    {
+      "series": "TS_083",
+      "aretomo2_alignz_px": [
+        297,
+        297
+      ],
+      "progressive": {
+        "score": 0.0502,
+        "folds": [
+          0.0516,
+          0.0488
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 4.53
+      },
+      "aretomo2": {
+        "score": 0.0499,
+        "folds": [
+          0.0522,
+          0.0476
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 4.74
+      },
+      "progressive_given_thickness": {
+        "score": 0.0508,
+        "folds": [
+          0.0518,
+          0.0498
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 4.73
+      },
+      "auto": {
+        "score": 0.0491,
+        "folds": [
+          0.0484,
+          0.0498
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 7.51
+      }
+    },
+    {
+      "series": "TS_084",
+      "aretomo2_alignz_px": [
+        356,
+        356
+      ],
+      "progressive": {
+        "score": 0.0404,
+        "folds": [
+          0.0405,
+          0.0403
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 6.4
+      },
+      "aretomo2": {
+        "score": 0.03835,
+        "folds": [
+          0.0385,
+          0.0382
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 5.75
+      },
+      "progressive_given_thickness": {
+        "score": 0.04015,
+        "folds": [
+          0.0401,
+          0.0402
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 8.27
+      },
+      "auto": {
+        "score": 0.03375,
+        "folds": [
+          0.0313,
+          0.0362
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 9.99
+      }
+    },
+    {
+      "series": "TS_085",
+      "aretomo2_alignz_px": [
+        229,
+        229
+      ],
+      "progressive": {
+        "score": 0.11185,
+        "folds": [
+          0.1213,
+          0.1024
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 4.98
+      },
+      "aretomo2": {
+        "score": 0.1165,
+        "folds": [
+          0.1247,
+          0.1083
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 4.38
+      },
+      "progressive_given_thickness": {
+        "score": 0.11195,
+        "folds": [
+          0.1192,
+          0.1047
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 4.91
+      },
+      "auto": {
+        "score": 0.11595,
+        "folds": [
+          0.1132,
+          0.1187
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 2.45
+      }
+    },
+    {
+      "series": "TS_086",
+      "aretomo2_alignz_px": [
+        272,
+        272
+      ],
+      "progressive": {
+        "score": 0.0945,
+        "folds": [
+          0.0925,
+          0.0965
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 2.38
+      },
+      "aretomo2": {
+        "score": 0.09425,
+        "folds": [
+          0.0907,
+          0.0978
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 2.53
+      },
+      "progressive_given_thickness": {
+        "score": 0.09405,
+        "folds": [
+          0.0916,
+          0.0965
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 3.14
+      },
+      "auto": {
+        "score": 0.0976,
+        "folds": [
+          0.0948,
+          0.1004
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 2.34
+      }
+    },
+    {
+      "series": "TS_087",
+      "aretomo2_alignz_px": [
+        231,
+        231
+      ],
+      "progressive": {
+        "score": 0.0619,
+        "folds": [
+          0.0621,
+          0.0617
+        ],
+        "tilts": [
+          39,
+          39
+        ],
+        "offset_rms_a": 6.35
+      },
+      "aretomo2": {
+        "score": 0.05995,
+        "folds": [
+          0.0607,
+          0.0592
+        ],
+        "tilts": [
+          39,
+          39
+        ],
+        "offset_rms_a": 2.66
+      },
+      "progressive_given_thickness": {
+        "score": 0.0595,
+        "folds": [
+          0.0619,
+          0.0571
+        ],
+        "tilts": [
+          39,
+          39
+        ],
+        "offset_rms_a": 4.93
+      },
+      "auto": {
+        "score": 0.0647,
+        "folds": [
+          0.0669,
+          0.0625
+        ],
+        "tilts": [
+          39,
+          39
+        ],
+        "offset_rms_a": 3.93
+      }
+    },
+    {
+      "series": "TS_090",
+      "aretomo2_alignz_px": [
+        307,
+        307
+      ],
+      "progressive": {
+        "score": 0.05525,
+        "folds": [
+          0.0556,
+          0.0549
+        ],
+        "tilts": [
+          36,
+          36
+        ],
+        "offset_rms_a": 3.45
+      },
+      "aretomo2": {
+        "score": 0.0528,
+        "folds": [
+          0.0526,
+          0.053
+        ],
+        "tilts": [
+          36,
+          36
+        ],
+        "offset_rms_a": 3.9
+      },
+      "progressive_given_thickness": {
+        "score": 0.05425,
+        "folds": [
+          0.0548,
+          0.0537
+        ],
+        "tilts": [
+          36,
+          36
+        ],
+        "offset_rms_a": 3.49
+      },
+      "auto": {
+        "score": 0.0472,
+        "folds": [
+          0.0458,
+          0.0486
+        ],
+        "tilts": [
+          36,
+          36
+        ],
+        "offset_rms_a": 9.96
+      }
+    },
+    {
+      "series": "TS_092",
+      "aretomo2_alignz_px": [
+        296,
+        296
+      ],
+      "progressive": {
+        "score": 0.0283,
+        "folds": [
+          0.0258,
+          0.0308
+        ],
+        "tilts": [
+          36,
+          36
+        ],
+        "offset_rms_a": 6.98
+      },
+      "aretomo2": {
+        "score": 0.02735,
+        "folds": [
+          0.025,
+          0.0297
+        ],
+        "tilts": [
+          36,
+          36
+        ],
+        "offset_rms_a": 5.92
+      },
+      "progressive_given_thickness": {
+        "score": 0.0282,
+        "folds": [
+          0.0249,
+          0.0315
+        ],
+        "tilts": [
+          36,
+          36
+        ],
+        "offset_rms_a": 5.87
+      },
+      "auto": {
+        "score": 0.026,
+        "folds": [
+          0.0269,
+          0.0251
+        ],
+        "tilts": [
+          36,
+          36
+        ],
+        "offset_rms_a": 8.55
+      }
+    },
+    {
+      "series": "TS_094",
+      "aretomo2_alignz_px": [
+        332,
+        332
+      ],
+      "progressive": {
+        "score": 0.0494,
+        "folds": [
+          0.0446,
+          0.0542
+        ],
+        "tilts": [
+          35,
+          35
+        ],
+        "offset_rms_a": 7.87
+      },
+      "aretomo2": {
+        "score": 0.0532,
+        "folds": [
+          0.0516,
+          0.0548
+        ],
+        "tilts": [
+          35,
+          35
+        ],
+        "offset_rms_a": 4.29
+      },
+      "progressive_given_thickness": {
+        "score": 0.05,
+        "folds": [
+          0.0488,
+          0.0512
+        ],
+        "tilts": [
+          35,
+          35
+        ],
+        "offset_rms_a": 7.19
+      },
+      "auto": {
+        "score": 0.03245,
+        "folds": [
+          0.0245,
+          0.0404
+        ],
+        "tilts": [
+          35,
+          35
+        ],
+        "offset_rms_a": 8.98
+      }
+    },
+    {
+      "series": "TS_095",
+      "aretomo2_alignz_px": [
+        365,
+        365
+      ],
+      "progressive": {
+        "score": 0.02915,
+        "folds": [
+          0.0282,
+          0.0301
+        ],
+        "tilts": [
+          38,
+          38
+        ],
+        "offset_rms_a": 8.55
+      },
+      "aretomo2": {
+        "score": 0.0307,
+        "folds": [
+          0.0307,
+          0.0307
+        ],
+        "tilts": [
+          38,
+          37
+        ],
+        "offset_rms_a": 10.04
+      },
+      "progressive_given_thickness": {
+        "score": 0.02935,
+        "folds": [
+          0.0302,
+          0.0285
+        ],
+        "tilts": [
+          38,
+          38
+        ],
+        "offset_rms_a": 9.64
+      },
+      "auto": {
+        "score": 0.0191,
+        "folds": [
+          0.0174,
+          0.0208
+        ],
+        "tilts": [
+          38,
+          38
+        ],
+        "offset_rms_a": 13.51
+      }
+    },
+    {
+      "series": "TS_096",
+      "aretomo2_alignz_px": [
+        287,
+        287
+      ],
+      "progressive": {
+        "score": 0.03415,
+        "folds": [
+          0.0349,
+          0.0334
+        ],
+        "tilts": [
+          38,
+          38
+        ],
+        "offset_rms_a": 6.95
+      },
+      "aretomo2": {
+        "score": 0.03325,
+        "folds": [
+          0.0325,
+          0.034
+        ],
+        "tilts": [
+          38,
+          38
+        ],
+        "offset_rms_a": 7.73
+      },
+      "progressive_given_thickness": {
+        "score": 0.03395,
+        "folds": [
+          0.0313,
+          0.0366
+        ],
+        "tilts": [
+          38,
+          38
+        ],
+        "offset_rms_a": 8.55
+      },
+      "auto": {
+        "score": 0.0314,
+        "folds": [
+          0.0303,
+          0.0325
+        ],
+        "tilts": [
+          38,
+          38
+        ],
+        "offset_rms_a": 8.65
+      }
+    },
+    {
+      "series": "TS_098",
+      "aretomo2_alignz_px": [
+        228,
+        228
+      ],
+      "progressive": {
+        "score": 0.10525,
+        "folds": [
+          0.1061,
+          0.1044
+        ],
+        "tilts": [
+          36,
+          36
+        ],
+        "offset_rms_a": 6.42
+      },
+      "aretomo2": {
+        "score": 0.10825,
+        "folds": [
+          0.1117,
+          0.1048
+        ],
+        "tilts": [
+          36,
+          36
+        ],
+        "offset_rms_a": 2.13
+      },
+      "progressive_given_thickness": {
+        "score": 0.1032,
+        "folds": [
+          0.1036,
+          0.1028
+        ],
+        "tilts": [
+          36,
+          36
+        ],
+        "offset_rms_a": 5.68
+      },
+      "auto": {
+        "score": 0.0995,
+        "folds": [
+          0.1082,
+          0.0908
+        ],
+        "tilts": [
+          36,
+          36
+        ],
+        "offset_rms_a": 4.59
+      }
+    },
+    {
+      "series": "TS_099",
+      "aretomo2_alignz_px": [
+        247,
+        247
+      ],
+      "progressive": {
+        "score": 0.1006,
+        "folds": [
+          0.0977,
+          0.1035
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 1.87
+      },
+      "aretomo2": {
+        "score": 0.10045,
+        "folds": [
+          0.0954,
+          0.1055
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 2.32
+      },
+      "progressive_given_thickness": {
+        "score": 0.10025,
+        "folds": [
+          0.095,
+          0.1055
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 2.52
+      },
+      "auto": {
+        "score": 0.10025,
+        "folds": [
+          0.0954,
+          0.1051
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 1.94
+      }
+    },
+    {
+      "series": "TS_100",
+      "aretomo2_alignz_px": [
+        279,
+        279
+      ],
+      "progressive": {
+        "score": 0.05695,
+        "folds": [
+          0.0591,
+          0.0548
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 4.81
+      },
+      "aretomo2": {
+        "score": 0.05485,
+        "folds": [
+          0.0544,
+          0.0553
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 3.72
+      },
+      "progressive_given_thickness": {
+        "score": 0.0566,
+        "folds": [
+          0.0595,
+          0.0537
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 5.71
+      },
+      "auto": {
+        "score": 0.0584,
+        "folds": [
+          0.0614,
+          0.0554
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 6.11
+      }
+    },
+    {
+      "series": "TS_101",
+      "aretomo2_alignz_px": [
+        232,
+        232
+      ],
+      "progressive": {
+        "score": 0.08835,
+        "folds": [
+          0.0886,
+          0.0881
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 2.96
+      },
+      "aretomo2": {
+        "score": 0.08735,
+        "folds": [
+          0.0858,
+          0.0889
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 3.26
+      },
+      "progressive_given_thickness": {
+        "score": 0.0876,
+        "folds": [
+          0.0872,
+          0.088
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 3.15
+      },
+      "auto": {
+        "score": 0.08615,
+        "folds": [
+          0.0851,
+          0.0872
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 3.75
+      }
+    },
+    {
+      "series": "TS_102",
+      "aretomo2_alignz_px": [
+        223,
+        223
+      ],
+      "progressive": {
+        "score": 0.0856,
+        "folds": [
+          0.0842,
+          0.087
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 5.24
+      },
+      "aretomo2": {
+        "score": 0.08525,
+        "folds": [
+          0.0851,
+          0.0854
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 2.89
+      },
+      "progressive_given_thickness": {
+        "score": 0.08595,
+        "folds": [
+          0.0839,
+          0.088
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 5.42
+      },
+      "auto": {
+        "score": 0.08115,
+        "folds": [
+          0.0808,
+          0.0815
+        ],
+        "tilts": [
+          41,
+          41
+        ],
+        "offset_rms_a": 8.24
+      }
+    }
+  ]
+}

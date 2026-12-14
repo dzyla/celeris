@@ -1,0 +1,50 @@
+{
+ "objects": [
+  {
+   "map": {
+    "path": "figs/domeS3.mrc"
+   },
+   "level": {
+    "sigma": 2.5
+   },
+   "color": "#F2B33D",
+   "size": 384,
+   "dust": true,
+   "smooth": false
+  }
+ ],
+ "camera": {
+  "axis": "z",
+  "turn_deg": [
+   0,
+   0,
+   0
+  ],
+  "zoom": 1.1
+ },
+ "render_mode": "soft_studio",
+ "graphics": {
+  "raytrace": "progressive",
+  "rtLights": "sun",
+  "rtRoughness": 0.55,
+  "rtReflectivity": 0.03,
+  "specular": 0.25,
+  "rtLightSize": 0.3,
+  "rtEnvironment": 0.95,
+  "rtAoRadius": 20,
+  "rtAoStrength": 1.0,
+  "rtBounces": 2,
+  "rtDenoise": 0.5,
+  "rtTone": "filmic",
+  "exposure": 0.45,
+  "contrast": 1.1,
+  "saturation": 1.05,
+  "fov": 24,
+  "projection": "perspective",
+  "azimuth": 35,
+  "elevation": 40,
+  "dof": 0,
+  "fog": 0
+ },
+ "background": "transparent"
+}

@@ -1,0 +1,15 @@
+{
+ "name": "t20s",
+ "title": "T20S proteasome, EMPIAR-10025 (cryoSPARC tutorial subset, 20 movies)",
+ "source": "EMPIAR-10025 (Campbell et al. 2015): K2 super-resolution TIFF movies as in cryoSPARC's tutorial, 300 kV, 0.6575 A/px super-resolution, 53 e/A2",
+ "movies": "$CELERIS_E2E_DATA/t20s/*.frames.tif",
+ "gain": "$CELERIS_E2E_DATA/t20s/norm-amibox05-0.mrc",
+ "acquisition": {"apix": 0.6575, "bin": 2.0, "kv": 300.0, "cs_mm": 2.7, "amp_contrast": 0.1, "dose_total": 53.0},
+ "sym": "D7",
+ "diameter_a": 150.0,
+ "model": "3J9I",
+ "model_dir": "$CELERIS_E2E_DATA/models",
+ "bands": [[8, 5], [5, 4], [4, 3.5], [3.5, 3.0]],
+ "post": ["CtfRefine", "Refine3D", "Polish", "Refine3D"],
+ "reference": "cryoSPARC tutorial on these 20 movies: ~3 A (cryoSPARC guide); EMD-6287 2.8 A from all 196 movies"
+}

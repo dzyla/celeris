@@ -1,0 +1,2739 @@
+{
+"seed": 20261121,
+"released": [
+"2026-05-01",
+"2026-08-31"
+],
+"atoms": [
+2000,
+40000
+],
+"date": "2026-11-21",
+"counts": {
+"symmetric / c3 / fine": 17,
+"symmetric / high / coarse": 38,
+"symmetric / high / fine": 62,
+"protein-DNA / any / fine": 103,
+"protein-DNA / any / coarse": 101,
+"protein-RNA / any / fine": 66,
+"protein-RNA / any / coarse": 53,
+"glycoprotein / olink / fine": 129,
+"glycoprotein / any / coarse": 81,
+"glycoprotein / any / fine": 129,
+"modified residue + ligand / any / fine": 64,
+"modified residue + ligand / any / coarse": 31,
+"membrane / any / fine": 243,
+"membrane / any / coarse": 178,
+"soluble / any / fine": 468,
+"soluble / any / coarse": 482
+},
+"entries": [
+{
+"pdb": "9tcc",
+"emd": 55790,
+"res": 3.11,
+"atoms": 25863,
+"residues": 3219,
+"box": [
+256,
+256,
+256
+],
+"apix": 1.2924,
+"halves": true,
+"half_files": [
+"emd_55790_half_map_2.map.gz",
+"emd_55790_half_map_1.map.gz"
+],
+"title": "African Horse Sickness Virus serotype 4 VP2 homotrimer",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"category": "symmetric",
+"slot": 1,
+"pool": "c3",
+"bin": "fine",
+"sym": "C3",
+"released": "2026-07-22",
+"keywords": "VIRAL PROTEIN",
+"chains_uniprot": {
+"A": [
+"A0A0B5GT51"
+],
+"B": [
+"A0A0B5GT51"
+],
+"C": [
+"A0A0B5GT51"
+]
+},
+"entities": [
+{
+"entity": "9TCC_1",
+"type": "Protein",
+"chains": [
+"A",
+"B",
+"C"
+],
+"uniprot": [
+"A0A0B5GT51"
+],
+"length": 1073
+}
+],
+"dna": 0,
+"rna": 0
+},
+{
+"pdb": "32zb",
+"emd": 59280,
+"res": 3.24,
+"atoms": 10656,
+"residues": 1410,
+"box": [
+336,
+336,
+336
+],
+"apix": 0.829,
+"halves": true,
+"half_files": [
+"emd_59280_half_map_1.map.gz",
+"emd_59280_half_map_2.map.gz"
+],
+"title": "Cryo-EM structure of native, mature HERV-K hexameric capsomer",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"category": "symmetric",
+"slot": 2,
+"pool": "high",
+"bin": "coarse",
+"sym": "C6",
+"released": "2026-08-19",
+"keywords": "VIRAL PROTEIN",
+"chains_uniprot": {
+"A": [
+"P62685"
+],
+"B": [
+"P62685"
+],
+"C": [
+"P62685"
+],
+"D": [
+"P62685"
+],
+"E": [
+"P62685"
+],
+"F": [
+"P62685"
+]
+},
+"entities": [
+{
+"entity": "32ZB_1",
+"type": "Protein",
+"chains": [
+"A",
+"B",
+"C",
+"D",
+"E",
+"F"
+],
+"uniprot": [
+"P62685"
+],
+"length": 235
+}
+],
+"dna": 0,
+"rna": 0
+},
+{
+"pdb": "37xd",
+"emd": 78594,
+"res": 2.62,
+"atoms": 15200,
+"residues": 2800,
+"box": [
+256,
+256,
+256
+],
+"apix": 0.94,
+"halves": true,
+"half_files": [
+"emd_78594_half_map_2.map.gz",
+"emd_78594_half_map_1.map.gz"
+],
+"title": "Cryo-EM Structure of GTP Cyclohydrolase I from Candida albicans at 2.6 A",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"category": "symmetric",
+"slot": 3,
+"pool": "high",
+"bin": "fine",
+"sym": "D5",
+"released": "2026-08-19",
+"keywords": "ANTIFUNGAL PROTEIN",
+"chains_uniprot": {
+"A": [
+"C4YRY1"
+],
+"B": [
+"C4YRY1"
+],
+"C": [
+"C4YRY1"
+],
+"D": [
+"C4YRY1"
+],
+"E": [
+"C4YRY1"
+],
+"F": [
+"C4YRY1"
+],
+"G": [
+"C4YRY1"
+],
+"H": [
+"C4YRY1"
+],
+"I": [
+"C4YRY1"
+],
+"J": [
+"C4YRY1"
+]
+},
+"entities": [
+{
+"entity": "37XD_1",
+"type": "Protein",
+"chains": [
+"A",
+"B",
+"C",
+"D",
+"E",
+"F",
+"G",
+"H",
+"I",
+"J"
+],
+"uniprot": [
+"C4YRY1"
+],
+"length": 280
+}
+],
+"dna": 0,
+"rna": 0
+},
+{
+"pdb": "9wq7",
+"emd": 66161,
+"res": 2.72,
+"atoms": 33146,
+"residues": 4699,
+"box": [
+320,
+320,
+320
+],
+"apix": 0.93,
+"halves": true,
+"half_files": [
+"emd_66161_half_map_1.map.gz",
+"emd_66161_half_map_2.map.gz"
+],
+"title": "Structure of yeast Pol II-Elf1 complex containing a cisplatin-ICL lesion at +7 position.",
+"na": 3,
+"glycan": 0,
+"ligand": 3,
+"category": "protein-DNA",
+"slot": 1,
+"pool": "any",
+"bin": "fine",
+"sym": "C1",
+"released": "2026-06-24",
+"keywords": "TRANSCRIPTION",
+"chains_uniprot": {
+"I": [
+"P27999"
+],
+"H": [
+"P20436"
+],
+"G": [
+"P34087"
+],
+"F": [
+"P20435"
+],
+"E": [
+"P20434"
+],
+"D": [
+"P20433"
+],
+"C": [
+"P16370"
+],
+"B": [
+"P08518"
+],
+"Q": [
+"P36053"
+],
+"L": [
+"P40422"
+],
+"K": [
+"P38902"
+],
+"J": [
+"P22139"
+],
+"A": [
+"P04050"
+]
+},
+"entities": [
+{
+"entity": "9WQ7_9",
+"type": "Protein",
+"chains": [
+"I"
+],
+"uniprot": [
+"P27999"
+],
+"length": 122
+},
+{
+"entity": "9WQ7_8",
+"type": "Protein",
+"chains": [
+"H"
+],
+"uniprot": [
+"P20436"
+],
+"length": 146
+},
+{
+"entity": "9WQ7_7",
+"type": "Protein",
+"chains": [
+"G"
+],
+"uniprot": [
+"P34087"
+],
+"length": 171
+},
+{
+"entity": "9WQ7_6",
+"type": "Protein",
+"chains": [
+"F"
+],
+"uniprot": [
+"P20435"
+],
+"length": 155
+},
+{
+"entity": "9WQ7_5",
+"type": "Protein",
+"chains": [
+"E"
+],
+"uniprot": [
+"P20434"
+],
+"length": 215
+},
+{
+"entity": "9WQ7_4",
+"type": "Protein",
+"chains": [
+"D"
+],
+"uniprot": [
+"P20433"
+],
+"length": 221
+},
+{
+"entity": "9WQ7_3",
+"type": "Protein",
+"chains": [
+"C"
+],
+"uniprot": [
+"P16370"
+],
+"length": 318
+},
+{
+"entity": "9WQ7_2",
+"type": "Protein",
+"chains": [
+"B"
+],
+"uniprot": [
+"P08518"
+],
+"length": 1224
+},
+{
+"entity": "9WQ7_16",
+"type": "DNA",
+"chains": [
+"T"
+],
+"uniprot": [],
+"length": 25
+},
+{
+"entity": "9WQ7_15",
+"type": "Protein",
+"chains": [
+"Q"
+],
+"uniprot": [
+"P36053"
+],
+"length": 85
+},
+{
+"entity": "9WQ7_14",
+"type": "RNA",
+"chains": [
+"P"
+],
+"uniprot": [],
+"length": 6
+},
+{
+"entity": "9WQ7_13",
+"type": "DNA",
+"chains": [
+"N"
+],
+"uniprot": [],
+"length": 18
+},
+{
+"entity": "9WQ7_12",
+"type": "Protein",
+"chains": [
+"L"
+],
+"uniprot": [
+"P40422"
+],
+"length": 70
+},
+{
+"entity": "9WQ7_11",
+"type": "Protein",
+"chains": [
+"K"
+],
+"uniprot": [
+"P38902"
+],
+"length": 120
+},
+{
+"entity": "9WQ7_10",
+"type": "Protein",
+"chains": [
+"J"
+],
+"uniprot": [
+"P22139"
+],
+"length": 70
+},
+{
+"entity": "9WQ7_1",
+"type": "Protein",
+"chains": [
+"A"
+],
+"uniprot": [
+"P04050"
+],
+"length": 1733
+}
+],
+"dna": 2,
+"rna": 1
+},
+{
+"pdb": "9wdw",
+"emd": 65908,
+"res": 3.36,
+"atoms": 31184,
+"residues": 4010,
+"box": [
+400,
+400,
+400
+],
+"apix": 0.96,
+"halves": true,
+"half_files": [
+"emd_65908_half_map_2.map.gz",
+"emd_65908_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of helicase DruE in the Druantia anti-phage system elucidates its anti-phage mechanism",
+"na": 1,
+"glycan": 0,
+"ligand": 2,
+"category": "protein-DNA",
+"slot": 2,
+"pool": "any",
+"bin": "coarse",
+"sym": "C1",
+"released": "2026-08-26",
+"keywords": "HYDROLASE",
+"chains_uniprot": {
+"A": [
+"Q4KCB1"
+],
+"B": [
+"Q4KCB1"
+]
+},
+"entities": [
+{
+"entity": "9WDW_2",
+"type": "DNA",
+"chains": [
+"C"
+],
+"uniprot": [],
+"length": 70
+},
+{
+"entity": "9WDW_1",
+"type": "Protein",
+"chains": [
+"A",
+"B"
+],
+"uniprot": [
+"Q4KCB1"
+],
+"length": 1970
+}
+],
+"dna": 1,
+"rna": 0
+},
+{
+"pdb": "24nd",
+"emd": 69684,
+"res": 2.68,
+"atoms": 25339,
+"residues": 3250,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.82400006,
+"halves": true,
+"half_files": [
+"emd_69684_half_map_2.map.gz",
+"emd_69684_half_map_1.map.gz"
+],
+"title": "DRT4 homohexamer with dGTP, ssRNA (local refinement)",
+"na": 1,
+"glycan": 0,
+"ligand": 2,
+"category": "protein-RNA",
+"slot": 1,
+"pool": "any",
+"bin": "fine",
+"sym": "C1",
+"released": "2026-05-27",
+"keywords": "IMMUNE SYSTEM",
+"chains_uniprot": {
+"A": [
+"A0A628R156"
+],
+"B": [
+"A0A628R156"
+],
+"C": [
+"A0A628R156"
+],
+"D": [
+"A0A628R156"
+],
+"E": [
+"A0A628R156"
+],
+"F": [
+"A0A628R156"
+]
+},
+"entities": [
+{
+"entity": "24ND_1",
+"type": "Protein",
+"chains": [
+"A",
+"B",
+"C",
+"D",
+"E",
+"F"
+],
+"uniprot": [
+"A0A628R156"
+],
+"length": 540
+},
+{
+"entity": "24ND_2",
+"type": "RNA",
+"chains": [
+"G"
+],
+"uniprot": [],
+"length": 10
+}
+],
+"dna": 0,
+"rna": 1
+},
+{
+"pdb": "9ypf",
+"emd": 73296,
+"res": 3.5,
+"atoms": 13114,
+"residues": 1918,
+"box": [
+300,
+300,
+300
+],
+"apix": 0.73,
+"halves": true,
+"half_files": [
+"emd_73296_half_map_2.map.gz",
+"emd_73296_half_map_1.map.gz"
+],
+"title": "S. aureus YhaM D193A hexamer, 3 NTDs, hairpin RNA substrate",
+"na": 1,
+"glycan": 0,
+"ligand": 2,
+"category": "protein-RNA",
+"slot": 2,
+"pool": "any",
+"bin": "coarse",
+"sym": "C1",
+"released": "2026-06-10",
+"keywords": "RNA BINDING PROTEIN / RNA",
+"chains_uniprot": {
+"A": [
+"Q2G2T1"
+],
+"B": [
+"Q2G2T1"
+],
+"C": [
+"Q2G2T1"
+],
+"D": [
+"Q2G2T1"
+],
+"E": [
+"Q2G2T1"
+],
+"F": [
+"Q2G2T1"
+]
+},
+"entities": [
+{
+"entity": "9YPF_2",
+"type": "RNA",
+"chains": [
+"G"
+],
+"uniprot": [],
+"length": 40
+},
+{
+"entity": "9YPF_1",
+"type": "Protein",
+"chains": [
+"A",
+"B",
+"C",
+"D",
+"E",
+"F"
+],
+"uniprot": [
+"Q2G2T1"
+],
+"length": 313
+}
+],
+"dna": 0,
+"rna": 1
+},
+{
+"pdb": "9q3x",
+"emd": 72216,
+"res": 3.64,
+"atoms": 25890,
+"residues": 3909,
+"box": [
+400,
+400,
+400
+],
+"apix": 0.8893,
+"halves": true,
+"half_files": [
+"emd_72216_half_map_1.map.gz",
+"emd_72216_half_map_2.map.gz"
+],
+"title": "The CryoEM structure of Rhesus macaque 1G3 and PGT121 Fabs in complex with BG505 SOSIP.664",
+"na": 0,
+"glycan": 5,
+"ligand": 1,
+"category": "glycoprotein",
+"slot": 2,
+"pool": "any",
+"bin": "coarse",
+"sym": "C3",
+"released": "2026-05-27",
+"keywords": "VIRAL PROTEIN / IMMUNE SYSTEM",
+"chains_uniprot": {
+"e": [],
+"l": [],
+"m": [],
+"d": [],
+"h": [],
+"k": [],
+"E": [],
+"L": [],
+"M": [],
+"D": [],
+"H": [],
+"K": [],
+"B": [
+"Q2N0S5"
+],
+"C": [
+"Q2N0S5"
+],
+"J": [
+"Q2N0S5"
+],
+"A": [
+"Q2N0S5"
+],
+"G": [
+"Q2N0S5"
+],
+"I": [
+"Q2N0S5"
+]
+},
+"entities": [
+{
+"entity": "9Q3X_6",
+"type": "Protein",
+"chains": [
+"e",
+"l",
+"m"
+],
+"uniprot": [],
+"length": 213
+},
+{
+"entity": "9Q3X_5",
+"type": "Protein",
+"chains": [
+"d",
+"h",
+"k"
+],
+"uniprot": [],
+"length": 235
+},
+{
+"entity": "9Q3X_4",
+"type": "Protein",
+"chains": [
+"E",
+"L",
+"M"
+],
+"uniprot": [],
+"length": 106
+},
+{
+"entity": "9Q3X_3",
+"type": "Protein",
+"chains": [
+"D",
+"H",
+"K"
+],
+"uniprot": [],
+"length": 115
+},
+{
+"entity": "9Q3X_2",
+"type": "Protein",
+"chains": [
+"B",
+"C",
+"J"
+],
+"uniprot": [
+"Q2N0S5"
+],
+"length": 153
+},
+{
+"entity": "9Q3X_1",
+"type": "Protein",
+"chains": [
+"A",
+"G",
+"I"
+],
+"uniprot": [
+"Q2N0S5"
+],
+"length": 481
+}
+],
+"dna": 0,
+"rna": 0
+},
+{
+"pdb": "9u4o",
+"emd": 63852,
+"res": 2.77,
+"atoms": 6587,
+"residues": 885,
+"box": [
+240,
+240,
+240
+],
+"apix": 1.1066998,
+"halves": true,
+"half_files": [
+"emd_63852_half_map_2.map.gz",
+"emd_63852_half_map_1.map.gz"
+],
+"title": "Cryo-EM Structure of Human ACE2 Complexed with RacCS20637 RBD",
+"na": 0,
+"glycan": 2,
+"ligand": 1,
+"category": "glycoprotein",
+"slot": 3,
+"pool": "any",
+"bin": "fine",
+"sym": "C1",
+"released": "2026-06-17",
+"keywords": "VIRAL PROTEIN",
+"chains_uniprot": {
+"B": [
+"A0AAN0NP16"
+],
+"A": [
+"Q9BYF1"
+]
+},
+"entities": [
+{
+"entity": "9U4O_2",
+"type": "Protein",
+"chains": [
+"B"
+],
+"uniprot": [
+"A0AAN0NP16"
+],
+"length": 248
+},
+{
+"entity": "9U4O_1",
+"type": "Protein",
+"chains": [
+"A"
+],
+"uniprot": [
+"Q9BYF1"
+],
+"length": 637
+}
+],
+"dna": 0,
+"rna": 0
+},
+{
+"pdb": "9kof",
+"emd": 62474,
+"res": 3.07,
+"atoms": 13225,
+"residues": 2212,
+"box": [
+288,
+288,
+288
+],
+"apix": 1.077,
+"halves": true,
+"half_files": [
+"emd_62474_half_map_2.map.gz",
+"emd_62474_half_map_1.map.gz"
+],
+"title": "Structure of human PRC2 with SAH and H3K27me3 peptide",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"modified": [
+"M3L"
+],
+"category": "modified residue + ligand",
+"slot": 1,
+"pool": "any",
+"bin": "fine",
+"sym": "C1",
+"released": "2026-06-17",
+"keywords": "GENE REGULATION",
+"chains_uniprot": {
+"A": [
+"Q15910"
+],
+"C": [],
+"E": [],
+"D": [
+"O75530"
+],
+"G": [
+"Q15022"
+],
+"F": [
+"Q6ZN18"
+],
+"H": [
+"Q09028"
+]
+},
+"entities": [
+{
+"entity": "9KOF_1",
+"type": "Protein",
+"chains": [
+"A"
+],
+"uniprot": [
+"Q15910"
+],
+"length": 718
+},
+{
+"entity": "9KOF_2",
+"type": "Protein",
+"chains": [
+"C",
+"E"
+],
+"uniprot": [],
+"length": 7
+},
+{
+"entity": "9KOF_3",
+"type": "Protein",
+"chains": [
+"D"
+],
+"uniprot": [
+"O75530"
+],
+"length": 370
+},
+{
+"entity": "9KOF_4",
+"type": "Protein",
+"chains": [
+"G"
+],
+"uniprot": [
+"Q15022"
+],
+"length": 597
+},
+{
+"entity": "9KOF_5",
+"type": "Protein",
+"chains": [
+"F"
+],
+"uniprot": [
+"Q6ZN18"
+],
+"length": 106
+},
+{
+"entity": "9KOF_6",
+"type": "Protein",
+"chains": [
+"H"
+],
+"uniprot": [
+"Q09028"
+],
+"length": 407
+}
+],
+"dna": 0,
+"rna": 0
+},
+{
+"pdb": "9pu5",
+"emd": 71869,
+"res": 3.5,
+"atoms": 14466,
+"residues": 2338,
+"box": [
+300,
+300,
+300
+],
+"apix": 0.844,
+"halves": true,
+"half_files": [
+"emd_71869_half_map_2.map.gz",
+"emd_71869_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of human MOR-Gi1 complex protein bound with DAMGO and BMS986187",
+"na": 0,
+"glycan": 0,
+"ligand": 2,
+"modified": [
+"DAL",
+"ETA",
+"MEA"
+],
+"category": "modified residue + ligand",
+"slot": 2,
+"pool": "any",
+"bin": "coarse",
+"sym": "C2",
+"released": "2026-05-27",
+"keywords": "MEMBRANE PROTEIN",
+"chains_uniprot": {
+"H": [],
+"S": [],
+"F": [
+"P35372"
+],
+"R": [
+"P35372"
+],
+"E": [
+"P59768"
+],
+"G": [
+"P59768"
+],
+"C": [
+"P62873"
+],
+"D": [
+"P62873"
+],
+"A": [
+"P63096"
+],
+"B": [
+"P63096"
+]
+},
+"entities": [
+{
+"entity": "9PU5_5",
+"type": "Protein",
+"chains": [
+"H",
+"S"
+],
+"uniprot": [],
+"length": 5
+},
+{
+"entity": "9PU5_4",
+"type": "Protein",
+"chains": [
+"F",
+"R"
+],
+"uniprot": [
+"P35372"
+],
+"length": 388
+},
+{
+"entity": "9PU5_3",
+"type": "Protein",
+"chains": [
+"E",
+"G"
+],
+"uniprot": [
+"P59768"
+],
+"length": 80
+},
+{
+"entity": "9PU5_2",
+"type": "Protein",
+"chains": [
+"C",
+"D"
+],
+"uniprot": [
+"P62873"
+],
+"length": 342
+},
+{
+"entity": "9PU5_1",
+"type": "Protein",
+"chains": [
+"A",
+"B"
+],
+"uniprot": [
+"P63096"
+],
+"length": 354
+}
+],
+"dna": 0,
+"rna": 0
+},
+{
+"pdb": "9z22",
+"emd": 73760,
+"res": 2.58,
+"atoms": 29372,
+"residues": 4856,
+"box": [
+384,
+384,
+384
+],
+"apix": 0.87000006,
+"halves": true,
+"half_files": [
+"emd_73760_half_map_2.map.gz",
+"emd_73760_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of human TRPM4 channel in complex with EGTA and NC1 at 37 degrees Celsius (consensus)",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"category": "membrane",
+"slot": 1,
+"pool": "any",
+"bin": "fine",
+"sym": "C1",
+"released": "2026-06-10",
+"keywords": "MEMBRANE PROTEIN",
+"chains_uniprot": {
+"A": [
+"Q8TD43"
+],
+"B": [
+"Q8TD43"
+],
+"C": [
+"Q8TD43"
+],
+"D": [
+"Q8TD43"
+]
+},
+"entities": [
+{
+"entity": "9Z22_1",
+"type": "Protein",
+"chains": [
+"A",
+"B",
+"C",
+"D"
+],
+"uniprot": [
+"Q8TD43"
+],
+"length": 1214
+}
+],
+"dna": 0,
+"rna": 0
+},
+{
+"pdb": "9vna",
+"emd": 65205,
+"res": 3.25,
+"atoms": 25044,
+"residues": 4472,
+"box": [
+320,
+320,
+320
+],
+"apix": 1.105,
+"halves": true,
+"half_files": [
+"emd_65205_half_map_2.map.gz",
+"emd_65205_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of TRP melastatin channel in the desensitized state, with CHS",
+"na": 0,
+"glycan": 0,
+"ligand": 3,
+"category": "membrane",
+"slot": 2,
+"pool": "any",
+"bin": "coarse",
+"sym": "C1",
+"released": "2026-07-01",
+"keywords": "MEMBRANE PROTEIN",
+"chains_uniprot": {
+"A": [
+"Q8R4D5"
+],
+"B": [
+"Q8R4D5"
+],
+"C": [
+"Q8R4D5"
+],
+"D": [
+"Q8R4D5"
+]
+},
+"entities": [
+{
+"entity": "9VNA_1",
+"type": "Protein",
+"chains": [
+"A",
+"B",
+"C",
+"D"
+],
+"uniprot": [
+"Q8R4D5"
+],
+"length": 1118
+}
+],
+"dna": 0,
+"rna": 0
+},
+{
+"pdb": "32qb",
+"emd": 59066,
+"res": 2.85,
+"atoms": 5248,
+"residues": 695,
+"box": [
+300,
+300,
+300
+],
+"apix": 0.832,
+"halves": true,
+"half_files": [
+"emd_59066_half_map_2.map.gz",
+"emd_59066_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of Saccharomyces cerevisiae Erv14-Qdr2 complex in lipid nanodiscs (single Erv14 assembly)",
+"na": 0,
+"glycan": 0,
+"ligand": 3,
+"category": "membrane",
+"slot": 3,
+"pool": "any",
+"bin": "fine",
+"sym": "C1",
+"released": "2026-08-19",
+"keywords": "MEMBRANE PROTEIN",
+"chains_uniprot": {
+"A": [
+"P53173"
+],
+"B": [
+"P40474"
+]
+},
+"entities": [
+{
+"entity": "32QB_1",
+"type": "Protein",
+"chains": [
+"A"
+],
+"uniprot": [
+"P53173"
+],
+"length": 146
+},
+{
+"entity": "32QB_2",
+"type": "Protein",
+"chains": [
+"B"
+],
+"uniprot": [
+"P40474"
+],
+"length": 549
+}
+],
+"dna": 0,
+"rna": 0
+},
+{
+"pdb": "9rmk",
+"emd": 54064,
+"res": 3.3,
+"atoms": 5679,
+"residues": 748,
+"box": [
+282,
+282,
+282
+],
+"apix": 1.302,
+"halves": true,
+"half_files": [
+"emd_54064_half_map_1.map.gz",
+"emd_54064_half_map_2.map.gz"
+],
+"title": "Structure of the O-oligosaccharyl transferase PglL from Neisseria meningitidis in complex with a nanobody",
+"na": 0,
+"glycan": 0,
+"ligand": 1,
+"category": "membrane",
+"slot": 4,
+"pool": "any",
+"bin": "coarse",
+"sym": "C1",
+"released": "2026-07-08",
+"keywords": "MEMBRANE PROTEIN",
+"chains_uniprot": {
+"A": [
+"G1FG65"
+],
+"F": []
+},
+"entities": [
+{
+"entity": "9RMK_1",
+"type": "Protein",
+"chains": [
+"A"
+],
+"uniprot": [
+"G1FG65"
+],
+"length": 610
+},
+{
+"entity": "9RMK_2",
+"type": "Protein",
+"chains": [
+"F"
+],
+"uniprot": [],
+"length": 138
+}
+],
+"dna": 0,
+"rna": 0
+},
+{
+"pdb": "21fj",
+"emd": 67627,
+"res": 3.18,
+"atoms": 3863,
+"residues": 527,
+"box": [
+192,
+192,
+192
+],
+"apix": 1.29333,
+"halves": true,
+"half_files": [
+"emd_67627_half_map_2.map.gz",
+"emd_67627_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of DddT in closed substrate-free conformation in the presence of potassium ions and dimethylsulfoniopropionate",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"category": "soluble",
+"slot": 1,
+"pool": "any",
+"bin": "fine",
+"sym": "C1",
+"released": "2026-05-20",
+"keywords": "TRANSPORT PROTEIN",
+"chains_uniprot": {
+"A": [
+"A0A544TDQ5"
+]
+},
+"entities": [
+{
+"entity": "21FJ_1",
+"type": "Protein",
+"chains": [
+"A"
+],
+"uniprot": [
+"A0A544TDQ5"
+],
+"length": 527
+}
+],
+"dna": 0,
+"rna": 0
+},
+{
+"pdb": "9xa3",
+"emd": 66675,
+"res": 3.54,
+"atoms": 11679,
+"residues": 1467,
+"box": [
+400,
+400,
+400
+],
+"apix": 1.638,
+"halves": true,
+"half_files": [
+"emd_66675_half_map_1.map.gz",
+"emd_66675_half_map_2.map.gz"
+],
+"title": "Phage T4 protruding part of the tail tube in post-tail-contraction state (genome-full particle)",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"category": "soluble",
+"slot": 2,
+"pool": "any",
+"bin": "coarse",
+"sym": "C6",
+"released": "2026-07-22",
+"keywords": "VIRAL PROTEIN",
+"chains_uniprot": {
+"A": [
+"P13333"
+],
+"B": [
+"P13333"
+],
+"C": [
+"P13333"
+],
+"D": [
+"P13333"
+],
+"E": [
+"P13333"
+],
+"F": [
+"P13333"
+],
+"G": [
+"P13333"
+],
+"H": [
+"P13333"
+],
+"I": [
+"P13333"
+]
+},
+"entities": [
+{
+"entity": "9XA3_1",
+"type": "Protein",
+"chains": [
+"A",
+"B",
+"C",
+"D",
+"E",
+"F",
+"G",
+"H",
+"I"
+],
+"uniprot": [
+"P13333"
+],
+"length": 163
+}
+],
+"dna": 0,
+"rna": 0
+},
+{
+"pdb": "9q0m",
+"emd": 72099,
+"res": 3.1,
+"atoms": 21868,
+"residues": 3276,
+"box": [
+256,
+256,
+256
+],
+"apix": 0.848,
+"halves": true,
+"half_files": [
+"emd_72099_half_map_2.map.gz",
+"emd_72099_half_map_1.map.gz"
+],
+"title": "Cryo-EM structure of PPAT-NUDT5 complex bound to adenosine-5'-monophosphate (AMP)",
+"na": 0,
+"glycan": 0,
+"ligand": 3,
+"category": "soluble",
+"slot": 3,
+"pool": "any",
+"bin": "fine",
+"sym": "D2",
+"released": "2026-06-03",
+"keywords": "BIOSYNTHETIC PROTEIN",
+"chains_uniprot": {
+"E": [
+"Q9UKK9"
+],
+"F": [
+"Q9UKK9"
+],
+"G": [
+"Q9UKK9"
+],
+"H": [
+"Q9UKK9"
+],
+"A": [
+"Q06203"
+],
+"B": [
+"Q06203"
+],
+"C": [
+"Q06203"
+],
+"D": [
+"Q06203"
+]
+},
+"entities": [
+{
+"entity": "9Q0M_2",
+"type": "Protein",
+"chains": [
+"E",
+"F",
+"G",
+"H"
+],
+"uniprot": [
+"Q9UKK9"
+],
+"length": 241
+},
+{
+"entity": "9Q0M_1",
+"type": "Protein",
+"chains": [
+"A",
+"B",
+"C",
+"D"
+],
+"uniprot": [
+"Q06203"
+],
+"length": 578
+}
+],
+"dna": 0,
+"rna": 0
+},
+{
+"pdb": "9rhe",
+"emd": 53967,
+"res": 3.5,
+"atoms": 4550,
+"residues": 653,
+"box": [
+248,
+248,
+248
+],
+"apix": 0.837,
+"halves": true,
+"half_files": [
+"emd_53967_half_map_1.map.gz",
+"emd_53967_half_map_2.map.gz"
+],
+"title": "Cryo-EM structure of the inward-facing apo NhaA with flexible N-terminus at pH 8.5",
+"na": 0,
+"glycan": 0,
+"ligand": 0,
+"category": "soluble",
+"slot": 4,
+"pool": "any",
+"bin": "coarse",
+"sym": "C1",
+"released": "2026-06-17",
+"keywords": "TRANSPORT PROTEIN",
+"chains_uniprot": {
+"C": [],
+"B": [],
+"A": [
+"P13738"
+]
+},
+"entities": [
+{
+"entity": "9RHE_3",
+"type": "Protein",
+"chains": [
+"C"
+],
+"uniprot": [],
+"length": 119
+},
+{
+"entity": "9RHE_2",
+"type": "Protein",
+"chains": [
+"B"
+],
+"uniprot": [],
+"length": 127
+},
+{
+"entity": "9RHE_1",
+"type": "Protein",
+"chains": [
+"A"
+],
+"uniprot": [
+"P13738"
+],
+"length": 407
+}
+],
+"dna": 0,
+"rna": 0
+}
+],
+"skipped": [
+{
+"pdb": "9x3k",
+"category": "symmetric",
+"pool": "high",
+"bin": "fine",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "9szb",
+"category": "symmetric",
+"pool": "high",
+"bin": "fine",
+"why": "box 448 > 400"
+},
+{
+"pdb": "9zgf",
+"category": "protein-DNA",
+"pool": "any",
+"bin": "fine",
+"why": "no half maps"
+},
+{
+"pdb": "9wq9",
+"category": "protein-DNA",
+"pool": "any",
+"bin": "fine",
+"why": "used before (named in the repository or the ids-only list)"
+},
+{
+"pdb": "9ysk",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 416 > 400"
+},
+{
+"pdb": "9vts",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "25ij",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9yhr",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "same protein (95 % cluster or UniProt) and an author shared with 6UDJ"
+},
+{
+"pdb": "9upr",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9vt4",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "12id",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 480 > 400"
+},
+{
+"pdb": "9yor",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9yek",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "same protein (95 % cluster or UniProt) and an author shared with 9DMS"
+},
+{
+"pdb": "25ih",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9xnz",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 450 > 400"
+},
+{
+"pdb": "9tpq",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9w0g",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "used before (named in the repository or the ids-only list)"
+},
+{
+"pdb": "9qjq",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "9lzh",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "21nx",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "11zv",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9pzo",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9yel",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "same protein (95 % cluster or UniProt) and an author shared with 9DMS"
+},
+{
+"pdb": "9z3j",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 512 > 400"
+},
+{
+"pdb": "9w0i",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "same protein (95 % cluster or UniProt) and an author shared with 9W0G"
+},
+{
+"pdb": "9yex",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "same protein (95 % cluster or UniProt) and an author shared with 9DMS"
+},
+{
+"pdb": "9yvg",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9rod",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9tnb",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9zv4",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "used before (named in the repository or the ids-only list)"
+},
+{
+"pdb": "9zv9",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9zry",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9x35",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "used before (named in the repository or the ids-only list)"
+},
+{
+"pdb": "9yot",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9xo0",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 450 > 400"
+},
+{
+"pdb": "9qjr",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "9xo2",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 450 > 400"
+},
+{
+"pdb": "9ymk",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "same protein (95 % cluster or UniProt) and an author shared with 6PW6"
+},
+{
+"pdb": "21ks",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "22qw",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9z4h",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9ye8",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "same protein (95 % cluster or UniProt) and an author shared with 9DMS"
+},
+{
+"pdb": "9x3k",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "9yeu",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "same protein (95 % cluster or UniProt) and an author shared with 9DMS"
+},
+{
+"pdb": "9yvh",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9zrz",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9tle",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9tns",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 480 > 400"
+},
+{
+"pdb": "9yf0",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "same protein (95 % cluster or UniProt) and an author shared with 9DMS"
+},
+{
+"pdb": "9xny",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9yhq",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "same protein (95 % cluster or UniProt) and an author shared with 6UDJ"
+},
+{
+"pdb": "9tpa",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9ye7",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "used before (named in the repository or the ids-only list)"
+},
+{
+"pdb": "9sm2",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9vv0",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "same protein (95 % cluster or UniProt) and an author shared with 9W0G"
+},
+{
+"pdb": "9yq6",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 500 > 400"
+},
+{
+"pdb": "11mg",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9w4y",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "used before (named in the repository or the ids-only list)"
+},
+{
+"pdb": "9ow4",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 512 > 400"
+},
+{
+"pdb": "9w0j",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "same protein (95 % cluster or UniProt) and an author shared with 9W0G"
+},
+{
+"pdb": "25ii",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9z5u",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "9yeh",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "same protein (95 % cluster or UniProt) and an author shared with 9DMS"
+},
+{
+"pdb": "9w0k",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "same protein (95 % cluster or UniProt) and an author shared with 9W0G"
+},
+{
+"pdb": "9yer",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "same protein (95 % cluster or UniProt) and an author shared with 9DMS"
+},
+{
+"pdb": "22qv",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9sje",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9q26",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "used before (named in the repository or the ids-only list)"
+},
+{
+"pdb": "9qk1",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9ytc",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "9q1z",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "9r3s",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9y9v",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 512 > 400"
+},
+{
+"pdb": "9w0e",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "same protein (95 % cluster or UniProt) and an author shared with 9W0G"
+},
+{
+"pdb": "9yx6",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 416 > 400"
+},
+{
+"pdb": "9td2",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9ovm",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "9lvi",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9yb4",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9xi9",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "used before (named in the repository or the ids-only list)"
+},
+{
+"pdb": "9zv1",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9va2",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9yos",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9z1m",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 480 > 400"
+},
+{
+"pdb": "43sn",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9oen",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "9yt4",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "9uyd",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "same protein (95 % cluster or UniProt) and an author shared with 8XVM"
+},
+{
+"pdb": "9qjy",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9ysg",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "22hg",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 440 > 400"
+},
+{
+"pdb": "9ysj",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 416 > 400"
+},
+{
+"pdb": "9pzn",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "11zw",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9xo1",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 450 > 400"
+},
+{
+"pdb": "22qs",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9yt6",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "9tlg",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 432 > 400"
+},
+{
+"pdb": "43yy",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "used before (named in the repository or the ids-only list)"
+},
+{
+"pdb": "9ztj",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9zvh",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9yei",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "used before (named in the repository or the ids-only list)"
+},
+{
+"pdb": "9ow3",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 512 > 400"
+},
+{
+"pdb": "11mh",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "used before (named in the repository or the ids-only list)"
+},
+{
+"pdb": "12jz",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 416 > 400"
+},
+{
+"pdb": "9u4o",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9qjs",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 520 > 400"
+},
+{
+"pdb": "13bd",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "9ye6",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "same protein (95 % cluster or UniProt) and an author shared with 9DMS"
+},
+{
+"pdb": "9oem",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "9yvi",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 640 > 400"
+},
+{
+"pdb": "9q3s",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "21kr",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9yw0",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 416 > 400"
+},
+{
+"pdb": "9qk0",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "21nz",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9roa",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9rge",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9ow6",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 512 > 400"
+},
+{
+"pdb": "22qu",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9pel",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "21ao",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9yt7",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "22qt",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9pja",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "used before (named in the repository or the ids-only list)"
+},
+{
+"pdb": "12ie",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 512 > 400"
+},
+{
+"pdb": "9rgd",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 480 > 400"
+},
+{
+"pdb": "9xnx",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 450 > 400"
+},
+{
+"pdb": "9qjx",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "9yet",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "same protein (95 % cluster or UniProt) and an author shared with 9DMS"
+},
+{
+"pdb": "12jt",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 416 > 400"
+},
+{
+"pdb": "9roe",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "no O-linked sugar in the deposited model"
+},
+{
+"pdb": "22ov",
+"category": "glycoprotein",
+"pool": "olink",
+"bin": "fine",
+"why": "box 480 > 400"
+},
+{
+"category": "glycoprotein",
+"slot": 1,
+"pool": "olink",
+"bin": "fine",
+"why": "pool exhausted: slot left empty"
+},
+{
+"pdb": "9ygp",
+"category": "glycoprotein",
+"pool": "any",
+"bin": "coarse",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "9yq6",
+"category": "glycoprotein",
+"pool": "any",
+"bin": "fine",
+"why": "box 500 > 400"
+},
+{
+"pdb": "9tns",
+"category": "glycoprotein",
+"pool": "any",
+"bin": "fine",
+"why": "box 480 > 400"
+},
+{
+"pdb": "9ytc",
+"category": "modified residue + ligand",
+"pool": "any",
+"bin": "fine",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "9r1t",
+"category": "modified residue + ligand",
+"pool": "any",
+"bin": "coarse",
+"why": "no modified residue in the polymer sequence (UNK only)"
+},
+{
+"pdb": "9zzk",
+"category": "modified residue + ligand",
+"pool": "any",
+"bin": "coarse",
+"why": "box 416 > 400"
+},
+{
+"pdb": "9zzj",
+"category": "modified residue + ligand",
+"pool": "any",
+"bin": "coarse",
+"why": "box 416 > 400"
+},
+{
+"pdb": "9tpk",
+"category": "modified residue + ligand",
+"pool": "any",
+"bin": "coarse",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "9ymf",
+"category": "modified residue + ligand",
+"pool": "any",
+"bin": "coarse",
+"why": "box 512 > 400"
+},
+{
+"pdb": "36cg",
+"category": "membrane",
+"pool": "any",
+"bin": "coarse",
+"why": "no half maps"
+},
+{
+"pdb": "30bt",
+"category": "membrane",
+"pool": "any",
+"bin": "coarse",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "9szb",
+"category": "soluble",
+"pool": "any",
+"bin": "fine",
+"why": "box 448 > 400"
+},
+{
+"pdb": "9kvs",
+"category": "soluble",
+"pool": "any",
+"bin": "fine",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "23sf",
+"category": "soluble",
+"pool": "any",
+"bin": "coarse",
+"why": "box 600 > 400"
+},
+{
+"pdb": "32fe",
+"category": "soluble",
+"pool": "any",
+"bin": "coarse",
+"why": "box 512 > 400"
+},
+{
+"pdb": "9p1v",
+"category": "soluble",
+"pool": "any",
+"bin": "coarse",
+"why": "under 5 atoms per residue (trace only)"
+},
+{
+"pdb": "28sd",
+"category": "soluble",
+"pool": "any",
+"bin": "coarse",
+"why": "box 480 > 400"
+}
+],
+"gt": [],
+"used_named": 10220,
+"used_ids_only": 1050
+}

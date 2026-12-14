@@ -1,0 +1,3599 @@
+{
+ "arguments": {
+  "config": "<private>",
+  "model": "6N4B (PDB, deposited)",
+  "sym": "C1",
+  "band": [
+   4.5,
+   3.6
+  ],
+  "score_script": "scripts csbench_score",
+  "score_args": "--no-refine --dock-once",
+  "run_script": "scripts csbench_celeris"
+ },
+ "date": "2026-11-25",
+ "what": "CB1-Gi rows of the refinement comparison timed on an idle machine: Refine3D with the preset Membrane or flexible at revision e90d2248 (the code of the record csbench-cb1-rerun), three runs; one run at main 3875d516 (reported separately); Refine3D defaults at version 3 (02a07ebf), three runs. Same particles (90,992) and start map (voxel values identical to the start volume of cryoSPARC J79) as the record; each run in a copy of the record's project, its jobs 1-5 unchanged",
+ "gate": "before each run: 1-minute load average < 8 in every 10-s sample of the 5 minutes before, and no compute process on any of the four GPUs in those 5 minutes (this includes the previous run's own process); a run counts (clean) when it finished and no process other than the job's own was on its GPU during the job. Samples every 10 s: 1-minute load, per-GPU utilisation and memory, compute processes. Windows: before = 300 s before the job's process start, during = process start to finish, after = 125 s after",
+ "hardware": "one NVIDIA RTX PRO 4000 Blackwell (24 GB) per job (the same card as the record's run), GPU ledger on; 32 hardware threads; memory cap 48 GB (Membrane or flexible, as the record) or 64 GB (defaults, as the other version 3 default rows); torch 2.11.0+cu128, Python 3.12.16",
+ "membrane_or_flexible_e90d2248": {
+  "runs": [
+   {
+    "tag": "_clean1",
+    "attempt": 1,
+    "rc": 0,
+    "gpu": 3,
+    "commit": "e90d2248",
+    "job": "007_refine3d_cs_mf_clean1",
+    "status": "finished",
+    "process_s": 381.4,
+    "summary_seconds": 381.4,
+    "resolution_a": 3.54,
+    "resolution_interp_a": 3.537,
+    "started": "2026-11-25 00:25:48",
+    "clean": true,
+    "before": {
+     "samples": 28,
+     "load1_mean": 0.94,
+     "load1_min": 0.55,
+     "load1_max": 1.62,
+     "gpu_util_mean": 0.0,
+     "gpu_util_max": 0.0,
+     "gpu_mem_max_mib": 93.0,
+     "gpu_mem_min_mib": 93.0,
+     "other_gpus_util_max": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "during": {
+     "samples": 38,
+     "load1_mean": 2.49,
+     "load1_min": 0.86,
+     "load1_max": 3.95,
+     "gpu_util_mean": 93.2,
+     "gpu_util_max": 100.0,
+     "gpu_mem_max_mib": 10059.0,
+     "gpu_mem_min_mib": 96.0,
+     "other_gpus_util_max": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "after": {
+     "samples": 12,
+     "load1_mean": 1.36,
+     "load1_min": 0.87,
+     "load1_max": 2.1,
+     "gpu_util_mean": 0.0,
+     "gpu_util_max": 0.0,
+     "gpu_mem_max_mib": 93.0,
+     "gpu_mem_min_mib": 93.0,
+     "other_gpus_util_max": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "score": {
+     "started": "2026-11-25 01:43:38",
+     "finished": "2026-11-25 01:44:50",
+     "hand_check": {
+      "cc": 0.7954,
+      "cc_other_hand": 0.2725927531719208,
+      "flipped": true
+     },
+     "mask": {
+      "volume_nm3": 848.9,
+      "fraction": 0.0559
+     },
+     "b_matched": -110.8,
+     "dock_once": {
+      "into": "mean of the matched-B sharpened maps",
+      "cc": 0.7167,
+      "res_a": 3.73
+     },
+     "maps": {
+      "cryoSPARC NU J79": {
+       "box": 240,
+       "apix": 1.031999945640564,
+       "final_exact_zero_frac": 0.0,
+       "res_0143_a": 3.87,
+       "res_05_a": 4.345,
+       "res_unmasked_a": 4.345,
+       "b_auto": -138.9,
+       "res_0143_interp_a": 3.83,
+       "fsc_band_mean": 0.2903,
+       "cfar": 0.114,
+       "sphericity": 0.932,
+       "dock": {
+        "cc": 0.7165,
+        "seconds": 12.6
+       },
+       "map_model_masked_05_a": 4.06,
+       "map_model_05_a": 61.92,
+       "map_model_band_mean": 0.4863,
+       "map_model_common_mask_05_a": 61.92,
+       "map_model_band_mean_common_mask": 0.4152,
+       "dock_once": {
+        "map_model_masked_05_a": 4.06,
+        "map_model_05_a": 61.92,
+        "map_model_band_mean": 0.4865,
+        "map_model_common_mask_05_a": 61.92,
+        "map_model_band_mean_common_mask": 0.4153
+       }
+      },
+      "Celeris Membrane or flexible 007": {
+       "box": 240,
+       "apix": 1.031999945640564,
+       "align_angle_deg": 0.876,
+       "align_shift_a": [
+        0.09,
+        -0.13,
+        0.2
+       ],
+       "flipped": false,
+       "align_score": 0.9169,
+       "final_exact_zero_frac": 0.0,
+       "res_0143_a": 3.59,
+       "res_05_a": 4.198,
+       "res_unmasked_a": 4.128,
+       "b_auto": -82.8,
+       "res_0143_interp_a": 3.589,
+       "fsc_band_mean": 0.3953,
+       "cfar": 0.235,
+       "sphericity": 0.966,
+       "dock": {
+        "cc": 0.6911,
+        "seconds": 12.7
+       },
+       "map_model_masked_05_a": 3.7,
+       "map_model_05_a": 61.92,
+       "map_model_band_mean": 0.643,
+       "map_model_common_mask_05_a": 49.54,
+       "map_model_band_mean_common_mask": 0.5688,
+       "dock_once": {
+        "map_model_masked_05_a": 3.7,
+        "map_model_05_a": 61.92,
+        "map_model_band_mean": 0.6407,
+        "map_model_common_mask_05_a": 49.54,
+        "map_model_band_mean_common_mask": 0.567
+       }
+      }
+     }
+    }
+   },
+   {
+    "tag": "_clean2",
+    "attempt": 2,
+    "rc": 0,
+    "gpu": 3,
+    "commit": "e90d2248",
+    "job": "008_refine3d_cs_mf_clean2",
+    "status": "finished",
+    "process_s": 378.7,
+    "summary_seconds": 378.7,
+    "resolution_a": 3.59,
+    "resolution_interp_a": 3.545,
+    "started": "2026-11-25 00:37:24",
+    "clean": true,
+    "before": {
+     "samples": 30,
+     "load1_mean": 1.1,
+     "load1_min": 0.74,
+     "load1_max": 2.08,
+     "gpu_util_mean": 0.0,
+     "gpu_util_max": 0.0,
+     "gpu_mem_max_mib": 93.0,
+     "gpu_mem_min_mib": 93.0,
+     "other_gpus_util_max": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "during": {
+     "samples": 37,
+     "load1_mean": 2.06,
+     "load1_min": 1.6,
+     "load1_max": 2.87,
+     "gpu_util_mean": 95.2,
+     "gpu_util_max": 100.0,
+     "gpu_mem_max_mib": 10057.0,
+     "gpu_mem_min_mib": 2023.0,
+     "other_gpus_util_max": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "after": {
+     "samples": 12,
+     "load1_mean": 1.03,
+     "load1_min": 0.63,
+     "load1_max": 1.42,
+     "gpu_util_mean": 0.0,
+     "gpu_util_max": 0.0,
+     "gpu_mem_max_mib": 93.0,
+     "gpu_mem_min_mib": 93.0,
+     "other_gpus_util_max": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "score": {
+     "started": "2026-11-25 01:44:53",
+     "finished": "2026-11-25 01:46:04",
+     "hand_check": {
+      "cc": 0.7954,
+      "cc_other_hand": 0.27259278297424316,
+      "flipped": true
+     },
+     "mask": {
+      "volume_nm3": 848.9,
+      "fraction": 0.0559
+     },
+     "b_matched": -110.5,
+     "dock_once": {
+      "into": "mean of the matched-B sharpened maps",
+      "cc": 0.718,
+      "res_a": 3.76
+     },
+     "maps": {
+      "cryoSPARC NU J79": {
+       "box": 240,
+       "apix": 1.031999945640564,
+       "final_exact_zero_frac": 0.0,
+       "res_0143_a": 3.87,
+       "res_05_a": 4.345,
+       "res_unmasked_a": 4.345,
+       "b_auto": -138.9,
+       "res_0143_interp_a": 3.83,
+       "fsc_band_mean": 0.2903,
+       "cfar": 0.114,
+       "sphericity": 0.932,
+       "dock": {
+        "cc": 0.7169,
+        "seconds": 12.7
+       },
+       "map_model_masked_05_a": 4.06,
+       "map_model_05_a": 61.92,
+       "map_model_band_mean": 0.4863,
+       "map_model_common_mask_05_a": 61.92,
+       "map_model_band_mean_common_mask": 0.4152,
+       "dock_once": {
+        "map_model_masked_05_a": 4.06,
+        "map_model_05_a": 61.92,
+        "map_model_band_mean": 0.4864,
+        "map_model_common_mask_05_a": 61.92,
+        "map_model_band_mean_common_mask": 0.4152
+       }
+      },
+      "Celeris Membrane or flexible 008": {
+       "box": 240,
+       "apix": 1.031999945640564,
+       "align_angle_deg": 0.876,
+       "align_shift_a": [
+        0.09,
+        -0.13,
+        0.2
+       ],
+       "flipped": false,
+       "align_score": 0.9169,
+       "final_exact_zero_frac": 0.0,
+       "res_0143_a": 3.642,
+       "res_05_a": 4.198,
+       "res_unmasked_a": 4.128,
+       "b_auto": -82.0,
+       "res_0143_interp_a": 3.599,
+       "fsc_band_mean": 0.3931,
+       "cfar": 0.236,
+       "sphericity": 0.966,
+       "dock": {
+        "cc": 0.693,
+        "seconds": 12.6
+       },
+       "map_model_masked_05_a": 3.7,
+       "map_model_05_a": 61.92,
+       "map_model_band_mean": 0.6429,
+       "map_model_common_mask_05_a": 49.54,
+       "map_model_band_mean_common_mask": 0.5686,
+       "dock_once": {
+        "map_model_masked_05_a": 3.7,
+        "map_model_05_a": 61.92,
+        "map_model_band_mean": 0.6407,
+        "map_model_common_mask_05_a": 49.54,
+        "map_model_band_mean_common_mask": 0.5669
+       }
+      }
+     }
+    }
+   },
+   {
+    "tag": "_clean3",
+    "attempt": 3,
+    "rc": 0,
+    "gpu": 3,
+    "commit": "e90d2248",
+    "job": "009_refine3d_cs_mf_clean3",
+    "status": "finished",
+    "process_s": 376.7,
+    "summary_seconds": 376.7,
+    "resolution_a": 3.59,
+    "resolution_interp_a": 3.539,
+    "started": "2026-11-25 00:53:58",
+    "clean": true,
+    "before": {
+     "samples": 29,
+     "load1_mean": 0.71,
+     "load1_min": 0.39,
+     "load1_max": 1.32,
+     "gpu_util_mean": 0.0,
+     "gpu_util_max": 0.0,
+     "gpu_mem_max_mib": 93.0,
+     "gpu_mem_min_mib": 93.0,
+     "other_gpus_util_max": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "during": {
+     "samples": 37,
+     "load1_mean": 2.02,
+     "load1_min": 0.43,
+     "load1_max": 2.96,
+     "gpu_util_mean": 95.4,
+     "gpu_util_max": 100.0,
+     "gpu_mem_max_mib": 5039.0,
+     "gpu_mem_min_mib": 1733.0,
+     "other_gpus_util_max": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "after": {
+     "samples": 12,
+     "load1_mean": 1.69,
+     "load1_min": 1.5,
+     "load1_max": 2.09,
+     "gpu_util_mean": 0.0,
+     "gpu_util_max": 0.0,
+     "gpu_mem_max_mib": 93.0,
+     "gpu_mem_min_mib": 93.0,
+     "other_gpus_util_max": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "score": {
+     "started": "2026-11-25 01:46:08",
+     "finished": "2026-11-25 01:47:18",
+     "hand_check": {
+      "cc": 0.7954,
+      "cc_other_hand": 0.2725927531719208,
+      "flipped": true
+     },
+     "mask": {
+      "volume_nm3": 849.0,
+      "fraction": 0.0559
+     },
+     "b_matched": -110.4,
+     "dock_once": {
+      "into": "mean of the matched-B sharpened maps",
+      "cc": 0.718,
+      "res_a": 3.76
+     },
+     "maps": {
+      "cryoSPARC NU J79": {
+       "box": 240,
+       "apix": 1.031999945640564,
+       "final_exact_zero_frac": 0.0,
+       "res_0143_a": 3.87,
+       "res_05_a": 4.345,
+       "res_unmasked_a": 4.345,
+       "b_auto": -138.9,
+       "res_0143_interp_a": 3.83,
+       "fsc_band_mean": 0.2903,
+       "cfar": 0.114,
+       "sphericity": 0.932,
+       "dock": {
+        "cc": 0.7169,
+        "seconds": 12.6
+       },
+       "map_model_masked_05_a": 4.06,
+       "map_model_05_a": 61.92,
+       "map_model_band_mean": 0.4863,
+       "map_model_common_mask_05_a": 61.92,
+       "map_model_band_mean_common_mask": 0.4152,
+       "dock_once": {
+        "map_model_masked_05_a": 4.06,
+        "map_model_05_a": 61.92,
+        "map_model_band_mean": 0.4863,
+        "map_model_common_mask_05_a": 61.92,
+        "map_model_band_mean_common_mask": 0.4152
+       }
+      },
+      "Celeris Membrane or flexible 009": {
+       "box": 240,
+       "apix": 1.031999945640564,
+       "align_angle_deg": 0.876,
+       "align_shift_a": [
+        0.09,
+        -0.13,
+        0.2
+       ],
+       "flipped": false,
+       "align_score": 0.9169,
+       "final_exact_zero_frac": 0.0,
+       "res_0143_a": 3.642,
+       "res_05_a": 4.198,
+       "res_unmasked_a": 4.128,
+       "b_auto": -81.9,
+       "res_0143_interp_a": 3.594,
+       "fsc_band_mean": 0.3949,
+       "cfar": 0.234,
+       "sphericity": 0.966,
+       "dock": {
+        "cc": 0.693,
+        "seconds": 12.6
+       },
+       "map_model_masked_05_a": 3.7,
+       "map_model_05_a": 61.92,
+       "map_model_band_mean": 0.6428,
+       "map_model_common_mask_05_a": 49.54,
+       "map_model_band_mean_common_mask": 0.5684,
+       "dock_once": {
+        "map_model_masked_05_a": 3.7,
+        "map_model_05_a": 61.92,
+        "map_model_band_mean": 0.6404,
+        "map_model_common_mask_05_a": 49.54,
+        "map_model_band_mean_common_mask": 0.5666
+       }
+      }
+     }
+    }
+   }
+  ],
+  "median": {
+   "n": 3,
+   "median_s": 378.7,
+   "range_s": [
+    376.7,
+    381.4
+   ],
+   "median_run": "008_refine3d_cs_mf_clean2"
+  }
+ },
+ "membrane_or_flexible_main": {
+  "note": "current main, defaults changed since e90d2248; not the comparison's code",
+  "runs": [
+   {
+    "tag": "_main1",
+    "attempt": 1,
+    "rc": 0,
+    "gpu": 3,
+    "commit": "3875d516",
+    "job": "007_refine3d_cs_mf_main1",
+    "status": "finished",
+    "process_s": 376.1,
+    "summary_seconds": 376.1,
+    "resolution_a": 3.54,
+    "resolution_interp_a": 3.535,
+    "started": "2026-11-25 01:07:16",
+    "clean": true,
+    "before": {
+     "samples": 28,
+     "load1_mean": 2.74,
+     "load1_min": 1.11,
+     "load1_max": 7.1,
+     "gpu_util_mean": 0.0,
+     "gpu_util_max": 0.0,
+     "gpu_mem_max_mib": 93.0,
+     "gpu_mem_min_mib": 93.0,
+     "other_gpus_util_max": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "during": {
+     "samples": 37,
+     "load1_mean": 2.27,
+     "load1_min": 1.4,
+     "load1_max": 3.64,
+     "gpu_util_mean": 91.9,
+     "gpu_util_max": 100.0,
+     "gpu_mem_max_mib": 4823.0,
+     "gpu_mem_min_mib": 111.0,
+     "other_gpus_util_max": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "after": {
+     "samples": 12,
+     "load1_mean": 1.98,
+     "load1_min": 1.69,
+     "load1_max": 2.34,
+     "gpu_util_mean": 0.0,
+     "gpu_util_max": 0.0,
+     "gpu_mem_max_mib": 93.0,
+     "gpu_mem_min_mib": 93.0,
+     "other_gpus_util_max": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "score": {
+     "started": "2026-11-25 01:47:21",
+     "finished": "2026-11-25 01:48:30",
+     "hand_check": {
+      "cc": 0.7954,
+      "cc_other_hand": 0.2725927233695984,
+      "flipped": true
+     },
+     "mask": {
+      "volume_nm3": 849.0,
+      "fraction": 0.0559
+     },
+     "b_matched": -110.8,
+     "dock_once": {
+      "into": "mean of the matched-B sharpened maps",
+      "cc": 0.7167,
+      "res_a": 3.73
+     },
+     "maps": {
+      "cryoSPARC NU J79": {
+       "box": 240,
+       "apix": 1.031999945640564,
+       "final_exact_zero_frac": 0.0,
+       "res_0143_a": 3.87,
+       "res_05_a": 4.345,
+       "res_unmasked_a": 4.345,
+       "b_auto": -138.9,
+       "res_0143_interp_a": 3.83,
+       "fsc_band_mean": 0.2903,
+       "cfar": 0.114,
+       "sphericity": 0.932,
+       "dock": {
+        "cc": 0.7165,
+        "seconds": 12.6
+       },
+       "map_model_masked_05_a": 4.06,
+       "map_model_05_a": 61.92,
+       "map_model_band_mean": 0.4863,
+       "map_model_common_mask_05_a": 61.92,
+       "map_model_band_mean_common_mask": 0.4152,
+       "dock_once": {
+        "map_model_masked_05_a": 4.06,
+        "map_model_05_a": 61.92,
+        "map_model_band_mean": 0.4865,
+        "map_model_common_mask_05_a": 61.92,
+        "map_model_band_mean_common_mask": 0.4153
+       }
+      },
+      "Celeris Membrane or flexible 007": {
+       "box": 240,
+       "apix": 1.031999945640564,
+       "align_angle_deg": 0.876,
+       "align_shift_a": [
+        0.09,
+        -0.13,
+        0.2
+       ],
+       "flipped": false,
+       "align_score": 0.9169,
+       "final_exact_zero_frac": 0.0,
+       "res_0143_a": 3.59,
+       "res_05_a": 4.198,
+       "res_unmasked_a": 4.128,
+       "b_auto": -82.8,
+       "res_0143_interp_a": 3.589,
+       "fsc_band_mean": 0.3946,
+       "cfar": 0.235,
+       "sphericity": 0.966,
+       "dock": {
+        "cc": 0.6912,
+        "seconds": 12.6
+       },
+       "map_model_masked_05_a": 3.7,
+       "map_model_05_a": 61.92,
+       "map_model_band_mean": 0.6432,
+       "map_model_common_mask_05_a": 49.54,
+       "map_model_band_mean_common_mask": 0.5688,
+       "dock_once": {
+        "map_model_masked_05_a": 3.7,
+        "map_model_05_a": 61.92,
+        "map_model_band_mean": 0.6408,
+        "map_model_common_mask_05_a": 49.54,
+        "map_model_band_mean_common_mask": 0.567
+       }
+      }
+     }
+    }
+   }
+  ],
+  "median": {
+   "n": 1,
+   "median_s": 376.1,
+   "range_s": [
+    376.1,
+    376.1
+   ],
+   "median_run": "007_refine3d_cs_mf_main1"
+  }
+ },
+ "defaults_version3": {
+  "cryosparc": {
+   "job": "J81",
+   "type": "homogeneous refinement",
+   "process_seconds": 195,
+   "iteration_scored": 6
+  },
+  "runs": [
+   {
+    "tag": "_def1",
+    "attempt": 1,
+    "rc": 0,
+    "gpu": 3,
+    "commit": "02a07ebf",
+    "job": "007_refine3d_cs_refine_def1",
+    "status": "finished",
+    "process_s": 190.6,
+    "summary_seconds": 190.6,
+    "resolution_a": 3.81,
+    "resolution_interp_a": 3.766,
+    "started": "2026-11-25 01:20:28",
+    "clean": true,
+    "before": {
+     "samples": 28,
+     "load1_mean": 2.29,
+     "load1_min": 1.4,
+     "load1_max": 2.99,
+     "gpu_util_mean": 0.0,
+     "gpu_util_max": 0.0,
+     "gpu_mem_max_mib": 93.0,
+     "gpu_mem_min_mib": 93.0,
+     "other_gpus_util_max": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "during": {
+     "samples": 19,
+     "load1_mean": 2.51,
+     "load1_min": 1.42,
+     "load1_max": 3.97,
+     "gpu_util_mean": 87.2,
+     "gpu_util_max": 100.0,
+     "gpu_mem_max_mib": 5539.0,
+     "gpu_mem_min_mib": 379.0,
+     "other_gpus_util_max": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "after": {
+     "samples": 12,
+     "load1_mean": 1.39,
+     "load1_min": 0.98,
+     "load1_max": 1.72,
+     "gpu_util_mean": 0.0,
+     "gpu_util_max": 0.0,
+     "gpu_mem_max_mib": 93.0,
+     "gpu_mem_min_mib": 93.0,
+     "other_gpus_util_max": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "score": {
+     "started": "2026-11-25 01:48:34",
+     "finished": "2026-11-25 01:49:44",
+     "hand_check": {
+      "cc": 0.7873,
+      "cc_other_hand": 0.27313491702079773,
+      "flipped": true
+     },
+     "mask": {
+      "volume_nm3": 846.9,
+      "fraction": 0.0557
+     },
+     "b_matched": -97.5,
+     "dock_once": {
+      "into": "mean of the matched-B sharpened maps",
+      "cc": 0.7461,
+      "res_a": 4.0
+     },
+     "maps": {
+      "cryoSPARC homo J81": {
+       "box": 240,
+       "apix": 1.031999945640564,
+       "final_exact_zero_frac": 0.0,
+       "res_0143_a": 4.198,
+       "res_05_a": 6.694,
+       "res_unmasked_a": 6.518,
+       "b_auto": -120.8,
+       "res_0143_interp_a": 4.166,
+       "fsc_band_mean": 0.0978,
+       "cfar": 0.085,
+       "sphericity": 0.838,
+       "dock": {
+        "cc": 0.7462,
+        "seconds": 12.7
+       },
+       "map_model_masked_05_a": 4.27,
+       "map_model_05_a": 61.92,
+       "map_model_band_mean": 0.3575,
+       "map_model_common_mask_05_a": 61.92,
+       "map_model_band_mean_common_mask": 0.2525,
+       "dock_once": {
+        "map_model_masked_05_a": 4.27,
+        "map_model_05_a": 61.92,
+        "map_model_band_mean": 0.3573,
+        "map_model_common_mask_05_a": 61.92,
+        "map_model_band_mean_common_mask": 0.2526
+       }
+      },
+      "Celeris default 007": {
+       "box": 240,
+       "apix": 1.031999945640564,
+       "align_angle_deg": 0.929,
+       "align_shift_a": [
+        -0.03,
+        0.1,
+        -0.08
+       ],
+       "flipped": false,
+       "align_score": 0.7538,
+       "final_exact_zero_frac": 0.0,
+       "res_0143_a": 3.81,
+       "res_05_a": 4.27,
+       "res_unmasked_a": 4.423,
+       "b_auto": -74.3,
+       "res_0143_interp_a": 3.785,
+       "fsc_band_mean": 0.3181,
+       "cfar": 0.095,
+       "sphericity": 0.921,
+       "dock": {
+        "cc": 0.7068,
+        "seconds": 12.7
+       },
+       "map_model_masked_05_a": 3.81,
+       "map_model_05_a": 61.92,
+       "map_model_band_mean": 0.5963,
+       "map_model_common_mask_05_a": 49.54,
+       "map_model_band_mean_common_mask": 0.5101,
+       "dock_once": {
+        "map_model_masked_05_a": 3.81,
+        "map_model_05_a": 61.92,
+        "map_model_band_mean": 0.5869,
+        "map_model_common_mask_05_a": 49.54,
+        "map_model_band_mean_common_mask": 0.5023
+       }
+      }
+     }
+    }
+   },
+   {
+    "tag": "_def2",
+    "attempt": 2,
+    "rc": 0,
+    "gpu": 3,
+    "commit": "02a07ebf",
+    "job": "008_refine3d_cs_refine_def2",
+    "status": "finished",
+    "process_s": 190.9,
+    "summary_seconds": 190.9,
+    "resolution_a": 3.81,
+    "resolution_interp_a": 3.768,
+    "started": "2026-11-25 01:28:53",
+    "clean": true,
+    "before": {
+     "samples": 30,
+     "load1_mean": 0.96,
+     "load1_min": 0.39,
+     "load1_max": 1.7,
+     "gpu_util_mean": 0.0,
+     "gpu_util_max": 0.0,
+     "gpu_mem_max_mib": 93.0,
+     "gpu_mem_min_mib": 93.0,
+     "other_gpus_util_max": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "during": {
+     "samples": 18,
+     "load1_mean": 2.39,
+     "load1_min": 0.92,
+     "load1_max": 3.64,
+     "gpu_util_mean": 98.4,
+     "gpu_util_max": 99.0,
+     "gpu_mem_max_mib": 9555.0,
+     "gpu_mem_min_mib": 2703.0,
+     "other_gpus_util_max": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "after": {
+     "samples": 13,
+     "load1_mean": 1.17,
+     "load1_min": 0.93,
+     "load1_max": 1.48,
+     "gpu_util_mean": 0.1,
+     "gpu_util_max": 1.0,
+     "gpu_mem_max_mib": 93.0,
+     "gpu_mem_min_mib": 93.0,
+     "other_gpus_util_max": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "score": {
+     "started": "2026-11-25 01:49:48",
+     "finished": "2026-11-25 01:50:57",
+     "hand_check": {
+      "cc": 0.7873,
+      "cc_other_hand": 0.2731349766254425,
+      "flipped": true
+     },
+     "mask": {
+      "volume_nm3": 846.7,
+      "fraction": 0.0557
+     },
+     "b_matched": -97.5,
+     "dock_once": {
+      "into": "mean of the matched-B sharpened maps",
+      "cc": 0.7461,
+      "res_a": 4.0
+     },
+     "maps": {
+      "cryoSPARC homo J81": {
+       "box": 240,
+       "apix": 1.031999945640564,
+       "final_exact_zero_frac": 0.0,
+       "res_0143_a": 4.198,
+       "res_05_a": 6.694,
+       "res_unmasked_a": 6.518,
+       "b_auto": -120.8,
+       "res_0143_interp_a": 4.166,
+       "fsc_band_mean": 0.0978,
+       "cfar": 0.085,
+       "sphericity": 0.838,
+       "dock": {
+        "cc": 0.7462,
+        "seconds": 12.7
+       },
+       "map_model_masked_05_a": 4.27,
+       "map_model_05_a": 61.92,
+       "map_model_band_mean": 0.3575,
+       "map_model_common_mask_05_a": 61.92,
+       "map_model_band_mean_common_mask": 0.2525,
+       "dock_once": {
+        "map_model_masked_05_a": 4.27,
+        "map_model_05_a": 61.92,
+        "map_model_band_mean": 0.3573,
+        "map_model_common_mask_05_a": 61.92,
+        "map_model_band_mean_common_mask": 0.2526
+       }
+      },
+      "Celeris default 008": {
+       "box": 240,
+       "apix": 1.031999945640564,
+       "align_angle_deg": 0.929,
+       "align_shift_a": [
+        -0.02,
+        0.1,
+        -0.08
+       ],
+       "flipped": false,
+       "align_score": 0.7538,
+       "final_exact_zero_frac": 0.0,
+       "res_0143_a": 3.81,
+       "res_05_a": 4.27,
+       "res_unmasked_a": 4.423,
+       "b_auto": -74.3,
+       "res_0143_interp_a": 3.788,
+       "fsc_band_mean": 0.3176,
+       "cfar": 0.095,
+       "sphericity": 0.919,
+       "dock": {
+        "cc": 0.7068,
+        "seconds": 12.6
+       },
+       "map_model_masked_05_a": 3.81,
+       "map_model_05_a": 61.92,
+       "map_model_band_mean": 0.5962,
+       "map_model_common_mask_05_a": 49.54,
+       "map_model_band_mean_common_mask": 0.5102,
+       "dock_once": {
+        "map_model_masked_05_a": 3.81,
+        "map_model_05_a": 61.92,
+        "map_model_band_mean": 0.5867,
+        "map_model_common_mask_05_a": 49.54,
+        "map_model_band_mean_common_mask": 0.5024
+       }
+      }
+     }
+    }
+   },
+   {
+    "tag": "_def3",
+    "attempt": 3,
+    "rc": 0,
+    "gpu": 3,
+    "commit": "02a07ebf",
+    "job": "009_refine3d_cs_refine_def3",
+    "status": "finished",
+    "process_s": 191.2,
+    "summary_seconds": 191.2,
+    "resolution_a": 3.81,
+    "resolution_interp_a": 3.769,
+    "started": "2026-11-25 01:36:58",
+    "clean": true,
+    "before": {
+     "samples": 29,
+     "load1_mean": 0.96,
+     "load1_min": 0.47,
+     "load1_max": 1.48,
+     "gpu_util_mean": 0.0,
+     "gpu_util_max": 1.0,
+     "gpu_mem_max_mib": 93.0,
+     "gpu_mem_min_mib": 93.0,
+     "other_gpus_util_max": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "during": {
+     "samples": 19,
+     "load1_mean": 2.32,
+     "load1_min": 0.84,
+     "load1_max": 3.75,
+     "gpu_util_mean": 93.0,
+     "gpu_util_max": 100.0,
+     "gpu_mem_max_mib": 4843.0,
+     "gpu_mem_min_mib": 379.0,
+     "other_gpus_util_max": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "after": {
+     "samples": 12,
+     "load1_mean": 1.66,
+     "load1_min": 1.13,
+     "load1_max": 3.0,
+     "gpu_util_mean": 0.0,
+     "gpu_util_max": 0.0,
+     "gpu_mem_max_mib": 93.0,
+     "gpu_mem_min_mib": 93.0,
+     "other_gpus_util_max": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "score": {
+     "started": "2026-11-25 01:51:00",
+     "finished": "2026-11-25 01:52:11",
+     "hand_check": {
+      "cc": 0.7873,
+      "cc_other_hand": 0.27313491702079773,
+      "flipped": true
+     },
+     "mask": {
+      "volume_nm3": 846.7,
+      "fraction": 0.0557
+     },
+     "b_matched": -97.5,
+     "dock_once": {
+      "into": "mean of the matched-B sharpened maps",
+      "cc": 0.7461,
+      "res_a": 4.0
+     },
+     "maps": {
+      "cryoSPARC homo J81": {
+       "box": 240,
+       "apix": 1.031999945640564,
+       "final_exact_zero_frac": 0.0,
+       "res_0143_a": 4.198,
+       "res_05_a": 6.694,
+       "res_unmasked_a": 6.518,
+       "b_auto": -120.8,
+       "res_0143_interp_a": 4.166,
+       "fsc_band_mean": 0.0978,
+       "cfar": 0.085,
+       "sphericity": 0.841,
+       "dock": {
+        "cc": 0.7462,
+        "seconds": 12.6
+       },
+       "map_model_masked_05_a": 4.27,
+       "map_model_05_a": 61.92,
+       "map_model_band_mean": 0.3575,
+       "map_model_common_mask_05_a": 61.92,
+       "map_model_band_mean_common_mask": 0.2525,
+       "dock_once": {
+        "map_model_masked_05_a": 4.27,
+        "map_model_05_a": 61.92,
+        "map_model_band_mean": 0.3573,
+        "map_model_common_mask_05_a": 61.92,
+        "map_model_band_mean_common_mask": 0.2526
+       }
+      },
+      "Celeris default 009": {
+       "box": 240,
+       "apix": 1.031999945640564,
+       "align_angle_deg": 0.929,
+       "align_shift_a": [
+        -0.02,
+        0.1,
+        -0.08
+       ],
+       "flipped": false,
+       "align_score": 0.7539,
+       "final_exact_zero_frac": 0.0,
+       "res_0143_a": 3.81,
+       "res_05_a": 4.27,
+       "res_unmasked_a": 4.423,
+       "b_auto": -74.3,
+       "res_0143_interp_a": 3.791,
+       "fsc_band_mean": 0.3166,
+       "cfar": 0.095,
+       "sphericity": 0.92,
+       "dock": {
+        "cc": 0.7069,
+        "seconds": 12.6
+       },
+       "map_model_masked_05_a": 3.81,
+       "map_model_05_a": 61.92,
+       "map_model_band_mean": 0.597,
+       "map_model_common_mask_05_a": 49.54,
+       "map_model_band_mean_common_mask": 0.5108,
+       "dock_once": {
+        "map_model_masked_05_a": 3.81,
+        "map_model_05_a": 61.92,
+        "map_model_band_mean": 0.5873,
+        "map_model_common_mask_05_a": 49.54,
+        "map_model_band_mean_common_mask": 0.5029
+       }
+      }
+     }
+    }
+   }
+  ],
+  "median": {
+   "n": 3,
+   "median_s": 190.9,
+   "range_s": [
+    190.6,
+    191.2
+   ],
+   "median_run": "008_refine3d_cs_refine_def2"
+  }
+ },
+ "record_run_rescored": {
+  "job": "006 of the record (loaded machine, 531.8 s)",
+  "score": {
+   "started": "2026-11-25 01:42:24",
+   "finished": "2026-11-25 01:43:35",
+   "hand_check": {
+    "cc": 0.7954,
+    "cc_other_hand": 0.27259278297424316,
+    "flipped": true
+   },
+   "mask": {
+    "volume_nm3": 848.9,
+    "fraction": 0.0559
+   },
+   "b_matched": -110.5,
+   "dock_once": {
+    "into": "mean of the matched-B sharpened maps",
+    "cc": 0.718,
+    "res_a": 3.76
+   },
+   "maps": {
+    "cryoSPARC NU J79": {
+     "box": 240,
+     "apix": 1.031999945640564,
+     "final_exact_zero_frac": 0.0,
+     "res_0143_a": 3.87,
+     "res_05_a": 4.345,
+     "res_unmasked_a": 4.345,
+     "b_auto": -138.9,
+     "res_0143_interp_a": 3.83,
+     "fsc_band_mean": 0.2903,
+     "cfar": 0.114,
+     "sphericity": 0.932,
+     "dock": {
+      "cc": 0.7169,
+      "seconds": 12.9
+     },
+     "map_model_masked_05_a": 4.06,
+     "map_model_05_a": 61.92,
+     "map_model_band_mean": 0.4863,
+     "map_model_common_mask_05_a": 61.92,
+     "map_model_band_mean_common_mask": 0.4152,
+     "dock_once": {
+      "map_model_masked_05_a": 4.06,
+      "map_model_05_a": 61.92,
+      "map_model_band_mean": 0.4863,
+      "map_model_common_mask_05_a": 61.92,
+      "map_model_band_mean_common_mask": 0.4152
+     }
+    },
+    "Celeris Membrane or flexible 006": {
+     "box": 240,
+     "apix": 1.031999945640564,
+     "align_angle_deg": 0.876,
+     "align_shift_a": [
+      0.09,
+      -0.13,
+      0.2
+     ],
+     "flipped": false,
+     "align_score": 0.9169,
+     "final_exact_zero_frac": 0.0,
+     "res_0143_a": 3.642,
+     "res_05_a": 4.198,
+     "res_unmasked_a": 4.128,
+     "b_auto": -82.0,
+     "res_0143_interp_a": 3.597,
+     "fsc_band_mean": 0.3933,
+     "cfar": 0.237,
+     "sphericity": 0.965,
+     "dock": {
+      "cc": 0.6931,
+      "seconds": 12.7
+     },
+     "map_model_masked_05_a": 3.7,
+     "map_model_05_a": 61.92,
+     "map_model_band_mean": 0.6427,
+     "map_model_common_mask_05_a": 49.54,
+     "map_model_band_mean_common_mask": 0.5682,
+     "dock_once": {
+      "map_model_masked_05_a": 3.7,
+      "map_model_05_a": 61.92,
+      "map_model_band_mean": 0.6405,
+      "map_model_common_mask_05_a": 49.54,
+      "map_model_band_mean_common_mask": 0.5666
+     }
+    }
+   }
+  }
+ },
+ "cryosparc": {
+  "job": "J79",
+  "type": "non-uniform refinement",
+  "process_seconds": 312.2,
+  "iteration_scored": 5
+ },
+ "repeatability": {
+  "what": "pairwise correlation of the unfiltered half map 1 and of the sharpened map between the four e90d2248 runs (006 = the record's loaded run, 007-009 the idle runs); none bit-identical",
+  "half1_unfil": {
+   "006-007": 0.98332,
+   "006-008": 0.980758,
+   "006-009": 0.982977,
+   "007-008": 0.983054,
+   "007-009": 0.982858,
+   "008-009": 0.981293
+  },
+  "sharpened": {
+   "006-007": 0.985204,
+   "006-008": 0.991382,
+   "006-009": 0.991452,
+   "007-008": 0.985174,
+   "007-009": 0.984999,
+   "008-009": 0.990859
+  },
+  "per_iteration_log": "the per-iteration statistics lines (pose change, shifts, rescued particles) of 006, 007 and 008 are identical at the printed precision; 009 differs in one value (iteration 10: 41 vs 40 % off the grid centre)"
+ },
+ "b153_large_set_on_one_card": {
+  "case": "EMPIAR-10204, 153,345 particles at 320 px, D2, model 6CVM, band 3.2-2.6 A",
+  "gate": "before each run: 1-minute load average < 8 in every 10-s sample of the 5 minutes before and no compute process on any of the workstation's four GPUs in those 5 minutes; one RTX PRO 4000 Blackwell (24 GB) per job, the GPU ledger on; windows before / during / after = 300 s before the job's process start, its process, 125 s after; 64 GB memory cap; stacks on local NVMe (they had been moved to a hard disk: two runs that read them there, 600.9 and 601.8 s with 148 s waiting for the reads, are not used)",
+  "without_large_set": {
+   "revision": "e90d2248",
+   "stage_timers": "off",
+   "runs": [
+    {
+     "tag": "b153_e90_nvme1",
+     "job": "006",
+     "status": "finished",
+     "process_s": 452.3,
+     "resolution_a": 2.67,
+     "resolution_interp_a": 2.662,
+     "started": "2026-11-25 02:55:22",
+     "clean": true,
+     "large_set": null,
+     "before": {
+      "samples": 29,
+      "load1_mean": 0.71,
+      "load1_min": 0.38,
+      "load1_max": 1.06,
+      "gpu_util_mean": 0.0,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "during": {
+      "samples": 44,
+      "load1_mean": 2.19,
+      "load1_min": 1.11,
+      "load1_max": 4.47,
+      "gpu_util_mean": 93.9,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "after": {
+      "samples": 13,
+      "load1_mean": 1.16,
+      "load1_min": 0.75,
+      "load1_max": 1.76,
+      "gpu_util_mean": 0.0,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     }
+    },
+    {
+     "tag": "b153_e90_nvme2",
+     "job": "007",
+     "status": "finished",
+     "process_s": 449.8,
+     "resolution_a": 2.67,
+     "resolution_interp_a": 2.662,
+     "started": "2026-11-25 03:09:50",
+     "clean": true,
+     "large_set": null,
+     "before": {
+      "samples": 28,
+      "load1_mean": 0.56,
+      "load1_min": 0.28,
+      "load1_max": 0.84,
+      "gpu_util_mean": 0.0,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "during": {
+      "samples": 44,
+      "load1_mean": 1.83,
+      "load1_min": 0.52,
+      "load1_max": 3.27,
+      "gpu_util_mean": 91.9,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "after": {
+      "samples": 13,
+      "load1_mean": 1.1,
+      "load1_min": 0.49,
+      "load1_max": 1.93,
+      "gpu_util_mean": 0.0,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     }
+    },
+    {
+     "tag": "b153_e90_nvme3",
+     "job": "008",
+     "status": "finished",
+     "process_s": 449.6,
+     "resolution_a": 2.67,
+     "resolution_interp_a": 2.662,
+     "started": "2026-11-25 03:24:16",
+     "clean": true,
+     "large_set": null,
+     "before": {
+      "samples": 28,
+      "load1_mean": 0.69,
+      "load1_min": 0.43,
+      "load1_max": 1.21,
+      "gpu_util_mean": 0.0,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "during": {
+      "samples": 44,
+      "load1_mean": 2.46,
+      "load1_min": 0.44,
+      "load1_max": 5.04,
+      "gpu_util_mean": 91.1,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "after": {
+      "samples": 13,
+      "load1_mean": 1.34,
+      "load1_min": 1.02,
+      "load1_max": 1.72,
+      "gpu_util_mean": 23.1,
+      "foreign_on_job_gpu": 1,
+      "processes_on_other_gpus": 1
+     }
+    }
+   ],
+   "median_s": 449.8,
+   "median_run_matched_wall_times": {
+    "outer_s": 450.6,
+    "process_s": 449.8,
+    "internal_s": 428
+   }
+  },
+  "with_large_set": {
+   "revision": "3875d516",
+   "runs": [
+    {
+     "tag": "b153_main_ls1",
+     "job": "006",
+     "status": "finished",
+     "process_s": 407.6,
+     "resolution_a": 2.67,
+     "resolution_interp_a": 2.663,
+     "started": "2026-11-25 04:10:08",
+     "clean": true,
+     "large_set": {
+      "mode": "auto",
+      "particles": 153345,
+      "active_set": 0.25,
+      "used": true,
+      "why_not": [],
+      "probes": 5
+     },
+     "before": {
+      "samples": 29,
+      "load1_mean": 0.92,
+      "load1_min": 0.29,
+      "load1_max": 2.33,
+      "gpu_util_mean": 0.0,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "during": {
+      "samples": 41,
+      "load1_mean": 1.55,
+      "load1_min": 0.56,
+      "load1_max": 2.83,
+      "gpu_util_mean": 91.7,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "after": {
+      "samples": 12,
+      "load1_mean": 0.74,
+      "load1_min": 0.44,
+      "load1_max": 1.06,
+      "gpu_util_mean": 0.0,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     }
+    },
+    {
+     "tag": "b153_main_ls2",
+     "job": "007",
+     "status": "finished",
+     "process_s": 406.7,
+     "resolution_a": 2.67,
+     "resolution_interp_a": 2.663,
+     "started": "2026-11-25 04:23:50",
+     "clean": true,
+     "large_set": {
+      "mode": "auto",
+      "particles": 153345,
+      "active_set": 0.25,
+      "used": true,
+      "why_not": [],
+      "probes": 5
+     },
+     "before": {
+      "samples": 28,
+      "load1_mean": 0.64,
+      "load1_min": 0.39,
+      "load1_max": 1.05,
+      "gpu_util_mean": 0.0,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "during": {
+      "samples": 41,
+      "load1_mean": 2.65,
+      "load1_min": 0.74,
+      "load1_max": 5.82,
+      "gpu_util_mean": 88.7,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "after": {
+      "samples": 12,
+      "load1_mean": 1.19,
+      "load1_min": 0.84,
+      "load1_max": 1.67,
+      "gpu_util_mean": 0.0,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     }
+    },
+    {
+     "tag": "b153_main_ls3",
+     "job": "008",
+     "status": "finished",
+     "process_s": 405.0,
+     "resolution_a": 2.67,
+     "resolution_interp_a": 2.663,
+     "started": "2026-11-25 04:37:31",
+     "clean": true,
+     "large_set": {
+      "mode": "auto",
+      "particles": 153345,
+      "active_set": 0.25,
+      "used": true,
+      "why_not": [],
+      "probes": 5
+     },
+     "before": {
+      "samples": 28,
+      "load1_mean": 0.39,
+      "load1_min": 0.18,
+      "load1_max": 0.79,
+      "gpu_util_mean": 0.0,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "during": {
+      "samples": 40,
+      "load1_mean": 2.64,
+      "load1_min": 0.41,
+      "load1_max": 5.13,
+      "gpu_util_mean": 91.1,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "after": {
+      "samples": 12,
+      "load1_mean": 1.72,
+      "load1_min": 0.95,
+      "load1_max": 3.27,
+      "gpu_util_mean": 0.0,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     }
+    }
+   ],
+   "median_s": 406.7
+  },
+  "not_used": [
+   {
+    "tag": "b153_e90_noprof1",
+    "job": "009",
+    "status": "finished",
+    "process_s": 600.9,
+    "resolution_a": 2.67,
+    "resolution_interp_a": 2.662,
+    "started": "2026-11-25 02:18:48",
+    "clean": true,
+    "large_set": null,
+    "before": {
+     "samples": 28,
+     "load1_mean": 3.43,
+     "load1_min": 1.63,
+     "load1_max": 6.87,
+     "gpu_util_mean": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "during": {
+     "samples": 59,
+     "load1_mean": 3.98,
+     "load1_min": 1.39,
+     "load1_max": 8.39,
+     "gpu_util_mean": 69.9,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "after": {
+     "samples": 13,
+     "load1_mean": 1.18,
+     "load1_min": 0.54,
+     "load1_max": 1.97,
+     "gpu_util_mean": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    }
+   },
+   {
+    "tag": "b153_e90_noprof2",
+    "job": "010",
+    "status": "finished",
+    "process_s": 601.8,
+    "resolution_a": 2.67,
+    "resolution_interp_a": 2.662,
+    "started": "2026-11-25 02:36:06",
+    "clean": true,
+    "large_set": null,
+    "before": {
+     "samples": 28,
+     "load1_mean": 0.64,
+     "load1_min": 0.26,
+     "load1_max": 0.97,
+     "gpu_util_mean": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "during": {
+     "samples": 60,
+     "load1_mean": 4.97,
+     "load1_min": 1.03,
+     "load1_max": 9.93,
+     "gpu_util_mean": 69.5,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "after": {
+     "samples": 12,
+     "load1_mean": 1.2,
+     "load1_min": 0.6,
+     "load1_max": 2.05,
+     "gpu_util_mean": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    }
+   }
+  ],
+  "published_before": {
+   "runs_s": [
+    474.0,
+    460.5,
+    467.4
+   ],
+   "note": "stage timers on (CELERIS_PROFILE_3D)"
+  },
+  "cryosparc": {
+   "job": "J85",
+   "type": "homogeneous refinement",
+   "process_seconds": 373.8,
+   "iteration_scored": 5
+  },
+  "score_median_without": {
+   "hand_check": {
+    "cc": 0.9305,
+    "cc_other_hand": 0.3758862018585205,
+    "flipped": false
+   },
+   "mask": {
+    "volume_nm3": 1429.1,
+    "fraction": 0.0226
+   },
+   "b_matched": -93.5,
+   "dock_once": {
+    "into": "mean of the matched-B sharpened maps",
+    "cc": 0.7354,
+    "res_a": 2.68
+   },
+   "maps": {
+    "cryoSPARC homo J85": {
+     "box": 320,
+     "apix": 1.2445310354232788,
+     "final_exact_zero_frac": 0.0,
+     "res_0143_a": 2.691,
+     "res_05_a": 2.994,
+     "res_unmasked_a": 3.319,
+     "b_auto": -92.8,
+     "res_0143_interp_a": 2.689,
+     "fsc_band_mean": 0.3825,
+     "cfar": 0.757,
+     "sphericity": 0.993,
+     "dock": {
+      "cc": 0.7359,
+      "seconds": 23.3
+     },
+     "map_model_masked_05_a": 2.77,
+     "map_model_05_a": 3.43,
+     "map_model_band_mean": 0.5915,
+     "map_model_common_mask_05_a": 2.82,
+     "map_model_band_mean_common_mask": 0.5498,
+     "dock_once": {
+      "map_model_masked_05_a": 2.77,
+      "map_model_05_a": 3.43,
+      "map_model_band_mean": 0.5905,
+      "map_model_common_mask_05_a": 2.82,
+      "map_model_band_mean_common_mask": 0.5487
+     }
+    },
+    "Celeris default 007": {
+     "box": 320,
+     "apix": 1.2445309162139893,
+     "align_angle_deg": 0.0,
+     "align_shift_a": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "flipped": false,
+     "align_score": 0.9969,
+     "final_exact_zero_frac": 0.0,
+     "res_0143_a": 2.673,
+     "res_05_a": 2.95,
+     "res_unmasked_a": 3.264,
+     "b_auto": -94.3,
+     "res_0143_interp_a": 2.664,
+     "fsc_band_mean": 0.4049,
+     "cfar": 0.77,
+     "sphericity": 0.992,
+     "dock": {
+      "cc": 0.7414,
+      "seconds": 22.9
+     },
+     "map_model_masked_05_a": 2.75,
+     "map_model_05_a": 3.37,
+     "map_model_band_mean": 0.5973,
+     "map_model_common_mask_05_a": 2.8,
+     "map_model_band_mean_common_mask": 0.5632,
+     "dock_once": {
+      "map_model_masked_05_a": 2.75,
+      "map_model_05_a": 3.37,
+      "map_model_band_mean": 0.5969,
+      "map_model_common_mask_05_a": 2.8,
+      "map_model_band_mean_common_mask": 0.5628
+     }
+    }
+   }
+  },
+  "score_median_with": {
+   "hand_check": {
+    "cc": 0.9305,
+    "cc_other_hand": 0.3758861720561981,
+    "flipped": false
+   },
+   "mask": {
+    "volume_nm3": 1428.8,
+    "fraction": 0.0226
+   },
+   "b_matched": -93.8,
+   "dock_once": {
+    "into": "mean of the matched-B sharpened maps",
+    "cc": 0.7347,
+    "res_a": 2.68
+   },
+   "maps": {
+    "cryoSPARC homo J85": {
+     "box": 320,
+     "apix": 1.2445310354232788,
+     "final_exact_zero_frac": 0.0,
+     "res_0143_a": 2.691,
+     "res_05_a": 2.994,
+     "res_unmasked_a": 3.319,
+     "b_auto": -92.8,
+     "res_0143_interp_a": 2.689,
+     "fsc_band_mean": 0.3826,
+     "cfar": 0.757,
+     "sphericity": 0.993,
+     "dock": {
+      "cc": 0.7487,
+      "seconds": 22.9
+     },
+     "map_model_masked_05_a": 2.8,
+     "map_model_05_a": 3.49,
+     "map_model_band_mean": 0.5502,
+     "map_model_common_mask_05_a": 2.84,
+     "map_model_band_mean_common_mask": 0.5114,
+     "dock_once": {
+      "map_model_masked_05_a": 2.77,
+      "map_model_05_a": 3.43,
+      "map_model_band_mean": 0.5904,
+      "map_model_common_mask_05_a": 2.82,
+      "map_model_band_mean_common_mask": 0.5486
+     }
+    },
+    "Celeris default 007": {
+     "box": 320,
+     "apix": 1.2445309162139893,
+     "align_angle_deg": 0.0,
+     "align_shift_a": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "flipped": false,
+     "align_score": 0.9969,
+     "final_exact_zero_frac": 0.0,
+     "res_0143_a": 2.673,
+     "res_05_a": 2.95,
+     "res_unmasked_a": 3.264,
+     "b_auto": -94.7,
+     "res_0143_interp_a": 2.665,
+     "fsc_band_mean": 0.4038,
+     "cfar": 0.772,
+     "sphericity": 0.99,
+     "dock": {
+      "cc": 0.7472,
+      "seconds": 22.9
+     },
+     "map_model_masked_05_a": 2.77,
+     "map_model_05_a": 3.37,
+     "map_model_band_mean": 0.583,
+     "map_model_common_mask_05_a": 2.82,
+     "map_model_band_mean_common_mask": 0.5492,
+     "dock_once": {
+      "map_model_masked_05_a": 2.77,
+      "map_model_05_a": 3.37,
+      "map_model_band_mean": 0.596,
+      "map_model_common_mask_05_a": 2.8,
+      "map_model_band_mean_common_mask": 0.5615
+     }
+    }
+   }
+  }
+ },
+ "active_set_inhouse_C2": {
+  "case": "inhouse_C2 (anonymous): a C2 membrane-protein set; subset 88,001 particles, whole set 450,598",
+  "revision": "474c7aca",
+  "preset": "Membrane or flexible, C2, refined from poses",
+  "project": "a copy of the source project (catalog by sqlite backup, job and data folders as symlink trees)",
+  "gate": "before each run: 1-minute load average < 8 in every 10-s sample of the 5 minutes before and no compute process on any of the workstation's four GPUs in those 5 minutes; one RTX PRO 4000 Blackwell (24 GB) per job, the GPU ledger on; windows before / during / after = 300 s before the job's process start, its process, 125 s after; one run per arm; a warm-up run before each set fills the particle scratch and is not used",
+  "subset_88k": {
+   "runs": [
+    {
+     "tag": "as_base_idle",
+     "job": "192",
+     "status": "finished",
+     "process_s": 635.0,
+     "resolution_a": 3.22,
+     "resolution_interp_a": 3.193,
+     "started": "2026-11-25 05:09:15",
+     "clean": true,
+     "large_set": null,
+     "before": {
+      "samples": 28,
+      "load1_mean": 0.52,
+      "load1_min": 0.27,
+      "load1_max": 0.82,
+      "gpu_util_mean": 0.0,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "during": {
+      "samples": 63,
+      "load1_mean": 1.72,
+      "load1_min": 0.46,
+      "load1_max": 2.47,
+      "gpu_util_mean": 91.8,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "after": {
+      "samples": 12,
+      "load1_mean": 0.65,
+      "load1_min": 0.36,
+      "load1_max": 1.03,
+      "gpu_util_mean": 0.0,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "arm": "without the option",
+     "cross_fsc_other_half": {
+      "m86": 0.8309,
+      "m64": 0.7662,
+      "m43": 0.2724
+     },
+     "own_fsc": {
+      "m86": 0.83,
+      "m64": 0.7657,
+      "m43": 0.2781
+     }
+    },
+    {
+     "tag": "as_a25_idle",
+     "job": "193",
+     "status": "finished",
+     "process_s": 602.3,
+     "resolution_a": 3.22,
+     "resolution_interp_a": 3.196,
+     "started": "2026-11-25 05:26:44",
+     "clean": true,
+     "large_set": null,
+     "before": {
+      "samples": 28,
+      "load1_mean": 1.54,
+      "load1_min": 0.59,
+      "load1_max": 2.97,
+      "gpu_util_mean": 0.0,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "during": {
+      "samples": 59,
+      "load1_mean": 1.76,
+      "load1_min": 1.23,
+      "load1_max": 3.13,
+      "gpu_util_mean": 93.0,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "after": {
+      "samples": 12,
+      "load1_mean": 0.78,
+      "load1_min": 0.48,
+      "load1_max": 1.19,
+      "gpu_util_mean": 0.0,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "arm": "active_set 0.25 (gain 0.002)",
+     "cross_fsc_other_half": {
+      "m86": 0.8327,
+      "m64": 0.7716,
+      "m43": 0.2814
+     },
+     "own_fsc": {
+      "m86": 0.8346,
+      "m64": 0.7808,
+      "m43": 0.2912
+     }
+    },
+    {
+     "tag": "as_pr1_idle",
+     "job": "194",
+     "status": "finished",
+     "process_s": 528.5,
+     "resolution_a": 3.19,
+     "resolution_interp_a": 3.185,
+     "started": "2026-11-25 05:43:41",
+     "clean": true,
+     "large_set": null,
+     "before": {
+      "samples": 28,
+      "load1_mean": 0.44,
+      "load1_min": 0.22,
+      "load1_max": 0.72,
+      "gpu_util_mean": 0.0,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "during": {
+      "samples": 52,
+      "load1_mean": 1.99,
+      "load1_min": 0.79,
+      "load1_max": 3.47,
+      "gpu_util_mean": 93.7,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "after": {
+      "samples": 12,
+      "load1_mean": 0.86,
+      "load1_min": 0.51,
+      "load1_max": 1.41,
+      "gpu_util_mean": 0.0,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "arm": "probe and rest once, no judge",
+     "cross_fsc_other_half": {
+      "m86": 0.8332,
+      "m64": 0.7717,
+      "m43": 0.2843
+     },
+     "own_fsc": {
+      "m86": 0.8354,
+      "m64": 0.7838,
+      "m43": 0.299
+     }
+    },
+    {
+     "tag": "as_p10_idle",
+     "job": "195",
+     "status": "finished",
+     "process_s": 482.3,
+     "resolution_a": 3.22,
+     "resolution_interp_a": 3.194,
+     "started": "2026-11-25 05:59:25",
+     "clean": true,
+     "large_set": null,
+     "before": {
+      "samples": 28,
+      "load1_mean": 0.44,
+      "load1_min": 0.22,
+      "load1_max": 0.67,
+      "gpu_util_mean": 0.0,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "during": {
+      "samples": 48,
+      "load1_mean": 1.33,
+      "load1_min": 0.38,
+      "load1_max": 2.06,
+      "gpu_util_mean": 90.4,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "after": {
+      "samples": 12,
+      "load1_mean": 1.04,
+      "load1_min": 0.62,
+      "load1_max": 1.64,
+      "gpu_util_mean": 0.0,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "arm": "active_set 0.1 (gain 0.002)",
+     "cross_fsc_other_half": {
+      "m86": 0.8335,
+      "m64": 0.7706,
+      "m43": 0.282
+     },
+     "own_fsc": {
+      "m86": 0.8366,
+      "m64": 0.7856,
+      "m43": 0.2993
+     }
+    }
+   ],
+   "cross_fsc_bands": "8-6 / 6-4 / 4-3 A, against an independent refinement's other half",
+   "published_before": {
+    "without": [
+     0.831,
+     0.767,
+     0.272,
+     787
+    ],
+    "active_set_0.25": [
+     0.833,
+     0.771,
+     0.282,
+     705
+    ],
+    "probe_and_rest_once": [
+     0.833,
+     0.772,
+     0.284,
+     599
+    ],
+    "active_set_0.1": [
+     0.834,
+     0.771,
+     0.282,
+     563
+    ],
+    "note": "seconds of computing at 1-minute load 40-100"
+   }
+  },
+  "whole_set_450k": {
+   "runs": [
+    {
+     "tag": "fs_off",
+     "job": "197",
+     "status": "finished",
+     "process_s": 2901.4,
+     "resolution_a": 2.82,
+     "resolution_interp_a": 2.808,
+     "started": "2026-11-25 08:11:40",
+     "clean": true,
+     "large_set": null,
+     "before": {
+      "samples": 30,
+      "load1_mean": 1.35,
+      "load1_min": 0.56,
+      "load1_max": 2.67,
+      "gpu_util_mean": 0.0,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "during": {
+      "samples": 286,
+      "load1_mean": 2.99,
+      "load1_min": 1.33,
+      "load1_max": 9.02,
+      "gpu_util_mean": 95.7,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "after": {
+      "samples": 13,
+      "load1_mean": 1.29,
+      "load1_min": 0.78,
+      "load1_max": 1.64,
+      "gpu_util_mean": 0.0,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     }
+    },
+    {
+     "tag": "fs_on",
+     "job": "198",
+     "status": "finished",
+     "process_s": 2186.2,
+     "resolution_a": 2.84,
+     "resolution_interp_a": 2.836,
+     "started": "2026-11-25 09:11:40",
+     "clean": true,
+     "large_set": null,
+     "before": {
+      "samples": 30,
+      "load1_mean": 3.8,
+      "load1_min": 0.83,
+      "load1_max": 7.8,
+      "gpu_util_mean": 0.0,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "during": {
+      "samples": 216,
+      "load1_mean": 3.91,
+      "load1_min": 1.26,
+      "load1_max": 20.79,
+      "gpu_util_mean": 93.1,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     },
+     "after": {
+      "samples": 12,
+      "load1_mean": 3.15,
+      "load1_min": 0.98,
+      "load1_max": 9.13,
+      "gpu_util_mean": 0.0,
+      "foreign_on_job_gpu": 0,
+      "processes_on_other_gpus": 0
+     }
+    }
+   ],
+   "note": "fs_on: active_set 0.25 (gain 0.001); the 1-minute load reached 20.8 during 09:37-09:41, while its kept accumulators were built and updated (the job's own host work, by its log); no other process on any GPU",
+   "fs_off_stages_s": {
+    "iteration_1_end_with_reading": 156,
+    "iterations_2_to_6": [
+     291,
+     238,
+     325,
+     226,
+     216
+    ],
+    "four_passes_at_0p5_deg": 858,
+    "soft_final": 187,
+    "last_reconstruction_and_outputs": 392
+   },
+   "fs_on_probe_s": 112,
+   "fs_on_probe_gain_scaled": -0.0062
+  }
+ },
+ "c2d_348k": {
+  "case": "EMPIAR-10204, 348,241 particles at 64 px, K 100",
+  "revision": "02a07ebf",
+  "gate": "before each run: 1-minute load average < 8 in every 10-s sample of the 5 minutes before and no compute process on any of the workstation's four GPUs in those 5 minutes; one RTX PRO 4000 Blackwell (24 GB) per job, the GPU ledger on; windows before / during / after = 300 s before the job's process start, its process, 125 s after",
+  "runs": [
+   {
+    "tag": "c348_1",
+    "job": "005",
+    "status": "finished",
+    "process_s": 443.6,
+    "resolution_a": null,
+    "resolution_interp_a": null,
+    "started": "2026-11-25 09:57:43",
+    "clean": true,
+    "large_set": null,
+    "before": {
+     "samples": 30,
+     "load1_mean": 2.18,
+     "load1_min": 0.64,
+     "load1_max": 6.52,
+     "gpu_util_mean": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 1
+    },
+    "during": {
+     "samples": 43,
+     "load1_mean": 4.79,
+     "load1_min": 1.41,
+     "load1_max": 9.19,
+     "gpu_util_mean": 97.8,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 1
+    },
+    "after": {
+     "samples": 12,
+     "load1_mean": 1.16,
+     "load1_min": 0.61,
+     "load1_max": 2.22,
+     "gpu_util_mean": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    }
+   },
+   {
+    "tag": "c348_2",
+    "job": "005",
+    "status": "finished",
+    "process_s": 440.3,
+    "resolution_a": null,
+    "resolution_interp_a": null,
+    "started": "2026-11-25 10:16:46",
+    "clean": true,
+    "large_set": null,
+    "before": {
+     "samples": 29,
+     "load1_mean": 1.74,
+     "load1_min": 0.52,
+     "load1_max": 5.88,
+     "gpu_util_mean": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "during": {
+     "samples": 43,
+     "load1_mean": 1.48,
+     "load1_min": 1.17,
+     "load1_max": 1.89,
+     "gpu_util_mean": 96.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "after": {
+     "samples": 13,
+     "load1_mean": 1.24,
+     "load1_min": 0.76,
+     "load1_max": 1.6,
+     "gpu_util_mean": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    }
+   },
+   {
+    "tag": "c348_3",
+    "job": "005",
+    "status": "finished",
+    "process_s": 441.1,
+    "resolution_a": null,
+    "resolution_interp_a": null,
+    "started": "2026-11-25 10:37:27",
+    "clean": true,
+    "large_set": null,
+    "before": {
+     "samples": 29,
+     "load1_mean": 1.73,
+     "load1_min": 0.58,
+     "load1_max": 5.16,
+     "gpu_util_mean": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "during": {
+     "samples": 43,
+     "load1_mean": 1.62,
+     "load1_min": 0.76,
+     "load1_max": 2.05,
+     "gpu_util_mean": 97.9,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "after": {
+     "samples": 12,
+     "load1_mean": 0.86,
+     "load1_min": 0.46,
+     "load1_max": 1.53,
+     "gpu_util_mean": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    }
+   },
+   {
+    "tag": "c348_4",
+    "job": "005",
+    "status": "finished",
+    "process_s": 441.1,
+    "resolution_a": null,
+    "resolution_interp_a": null,
+    "started": "2026-11-25 14:46:43",
+    "clean": true,
+    "large_set": null,
+    "before": {
+     "samples": 29,
+     "load1_mean": 0.56,
+     "load1_min": 0.34,
+     "load1_max": 0.87,
+     "gpu_util_mean": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "during": {
+     "samples": 43,
+     "load1_mean": 1.96,
+     "load1_min": 1.55,
+     "load1_max": 2.88,
+     "gpu_util_mean": 98.1,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "after": {
+     "samples": 12,
+     "load1_mean": 1.32,
+     "load1_min": 0.8,
+     "load1_max": 1.71,
+     "gpu_util_mean": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    }
+   }
+  ],
+  "note": "c348_1 not used: another session's job ran on another GPU for its first 50 s",
+  "classes_vs_run_p": "every particle the same class and in-plane angle as the run whose class averages were scored (FRC 11.8 A)",
+  "median_s": 441.1
+ },
+ "motionctf_t20s_20": {
+  "revision": "02a07ebf",
+  "gate": "before each run: 1-minute load average < 8 in every 10-s sample of the 5 minutes before and no compute process on any of the workstation's four GPUs in those 5 minutes; one RTX PRO 4000 Blackwell (24 GB) per job, the GPU ledger on; windows before / during / after = 300 s before the job's process start, its process, 125 s after",
+  "runs": [
+   {
+    "tag": "mo1",
+    "job": "002",
+    "status": "finished",
+    "process_s": 67.0,
+    "resolution_a": null,
+    "resolution_interp_a": null,
+    "started": "2026-11-25 06:15:12",
+    "clean": true,
+    "large_set": null,
+    "before": {
+     "samples": 29,
+     "load1_mean": 1.32,
+     "load1_min": 0.37,
+     "load1_max": 4.23,
+     "gpu_util_mean": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "during": {
+     "samples": 6,
+     "load1_mean": 1.56,
+     "load1_min": 0.65,
+     "load1_max": 2.36,
+     "gpu_util_mean": 40.7,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "after": {
+     "samples": 12,
+     "load1_mean": 1.29,
+     "load1_min": 0.71,
+     "load1_max": 2.15,
+     "gpu_util_mean": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    }
+   },
+   {
+    "tag": "mo2",
+    "job": "002",
+    "status": "finished",
+    "process_s": 64.5,
+    "resolution_a": null,
+    "resolution_interp_a": null,
+    "started": "2026-11-25 06:23:15",
+    "clean": true,
+    "large_set": null,
+    "before": {
+     "samples": 28,
+     "load1_mean": 1.14,
+     "load1_min": 0.42,
+     "load1_max": 2.58,
+     "gpu_util_mean": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "during": {
+     "samples": 7,
+     "load1_mean": 2.64,
+     "load1_min": 2.19,
+     "load1_max": 3.05,
+     "gpu_util_mean": 61.6,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "after": {
+     "samples": 12,
+     "load1_mean": 1.46,
+     "load1_min": 0.74,
+     "load1_max": 2.67,
+     "gpu_util_mean": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    }
+   },
+   {
+    "tag": "mo3",
+    "job": "002",
+    "status": "finished",
+    "process_s": 66.8,
+    "resolution_a": null,
+    "resolution_interp_a": null,
+    "started": "2026-11-25 06:31:17",
+    "clean": true,
+    "large_set": null,
+    "before": {
+     "samples": 28,
+     "load1_mean": 0.74,
+     "load1_min": 0.35,
+     "load1_max": 1.25,
+     "gpu_util_mean": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "during": {
+     "samples": 7,
+     "load1_mean": 1.23,
+     "load1_min": 0.51,
+     "load1_max": 2.21,
+     "gpu_util_mean": 28.7,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    },
+    "after": {
+     "samples": 12,
+     "load1_mean": 1.16,
+     "load1_min": 0.53,
+     "load1_max": 2.04,
+     "gpu_util_mean": 0.0,
+     "foreign_on_job_gpu": 0,
+     "processes_on_other_gpus": 0
+    }
+   }
+  ],
+  "median_s": 66.8,
+  "median_run_outer_s": 68.0
+ },
+ "matched_wall_times_version3": {
+  "c2d_348k": {
+   "outer": 441.4,
+   "process": 441.1,
+   "internal": 425.3,
+   "run": "the median run of c2d_348k (c348_3; c348_4 gives the same three values)",
+   "earlier_single_run": {
+    "outer": 456.3,
+    "process": 456.1,
+    "internal": 439.8,
+    "note": "one run at a 1-minute load of 4.0; not used"
+   }
+  },
+  "refine_153k": {
+   "outer": 450.6,
+   "process": 449.8,
+   "internal": 428
+  },
+  "motionctf": {
+   "outer": 68.0,
+   "process": 66.8
+  },
+  "cb1_membrane_or_flexible": {
+   "outer": 380.1,
+   "process": 378.7,
+   "internal": 367
+  }
+ },
+ "relion_5_tutorial_chain": {
+  "case": "EMPIAR-10204, 24 movies, RELION 5.0.1, the tutorial's command lines, one RTX 5090",
+  "gate": "before each block: 5 minutes of 10-s samples with the 1-minute load average < 6, no CI test job, and no GPU process but the desktop's (gnome, Xwayland, firefox, chimerax, artcraft-launcher: up to 280 MiB each, recorded); one RTX 5090, 32 hardware threads",
+  "tail_retimed_on_run_R2_inputs": {
+   "steps": {
+    "Polish train": {
+     "seconds": 1332.1,
+     "mpi": 0,
+     "load_mean": 23.22,
+     "load_max": 25.86083984375,
+     "cpu_cores_mine_mean": 23.21,
+     "cpu_cores_foreign_mean": 0.71,
+     "gpu_mem_peak_gb": {
+      "0": 2.81
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "Polish": {
+     "seconds": 135.6,
+     "mpi": 3,
+     "load_mean": 5.18,
+     "load_max": 9.89697265625,
+     "cpu_cores_mine_mean": 7.71,
+     "cpu_cores_foreign_mean": 1.16,
+     "gpu_mem_peak_gb": {
+      "0": 2.81
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "Refine3D 3": {
+     "seconds": 675.9,
+     "mpi": 5,
+     "load_mean": 13.37,
+     "load_max": 17.771484375,
+     "cpu_cores_mine_mean": 12.71,
+     "cpu_cores_foreign_mean": 0.67,
+     "gpu_mem_peak_gb": {
+      "0": 28.15
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "PostProcess 3": {
+     "seconds": 4.8,
+     "mpi": 0,
+     "load_mean": 12.47,
+     "load_max": 12.47314453125,
+     "cpu_cores_mine_mean": null,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 2.8
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    }
+   },
+   "note": "Polish with the tutorial's trained parameters, as R2's final map; Polish training timed alone"
+  },
+  "R4_one_piece": {
+   "steps": {
+    "Import": {
+     "seconds": 0.1,
+     "mpi": 0,
+     "load_mean": 2.21,
+     "load_max": 2.20703125,
+     "cpu_cores_mine_mean": null,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 2.8
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "MotionCorr": {
+     "seconds": 72.9,
+     "mpi": 0,
+     "load_mean": 4.9,
+     "load_max": 7.70947265625,
+     "cpu_cores_mine_mean": 8.91,
+     "cpu_cores_foreign_mean": 0.85,
+     "gpu_mem_peak_gb": {
+      "0": 2.8
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "CtfFind": {
+     "seconds": 40.5,
+     "mpi": 6,
+     "load_mean": 6.15,
+     "load_max": 7.70947265625,
+     "cpu_cores_mine_mean": 0.02,
+     "cpu_cores_foreign_mean": 0.43,
+     "gpu_mem_peak_gb": {
+      "0": 2.8
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "Select split": {
+     "seconds": 0.1,
+     "mpi": 0,
+     "load_mean": 4.41,
+     "load_max": 4.408203125,
+     "cpu_cores_mine_mean": null,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 2.8
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "AutoPick LoG": {
+     "seconds": 3.6,
+     "mpi": 6,
+     "load_mean": 4.41,
+     "load_max": 4.408203125,
+     "cpu_cores_mine_mean": null,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 2.8
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "Extract LoG": {
+     "seconds": 1.2,
+     "mpi": 0,
+     "load_mean": 4.06,
+     "load_max": 4.05517578125,
+     "cpu_cores_mine_mean": null,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 2.8
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "Class2D EM K50": {
+     "seconds": 73.9,
+     "mpi": 3,
+     "load_mean": 7.8,
+     "load_max": 10.77880859375,
+     "cpu_cores_mine_mean": 13.55,
+     "cpu_cores_foreign_mean": 0.5,
+     "gpu_mem_peak_gb": {
+      "0": 28.5
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "Select ranker 0.21": {
+     "seconds": 2.9,
+     "mpi": 0,
+     "load_mean": 10.38,
+     "load_max": 10.3837890625,
+     "cpu_cores_mine_mean": null,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 2.77
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "Topaz train": {
+     "seconds": 242.1,
+     "mpi": 0,
+     "load_mean": 4.27,
+     "load_max": 10.3837890625,
+     "cpu_cores_mine_mean": 1.43,
+     "cpu_cores_foreign_mean": 0.56,
+     "gpu_mem_peak_gb": {
+      "0": 4.36
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "Topaz extract": {
+     "seconds": 44.6,
+     "mpi": 0,
+     "load_mean": 3.86,
+     "load_max": 6.79150390625,
+     "cpu_cores_mine_mean": 3.0,
+     "cpu_cores_foreign_mean": 0.58,
+     "gpu_mem_peak_gb": {
+      "0": 4.27
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "Extract Topaz": {
+     "seconds": 3.2,
+     "mpi": 4,
+     "load_mean": 6.57,
+     "load_max": 6.56787109375,
+     "cpu_cores_mine_mean": null,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 2.8
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "Class2D VDAM K100": {
+     "seconds": 143.3,
+     "mpi": 0,
+     "load_mean": 8.38,
+     "load_max": 9.8251953125,
+     "cpu_cores_mine_mean": 10.15,
+     "cpu_cores_foreign_mean": 0.56,
+     "gpu_mem_peak_gb": {
+      "0": 29.21
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "Select ranker 0.1": {
+     "seconds": 1.4,
+     "mpi": 0,
+     "load_mean": 9.83,
+     "load_max": 9.8251953125,
+     "cpu_cores_mine_mean": null,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 2.8
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "InitialModel": {
+     "seconds": 79.8,
+     "mpi": 0,
+     "load_mean": 10.28,
+     "load_max": 11.03857421875,
+     "cpu_cores_mine_mean": 9.4,
+     "cpu_cores_foreign_mean": 0.59,
+     "gpu_mem_peak_gb": {
+      "0": 29.21
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "Class3D K4 Blush": {
+     "seconds": 366.7,
+     "mpi": 5,
+     "load_mean": 13.52,
+     "load_max": 22.486328125,
+     "cpu_cores_mine_mean": 12.61,
+     "cpu_cores_foreign_mean": 0.67,
+     "gpu_mem_peak_gb": {
+      "0": 27.03
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "Select Class3D (human)": {
+     "seconds": 0.3,
+     "kind": "human"
+    },
+    "Extract re-centred": {
+     "seconds": 4.4,
+     "mpi": 4,
+     "load_mean": 21.09,
+     "load_max": 21.0859375,
+     "cpu_cores_mine_mean": null,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 2.8
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "Refine3D 1": {
+     "seconds": 42.7,
+     "mpi": 5,
+     "load_mean": 19.26,
+     "load_max": 19.87744140625,
+     "cpu_cores_mine_mean": 16.41,
+     "cpu_cores_foreign_mean": 0.65,
+     "gpu_mem_peak_gb": {
+      "0": 27.14
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "MaskCreate": {
+     "seconds": 5.4,
+     "mpi": 0,
+     "load_mean": 19.03,
+     "load_max": 19.31884765625,
+     "cpu_cores_mine_mean": 10.22,
+     "cpu_cores_foreign_mean": 0.56,
+     "gpu_mem_peak_gb": {
+      "0": 2.8
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "PostProcess 1": {
+     "seconds": 4.7,
+     "mpi": 0,
+     "load_mean": 18.73,
+     "load_max": 18.732421875,
+     "cpu_cores_mine_mean": null,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 2.8
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "CtfRefine aberrations": {
+     "seconds": 11.1,
+     "mpi": 0,
+     "load_mean": 16.41,
+     "load_max": 17.39208984375,
+     "cpu_cores_mine_mean": 3.6,
+     "cpu_cores_foreign_mean": 0.69,
+     "gpu_mem_peak_gb": {
+      "0": 2.8
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "CtfRefine magnification": {
+     "seconds": 9.7,
+     "mpi": 0,
+     "load_mean": 15.16,
+     "load_max": 15.75244140625,
+     "cpu_cores_mine_mean": 1.02,
+     "cpu_cores_foreign_mean": 0.51,
+     "gpu_mem_peak_gb": {
+      "0": 2.8
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "CtfRefine defocus": {
+     "seconds": 9.2,
+     "mpi": 0,
+     "load_mean": 13.02,
+     "load_max": 13.48388671875,
+     "cpu_cores_mine_mean": 1.02,
+     "cpu_cores_foreign_mean": 0.96,
+     "gpu_mem_peak_gb": {
+      "0": 2.8
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "Refine3D 2": {
+     "seconds": 102.2,
+     "mpi": 5,
+     "load_mean": 15.9,
+     "load_max": 18.88671875,
+     "cpu_cores_mine_mean": 17.7,
+     "cpu_cores_foreign_mean": 0.76,
+     "gpu_mem_peak_gb": {
+      "0": 27.07
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "PostProcess 2": {
+     "seconds": 4.7,
+     "mpi": 0,
+     "load_mean": 17.77,
+     "load_max": 17.7744140625,
+     "cpu_cores_mine_mean": null,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 2.8
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "Polish train": {
+     "seconds": 3156.2,
+     "mpi": 0,
+     "load_mean": 29.4,
+     "load_max": 40.34814453125,
+     "cpu_cores_mine_mean": 23.06,
+     "cpu_cores_foreign_mean": 3.85,
+     "gpu_mem_peak_gb": {
+      "0": 2.8
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "Polish": {
+     "seconds": 125.2,
+     "mpi": 3,
+     "load_mean": 20.38,
+     "load_max": 28.46142578125,
+     "cpu_cores_mine_mean": 9.28,
+     "cpu_cores_foreign_mean": 2.44,
+     "gpu_mem_peak_gb": {
+      "0": 2.8
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "Refine3D 3": {
+     "seconds": 421.4,
+     "mpi": 5,
+     "load_mean": 14.17,
+     "load_max": 16.49560546875,
+     "cpu_cores_mine_mean": 11.63,
+     "cpu_cores_foreign_mean": 2.26,
+     "gpu_mem_peak_gb": {
+      "0": 27.25
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    },
+    "PostProcess 3": {
+     "seconds": 5.1,
+     "mpi": 0,
+     "load_mean": 13.01,
+     "load_max": 13.01220703125,
+     "cpu_cores_mine_mean": null,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 2.8
+     },
+     "foreign_gpu_procs": [
+      "0:<pid>:gnome-remote-desktop-daemon"
+     ]
+    }
+   },
+   "note": "CI test jobs ran during R4's Polish training, Polish and Refine3D 3 (278 of 313, 13 of 13 and 42 of 42 samples): those steps are not used; Import to PostProcess 2 had no CI job and other processes' CPU use 0.4-1.0 cores"
+  }
+ },
+ "studio_rtx5090": {
+  "revision": "3875d516",
+  "gate": "before each block: 5 minutes of 10-s samples with the 1-minute load average < 6, no CI test job, and no GPU process but the desktop's (gnome, Xwayland, firefox, chimerax, artcraft-launcher: up to 280 MiB each, recorded); one RTX 5090, 32 hardware threads",
+  "prep_cold": {
+   "1STM_a1": {
+    "resolve_s": 1.13,
+    "atoms": 67596,
+    "json_mb": 3.84,
+    "gz_mb": 0.79
+   },
+   "4RHV_a1": {
+    "resolve_s": 1.26,
+    "atoms": 392520,
+    "json_mb": 23.71,
+    "gz_mb": 4.66
+   },
+   "1OHF_a1": {
+    "resolve_s": 1.89,
+    "atoms": 1071060,
+    "json_mb": 65.86,
+    "gz_mb": 12.81
+   },
+   "2K39": {
+    "resolve_s": 1.58,
+    "atoms": 602,
+    "json_mb": 1.27,
+    "gz_mb": 0.43
+   },
+   "1AKE_A_x50": {
+    "resolve_s": 1.24,
+    "atoms": 1661,
+    "json_mb": 1.55,
+    "gz_mb": 0.54
+   },
+   "6CVM_A_x20": {
+    "resolve_s": 1.8,
+    "atoms": 8193,
+    "json_mb": 3.3,
+    "gz_mb": 1.18
+   },
+   "3J3Q": {
+    "resolve_s": 66.71,
+    "atoms": 2440800,
+    "json_mb": 107.55,
+    "gz_mb": 18.35
+   }
+  },
+  "cartoon_node_one_core": {
+   "nres": 135780,
+   "lod": {
+    "sub": 3,
+    "ring": 8
+   },
+   "res": [
+    {
+     "look": "modern",
+     "ms": 1716.643098,
+     "tri": 8766608
+    },
+    {
+     "look": "tube",
+     "ms": 1052.753683,
+     "tri": 8655360
+    }
+   ]
+  },
+  "page": [
+   {
+    "case": "2K39",
+    "flags": "gpu",
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 5090, OpenGL ES 3.2)",
+    "open_ms": 1028.4,
+    "next_ms_median": 33.4,
+    "next_command_ms_median": 8.4,
+    "all_ms": 1084.8,
+    "all_msg": "#1: all 116 states \u00b7 #1 as a tube of radius 0.3 \u00c5",
+    "heap_mb": 286
+   },
+   {
+    "case": "1AKE_A_x50",
+    "flags": "gpu",
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 5090, OpenGL ES 3.2)",
+    "open_ms": 868.6,
+    "next_ms_median": 33.3,
+    "next_command_ms_median": 10.4,
+    "all_ms": 783.1,
+    "all_msg": "#1: all 50 states \u00b7 #1 as a tube of radius 0.3 \u00c5",
+    "heap_mb": 410
+   },
+   {
+    "case": "6CVM_A_x20",
+    "flags": "gpu",
+    "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 5090, OpenGL ES 3.2)",
+    "open_ms": 1488,
+    "next_ms_median": 76.7,
+    "next_command_ms_median": 29.1,
+    "all_ms": 1416.1,
+    "all_msg": "#1: all 20 states \u00b7 #1 as a tube of radius 0.3 \u00c5",
+    "heap_mb": 1000
+   }
+  ],
+  "movie": [
+   {
+    "movie": "1920x1080_trace64",
+    "frames": 30,
+    "width": 1920,
+    "height": 1080,
+    "traced": true,
+    "samples": 64,
+    "ms_per_frame": 653,
+    "render_s": 21.3,
+    "encode_s": 0.23,
+    "renderer": "gpu"
+   },
+   {
+    "movie": "1280x720_trace128",
+    "frames": 30,
+    "width": 1280,
+    "height": 720,
+    "traced": true,
+    "samples": 128,
+    "ms_per_frame": 638,
+    "render_s": 20.8,
+    "encode_s": 0.13,
+    "renderer": "gpu"
+   },
+   {
+    "movie": "1280x720_interactive",
+    "frames": 30,
+    "width": 1280,
+    "height": 720,
+    "traced": false,
+    "samples": 0,
+    "ms_per_frame": 18,
+    "render_s": 1.8,
+    "encode_s": 0.13,
+    "renderer": "gpu"
+   }
+  ]
+ },
+ "relion_comparison_idle_replicates": {
+  "case": "the record relion-compare's jobs again: EMPIAR-10204 4,452 particles (Class2D K 20, InitialModel from the particles, D2), EMPIAR-10081 random subset of 8,000 particles (Refine3D, C4, GUI defaults)",
+  "software": "RELION 5.0.1 (commit d476e6, BASE=double, CUDA-ACC=single), the study's build; Celeris and the study's harness (scripts relion_compare) at f5f228d6, refine3d arm names _idle1-3 added",
+  "card": "one RTX PRO 4000 Blackwell (24 GB), the same card as the original study (its GPU 2); 32 hardware threads",
+  "gate": "before each job: 1-minute load < 8 in every 10-s sample of the 5 minutes before, no compute process on any GPU; a job counts when no process other than its own appeared on any GPU during it (all 18 did); three replicates, the arms interleaved (Celeris 2D, RELION 2D, Celeris InitialModel, RELION InitialModel, Celeris Refine3D, RELION Refine3D)",
+  "runs": [
+   {
+    "replicate": 1,
+    "program": "celeris",
+    "set": "bgal",
+    "step": "class2d",
+    "job_seconds": 32.1,
+    "clean": true,
+    "resolution_a": null,
+    "threads": null,
+    "mpi": null,
+    "before": {
+     "samples": 28,
+     "load1_max": 1.27,
+     "foreign_gpu_processes": 0
+    },
+    "during": {
+     "samples": 4,
+     "load1_mean": 1.07,
+     "load1_max": 1.29,
+     "foreign_gpu_processes": 0
+    }
+   },
+   {
+    "replicate": 1,
+    "program": "relion",
+    "set": "bgal",
+    "step": "class2d",
+    "job_seconds": 87.0,
+    "clean": true,
+    "resolution_a": null,
+    "threads": 6,
+    "mpi": 1,
+    "before": {
+     "samples": 29,
+     "load1_max": 1.12,
+     "foreign_gpu_processes": 0
+    },
+    "during": {
+     "samples": 9,
+     "load1_mean": 2.21,
+     "load1_max": 3.7,
+     "foreign_gpu_processes": 0
+    }
+   },
+   {
+    "replicate": 1,
+    "program": "celeris",
+    "set": "bgal",
+    "step": "abinitio",
+    "job_seconds": 83.7,
+    "clean": true,
+    "resolution_a": 5.79,
+    "threads": null,
+    "mpi": null,
+    "before": {
+     "samples": 30,
+     "load1_max": 3.16,
+     "foreign_gpu_processes": 0
+    },
+    "during": {
+     "samples": 8,
+     "load1_mean": 1.24,
+     "load1_max": 1.98,
+     "foreign_gpu_processes": 0
+    }
+   },
+   {
+    "replicate": 1,
+    "program": "relion",
+    "set": "bgal",
+    "step": "initialmodel",
+    "job_seconds": 581.4,
+    "clean": true,
+    "resolution_a": null,
+    "threads": 6,
+    "mpi": 1,
+    "before": {
+     "samples": 30,
+     "load1_max": 1.53,
+     "foreign_gpu_processes": 0
+    },
+    "during": {
+     "samples": 58,
+     "load1_mean": 4.55,
+     "load1_max": 6.28,
+     "foreign_gpu_processes": 0
+    }
+   },
+   {
+    "replicate": 1,
+    "program": "celeris",
+    "set": "hcn1",
+    "step": "refine",
+    "job_seconds": 43.3,
+    "clean": true,
+    "resolution_a": 4.56,
+    "threads": null,
+    "mpi": null,
+    "before": {
+     "samples": 30,
+     "load1_max": 4.47,
+     "foreign_gpu_processes": 0
+    },
+    "during": {
+     "samples": 5,
+     "load1_mean": 2.03,
+     "load1_max": 2.72,
+     "foreign_gpu_processes": 0
+    }
+   },
+   {
+    "replicate": 1,
+    "program": "relion",
+    "set": "hcn1",
+    "step": "refine3d",
+    "job_seconds": 428.3,
+    "clean": true,
+    "resolution_a": null,
+    "threads": 6,
+    "mpi": 3,
+    "before": {
+     "samples": 29,
+     "load1_max": 2.08,
+     "foreign_gpu_processes": 0
+    },
+    "during": {
+     "samples": 43,
+     "load1_mean": 6.85,
+     "load1_max": 8.63,
+     "foreign_gpu_processes": 0
+    }
+   },
+   {
+    "replicate": 2,
+    "program": "celeris",
+    "set": "bgal",
+    "step": "class2d",
+    "job_seconds": 26.2,
+    "clean": true,
+    "resolution_a": null,
+    "threads": null,
+    "mpi": null,
+    "before": {
+     "samples": 29,
+     "load1_max": 7.49,
+     "foreign_gpu_processes": 0
+    },
+    "during": {
+     "samples": 3,
+     "load1_mean": 0.9,
+     "load1_max": 0.92,
+     "foreign_gpu_processes": 0
+    }
+   },
+   {
+    "replicate": 2,
+    "program": "relion",
+    "set": "bgal",
+    "step": "class2d",
+    "job_seconds": 83.7,
+    "clean": true,
+    "resolution_a": null,
+    "threads": 6,
+    "mpi": 1,
+    "before": {
+     "samples": 29,
+     "load1_max": 2.15,
+     "foreign_gpu_processes": 0
+    },
+    "during": {
+     "samples": 9,
+     "load1_mean": 4.22,
+     "load1_max": 6.18,
+     "foreign_gpu_processes": 0
+    }
+   },
+   {
+    "replicate": 2,
+    "program": "celeris",
+    "set": "bgal",
+    "step": "abinitio",
+    "job_seconds": 83.5,
+    "clean": true,
+    "resolution_a": 5.79,
+    "threads": null,
+    "mpi": null,
+    "before": {
+     "samples": 30,
+     "load1_max": 4.7,
+     "foreign_gpu_processes": 0
+    },
+    "during": {
+     "samples": 8,
+     "load1_mean": 1.49,
+     "load1_max": 3.21,
+     "foreign_gpu_processes": 0
+    }
+   },
+   {
+    "replicate": 2,
+    "program": "relion",
+    "set": "bgal",
+    "step": "initialmodel",
+    "job_seconds": 553.4,
+    "clean": true,
+    "resolution_a": null,
+    "threads": 6,
+    "mpi": 1,
+    "before": {
+     "samples": 30,
+     "load1_max": 2.36,
+     "foreign_gpu_processes": 0
+    },
+    "during": {
+     "samples": 55,
+     "load1_mean": 4.12,
+     "load1_max": 5.8,
+     "foreign_gpu_processes": 0
+    }
+   },
+   {
+    "replicate": 2,
+    "program": "celeris",
+    "set": "hcn1",
+    "step": "refine",
+    "job_seconds": 46.9,
+    "clean": true,
+    "resolution_a": 4.56,
+    "threads": null,
+    "mpi": null,
+    "before": {
+     "samples": 29,
+     "load1_max": 4.31,
+     "foreign_gpu_processes": 0
+    },
+    "during": {
+     "samples": 5,
+     "load1_mean": 0.52,
+     "load1_max": 0.72,
+     "foreign_gpu_processes": 0
+    }
+   },
+   {
+    "replicate": 2,
+    "program": "relion",
+    "set": "hcn1",
+    "step": "refine3d",
+    "job_seconds": 433.3,
+    "clean": true,
+    "resolution_a": null,
+    "threads": 6,
+    "mpi": 3,
+    "before": {
+     "samples": 30,
+     "load1_max": 1.07,
+     "foreign_gpu_processes": 0
+    },
+    "during": {
+     "samples": 43,
+     "load1_mean": 6.97,
+     "load1_max": 8.96,
+     "foreign_gpu_processes": 0
+    }
+   },
+   {
+    "replicate": 3,
+    "program": "celeris",
+    "set": "bgal",
+    "step": "class2d",
+    "job_seconds": 26.1,
+    "clean": true,
+    "resolution_a": null,
+    "threads": null,
+    "mpi": null,
+    "before": {
+     "samples": 29,
+     "load1_max": 6.84,
+     "foreign_gpu_processes": 0
+    },
+    "during": {
+     "samples": 3,
+     "load1_mean": 0.45,
+     "load1_max": 0.56,
+     "foreign_gpu_processes": 0
+    }
+   },
+   {
+    "replicate": 3,
+    "program": "relion",
+    "set": "bgal",
+    "step": "class2d",
+    "job_seconds": 84.2,
+    "clean": true,
+    "resolution_a": null,
+    "threads": 6,
+    "mpi": 1,
+    "before": {
+     "samples": 29,
+     "load1_max": 1.35,
+     "foreign_gpu_processes": 0
+    },
+    "during": {
+     "samples": 9,
+     "load1_mean": 2.35,
+     "load1_max": 3.76,
+     "foreign_gpu_processes": 0
+    }
+   },
+   {
+    "replicate": 3,
+    "program": "celeris",
+    "set": "bgal",
+    "step": "abinitio",
+    "job_seconds": 82.3,
+    "clean": true,
+    "resolution_a": 5.79,
+    "threads": null,
+    "mpi": null,
+    "before": {
+     "samples": 29,
+     "load1_max": 3.76,
+     "foreign_gpu_processes": 0
+    },
+    "during": {
+     "samples": 9,
+     "load1_mean": 1.79,
+     "load1_max": 2.38,
+     "foreign_gpu_processes": 0
+    }
+   },
+   {
+    "replicate": 3,
+    "program": "relion",
+    "set": "bgal",
+    "step": "initialmodel",
+    "job_seconds": 534.2,
+    "clean": true,
+    "resolution_a": null,
+    "threads": 6,
+    "mpi": 1,
+    "before": {
+     "samples": 29,
+     "load1_max": 1.55,
+     "foreign_gpu_processes": 0
+    },
+    "during": {
+     "samples": 53,
+     "load1_mean": 3.91,
+     "load1_max": 5.73,
+     "foreign_gpu_processes": 0
+    }
+   },
+   {
+    "replicate": 3,
+    "program": "celeris",
+    "set": "hcn1",
+    "step": "refine",
+    "job_seconds": 37.0,
+    "clean": true,
+    "resolution_a": 4.56,
+    "threads": null,
+    "mpi": null,
+    "before": {
+     "samples": 30,
+     "load1_max": 4.6,
+     "foreign_gpu_processes": 0
+    },
+    "during": {
+     "samples": 3,
+     "load1_mean": 0.55,
+     "load1_max": 0.62,
+     "foreign_gpu_processes": 0
+    }
+   },
+   {
+    "replicate": 3,
+    "program": "relion",
+    "set": "hcn1",
+    "step": "refine3d",
+    "job_seconds": 518.9,
+    "clean": true,
+    "resolution_a": null,
+    "threads": 6,
+    "mpi": 3,
+    "before": {
+     "samples": 29,
+     "load1_max": 2.45,
+     "foreign_gpu_processes": 0
+    },
+    "during": {
+     "samples": 51,
+     "load1_mean": 8.07,
+     "load1_max": 9.85,
+     "foreign_gpu_processes": 0
+    }
+   }
+  ],
+  "medians": {
+   "celeris bgal class2d": {
+    "median_s": 26.2,
+    "runs_s": [
+     32.1,
+     26.2,
+     26.1
+    ]
+   },
+   "celeris bgal abinitio": {
+    "median_s": 83.5,
+    "runs_s": [
+     83.7,
+     83.5,
+     82.3
+    ]
+   },
+   "celeris hcn1 refine": {
+    "median_s": 43.3,
+    "runs_s": [
+     43.3,
+     46.9,
+     37.0
+    ]
+   },
+   "relion bgal class2d": {
+    "median_s": 84.2,
+    "runs_s": [
+     87.0,
+     83.7,
+     84.2
+    ]
+   },
+   "relion bgal initialmodel": {
+    "median_s": 553.4,
+    "runs_s": [
+     581.4,
+     553.4,
+     534.2
+    ]
+   },
+   "relion hcn1 refine3d": {
+    "median_s": 433.3,
+    "runs_s": [
+     428.3,
+     433.3,
+     518.9
+    ]
+   }
+  },
+  "ratios_relion_over_celeris": {
+   "class2d": 3.21,
+   "initial_model": 6.63,
+   "hcn1_refine_default": 10.01,
+   "hcn1_mask": 19.3,
+   "hcn1_blush": 31.8,
+   "hcn1_mask_blush": 41.6
+  },
+  "quality": [
+   {
+    "replicate": 1,
+    "RELION Class2D": {
+     "classes": 19,
+     "frc_0143_weighted_mean_a": 8.26
+    },
+    "Celeris Class2D": {
+     "classes": 17,
+     "frc_0143_weighted_mean_a": 8.08
+    },
+    "Celeris initial map": {
+     "fsc_05_a": 5.69,
+     "masked_fsc_05_a": 5.59,
+     "map_model_05_a": 5.79,
+     "map_model_masked_05_a": 5.69,
+     "model_cc": 0.9223
+    },
+    "RELION initial map": {
+     "fsc_05_a": 9.65,
+     "masked_fsc_05_a": 5.49,
+     "map_model_05_a": 11.8,
+     "map_model_masked_05_a": 6.64,
+     "model_cc": 0.899
+    }
+   },
+   {
+    "replicate": 2,
+    "RELION Class2D": {
+     "classes": 20,
+     "frc_0143_weighted_mean_a": 8.25
+    },
+    "Celeris Class2D": {
+     "classes": 17,
+     "frc_0143_weighted_mean_a": 8.08
+    },
+    "Celeris initial map": {
+     "fsc_05_a": 5.69,
+     "masked_fsc_05_a": 5.59,
+     "map_model_05_a": 5.79,
+     "map_model_masked_05_a": 5.69,
+     "model_cc": 0.9223
+    },
+    "RELION initial map": {
+     "fsc_05_a": 7.59,
+     "masked_fsc_05_a": 7.41,
+     "map_model_05_a": 7.59,
+     "map_model_masked_05_a": 7.24,
+     "model_cc": 0.9563
+    }
+   },
+   {
+    "replicate": 3,
+    "RELION Class2D": {
+     "classes": 20,
+     "frc_0143_weighted_mean_a": 8.49
+    },
+    "Celeris Class2D": {
+     "classes": 17,
+     "frc_0143_weighted_mean_a": 8.08
+    },
+    "Celeris initial map": {
+     "fsc_05_a": 5.69,
+     "masked_fsc_05_a": 5.59,
+     "map_model_05_a": 5.79,
+     "map_model_masked_05_a": 5.69,
+     "model_cc": 0.9222
+    },
+    "RELION initial map": {
+     "fsc_05_a": 7.59,
+     "masked_fsc_05_a": 7.59,
+     "map_model_05_a": 7.77,
+     "map_model_masked_05_a": 7.59,
+     "model_cc": 0.9405
+    }
+   }
+  ],
+  "relion_hcn1_own_final_resolution_a": {
+   "run_order": [
+    8.99459,
+    8.75789,
+    8.75789
+   ]
+  },
+  "published_relion_hcn1_default_own_final_resolution_a": 8.75789,
+  "hcn1_scores": {
+   "rule": "the study's: csbench_score --no-refine --dock-once with one common mask, then relion_postprocess of each map's halves in it; the mask made from the maps the published one was made from (RELION default and repeat, the two mask arms, Celeris replicates 1 and 2 in place of the two Celeris maps not kept)",
+   "mask": {
+    "volume_nm3": 1531.3,
+    "fraction": 0.0415
+   },
+   "b_matched": -342.4,
+   "dock_once": {
+    "into": "mean of the matched-B sharpened maps",
+    "cc": 0.7225,
+    "res_a": 5.99
+   },
+   "first_session_relion_maps_in_this_mask": {
+    "RELION Refine3D": {
+     "resolution_a": 7.081,
+     "resolution_interp_a": 7.077,
+     "map_model_model_mask": 0.1109,
+     "map_model_common_mask": 0.0588
+    },
+    "RELION Refine3D repeat": {
+     "resolution_a": 6.933,
+     "resolution_interp_a": 6.884,
+     "map_model_model_mask": 0.1172,
+     "map_model_common_mask": 0.0643
+    },
+    "RELION Refine3D mask from first map": {
+     "resolution_a": 6.933,
+     "resolution_interp_a": 6.797,
+     "map_model_model_mask": 0.2253,
+     "map_model_common_mask": 0.1378
+    },
+    "RELION Refine3D mask from start": {
+     "resolution_a": 6.933,
+     "resolution_interp_a": 6.838,
+     "map_model_model_mask": 0.2153,
+     "map_model_common_mask": 0.1331
+    },
+    "RELION Refine3D Blush": {
+     "resolution_a": 5.839,
+     "resolution_interp_a": 5.778,
+     "map_model_model_mask": 0.2727,
+     "map_model_common_mask": 0.1731
+    },
+    "RELION Refine3D mask from start Blush": {
+     "resolution_a": 4.687,
+     "resolution_interp_a": 4.68,
+     "map_model_model_mask": 0.3204,
+     "map_model_common_mask": 0.2097
+    }
+   },
+   "runs_in_run_order": {
+    "Celeris Refine3D idle 1": {
+     "resolution_a": 4.559,
+     "resolution_interp_a": 4.556,
+     "map_model_model_mask": 0.3528,
+     "map_model_common_mask": 0.2339
+    },
+    "Celeris Refine3D idle 2": {
+     "resolution_a": 4.559,
+     "resolution_interp_a": 4.553,
+     "map_model_model_mask": 0.353,
+     "map_model_common_mask": 0.2339
+    },
+    "Celeris Refine3D idle 3": {
+     "resolution_a": 4.559,
+     "resolution_interp_a": 4.555,
+     "map_model_model_mask": 0.3529,
+     "map_model_common_mask": 0.2339
+    },
+    "RELION Refine3D idle 1": {
+     "resolution_a": 6.933,
+     "resolution_interp_a": 6.82,
+     "map_model_model_mask": 0.1315,
+     "map_model_common_mask": 0.0719
+    },
+    "RELION Refine3D idle 2": {
+     "resolution_a": 7.081,
+     "resolution_interp_a": 6.974,
+     "map_model_model_mask": 0.1265,
+     "map_model_common_mask": 0.0685
+    },
+    "RELION Refine3D idle 3": {
+     "resolution_a": 7.081,
+     "resolution_interp_a": 7.017,
+     "map_model_model_mask": 0.1199,
+     "map_model_common_mask": 0.0652
+    }
+   },
+   "medians": {
+    "Celeris Refine3D idle": {
+     "resolution_a": 4.559,
+     "resolution_interp_a": 4.555,
+     "map_model_model_mask": 0.3529,
+     "map_model_common_mask": 0.2339
+    },
+    "RELION Refine3D idle": {
+     "resolution_a": 7.081,
+     "resolution_interp_a": 6.974,
+     "map_model_model_mask": 0.1265,
+     "map_model_common_mask": 0.0685
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,601 @@
+{
+ "what": "PyTorch 2.15.0 CUDA 13.2 build (the installer's NVIDIA default and the main container image's PyTorch at 0.4.0): clean installs with the GPU test set on three NVIDIA cards, the main container image on an RTX 5090, and the tutorial chain (EMPIAR-10204, 24 movies) with the 2.15.0+cu132 and 2.14.1+cu130 builds of the same code on the same card, scored against PDB 6CVM.",
+ "date": "2026-12-13",
+ "commits": {
+  "installs_and_chain": "b395df4fd",
+  "container_image": "278edaada",
+  "container_image_note": "278edaada is b395df4fd plus three review-fix commits (mask origins, safeload); the mask-on-grid test file gained one test",
+  "earlier_candidate_chain": "9c46b128d"
+ },
+ "gpu_test_set": [
+  "tests/test_engine.py",
+  "tests/test_abinitio.py",
+  "tests/test_api.py",
+  "tests/test_splat.py",
+  "tests/test_mask_on_grid.py"
+ ],
+ "clean_installs": [
+  {
+   "gpu": "NVIDIA GeForce RTX 5090",
+   "compute_capability": "12.0",
+   "driver": "615.71.09",
+   "torch": "2.15.0+cu132",
+   "numpy": "2.5.5",
+   "python": "3.12.13",
+   "install_s": 48,
+   "doctor": "GPU test passed",
+   "gpu_tests": {
+    "passed": 99,
+    "skipped": 2,
+    "failed": 0,
+    "seconds": 98.4
+   }
+  },
+  {
+   "gpu": "NVIDIA RTX A5000",
+   "compute_capability": "8.6",
+   "driver": "595.58.03",
+   "torch": "2.15.0+cu132",
+   "numpy": "2.5.5",
+   "python": "3.12.16",
+   "doctor": "GPU test passed",
+   "gpu_tests": {
+    "passed": 99,
+    "skipped": 2,
+    "failed": 0,
+    "seconds": 357.2
+   },
+   "machine": "cluster node, one GPU held by the batch scheduler"
+  },
+  {
+   "gpu": "NVIDIA TITAN RTX",
+   "compute_capability": "7.5",
+   "driver": "595.58.03",
+   "torch": "2.15.0+cu132",
+   "numpy": "2.5.5",
+   "python": "3.12.16",
+   "doctor": "GPU test passed",
+   "gpu_tests": {
+    "passed": 99,
+    "skipped": 2,
+    "failed": 0,
+    "seconds": 428.8
+   },
+   "machine": "cluster node, one GPU held by the batch scheduler"
+  }
+ ],
+ "torch_cu132_arch_list": [
+  "sm_75",
+  "sm_80",
+  "sm_86",
+  "sm_90",
+  "sm_100",
+  "sm_120"
+ ],
+ "container_image": {
+  "dockerfile": "Dockerfile",
+  "base": "the Dockerfile's FROM: the NVIDIA CUDA 13.0.3 base image, Ubuntu 24.04, pinned by digest",
+  "torch": "2.15.0+cu132",
+  "numpy": "2.5.5",
+  "python": "3.12.3",
+  "image_size_gb": 10.7,
+  "build_s": 179,
+  "wheel_sha256": "cb097a2a8a4b17e7737b35a67df9886bcd9c559833e70fd071fa7612b41e90c8",
+  "run": "docker run --rm --gpus device=0 --memory 24g; pytest 9.2.0 and httpx 0.29.0 added for the tests; the conftest and the five test files of the same commit mounted read-only",
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "driver": "615.71.09",
+  "doctor_no_gpu": "test on the processor passed",
+  "doctor_gpu": "GPU test passed, exit 0",
+  "gpu_tests": {
+   "tests/test_engine.py": [
+    9,
+    0,
+    17.9
+   ],
+   "tests/test_abinitio.py": [
+    20,
+    0,
+    46.5
+   ],
+   "tests/test_api.py": [
+    7,
+    0,
+    14.8
+   ],
+   "tests/test_splat.py": [
+    20,
+    2,
+    9.8
+   ],
+   "tests/test_mask_on_grid.py": [
+    44,
+    0,
+    7.1
+   ]
+  },
+  "gpu_tests_columns": [
+   "passed",
+   "skipped",
+   "seconds"
+  ],
+  "cu126_image": "not built: its files changed only in comments after the release candidate"
+ },
+ "chain": {
+  "harness": "scripts/speed_controlled/run_celeris.py",
+  "machine": {
+   "cpu": "AMD Ryzen Threadripper PRO 9955WX 16-Cores",
+   "threads": 32,
+   "ram_gb": 122.9,
+   "gpus": "0, NVIDIA GeForce RTX 5090, 32607 MiB, 475.00 W",
+   "driver": "615.71.09",
+   "disk": "CT2000P310SSD8 0"
+  },
+  "runs": {
+   "b395df4fd_torch_2.15.0_cu132": {
+    "total_wall_s": 229.3,
+    "final_resolution_a": 2.84,
+    "particles_final": 5448,
+    "steps": {
+     "ImportMovies": {
+      "wall_s": 0.1,
+      "job_s": 0.0,
+      "other_cpu_cores_mean": null,
+      "load_max": 3.17,
+      "gpu_mem_peak_gb": {
+       "0": 3.3
+      },
+      "gpu_util_mean": {
+       "0": 1.0
+      }
+     },
+     "MotionCtf": {
+      "wall_s": 25.2,
+      "job_s": 24.7,
+      "other_cpu_cores_mean": 1.81,
+      "load_max": 3.44,
+      "gpu_mem_peak_gb": {
+       "0": 7.44
+      },
+      "gpu_util_mean": {
+       "0": 57.0
+      }
+     },
+     "Pick": {
+      "wall_s": 8.1,
+      "job_s": 7.0,
+      "other_cpu_cores_mean": 1.55,
+      "load_max": 3.44,
+      "gpu_mem_peak_gb": {
+       "0": 4.22
+      },
+      "gpu_util_mean": {
+       "0": 5.5
+      }
+     },
+     "Extract binned": {
+      "wall_s": 4.1,
+      "job_s": 2.6,
+      "other_cpu_cores_mean": null,
+      "load_max": 3.4,
+      "gpu_mem_peak_gb": {
+       "0": 4.22
+      },
+      "gpu_util_mean": {
+       "0": 1.0
+      }
+     },
+     "Class2D K50": {
+      "wall_s": 35.3,
+      "job_s": 33.7,
+      "other_cpu_cores_mean": 2.29,
+      "load_max": 3.29,
+      "gpu_mem_peak_gb": {
+       "0": 6.86
+      },
+      "gpu_util_mean": {
+       "0": 84.86
+      }
+     },
+     "Select auto": {
+      "wall_s": 2.1,
+      "job_s": 1.3,
+      "other_cpu_cores_mean": null,
+      "load_max": 2.66,
+      "gpu_mem_peak_gb": {
+       "0": 4.16
+      },
+      "gpu_util_mean": {
+       "0": 1.0
+      }
+     },
+     "InitialModel D2": {
+      "wall_s": 32.2,
+      "job_s": 31.2,
+      "other_cpu_cores_mean": 2.9,
+      "load_max": 2.78,
+      "gpu_mem_peak_gb": {
+       "0": 13.07
+      },
+      "gpu_util_mean": {
+       "0": 68.0
+      }
+     },
+     "Extract re-centred": {
+      "wall_s": 5.1,
+      "job_s": 4.1,
+      "other_cpu_cores_mean": null,
+      "load_max": 2.78,
+      "gpu_mem_peak_gb": {
+       "0": 3.3
+      },
+      "gpu_util_mean": {
+       "0": 2.0
+      }
+     },
+     "Refine3D 1": {
+      "wall_s": 24.2,
+      "job_s": 23.9,
+      "other_cpu_cores_mean": 2.87,
+      "load_max": 7.56,
+      "gpu_mem_peak_gb": {
+       "0": 10.17
+      },
+      "gpu_util_mean": {
+       "0": 51.8
+      }
+     },
+     "CtfRefine": {
+      "wall_s": 16.2,
+      "job_s": 14.9,
+      "other_cpu_cores_mean": 1.11,
+      "load_max": 6.95,
+      "gpu_mem_peak_gb": {
+       "0": 7.39
+      },
+      "gpu_util_mean": {
+       "0": 41.75
+      }
+     },
+     "Refine3D 2": {
+      "wall_s": 25.2,
+      "job_s": 23.6,
+      "other_cpu_cores_mean": 1.84,
+      "load_max": 5.7,
+      "gpu_mem_peak_gb": {
+       "0": 7.29
+      },
+      "gpu_util_mean": {
+       "0": 34.0
+      }
+     },
+     "Polish": {
+      "wall_s": 23.2,
+      "job_s": 21.9,
+      "other_cpu_cores_mean": 2.61,
+      "load_max": 5.02,
+      "gpu_mem_peak_gb": {
+       "0": 8.89
+      },
+      "gpu_util_mean": {
+       "0": 33.8
+      }
+     },
+     "Refine3D 3": {
+      "wall_s": 23.2,
+      "job_s": 21.1,
+      "other_cpu_cores_mean": 2.72,
+      "load_max": 5.88,
+      "gpu_mem_peak_gb": {
+       "0": 8.18
+      },
+      "gpu_util_mean": {
+       "0": 28.4
+      }
+     },
+     "Sharpen": {
+      "wall_s": 5.1,
+      "job_s": 4.1,
+      "other_cpu_cores_mean": null,
+      "load_max": 5.6,
+      "gpu_mem_peak_gb": {
+       "0": 3.39
+      },
+      "gpu_util_mean": {
+       "0": 2.0
+      }
+     }
+    }
+   },
+   "b395df4fd_torch_2.14.1_cu130": {
+    "total_wall_s": 331.0,
+    "final_resolution_a": 2.84,
+    "particles_final": 5604,
+    "steps": {
+     "ImportMovies": {
+      "wall_s": 0.4,
+      "job_s": 0.0,
+      "other_cpu_cores_mean": null,
+      "load_max": 7.8,
+      "gpu_mem_peak_gb": {
+       "0": 3.39
+      },
+      "gpu_util_mean": {
+       "0": 1.0
+      }
+     },
+     "MotionCtf": {
+      "wall_s": 40.2,
+      "job_s": 39.7,
+      "other_cpu_cores_mean": 2.92,
+      "load_max": 7.82,
+      "gpu_mem_peak_gb": {
+       "0": 7.46
+      },
+      "gpu_util_mean": {
+       "0": 37.12
+      }
+     },
+     "Pick": {
+      "wall_s": 16.2,
+      "job_s": 15.0,
+      "other_cpu_cores_mean": 2.45,
+      "load_max": 7.74,
+      "gpu_mem_peak_gb": {
+       "0": 4.3
+      },
+      "gpu_util_mean": {
+       "0": 1.25
+      }
+     },
+     "Extract binned": {
+      "wall_s": 4.1,
+      "job_s": 2.9,
+      "other_cpu_cores_mean": null,
+      "load_max": 6.77,
+      "gpu_mem_peak_gb": {
+       "0": 4.3
+      },
+      "gpu_util_mean": {
+       "0": 2.0
+      }
+     },
+     "Class2D K50": {
+      "wall_s": 51.4,
+      "job_s": 50.3,
+      "other_cpu_cores_mean": 9.74,
+      "load_max": 13.34,
+      "gpu_mem_peak_gb": {
+       "0": 7.07
+      },
+      "gpu_util_mean": {
+       "0": 55.18
+      }
+     },
+     "Select auto": {
+      "wall_s": 2.1,
+      "job_s": 1.4,
+      "other_cpu_cores_mean": null,
+      "load_max": 13.34,
+      "gpu_mem_peak_gb": {
+       "0": 4.19
+      },
+      "gpu_util_mean": {
+       "0": 99.0
+      }
+     },
+     "InitialModel D2": {
+      "wall_s": 40.2,
+      "job_s": 39.8,
+      "other_cpu_cores_mean": 3.72,
+      "load_max": 14.61,
+      "gpu_mem_peak_gb": {
+       "0": 12.63
+      },
+      "gpu_util_mean": {
+       "0": 56.12
+      }
+     },
+     "Extract re-centred": {
+      "wall_s": 6.1,
+      "job_s": 4.7,
+      "other_cpu_cores_mean": 1.35,
+      "load_max": 10.98,
+      "gpu_mem_peak_gb": {
+       "0": 4.8
+      },
+      "gpu_util_mean": {
+       "0": 4.5
+      }
+     },
+     "Refine3D 1": {
+      "wall_s": 34.2,
+      "job_s": 33.1,
+      "other_cpu_cores_mean": 2.91,
+      "load_max": 10.42,
+      "gpu_mem_peak_gb": {
+       "0": 7.8
+      },
+      "gpu_util_mean": {
+       "0": 25.43
+      }
+     },
+     "CtfRefine": {
+      "wall_s": 32.3,
+      "job_s": 29.6,
+      "other_cpu_cores_mean": 1.44,
+      "load_max": 7.44,
+      "gpu_mem_peak_gb": {
+       "0": 8.43
+      },
+      "gpu_util_mean": {
+       "0": 41.43
+      }
+     },
+     "Refine3D 2": {
+      "wall_s": 35.2,
+      "job_s": 34.0,
+      "other_cpu_cores_mean": 2.6,
+      "load_max": 5.16,
+      "gpu_mem_peak_gb": {
+       "0": 8.36
+      },
+      "gpu_util_mean": {
+       "0": 37.57
+      }
+     },
+     "Polish": {
+      "wall_s": 29.3,
+      "job_s": 27.8,
+      "other_cpu_cores_mean": 3.16,
+      "load_max": 7.0,
+      "gpu_mem_peak_gb": {
+       "0": 8.89
+      },
+      "gpu_util_mean": {
+       "0": 24.0
+      }
+     },
+     "Refine3D 3": {
+      "wall_s": 29.2,
+      "job_s": 27.5,
+      "other_cpu_cores_mean": 4.1,
+      "load_max": 5.72,
+      "gpu_mem_peak_gb": {
+       "0": 7.56
+      },
+      "gpu_util_mean": {
+       "0": 28.0
+      }
+     },
+     "Sharpen": {
+      "wall_s": 10.1,
+      "job_s": 9.8,
+      "other_cpu_cores_mean": 3.54,
+      "load_max": 8.69,
+      "gpu_mem_peak_gb": {
+       "0": 4.2
+      },
+      "gpu_util_mean": {
+       "0": 0.0
+      }
+     }
+    }
+   }
+  },
+  "timing_note": "Not a controlled timing comparison: during the 2.14.1+cu130 run other processes used up to 9.7 CPU cores (Class2D step) and CPU-bound steps were also slower; the two totals show only that the 2.15.0+cu132 build is not slower."
+ },
+ "common_tool": {
+  "script": "scripts/csbench_score.py",
+  "model": "PDB 6CVM",
+  "sym": "D2",
+  "band_a": [
+   4.0,
+   3.0
+  ],
+  "mask": {
+   "volume_nm3": 1359.3,
+   "fraction": 0.042
+  },
+  "hand_check": {
+   "cc": 0.9146,
+   "cc_other_hand": 0.3467089831829071,
+   "flipped": false
+  },
+  "maps": {
+   "candidate_9c46b128d_cu130_cold": {
+    "box": 256,
+    "apix": 1.244531273841858,
+    "res_0143_a": 2.87,
+    "res_0143_interp_a": 2.853,
+    "res_05_a": 3.501,
+    "res_unmasked_a": 3.501,
+    "fsc_band_mean": 0.5522,
+    "b_auto": -54.8,
+    "cfar": 0.717,
+    "sphericity": 0.987,
+    "dock_cc": 0.7756,
+    "map_model_dock_once": {
+     "map_model_masked_05_a": 2.95,
+     "map_model_05_a": 3.75,
+     "map_model_band_mean": 0.7315,
+     "map_model_common_mask_05_a": 3.01,
+     "map_model_band_mean_common_mask": 0.7077
+    }
+   },
+   "candidate_9c46b128d_cu130_warm": {
+    "box": 256,
+    "apix": 1.244531273841858,
+    "res_0143_a": 2.87,
+    "res_0143_interp_a": 2.851,
+    "res_05_a": 3.501,
+    "res_unmasked_a": 3.501,
+    "fsc_band_mean": 0.5527,
+    "b_auto": -54.7,
+    "cfar": 0.719,
+    "sphericity": 0.985,
+    "align_angle_deg": 0.0,
+    "align_score": 0.9984,
+    "dock_cc": 0.7754,
+    "map_model_dock_once": {
+     "map_model_masked_05_a": 2.95,
+     "map_model_05_a": 3.75,
+     "map_model_band_mean": 0.7315,
+     "map_model_common_mask_05_a": 3.01,
+     "map_model_band_mean_common_mask": 0.7077
+    }
+   },
+   "b395df4fd_torch_2.15.0_cu132": {
+    "box": 256,
+    "apix": 1.244531273841858,
+    "res_0143_a": 2.87,
+    "res_0143_interp_a": 2.845,
+    "res_05_a": 3.54,
+    "res_unmasked_a": 3.54,
+    "fsc_band_mean": 0.5465,
+    "b_auto": -54.4,
+    "cfar": 0.737,
+    "sphericity": 0.976,
+    "align_angle_deg": 0.099,
+    "align_score": 0.9848,
+    "dock_cc": 0.768,
+    "map_model_dock_once": {
+     "map_model_masked_05_a": 2.95,
+     "map_model_05_a": 3.75,
+     "map_model_band_mean": 0.7313,
+     "map_model_common_mask_05_a": 3.01,
+     "map_model_band_mean_common_mask": 0.7076
+    }
+   },
+   "b395df4fd_torch_2.14.1_cu130": {
+    "box": 256,
+    "apix": 1.244531273841858,
+    "res_0143_a": 2.87,
+    "res_0143_interp_a": 2.852,
+    "res_05_a": 3.501,
+    "res_unmasked_a": 3.501,
+    "fsc_band_mean": 0.553,
+    "b_auto": -54.7,
+    "cfar": 0.718,
+    "sphericity": 0.985,
+    "align_angle_deg": 0.0,
+    "align_score": 0.9983,
+    "dock_cc": 0.7688,
+    "map_model_dock_once": {
+     "map_model_masked_05_a": 2.95,
+     "map_model_05_a": 3.75,
+     "map_model_band_mean": 0.7316,
+     "map_model_common_mask_05_a": 3.01,
+     "map_model_band_mean_common_mask": 0.7078
+    }
+   }
+  },
+  "options": "--no-refine --dock-once"
+ },
+ "driver_floor": "Driver 580 (NVIDIA's minimum for CUDA 13.x) not tested: no machine with a 580-series driver was available; the lowest drivers run with the 2.15.0+cu132 build were 590 (RTX A6000, separate clean install of the release archive) and 595.58.03 (here).",
+ "separate_install": {
+  "gpu": "NVIDIA RTX A6000",
+  "driver": "590",
+  "torch": "2.15.0+cu132",
+  "result": "clean install of the release archive passed the GPU test set (56 tests); reported by the release dry run, not repeated here"
+ }
+}

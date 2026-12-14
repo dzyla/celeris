@@ -1,0 +1,329 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="595.639697pt" height="232.542211pt" viewBox="0 0 595.639697 232.542211" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M -0 232.542211 
+L 595.639697 232.542211 
+L 595.639697 0 
+L -0 0 
+L -0 232.542211 
+z
+" style="fill: none"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 41.893945 213.782211 
+L 269.842881 213.782211 
+L 269.842881 53.006211 
+L 41.893945 53.006211 
+L 41.893945 213.782211 
+z
+" style="fill: none"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1"/>
+     <g id="text_1">
+      <text style="font-size: 9.5px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #4a515e" x="74.603196" y="224.499984" transform="rotate(-0 74.603196 224.499984)">1 GPU</text>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_2"/>
+     <g id="text_2">
+      <text style="font-size: 9.5px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #4a515e" x="155.868413" y="224.499984" transform="rotate(-0 155.868413 224.499984)">2 GPUs</text>
+     </g>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_3"/>
+     <g id="text_3">
+      <text style="font-size: 9.5px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #4a515e" x="237.133631" y="224.499984" transform="rotate(-0 237.133631 224.499984)">4 GPUs</text>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2">
+    <g id="ytick_1">
+     <g id="line2d_4">
+      <path d="M 41.893945 213.782211 
+L 269.842881 213.782211 
+" clip-path="url(#p65b48ac49b)" style="fill: none; stroke: #dde1e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_5"/>
+     <g id="text_4">
+      <text style="font-size: 9.5px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: end; fill: #4a515e" x="38.393945" y="217.391098" transform="rotate(-0 38.393945 217.391098)">0</text>
+     </g>
+    </g>
+    <g id="ytick_2">
+     <g id="line2d_6">
+      <path d="M 41.893945 179.574551 
+L 269.842881 179.574551 
+" clip-path="url(#p65b48ac49b)" style="fill: none; stroke: #dde1e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_7"/>
+     <g id="text_5">
+      <text style="font-size: 9.5px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: end; fill: #4a515e" x="38.393945" y="183.183438" transform="rotate(-0 38.393945 183.183438)">100</text>
+     </g>
+    </g>
+    <g id="ytick_3">
+     <g id="line2d_8">
+      <path d="M 41.893945 145.366892 
+L 269.842881 145.366892 
+" clip-path="url(#p65b48ac49b)" style="fill: none; stroke: #dde1e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_9"/>
+     <g id="text_6">
+      <text style="font-size: 9.5px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: end; fill: #4a515e" x="38.393945" y="148.975779" transform="rotate(-0 38.393945 148.975779)">200</text>
+     </g>
+    </g>
+    <g id="ytick_4">
+     <g id="line2d_10">
+      <path d="M 41.893945 111.159232 
+L 269.842881 111.159232 
+" clip-path="url(#p65b48ac49b)" style="fill: none; stroke: #dde1e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_11"/>
+     <g id="text_7">
+      <text style="font-size: 9.5px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: end; fill: #4a515e" x="38.393945" y="114.768119" transform="rotate(-0 38.393945 114.768119)">300</text>
+     </g>
+    </g>
+    <g id="ytick_5">
+     <g id="line2d_12">
+      <path d="M 41.893945 76.951573 
+L 269.842881 76.951573 
+" clip-path="url(#p65b48ac49b)" style="fill: none; stroke: #dde1e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_13"/>
+     <g id="text_8">
+      <text style="font-size: 9.5px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: end; fill: #4a515e" x="38.393945" y="80.560459" transform="rotate(-0 38.393945 80.560459)">400</text>
+     </g>
+    </g>
+    <g id="text_9">
+     <text style="font-size: 10.5px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #4a515e" x="13.738359" y="133.394211" transform="rotate(-90 13.738359 133.394211)">Wall time, s</text>
+    </g>
+   </g>
+   <g id="patch_3">
+    <path d="M 52.255261 213.782211 
+L 96.95113 213.782211 
+L 96.95113 87.898024 
+L 52.255261 87.898024 
+z
+" clip-path="url(#p65b48ac49b)" style="fill: #2a78d6"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 133.520478 213.782211 
+L 178.216348 213.782211 
+L 178.216348 138.52536 
+L 133.520478 138.52536 
+z
+" clip-path="url(#p65b48ac49b)" style="fill: #2a78d6"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 214.785696 213.782211 
+L 259.481566 213.782211 
+L 259.481566 161.102415 
+L 214.785696 161.102415 
+z
+" clip-path="url(#p65b48ac49b)" style="fill: #2a78d6"/>
+   </g>
+   <g id="line2d_14">
+    <path d="M 74.603196 89.608407 
+L 74.603196 86.187641 
+" clip-path="url(#p65b48ac49b)" style="fill: none; stroke: #171a20; stroke-width: 1.2; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_15">
+    <path d="M 237.133631 163.154875 
+L 237.133631 159.049956 
+" clip-path="url(#p65b48ac49b)" style="fill: none; stroke: #171a20; stroke-width: 1.2; stroke-linecap: square"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 41.893945 213.782211 
+L 41.893945 53.006211 
+" style="fill: none; stroke: #b9c0ca; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 41.893945 213.782211 
+L 269.842881 213.782211 
+" style="fill: none; stroke: #b9c0ca; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_10">
+    <text style="font-size: 9px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #4a515e" x="74.603196" y="82.082722" transform="rotate(-0 74.603196 82.082722)">363–373 s</text>
+   </g>
+   <g id="text_11">
+    <text style="font-size: 9px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #4a515e" x="155.868413" y="134.420441" transform="rotate(-0 155.868413 134.420441)">220 s</text>
+   </g>
+   <g id="text_12">
+    <text style="font-size: 9px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #4a515e" x="237.133631" y="154.945036" transform="rotate(-0 237.133631 154.945036)">148–160 s</text>
+   </g>
+   <g id="text_13">
+    <text style="font-size: 10px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; fill: #171a20" transform="translate(41.893945 35.003477)">Motion, CTF, picking and extraction</text>
+    <text style="font-size: 10px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; fill: #171a20" transform="translate(41.893945 47.006211)">192 EMPIAR-10204 movies, 4× RTX PRO 4500 Blackwell</text>
+   </g>
+  </g>
+  <g id="axes_2">
+   <g id="patch_8">
+    <path d="M 349.625009 213.782211 
+L 577.573945 213.782211 
+L 577.573945 53.006211 
+L 349.625009 53.006211 
+L 349.625009 213.782211 
+z
+" style="fill: none"/>
+   </g>
+   <g id="matplotlib.axis_3">
+    <g id="xtick_4">
+     <g id="line2d_16"/>
+     <g id="text_14">
+      <text style="font-size: 9.5px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #4a515e" x="382.334259" y="224.499984" transform="rotate(-0 382.334259 224.499984)">1 GPU</text>
+     </g>
+    </g>
+    <g id="xtick_5">
+     <g id="line2d_17"/>
+     <g id="text_15">
+      <text style="font-size: 9.5px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #4a515e" x="463.599477" y="224.499984" transform="rotate(-0 463.599477 224.499984)">2 GPUs</text>
+     </g>
+    </g>
+    <g id="xtick_6">
+     <g id="line2d_18"/>
+     <g id="text_16">
+      <text style="font-size: 9.5px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #4a515e" x="544.864695" y="224.499984" transform="rotate(-0 544.864695 224.499984)">4 GPUs</text>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_4">
+    <g id="ytick_6">
+     <g id="line2d_19">
+      <path d="M 349.625009 213.782211 
+L 577.573945 213.782211 
+" clip-path="url(#padd650c42d)" style="fill: none; stroke: #dde1e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_20"/>
+     <g id="text_17">
+      <text style="font-size: 9.5px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: end; fill: #4a515e" x="346.125009" y="217.391098" transform="rotate(-0 346.125009 217.391098)">0</text>
+     </g>
+    </g>
+    <g id="ytick_7">
+     <g id="line2d_21">
+      <path d="M 349.625009 179.574551 
+L 577.573945 179.574551 
+" clip-path="url(#padd650c42d)" style="fill: none; stroke: #dde1e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_22"/>
+     <g id="text_18">
+      <text style="font-size: 9.5px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: end; fill: #4a515e" x="346.125009" y="183.183438" transform="rotate(-0 346.125009 183.183438)">100</text>
+     </g>
+    </g>
+    <g id="ytick_8">
+     <g id="line2d_23">
+      <path d="M 349.625009 145.366892 
+L 577.573945 145.366892 
+" clip-path="url(#padd650c42d)" style="fill: none; stroke: #dde1e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_24"/>
+     <g id="text_19">
+      <text style="font-size: 9.5px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: end; fill: #4a515e" x="346.125009" y="148.975779" transform="rotate(-0 346.125009 148.975779)">200</text>
+     </g>
+    </g>
+    <g id="ytick_9">
+     <g id="line2d_25">
+      <path d="M 349.625009 111.159232 
+L 577.573945 111.159232 
+" clip-path="url(#padd650c42d)" style="fill: none; stroke: #dde1e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_26"/>
+     <g id="text_20">
+      <text style="font-size: 9.5px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: end; fill: #4a515e" x="346.125009" y="114.768119" transform="rotate(-0 346.125009 114.768119)">300</text>
+     </g>
+    </g>
+    <g id="ytick_10">
+     <g id="line2d_27">
+      <path d="M 349.625009 76.951573 
+L 577.573945 76.951573 
+" clip-path="url(#padd650c42d)" style="fill: none; stroke: #dde1e7; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_28"/>
+     <g id="text_21">
+      <text style="font-size: 9.5px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: end; fill: #4a515e" x="346.125009" y="80.560459" transform="rotate(-0 346.125009 80.560459)">400</text>
+     </g>
+    </g>
+    <g id="text_22">
+     <text style="font-size: 10.5px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #4a515e" x="321.469423" y="133.394211" transform="rotate(-90 321.469423 133.394211)">Wall time, s</text>
+    </g>
+   </g>
+   <g id="patch_9">
+    <path d="M 359.986324 213.782211 
+L 404.682194 213.782211 
+L 404.682194 76.951573 
+L 359.986324 76.951573 
+z
+" clip-path="url(#padd650c42d)" style="fill: #2a78d6"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 441.251542 213.782211 
+L 485.947412 213.782211 
+L 485.947412 138.52536 
+L 441.251542 138.52536 
+z
+" clip-path="url(#padd650c42d)" style="fill: #2a78d6"/>
+   </g>
+   <g id="patch_11">
+    <path d="M 522.51676 213.782211 
+L 567.21263 213.782211 
+L 567.21263 158.365802 
+L 522.51676 158.365802 
+z
+" clip-path="url(#padd650c42d)" style="fill: #2a78d6"/>
+   </g>
+   <g id="patch_12">
+    <path d="M 349.625009 213.782211 
+L 349.625009 53.006211 
+" style="fill: none; stroke: #b9c0ca; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_13">
+    <path d="M 349.625009 213.782211 
+L 577.573945 213.782211 
+" style="fill: none; stroke: #b9c0ca; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_23">
+    <text style="font-size: 9px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #4a515e" x="382.334259" y="72.846653" transform="rotate(-0 382.334259 72.846653)">400 s</text>
+   </g>
+   <g id="text_24">
+    <text style="font-size: 9px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #4a515e" x="463.599477" y="134.420441" transform="rotate(-0 463.599477 134.420441)">220 s</text>
+   </g>
+   <g id="text_25">
+    <text style="font-size: 9px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; fill: #4a515e" x="544.864695" y="154.260883" transform="rotate(-0 544.864695 154.260883)">162 s</text>
+   </g>
+   <g id="text_26">
+    <text style="font-size: 10px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; fill: #171a20" transform="translate(349.625009 34.940977)">Bayesian polishing</text>
+    <text style="font-size: 10px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; fill: #171a20" transform="translate(349.625009 47.006211)">4,604 β-gal particles, 24 movies, 4× RTX A5000</text>
+   </g>
+  </g>
+  <g id="text_27">
+   <text style="font-weight: 700; font-size: 12px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; text-anchor: start; fill: #171a20" x="6.613945" y="14.878125" transform="rotate(-0 6.613945 14.878125)">Several GPUs in one job (outputs identical to the one-GPU run)</text>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p65b48ac49b">
+   <rect x="41.893945" y="53.006211" width="227.948936" height="160.776"/>
+  </clipPath>
+  <clipPath id="padd650c42d">
+   <rect x="349.625009" y="53.006211" width="227.948936" height="160.776"/>
+  </clipPath>
+ </defs>
+</svg>

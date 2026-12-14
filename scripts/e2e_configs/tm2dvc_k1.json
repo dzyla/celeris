@@ -1,0 +1,68 @@
+{
+ "name": "K1",
+ "title": "case K1 of records/benchmarks/tm2d-vs-classical.md: a public beta-galactosidase set (D2, ligand-bound), every second movie",
+ "movies": "$TM2DVC_DATA/movies/*/Data/*_Fractions.tif",
+ "acquisition": {
+  "apix": 0.68,
+  "kv": 300.0,
+  "cs_mm": 2.7,
+  "amp_contrast": 0.1,
+  "dose_total": 65.53
+ },
+ "sym": "D2",
+ "diameter_a": 150.0,
+ "model": "$TM2DVC_DATA/models/model_E.pdb",
+ "model_dir": "$TM2DVC_DATA/models",
+ "bands": [
+  [
+   8,
+   5
+  ],
+  [
+   5,
+   4
+  ],
+  [
+   4,
+   3.5
+  ],
+  [
+   3.5,
+   3.0
+  ],
+  [
+   3.0,
+   2.5
+  ]
+ ],
+ "post": [
+  "CtfRefine",
+  "Refine3D"
+ ],
+ "curate": "CTF better than 6 Å",
+ "extract_2d": {
+  "preset": "64 px for 2D cleanup"
+ },
+ "class2d": {
+  "preset": "Fast cleanup (64 px)"
+ },
+ "extract_full": {
+  "particle_a": 204.0,
+  "box_px": 448
+ },
+ "template": {
+  "file": "$TM2DVC_DATA/models/template_T.mrc",
+  "diameter_a": 0.0,
+  "omit_sphere": [
+   -31.52,
+   16.32,
+   -32.26,
+   12.0
+  ],
+  "flip_hand": "auto",
+  "note": "model T (the other set's deposited model), protein only, residues 705-716 deleted in every chain; ModelMap 3.0 A, 1.0 A/px, D2"
+ },
+ "delete_movies_after_motion": true,
+ "min_free_gb": 150,
+ "post_fixed": true
+}

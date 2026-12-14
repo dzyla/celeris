@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Fri Oct 20 09:28:58 2023
+ ++++ with the following command(s): 
+`which relion_postprocess` --mask MaskCreate/job020/mask.mrc --i Refine3D/job029/run_half1_class001_unfil.mrc --o PostProcess/job030/postprocess  --angpix 1.244 --mtf mtf_k2_200kV.star --mtf_angpix 0.885 --auto_bfac  --autob_lowres 10  --pipeline_control PostProcess/job030/
+ ++++ 

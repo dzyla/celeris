@@ -1,0 +1,45 @@
+# CI list `browser`: the browser pages driven in headless Chromium with software rendering (Linux).
+# One pytest argument per line (a file, a file::test node id, or --deselect <node id>); '#' starts a comment.
+# Run by the CI workflows as `pytest -q $(sed 's/#.*//' tests/ci_browser.txt)` and read by tests/test_ci_coverage.py: every
+# tests/test_*.py file is in a list (tests/ci_cpu.txt, tests/ci_cpu_orchestration.txt, tests/ci_browser.txt) or in
+# tests/ci_excluded.txt with the reason it is not.
+tests/test_studio.py
+tests/test_studiosuggest.py
+tests/test_studiogeom.py
+tests/test_nucleotides.py
+tests/test_studio_align.py
+tests/test_studiosentence.py
+tests/test_studio_colours.py
+tests/test_render.py
+tests/test_colour_scale.py::test_render_writes_the_scale
+tests/test_mesh_lines.py
+tests/test_web_syntax.py
+tests/test_wiki_demo.py
+tests/test_model_lighting.py
+tests/test_viewer_focus_labels.py
+tests/test_outline_fade.py
+tests/test_studio_display.py
+tests/test_cartoon.py
+tests/test_studio_iflabels.py
+tests/test_studio_surface_chains.py
+tests/test_studio_symmetry.py
+tests/test_rt_clip.py
+tests/test_studio_analysis.py
+tests/test_studio_instancing.py
+tests/test_studio_morph.py
+tests/test_studio_movie.py
+tests/test_studio_cmdpanel.py
+tests/test_studio_clip.py
+tests/test_studio_states.py
+tests/test_studio_ligsite.py
+tests/test_studio_scripts.py
+tests/test_studio_ux.py
+tests/test_studio_renames.py
+tests/test_studio_review_fixes.py
+tests/test_form_setters_browser.py
+tests/test_dashjs_forms_browser.py
+tests/test_runstrip_browser.py
+tests/test_viewer_drawer_browser.py
+tests/test_queue_answer_browser.py
+tests/test_render_panel_layout_browser.py
+tests/test_scene_settle_browser.py

@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Fri Mar 15 18:48:38 2024
+ ++++ with the following command(s): 
+`which relion_tomo_reconstruct_particle_mpi` --i Extract/job010/optimisation_set.star --theme classic --o Reconstruct/job011/ --b 192 --crop 96 --bin 6 --j 112 --j_out 112 --j_in 1  --sym C6  --pipeline_control Reconstruct/job011/
+ ++++ 

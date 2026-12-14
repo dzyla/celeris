@@ -1,0 +1,47 @@
+{
+ "record": "pre-registration: held-out test of the revised density modification (library prior, adaptive combination statistics, reach) against Phenix resolve_cryo_em and independent X-ray models (E8)",
+ "written": "2026-11-30, before any half map of these entries was downloaded or any score computed; the entries were chosen from EMDB / RCSB metadata only (resolution, box, half maps, X-ray identity), not from any map",
+ "question": "On public entries never used to develop the revised DensityModify, does it (1) improve on the input and on the current DensityModify (main before this branch), and (2) match or beat Phenix resolve_cryo_em, by map-model FSC against an independently determined X-ray model and by per-residue Q?",
+ "development_data_excluded": "E6 entries (EMD-76791, 17962, 18782, 76804, 84326), the nine EMDB entries of the 2026-11-17 bench (EMD-42593, 66565, 45780, 43827, 47879, 64756, 53561, 73503, 55132), CB1-Gi (EMPIAR-10288), the earlier development sets (EMPIAR-10081, 10673, 10330, 10291, 10204, 10202, 10146, 10073, 10059, 10031, 10028, 10025, beta-galactosidase, INX-6, T20S, HCN1) and every protein of the histogram table (PDB 1AKE, 4LZT, 1UBQ, 5P21, 1EMA, 7RSA, 1C3W, 2PTC, 1TIM, 3PGK, 2LZM, 1A28) are not among the entries or their proteins",
+ "code": {
+  "revised": "the celeris package at the branch commit that sets the revised DensityModify defaults, frozen before any held-out download; its hash is added to the record (field revised_commit) and never changed after the first held-out score",
+  "current": "DensityModifySettings() of main before the branch (the E6 arm), run from the same scoring script",
+  "phenix": "phenix.resolve_cryo_em 2.1-6048, defaults, half maps + seq_file (one record per chain copy of the X-ray assembly) + resolution = the reported resolution (as E6); 3-5 runs at a time"
+ },
+ "entries": [
+  {"case": "e8_01", "emdb": "EMD-18436", "specimen": "human SHMT2 tetramer (D2)", "reported_a": 2.9, "box": 300, "apix": 0.86, "kind": "soluble", "independent_model": "8AQL (X-ray 1.23 A, tetramer)"},
+  {"case": "e8_02", "emdb": "EMD-26425", "specimen": "human G6PD dimer", "reported_a": 3.5, "box": 180, "apix": 0.83, "kind": "soluble", "independent_model": "7ZVE (X-ray 2.28 A, dimer); 6E08 (1.9 A) if its crystal dimer is the cryo-EM dimer: the one with the higher fit to the input (rule below)"},
+  {"case": "e8_03", "emdb": "EMD-67646", "specimen": "S. aureus alpha-hemolysin heptameric pore", "reported_a": 3.75, "box": 280, "apix": 0.92, "kind": "membrane", "independent_model": "7AHL (X-ray 1.89 A, heptamer)"},
+  {"case": "e8_04", "emdb": "EMD-39061", "specimen": "E. coli GlpF tetramer in DDM micelle (C4)", "reported_a": 3.74, "box": 184, "apix": 1.005, "kind": "membrane", "independent_model": "1FX8 (X-ray 2.2 A, tetramer)"}
+ ],
+ "reserves_in_order": [
+  {"emdb": "EMD-15084", "specimen": "S. mansoni thioredoxin glutathione reductase dimer", "reported_a": 3.6, "independent_model": "8PDD (X-ray 1.25 A)"},
+  {"emdb": "EMD-34282", "specimen": "human GSNOR (ADH5) dimer", "reported_a": 3.05, "independent_model": "1M6H (X-ray 2.0 A)"},
+  {"emdb": "EMD-42611", "specimen": "M. tuberculosis CTP synthase tetramer", "reported_a": 3.6, "independent_model": "4ZDJ (X-ray 1.99 A)"},
+  {"emdb": "EMD-27579", "specimen": "human GAPDH tetramer", "reported_a": 3.22, "independent_model": "6YND (X-ray 1.53 A)"}
+ ],
+ "selection": "EMDB / RCSB API searches 2026-11-30 (metadata only): single particle, two half maps, reported 2.9-4.0 A, box <= 320, Nyquist finer than reported - 0.8 A, an X-ray structure <= 2.5 A of the same sequence (>= 95 % identity) deposited before the cryo-EM entry, not excluded above. Four picked to span 2.9-3.75 A and four specimen types (soluble D2 tetramer, soluble dimer, beta-barrel membrane pore, helical channel in a micelle), by these criteria and before any map was seen.",
+ "exclusions": "as E6: an entry is replaced by the next reserve only for masked half maps (solvent sd < 0.2 x the sd inside the auto mask), unreadable files, or a docked X-ray fit (mean map-model FSC 8 A .. res + 0.5 A against the input average) below 0.3; reported with the reason",
+ "preparation": "as E6 (the denmod_independent prepare stage): half maps padded to a cube with their mean, origin 0; X-ray polymer heavy atoms (waters, hydrogens, ligands removed), the assembly / chains named above, docked into the INPUT average (voltools.align_maps at 6 A, then the isotropic scale searched 0.97-1.03 by the mean map-model FSC 8 A .. res + 0.5 A); never fitted to a modified map",
+ "masks": "masks.auto_mask(h1, h2, apix) for every Celeris arm; res = the input halves' corrected masked FSC 0.143 there; scoring mask = the docked model's mask (3 A + 3 A edge)",
+ "arms": {
+  "input": "average of the two input halves; for Q: density_modify's map_input",
+  "current": "denmod.density_modify with main's DensityModifySettings() (before this branch): 'full' for M1, 'map' for Q",
+  "revised": "denmod.density_modify with the revised DensityModifySettings() (frozen commit): 'full' for M1, 'map' for Q",
+  "phenix": "denmod_map.ccp4 put back by its header start"
+ },
+ "metrics": {
+  "M1": "mean map-model FSC against the docked X-ray model over res .. res - 0.6 A (primary), also 6 A .. res",
+  "M2": "per-residue Q (modelval.q_scores, sigma 0.4 A) of the docked X-ray model on the maps as delivered; mean, mean paired difference, fraction of residues losing more than 0.05",
+  "M3": "the E6 data-omit composite (20 segments) for the revised arm: pooled correlation of the omit composite with the omitted segments' model maps, unfiltered and at 6 A, against the input omit composite"
+ },
+ "decision_rules_per_entry": {
+  "M1_vs_input": "revised - input: improved >= +0.01, regression <= -0.01, otherwise no change",
+  "M1_vs_current": "revised - current: the same margins (the pre-registered rule: no entry may regress)",
+  "M1_vs_phenix": "revised - phenix: 'ahead' >= +0.01, 'behind' <= -0.01, otherwise 'level'",
+  "M2": "mean paired residue dQ revised - input: regression <= -0.01; local-loss flag when > 10 % of residues lose > 0.05; also reported against current and Phenix",
+  "M3": "hallucination flagged when the revised omit composite exceeds the input omit composite by > 0.05 (unfiltered or 6 A)",
+  "entry": "improved without regression = M1_vs_input improved AND M1_vs_current not regression AND M2 not regression AND no M3 flag",
+  "claim": "per entry only; 'better than Phenix' is claimed only for entries that are ahead, 'uniform improvement' only if no entry regresses on M1 (vs input or current) or M2; no averaged significance test at n = 4"
+ }
+}

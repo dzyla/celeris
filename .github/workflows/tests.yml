@@ -1,0 +1,241 @@
+# Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+# terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+
+name: tests
+
+# Scientific invariants, format conversions, job graph, installers and docs on the CPU, no data and no secrets. GPU suites
+# and benchmarks need a GPU and are run outside CI.
+# The test lists are tests/ci_cpu.txt, tests/ci_cpu_orchestration.txt and tests/ci_browser.txt (tests/test_ci_coverage.py
+# checks that every tests/test_*.py file is in one of them or in tests/ci_excluded.txt with a reason).
+# The Linux jobs run on GitHub-hosted runners when the event says the repository is public
+# (`github.event.repository.visibility == 'public'`) or in the public repository by name (`github.repository`: a
+# `schedule` event carries no repository object, so the visibility test alone skips the weekly run), and are skipped
+# otherwise. The Windows / macOS jobs run weekly (Sunday), on
+# version tags and on a manual dispatch (input `windows_macos`).
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  schedule:
+    - cron: "17 8 * * 0"    # Windows / macOS weekly (Sunday): GitHub bills them 2x / 10x
+  workflow_dispatch:
+    inputs:
+      windows_macos:
+        description: Also run the Windows / macOS jobs (GitHub-hosted, billed)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# One group per event and ref: pushes to main, the weekly schedule, manual dispatches, tags and each pull request
+# never share a group, so a push cannot cancel the scheduled Windows / macOS run (billed) nor the reverse.
+# Pull requests: a newer push to the branch cancels the run still queued or running (only the newest commit matters).
+# main (and the other events): nothing in progress is cancelled - every started run finishes, so a breaking commit
+# is seen. GitHub keeps at most one running and one pending run per group, and a newly queued run replaces the
+# pending one (the older queued run is cancelled before it starts): while a run on main is going, later pushes
+# collapse into one queued run of the newest commit, and the runner never piles up a backlog.
+concurrency:
+  group: tests-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Each long list runs in shards (every n-th file of the list, `shard` of `n`) so a shard fits the runner's time limit.
+  cpu:
+    if: github.event.repository.visibility == 'public' || github.repository == 'dzyla/celeris'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env: &cpu_env
+      CELERIS_DEVICE: cpu
+      CELERIS_SCRATCH: ""          # set but empty = no scratch staging: a personal setting cannot reach the tests
+      OMP_NUM_THREADS: 2
+      MKL_NUM_THREADS: 2
+      PYTEST_ADDOPTS: "-rfE --durations=25"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -e . pytest httpx
+      - run: pytest -q $(sed 's/#.*//' tests/ci_cpu.txt | awk -v n=4 -v k=${{ matrix.shard }} 'NF { if (i++ % n == k - 1) print }')
+
+  # The same `cpu` list on Windows and on macOS (Apple silicon), CPU torch: Celeris installs, imports and runs there.
+  # Tests of POSIX-only features skip themselves with a reason (docs/portability.md); `-rs` lists them in the log.
+  cpu-windows-macos:
+    if: >-
+      github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v') ||
+      (github.event_name == 'workflow_dispatch' && inputs.windows_macos)
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+        shard: [1, 2, 3, 4, 5, 6]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150         # the ci_cpu list as the Linux `cpu` job, in 6 shards
+    env:
+      CELERIS_DEVICE: cpu
+      CELERIS_SCRATCH: ""
+      OMP_NUM_THREADS: 2
+      MKL_NUM_THREADS: 2
+      PYTHONUTF8: "0"              # the default text encoding of each OS (cp1252 on Windows), as users have it
+      PYTEST_ADDOPTS: "-rs --durations=15"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -e . pytest httpx
+      - run: python -c "import celeris, celeris.api, celeris.webapp, celeris.pipeline, celeris.scheduler, celeris.mcp_server" && celeris --help > /dev/null
+      - run: pytest -q $(sed 's/#.*//' tests/ci_cpu.txt | awk -v n=6 -v k=${{ matrix.shard }} 'NF { if (i++ % n == k - 1) print }')
+
+  # The orchestration and newer scientific suites (GPU queue and locks with a stand-in nvidia-smi, updates, presets and
+  # forms, pickers, optics, model refinement), apart so a failure says which side broke.
+  cpu-orchestration:
+    if: github.event.repository.visibility == 'public' || github.repository == 'dzyla/celeris'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env: *cpu_env
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -e . pytest httpx tifffile    # (tifffile: test_multigpu, test_live_purge write small TIFF movies)
+      - run: git config --global user.email ci@example.invalid && git config --global user.name ci
+      - run: pytest -q $(sed 's/#.*//' tests/ci_cpu_orchestration.txt | awk -v n=3 -v k=${{ matrix.shard }} 'NF { if (i++ % n == k - 1) print }')
+
+  # The browser pages driven in headless Chromium (software rendering, SwiftShader): the Studio (load, map shown /
+  # hidden, interfaces, keyboard, a path-traced export with its samples), the standalone view / cel.render and the model
+  # lighting pass (forced on in SwiftShader).
+  browser:
+    if: github.event.repository.visibility == 'public' || github.repository == 'dzyla/celeris'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      CELERIS_DEVICE: cpu
+      CELERIS_SCRATCH: ""
+      OMP_NUM_THREADS: 2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -e . pytest httpx playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: pytest -q $(sed 's/#.*//' tests/ci_browser.txt)
+
+  # The release install as a user does it: GitHub's "Source code (zip)" of a tag (git archive of HEAD here) unpacked in a
+  # folder whose name has a space, the real install script, the GPU test, a repair (same version), the uninstall.
+  # CPU build, no GPU, no secrets. Linux here; macOS and Windows below with the same steps.
+  installer-linux:
+    if: github.event.repository.visibility == 'public' || github.repository == 'dzyla/celeris'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps: &installer_steps
+      - uses: actions/checkout@v4
+      - name: Release zip
+        run: git archive --format=zip --prefix=celeris-test/ HEAD -o r.zip
+      - name: Unpack (Linux, macOS)
+        if: runner.os != 'Windows'
+        run: unzip -q r.zip -d "$RUNNER_TEMP/rel ease"
+      - name: Unpack (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Expand-Archive -Path r.zip -DestinationPath (Join-Path $env:RUNNER_TEMP 'rel ease')
+      - name: Install (Linux, macOS)
+        if: runner.os != 'Windows'
+        run: &install_sh |
+          cd "$RUNNER_TEMP"
+          sh "$RUNNER_TEMP/rel ease/celeris-test/install.sh" --yes --gpu cpu --prefix "$RUNNER_TEMP/Jane Doe/Celeris" --no-open < /dev/null
+      - name: Install (Windows, started as a double-click starts install.bat)
+        if: runner.os == 'Windows'
+        shell: cmd
+        # cmd /c drops the first and the last quote: ""<bat>" args" runs "<bat>" args.
+        run: &install_bat |
+          cd /d "%RUNNER_TEMP%"
+          cmd.exe /c ""%RUNNER_TEMP%\rel ease\celeris-test\install.bat" --yes --gpu cpu --prefix "%RUNNER_TEMP%\Jane Doe\Celeris" --no-open" < NUL
+      - name: GPU test of the installed environment
+        # Run outside the checkout, so `-m celeris.cli` imports the installed Celeris. Apple silicon: the PyPI build
+        # (--gpu cpu installs the same wheel) uses the GPU when the runner offers one.
+        run: |
+          cd "$RUNNER_TEMP"
+          if [ "$RUNNER_OS" = Windows ]; then py="$RUNNER_TEMP/Jane Doe/Celeris/env/Scripts/python.exe"; else py="$RUNNER_TEMP/Jane Doe/Celeris/env/bin/python"; fi
+          "$py" -m celeris.cli doctor --json | tee doctor.txt
+          "$py" -I -c 'import json, sys
+          r = json.loads(open("doctor.txt", encoding="utf-8").read().strip().splitlines()[-1])
+          kinds = ("cpu", "mps") if sys.platform == "darwin" else ("cpu",)
+          assert r["ok"] is True and r["kind"] in kinds, r'
+      - name: Uninstall entry made (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: if (-not (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Celeris')) { exit 1 }
+      - name: Repair (install again, the same version; Linux, macOS)
+        if: runner.os != 'Windows'
+        run: *install_sh
+      - name: Repair (install again, the same version; Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: *install_bat
+      - name: Uninstall (Linux, macOS)
+        if: runner.os != 'Windows'
+        run: |
+          cd "$RUNNER_TEMP"
+          sh "$RUNNER_TEMP/rel ease/celeris-test/install.sh" --uninstall --yes --prefix "$RUNNER_TEMP/Jane Doe/Celeris" < /dev/null
+      - name: Uninstall (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          cd /d "%RUNNER_TEMP%"
+          cmd.exe /c ""%RUNNER_TEMP%\rel ease\celeris-test\install.bat" --uninstall --yes --prefix "%RUNNER_TEMP%\Jane Doe\Celeris"" < NUL
+      - name: The install folder is gone
+        # Windows removes the last files a few seconds after the uninstall exits (deferred removal).
+        run: |
+          for i in $(seq 30); do [ -e "$RUNNER_TEMP/Jane Doe/Celeris" ] || exit 0; sleep 2; done
+          ls -la "$RUNNER_TEMP/Jane Doe/Celeris"
+          exit 1
+      - name: The uninstall entry is gone (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: if (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Celeris') { exit 1 }
+      - name: Install log
+        if: failure()
+        run: cat "$RUNNER_TEMP/Jane Doe/Celeris/install.log" || true
+
+  installer:
+    if: >-
+      github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v') ||
+      (github.event_name == 'workflow_dispatch' && inputs.windows_macos)
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps: *installer_steps

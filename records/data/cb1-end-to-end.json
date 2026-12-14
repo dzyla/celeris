@@ -1,0 +1,772 @@
+{
+  "arguments": {
+    "case": "CB1-Gi EMPIAR-10288",
+    "result": "<private>",
+    "conditions": "<private>",
+    "score": "<private>",
+    "what": "All 2,756 EMPIAR-10288 movies to a final map on Celeris defaults (the e2e_bench run chain, Select mode auto, gain estimate, gpus all), one workstation with four GPUs; maps scored against 6N4B",
+    "revision": "0d1b6884",
+    "download_s": 15360.0,
+    "download_note": "2026-11-18 16:16-20:32 wall: movies 00004-00999 copied over the LAN from earlier downloads of the entry (996 movies), 01000-02756 (1,760 movies, 326 GB) fetched from EBI by celeris empiar on two workstations in parallel (12-32 connections each, resumed after connection resets) and copied over the LAN; 476 GB in all",
+    "project_root": "<private>"
+  },
+  "date": "2026-11-19",
+  "what": "All 2,756 EMPIAR-10288 movies to a final map on Celeris defaults (the e2e_bench run chain, Select mode auto, gain estimate, gpus all), one workstation with four GPUs; maps scored against 6N4B",
+  "revision": "0d1b6884",
+  "celeris_version": "",
+  "torch": "2.11.0+cu128",
+  "python": "3.12.16",
+  "hardware": {
+    "gpus": [
+      "0: NVIDIA RTX PRO 4000 Blackwell (24467 MiB)",
+      "1: NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition (97887 MiB)",
+      "2: NVIDIA RTX PRO 4000 Blackwell (24467 MiB)",
+      "3: NVIDIA RTX PRO 4000 Blackwell (24467 MiB)"
+    ],
+    "cpu_threads": 32
+  },
+  "config": {
+    "acquisition": {
+      "apix": 0.86,
+      "kv": 300.0,
+      "cs_mm": 2.7,
+      "amp_contrast": 0.1,
+      "dose_total": 50.0
+    },
+    "gain": "estimate",
+    "gain_note": "a MotionCtf job takes one gain file; the deposition has two (a re-gain at movie 00826). gain 'estimate' estimates one gain per segment between detected change points (guide-spa.md, Gain estimated from the movies)",
+    "sym": "C1",
+    "diameter_a": 100.0,
+    "job_gpus": "all",
+    "post": [
+      "CtfRefine",
+      "Refine3D",
+      "Polish",
+      "Refine3D"
+    ]
+  },
+  "movies_imported": 2756,
+  "started": "2026-11-19 02:03:56",
+  "stages": [
+    {
+      "stage": "import",
+      "job": 1,
+      "type": "Import",
+      "status": "finished",
+      "seconds": 52.5,
+      "queue_wait_s": null,
+      "gpus": 0,
+      "gpu_hours": 0.0,
+      "numbers": {
+        "movies": 2756
+      },
+      "settings_given": {
+        "movies": "<private>"
+      },
+      "next_button": null,
+      "suggestion_rank": null,
+      "warnings": [],
+      "load1_mean": null,
+      "load1_max": null,
+      "run_gpus": null,
+      "gpu_util_mean": null,
+      "foreign_gpu_processes": [],
+      "other_ledger_holders": 0
+    },
+    {
+      "stage": "motion",
+      "job": 2,
+      "type": "MotionCtf",
+      "status": "finished",
+      "seconds": 2670.5,
+      "queue_wait_s": 0.3,
+      "gpus": 2,
+      "gpu_hours": 1.4836,
+      "numbers": {
+        "micrographs": 2755,
+        "apix": 0.86
+      },
+      "settings_given": {
+        "apix": 0.86,
+        "kv": 300.0,
+        "cs_mm": 2.7,
+        "amp_contrast": 0.1,
+        "dose_total": 50.0,
+        "gain": "estimate"
+      },
+      "next_button": {
+        "type": "MotionCtf",
+        "why": "correct the beam-induced motion and fit the CTF of every movie"
+      },
+      "suggestion_rank": 0,
+      "warnings": [
+        "the CTF fit failed on 2 of 2755 micrographs (no Thon rings agree with it, or its defocus is at a bound of the search range) - widen or move the fit band (ctf_res_lo_a / ctf_res_hi_a) and the defocus range to where the rings are, or use ctf none if there are none",
+        "the detector's fixed pattern changed during the session (frames 3710x3838 px) between CB1__00821_Feb19_13.35.33 and CB1__00835_Feb19_14.32.41 - a re-gain or a detector change: one gain is estimated for each segment (gain card)"
+      ],
+      "load1_mean": 6.11,
+      "load1_max": 12.69,
+      "run_gpus": [
+        1,
+        0
+      ],
+      "gpu_util_mean": {
+        "0": 56.8,
+        "1": 29.5,
+        "2": 1.3,
+        "3": 1.4
+      },
+      "foreign_gpu_processes": [
+        {
+          "gpu_uuid_head": "<gpu 1>",
+          "samples": 115,
+          "kind": "another Celeris job (scheduler process)"
+        },
+        {
+          "gpu_uuid_head": "<gpu 2>",
+          "samples": 115,
+          "kind": "another Celeris job (scheduler process)"
+        },
+        {
+          "gpu_uuid_head": "<gpu 2>",
+          "samples": 2,
+          "kind": "another Celeris job (scheduler process)"
+        }
+      ],
+      "other_ledger_holders": 0
+    },
+    {
+      "stage": "pick",
+      "job": 3,
+      "type": "Pick",
+      "status": "finished",
+      "seconds": 209.9,
+      "queue_wait_s": 0.3,
+      "gpus": 3,
+      "gpu_hours": 0.1749,
+      "numbers": {
+        "micrographs": 2755,
+        "picks": 1248758
+      },
+      "settings_given": {
+        "diameter_a": 100.0
+      },
+      "next_button": {
+        "type": "Pick",
+        "why": "find the particles on the micrographs (blob, or templates later)"
+      },
+      "suggestion_rank": 0,
+      "warnings": [
+        "421 of 2755 micrographs have no candidate above the highest peak of 4 phase-randomised copies of themselves, so their picks are not told from noise (e.g. CB1__00004_Feb18_23.33.18, CB1__00005_Feb18_23.34.19, CB1__00009_Feb18_23.43.05): look at them - an empty hole, carbon or a contaminated edge - and leave them out (Curate, ReviewPicks) if so. Their picks are kept: on real micrographs with few par"
+      ],
+      "load1_mean": 3.34,
+      "load1_max": 3.85,
+      "run_gpus": [
+        1,
+        2,
+        3
+      ],
+      "gpu_util_mean": {
+        "0": 0.0,
+        "1": 2.3,
+        "2": 3.6,
+        "3": 2.7
+      },
+      "foreign_gpu_processes": [],
+      "other_ledger_holders": 0
+    },
+    {
+      "stage": "extract",
+      "job": 4,
+      "type": "Extract",
+      "status": "finished",
+      "seconds": 1539.7,
+      "queue_wait_s": 0.2,
+      "gpus": 1,
+      "gpu_hours": 0.4277,
+      "numbers": {
+        "micrographs": 2752,
+        "particles": 1248661,
+        "box": 360,
+        "apix": 0.86
+      },
+      "settings_given": {},
+      "next_button": {
+        "type": "Extract",
+        "why": "cut the picked particles out of the micrographs"
+      },
+      "suggestion_rank": 0,
+      "warnings": [
+        "3 micrographs left out by the micrograph panel's limits (ctf_fit_a <= 8 (default): 2; defocus_a >= 3000 and <= 40000 (default): 1): CB1__00459_Feb19_07.22.56, CB1__01417_Feb20_01.29.09, CB1__02371_Feb20_18.28.17. Change the limits on the Motion correction page's micrograph panel (or set micrograph_limits none) and extract again to include them"
+      ],
+      "load1_mean": 1.84,
+      "load1_max": 3.38,
+      "run_gpus": [
+        0
+      ],
+      "gpu_util_mean": {
+        "0": 2.4,
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0
+      },
+      "foreign_gpu_processes": [],
+      "other_ledger_holders": 0
+    },
+    {
+      "stage": "class2d",
+      "job": 5,
+      "type": "Class2D",
+      "status": "finished",
+      "seconds": 183.8,
+      "queue_wait_s": 0.2,
+      "gpus": 4,
+      "gpu_hours": 0.2042,
+      "numbers": {
+        "particles": 1248661,
+        "classes": 50
+      },
+      "settings_given": {},
+      "next_button": {
+        "type": "Class2D",
+        "why": "sort the particles into 2D classes to see what is there and drop junk"
+      },
+      "suggestion_rank": 0,
+      "warnings": [],
+      "load1_mean": 5.5,
+      "load1_max": 7.46,
+      "run_gpus": [
+        1,
+        0,
+        2,
+        3
+      ],
+      "gpu_util_mean": {
+        "0": 56.5,
+        "1": 67.9,
+        "2": 53.6,
+        "3": 53.9
+      },
+      "foreign_gpu_processes": [],
+      "other_ledger_holders": 0
+    },
+    {
+      "stage": "select_auto",
+      "job": 6,
+      "type": "Select",
+      "status": "finished",
+      "seconds": 4.8,
+      "queue_wait_s": 0.2,
+      "gpus": 0,
+      "gpu_hours": 0.0,
+      "numbers": {
+        "particles": 915394
+      },
+      "settings_given": {
+        "mode": "auto"
+      },
+      "next_button": {
+        "type": "Select",
+        "why": "keep the good 2D classes (click them in the gallery)"
+      },
+      "suggestion_rank": 0,
+      "warnings": [],
+      "load1_mean": null,
+      "load1_max": null,
+      "run_gpus": null,
+      "gpu_util_mean": null,
+      "foreign_gpu_processes": [],
+      "other_ledger_holders": 0
+    },
+    {
+      "stage": "initialmodel_auto",
+      "job": 7,
+      "type": "InitialModel",
+      "status": "finished",
+      "seconds": 72.4,
+      "queue_wait_s": 0.2,
+      "gpus": 4,
+      "gpu_hours": 0.0804,
+      "numbers": {
+        "particles": 99942,
+        "resolution_a": 5.95,
+        "box": 108,
+        "apix": 2.867,
+        "particles_used": 89947,
+        "sym": "C1",
+        "start": "particles"
+      },
+      "settings_given": {
+        "sym": "C1"
+      },
+      "next_button": {
+        "type": "Class2D",
+        "why": "classify the kept particles again, to clean them further"
+      },
+      "suggestion_rank": 2,
+      "warnings": [
+        "directional FSC not measured: too few independent Fourier samples per cone (box 108, the mask keeps 2.9% of it) - 0% of the 300 cones hold enough independent samples near 6.3 A, each cone's FSC there is noise of +-0.13: no cFAR, sphericity or per-cone resolution",
+        "anisotropic resolution (its size not measured): the cones' FSC in 12.4 - 6.3 A is 6.2 x as spread as noise alone makes it, weakest along (0.20, -0.42, 0.89) - preferred orientation likely"
+      ],
+      "load1_mean": 8.34,
+      "load1_max": 11.43,
+      "run_gpus": [
+        1,
+        0,
+        2,
+        3
+      ],
+      "gpu_util_mean": {
+        "0": 7.4,
+        "1": 45.2,
+        "2": 10.6,
+        "3": 12.4
+      },
+      "foreign_gpu_processes": [],
+      "other_ledger_holders": 0
+    },
+    {
+      "stage": "refine3d_auto",
+      "job": 9,
+      "type": "Refine3D",
+      "status": "finished",
+      "seconds": 435.1,
+      "queue_wait_s": 1.2,
+      "gpus": 4,
+      "gpu_hours": 0.4834,
+      "numbers": {
+        "particles": 99916,
+        "resolution_a": 3.56,
+        "resolution_interp_a": 3.552,
+        "box": 360,
+        "apix": 0.86,
+        "particles_used": 99916,
+        "sym": "C1",
+        "start": "half maps"
+      },
+      "settings_given": {
+        "sym": "C1"
+      },
+      "next_button": {
+        "type": "Refine3D",
+        "why": "refine the ab initio map with gold-standard halves"
+      },
+      "suggestion_rank": 0,
+      "warnings": [
+        "anisotropic resolution (sphericity 0.72, cFAR 0.03; isotropic half maps at these shells read 0.96 / 0.77): 11.1 A along the worst direction vs 3.2 A along the best, the cones' FSC 16.7 x as spread as noise alone makes it - preferred orientation"
+      ],
+      "load1_mean": 4.36,
+      "load1_max": 7.21,
+      "run_gpus": [
+        1,
+        0,
+        2,
+        3
+      ],
+      "gpu_util_mean": {
+        "0": 35.8,
+        "1": 17.8,
+        "2": 37.4,
+        "3": 38.6
+      },
+      "foreign_gpu_processes": [],
+      "other_ledger_holders": 0
+    },
+    {
+      "stage": "ctfrefine_auto_2",
+      "job": 10,
+      "type": "CtfRefine",
+      "status": "finished",
+      "seconds": 58.6,
+      "queue_wait_s": 0.1,
+      "gpus": 4,
+      "gpu_hours": 0.0651,
+      "numbers": {
+        "particles": 1248661
+      },
+      "settings_given": {},
+      "next_button": {
+        "type": "RebalanceViews",
+        "why": "cFAR 0.03: the map is worse in some directions (preferred views). Cap the crowded views, then reconstruct from the rest"
+      },
+      "suggestion_rank": 1,
+      "warnings": [],
+      "load1_mean": 3.13,
+      "load1_max": 3.52,
+      "run_gpus": [
+        1,
+        0,
+        2,
+        3
+      ],
+      "gpu_util_mean": {
+        "0": 13.3,
+        "1": 56.8,
+        "2": 0.5,
+        "3": 3.7
+      },
+      "foreign_gpu_processes": [],
+      "other_ledger_holders": 0
+    },
+    {
+      "stage": "refine3d_auto_3",
+      "job": 11,
+      "type": "Refine3D",
+      "status": "finished",
+      "seconds": 438.8,
+      "queue_wait_s": 0.3,
+      "gpus": 4,
+      "gpu_hours": 0.4876,
+      "numbers": {
+        "particles": 99839,
+        "resolution_a": 3.52,
+        "resolution_interp_a": 3.481,
+        "box": 360,
+        "apix": 0.86,
+        "particles_used": 99839,
+        "sym": "C1",
+        "start": "half maps"
+      },
+      "settings_given": {
+        "sym": "C1"
+      },
+      "next_button": {
+        "type": "Refine3D",
+        "why": "refine the CTF-refined particles, starting from the poses of Refine3D 009"
+      },
+      "suggestion_rank": 0,
+      "warnings": [
+        "anisotropic resolution (sphericity 0.76, cFAR 0.07; isotropic half maps at these shells read 0.97 / 0.83): 8.0 A along the worst direction vs 3.1 A along the best, the cones' FSC 16.2 x as spread as noise alone makes it - preferred orientation"
+      ],
+      "load1_mean": 4.77,
+      "load1_max": 5.82,
+      "run_gpus": [
+        1,
+        0,
+        2,
+        3
+      ],
+      "gpu_util_mean": {
+        "0": 34.7,
+        "1": 30.0,
+        "2": 32.7,
+        "3": 37.8
+      },
+      "foreign_gpu_processes": [],
+      "other_ledger_holders": 0
+    },
+    {
+      "stage": "polish_auto_4",
+      "job": 12,
+      "type": "Polish",
+      "status": "finished",
+      "seconds": 2341.8,
+      "queue_wait_s": 0.2,
+      "gpus": 4,
+      "gpu_hours": 2.602,
+      "numbers": {
+        "micrographs": 2748,
+        "particles": 99764,
+        "box": 360,
+        "apix": 0.8600000000000001
+      },
+      "settings_given": {},
+      "next_button": {
+        "type": "RebalanceViews",
+        "why": "cFAR 0.07: the map is worse in some directions (preferred views). Cap the crowded views, then reconstruct from the rest"
+      },
+      "suggestion_rank": 1,
+      "warnings": [],
+      "load1_mean": 3.57,
+      "load1_max": 4.65,
+      "run_gpus": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "gpu_util_mean": {
+        "0": 5.1,
+        "1": 3.4,
+        "2": 4.2,
+        "3": 4.8
+      },
+      "foreign_gpu_processes": [],
+      "other_ledger_holders": 0
+    },
+    {
+      "stage": "refine3d_auto_5",
+      "job": 13,
+      "type": "Refine3D",
+      "status": "finished",
+      "seconds": 397.3,
+      "queue_wait_s": 0.2,
+      "gpus": 4,
+      "gpu_hours": 0.4414,
+      "numbers": {
+        "particles": 99739,
+        "resolution_a": 3.44,
+        "resolution_interp_a": 3.402,
+        "box": 360,
+        "apix": 0.86,
+        "particles_used": 99739,
+        "sym": "C1",
+        "start": "half maps"
+      },
+      "settings_given": {
+        "sym": "C1"
+      },
+      "next_button": {
+        "type": "Refine3D",
+        "why": "refine the polished particles, starting from the poses of Refine3D 011"
+      },
+      "suggestion_rank": 0,
+      "warnings": [
+        "anisotropic resolution (sphericity 0.78, cFAR 0.07; isotropic half maps at these shells read 0.97 / 0.81): 7.6 A along the worst direction vs 3.1 A along the best, the cones' FSC 17.7 x as spread as noise alone makes it - preferred orientation"
+      ],
+      "load1_mean": 3.92,
+      "load1_max": 4.41,
+      "run_gpus": [
+        1,
+        0,
+        2,
+        3
+      ],
+      "gpu_util_mean": {
+        "0": 31.2,
+        "1": 26.9,
+        "2": 38.7,
+        "3": 39.8
+      },
+      "foreign_gpu_processes": [],
+      "other_ledger_holders": 0
+    }
+  ],
+  "interventions": [
+    {
+      "stage": "pick",
+      "kind": "input",
+      "what": "particle diameter: Pick waits (status waiting) until the user gives one"
+    },
+    {
+      "stage": "select",
+      "kind": "decision",
+      "what": "Select's default mode is 'wait': the user chooses the 2D classes (automatic class selection is not relied on)"
+    },
+    {
+      "stage": "initialmodel_auto",
+      "kind": "input",
+      "what": "symmetry: the user's choice (never detected)"
+    }
+  ],
+  "select": {
+    "classes": [
+      2,
+      3,
+      6,
+      9,
+      11,
+      13,
+      14,
+      16,
+      18,
+      22,
+      27,
+      28,
+      29,
+      30,
+      31,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      47,
+      48
+    ],
+    "n_classes": 30
+  },
+  "next_after_final": [
+    {
+      "type": "RebalanceViews",
+      "why": "cFAR 0.07: the map is worse in some directions (preferred views). Cap the crowded views, then reconstruct from the rest"
+    },
+    {
+      "type": "DensityModify",
+      "why": "density modification of the 3.44 \u00c5 half maps: a clearer map to build into (cross-validated FSC)"
+    },
+    {
+      "type": "CtfRefine",
+      "why": "refine the defocus again against this 3.44 \u00c5 map"
+    },
+    {
+      "type": "MaskCreate",
+      "why": "a mask of a region, for focused refinement or subtraction; from the local resolution its most solid or most variable part, or the whole particle with its weak p"
+    },
+    {
+      "type": "Class3D",
+      "why": "3D classes at these poses: conformations, partial occupancy"
+    },
+    {
+      "type": "HeteroRefine",
+      "why": "heterogeneous refinement: several maps, particles re-aligned to each"
+    }
+  ],
+  "notes": [
+    "002_motionctf_0.86apx: warning: the CTF fit failed on 2 of 2755 micrographs (no Thon rings agree with it, or its defocus is at a bound of the search range) - widen or move the fit band (ctf_res_lo_a / ctf_res_hi_a) and the defocus range to where the rings are, or use ctf none if there are none",
+    "002_motionctf_0.86apx: warning: the detector's fixed pattern changed during the session (frames 3710x3838 px) between CB1__00821_Feb19_13.35.33 and CB1__00835_Feb19_14.32.41 - a re-gain or a detector change: one gain is estimated for each segment (gain card)",
+    "003_pick_blob100: warning: 421 of 2755 micrographs have no candidate above the highest peak of 4 phase-randomised copies of themselves, so their picks are not told from noise (e.g. CB1__00004_Feb18_23.33.18, CB1__00005_Feb18_23.34.19, CB1__00009_Feb18_23.43.05): look at them - an empty hole, carbon or a contaminated edge - and leave them out (Curate, ReviewPicks) if so. Their picks are kept: on real micrographs with few par",
+    "004_extract_360px_0.86apx_f16: warning: 3 micrographs left out by the micrograph panel's limits (ctf_fit_a <= 8 (default): 2; defocus_a >= 3000 and <= 40000 (default): 1): CB1__00459_Feb19_07.22.56, CB1__01417_Feb20_01.29.09, CB1__02371_Feb20_18.28.17. Change the limits on the Motion correction page's micrograph panel (or set micrograph_limits none) and extract again to include them",
+    "007_initialmodel_C1_sgd_from006: warning: directional FSC not measured: too few independent Fourier samples per cone (box 108, the mask keeps 2.9% of it) - 0% of the 300 cones hold enough independent samples near 6.3 A, each cone's FSC there is noise of +-0.13: no cFAR, sphericity or per-cone resolution",
+    "007_initialmodel_C1_sgd_from006: warning: anisotropic resolution (its size not measured): the cones' FSC in 12.4 - 6.3 A is 6.2 x as spread as noise alone makes it, weakest along (0.20, -0.42, 0.89) - preferred orientation likely",
+    "009_refine3d_C1_on004: warning: anisotropic resolution (sphericity 0.72, cFAR 0.03; isotropic half maps at these shells read 0.96 / 0.77): 11.1 A along the worst direction vs 3.2 A along the best, the cones' FSC 16.7 x as spread as noise alone makes it - preferred orientation",
+    "011_refine3d_C1_on010: warning: anisotropic resolution (sphericity 0.76, cFAR 0.07; isotropic half maps at these shells read 0.97 / 0.83): 8.0 A along the worst direction vs 3.1 A along the best, the cones' FSC 16.2 x as spread as noise alone makes it - preferred orientation",
+    "013_refine3d_C1_on012: warning: anisotropic resolution (sphericity 0.78, cFAR 0.07; isotropic half maps at these shells read 0.97 / 0.81): 7.6 A along the worst direction vs 3.1 A along the best, the cones' FSC 17.7 x as spread as noise alone makes it - preferred orientation"
+  ],
+  "totals": {
+    "job_seconds": 8405.2,
+    "gpu_hours": 6.45,
+    "wall_s": 8416.8,
+    "jobs": 12,
+    "failures": 0,
+    "waits": 0
+  },
+  "disk_gb": {
+    "project_gb": 435.771,
+    "data_gb": 429.119,
+    "jobs_gb": 6.605
+  },
+  "download": {
+    "seconds": 15360.0,
+    "note": "2026-11-18 16:16-20:32 wall: movies 00004-00999 copied over the LAN from earlier downloads of the entry (996 movies), 01000-02756 (1,760 movies, 326 GB) fetched from EBI by celeris empiar on two workstations in parallel (12-32 connections each, resumed after connection resets) and copied over the LAN; 476 GB in all",
+    "excluded_from_timing": true
+  },
+  "final_refinement": {
+    "resolution_a": 3.44,
+    "resolution_interp_a": 3.402,
+    "resolution_unmasked_a": 4.13,
+    "resolution_tight_a": 3.402,
+    "resolution_loose_a": 3.6,
+    "resolution_spherical_a": 3.87,
+    "resolution_regularised_a": 3.127,
+    "particles": 99739,
+    "box": 360,
+    "apix": 0.86,
+    "orientation_change_over_10deg": 0.0487,
+    "orientation_change_deg_median": 0.71,
+    "warnings": [
+      "anisotropic resolution (sphericity 0.78, cFAR 0.07; isotropic half maps at these shells read 0.97 / 0.81): 7.6 A along the worst direction vs 3.1 A along the best, the cones' FSC 17.7 x as spread as noise alone makes it - preferred orientation"
+    ],
+    "sharpened": {
+      "resolution_a": 3.44,
+      "resolution_fsc05_a": 4.13,
+      "b_factor": -50.7
+    },
+    "membrane": {
+      "detected": true,
+      "why": "24.6 % of the solvent mask held density without signal at 5.4 A (iteration 2; at or above the 20 % threshold)",
+      "applied": {
+        "mask_floor": 0.6,
+        "align_factor": 2.0
+      }
+    },
+    "validation": "verified",
+    "mask": "automatic (the job's own solvent mask)"
+  },
+  "scores": {
+    "script": "csbench_score",
+    "options": [
+      "--no-refine",
+      "--dock-once"
+    ],
+    "model": "6N4B (PDB, deposited model of EMD-0339)",
+    "band_a": [
+      4.5,
+      3.6
+    ],
+    "hand_check": {
+      "cc": 0.8062,
+      "cc_other_hand": 0.2671615779399872,
+      "flipped": true
+    },
+    "common_mask": {
+      "volume_nm3": 813.1,
+      "fraction": 0.0274
+    },
+    "b_matched": -48.8,
+    "dock_once": {
+      "into": "mean of the matched-B sharpened maps",
+      "cc": 0.7083,
+      "res_a": 3.52
+    },
+    "maps": {
+      "Refine3D 013 (final)": {
+        "res_0143_a": 3.44,
+        "res_0143_interp_a": 3.417,
+        "res_05_a": 4.128,
+        "res_unmasked_a": 4.128,
+        "fsc_band_mean": 0.4559,
+        "cfar": 0.071,
+        "sphericity": 0.868,
+        "map_model_masked_05_a": 3.6,
+        "map_model_band_mean": 0.6315,
+        "map_model_band_mean_common_mask": 0.5996,
+        "b_auto": -50.4,
+        "dock_once": {
+          "map_model_masked_05_a": 3.64,
+          "map_model_05_a": 61.92,
+          "map_model_band_mean": 0.624,
+          "map_model_common_mask_05_a": 51.6,
+          "map_model_band_mean_common_mask": 0.592
+        }
+      },
+      "Refine3D 011 (after CtfRefine)": {
+        "res_0143_a": 3.518,
+        "res_0143_interp_a": 3.491,
+        "res_05_a": 4.184,
+        "res_unmasked_a": 4.184,
+        "fsc_band_mean": 0.4202,
+        "cfar": 0.07,
+        "sphericity": 0.793,
+        "map_model_masked_05_a": 3.73,
+        "map_model_band_mean": 0.6027,
+        "map_model_band_mean_common_mask": 0.5686,
+        "b_auto": -49.2,
+        "dock_once": {
+          "map_model_masked_05_a": 3.73,
+          "map_model_05_a": 61.92,
+          "map_model_band_mean": 0.6028,
+          "map_model_common_mask_05_a": 51.6,
+          "map_model_band_mean_common_mask": 0.5687
+        }
+      },
+      "Refine3D 009 (first)": {
+        "res_0143_a": 3.6,
+        "res_0143_interp_a": 3.568,
+        "res_05_a": 7.371,
+        "res_unmasked_a": 4.241,
+        "fsc_band_mean": 0.3563,
+        "cfar": 0.038,
+        "sphericity": 0.727,
+        "map_model_masked_05_a": 3.92,
+        "map_model_band_mean": 0.5502,
+        "map_model_band_mean_common_mask": 0.5145,
+        "b_auto": -46.8,
+        "dock_once": {
+          "map_model_masked_05_a": 3.92,
+          "map_model_05_a": 61.92,
+          "map_model_band_mean": 0.5467,
+          "map_model_common_mask_05_a": 51.6,
+          "map_model_band_mean_common_mask": 0.5112
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+
+ ++++ Executing new job on Fri Mar 15 17:48:36 2024
+ ++++ with the following command(s): 
+`which relion_python_tomo_pick`  spheres --tilt-series-star-file Denoise/job008/tomograms.star --output-directory Picks/job009/  --pipeline_control Picks/job009/
+`which relion_python_tomo_get_particle_poses` spheres --tilt-series-star-file Denoise/job008/tomograms.star --annotations-directory Picks/job009/annotations --output-directory Picks/job009/ --spacing-angstroms 60  --pipeline_control Picks/job009/
+ ++++ 
+
+ ++++ Executing new job on Fri Mar 15 17:49:33 2024
+ ++++ with the following command(s): 
+`which relion_python_tomo_pick`  spheres --tilt-series-star-file Denoise/job008/tomograms.star --output-directory Picks/job009/  --pipeline_control Picks/job009/
+`which relion_python_tomo_get_particle_poses` spheres --tilt-series-star-file Denoise/job008/tomograms.star --annotations-directory Picks/job009/annotations --output-directory Picks/job009/ --spacing-angstroms 60  --pipeline_control Picks/job009/
+ ++++ 
+
+ ++++ Executing new job on Mon Mar 25 14:07:45 2024
+ ++++ with the following command(s): 
+`which relion_python_tomo_pick`  spheres --tilt-series-star-file Denoise/job008/tomograms.star --output-directory Picks/job009/  --pipeline_control Picks/job009/
+`which relion_python_tomo_get_particle_poses` spheres --tilt-series-star-file Denoise/job008/tomograms.star --annotations-directory Picks/job009/annotations --output-directory Picks/job009/ --spacing-angstroms 60  --pipeline_control Picks/job009/
+ ++++ 
+
+ ++++ Executing new job on Mon Mar 25 18:16:37 2024
+ ++++ with the following command(s): 
+`which relion_python_tomo_pick`  spheres --tilt-series-star-file Denoise/job008/tomograms.star --output-directory Picks/job009/  --pipeline_control Picks/job009/
+`which relion_python_tomo_get_particle_poses` spheres --tilt-series-star-file Denoise/job008/tomograms.star --annotations-directory Picks/job009/annotations --output-directory Picks/job009/ --spacing-angstroms 60  --pipeline_control Picks/job009/
+ ++++ 
+
+ ++++ Executing new job on Mon Mar 25 18:53:00 2024
+ ++++ with the following command(s): 
+`which relion_python_tomo_pick`  spheres --tilt-series-star-file Denoise/job008/tomograms.star --output-directory Picks/job009/  --pipeline_control Picks/job009/
+`which relion_python_tomo_get_particle_poses` spheres --tilt-series-star-file Denoise/job008/tomograms.star --annotations-directory Picks/job009/annotations --output-directory Picks/job009/ --spacing-angstroms 60  --pipeline_control Picks/job009/
+ ++++ 

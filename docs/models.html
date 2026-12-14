@@ -1,0 +1,128 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+  SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+  Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+  terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+-->
+
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atomic models · Celeris</title>
+<meta name="description" content="Celeris atomic-model tools: fitting into maps, real-space refinement compared with Phenix, validation compared with Phenix and wwPDB reports, and a model editor.">
+<meta property="og:title" content="Atomic models · Celeris">
+<meta property="og:description" content="Celeris atomic-model tools: fitting into maps, real-space refinement compared with Phenix, validation compared with Phenix and wwPDB reports, and a model editor.">
+<meta property="og:image" content="assets/dashboard_refine3d.jpg">
+<meta name="theme-color" content="#F6F7F9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1014" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html"><img src="assets/logo.svg" alt="" width="26" height="26">Celeris <span class="ver">alpha<!-- package-version --></span></a>
+<nav class="nav" aria-label="Pages">
+<a href="index.html">Overview</a>
+<a href="single-particle.html">Single particle</a>
+<a href="tomography.html">Tomography</a>
+<a href="helical.html">Helical and stain</a>
+<a href="models.html" aria-current="page">Models</a>
+<a href="python.html">Python</a>
+<a href="wiki/index.html">Wiki</a>
+<a href="benchmarks.html">Results</a>
+<a href="install.html">Install</a>
+</nav>
+<div class="tools">
+<button class="iconbtn" id="theme" type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg></button>
+<a class="iconbtn" href="https://github.com/dzyla/celeris" aria-label="Celeris on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
+</div>
+</div></header>
+<main id="main" class="wrap">
+<div class="pagehead">
+<p class="kicker">Atomic models <span class="tag exp">experimental</span></p>
+<h1>Fitting, refining, validating and editing models in maps</h1>
+<p class="lede">A model from the PDB, an AlphaFold prediction or a file is placed into a map, refined, validated and
+edited, in the dashboard or the stand-alone <code>exemplar</code> command.</p>
+<ul class="toc"><li><a href="#fit">Fitting</a></li><li><a href="#refine">Refinement</a></li>
+<li><a href="#validate">Validation</a></li><li><a href="#edit">Editing and building</a></li></ul>
+</div>
+
+<section class="block" id="fit" aria-labelledby="fit-h">
+<h2 id="fit-h">Fitting a model into a map</h2>
+<p>A global rotation search with FFT local correlation (Roseman 2000), then local refinement of each placement as in
+ChimeraX <code>fitmap</code> (Goddard et al. 2018); both hands of the map are tried. On 19 EMDB entries drawn after the
+protocol was fixed, whole models were placed correctly in 35 of 38 runs, and the hand called correctly in all 38.</p>
+</section>
+
+<section class="block" id="refine" aria-labelledby="mr-h">
+<h2 id="mr-h">Real-space refinement</h2>
+<p>Minimisation of the map term with geometry restraints, a Ramachandran term, rotamer search and per-residue B-factors
+(after Afonine et al. 2018). On 16 EMDB entries, refined against one half map and scored against the other, the free
+FSC was higher than for Phenix 2.1 <code>real_space_refine</code> on all 16 (median +0.042), with looser angles (1.33°
+against 0.83°).</p>
+</section>
+
+<section class="block" id="validate" aria-labelledby="mv-h">
+<h2 id="mv-h">Validation</h2>
+<p>Map-model FSC, CC_mask, Q-scores (Pintilie et al. 2020), EMRinger, Ramachandran, rotamer, CaBLAM, geometry and
+clashes, per chain and per residue. On 150 EMDB maps with their models, CC_mask and mean Q-score agree with the
+reference programs within tolerance on 99 % of pairs
+(<a href="https://github.com/dzyla/celeris/blob/main/docs/validation-agreement.md">full table</a>).</p>
+</section>
+
+<section class="block" id="edit" aria-labelledby="ed-h">
+<h2 id="ed-h">Editing and building</h2>
+<div class="split">
+<div>
+<p>The model page shows the model in its map with a list of residues to check. Zones are refined while displayed,
+atoms pulled, rotamers stepped and peptides flipped; each change is accepted or rejected. The controls follow Coot
+(Emsley et al. 2010), and pulling atoms during refinement follows ISOLDE (Croll 2018).</p>
+<p>Structor builds a model from the map and the sequences. On 40 EMDB test maps it traced 0.810 of the deposited
+residues against 0.677 for ModelAngelo, at a lower precision (0.597 against 0.929). Nucleic-acid building is
+experimental.</p>
+<p><code>exemplar map.mrc model.cif --half1 h1.mrc --half2 h2.mrc</code> opens the same editor outside a project.</p>
+</div>
+<figure class="shot"><img src="assets/fig/dash_model.webp" width="1440" height="1161" loading="lazy" alt="Fit model page: two beta strands of beta-galactosidase in sticks inside the map drawn as a transparent surface by the path tracer, the per-residue Q-score and correlation along the four chains, and the fit's validation numbers">
+<figcaption>PDB 6CVM in the density-modified β-galactosidase map, with per-residue Q-scores (EMPIAR-10204).</figcaption>
+<img class="frame" style="margin-top:18px" src="assets/dashboard_model_edit.jpg" width="1920" height="1200" loading="lazy" alt="Model page, Edit tab: the map as a mesh in a slab around a residue chosen from the problem list">
+<figcaption>The Edit tab: the map around a residue chosen from the list.</figcaption>
+</figure>
+</div>
+<p class="small"><a href="https://github.com/dzyla/celeris/blob/main/docs/guide-shared.md">User guide: atomic models and Exemplar</a> ·
+<a href="https://github.com/dzyla/celeris/blob/main/docs/results.md">All measurements</a></p>
+</section>
+</main>
+<footer class="foot"><div class="wrap">
+<div>
+<p><b>Celeris</b> is alpha software (version 0.4), developed by Dawid S. Zyla at the University of Colorado Anschutz Medical
+Campus. It is source-available under the <a href="https://github.com/dzyla/celeris/blob/main/LICENSE">PolyForm Noncommercial
+License 1.0.0</a>: academic and non-profit use is free; commercial use, including by or for a for-profit organisation, requires a commercial
+licence from <a href="https://www.cuanschutz.edu/cu-innovations">CU Anschutz Innovations</a>. Celeris comes with no warranty.</p>
+<p>The charts on this site are drawn by <a href="https://github.com/dzyla/celeris/blob/main/scripts/site_figures.py">scripts/site_figures.py</a>
+from the recorded measurements, and the map images by the dashboard viewer's path tracer from public data. The site loads no external scripts,
+fonts or trackers.</p>
+</div>
+<div><h4>Pages</h4><ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="single-particle.html">Single particle</a></li>
+<li><a href="tomography.html">Tomography</a></li>
+<li><a href="helical.html">Helical filaments and negative stain</a></li>
+<li><a href="models.html">Atomic models</a></li>
+<li><a href="python.html">Python, command line and MCP</a></li>
+<li><a href="benchmarks.html">Measured results</a></li>
+<li><a href="install.html">Installation</a></li>
+</ul></div>
+<div><h4>Documents</h4><ul>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/guide-spa.md">User guides</a></li>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/wiki/index.md">Wiki: methods and equations</a></li>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/results.md">All measured results</a></li>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/python-api.md">Python API reference</a></li>
+<li><a href="https://github.com/dzyla/celeris/issues">Report an issue</a></li>
+</ul></div>
+</div></footer>
+</body>
+</html>

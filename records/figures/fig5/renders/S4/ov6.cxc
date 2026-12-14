@@ -1,0 +1,14 @@
+{"objects": [{"map": {"path": "figs/j031_map.mrc"}}, {"model": {"path": "figs/refined_in_031.pdb"}}]}
+volume #1 level 0.007356 style solid color #a9d8ea
+color #2:YRE #ff8c1a
+volume #1 color zone #2:YRE radius 7
+hide #2 cartoons
+hide #2 atoms
+lighting soft
+graphics silhouettes true width 1.5 color #2b5a70
+camera ortho
+set bgColor white
+view camera rotation -0.616457,0.787389,-8.9e-05,3.5e-05 center 149.043,149.04,149.276 shift 0,0 distance 470
+clip front 0
+export width 2400 height 1800 fit false background white
+save fig5/ov6.png width 2400 height 1800 samples 512 trace true

@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Fri Oct 20 09:31:57 2023
+ ++++ with the following command(s): 
+`which relion_postprocess_mpi` --locres --i Refine3D/job029/run_half1_class001_unfil.mrc --o LocalRes/job031/relion --angpix 1.244 --adhoc_bfac -30 --mtf mtf_k2_200kV.star --mask MaskCreate/job020/mask.mrc  --pipeline_control LocalRes/job031/
+ ++++ 

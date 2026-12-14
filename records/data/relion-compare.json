@@ -1,0 +1,2638 @@
+{
+  "case": "relion_compare",
+  "protocol": "records/benchmarks/relion-compare.md",
+  "script": "scripts/relion_compare.py",
+  "script_commit": "f5f228d6",
+  "machine": {
+    "host": "<host>",
+    "gpu": [
+      "0, NVIDIA RTX PRO 4000 Blackwell, 24467 MiB, 615.71.09",
+      "1, NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition, 97887 MiB, 615.71.09",
+      "2, NVIDIA RTX PRO 4000 Blackwell, 24467 MiB, 615.71.09",
+      "3, NVIDIA RTX PRO 4000 Blackwell, 24467 MiB, 615.71.09"
+    ],
+    "cpu_threads": 32,
+    "memory_gb": 122.9
+  },
+  "software": {
+    "celeris_python": "3.12.16",
+    "celeris_torch": "2.11.0+cu128",
+    "celeris_torch_cuda": "12.8",
+    "relion": "RELION version: 5.0.1-commit-d476e6 ",
+    "mpirun": "mpirun (Open MPI) 5.0.8"
+  },
+  "sets": {
+    "bgal": {
+      "sym": "D2",
+      "model": "<data>/models/6cvm.cif",
+      "band": [
+        4.0,
+        3.0
+      ],
+      "k2d": 20,
+      "empiar": "EMPIAR-10204"
+    },
+    "t20s": {
+      "sym": "D7",
+      "model": "<data>/models/3j9i.cif",
+      "band": [
+        3.6,
+        2.9
+      ],
+      "k2d": 50,
+      "empiar": "EMPIAR-10025"
+    },
+    "hcn1": {
+      "sym": "C4",
+      "model": "<data>/models/5u6o.cif",
+      "band": [
+        4.5,
+        3.6
+      ],
+      "k2d": 50,
+      "empiar": "EMPIAR-10081",
+      "subset": 8000
+    }
+  },
+  "setup": {
+    "bgal": {
+      "particles": 4452,
+      "box": 256,
+      "apix": 1.244531,
+      "start_in": {
+        "path": "<data>/csrerun/maps/bgal_ini.mrc",
+        "box": 112,
+        "apix": 2.844642400741577
+      },
+      "start_resampled_apix": 1.244531,
+      "star": "<run dir>/inputs/bgal/particles_in.star"
+    },
+    "t20s": {
+      "particles": 10113,
+      "box": 288,
+      "apix": 1.315,
+      "start_in": {
+        "path": "<data>/csrerun/maps/t20s_ini.mrc",
+        "box": 64,
+        "apix": 5.265625
+      },
+      "start_resampled_apix": 1.31384,
+      "star": "<run dir>/inputs/t20s/particles_in.star"
+    },
+    "hcn1": {
+      "particles": 8000,
+      "box": 256,
+      "apix": 1.3,
+      "start_in": {
+        "path": "<data>/csrerun/maps/hcn1_ini.mrc",
+        "box": 256,
+        "apix": 1.3000000715255737
+      },
+      "start_resampled_apix": 1.3,
+      "star": "<run dir>/inputs/hcn1/particles_in.star",
+      "subset_of": 39352,
+      "subset_seed": 0
+    }
+  },
+  "relion_input": {
+    "bgal": {
+      "rows": 4452,
+      "subsets": {
+        "2": 2226,
+        "1": 2226
+      },
+      "dropped": [
+        "rlnAngleRot",
+        "rlnAngleTilt",
+        "rlnAnglePsi",
+        "rlnOriginXAngst",
+        "rlnOriginYAngst"
+      ],
+      "columns": [
+        "rlnCoordinateX",
+        "rlnCoordinateY",
+        "rlnImageName",
+        "rlnMicrographName",
+        "rlnOpticsGroup",
+        "rlnDefocusU",
+        "rlnDefocusV",
+        "rlnDefocusAngle",
+        "rlnAutopickFigureOfMerit",
+        "rlnRandomSubset"
+      ],
+      "notes": [],
+      "from_job": "006_refine3d_rc_refine"
+    },
+    "t20s": {
+      "rows": 10074,
+      "subsets": {
+        "2": 5037,
+        "1": 5037
+      },
+      "dropped": [
+        "rlnAngleRot",
+        "rlnAngleTilt",
+        "rlnAnglePsi",
+        "rlnOriginXAngst",
+        "rlnOriginYAngst"
+      ],
+      "columns": [
+        "rlnCoordinateX",
+        "rlnCoordinateY",
+        "rlnImageName",
+        "rlnMicrographName",
+        "rlnOpticsGroup",
+        "rlnDefocusU",
+        "rlnDefocusV",
+        "rlnDefocusAngle",
+        "rlnAutopickFigureOfMerit",
+        "rlnRandomSubset"
+      ],
+      "notes": [],
+      "from_job": "006_refine3d_rc_refine"
+    },
+    "hcn1": {
+      "rows": 8000,
+      "subsets": {
+        "2": 4000,
+        "1": 4000
+      },
+      "dropped": [
+        "rlnAngleRot",
+        "rlnAngleTilt",
+        "rlnAnglePsi",
+        "rlnOriginXAngst",
+        "rlnOriginYAngst"
+      ],
+      "columns": [
+        "rlnCoordinateX",
+        "rlnCoordinateY",
+        "rlnImageName",
+        "rlnMicrographName",
+        "rlnOpticsGroup",
+        "rlnDefocusU",
+        "rlnDefocusV",
+        "rlnDefocusAngle",
+        "rlnAutopickFigureOfMerit",
+        "rlnRandomSubset"
+      ],
+      "notes": [],
+      "from_job": "006_refine3d_rc_refine"
+    }
+  },
+  "rows": [
+    {
+      "program": "Celeris",
+      "step": "refine",
+      "tag": "",
+      "job": "006_refine3d_rc_refine",
+      "status": "finished",
+      "job_seconds": 45.5,
+      "wall_s": 46.4,
+      "resolution_a": 3.06,
+      "resolution_interp_a": 3.046,
+      "particles": 4452,
+      "gpu": 2,
+      "gpu_uuid": "<gpu 2>",
+      "job_json": "records/jobs/relion-compare/bgal_celeris_refine_job.json",
+      "load1_mean": 4.04,
+      "load1_max": 4.26,
+      "load_samples": 5,
+      "set": "bgal",
+      "recorded": "2026-11-21 19:57:53",
+      "commit": "32108f7480e915285ca886eb02125ede9ed801aa",
+      "membrane_check": {
+        "mode": "auto",
+        "at_a": 6.0,
+        "key": "low_signal_pct",
+        "threshold": 20.0,
+        "evidence": {
+          "res_a": 4.551,
+          "mask_voxels": 648791,
+          "coarse_pct": 0.4,
+          "median_a": 5.26,
+          "low_signal_pct": 2.6,
+          "signal_mean": 0.719,
+          "iteration": 5
+        },
+        "iteration": 5,
+        "detected": false,
+        "why": "2.6 % of the solvent mask held density without signal at 4.6 A (iteration 5; below the 20 % threshold)"
+      },
+      "gpu_log": "not logged, or only in part (the GPU log began after this job started)"
+    },
+    {
+      "program": "RELION",
+      "step": "refine3d",
+      "job": "<run dir>/relion/bgal/Refine3D/job001/",
+      "status": "finished",
+      "version": "RELION version: 5.0.1-commit-d476e6 \nPrecision: BASE=double, CUDA-ACC=single",
+      "job_seconds": 367.8,
+      "wall_s": 370.1,
+      "command": "records/jobs/relion-compare/bgal_relion_refine3d_note.txt (the command line, as RELION wrote it)",
+      "options": {
+        "fn_img": "<run dir>/relion/bgal/particles.star",
+        "fn_ref": "<run dir>/relion/bgal/start.mrc",
+        "ref_correct_greyscale": "No",
+        "ini_high": "30",
+        "sym_name": "D2",
+        "particle_diameter": "191",
+        "nr_mpi": "3",
+        "nr_threads": "6",
+        "use_gpu": "Yes",
+        "gpu_ids": "0",
+        "do_preread_images": "Yes",
+        "nr_pool": "30"
+      },
+      "job_type": "relion.refine3d",
+      "mpi": 3,
+      "threads": 6,
+      "gpu": 2,
+      "gpu_uuid": "<gpu 2>",
+      "pipeliner_rc": 0,
+      "note": "records/jobs/relion-compare/bgal_relion_refine3d_note.txt",
+      "load1_mean": 10.57,
+      "load1_max": 13.71,
+      "load_samples": 38,
+      "set": "bgal",
+      "recorded": "2026-11-21 20:08:52",
+      "commit": "c12c0e3331084baeea2ce91ab61ca39c2bb097ea",
+      "relion_log": {
+        "final_resolution_a": 4.03291,
+        "final_with_masking": false,
+        "iteration_resolution_a": [
+          28.9636,
+          28.9636,
+          12.2538,
+          9.95625,
+          10.62,
+          10.2774,
+          9.95625,
+          9.95625,
+          9.10286,
+          9.10286,
+          8.85,
+          8.85,
+          8.16923,
+          8.38421,
+          7.77073,
+          7.77073,
+          7.77073,
+          7.77073,
+          7.77073
+        ]
+      },
+      "gpu_log": "not logged, or only in part (the GPU log began after this job started)"
+    },
+    {
+      "program": "Celeris",
+      "step": "refine",
+      "tag": "_2",
+      "job": "007_refine3d_rc_refine_2",
+      "status": "finished",
+      "job_seconds": 45.2,
+      "wall_s": 46.6,
+      "resolution_a": 3.06,
+      "resolution_interp_a": 3.046,
+      "particles": 4452,
+      "gpu": 2,
+      "gpu_uuid": "<gpu 2>",
+      "job_json": "records/jobs/relion-compare/bgal_celeris_refine_2_job.json",
+      "load1_mean": 7.98,
+      "load1_max": 9.14,
+      "load_samples": 5,
+      "set": "bgal",
+      "recorded": "2026-11-21 20:10:04",
+      "commit": "c12c0e3331084baeea2ce91ab61ca39c2bb097ea",
+      "membrane_check": {
+        "mode": "auto",
+        "at_a": 6.0,
+        "key": "low_signal_pct",
+        "threshold": 20.0,
+        "evidence": {
+          "res_a": 4.551,
+          "mask_voxels": 648791,
+          "coarse_pct": 0.4,
+          "median_a": 5.26,
+          "low_signal_pct": 2.6,
+          "signal_mean": 0.719,
+          "iteration": 5
+        },
+        "iteration": 5,
+        "detected": false,
+        "why": "2.6 % of the solvent mask held density without signal at 4.6 A (iteration 5; below the 20 % threshold)"
+      },
+      "gpu_log": "not logged, or only in part (the GPU log began after this job started)"
+    },
+    {
+      "program": "Celeris",
+      "step": "refine",
+      "tag": "",
+      "job": "006_refine3d_rc_refine",
+      "status": "finished",
+      "job_seconds": 76.0,
+      "wall_s": 76.5,
+      "resolution_a": 2.96,
+      "resolution_interp_a": 2.955,
+      "particles": 10074,
+      "gpu": 2,
+      "gpu_uuid": "<gpu 2>",
+      "job_json": "records/jobs/relion-compare/t20s_celeris_refine_job.json",
+      "load1_mean": 5.86,
+      "load1_max": 6.5,
+      "load_samples": 8,
+      "set": "t20s",
+      "recorded": "2026-11-21 20:11:33",
+      "commit": "c12c0e3331084baeea2ce91ab61ca39c2bb097ea",
+      "membrane_check": {
+        "mode": "auto",
+        "at_a": 6.0,
+        "key": "low_signal_pct",
+        "threshold": 20.0,
+        "evidence": {
+          "res_a": 5.05,
+          "mask_voxels": 811238,
+          "coarse_pct": 0.0,
+          "median_a": 5.26,
+          "low_signal_pct": 0.0,
+          "signal_mean": 0.827,
+          "iteration": 5
+        },
+        "iteration": 5,
+        "detected": false,
+        "why": "0 % of the solvent mask held density without signal at 5.0 A (iteration 5; below the 20 % threshold)"
+      },
+      "gpu_log": "not logged, or only in part (the GPU log began after this job started)"
+    },
+    {
+      "program": "RELION",
+      "step": "refine3d",
+      "job": "<run dir>/relion/t20s/Refine3D/job001/",
+      "status": "finished",
+      "version": "RELION version: 5.0.1-commit-d476e6 \nPrecision: BASE=double, CUDA-ACC=single",
+      "job_seconds": 1352.1,
+      "wall_s": 1360.2,
+      "command": "records/jobs/relion-compare/t20s_relion_refine3d_note.txt (the command line, as RELION wrote it)",
+      "options": {
+        "fn_img": "<run dir>/relion/t20s/particles.star",
+        "fn_ref": "<run dir>/relion/t20s/start.mrc",
+        "ref_correct_greyscale": "No",
+        "ini_high": "30",
+        "sym_name": "D7",
+        "particle_diameter": "227",
+        "nr_mpi": "3",
+        "nr_threads": "6",
+        "use_gpu": "Yes",
+        "gpu_ids": "0",
+        "do_preread_images": "Yes",
+        "nr_pool": "30"
+      },
+      "job_type": "relion.refine3d",
+      "mpi": 3,
+      "threads": 6,
+      "gpu": 2,
+      "gpu_uuid": "<gpu 2>",
+      "pipeliner_rc": 0,
+      "note": "records/jobs/relion-compare/t20s_relion_refine3d_note.txt",
+      "load1_mean": 11.54,
+      "load1_max": 15.28,
+      "load_samples": 137,
+      "set": "t20s",
+      "recorded": "2026-11-21 20:34:22",
+      "commit": "c12c0e3331084baeea2ce91ab61ca39c2bb097ea",
+      "relion_log": {
+        "final_resolution_a": 3.67689,
+        "final_with_masking": false,
+        "iteration_resolution_a": [
+          29.1323,
+          29.1323,
+          9.468,
+          8.416,
+          8.23304,
+          8.23304,
+          7.89,
+          8.23304,
+          7.01333,
+          7.01333,
+          7.01333,
+          7.01333,
+          4.98316,
+          4.61854,
+          4.61854,
+          4.45553,
+          4.45553,
+          4.45553,
+          4.45553,
+          4.3531,
+          4.3531,
+          4.3531
+        ]
+      },
+      "gpu_log": "not logged, or only in part (the GPU log began after this job started)"
+    },
+    {
+      "program": "Celeris",
+      "step": "refine",
+      "tag": "_2",
+      "job": "007_refine3d_rc_refine_2",
+      "status": "finished",
+      "job_seconds": 77.9,
+      "wall_s": 78.6,
+      "resolution_a": 2.96,
+      "resolution_interp_a": 2.955,
+      "particles": 10074,
+      "gpu": 2,
+      "gpu_uuid": "<gpu 2>",
+      "job_json": "records/jobs/relion-compare/t20s_celeris_refine_2_job.json",
+      "load1_mean": 8.85,
+      "load1_max": 12.01,
+      "load_samples": 8,
+      "set": "t20s",
+      "recorded": "2026-11-21 20:35:44",
+      "commit": "c12c0e3331084baeea2ce91ab61ca39c2bb097ea",
+      "membrane_check": {
+        "mode": "auto",
+        "at_a": 6.0,
+        "key": "low_signal_pct",
+        "threshold": 20.0,
+        "evidence": {
+          "res_a": 5.05,
+          "mask_voxels": 811238,
+          "coarse_pct": 0.0,
+          "median_a": 5.26,
+          "low_signal_pct": 0.0,
+          "signal_mean": 0.827,
+          "iteration": 5
+        },
+        "iteration": 5,
+        "detected": false,
+        "why": "0 % of the solvent mask held density without signal at 5.0 A (iteration 5; below the 20 % threshold)"
+      },
+      "gpu_log": "not logged, or only in part (the GPU log began after this job started)"
+    },
+    {
+      "program": "Celeris",
+      "step": "refine",
+      "tag": "",
+      "job": "006_refine3d_rc_refine",
+      "status": "finished",
+      "job_seconds": 44.1,
+      "wall_s": 603.7,
+      "resolution_a": 4.56,
+      "resolution_interp_a": 4.55,
+      "particles": 8000,
+      "gpu": 2,
+      "gpu_uuid": "<gpu 2>",
+      "job_json": "records/jobs/relion-compare/hcn1_celeris_refine_job.json",
+      "load1_mean": 6.68,
+      "load1_max": 10.83,
+      "load_samples": 61,
+      "set": "hcn1",
+      "recorded": "2026-11-21 20:45:56",
+      "commit": "c12c0e3331084baeea2ce91ab61ca39c2bb097ea",
+      "membrane_check": {
+        "mode": "auto",
+        "at_a": 6.0,
+        "key": "low_signal_pct",
+        "threshold": 20.0,
+        "evidence": {
+          "res_a": 5.456,
+          "mask_voxels": 648522,
+          "coarse_pct": 22.6,
+          "median_a": 8.84,
+          "low_signal_pct": 35.7,
+          "signal_mean": 0.427,
+          "iteration": 8
+        },
+        "iteration": 8,
+        "detected": true,
+        "why": "35.7 % of the solvent mask held density without signal at 5.5 A (iteration 8; at or above the 20 % threshold)",
+        "applied": {
+          "mask_floor": 0.6,
+          "align_factor": 2.0
+        }
+      },
+      "gpu_log": "not logged, or only in part (the GPU log began after this job started)"
+    },
+    {
+      "program": "RELION",
+      "step": "refine3d",
+      "job": "<run dir>/relion/hcn1/Refine3D/job001/",
+      "status": "finished",
+      "version": "RELION version: 5.0.1-commit-d476e6 \nPrecision: BASE=double, CUDA-ACC=single",
+      "job_seconds": 721.5,
+      "wall_s": 730.1,
+      "command": "records/jobs/relion-compare/hcn1_relion_refine3d_note.txt (the command line, as RELION wrote it)",
+      "options": {
+        "fn_img": "<run dir>/relion/hcn1/particles.star",
+        "fn_ref": "<run dir>/relion/hcn1/start.mrc",
+        "ref_correct_greyscale": "No",
+        "ini_high": "30",
+        "sym_name": "C4",
+        "particle_diameter": "200",
+        "nr_mpi": "3",
+        "nr_threads": "6",
+        "use_gpu": "Yes",
+        "gpu_ids": "0",
+        "do_preread_images": "Yes",
+        "nr_pool": "30"
+      },
+      "job_type": "relion.refine3d",
+      "mpi": 3,
+      "threads": 6,
+      "gpu": 2,
+      "gpu_uuid": "<gpu 2>",
+      "pipeliner_rc": 0,
+      "note": "records/jobs/relion-compare/hcn1_relion_refine3d_note.txt",
+      "load1_mean": 15.61,
+      "load1_max": 19.94,
+      "load_samples": 74,
+      "set": "hcn1",
+      "recorded": "2026-11-21 20:58:15",
+      "commit": "c12c0e3331084baeea2ce91ab61ca39c2bb097ea",
+      "relion_log": {
+        "final_resolution_a": 8.75789,
+        "final_with_masking": false,
+        "iteration_resolution_a": [
+          30.2545,
+          30.2545,
+          16.64,
+          15.8476,
+          15.1273,
+          14.4696,
+          14.4696,
+          13.8667,
+          13.8667,
+          12.3259,
+          11.8857,
+          11.8857,
+          11.4759,
+          11.8857,
+          10.7355,
+          10.7355,
+          11.0933,
+          11.0933
+        ]
+      },
+      "other_programs_on_gpu": [
+        {
+          "what": "another GPU process outside the GPU ledger",
+          "max_mib": 2562,
+          "seconds": 120.0
+        },
+        {
+          "what": "another GPU process outside the GPU ledger",
+          "max_mib": 330,
+          "seconds": 508.0
+        }
+      ],
+      "gpu_log": "not logged, or only in part (the GPU log began after this job started)"
+    },
+    {
+      "program": "Celeris",
+      "step": "refine",
+      "tag": "_2",
+      "job": "007_refine3d_rc_refine_2",
+      "status": "finished",
+      "job_seconds": 43.8,
+      "wall_s": 44.5,
+      "resolution_a": 4.56,
+      "resolution_interp_a": 4.549,
+      "particles": 8000,
+      "gpu": 2,
+      "gpu_uuid": "<gpu 2>",
+      "job_json": "records/jobs/relion-compare/hcn1_celeris_refine_2_job.json",
+      "load1_mean": 11.63,
+      "load1_max": 12.99,
+      "load_samples": 5,
+      "set": "hcn1",
+      "recorded": "2026-11-21 20:59:04",
+      "commit": "c12c0e3331084baeea2ce91ab61ca39c2bb097ea",
+      "membrane_check": {
+        "mode": "auto",
+        "at_a": 6.0,
+        "key": "low_signal_pct",
+        "threshold": 20.0,
+        "evidence": {
+          "res_a": 5.456,
+          "mask_voxels": 648522,
+          "coarse_pct": 22.6,
+          "median_a": 8.84,
+          "low_signal_pct": 35.7,
+          "signal_mean": 0.427,
+          "iteration": 8
+        },
+        "iteration": 8,
+        "detected": true,
+        "why": "35.7 % of the solvent mask held density without signal at 5.5 A (iteration 8; at or above the 20 % threshold)",
+        "applied": {
+          "mask_floor": 0.6,
+          "align_factor": 2.0
+        }
+      },
+      "other_programs_on_gpu": [
+        {
+          "what": "another GPU process outside the GPU ledger",
+          "max_mib": 330,
+          "seconds": 44.0
+        }
+      ]
+    },
+    {
+      "program": "Celeris",
+      "step": "class2d",
+      "tag": "",
+      "job": "008_class2d_rc_class2d",
+      "status": "finished",
+      "job_seconds": 37.4,
+      "wall_s": 38.4,
+      "resolution_a": null,
+      "resolution_interp_a": null,
+      "particles": 4452,
+      "gpu": 2,
+      "gpu_uuid": "<gpu 2>",
+      "job_json": "records/jobs/relion-compare/bgal_celeris_class2d_job.json",
+      "load1_mean": 10.64,
+      "load1_max": 12.03,
+      "load_samples": 4,
+      "set": "bgal",
+      "recorded": "2026-11-21 20:59:46",
+      "commit": "c12c0e3331084baeea2ce91ab61ca39c2bb097ea",
+      "other_programs_on_gpu": [
+        {
+          "what": "another GPU process outside the GPU ledger",
+          "max_mib": 330,
+          "seconds": 38.0
+        }
+      ]
+    },
+    {
+      "program": "RELION",
+      "step": "class2d",
+      "job": "<run dir>/relion/bgal/Class2D/job002/",
+      "status": "finished",
+      "version": "RELION version: 5.0.1-commit-d476e6 \nPrecision: BASE=double, CUDA-ACC=single",
+      "job_seconds": 230.6,
+      "wall_s": 230.1,
+      "command": "records/jobs/relion-compare/bgal_relion_class2d_note.txt (the command line, as RELION wrote it)",
+      "options": {
+        "fn_img": "<run dir>/relion/bgal/particles.star",
+        "nr_classes": "20",
+        "particle_diameter": "191",
+        "nr_mpi": "1",
+        "nr_threads": "6",
+        "use_gpu": "Yes",
+        "gpu_ids": "0",
+        "do_preread_images": "Yes",
+        "nr_pool": "30"
+      },
+      "job_type": "relion.class2d",
+      "mpi": 1,
+      "threads": 6,
+      "gpu": 2,
+      "gpu_uuid": "<gpu 2>",
+      "pipeliner_rc": 0,
+      "note": "records/jobs/relion-compare/bgal_relion_class2d_note.txt",
+      "load1_mean": 11.83,
+      "load1_max": 14.8,
+      "load_samples": 24,
+      "set": "bgal",
+      "recorded": "2026-11-21 21:03:37",
+      "commit": "c12c0e3331084baeea2ce91ab61ca39c2bb097ea",
+      "other_programs_on_gpu": [
+        {
+          "what": "another GPU process outside the GPU ledger",
+          "max_mib": 330,
+          "seconds": 230.0
+        }
+      ]
+    },
+    {
+      "program": "Celeris",
+      "step": "abinitio",
+      "tag": "",
+      "job": "009_initialmodel_rc_abinitio",
+      "status": "finished",
+      "job_seconds": 110.8,
+      "wall_s": 111.8,
+      "resolution_a": 5.79,
+      "resolution_interp_a": null,
+      "particles": 4452,
+      "gpu": 2,
+      "gpu_uuid": "<gpu 2>",
+      "job_json": "records/jobs/relion-compare/bgal_celeris_abinitio_job.json",
+      "load1_mean": 12.03,
+      "load1_max": 13.51,
+      "load_samples": 12,
+      "set": "bgal",
+      "recorded": "2026-11-21 21:05:32",
+      "commit": "c12c0e3331084baeea2ce91ab61ca39c2bb097ea",
+      "other_programs_on_gpu": [
+        {
+          "what": "another GPU process outside the GPU ledger",
+          "max_mib": 330,
+          "seconds": 112.0
+        }
+      ]
+    },
+    {
+      "program": "RELION",
+      "step": "initialmodel",
+      "job": "<run dir>/relion/bgal/InitialModel/job003/",
+      "status": "finished",
+      "version": "RELION version: 5.0.1-commit-d476e6 \nPrecision: BASE=double, CUDA-ACC=single",
+      "job_seconds": 753.2,
+      "wall_s": 760.1,
+      "command": "records/jobs/relion-compare/bgal_relion_initialmodel_note.txt (the command line, as RELION wrote it)",
+      "options": {
+        "fn_img": "<run dir>/relion/bgal/particles.star",
+        "sym_name": "D2",
+        "particle_diameter": "191",
+        "nr_mpi": "1",
+        "nr_threads": "6",
+        "use_gpu": "Yes",
+        "gpu_ids": "0",
+        "do_preread_images": "Yes",
+        "nr_pool": "30"
+      },
+      "job_type": "relion.initialmodel",
+      "mpi": 1,
+      "threads": 6,
+      "gpu": 2,
+      "gpu_uuid": "<gpu 2>",
+      "pipeliner_rc": 0,
+      "note": "records/jobs/relion-compare/bgal_relion_initialmodel_note.txt",
+      "load1_mean": 14.05,
+      "load1_max": 20.44,
+      "load_samples": 77,
+      "set": "bgal",
+      "recorded": "2026-11-21 21:18:16",
+      "commit": "c12c0e3331084baeea2ce91ab61ca39c2bb097ea",
+      "other_programs_on_gpu": [
+        {
+          "what": "another GPU process outside the GPU ledger",
+          "max_mib": 330,
+          "seconds": 285.0
+        },
+        {
+          "what": "another GPU process outside the GPU ledger",
+          "max_mib": 334,
+          "seconds": 30.0
+        }
+      ]
+    },
+    {
+      "program": "RELION",
+      "step": "refine3d",
+      "tag": "_repeat",
+      "job": "<run dir>/relion/hcn1/Refine3D/job002/",
+      "status": "finished",
+      "version": "RELION version: 5.0.1-commit-d476e6 \nPrecision: BASE=double, CUDA-ACC=single",
+      "job_seconds": 539.5,
+      "wall_s": 540.1,
+      "command": "records/jobs/relion-compare/hcn1_relion_refine3d_repeat_note.txt (the command line, as RELION wrote it)",
+      "options": {
+        "fn_img": "<run dir>/relion/hcn1/particles.star",
+        "fn_ref": "<run dir>/relion/hcn1/start.mrc",
+        "ref_correct_greyscale": "No",
+        "ini_high": "30",
+        "sym_name": "C4",
+        "particle_diameter": "200",
+        "nr_mpi": "3",
+        "nr_threads": "6",
+        "use_gpu": "Yes",
+        "gpu_ids": "0",
+        "do_preread_images": "Yes",
+        "nr_pool": "30"
+      },
+      "job_type": "relion.refine3d",
+      "mpi": 3,
+      "threads": 6,
+      "gpu": 2,
+      "gpu_uuid": "<gpu 2>",
+      "pipeliner_rc": 0,
+      "note": "records/jobs/relion-compare/hcn1_relion_refine3d_repeat_note.txt",
+      "load1_mean": 19.68,
+      "load1_max": 23.14,
+      "load_samples": 55,
+      "set": "hcn1",
+      "recorded": "2026-11-21 21:47:53",
+      "commit": "45034b9a",
+      "relion_log": {
+        "final_resolution_a": 8.75789,
+        "final_with_masking": false,
+        "iteration_resolution_a": [
+          30.2545,
+          30.2545,
+          17.5158,
+          15.8476,
+          15.1273,
+          14.4696,
+          14.4696,
+          14.4696,
+          14.4696,
+          12.3259,
+          11.8857,
+          11.8857,
+          11.4759,
+          11.4759,
+          11.4759,
+          11.4759,
+          10.7355,
+          11.0933,
+          11.0933
+        ]
+      },
+      "other_programs_on_gpu": [
+        {
+          "what": "another GPU process outside the GPU ledger",
+          "max_mib": 6934,
+          "seconds": 20.0
+        }
+      ]
+    },
+    {
+      "program": "RELION",
+      "step": "maskcreate",
+      "tag": "",
+      "job": "<run dir>/relion/hcn1/MaskCreate/job004/",
+      "status": "finished",
+      "version": "RELION version: 5.0.1-commit-d476e6 \nPrecision: BASE=double, CUDA-ACC=single",
+      "job_seconds": 8.0,
+      "wall_s": 10.1,
+      "command": "records/jobs/relion-compare/hcn1_relion_maskcreate_note.txt (the command line, as RELION wrote it)",
+      "options": {
+        "fn_in": "<run dir>/relion/hcn1/Refine3D/job001/run_class001.mrc",
+        "inimask_threshold": "0.00647",
+        "lowpass_filter": "15",
+        "extend_inimask": "3",
+        "width_mask_edge": "8",
+        "nr_threads": "12"
+      },
+      "job_type": "relion.maskcreate",
+      "mpi": 1,
+      "threads": 12,
+      "gpu": 2,
+      "gpu_uuid": "<gpu 2>",
+      "pipeliner_rc": 0,
+      "note": "records/jobs/relion-compare/hcn1_relion_maskcreate_note.txt",
+      "mask_threshold_rule": {
+        "threshold": 0.00647,
+        "tutorial_threshold": 0.01,
+        "tutorial_lowpass_max": 0.02947,
+        "share_of_max": 0.339,
+        "map_lowpass_max": 0.01906,
+        "rule": "tutorial MaskCreate job020 --ini_threshold 0.01 as a share of its map's 15 A low-pass maximum"
+      },
+      "load1_mean": 11.43,
+      "load1_max": 11.87,
+      "load_samples": 2,
+      "set": "hcn1",
+      "recorded": "2026-11-21 21:50:06",
+      "commit": "c8cf46b9",
+      "mask_volume_nm3": 1333.5,
+      "mask_volume_above_half_nm3": 1317.4
+    },
+    {
+      "program": "RELION",
+      "step": "refine3d",
+      "tag": "_mask_cont",
+      "job": "<run dir>/relion/hcn1/Refine3D/job005/",
+      "status": "finished",
+      "version": "RELION version: 5.0.1-commit-d476e6 \nPrecision: BASE=double, CUDA-ACC=single",
+      "job_seconds": 779.1,
+      "wall_s": 780.1,
+      "command": "records/jobs/relion-compare/hcn1_relion_refine3d_mask_cont_note.txt (the command line, as RELION wrote it)",
+      "options": {
+        "fn_img": "<run dir>/relion/hcn1/particles.star",
+        "fn_ref": "<run dir>/relion/hcn1/Refine3D/job001/run_class001.mrc",
+        "ref_correct_greyscale": "Yes",
+        "ini_high": "15",
+        "sym_name": "C4",
+        "particle_diameter": "200",
+        "nr_mpi": "3",
+        "nr_threads": "6",
+        "use_gpu": "Yes",
+        "gpu_ids": "0",
+        "do_preread_images": "Yes",
+        "nr_pool": "30",
+        "fn_mask": "<run dir>/relion/hcn1/MaskCreate/job004/mask.mrc",
+        "do_solvent_fsc": "Yes"
+      },
+      "job_type": "relion.refine3d",
+      "mpi": 3,
+      "threads": 6,
+      "gpu": 2,
+      "gpu_uuid": "<gpu 2>",
+      "pipeliner_rc": 0,
+      "note": "records/jobs/relion-compare/hcn1_relion_refine3d_mask_cont_note.txt",
+      "load1_mean": 17.86,
+      "load1_max": 21.69,
+      "load_samples": 79,
+      "set": "hcn1",
+      "recorded": "2026-11-21 22:03:09",
+      "commit": "c8cf46b9",
+      "relion_log": {
+        "final_resolution_a": 5.94286,
+        "final_with_masking": true,
+        "iteration_resolution_a": [
+          15.1273,
+          11.4759,
+          9.78823,
+          9.50857,
+          9.24444,
+          8.99459,
+          8.99459,
+          8.75789,
+          8.53333,
+          8.53333,
+          8.32,
+          8.53333,
+          8.32,
+          8.32,
+          8.53333,
+          8.75789,
+          8.75789
+        ]
+      }
+    },
+    {
+      "program": "RELION",
+      "step": "refine3d",
+      "tag": "_mask",
+      "job": "<run dir>/relion/hcn1/Refine3D/job006/",
+      "status": "finished",
+      "version": "RELION version: 5.0.1-commit-d476e6 \nPrecision: BASE=double, CUDA-ACC=single",
+      "job_seconds": 926.7,
+      "wall_s": 930.1,
+      "command": "records/jobs/relion-compare/hcn1_relion_refine3d_mask_job006_invalid_note.txt (the command line, as RELION wrote it)",
+      "options": {
+        "fn_img": "<run dir>/relion/hcn1/particles.star",
+        "fn_ref": "<run dir>/relion/hcn1/start.mrc",
+        "ref_correct_greyscale": "No",
+        "ini_high": "30",
+        "sym_name": "C4",
+        "particle_diameter": "200",
+        "nr_mpi": "3",
+        "nr_threads": "6",
+        "use_gpu": "Yes",
+        "gpu_ids": "0",
+        "do_preread_images": "Yes",
+        "nr_pool": "30",
+        "fn_mask": "<run dir>/relion/hcn1/MaskCreate/job004/mask.mrc",
+        "do_solvent_fsc": "Yes"
+      },
+      "job_type": "relion.refine3d",
+      "mpi": 3,
+      "threads": 6,
+      "gpu": 2,
+      "gpu_uuid": "<gpu 2>",
+      "pipeliner_rc": 0,
+      "note": "records/jobs/relion-compare/hcn1_relion_refine3d_mask_job006_invalid_note.txt",
+      "load1_mean": 21.89,
+      "load1_max": 26.94,
+      "load_samples": 94,
+      "set": "hcn1",
+      "recorded": "2026-11-21 22:18:41",
+      "commit": "c8cf46b9",
+      "invalid": "the disk filled while RELION wrote its final maps: run_half2_class001_unfil.mrc is 0 bytes and the reported final resolution 2.62 A is Nyquist; run again as a new job",
+      "relion_log": {
+        "final_resolution_a": 2.62047,
+        "final_with_masking": true,
+        "iteration_resolution_a": [
+          30.2545,
+          30.2545,
+          11.4759,
+          9.78823,
+          9.24444,
+          8.99459,
+          8.99459,
+          8.75789,
+          8.53333,
+          8.53333,
+          8.32,
+          8.53333,
+          8.53333,
+          8.32,
+          8.32,
+          8.32,
+          8.32,
+          8.53333,
+          8.75789,
+          8.75789
+        ]
+      }
+    },
+    {
+      "program": "RELION",
+      "step": "refine3d",
+      "tag": "_mask",
+      "job": "<run dir>/relion/hcn1/Refine3D/job007/",
+      "status": "finished",
+      "version": "RELION version: 5.0.1-commit-d476e6 \nPrecision: BASE=double, CUDA-ACC=single",
+      "job_seconds": 833.7,
+      "wall_s": 840.2,
+      "command": "records/jobs/relion-compare/hcn1_relion_refine3d_mask_note.txt (the command line, as RELION wrote it)",
+      "options": {
+        "fn_img": "<run dir>/relion/hcn1/particles.star",
+        "fn_ref": "<run dir>/relion/hcn1/start.mrc",
+        "ref_correct_greyscale": "No",
+        "ini_high": "30",
+        "sym_name": "C4",
+        "particle_diameter": "200",
+        "nr_mpi": "3",
+        "nr_threads": "6",
+        "use_gpu": "Yes",
+        "gpu_ids": "0",
+        "do_preread_images": "Yes",
+        "nr_pool": "30",
+        "fn_mask": "<run dir>/relion/hcn1/MaskCreate/job004/mask.mrc",
+        "do_solvent_fsc": "Yes"
+      },
+      "job_type": "relion.refine3d",
+      "mpi": 3,
+      "threads": 6,
+      "gpu": 2,
+      "gpu_uuid": "<gpu 2>",
+      "pipeliner_rc": 0,
+      "note": "records/jobs/relion-compare/hcn1_relion_refine3d_mask_note.txt",
+      "load1_mean": 20.57,
+      "load1_max": 22.32,
+      "load_samples": 85,
+      "set": "hcn1",
+      "recorded": "2026-11-21 22:38:34",
+      "commit": "3607ae0a",
+      "relion_log": {
+        "final_resolution_a": 6.4,
+        "final_with_masking": true,
+        "iteration_resolution_a": [
+          30.2545,
+          30.2545,
+          11.4759,
+          9.50857,
+          9.24444,
+          8.99459,
+          9.24444,
+          9.24444,
+          8.75789,
+          8.53333,
+          8.53333,
+          8.53333,
+          8.53333,
+          8.11707,
+          8.32,
+          8.53333,
+          8.53333,
+          8.75789
+        ]
+      }
+    },
+    {
+      "program": "RELION",
+      "step": "refine3d",
+      "tag": "_blush",
+      "job": "<run dir>/relion/hcn1/Refine3D/job008/",
+      "status": "finished",
+      "version": "RELION version: 5.0.1-commit-d476e6 \nPrecision: BASE=double, CUDA-ACC=single",
+      "job_seconds": 1375.5,
+      "wall_s": 1380.2,
+      "command": "records/jobs/relion-compare/hcn1_relion_refine3d_blush_note.txt (the command line, as RELION wrote it)",
+      "options": {
+        "fn_img": "<run dir>/relion/hcn1/particles.star",
+        "fn_ref": "<run dir>/relion/hcn1/start.mrc",
+        "ref_correct_greyscale": "No",
+        "ini_high": "30",
+        "sym_name": "C4",
+        "particle_diameter": "200",
+        "nr_mpi": "3",
+        "nr_threads": "6",
+        "use_gpu": "Yes",
+        "gpu_ids": "0",
+        "do_preread_images": "Yes",
+        "nr_pool": "30",
+        "do_blush": "Yes"
+      },
+      "job_type": "relion.refine3d",
+      "mpi": 3,
+      "threads": 6,
+      "gpu": 2,
+      "gpu_uuid": "<gpu 2>",
+      "pipeliner_rc": 0,
+      "note": "records/jobs/relion-compare/hcn1_relion_refine3d_blush_note.txt",
+      "blush": {
+        "python": "<work>/env_py/bin/python",
+        "torch_home": "<home>/.cache/torch",
+        "relion_blush": "0.0.1",
+        "torch": "2.7.1+cu128",
+        "torch_cuda": "12.8",
+        "weights": "<home>/.cache/torch/hub/checkpoints/relion_blush/v1.0.ckpt",
+        "weights_sha256": "c607900534b3fe4ae19e0e0adbfdbe25ca02cf1f5cc7dbf145c83b30d59af184"
+      },
+      "deleted_iteration_maps_gb": 35.01,
+      "load1_mean": 12.49,
+      "load1_max": 15.18,
+      "load_samples": 139,
+      "gpu_mem_used_max_mib": 22196,
+      "gpu_mem_samples": 637,
+      "gpu_mem_per_process_max_mib": {
+        "<work>/relion5/bin/relion_refine_mpi --o Refine3D/job008/run --auto_refine ": 11280,
+        "<work>/env_py/bin/python -c from relion_blush import main; exit(main()) Ref": 1062,
+        "[python] <defunct>": 1060
+      },
+      "set": "hcn1",
+      "recorded": "2026-11-22 01:56:12",
+      "commit": "b122bcaa",
+      "relion_log": {
+        "final_resolution_a": 7.73953,
+        "final_with_masking": false,
+        "iteration_resolution_a": [
+          30.2545,
+          30.2545,
+          16.64,
+          13.8667,
+          12.8,
+          12.3259,
+          11.8857,
+          11.8857,
+          11.8857,
+          10.7355,
+          10.7355,
+          9.78823,
+          9.78823,
+          9.24444,
+          8.99459,
+          8.99459,
+          8.75789,
+          8.75789,
+          8.75789
+        ]
+      }
+    },
+    {
+      "program": "RELION",
+      "step": "refine3d",
+      "tag": "_mask_blush",
+      "job": "<run dir>/relion/hcn1/Refine3D/job009/",
+      "status": "finished",
+      "version": "RELION version: 5.0.1-commit-d476e6 \nPrecision: BASE=double, CUDA-ACC=single",
+      "job_seconds": 1802.6,
+      "wall_s": 1810.1,
+      "command": "records/jobs/relion-compare/hcn1_relion_refine3d_mask_blush_note.txt (the command line, as RELION wrote it)",
+      "options": {
+        "fn_img": "<run dir>/relion/hcn1/particles.star",
+        "fn_ref": "<run dir>/relion/hcn1/start.mrc",
+        "ref_correct_greyscale": "No",
+        "ini_high": "30",
+        "sym_name": "C4",
+        "particle_diameter": "200",
+        "nr_mpi": "3",
+        "nr_threads": "6",
+        "use_gpu": "Yes",
+        "gpu_ids": "0",
+        "do_preread_images": "Yes",
+        "nr_pool": "30",
+        "fn_mask": "<run dir>/relion/hcn1/MaskCreate/job004/mask.mrc",
+        "do_solvent_fsc": "Yes",
+        "do_blush": "Yes"
+      },
+      "job_type": "relion.refine3d",
+      "mpi": 3,
+      "threads": 6,
+      "gpu": 2,
+      "gpu_uuid": "<gpu 2>",
+      "pipeliner_rc": 0,
+      "note": "records/jobs/relion-compare/hcn1_relion_refine3d_mask_blush_note.txt",
+      "blush": {
+        "python": "<work>/env_py/bin/python",
+        "torch_home": "<home>/.cache/torch",
+        "relion_blush": "0.0.1",
+        "torch": "2.7.1+cu128",
+        "torch_cuda": "12.8",
+        "weights": "<home>/.cache/torch/hub/checkpoints/relion_blush/v1.0.ckpt",
+        "weights_sha256": "c607900534b3fe4ae19e0e0adbfdbe25ca02cf1f5cc7dbf145c83b30d59af184"
+      },
+      "deleted_iteration_maps_gb": 41.6,
+      "load1_mean": 13.57,
+      "load1_max": 18.29,
+      "load_samples": 182,
+      "gpu_mem_used_max_mib": 22194,
+      "gpu_mem_samples": 840,
+      "gpu_mem_per_process_max_mib": {
+        "<work>/relion5/bin/relion_refine_mpi --o Refine3D/job009/run --auto_refine ": 11280,
+        "<work>/env_py/bin/python -c from relion_blush import main; exit(main()) Ref": 1060,
+        "[python] <defunct>": 1060
+      },
+      "set": "hcn1",
+      "recorded": "2026-11-22 02:27:28",
+      "commit": "b122bcaa",
+      "relion_log": {
+        "final_resolution_a": 4.62222,
+        "final_with_masking": true,
+        "iteration_resolution_a": [
+          30.2545,
+          30.2545,
+          11.8857,
+          9.24444,
+          8.75789,
+          8.53333,
+          8.32,
+          8.11707,
+          8.11707,
+          7.92381,
+          7.56364,
+          7.56364,
+          7.56364,
+          7.23478,
+          7.08085,
+          6.93333,
+          7.08085,
+          6.93333,
+          7.08085,
+          6.93333,
+          7.08085
+        ]
+      }
+    },
+    {
+      "program": "RELION",
+      "step": "refine3d",
+      "tag": "_blush",
+      "job": "<run dir>/relion/bgal/Refine3D/job004/",
+      "status": "finished",
+      "version": "RELION version: 5.0.1-commit-d476e6 \nPrecision: BASE=double, CUDA-ACC=single",
+      "job_seconds": 1179.6,
+      "wall_s": 1180.1,
+      "command": "records/jobs/relion-compare/bgal_relion_refine3d_blush_note.txt (the command line, as RELION wrote it)",
+      "options": {
+        "fn_img": "<run dir>/relion/bgal/particles.star",
+        "fn_ref": "<run dir>/relion/bgal/start.mrc",
+        "ref_correct_greyscale": "No",
+        "ini_high": "30",
+        "sym_name": "D2",
+        "particle_diameter": "191",
+        "nr_mpi": "3",
+        "nr_threads": "6",
+        "use_gpu": "Yes",
+        "gpu_ids": "0",
+        "do_preread_images": "Yes",
+        "nr_pool": "30",
+        "do_blush": "Yes"
+      },
+      "job_type": "relion.refine3d",
+      "mpi": 3,
+      "threads": 6,
+      "gpu": 2,
+      "gpu_uuid": "<gpu 2>",
+      "pipeliner_rc": 0,
+      "note": "records/jobs/relion-compare/bgal_relion_refine3d_blush_note.txt",
+      "blush": {
+        "python": "<work>/env_py/bin/python",
+        "torch_home": "<home>/.cache/torch",
+        "relion_blush": "0.0.1",
+        "torch": "2.7.1+cu128",
+        "torch_cuda": "12.8",
+        "weights": "<home>/.cache/torch/hub/checkpoints/relion_blush/v1.0.ckpt",
+        "weights_sha256": "c607900534b3fe4ae19e0e0adbfdbe25ca02cf1f5cc7dbf145c83b30d59af184"
+      },
+      "deleted_iteration_maps_gb": 35.01,
+      "load1_mean": 12.31,
+      "load1_max": 15.99,
+      "load_samples": 119,
+      "gpu_mem_used_max_mib": 21882,
+      "gpu_mem_samples": 547,
+      "gpu_mem_per_process_max_mib": {
+        "<work>/relion5/bin/relion_refine_mpi --o Refine3D/job004/run --auto_refine ": 10966,
+        "<work>/env_py/bin/python -c from relion_blush import main; exit(main()) Ref": 980
+      },
+      "set": "bgal",
+      "recorded": "2026-11-22 02:48:13",
+      "commit": "b122bcaa",
+      "relion_log": {
+        "final_resolution_a": 3.9825,
+        "final_with_masking": false,
+        "iteration_resolution_a": [
+          28.9636,
+          28.9636,
+          12.2538,
+          9.95625,
+          9.95625,
+          9.95625,
+          8.85,
+          8.85,
+          9.10286,
+          7.965,
+          7.965,
+          7.77073,
+          7.58571,
+          7.77073,
+          7.58571,
+          7.58571,
+          7.58571,
+          7.58571,
+          7.58571
+        ]
+      }
+    },
+    {
+      "program": "RELION",
+      "step": "refine3d",
+      "tag": "_blush",
+      "job": "<run dir>/relion/t20s/Refine3D/job002/",
+      "status": "finished",
+      "version": "RELION version: 5.0.1-commit-d476e6 \nPrecision: BASE=double, CUDA-ACC=single",
+      "job_seconds": 2304.5,
+      "wall_s": 2310.1,
+      "command": "records/jobs/relion-compare/t20s_relion_refine3d_blush_note.txt (the command line, as RELION wrote it)",
+      "options": {
+        "fn_img": "<run dir>/relion/t20s/particles.star",
+        "fn_ref": "<run dir>/relion/t20s/start.mrc",
+        "ref_correct_greyscale": "No",
+        "ini_high": "30",
+        "sym_name": "D7",
+        "particle_diameter": "227",
+        "nr_mpi": "3",
+        "nr_threads": "6",
+        "use_gpu": "Yes",
+        "gpu_ids": "0",
+        "do_preread_images": "Yes",
+        "nr_pool": "30",
+        "do_blush": "Yes"
+      },
+      "job_type": "relion.refine3d",
+      "mpi": 3,
+      "threads": 6,
+      "gpu": 2,
+      "gpu_uuid": "<gpu 2>",
+      "pipeliner_rc": 0,
+      "note": "records/jobs/relion-compare/t20s_relion_refine3d_blush_note.txt",
+      "blush": {
+        "python": "<work>/env_py/bin/python",
+        "torch_home": "<home>/.cache/torch",
+        "relion_blush": "0.0.1",
+        "torch": "2.7.1+cu128",
+        "torch_cuda": "12.8",
+        "weights": "<home>/.cache/torch/hub/checkpoints/relion_blush/v1.0.ckpt",
+        "weights_sha256": "c607900534b3fe4ae19e0e0adbfdbe25ca02cf1f5cc7dbf145c83b30d59af184"
+      },
+      "deleted_iteration_maps_gb": 49.83,
+      "load1_mean": 12.79,
+      "load1_max": 17.83,
+      "load_samples": 232,
+      "gpu_mem_used_max_mib": 22358,
+      "gpu_mem_samples": 1069,
+      "gpu_mem_per_process_max_mib": {
+        "<work>/relion5/bin/relion_refine_mpi --o Refine3D/job002/run --auto_refine ": 11444,
+        "<work>/env_py/bin/python -c from relion_blush import main; exit(main()) Ref": 1382,
+        "[python] <defunct>": 1380
+      },
+      "set": "t20s",
+      "recorded": "2026-11-22 03:27:50",
+      "commit": "b122bcaa",
+      "relion_log": {
+        "final_resolution_a": 3.67689,
+        "final_with_masking": false,
+        "iteration_resolution_a": [
+          29.1323,
+          29.1323,
+          9.468,
+          7.89,
+          7.89,
+          8.05787,
+          7.01333,
+          7.01333,
+          7.01333,
+          7.01333,
+          4.61854,
+          4.61854,
+          4.45553,
+          4.45553,
+          4.25528,
+          4.25528,
+          4.208,
+          4.208,
+          4.208
+        ]
+      }
+    }
+  ],
+  "scores": {
+    "hcn1/csbench_score.json": {
+      "config": {
+        "name": "hcn1",
+        "sym": "C4",
+        "model": "<data>/models/5u6o.cif",
+        "band": [
+          4.5,
+          3.6
+        ],
+        "reference": "RELION Refine3D",
+        "maps": {
+          "RELION Refine3D": {
+            "h1": "<run dir>/relion/hcn1/Refine3D/job001/run_half1_class001_unfil.mrc",
+            "h2": "<run dir>/relion/hcn1/Refine3D/job001/run_half2_class001_unfil.mrc"
+          },
+          "RELION Refine3D repeat": {
+            "h1": "<run dir>/relion/hcn1/Refine3D/job002/run_half1_class001_unfil.mrc",
+            "h2": "<run dir>/relion/hcn1/Refine3D/job002/run_half2_class001_unfil.mrc"
+          },
+          "RELION Refine3D mask from start": {
+            "h1": "<run dir>/relion/hcn1/Refine3D/job007/run_half1_class001_unfil.mrc",
+            "h2": "<run dir>/relion/hcn1/Refine3D/job007/run_half2_class001_unfil.mrc"
+          },
+          "RELION Refine3D mask from first map": {
+            "h1": "<run dir>/relion/hcn1/Refine3D/job005/run_half1_class001_unfil.mrc",
+            "h2": "<run dir>/relion/hcn1/Refine3D/job005/run_half2_class001_unfil.mrc"
+          },
+          "RELION Refine3D Blush": {
+            "h1": "<run dir>/relion/hcn1/Refine3D/job008/run_half1_class001_unfil.mrc",
+            "h2": "<run dir>/relion/hcn1/Refine3D/job008/run_half2_class001_unfil.mrc"
+          },
+          "RELION Refine3D mask from start Blush": {
+            "h1": "<run dir>/relion/hcn1/Refine3D/job009/run_half1_class001_unfil.mrc",
+            "h2": "<run dir>/relion/hcn1/Refine3D/job009/run_half2_class001_unfil.mrc"
+          },
+          "Celeris Refine3D run 1": {
+            "h1": "<run dir>/celeris/hcn1/jobs/006_refine3d_rc_refine/maps/j006_half1_unfil.mrc",
+            "h2": "<run dir>/celeris/hcn1/jobs/006_refine3d_rc_refine/maps/j006_half2_unfil.mrc"
+          },
+          "Celeris Refine3D run 2": {
+            "h1": "<run dir>/celeris/hcn1/jobs/007_refine3d_rc_refine_2/maps/j007_half1_unfil.mrc",
+            "h2": "<run dir>/celeris/hcn1/jobs/007_refine3d_rc_refine_2/maps/j007_half2_unfil.mrc"
+          }
+        },
+        "mask_from": [
+          "RELION Refine3D",
+          "RELION Refine3D repeat",
+          "RELION Refine3D mask from start",
+          "RELION Refine3D mask from first map",
+          "Celeris Refine3D run 1",
+          "Celeris Refine3D run 2"
+        ]
+      },
+      "maps": {
+        "RELION Refine3D": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "res_0143_a": 7.081,
+          "res_05_a": 8.758,
+          "res_unmasked_a": 8.758,
+          "b_auto": -514.6,
+          "res_0143_interp_a": 7.008,
+          "fsc_band_mean": -0.002,
+          "cfar": null,
+          "sphericity": null,
+          "dock": {
+            "cc": 0.739,
+            "seconds": 5.1
+          },
+          "map_model_masked_05_a": 7.74,
+          "map_model_05_a": 110.93,
+          "map_model_band_mean": 0.1104,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.0588,
+          "dock_once": {
+            "map_model_masked_05_a": 7.74,
+            "map_model_05_a": 110.93,
+            "map_model_band_mean": 0.1109,
+            "map_model_common_mask_05_a": 110.93,
+            "map_model_band_mean_common_mask": 0.0588
+          }
+        },
+        "RELION Refine3D repeat": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "align_angle_deg": 0.756,
+          "align_shift_a": [
+            -0.06,
+            -0.08,
+            -0.06
+          ],
+          "flipped": false,
+          "align_score": 0.8806,
+          "res_0143_a": 6.933,
+          "res_05_a": 8.758,
+          "res_unmasked_a": 8.758,
+          "b_auto": -492.3,
+          "res_0143_interp_a": 6.895,
+          "fsc_band_mean": 0.0006,
+          "cfar": null,
+          "sphericity": null,
+          "dock": {
+            "cc": 0.7385,
+            "seconds": 5.9
+          },
+          "map_model_masked_05_a": 7.74,
+          "map_model_05_a": 110.93,
+          "map_model_band_mean": 0.1178,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.0648,
+          "dock_once": {
+            "map_model_masked_05_a": 7.74,
+            "map_model_05_a": 110.93,
+            "map_model_band_mean": 0.1172,
+            "map_model_common_mask_05_a": 110.93,
+            "map_model_band_mean_common_mask": 0.0643
+          }
+        },
+        "RELION Refine3D mask from start": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "align_angle_deg": 0.8,
+          "align_shift_a": [
+            0.0,
+            -0.0,
+            1.15
+          ],
+          "flipped": false,
+          "align_score": 0.8603,
+          "moved": "shifted (exact)",
+          "res_0143_a": 6.4,
+          "res_05_a": 8.758,
+          "res_unmasked_a": 8.117,
+          "b_auto": -422.6,
+          "res_0143_interp_a": 6.29,
+          "fsc_band_mean": 0.0012,
+          "cfar": null,
+          "sphericity": null,
+          "dock": {
+            "cc": 0.7182,
+            "seconds": 6.1
+          },
+          "map_model_masked_05_a": 6.53,
+          "map_model_05_a": 110.93,
+          "map_model_band_mean": 0.2116,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.1322,
+          "dock_once": {
+            "map_model_masked_05_a": 6.53,
+            "map_model_05_a": 110.93,
+            "map_model_band_mean": 0.2153,
+            "map_model_common_mask_05_a": 110.93,
+            "map_model_band_mean_common_mask": 0.1331
+          }
+        },
+        "RELION Refine3D mask from first map": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "align_angle_deg": 0.8,
+          "align_shift_a": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "flipped": false,
+          "align_score": 0.8609,
+          "moved": "shifted (exact)",
+          "res_0143_a": 6.4,
+          "res_05_a": 8.758,
+          "res_unmasked_a": 7.924,
+          "b_auto": -426.4,
+          "res_0143_interp_a": 6.307,
+          "fsc_band_mean": -0.0027,
+          "cfar": null,
+          "sphericity": null,
+          "dock": {
+            "cc": 0.721,
+            "seconds": 4.3
+          },
+          "map_model_masked_05_a": 6.53,
+          "map_model_05_a": 110.93,
+          "map_model_band_mean": 0.2217,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.1364,
+          "dock_once": {
+            "map_model_masked_05_a": 6.53,
+            "map_model_05_a": 110.93,
+            "map_model_band_mean": 0.2253,
+            "map_model_common_mask_05_a": 110.93,
+            "map_model_band_mean_common_mask": 0.1378
+          }
+        },
+        "RELION Refine3D Blush": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "align_angle_deg": 0.9,
+          "align_shift_a": [
+            0.0,
+            0.0,
+            -1.5
+          ],
+          "flipped": false,
+          "align_score": 0.8546,
+          "moved": "shifted (exact)",
+          "res_0143_a": 6.163,
+          "res_05_a": 7.74,
+          "res_unmasked_a": 7.924,
+          "b_auto": -463.2,
+          "res_0143_interp_a": 6.053,
+          "fsc_band_mean": 0.0117,
+          "cfar": 0.525,
+          "sphericity": 0.88,
+          "dock": {
+            "cc": 0.7087,
+            "seconds": 6.0
+          },
+          "map_model_masked_05_a": 6.28,
+          "map_model_05_a": 110.93,
+          "map_model_band_mean": 0.276,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.1747,
+          "dock_once": {
+            "map_model_masked_05_a": 6.4,
+            "map_model_05_a": 110.93,
+            "map_model_band_mean": 0.2727,
+            "map_model_common_mask_05_a": 110.93,
+            "map_model_band_mean_common_mask": 0.1731
+          }
+        },
+        "RELION Refine3D mask from start Blush": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "align_angle_deg": 0.9,
+          "align_shift_a": [
+            -0.0,
+            0.0,
+            0.42
+          ],
+          "flipped": false,
+          "align_score": 0.8352,
+          "moved": "shifted (exact)",
+          "res_0143_a": 4.754,
+          "res_05_a": 7.081,
+          "res_unmasked_a": 6.525,
+          "b_auto": -160.0,
+          "res_0143_interp_a": 4.695,
+          "fsc_band_mean": 0.023,
+          "cfar": 0.356,
+          "sphericity": 0.777,
+          "dock": {
+            "cc": 0.4983,
+            "seconds": 6.1
+          },
+          "map_model_masked_05_a": 4.38,
+          "map_model_05_a": 110.93,
+          "map_model_band_mean": 0.3185,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.2091,
+          "dock_once": {
+            "map_model_masked_05_a": 4.38,
+            "map_model_05_a": 110.93,
+            "map_model_band_mean": 0.3204,
+            "map_model_common_mask_05_a": 110.93,
+            "map_model_band_mean_common_mask": 0.2097
+          }
+        },
+        "Celeris Refine3D run 1": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "align_angle_deg": 1.593,
+          "align_shift_a": [
+            -0.06,
+            0.13,
+            0.11
+          ],
+          "flipped": false,
+          "align_score": 0.8064,
+          "res_0143_a": 4.559,
+          "res_05_a": 7.235,
+          "res_unmasked_a": 7.74,
+          "b_auto": -99.3,
+          "res_0143_interp_a": 4.556,
+          "fsc_band_mean": 0.0242,
+          "cfar": 0.296,
+          "sphericity": 0.718,
+          "dock": {
+            "cc": 0.3771,
+            "seconds": 6.1
+          },
+          "map_model_masked_05_a": 4.38,
+          "map_model_05_a": 110.93,
+          "map_model_band_mean": 0.3329,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.2192,
+          "dock_once": {
+            "map_model_masked_05_a": 4.27,
+            "map_model_05_a": 110.93,
+            "map_model_band_mean": 0.353,
+            "map_model_common_mask_05_a": 110.93,
+            "map_model_band_mean_common_mask": 0.2338
+          }
+        },
+        "Celeris Refine3D run 2": {
+          "box": 256,
+          "apix": 1.2999999523162842,
+          "align_angle_deg": 1.593,
+          "align_shift_a": [
+            -0.13,
+            -0.06,
+            0.11
+          ],
+          "flipped": false,
+          "align_score": 0.8064,
+          "res_0143_a": 4.559,
+          "res_05_a": 7.235,
+          "res_unmasked_a": 7.74,
+          "b_auto": -99.3,
+          "res_0143_interp_a": 4.555,
+          "fsc_band_mean": 0.0241,
+          "cfar": 0.296,
+          "sphericity": 0.72,
+          "dock": {
+            "cc": 0.3771,
+            "seconds": 5.9
+          },
+          "map_model_masked_05_a": 4.38,
+          "map_model_05_a": 110.93,
+          "map_model_band_mean": 0.3329,
+          "map_model_common_mask_05_a": 110.93,
+          "map_model_band_mean_common_mask": 0.2194,
+          "dock_once": {
+            "map_model_masked_05_a": 4.27,
+            "map_model_05_a": 110.93,
+            "map_model_band_mean": 0.353,
+            "map_model_common_mask_05_a": 110.93,
+            "map_model_band_mean_common_mask": 0.2339
+          }
+        }
+      },
+      "started": "2026-11-22 03:28:01",
+      "hand_check": {
+        "cc": 0.7529,
+        "cc_other_hand": 0.31369414925575256,
+        "flipped": true
+      },
+      "mask_from": [
+        "RELION Refine3D",
+        "RELION Refine3D repeat",
+        "RELION Refine3D mask from start",
+        "RELION Refine3D mask from first map",
+        "Celeris Refine3D run 1",
+        "Celeris Refine3D run 2"
+      ],
+      "mask": {
+        "volume_nm3": 1531.3,
+        "fraction": 0.0415
+      },
+      "b_matched": -342.4,
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.7225,
+        "res_a": 5.99
+      },
+      "finished": "2026-11-22 03:29:38"
+    },
+    "hcn1/csbench_cfg.json": {
+      "name": "hcn1",
+      "sym": "C4",
+      "model": "<data>/models/5u6o.cif",
+      "band": [
+        4.5,
+        3.6
+      ],
+      "reference": "RELION Refine3D",
+      "maps": {
+        "RELION Refine3D": {
+          "h1": "<run dir>/relion/hcn1/Refine3D/job001/run_half1_class001_unfil.mrc",
+          "h2": "<run dir>/relion/hcn1/Refine3D/job001/run_half2_class001_unfil.mrc"
+        },
+        "RELION Refine3D repeat": {
+          "h1": "<run dir>/relion/hcn1/Refine3D/job002/run_half1_class001_unfil.mrc",
+          "h2": "<run dir>/relion/hcn1/Refine3D/job002/run_half2_class001_unfil.mrc"
+        },
+        "RELION Refine3D mask from start": {
+          "h1": "<run dir>/relion/hcn1/Refine3D/job007/run_half1_class001_unfil.mrc",
+          "h2": "<run dir>/relion/hcn1/Refine3D/job007/run_half2_class001_unfil.mrc"
+        },
+        "RELION Refine3D mask from first map": {
+          "h1": "<run dir>/relion/hcn1/Refine3D/job005/run_half1_class001_unfil.mrc",
+          "h2": "<run dir>/relion/hcn1/Refine3D/job005/run_half2_class001_unfil.mrc"
+        },
+        "RELION Refine3D Blush": {
+          "h1": "<run dir>/relion/hcn1/Refine3D/job008/run_half1_class001_unfil.mrc",
+          "h2": "<run dir>/relion/hcn1/Refine3D/job008/run_half2_class001_unfil.mrc"
+        },
+        "RELION Refine3D mask from start Blush": {
+          "h1": "<run dir>/relion/hcn1/Refine3D/job009/run_half1_class001_unfil.mrc",
+          "h2": "<run dir>/relion/hcn1/Refine3D/job009/run_half2_class001_unfil.mrc"
+        },
+        "Celeris Refine3D run 1": {
+          "h1": "<run dir>/celeris/hcn1/jobs/006_refine3d_rc_refine/maps/j006_half1_unfil.mrc",
+          "h2": "<run dir>/celeris/hcn1/jobs/006_refine3d_rc_refine/maps/j006_half2_unfil.mrc"
+        },
+        "Celeris Refine3D run 2": {
+          "h1": "<run dir>/celeris/hcn1/jobs/007_refine3d_rc_refine_2/maps/j007_half1_unfil.mrc",
+          "h2": "<run dir>/celeris/hcn1/jobs/007_refine3d_rc_refine_2/maps/j007_half2_unfil.mrc"
+        }
+      },
+      "mask_from": [
+        "RELION Refine3D",
+        "RELION Refine3D repeat",
+        "RELION Refine3D mask from start",
+        "RELION Refine3D mask from first map",
+        "Celeris Refine3D run 1",
+        "Celeris Refine3D run 2"
+      ]
+    },
+    "hcn1/score.json": {
+      "config": {
+        "name": "hcn1",
+        "sym": "C4",
+        "model": "<data>/models/5u6o.cif",
+        "band": [
+          4.5,
+          3.6
+        ],
+        "reference": "RELION Refine3D",
+        "maps": {
+          "RELION Refine3D": {
+            "h1": "<run dir>/relion/hcn1/Refine3D/job001/run_half1_class001_unfil.mrc",
+            "h2": "<run dir>/relion/hcn1/Refine3D/job001/run_half2_class001_unfil.mrc"
+          },
+          "RELION Refine3D repeat": {
+            "h1": "<run dir>/relion/hcn1/Refine3D/job002/run_half1_class001_unfil.mrc",
+            "h2": "<run dir>/relion/hcn1/Refine3D/job002/run_half2_class001_unfil.mrc"
+          },
+          "RELION Refine3D mask from start": {
+            "h1": "<run dir>/relion/hcn1/Refine3D/job007/run_half1_class001_unfil.mrc",
+            "h2": "<run dir>/relion/hcn1/Refine3D/job007/run_half2_class001_unfil.mrc"
+          },
+          "RELION Refine3D mask from first map": {
+            "h1": "<run dir>/relion/hcn1/Refine3D/job005/run_half1_class001_unfil.mrc",
+            "h2": "<run dir>/relion/hcn1/Refine3D/job005/run_half2_class001_unfil.mrc"
+          },
+          "RELION Refine3D Blush": {
+            "h1": "<run dir>/relion/hcn1/Refine3D/job008/run_half1_class001_unfil.mrc",
+            "h2": "<run dir>/relion/hcn1/Refine3D/job008/run_half2_class001_unfil.mrc"
+          },
+          "RELION Refine3D mask from start Blush": {
+            "h1": "<run dir>/relion/hcn1/Refine3D/job009/run_half1_class001_unfil.mrc",
+            "h2": "<run dir>/relion/hcn1/Refine3D/job009/run_half2_class001_unfil.mrc"
+          },
+          "Celeris Refine3D run 1": {
+            "h1": "<run dir>/celeris/hcn1/jobs/006_refine3d_rc_refine/maps/j006_half1_unfil.mrc",
+            "h2": "<run dir>/celeris/hcn1/jobs/006_refine3d_rc_refine/maps/j006_half2_unfil.mrc"
+          },
+          "Celeris Refine3D run 2": {
+            "h1": "<run dir>/celeris/hcn1/jobs/007_refine3d_rc_refine_2/maps/j007_half1_unfil.mrc",
+            "h2": "<run dir>/celeris/hcn1/jobs/007_refine3d_rc_refine_2/maps/j007_half2_unfil.mrc"
+          }
+        },
+        "mask_from": [
+          "RELION Refine3D",
+          "RELION Refine3D repeat",
+          "RELION Refine3D mask from start",
+          "RELION Refine3D mask from first map",
+          "Celeris Refine3D run 1",
+          "Celeris Refine3D run 2"
+        ]
+      },
+      "postprocess": {
+        "RELION Refine3D": {
+          "relion_postprocess_res_a": 7.081,
+          "relion_postprocess_interp_a": 7.077,
+          "relion_b": -190.5,
+          "command": "relion_postprocess --mask <common mask> --i <half1> --i2 <half2> --o <out> --angpix 1.3 --auto_bfac --autob_lowres 10"
+        },
+        "RELION Refine3D repeat": {
+          "relion_postprocess_res_a": 6.933,
+          "relion_postprocess_interp_a": 6.884,
+          "relion_b": -167.6,
+          "command": "relion_postprocess --mask <common mask> --i <half1> --i2 <half2> --o <out> --angpix 1.3 --auto_bfac --autob_lowres 10"
+        },
+        "RELION Refine3D mask from start": {
+          "relion_postprocess_res_a": 6.933,
+          "relion_postprocess_interp_a": 6.838,
+          "relion_b": -185.4,
+          "command": "relion_postprocess --mask <common mask> --i <half1> --i2 <half2> --o <out> --angpix 1.3 --auto_bfac --autob_lowres 10",
+          "halves_shifted_a": [
+            0.0,
+            -0.0,
+            1.15
+          ]
+        },
+        "RELION Refine3D mask from first map": {
+          "relion_postprocess_res_a": 6.933,
+          "relion_postprocess_interp_a": 6.797,
+          "relion_b": -189.0,
+          "command": "relion_postprocess --mask <common mask> --i <half1> --i2 <half2> --o <out> --angpix 1.3 --auto_bfac --autob_lowres 10",
+          "halves_shifted_a": [
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "RELION Refine3D Blush": {
+          "relion_postprocess_res_a": 5.839,
+          "relion_postprocess_interp_a": 5.778,
+          "relion_b": -169.4,
+          "command": "relion_postprocess --mask <common mask> --i <half1> --i2 <half2> --o <out> --angpix 1.3 --auto_bfac --autob_lowres 10",
+          "halves_shifted_a": [
+            0.0,
+            0.0,
+            -1.5
+          ]
+        },
+        "RELION Refine3D mask from start Blush": {
+          "relion_postprocess_res_a": 4.687,
+          "relion_postprocess_interp_a": 4.68,
+          "relion_b": -180.5,
+          "command": "relion_postprocess --mask <common mask> --i <half1> --i2 <half2> --o <out> --angpix 1.3 --auto_bfac --autob_lowres 10",
+          "halves_shifted_a": [
+            -0.0,
+            0.0,
+            0.42
+          ]
+        },
+        "Celeris Refine3D run 1": {
+          "relion_postprocess_res_a": 4.559,
+          "relion_postprocess_interp_a": 4.554,
+          "relion_b": -103.1,
+          "command": "relion_postprocess --mask <common mask> --i <half1> --i2 <half2> --o <out> --angpix 1.3 --auto_bfac --autob_lowres 10"
+        },
+        "Celeris Refine3D run 2": {
+          "relion_postprocess_res_a": 4.559,
+          "relion_postprocess_interp_a": 4.553,
+          "relion_b": -118.5,
+          "command": "relion_postprocess --mask <common mask> --i <half1> --i2 <half2> --o <out> --angpix 1.3 --auto_bfac --autob_lowres 10"
+        }
+      },
+      "mask": "<run dir>/score/hcn1/common_mask_file_frame.mrc",
+      "hand_flipped_for_model": true,
+      "csbench": "<run dir>/score/hcn1/csbench_score.json"
+    },
+    "t20s/csbench_score.json": {
+      "config": {
+        "name": "t20s",
+        "sym": "D7",
+        "model": "<data>/models/3j9i.cif",
+        "band": [
+          3.6,
+          2.9
+        ],
+        "reference": "RELION Refine3D",
+        "maps": {
+          "RELION Refine3D": {
+            "h1": "<run dir>/relion/t20s/Refine3D/job001/run_half1_class001_unfil.mrc",
+            "h2": "<run dir>/relion/t20s/Refine3D/job001/run_half2_class001_unfil.mrc"
+          },
+          "RELION Refine3D Blush": {
+            "h1": "<run dir>/relion/t20s/Refine3D/job002/run_half1_class001_unfil.mrc",
+            "h2": "<run dir>/relion/t20s/Refine3D/job002/run_half2_class001_unfil.mrc"
+          },
+          "Celeris Refine3D run 1": {
+            "h1": "<run dir>/celeris/t20s/jobs/006_refine3d_rc_refine/maps/j006_half1_unfil.mrc",
+            "h2": "<run dir>/celeris/t20s/jobs/006_refine3d_rc_refine/maps/j006_half2_unfil.mrc"
+          },
+          "Celeris Refine3D run 2": {
+            "h1": "<run dir>/celeris/t20s/jobs/007_refine3d_rc_refine_2/maps/j007_half1_unfil.mrc",
+            "h2": "<run dir>/celeris/t20s/jobs/007_refine3d_rc_refine_2/maps/j007_half2_unfil.mrc"
+          }
+        },
+        "mask_from": [
+          "RELION Refine3D",
+          "Celeris Refine3D run 1",
+          "Celeris Refine3D run 2"
+        ]
+      },
+      "maps": {
+        "RELION Refine3D": {
+          "box": 288,
+          "apix": 1.315000057220459,
+          "res_0143_a": 3.183,
+          "res_05_a": 3.642,
+          "res_unmasked_a": 3.713,
+          "b_auto": -90.0,
+          "res_0143_interp_a": 3.167,
+          "fsc_band_mean": 0.1976,
+          "cfar": 0.784,
+          "sphericity": 0.992,
+          "dock": {
+            "cc": 0.7392,
+            "seconds": 6.4
+          },
+          "map_model_masked_05_a": 3.54,
+          "map_model_05_a": 4.16,
+          "map_model_band_mean": 0.3447,
+          "map_model_common_mask_05_a": 3.68,
+          "map_model_band_mean_common_mask": 0.2772,
+          "dock_once": {
+            "map_model_masked_05_a": 3.54,
+            "map_model_05_a": 4.16,
+            "map_model_band_mean": 0.3442,
+            "map_model_common_mask_05_a": 3.68,
+            "map_model_band_mean_common_mask": 0.2768
+          }
+        },
+        "RELION Refine3D Blush": {
+          "box": 288,
+          "apix": 1.315000057220459,
+          "align_angle_deg": 0.099,
+          "align_shift_a": [
+            0.0,
+            -0.0,
+            -0.01
+          ],
+          "flipped": false,
+          "align_score": 0.9856,
+          "res_0143_a": 3.13,
+          "res_05_a": 3.607,
+          "res_unmasked_a": 3.677,
+          "b_auto": -88.1,
+          "res_0143_interp_a": 3.128,
+          "fsc_band_mean": 0.211,
+          "cfar": 0.798,
+          "sphericity": 0.988,
+          "dock": {
+            "cc": 0.7345,
+            "seconds": 6.8
+          },
+          "map_model_masked_05_a": 3.51,
+          "map_model_05_a": 4.12,
+          "map_model_band_mean": 0.357,
+          "map_model_common_mask_05_a": 3.57,
+          "map_model_band_mean_common_mask": 0.2887,
+          "dock_once": {
+            "map_model_masked_05_a": 3.51,
+            "map_model_05_a": 4.12,
+            "map_model_band_mean": 0.3566,
+            "map_model_common_mask_05_a": 3.57,
+            "map_model_band_mean_common_mask": 0.2883
+          }
+        },
+        "Celeris Refine3D run 1": {
+          "box": 288,
+          "apix": 1.315000057220459,
+          "align_angle_deg": 0.2,
+          "align_shift_a": [
+            0.0,
+            0.0,
+            0.01
+          ],
+          "flipped": false,
+          "align_score": 0.9826,
+          "res_0143_a": 3.13,
+          "res_05_a": 3.507,
+          "res_unmasked_a": 3.677,
+          "b_auto": -81.6,
+          "res_0143_interp_a": 3.125,
+          "fsc_band_mean": 0.2498,
+          "cfar": 0.752,
+          "sphericity": 0.993,
+          "dock": {
+            "cc": 0.7297,
+            "seconds": 6.3
+          },
+          "map_model_masked_05_a": 3.51,
+          "map_model_05_a": 4.16,
+          "map_model_band_mean": 0.3746,
+          "map_model_common_mask_05_a": 3.54,
+          "map_model_band_mean_common_mask": 0.3103,
+          "dock_once": {
+            "map_model_masked_05_a": 3.51,
+            "map_model_05_a": 4.16,
+            "map_model_band_mean": 0.3749,
+            "map_model_common_mask_05_a": 3.54,
+            "map_model_band_mean_common_mask": 0.3106
+          }
+        },
+        "Celeris Refine3D run 2": {
+          "box": 288,
+          "apix": 1.315000057220459,
+          "align_angle_deg": 0.2,
+          "align_shift_a": [
+            0.0,
+            -0.0,
+            -0.01
+          ],
+          "flipped": false,
+          "align_score": 0.9826,
+          "res_0143_a": 3.13,
+          "res_05_a": 3.507,
+          "res_unmasked_a": 3.677,
+          "b_auto": -81.6,
+          "res_0143_interp_a": 3.125,
+          "fsc_band_mean": 0.2497,
+          "cfar": 0.751,
+          "sphericity": 0.993,
+          "dock": {
+            "cc": 0.7297,
+            "seconds": 6.3
+          },
+          "map_model_masked_05_a": 3.51,
+          "map_model_05_a": 4.16,
+          "map_model_band_mean": 0.3745,
+          "map_model_common_mask_05_a": 3.54,
+          "map_model_band_mean_common_mask": 0.3103,
+          "dock_once": {
+            "map_model_masked_05_a": 3.51,
+            "map_model_05_a": 4.16,
+            "map_model_band_mean": 0.3749,
+            "map_model_common_mask_05_a": 3.54,
+            "map_model_band_mean_common_mask": 0.3106
+          }
+        }
+      },
+      "started": "2026-11-22 03:33:19",
+      "hand_check": {
+        "cc": 0.8425,
+        "cc_other_hand": 0.4204860329627991,
+        "flipped": false
+      },
+      "mask_from": [
+        "RELION Refine3D",
+        "Celeris Refine3D run 1",
+        "Celeris Refine3D run 2"
+      ],
+      "mask": {
+        "volume_nm3": 4041.0,
+        "fraction": 0.0744
+      },
+      "b_matched": -84.4,
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.7348,
+        "res_a": 3.15
+      },
+      "finished": "2026-11-22 03:34:22"
+    },
+    "t20s/csbench_cfg.json": {
+      "name": "t20s",
+      "sym": "D7",
+      "model": "<data>/models/3j9i.cif",
+      "band": [
+        3.6,
+        2.9
+      ],
+      "reference": "RELION Refine3D",
+      "maps": {
+        "RELION Refine3D": {
+          "h1": "<run dir>/relion/t20s/Refine3D/job001/run_half1_class001_unfil.mrc",
+          "h2": "<run dir>/relion/t20s/Refine3D/job001/run_half2_class001_unfil.mrc"
+        },
+        "RELION Refine3D Blush": {
+          "h1": "<run dir>/relion/t20s/Refine3D/job002/run_half1_class001_unfil.mrc",
+          "h2": "<run dir>/relion/t20s/Refine3D/job002/run_half2_class001_unfil.mrc"
+        },
+        "Celeris Refine3D run 1": {
+          "h1": "<run dir>/celeris/t20s/jobs/006_refine3d_rc_refine/maps/j006_half1_unfil.mrc",
+          "h2": "<run dir>/celeris/t20s/jobs/006_refine3d_rc_refine/maps/j006_half2_unfil.mrc"
+        },
+        "Celeris Refine3D run 2": {
+          "h1": "<run dir>/celeris/t20s/jobs/007_refine3d_rc_refine_2/maps/j007_half1_unfil.mrc",
+          "h2": "<run dir>/celeris/t20s/jobs/007_refine3d_rc_refine_2/maps/j007_half2_unfil.mrc"
+        }
+      },
+      "mask_from": [
+        "RELION Refine3D",
+        "Celeris Refine3D run 1",
+        "Celeris Refine3D run 2"
+      ]
+    },
+    "t20s/score.json": {
+      "config": {
+        "name": "t20s",
+        "sym": "D7",
+        "model": "<data>/models/3j9i.cif",
+        "band": [
+          3.6,
+          2.9
+        ],
+        "reference": "RELION Refine3D",
+        "maps": {
+          "RELION Refine3D": {
+            "h1": "<run dir>/relion/t20s/Refine3D/job001/run_half1_class001_unfil.mrc",
+            "h2": "<run dir>/relion/t20s/Refine3D/job001/run_half2_class001_unfil.mrc"
+          },
+          "RELION Refine3D Blush": {
+            "h1": "<run dir>/relion/t20s/Refine3D/job002/run_half1_class001_unfil.mrc",
+            "h2": "<run dir>/relion/t20s/Refine3D/job002/run_half2_class001_unfil.mrc"
+          },
+          "Celeris Refine3D run 1": {
+            "h1": "<run dir>/celeris/t20s/jobs/006_refine3d_rc_refine/maps/j006_half1_unfil.mrc",
+            "h2": "<run dir>/celeris/t20s/jobs/006_refine3d_rc_refine/maps/j006_half2_unfil.mrc"
+          },
+          "Celeris Refine3D run 2": {
+            "h1": "<run dir>/celeris/t20s/jobs/007_refine3d_rc_refine_2/maps/j007_half1_unfil.mrc",
+            "h2": "<run dir>/celeris/t20s/jobs/007_refine3d_rc_refine_2/maps/j007_half2_unfil.mrc"
+          }
+        },
+        "mask_from": [
+          "RELION Refine3D",
+          "Celeris Refine3D run 1",
+          "Celeris Refine3D run 2"
+        ]
+      },
+      "postprocess": {
+        "RELION Refine3D": {
+          "relion_postprocess_res_a": 3.183,
+          "relion_postprocess_interp_a": 3.16,
+          "relion_b": -90.4,
+          "command": "relion_postprocess --mask <common mask> --i <half1> --i2 <half2> --o <out> --angpix 1.315 --auto_bfac --autob_lowres 10"
+        },
+        "RELION Refine3D Blush": {
+          "relion_postprocess_res_a": 3.156,
+          "relion_postprocess_interp_a": 3.135,
+          "relion_b": -83.1,
+          "command": "relion_postprocess --mask <common mask> --i <half1> --i2 <half2> --o <out> --angpix 1.315 --auto_bfac --autob_lowres 10"
+        },
+        "Celeris Refine3D run 1": {
+          "relion_postprocess_res_a": 3.13,
+          "relion_postprocess_interp_a": 3.124,
+          "relion_b": -70.1,
+          "command": "relion_postprocess --mask <common mask> --i <half1> --i2 <half2> --o <out> --angpix 1.315 --auto_bfac --autob_lowres 10"
+        },
+        "Celeris Refine3D run 2": {
+          "relion_postprocess_res_a": 3.13,
+          "relion_postprocess_interp_a": 3.124,
+          "relion_b": -70.2,
+          "command": "relion_postprocess --mask <common mask> --i <half1> --i2 <half2> --o <out> --angpix 1.315 --auto_bfac --autob_lowres 10"
+        }
+      },
+      "mask": "<run dir>/score/t20s/common_mask_file_frame.mrc",
+      "hand_flipped_for_model": false,
+      "csbench": "<run dir>/score/t20s/csbench_score.json"
+    },
+    "bgal/csbench_score.json": {
+      "config": {
+        "name": "bgal",
+        "sym": "D2",
+        "model": "<data>/models/6cvm.cif",
+        "band": [
+          4.0,
+          3.0
+        ],
+        "reference": "RELION Refine3D",
+        "maps": {
+          "RELION Refine3D": {
+            "h1": "<run dir>/relion/bgal/Refine3D/job001/run_half1_class001_unfil.mrc",
+            "h2": "<run dir>/relion/bgal/Refine3D/job001/run_half2_class001_unfil.mrc"
+          },
+          "RELION Refine3D Blush": {
+            "h1": "<run dir>/relion/bgal/Refine3D/job004/run_half1_class001_unfil.mrc",
+            "h2": "<run dir>/relion/bgal/Refine3D/job004/run_half2_class001_unfil.mrc"
+          },
+          "Celeris Refine3D run 1": {
+            "h1": "<run dir>/celeris/bgal/jobs/006_refine3d_rc_refine/maps/j006_half1_unfil.mrc",
+            "h2": "<run dir>/celeris/bgal/jobs/006_refine3d_rc_refine/maps/j006_half2_unfil.mrc"
+          },
+          "Celeris Refine3D run 2": {
+            "h1": "<run dir>/celeris/bgal/jobs/007_refine3d_rc_refine_2/maps/j007_half1_unfil.mrc",
+            "h2": "<run dir>/celeris/bgal/jobs/007_refine3d_rc_refine_2/maps/j007_half2_unfil.mrc"
+          }
+        },
+        "mask_from": [
+          "RELION Refine3D",
+          "Celeris Refine3D run 1",
+          "Celeris Refine3D run 2"
+        ]
+      },
+      "maps": {
+        "RELION Refine3D": {
+          "box": 256,
+          "apix": 1.2445310354232788,
+          "res_0143_a": 3.186,
+          "res_05_a": 3.705,
+          "res_unmasked_a": 4.033,
+          "b_auto": -65.5,
+          "res_0143_interp_a": 3.165,
+          "fsc_band_mean": 0.3382,
+          "cfar": 0.69,
+          "sphericity": 0.979,
+          "dock": {
+            "cc": 0.8266,
+            "seconds": 17.0
+          },
+          "map_model_masked_05_a": 3.19,
+          "map_model_05_a": 4.14,
+          "map_model_band_mean": 0.6195,
+          "map_model_common_mask_05_a": 3.28,
+          "map_model_band_mean_common_mask": 0.58,
+          "dock_once": {
+            "map_model_masked_05_a": 3.22,
+            "map_model_05_a": 4.14,
+            "map_model_band_mean": 0.6146,
+            "map_model_common_mask_05_a": 3.28,
+            "map_model_band_mean_common_mask": 0.5756
+          }
+        },
+        "RELION Refine3D Blush": {
+          "box": 256,
+          "apix": 1.2445310354232788,
+          "align_angle_deg": 0.171,
+          "align_shift_a": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "flipped": false,
+          "align_score": 0.9411,
+          "res_0143_a": 3.186,
+          "res_05_a": 3.662,
+          "res_unmasked_a": 3.933,
+          "b_auto": -64.5,
+          "res_0143_interp_a": 3.158,
+          "fsc_band_mean": 0.3585,
+          "cfar": 0.685,
+          "sphericity": 0.979,
+          "dock": {
+            "cc": 0.8186,
+            "seconds": 16.7
+          },
+          "map_model_masked_05_a": 3.19,
+          "map_model_05_a": 4.08,
+          "map_model_band_mean": 0.6298,
+          "map_model_common_mask_05_a": 3.25,
+          "map_model_band_mean_common_mask": 0.5912,
+          "dock_once": {
+            "map_model_masked_05_a": 3.19,
+            "map_model_05_a": 4.14,
+            "map_model_band_mean": 0.6264,
+            "map_model_common_mask_05_a": 3.25,
+            "map_model_band_mean_common_mask": 0.5879
+          }
+        },
+        "Celeris Refine3D run 1": {
+          "box": 256,
+          "apix": 1.2445310354232788,
+          "align_angle_deg": 0.244,
+          "align_shift_a": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "flipped": false,
+          "align_score": 0.9288,
+          "res_0143_a": 3.154,
+          "res_05_a": 3.54,
+          "res_unmasked_a": 3.982,
+          "b_auto": -58.7,
+          "res_0143_interp_a": 3.125,
+          "fsc_band_mean": 0.4013,
+          "cfar": 0.737,
+          "sphericity": 0.978,
+          "dock": {
+            "cc": 0.8043,
+            "seconds": 16.7
+          },
+          "map_model_masked_05_a": 3.15,
+          "map_model_05_a": 4.14,
+          "map_model_band_mean": 0.6483,
+          "map_model_common_mask_05_a": 3.19,
+          "map_model_band_mean_common_mask": 0.6143,
+          "dock_once": {
+            "map_model_masked_05_a": 3.15,
+            "map_model_05_a": 4.14,
+            "map_model_band_mean": 0.6524,
+            "map_model_common_mask_05_a": 3.19,
+            "map_model_band_mean_common_mask": 0.6182
+          }
+        },
+        "Celeris Refine3D run 2": {
+          "box": 256,
+          "apix": 1.2445310354232788,
+          "align_angle_deg": 0.244,
+          "align_shift_a": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "flipped": false,
+          "align_score": 0.9288,
+          "res_0143_a": 3.154,
+          "res_05_a": 3.54,
+          "res_unmasked_a": 3.982,
+          "b_auto": -58.7,
+          "res_0143_interp_a": 3.125,
+          "fsc_band_mean": 0.4013,
+          "cfar": 0.737,
+          "sphericity": 0.978,
+          "dock": {
+            "cc": 0.8043,
+            "seconds": 16.7
+          },
+          "map_model_masked_05_a": 3.15,
+          "map_model_05_a": 4.14,
+          "map_model_band_mean": 0.6483,
+          "map_model_common_mask_05_a": 3.19,
+          "map_model_band_mean_common_mask": 0.6143,
+          "dock_once": {
+            "map_model_masked_05_a": 3.15,
+            "map_model_05_a": 4.14,
+            "map_model_band_mean": 0.6524,
+            "map_model_common_mask_05_a": 3.19,
+            "map_model_band_mean_common_mask": 0.6182
+          }
+        }
+      },
+      "started": "2026-11-22 03:30:29",
+      "hand_check": {
+        "cc": 0.9223,
+        "cc_other_hand": 0.3542068600654602,
+        "flipped": false
+      },
+      "mask_from": [
+        "RELION Refine3D",
+        "Celeris Refine3D run 1",
+        "Celeris Refine3D run 2"
+      ],
+      "mask": {
+        "volume_nm3": 1367.4,
+        "fraction": 0.0423
+      },
+      "b_matched": -61.0,
+      "dock_once": {
+        "into": "mean of the matched-B sharpened maps",
+        "cc": 0.8149,
+        "res_a": 3.16
+      },
+      "finished": "2026-11-22 03:32:50"
+    },
+    "bgal/csbench_cfg.json": {
+      "name": "bgal",
+      "sym": "D2",
+      "model": "<data>/models/6cvm.cif",
+      "band": [
+        4.0,
+        3.0
+      ],
+      "reference": "RELION Refine3D",
+      "maps": {
+        "RELION Refine3D": {
+          "h1": "<run dir>/relion/bgal/Refine3D/job001/run_half1_class001_unfil.mrc",
+          "h2": "<run dir>/relion/bgal/Refine3D/job001/run_half2_class001_unfil.mrc"
+        },
+        "RELION Refine3D Blush": {
+          "h1": "<run dir>/relion/bgal/Refine3D/job004/run_half1_class001_unfil.mrc",
+          "h2": "<run dir>/relion/bgal/Refine3D/job004/run_half2_class001_unfil.mrc"
+        },
+        "Celeris Refine3D run 1": {
+          "h1": "<run dir>/celeris/bgal/jobs/006_refine3d_rc_refine/maps/j006_half1_unfil.mrc",
+          "h2": "<run dir>/celeris/bgal/jobs/006_refine3d_rc_refine/maps/j006_half2_unfil.mrc"
+        },
+        "Celeris Refine3D run 2": {
+          "h1": "<run dir>/celeris/bgal/jobs/007_refine3d_rc_refine_2/maps/j007_half1_unfil.mrc",
+          "h2": "<run dir>/celeris/bgal/jobs/007_refine3d_rc_refine_2/maps/j007_half2_unfil.mrc"
+        }
+      },
+      "mask_from": [
+        "RELION Refine3D",
+        "Celeris Refine3D run 1",
+        "Celeris Refine3D run 2"
+      ]
+    },
+    "bgal/score.json": {
+      "config": {
+        "name": "bgal",
+        "sym": "D2",
+        "model": "<data>/models/6cvm.cif",
+        "band": [
+          4.0,
+          3.0
+        ],
+        "reference": "RELION Refine3D",
+        "maps": {
+          "RELION Refine3D": {
+            "h1": "<run dir>/relion/bgal/Refine3D/job001/run_half1_class001_unfil.mrc",
+            "h2": "<run dir>/relion/bgal/Refine3D/job001/run_half2_class001_unfil.mrc"
+          },
+          "RELION Refine3D Blush": {
+            "h1": "<run dir>/relion/bgal/Refine3D/job004/run_half1_class001_unfil.mrc",
+            "h2": "<run dir>/relion/bgal/Refine3D/job004/run_half2_class001_unfil.mrc"
+          },
+          "Celeris Refine3D run 1": {
+            "h1": "<run dir>/celeris/bgal/jobs/006_refine3d_rc_refine/maps/j006_half1_unfil.mrc",
+            "h2": "<run dir>/celeris/bgal/jobs/006_refine3d_rc_refine/maps/j006_half2_unfil.mrc"
+          },
+          "Celeris Refine3D run 2": {
+            "h1": "<run dir>/celeris/bgal/jobs/007_refine3d_rc_refine_2/maps/j007_half1_unfil.mrc",
+            "h2": "<run dir>/celeris/bgal/jobs/007_refine3d_rc_refine_2/maps/j007_half2_unfil.mrc"
+          }
+        },
+        "mask_from": [
+          "RELION Refine3D",
+          "Celeris Refine3D run 1",
+          "Celeris Refine3D run 2"
+        ]
+      },
+      "postprocess": {
+        "RELION Refine3D": {
+          "relion_postprocess_res_a": 3.186,
+          "relion_postprocess_interp_a": 3.171,
+          "relion_b": -68.8,
+          "command": "relion_postprocess --mask <common mask> --i <half1> --i2 <half2> --o <out> --angpix 1.24453 --auto_bfac --autob_lowres 10"
+        },
+        "RELION Refine3D Blush": {
+          "relion_postprocess_res_a": 3.186,
+          "relion_postprocess_interp_a": 3.17,
+          "relion_b": -69.4,
+          "command": "relion_postprocess --mask <common mask> --i <half1> --i2 <half2> --o <out> --angpix 1.24453 --auto_bfac --autob_lowres 10"
+        },
+        "Celeris Refine3D run 1": {
+          "relion_postprocess_res_a": 3.154,
+          "relion_postprocess_interp_a": 3.124,
+          "relion_b": -48.1,
+          "command": "relion_postprocess --mask <common mask> --i <half1> --i2 <half2> --o <out> --angpix 1.24453 --auto_bfac --autob_lowres 10"
+        },
+        "Celeris Refine3D run 2": {
+          "relion_postprocess_res_a": 3.154,
+          "relion_postprocess_interp_a": 3.124,
+          "relion_b": -48.1,
+          "command": "relion_postprocess --mask <common mask> --i <half1> --i2 <half2> --o <out> --angpix 1.24453 --auto_bfac --autob_lowres 10"
+        }
+      },
+      "mask": "<run dir>/score/bgal/common_mask_file_frame.mrc",
+      "hand_flipped_for_model": false,
+      "csbench": "<run dir>/score/bgal/csbench_score.json"
+    },
+    "bgal/score2d.json": {
+      "RELION Class2D": {
+        "star": "<run dir>/relion/bgal/Class2D/job002/run_it200_data.star",
+        "tail": [
+          "[scratch] no scratch folder set (Project > Compute & storage): the particle stacks are read where they are",
+          "<run dir>/relion/bgal/Class2D/job002/run_it200_data.star: 19 classes (n>=40); FRC0.143 resolution: population-weighted mean 8.67 A, best 6.50 A, median 8.61 A"
+        ],
+        "rc": 0
+      },
+      "Celeris Class2D": {
+        "star": "<run dir>/celeris/bgal/jobs/008_class2d_rc_class2d/data/j008_particles.star",
+        "tail": [
+          "[scratch] no scratch folder set (Project > Compute & storage): the particle stacks are read where they are",
+          "<run dir>/celeris/bgal/jobs/008_class2d_rc_class2d/data/j008_particles.star: 17 classes (n>=40); FRC0.143 resolution: population-weighted mean 8.08 A, best 6.50 A, median 7.96 A"
+        ],
+        "rc": 0
+      }
+    },
+    "bgal/abinitio.json": {
+      "RELION": {
+        "box": 256,
+        "apix": 1.245,
+        "flipped": true,
+        "score": 0.7785,
+        "fsc_05_a": 11.8,
+        "fsc_0143_a": 5.4,
+        "masked_fsc_05_a": 7.96,
+        "masked_fsc_0143_a": 5.31,
+        "model_cc": 0.878,
+        "model_hand_flipped": true,
+        "map_model_05_a": 11.8,
+        "map_model_masked_05_a": 8.17
+      },
+      "Celeris": {
+        "box": 112,
+        "apix": 2.845,
+        "flipped": false,
+        "score": 0.8985,
+        "fsc_05_a": 5.69,
+        "fsc_0143_a": 5.59,
+        "masked_fsc_05_a": 5.59,
+        "masked_fsc_0143_a": 5.49,
+        "model_cc": 0.9223,
+        "model_hand_flipped": false,
+        "map_model_05_a": 5.79,
+        "map_model_masked_05_a": 5.69
+      }
+    }
+  },
+  "other_programs_on_gpu": [
+    {
+      "what": "another GPU process outside the GPU ledger",
+      "max_mib": 2562
+    },
+    {
+      "what": "another GPU process outside the GPU ledger",
+      "max_mib": 330
+    },
+    {
+      "what": "another GPU process outside the GPU ledger",
+      "max_mib": 334
+    },
+    {
+      "what": "another GPU process outside the GPU ledger",
+      "max_mib": 6934
+    },
+    {
+      "what": "another GPU process outside the GPU ledger",
+      "max_mib": 266
+    },
+    {
+      "what": "another GPU process outside the GPU ledger",
+      "max_mib": 266
+    },
+    {
+      "what": "another GPU process outside the GPU ledger",
+      "max_mib": 266
+    },
+    {
+      "what": "another GPU process outside the GPU ledger",
+      "max_mib": 266
+    },
+    {
+      "what": "another GPU process outside the GPU ledger",
+      "max_mib": 266
+    },
+    {
+      "what": "another GPU process outside the GPU ledger",
+      "max_mib": 266
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Fri Mar 15 18:25:46 2024
+ ++++ with the following command(s): 
+`which relion_tomo_subtomo_mpi` --i Picks/job009/optimisation_set.star --theme classic --o Extract/job010/ --b 192 --crop 96 --bin 6 --max_dose 50 --min_frames 1 --float16  --stack2d  --j 12  --pipeline_control Extract/job010/
+ ++++ 

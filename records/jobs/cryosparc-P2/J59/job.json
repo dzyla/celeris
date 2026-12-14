@@ -1,0 +1,170 @@
+{
+ "uid": "J59",
+ "project_uid": "P2",
+ "type": "nonuniform_refine_new",
+ "title": "bgal10204 nu_D2",
+ "version_created": "v5.0.6",
+ "version": "v5.0.6",
+ "status": "completed",
+ "parents": [
+  "J57",
+  "J58"
+ ],
+ "children": [],
+ "created_at": {
+  "$date": "2026-11-04T04:42:02.155Z"
+ },
+ "queued_at": {
+  "$date": "2026-11-04T04:42:02.712Z"
+ },
+ "started_at": {
+  "$date": "2026-11-04T04:42:05.003Z"
+ },
+ "launched_at": {
+  "$date": "2026-11-04T04:42:04.298Z"
+ },
+ "running_at": {
+  "$date": "2026-11-04T04:42:09.361Z"
+ },
+ "completed_at": {
+  "$date": "2026-11-04T04:45:20.851Z"
+ },
+ "queued_to_gpu": [
+  3
+ ],
+ "resource_spec": {
+  "cpu": 4,
+  "gpu": 1,
+  "ram": 3,
+  "ssd": true
+ },
+ "instance_information": {
+  "platform_architecture": "x86_64",
+  "cpu_model": "AMD Ryzen Threadripper PRO 9955WX 16-Cores",
+  "physical_cores": 16,
+  "max_cpu_freq": 5452.554999999996,
+  "total_memory": "122.91GB",
+  "driver_version": "13.3",
+  "toolkit_version": "12.8",
+  "CUDA_version": "12.8",
+  "nvrtc_version": "12.8",
+  "gpu_info": [
+   {
+    "id": 3,
+    "name": "NVIDIA RTX PRO 4000 Blackwell",
+    "mem": 25655508992,
+    "compute_mode": "Default",
+    "driver_version": "610.57.04"
+   }
+  ],
+  "version": "v5.0.6"
+ },
+ "inputs": {
+  "particles": [
+   {
+    "job_uid": "J57",
+    "output": "imported_particles"
+   }
+  ],
+  "volume": [
+   {
+    "job_uid": "J58",
+    "output": "imported_volume_1"
+   }
+  ],
+  "mask": []
+ },
+ "params_spec": {
+  "refine_symmetry": {
+   "value": "D2"
+  }
+ },
+ "params": {
+  "prepare_window_dataset": true,
+  "prepare_window_inner_radius": 0.85,
+  "prepare_window_outer_radius": 0.99,
+  "refine_N_cmp": null,
+  "refine_N_p_zp": null,
+  "refine_N_p_bp": null,
+  "refine_N_v": null,
+  "refine_N_v_zp_factor": 1.0,
+  "refine_interp_kernel": "linear10",
+  "refine_scale_min": true,
+  "refine_scale_reset": true,
+  "refine_scale_start_iter": 0.0,
+  "refine_symmetry": "D2",
+  "refine_relax_symmetry": "none",
+  "refine_symmetry_do_align": true,
+  "refine_do_init_scale_est": true,
+  "refine_num_final_iterations": 0,
+  "refine_res_align_max": null,
+  "refine_res_init": 30.0,
+  "refine_res_gsfsc_split": 20.0,
+  "refine_gs_resplit": false,
+  "refine_highpass_res": null,
+  "refine_do_marg": true,
+  "refine_marg_num_rs": 5,
+  "refine_marg_num_ss": 5,
+  "refine_marg_extent_deg": 2.0,
+  "refine_marg_extent_A": 2.0,
+  "refine_nu_enable": true,
+  "refine_nu_filtertype": "butterworth",
+  "refine_nu_order": 8,
+  "refine_nu_awf": 3.0,
+  "refine_nu_res_limit": null,
+  "refine_FSC_weight": "fsc_resmask",
+  "refine_bnb_params": "3D",
+  "refine_clip": false,
+  "refine_window": true,
+  "refine_skip_premult": true,
+  "refine_ignore_dc": true,
+  "refine_ignore_tilt": false,
+  "refine_ignore_trefoil": false,
+  "refine_ignore_tetra": false,
+  "refine_ignore_anisomag": false,
+  "refine_batch_random": true,
+  "refine_batchsize_init": 0,
+  "refine_batchsize_no_auto": false,
+  "refine_batchsize_epsilon": 0.001,
+  "refine_batchsize_snrfactor": 50.0,
+  "refine_noise_model": "symmetric",
+  "refine_noise_priorw": 50,
+  "refine_noise_initw": 200,
+  "refine_noise_init_sigmascale": 3.0,
+  "refine_noise_init_from_imgs": false,
+  "refine_mask": "dynamic",
+  "do_dynamic_mask": true,
+  "refine_dynamic_mask_thresh_factor": 0.2,
+  "refine_dynamic_mask_near_ang": 6.0,
+  "refine_dynamic_mask_far_ang": 14.0,
+  "refine_dynamic_mask_near_multiplier": 2.0,
+  "refine_dynamic_mask_far_multiplier": 5.0,
+  "refine_dynamic_mask_start_res": 12.0,
+  "refine_dynamic_mask_use_abs": false,
+  "intermediate_plots": true,
+  "refine_compute_batch_size": null,
+  "refine_defocus_refine": false,
+  "crl_min_res_A": 20.0,
+  "crl_num_plots": 10,
+  "crl_df_range": 2000.0,
+  "crl_compute_batch_size": null,
+  "refine_ctf_global_refine": false,
+  "crg_min_res_A": 10.0,
+  "crg_num_plots": 10,
+  "crg_plot_binfactor": 1,
+  "crg_do_tilt": true,
+  "crg_do_trefoil": true,
+  "crg_do_spherical": false,
+  "crg_do_tetrafoil": false,
+  "crg_do_anisomag": false,
+  "crg_compute_batch_size": null,
+  "refine_do_ews_correct": false,
+  "refine_do_ews_correct_align": false,
+  "refine_ews_zsign": -1,
+  "refine_ews_simple": 1,
+  "random_seed": 1704725627,
+  "random_seed_default": 1704725627,
+  "compute_use_ssd": true,
+  "low_memory_mode": false
+ }
+}

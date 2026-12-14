@@ -1,0 +1,90 @@
+# Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+# terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+
+name: A job fails or something does not work
+description: A job stops with an error, the dashboard or a command misbehaves, or Celeris does not do what the documentation says.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting this. A good report lets us reproduce the problem; the fastest way is the job's own report:
+        - **A job failed:** open the job's page and press **Report issue**, or run `celeris report-issue PROJECT JOB`.
+          It collects the error, the run log, the job's settings and the environment, with paths, user and host names,
+          project and file names replaced.
+        - **Not tied to a job** (dashboard, command line, updates): `celeris bug-report --print` describes the installation.
+
+        Please read the text before pasting it and remove anything you do not want to share. Search the
+        [open issues](https://github.com/dzyla/celeris/issues) first; a thumbs-up reaction on an existing issue helps us set priorities.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+      placeholder: |
+        I ran Refine3D on 120,000 particles imported from cryoSPARC (C1, box 320).
+        Expected: a refined map. Instead the job stopped in iteration 3 with "CUDA out of memory".
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The jobs and settings that lead to the problem (only the settings you changed from their defaults).
+      placeholder: |
+        1. Import particles (cryoSPARC .cs)
+        2. Refine3D, symmetry C1, mask from MaskCreate
+        3. ...
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: The output of Report issue / `celeris report-issue`, or `celeris bug-report --print`, or at least the full error message.
+      render: markdown
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Celeris version
+      description: "`celeris --version` (also in the dashboard's footer)"
+      placeholder: "0.4.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installation
+      options:
+        - release installer
+        - installer with --git
+        - wheel (pip)
+        - container image (Docker / Apptainer)
+        - git checkout (pip install -e)
+        - other
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Computer and GPU
+      description: Operating system, GPU model(s) and driver - the first lines of `celeris doctor` give them.
+      placeholder: "Ubuntu 24.04, 2 x RTX 4090, driver 580.95"
+    validations:
+      required: true
+  - type: input
+    id: data
+    attributes:
+      label: Data
+      description: If the data are public, the EMPIAR / EMDB / PDB entry; otherwise the kind of data (movies EER / TIFF / MRC, particles from RELION or cryoSPARC, tilt series, ...), the pixel size and the box.
+  - type: dropdown
+    id: share
+    attributes:
+      label: Can we have a small part of the data to reproduce it?
+      options:
+        - "Yes, public data (entry above)"
+        - "Yes, privately (we will contact you)"
+        - "No"
+        - "Not needed (not data-related)"

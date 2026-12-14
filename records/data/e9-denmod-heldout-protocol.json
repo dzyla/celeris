@@ -1,0 +1,70 @@
+{
+  "record": "pre-registration: second held-out test (E9) of DensityModify against Phenix resolve_cryo_em and independent X-ray models, for the branch defaults of 2026-11-30 (extrapolate on, final_filter_extend off)",
+  "written": "2026-11-30, before any half map of these entries was downloaded or scored; entries chosen from EMDB / RCSB metadata only",
+  "question": "On fresh public entries, are the branch defaults at or above the previous revision and main's DensityModify, without a Q regression or hallucination flag, and ahead of or level with Phenix resolve_cryo_em?",
+  "excluded": "every entry and protein of E6, E8, the 2026-11-17 bench, CB1-Gi, the earlier development sets and the histogram table; entries whose proteins are toxins or from human pathogens were also left out of the candidate list",
+  "code": {
+    "branch": "the branch commit that adds this file; denmod.py and its defaults frozen there (its hash goes into the record)",
+    "previous_revision": "the same code with the defaults of the first held-out test (5fdf1a1b): extrapolate off, final_filter_extend on",
+    "main": "main's DensityModify defaults emulated on the same code: prior self, adaptive_stats off, reach 0, final_filter cv, extrapolate off",
+    "phenix": "phenix.resolve_cryo_em 2.1-6048, defaults, half maps + seq_file + resolution = the reported resolution; one run at a time on the workstation (MemAvailable >= 40 GB before each start)"
+  },
+  "entries": [
+    {
+      "case": "e9_01",
+      "emdb": "EMD-44468",
+      "specimen": "A. halodurans TRAP 12-mer with Trp",
+      "reported_a": 3.6,
+      "kind": "soluble",
+      "independent_model": "3ZZL (X-ray 1.67 A)"
+    },
+    {
+      "case": "e9_02",
+      "emdb": "EMD-35069",
+      "specimen": "M. smegmatis Dps2 (N-terminal truncation) dodecamer",
+      "reported_a": 3.56,
+      "kind": "soluble",
+      "independent_model": "2Z90 (X-ray 2.4 A)"
+    },
+    {
+      "case": "e9_03",
+      "emdb": "EMD-27564",
+      "specimen": "A. aeolicus WzmWzt ABC transporter with ATP",
+      "reported_a": 3.5,
+      "kind": "membrane",
+      "independent_model": "6M96 (X-ray 2.05 A; no carbohydrate-binding domain, which is then outside the scoring mask)"
+    },
+    {
+      "case": "e9_04",
+      "emdb": "EMD-17841",
+      "specimen": "E. coli NhaA dimer with cardiolipin",
+      "reported_a": 3.37,
+      "kind": "membrane",
+      "independent_model": "7S24 (X-ray 2.2 A)"
+    }
+  ],
+  "reserves_in_order": [
+    {
+      "emdb": "EMD-53960",
+      "specimen": "inward-facing NhaA with an Fv fragment",
+      "reported_a": 3.7,
+      "independent_model": "7S24 (the Fv has no X-ray counterpart)"
+    }
+  ],
+  "exclusions": "as E6 / E8: replaced by the next reserve only for masked half maps (solvent sd < 0.2 x the sd inside the auto mask), unreadable files, or a docked X-ray fit (mean map-model FSC 8 A .. res + 0.5 A against the input average) below 0.3",
+  "preparation": "as E6 (the denmod_independent prepare stage): X-ray polymer heavy atoms of the RCSB assembly 1, docked into the input average only",
+  "metrics": {
+    "M1": "mean map-model FSC against the docked X-ray model over res .. res - 0.6 A, res = the input halves' corrected masked FSC 0.143 in the auto mask: Celeris' unsharpened modified average, Phenix's denmod_map (primary, as E6 / E8)",
+    "M1_amp": "the same after putting every map on one amplitude profile (the model map's, in the model mask, zero past res - 0.6 A): secondary, because the 2026-11-30 diagnosis found the masked map-model FSC sensitive to a map's sharpening on coarse maps",
+    "M2": "per-residue Q of the delivered maps (Celeris map.mrc, input map_input, Phenix denmod_map): mean, paired difference to the input, share of residues losing more than 0.05",
+    "M3": "the E6 data-omit composite for the branch defaults"
+  },
+  "decision_rules": {
+    "per_entry_vs_previous_and_main": "branch - previous and branch - main on M1: regression <= -0.01",
+    "Q": "branch dQ against the input map: regression <= -0.01; local-loss flag above 10 %",
+    "M3": "flag when the omit composite exceeds the input's by more than 0.05",
+    "vs_phenix": "branch - Phenix on M1 (primary) and M1_amp: ahead >= +0.01, behind <= -0.01, else level",
+    "merge": "the branch defaults are confirmed when no entry regresses against the previous revision or main on M1, none has a Q regression or an M3 flag",
+    "target": "ahead of or level with Phenix on every entry (M1); reported per entry either way"
+  }
+}

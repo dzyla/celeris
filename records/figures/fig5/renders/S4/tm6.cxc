@@ -1,0 +1,17 @@
+{"objects": [{"map": {"path": "figs/j025_map.mrc"}}, {"model": {"path": "figs/holo_in_j025.pdb"}}]}
+volume #1 level 0.008437 style transparent transparency 0.5 color #4aa8cf zone #2/L:1,20-21,45-49,301 radius 2.0
+hide #2 cartoons
+hide #2 atoms
+show #2/L:1,20-21,45-49,301 atoms
+style #2/L:1,20-21,45-49,301 stick
+color #2 byhetero
+color #2/L:1,20-21,45-49 carbons #c9ced6
+color #2/L:301 carbons #3a3a3a
+lighting full
+camera ortho
+set bgColor white
+view camera rotation 0.683817,0.728475,-0.022847,0.034597 center 0,0,0 shift 0,0 distance 55
+view #2/L:301
+zoom 0.5
+export width 2400 height 1800 fit false background white
+save fig5/tm6.png width 2400 height 1800 samples 512 trace true

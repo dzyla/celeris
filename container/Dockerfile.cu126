@@ -1,0 +1,58 @@
+# syntax=docker/dockerfile:1
+# Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+# terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+
+# Celeris container image with Ubuntu 24.04, the CUDA 12.6 base layer, Python 3.12, PyTorch 2.14.1 (CUDA 12.6 build)
+# and one Celeris wheel. The image ships this fixed PyTorch build. PyTorch publishes no 2.15 for CUDA 12.6, so this
+# image keeps 2.14.1, which lacks the fix for GHSA-v32g-mr63-3j83 (torch.load with weights_only=True); Celeris checks
+# a checkpoint before loading it.
+# The release installer selects a build for the GPU and driver together. An RTX 4090 on driver 575.57.08 gets cu128.
+# The Linux host needs an NVIDIA driver 525.60.13 or newer and the NVIDIA Container Toolkit (Docker) or `--nv`
+# (Apptainer). GPUs: compute capability 5.0
+# (Maxwell) to 9.0 (Hopper); this PyTorch build has no code for Blackwell (10.x, 12.x), which needs the main image
+# (Dockerfile, driver 580 or newer). `celeris doctor` names the image to use when the GPU is outside this range.
+#
+# Everything but the base image, the PyTorch build and the constraints file is the main image's (Dockerfile; build,
+# run and Apptainer notes there; tests/test_install_build.py keeps the two files in step). Build:
+#   python scripts/build_dist.py --out dist
+#   docker build -f container/Dockerfile.cu126 --build-arg WHEEL=celeris-<version>-py3-none-any.whl -t celeris:cu126 .
+# Run:
+#   docker run --rm --gpus all celeris:cu126 celeris doctor
+#
+# NVIDIA_REQUIRE_CUDA: the base image's value admits a driver older than CUDA 12.6's only for listed data-centre
+# branches. PyTorch's CUDA 12.6 build uses CUDA minor version compatibility down to Linux driver 525.60.13
+# because its GPU code is compiled ahead of time. The container toolkit is asked for CUDA 12.0.
+#
+# Pinned for reproducible builds: the base image by digest, PyTorch by version and index, every other Python package
+# by container/constraints-cu126.txt (the tested image's environment). The Ubuntu packages are not pinned by version
+# (the archive keeps only the newest, so a pin made the build fail at each Ubuntu update; Dockerfile).
+ARG CUDA_BASE=nvidia/cuda:12.6.3-base-ubuntu24.04@sha256:c87e78933f4c16e3272123bf2f75537306596d0fbaa395a29696a22786e5ee0e
+FROM ${CUDA_BASE}
+LABEL org.opencontainers.image.source="https://github.com/dzyla/celeris" \
+      org.opencontainers.image.description="Celeris: GPU cryo-EM processing, from movies to 2D classes, 3D maps and atomic models"
+ENV NVIDIA_REQUIRE_CUDA=cuda>=12.0
+ARG TORCH_INDEX=https://download.pytorch.org/whl/cu126
+ARG TORCH=torch==2.14.1+cu126
+ARG CONSTRAINTS=constraints-cu126.txt
+ARG WHEEL
+ARG IMAGE_SUFFIX=-cu126
+ENV DEBIAN_FRONTEND=noninteractive PIP_NO_CACHE_DIR=1 PYTHONUNBUFFERED=1 MPLBACKEND=Agg
+ENV CELERIS_IMAGE_SUFFIX=${IMAGE_SUFFIX}
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3.12 python3.12-venv python3.12-dev gcc libc6-dev ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+RUN python3.12 -m venv /opt/celeris
+ENV PATH=/opt/celeris/bin:$PATH
+COPY container/ /tmp/container/
+RUN c=""; if [ -n "${CONSTRAINTS}" ]; then c="-c /tmp/container/${CONSTRAINTS}"; fi \
+ && pip install $c "${TORCH}" --index-url "${TORCH_INDEX}"
+RUN case "${WHEEL}" in celeris-*-py3-none-any.whl) ;; \
+      *) echo "--build-arg WHEEL=celeris-<version>-py3-none-any.whl (a file in dist/) is required" >&2; exit 1 ;; esac
+COPY dist/${WHEEL} /tmp/
+RUN c=""; if [ -n "${CONSTRAINTS}" ]; then c="-c /tmp/container/${CONSTRAINTS}"; fi \
+ && pip install $c "/tmp/${WHEEL}" && rm -rf "/tmp/${WHEEL}" /tmp/container && mkdir -p /data
+WORKDIR /data
+EXPOSE 8765
+CMD ["celeris", "--help"]

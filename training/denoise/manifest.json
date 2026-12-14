@@ -1,0 +1,17 @@
+{
+  "network": "celeris/denoise.pt (the Denoise job's general 2D network)",
+  "rule": "Per data set: --n movies spread evenly over the sorted file list (denoise_bench.py prep), motion-corrected by Celeris MotionCtf with every even / odd frame sum kept, pairs Fourier-binned to 2 A (pairs --apix 2), trained at 3 A. The last 6 micrographs of each data set (in movie order) are never trained on; the checkpoint is chosen on held-out strips of the training micrographs. Micrographs whose sums are not finite are skipped.",
+  "acquisition_note": "Pixel size, voltage, Cs and total dose are those of the EMPIAR image set and its EMDB entry. The gain orientation, when not given, is chosen by MotionCtf's own check against the movies.",
+  "sets": {
+    "bgal":    {"entry": "EMPIAR-10204", "movies": "data/*_frameImage.tif", "gain": "data/K2-gain170629.mrc", "gain_orientation": "rotate 270", "n": 40, "apix": 0.885, "kv": 200, "cs_mm": 1.4, "dose": 62.6},
+    "t20s":    {"entry": "EMPIAR-10025", "movies": "data/14sep05c_raw_196/*.frames.mrc", "gain": "data/14sep05c_raw_196/norm-amibox05-0.mrc", "n": 20, "apix": 0.6575, "bin": 2, "kv": 300, "cs_mm": 2.7, "dose": 53},
+    "cb1":     {"entry": "EMPIAR-10288", "movies": "data/CB1__*.tif", "gain": "data/CountRef_CB1__00000_Feb18_23.26.46.dm4", "n": 40, "apix": 0.86, "kv": 300, "cs_mm": 2.7, "dose": 50},
+    "glp1r":   {"entry": "EMPIAR-10673", "movies": "data/PS0829.GLP-GLP1.2/*.tif", "gain": "data/PS0829.GLP-GLP1.2/CountRef_PS0829.GLP-GLP1_105-1_0000_Aug31_11.40.42.mrc", "n": 40, "apix": 0.83, "kv": 300, "cs_mm": 2.7, "dose": 60},
+    "mavs":    {"entry": "EMPIAR-10031", "movies": "data/micrographs/*.mrcs", "gain": "", "n": 40, "apix": 1.05, "kv": 300, "cs_mm": 0.01, "dose": 35},
+    "apof":    {"entry": "EMPIAR-10146", "movies": "data/*.bin.mrc", "gain": "", "n": 20, "apix": 1.5, "kv": 300, "cs_mm": 0.0, "dose": 100},
+    "ureaseA": {"entry": "EMPIAR-10389", "movies": "data/raw/Urease_*.tif", "gain": "", "n": 40, "apix": 0.639, "kv": 300, "cs_mm": 2.7, "dose": 42},
+    "ureaseB": {"entry": "EMPIAR-10389", "movies": "data/raw/UreaseSingle_*.tif", "gain": "", "n": 40, "apix": 0.639, "kv": 300, "cs_mm": 2.7, "dose": 42}
+  },
+  "trained_micrographs": 182,
+  "not_public": "none: every data set is a public EMPIAR entry"
+}

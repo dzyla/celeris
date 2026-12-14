@@ -1,0 +1,87 @@
+{
+ "uid": "J97",
+ "project_uid": "P2",
+ "type": "patch_ctf_estimation_multi",
+ "title": "EMPIAR-10025 subset patch CTF",
+ "version_created": "v5.0.6",
+ "version": "v5.0.6",
+ "status": "completed",
+ "parents": [
+  "J91"
+ ],
+ "children": [],
+ "created_at": {
+  "$date": "2026-11-04T06:12:38.862Z"
+ },
+ "queued_at": {
+  "$date": "2026-11-04T06:12:38.895Z"
+ },
+ "started_at": {
+  "$date": "2026-11-04T06:12:43.937Z"
+ },
+ "launched_at": {
+  "$date": "2026-11-04T06:12:43.253Z"
+ },
+ "running_at": {
+  "$date": "2026-11-04T06:12:47.339Z"
+ },
+ "completed_at": {
+  "$date": "2026-11-04T06:13:38.002Z"
+ },
+ "queued_to_gpu": [
+  3
+ ],
+ "resource_spec": {
+  "cpu": 2,
+  "gpu": 1,
+  "ram": 1,
+  "ssd": false
+ },
+ "instance_information": {
+  "platform_architecture": "x86_64",
+  "cpu_model": "AMD Ryzen Threadripper PRO 9955WX 16-Cores",
+  "physical_cores": 16,
+  "max_cpu_freq": 5452.554999999996,
+  "total_memory": "122.91GB",
+  "driver_version": "13.3",
+  "toolkit_version": "12.8",
+  "CUDA_version": "12.8",
+  "nvrtc_version": "12.8",
+  "gpu_info": [
+   {
+    "id": 3,
+    "name": "NVIDIA RTX PRO 4000 Blackwell",
+    "mem": 25655508992,
+    "compute_mode": "Default",
+    "driver_version": "610.57.04"
+   }
+  ],
+  "version": "v5.0.6"
+ },
+ "inputs": {
+  "exposures": [
+   {
+    "job_uid": "J91",
+    "output": "micrographs"
+   }
+  ]
+ },
+ "params_spec": {},
+ "params": {
+  "do_plots": true,
+  "num_plots": 10,
+  "random_num": null,
+  "classic_mode": false,
+  "amp_contrast": 0.1,
+  "res_min_align": 25,
+  "res_max_align": 4.0,
+  "df_search_min": 1000,
+  "df_search_max": 40000,
+  "phase_shift_min": 0,
+  "phase_shift_max": 3.141592653589793,
+  "do_phase_shift_refine_only": false,
+  "override_K_Y": null,
+  "override_K_X": null,
+  "compute_num_gpus": 1
+ }
+}

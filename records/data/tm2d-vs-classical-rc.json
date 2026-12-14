@@ -1,0 +1,864 @@
+{
+  "arguments": {
+    "case": "K1",
+    "e2e": "<private>",
+    "root": "<private>",
+    "template_prep_s": 1.8
+  },
+  "commit": "d69c56e0b",
+  "env": {
+    "commit": "d69c56e0b",
+    "gpu_locks": "",
+    "memory_max": "42949672960",
+    "started": "2026-12-13 11:55:24"
+  },
+  "timing": {
+    "hardware": {
+      "cpu": {
+        "model": "AMD Ryzen Threadripper PRO 9955WX 16-Cores",
+        "threads": 32
+      },
+      "gpu": "NVIDIA GeForce RTX 5090, 615.71.09, 32607 MiB, 475.00 W",
+      "disk": ""
+    },
+    "shared": {
+      "stages": [
+        {
+          "stage": "import",
+          "job": 1,
+          "type": "Import",
+          "status": "finished",
+          "seconds": 0.5,
+          "queue_wait_s": null,
+          "gpus": 0,
+          "gpu_hours": 0.0,
+          "numbers": {
+            "movies": 281
+          },
+          "host_load": null
+        },
+        {
+          "stage": "motion",
+          "job": 2,
+          "type": "MotionCtf",
+          "status": "finished",
+          "seconds": 617.6,
+          "queue_wait_s": 0.2,
+          "gpus": 1,
+          "gpu_hours": 0.1716,
+          "numbers": {
+            "micrographs": 278,
+            "apix": 0.68
+          },
+          "host_load": {
+            "samples": 61,
+            "other_cores_mean": 0.76,
+            "other_cores_max": 1.38,
+            "gpu_other_seen": false,
+            "load1_mean": 5.9,
+            "mem_avail_min_gb": 31.9,
+            "clean": true,
+            "from_neighbouring_samples": false
+          }
+        },
+        {
+          "stage": "curate",
+          "job": 3,
+          "type": "Curate",
+          "status": "finished",
+          "seconds": null,
+          "queue_wait_s": 0.1,
+          "gpus": 1,
+          "gpu_hours": null,
+          "numbers": {
+            "micrographs": 278
+          },
+          "host_load": {
+            "samples": 2,
+            "other_cores_mean": 0.64,
+            "other_cores_max": 0.7,
+            "gpu_other_seen": false,
+            "load1_mean": 4.9,
+            "mem_avail_min_gb": 36.0,
+            "clean": true,
+            "from_neighbouring_samples": true
+          }
+        }
+      ],
+      "seconds": 618.1,
+      "gpu_hours": 0.1716,
+      "clean": false
+    },
+    "arm_C": {
+      "stages": [
+        {
+          "stage": "pick",
+          "job": 4,
+          "type": "Pick",
+          "status": "finished",
+          "seconds": 29.9,
+          "queue_wait_s": 1.1,
+          "gpus": 1,
+          "gpu_hours": 0.0083,
+          "numbers": {
+            "micrographs": 264,
+            "picks": 39836
+          },
+          "host_load": {
+            "samples": 3,
+            "other_cores_mean": 0.6,
+            "other_cores_max": 0.64,
+            "gpu_other_seen": false,
+            "load1_mean": 3.8,
+            "mem_avail_min_gb": 39.4,
+            "clean": true,
+            "from_neighbouring_samples": false
+          }
+        },
+        {
+          "stage": "extract",
+          "job": 5,
+          "type": "Extract",
+          "status": "finished",
+          "seconds": 10.7,
+          "queue_wait_s": 1.1,
+          "gpus": 1,
+          "gpu_hours": 0.003,
+          "numbers": {
+            "micrographs": 264,
+            "particles": 39836,
+            "box": 64,
+            "apix": 4.7812
+          },
+          "host_load": {
+            "samples": 1,
+            "other_cores_mean": 0.47,
+            "other_cores_max": 0.47,
+            "gpu_other_seen": false,
+            "load1_mean": 3.2,
+            "mem_avail_min_gb": 40.4,
+            "clean": true,
+            "from_neighbouring_samples": false
+          }
+        },
+        {
+          "stage": "class2d",
+          "job": 6,
+          "type": "Class2D",
+          "status": "finished",
+          "seconds": 42.5,
+          "queue_wait_s": 1.1,
+          "gpus": 1,
+          "gpu_hours": 0.0118,
+          "numbers": {
+            "particles": 39836,
+            "classes": 50
+          },
+          "host_load": {
+            "samples": 4,
+            "other_cores_mean": 0.55,
+            "other_cores_max": 0.65,
+            "gpu_other_seen": false,
+            "load1_mean": 4.9,
+            "mem_avail_min_gb": 39.9,
+            "clean": true,
+            "from_neighbouring_samples": false
+          }
+        },
+        {
+          "stage": "select_auto",
+          "job": 7,
+          "type": "Select",
+          "status": "finished",
+          "seconds": 1.4,
+          "queue_wait_s": 0.1,
+          "gpus": 1,
+          "gpu_hours": 0.0004,
+          "numbers": {
+            "particles": 24930
+          },
+          "host_load": {
+            "samples": 2,
+            "other_cores_mean": 0.62,
+            "other_cores_max": 0.65,
+            "gpu_other_seen": false,
+            "load1_mean": 4.0,
+            "mem_avail_min_gb": 40.2,
+            "clean": true,
+            "from_neighbouring_samples": true
+          }
+        },
+        {
+          "stage": "initialmodel_auto",
+          "job": 8,
+          "type": "InitialModel",
+          "status": "finished",
+          "seconds": 30.4,
+          "queue_wait_s": 2.1,
+          "gpus": 1,
+          "gpu_hours": 0.0084,
+          "numbers": {
+            "particles": 24639,
+            "resolution_a": 9.56,
+            "box": 64,
+            "apix": 4.781,
+            "particles_used": 22175,
+            "sym": "D2",
+            "start": "particles"
+          },
+          "host_load": {
+            "samples": 3,
+            "other_cores_mean": 0.55,
+            "other_cores_max": 0.73,
+            "gpu_other_seen": false,
+            "load1_mean": 3.7,
+            "mem_avail_min_gb": 39.7,
+            "clean": true,
+            "from_neighbouring_samples": false
+          }
+        },
+        {
+          "stage": "reextract_auto",
+          "job": 10,
+          "type": "Extract",
+          "status": "finished",
+          "seconds": 26.4,
+          "queue_wait_s": 0.1,
+          "gpus": 1,
+          "gpu_hours": 0.0073,
+          "numbers": {
+            "micrographs": 264,
+            "particles": 22169,
+            "box": 450,
+            "apix": 0.8704
+          },
+          "host_load": {
+            "samples": 2,
+            "other_cores_mean": 0.69,
+            "other_cores_max": 0.69,
+            "gpu_other_seen": false,
+            "load1_mean": 5.0,
+            "mem_avail_min_gb": 35.9,
+            "clean": true,
+            "from_neighbouring_samples": false
+          }
+        },
+        {
+          "stage": "refine3d_auto",
+          "job": 11,
+          "type": "Refine3D",
+          "status": "finished",
+          "seconds": 121.0,
+          "queue_wait_s": 0.1,
+          "gpus": 1,
+          "gpu_hours": 0.0336,
+          "numbers": {
+            "particles": 22169,
+            "resolution_a": 2.58,
+            "resolution_interp_a": 2.565,
+            "box": 450,
+            "apix": 0.8704,
+            "particles_used": 22169,
+            "sym": "D2",
+            "start": "half maps"
+          },
+          "host_load": {
+            "samples": 12,
+            "other_cores_mean": 0.84,
+            "other_cores_max": 1.47,
+            "gpu_other_seen": false,
+            "load1_mean": 3.7,
+            "mem_avail_min_gb": 27.5,
+            "clean": true,
+            "from_neighbouring_samples": false
+          }
+        },
+        {
+          "stage": "ctfrefine_auto_2",
+          "job": 12,
+          "type": "CtfRefine",
+          "status": "finished",
+          "seconds": 73.5,
+          "queue_wait_s": 2.1,
+          "gpus": 1,
+          "gpu_hours": 0.0204,
+          "numbers": {
+            "particles": 22169
+          },
+          "host_load": {
+            "samples": 7,
+            "other_cores_mean": 0.64,
+            "other_cores_max": 1.17,
+            "gpu_other_seen": false,
+            "load1_mean": 2.7,
+            "mem_avail_min_gb": 37.1,
+            "clean": true,
+            "from_neighbouring_samples": false
+          }
+        },
+        {
+          "stage": "refine3d_auto_3",
+          "job": 13,
+          "type": "Refine3D",
+          "status": "finished",
+          "seconds": 116.8,
+          "queue_wait_s": 1.1,
+          "gpus": 1,
+          "gpu_hours": 0.0324,
+          "numbers": {
+            "particles": 22167,
+            "resolution_a": 2.33,
+            "resolution_interp_a": 2.327,
+            "box": 450,
+            "apix": 0.8704,
+            "particles_used": 22167,
+            "sym": "D2",
+            "start": "half maps"
+          },
+          "host_load": {
+            "samples": 12,
+            "other_cores_mean": 0.95,
+            "other_cores_max": 1.88,
+            "gpu_other_seen": false,
+            "load1_mean": 2.7,
+            "mem_avail_min_gb": 28.9,
+            "clean": true,
+            "from_neighbouring_samples": false
+          }
+        }
+      ],
+      "seconds": 452.6,
+      "gpu_hours": 0.1256,
+      "clean": true
+    },
+    "arm_T": {
+      "stages": [
+        {
+          "stage": "tm_pick",
+          "job": 14,
+          "type": "TemplateMatch",
+          "status": "finished",
+          "seconds": 351.4,
+          "queue_wait_s": 1.3,
+          "gpus": 1,
+          "gpu_hours": 0.0976,
+          "numbers": {
+            "micrographs": 264,
+            "picks": 34207,
+            "box": 144,
+            "sym": "D2"
+          },
+          "host_load": {
+            "samples": 35,
+            "other_cores_mean": 0.58,
+            "other_cores_max": 1.27,
+            "gpu_other_seen": false,
+            "load1_mean": 2.0,
+            "mem_avail_min_gb": 38.3,
+            "clean": true,
+            "from_neighbouring_samples": false
+          }
+        },
+        {
+          "stage": "tm_extract",
+          "job": 15,
+          "type": "Extract",
+          "status": "finished",
+          "seconds": 42.7,
+          "queue_wait_s": 1.1,
+          "gpus": 1,
+          "gpu_hours": 0.0119,
+          "numbers": {
+            "micrographs": 264,
+            "particles": 34207,
+            "box": 450,
+            "apix": 0.8704
+          },
+          "host_load": {
+            "samples": 4,
+            "other_cores_mean": 0.65,
+            "other_cores_max": 0.72,
+            "gpu_other_seen": false,
+            "load1_mean": 1.9,
+            "mem_avail_min_gb": 35.9,
+            "clean": true,
+            "from_neighbouring_samples": false
+          }
+        },
+        {
+          "stage": "tm_refine3d",
+          "job": 17,
+          "type": "Refine3D",
+          "status": "finished",
+          "seconds": 156.0,
+          "queue_wait_s": 0.1,
+          "gpus": 1,
+          "gpu_hours": 0.0433,
+          "numbers": {
+            "particles": 34207,
+            "resolution_a": 2.51,
+            "resolution_interp_a": 2.504,
+            "box": 450,
+            "apix": 0.8704,
+            "particles_used": 34207,
+            "sym": "D2",
+            "start": "one map"
+          },
+          "host_load": {
+            "samples": 16,
+            "other_cores_mean": 0.75,
+            "other_cores_max": 1.5,
+            "gpu_other_seen": false,
+            "load1_mean": 3.4,
+            "mem_avail_min_gb": 28.3,
+            "clean": true,
+            "from_neighbouring_samples": false
+          }
+        },
+        {
+          "stage": "ctfrefine_tm_2",
+          "job": 18,
+          "type": "CtfRefine",
+          "status": "finished",
+          "seconds": 106.7,
+          "queue_wait_s": 2.1,
+          "gpus": 1,
+          "gpu_hours": 0.0296,
+          "numbers": {
+            "particles": 34207
+          },
+          "host_load": {
+            "samples": 11,
+            "other_cores_mean": 0.74,
+            "other_cores_max": 1.36,
+            "gpu_other_seen": false,
+            "load1_mean": 2.2,
+            "mem_avail_min_gb": 36.9,
+            "clean": true,
+            "from_neighbouring_samples": false
+          }
+        },
+        {
+          "stage": "refine3d_tm_3",
+          "job": 19,
+          "type": "Refine3D",
+          "status": "finished",
+          "seconds": 158.0,
+          "queue_wait_s": 1.1,
+          "gpus": 1,
+          "gpu_hours": 0.0439,
+          "numbers": {
+            "particles": 34196,
+            "resolution_a": 2.24,
+            "resolution_interp_a": 2.232,
+            "box": 450,
+            "apix": 0.8704,
+            "particles_used": 34196,
+            "sym": "D2",
+            "start": "half maps"
+          },
+          "host_load": {
+            "samples": 16,
+            "other_cores_mean": 0.62,
+            "other_cores_max": 0.87,
+            "gpu_other_seen": false,
+            "load1_mean": 3.4,
+            "mem_avail_min_gb": 25.0,
+            "clean": true,
+            "from_neighbouring_samples": false
+          }
+        }
+      ],
+      "seconds": 814.8,
+      "gpu_hours": 0.2263,
+      "clean": true
+    },
+    "controls": {
+      "stages": [
+        {
+          "stage": "tm_reconstruct",
+          "job": 16,
+          "type": "Reconstruct",
+          "status": "finished",
+          "seconds": 38.6,
+          "queue_wait_s": 0.1,
+          "gpus": 1,
+          "gpu_hours": 0.0107,
+          "numbers": {
+            "particles": 34207,
+            "resolution_a": 2.53,
+            "resolution_interp_a": 2.511,
+            "box": 450,
+            "apix": 0.8704,
+            "sym": "D2"
+          },
+          "host_load": {
+            "samples": 4,
+            "other_cores_mean": 0.91,
+            "other_cores_max": 1.14,
+            "gpu_other_seen": false,
+            "load1_mean": 4.7,
+            "mem_avail_min_gb": 33.9,
+            "clean": true,
+            "from_neighbouring_samples": false
+          }
+        }
+      ],
+      "seconds": 38.6,
+      "gpu_hours": 0.0107,
+      "clean": true
+    }
+  },
+  "branches": {
+    "auto": {
+      "final": 13,
+      "jobs": {
+        "initialmodel": 8,
+        "reextract": 10,
+        "refine3d": 11,
+        "ctfrefine_2": 12,
+        "refine3d_3": 13
+      },
+      "omit_check": null
+    },
+    "tm": {
+      "final": 19,
+      "jobs": {
+        "templatematch": 14,
+        "extract": 15,
+        "reconstruct": 16,
+        "refine3d": 17,
+        "ctfrefine_2": 18,
+        "refine3d_3": 19
+      },
+      "omit_check": {
+        "map": "016_reconstruct_D2_from014",
+        "reference": "013_refine3d_D2_on012",
+        "template": "014_templatematch_fast_3.5A_D2_omit",
+        "omit": [
+          -31.52,
+          16.32,
+          -32.26,
+          12.0
+        ],
+        "sym": "D2",
+        "res_a": 6.0,
+        "reference_aligned": {
+          "score": 0.9935,
+          "flipped": true,
+          "fsc_05_a": 2.7
+        },
+        "voxels_inside": 29412,
+        "map_recovery": 0.982,
+        "map_corr_inside": 0.999,
+        "map_corr_outside": 0.999,
+        "template_recovery": -0.006,
+        "template_corr_inside": 0.041,
+        "template_corr_outside": 0.916
+      }
+    }
+  },
+  "scores": {
+    "model": "model_E.pdb",
+    "map": null,
+    "bands": [
+      [
+        8,
+        5
+      ],
+      [
+        5,
+        4
+      ],
+      [
+        4,
+        3.5
+      ],
+      [
+        3.5,
+        3.0
+      ],
+      [
+        3.0,
+        2.5
+      ]
+    ],
+    "rows": [
+      {
+        "job": 11,
+        "name": "011_refine3d_D2_on010",
+        "type": "Refine3D",
+        "resolution_a": 2.58,
+        "resolution_interp_a": 2.565,
+        "apix": 0.8704,
+        "box": 450,
+        "cc_mask": 0.853,
+        "mm_fsc05_a": 2.519,
+        "hand_mirrored": true,
+        "dock_log": [
+          "[dock] flipped True, rotation 179.867 deg, scale 1.000, mean FSC 8-3.5 A 0.946"
+        ],
+        "mm_8_5": 0.9357,
+        "mm_5_4": 0.9686,
+        "mm_4_3.5": 0.9547,
+        "mm_3.5_3": 0.9118,
+        "mm_3_2.5": 0.6911
+      },
+      {
+        "job": 13,
+        "name": "013_refine3d_D2_on012",
+        "type": "Refine3D",
+        "resolution_a": 2.33,
+        "resolution_interp_a": 2.327,
+        "apix": 0.8704,
+        "box": 450,
+        "cc_mask": 0.873,
+        "mm_fsc05_a": 2.311,
+        "hand_mirrored": true,
+        "dock_log": [
+          "[dock] flipped True, rotation 179.939 deg, scale 1.000, mean FSC 8-3.5 A 0.948"
+        ],
+        "mm_8_5": 0.9365,
+        "mm_5_4": 0.9711,
+        "mm_4_3.5": 0.9605,
+        "mm_3.5_3": 0.9298,
+        "mm_3_2.5": 0.8017
+      },
+      {
+        "job": 16,
+        "name": "016_reconstruct_D2_from014",
+        "type": "Reconstruct",
+        "resolution_a": 2.53,
+        "resolution_interp_a": 2.511,
+        "apix": 0.8704,
+        "box": 450,
+        "cc_mask": 0.8551,
+        "mm_fsc05_a": 2.479,
+        "hand_mirrored": false,
+        "dock_log": [
+          "[dock] flipped False, rotation 179.933 deg, scale 1.000, mean FSC 8-3.5 A 0.952"
+        ],
+        "mm_8_5": 0.9416,
+        "mm_5_4": 0.9735,
+        "mm_4_3.5": 0.9622,
+        "mm_3.5_3": 0.9229,
+        "mm_3_2.5": 0.7286
+      },
+      {
+        "job": 17,
+        "name": "017_refine3d_D2_on015",
+        "type": "Refine3D",
+        "resolution_a": 2.51,
+        "resolution_interp_a": 2.504,
+        "apix": 0.8704,
+        "box": 450,
+        "cc_mask": 0.8566,
+        "mm_fsc05_a": 2.478,
+        "hand_mirrored": false,
+        "dock_log": [
+          "[dock] flipped False, rotation 179.933 deg, scale 1.000, mean FSC 8-3.5 A 0.949"
+        ],
+        "mm_8_5": 0.9375,
+        "mm_5_4": 0.9709,
+        "mm_4_3.5": 0.9601,
+        "mm_3.5_3": 0.9262,
+        "mm_3_2.5": 0.742
+      },
+      {
+        "job": 19,
+        "name": "019_refine3d_D2_on018",
+        "type": "Refine3D",
+        "resolution_a": 2.24,
+        "resolution_interp_a": 2.232,
+        "apix": 0.8704,
+        "box": 450,
+        "cc_mask": 0.8767,
+        "mm_fsc05_a": 2.223,
+        "hand_mirrored": false,
+        "dock_log": [
+          "[dock] flipped False, rotation 0.073 deg, scale 1.000, mean FSC 8-3.5 A 0.951"
+        ],
+        "mm_8_5": 0.938,
+        "mm_5_4": 0.9727,
+        "mm_4_3.5": 0.9641,
+        "mm_3.5_3": 0.9395,
+        "mm_3_2.5": 0.8375
+      }
+    ]
+  },
+  "omit": {
+    "model": "model_E.pdb",
+    "omit": "705-716",
+    "ligand": "PTQ",
+    "rows": [
+      {
+        "job": 13,
+        "name": "013_refine3d_D2_on012",
+        "type": "Refine3D",
+        "apix": 0.8704,
+        "hand_mirrored": true,
+        "q_protein": 0.6635,
+        "q_omit": 0.6616,
+        "q_omit_per_chain": {
+          "A": 0.6609,
+          "B": 0.6609,
+          "C": 0.6609,
+          "D": 0.6636
+        },
+        "q_ligand": 0.6746,
+        "q_ligand_per_copy": {
+          "A": 0.6718,
+          "B": 0.6749,
+          "C": 0.6769,
+          "D": 0.6746
+        },
+        "omit_residues": 48,
+        "mm_fsc05_masked_a": 2.32,
+        "omit_ratio": 0.9971,
+        "ligand_ratio": 1.0167
+      },
+      {
+        "job": 19,
+        "name": "019_refine3d_D2_on018",
+        "type": "Refine3D",
+        "apix": 0.8704,
+        "hand_mirrored": false,
+        "q_protein": 0.6667,
+        "q_omit": 0.6671,
+        "q_omit_per_chain": {
+          "A": 0.6682,
+          "B": 0.6676,
+          "C": 0.6664,
+          "D": 0.6662
+        },
+        "q_ligand": 0.6763,
+        "q_ligand_per_copy": {
+          "A": 0.6758,
+          "B": 0.6766,
+          "C": 0.6784,
+          "D": 0.6743
+        },
+        "omit_residues": 48,
+        "mm_fsc05_masked_a": 2.23,
+        "omit_ratio": 1.0006,
+        "ligand_ratio": 1.0144
+      },
+      {
+        "job": 16,
+        "name": "016_reconstruct_D2_from014",
+        "type": "Reconstruct",
+        "apix": 0.8704,
+        "hand_mirrored": false,
+        "q_protein": 0.6388,
+        "q_omit": 0.6368,
+        "q_omit_per_chain": {
+          "A": 0.6384,
+          "B": 0.6379,
+          "C": 0.635,
+          "D": 0.6359
+        },
+        "q_ligand": 0.6468,
+        "q_ligand_per_copy": {
+          "A": 0.6461,
+          "B": 0.6472,
+          "C": 0.6499,
+          "D": 0.6441
+        },
+        "omit_residues": 48,
+        "mm_fsc05_masked_a": 2.49,
+        "omit_ratio": 0.9968,
+        "ligand_ratio": 1.0125
+      }
+    ]
+  },
+  "nulls": {
+    "real": {
+      "micrographs": 30,
+      "picks": 3567,
+      "per_micrograph_mean": 118.9,
+      "per_micrograph_max": 163,
+      "threshold_median": 7.384,
+      "z_max": 16.84
+    },
+    "null_phase_s0": {
+      "micrographs": 30,
+      "picks": 1,
+      "per_micrograph_mean": 0.033,
+      "per_micrograph_max": 1,
+      "threshold_median": 7.384,
+      "z_max": 7.56
+    }
+  },
+  "interventions": [
+    {
+      "stage": "pick",
+      "kind": "input",
+      "what": "particle diameter: Pick waits (status waiting) until the user gives one"
+    },
+    {
+      "stage": "select",
+      "kind": "decision",
+      "what": "Select's default mode is 'wait': the user chooses the 2D classes (automatic class selection is not relied on)"
+    },
+    {
+      "stage": "initialmodel_auto",
+      "kind": "input",
+      "what": "symmetry: the user's choice (never detected)"
+    },
+    {
+      "stage": "tm_pick",
+      "kind": "not_suggested",
+      "what": "TemplateMatch is not among the next steps offered after job 3"
+    },
+    {
+      "stage": "score",
+      "kind": "hand",
+      "what": "the map of job 11 is mirrored: the user must flip its hand before building a model"
+    }
+  ],
+  "notes": [
+    "002_motionctf_0.68apx: warning: 3 movies skipped, no micrograph made (<micrograph>, <micrograph>, <micrograph>): unreadable, or with fewer frames than the job's first movie - the run log has each reason (\"skipped ...\")",
+    "002_motionctf_0.68apx: warning: 3 of 278 micrographs flagged and kept (CTF fit resolution over 8 \u00c5: 3): not left out, as leaving them out was not shown to help - a limit on this page's micrograph panel leaves them out",
+    "281 movies deleted after MotionCtf (config delete_movies_after_motion, marked scratch copy)",
+    "004_pick_blob150: warning: 8 of 264 micrographs have no candidate above the highest peak of 4 phase-randomised copies of themselves, so their picks are not told from noise (e.g. <micrograph>, <micrograph>, <micrograph>): look at them - an empty hole, carbon or a contamin",
+    "008_initialmodel_D2_sgd_from007: warning: directional FSC: 100% of the cones reach Nyquist (9.56 A): anisotropy is not measured at this pixel size (cFAR / sphericity read as isotropic regardless)",
+    "010_extract_576px_to450_0.87apx_f16_sel007_rc008: warning: the box size asked for was changed (rounded to the nearest FFT-friendly size, a saved box at most the raw box): box 448 px -> 450 px",
+    "015_extract_576px_to450_0.87apx_f16: warning: the box size asked for was changed (rounded to the nearest FFT-friendly size, a saved box at most the raw box): box 448 px -> 450 px",
+    "017_refine3d_D2_on015: warning: the reference's header gives exactly 1.000 A/px (particles 0.870 A/px): if that is a default, not its pixel size, import it with its real pixel size (Import a map)"
+  ],
+  "template": {
+    "diameter_a": 0.0,
+    "omit_sphere": [
+      -31.52,
+      16.32,
+      -32.26,
+      12.0
+    ],
+    "flip_hand": false,
+    "note": "model T (the other set's deposited model), protein only, residues 705-716 deleted in every chain; ModelMap 3.0 A, 1.0 A/px, D2"
+  },
+  "summary": {
+    "total_C_s": 1070.7,
+    "total_T_s": 1434.7,
+    "shared_s": 618.1,
+    "after_shared_C_s": 452.6,
+    "after_shared_T_s": 816.6,
+    "ratio_total_C_over_T": 0.746,
+    "ratio_after_shared_C_over_T": 0.554,
+    "gpu_hours_C": 0.2972,
+    "gpu_hours_T": 0.3979,
+    "clean": {
+      "shared": false,
+      "C": true,
+      "T": true
+    },
+    "final_job_C": 13,
+    "mm_fsc05_a_C": 2.311,
+    "omit_ratio_C": 0.9971,
+    "ligand_ratio_C": 1.0167,
+    "final_job_T": 19,
+    "mm_fsc05_a_T": 2.223,
+    "omit_ratio_T": 1.0006,
+    "ligand_ratio_T": 1.0144
+  }
+}

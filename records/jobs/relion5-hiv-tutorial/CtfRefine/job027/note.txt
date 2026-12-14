@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Sat Mar 16 17:40:02 2024
+ ++++ with the following command(s): 
+`which relion_tomo_refine_ctf_mpi` --p Select/remove-dups2/particles.star --t Denoise/job008/tomograms.star --ref1 Reconstruct/job025/half1.mrc --ref2 Reconstruct/job025/half2.mrc --mask mask_align.mrc --fsc PostProcess/job026/postprocess.star --theme classic --o CtfRefine/job027/ --b 512 --do_defocus --d0 -3000 --d1 3000 --do_reg_defocus --lambda 0.1 --do_scale --per_frame_scale --j 12  --pipeline_control CtfRefine/job027/
+ ++++ 

@@ -1,0 +1,654 @@
+{
+  "betagal": {
+    "verdicts": {
+      "A": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "pass",
+        "flags": [],
+        "q_detail": [
+          {
+            "comparator": "expert (RELION tutorial job019)",
+            "ref": 3.129,
+            "mine_at_its_nyquist": 2.973,
+            "ok": true
+          },
+          {
+            "comparator": "RELION Schemes",
+            "ref": 3.509,
+            "mine_at_its_nyquist": 3.486,
+            "ok": true
+          }
+        ],
+        "cc8": 0.979,
+        "mm05_20": 2.973,
+        "mm05_first": 2.973,
+        "reported": 2.93
+      },
+      "B1": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "pass",
+        "flags": [],
+        "q_detail": [
+          {
+            "comparator": "expert (RELION tutorial job019)",
+            "ref": 3.129,
+            "mine_at_its_nyquist": 2.975,
+            "ok": true
+          },
+          {
+            "comparator": "RELION Schemes",
+            "ref": 3.509,
+            "mine_at_its_nyquist": 3.486,
+            "ok": true
+          }
+        ],
+        "cc8": 0.9798,
+        "mm05_20": 2.975,
+        "mm05_first": 2.975,
+        "reported": 2.93
+      },
+      "B2": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "pass",
+        "flags": [],
+        "q_detail": [
+          {
+            "comparator": "expert (RELION tutorial job019)",
+            "ref": 3.129,
+            "mine_at_its_nyquist": 2.974,
+            "ok": true
+          },
+          {
+            "comparator": "RELION Schemes",
+            "ref": 3.509,
+            "mine_at_its_nyquist": 3.486,
+            "ok": true
+          }
+        ],
+        "cc8": 0.9809,
+        "mm05_20": 2.974,
+        "mm05_first": 2.974,
+        "reported": 2.93
+      },
+      "B3": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "pass",
+        "flags": [],
+        "q_detail": [
+          {
+            "comparator": "expert (RELION tutorial job019)",
+            "ref": 3.129,
+            "mine_at_its_nyquist": 2.976,
+            "ok": true
+          },
+          {
+            "comparator": "RELION Schemes",
+            "ref": 3.509,
+            "mine_at_its_nyquist": 3.486,
+            "ok": true
+          }
+        ],
+        "cc8": 0.9795,
+        "mm05_20": 2.976,
+        "mm05_first": 2.976,
+        "reported": 2.93
+      },
+      "R": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "pass",
+        "flags": [],
+        "q_detail": [
+          {
+            "comparator": "expert (RELION tutorial job019)",
+            "ref": 3.129,
+            "mine_at_its_nyquist": 3.146,
+            "ok": true
+          },
+          {
+            "comparator": "RELION Schemes",
+            "ref": 3.509,
+            "mine_at_its_nyquist": 3.486,
+            "ok": true
+          }
+        ],
+        "cc8": 0.978,
+        "mm05_20": 3.146,
+        "mm05_first": 3.146,
+        "reported": 3.16
+      },
+      "C": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "pass",
+        "flags": [],
+        "q_detail": [
+          {
+            "comparator": "expert (RELION tutorial job019)",
+            "ref": 3.129,
+            "mine_at_its_nyquist": 2.985,
+            "ok": true
+          },
+          {
+            "comparator": "RELION Schemes",
+            "ref": 3.509,
+            "mine_at_its_nyquist": 3.486,
+            "ok": true
+          }
+        ],
+        "cc8": 0.9796,
+        "mm05_20": 2.985,
+        "mm05_first": 2.985,
+        "reported": 2.99
+      },
+      "RELION": {
+        "U": true,
+        "C": true,
+        "cc8": 0.9686,
+        "mm05_20": 3.509,
+        "mm05_first": 3.509,
+        "reported": 3.485538,
+        "flags": [
+          "2679 particles selected: under the proc Scheme's 5000 for 3D (the Scheme would wait for more movies); the route went on"
+        ]
+      },
+      "deposited": {
+        "C": true,
+        "cc8": 1.0,
+        "mm05_20": 2.089,
+        "mm05_first": 2.089,
+        "reported": 1.9
+      }
+    },
+    "comparators": [
+      [
+        "expert (RELION tutorial job019)",
+        3.129,
+        0.0
+      ],
+      [
+        "RELION Schemes",
+        3.509,
+        3.486
+      ]
+    ]
+  },
+  "t20s": {
+    "verdicts": {
+      "A": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "pass",
+        "flags": [],
+        "q_detail": [],
+        "cc8": 0.9741,
+        "mm05_20": 2.975,
+        "mm05_first": 2.975,
+        "reported": 2.94
+      },
+      "B1": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "pass",
+        "flags": [],
+        "q_detail": [],
+        "cc8": 0.9694,
+        "mm05_20": 3.355,
+        "mm05_first": 3.355,
+        "reported": 3.38
+      },
+      "B2": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "pass",
+        "flags": [],
+        "q_detail": [],
+        "cc8": 0.9798,
+        "mm05_20": 2.962,
+        "mm05_first": 2.962,
+        "reported": 2.85
+      },
+      "B3": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "pass",
+        "flags": [],
+        "q_detail": [],
+        "cc8": 0.9778,
+        "mm05_20": 2.973,
+        "mm05_first": 2.973,
+        "reported": 2.96
+      },
+      "R": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "pass",
+        "flags": [],
+        "q_detail": [],
+        "cc8": 0.9756,
+        "mm05_20": 3.091,
+        "mm05_first": 3.091,
+        "reported": 2.96
+      },
+      "C": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "pass",
+        "flags": [],
+        "q_detail": [],
+        "cc8": 0.9757,
+        "mm05_20": 2.991,
+        "mm05_first": 2.991,
+        "reported": 2.96
+      },
+      "RELION": {
+        "U": true,
+        "C": false,
+        "cc8": 0.2803,
+        "mm05_20": 19.492,
+        "mm05_first": 32.134,
+        "reported": 4.267544,
+        "flags": [
+          "2967 particles selected: under the proc Scheme's 5000 for 3D (the Scheme would wait for more movies); the route went on"
+        ]
+      },
+      "deposited": {
+        "C": true,
+        "cc8": 1.0,
+        "mm05_20": 2.826,
+        "mm05_first": 2.826,
+        "reported": 2.8
+      }
+    },
+    "comparators": []
+  },
+  "10028": {
+    "verdicts": {
+      "A": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "pass",
+        "flags": [],
+        "q_detail": [
+          {
+            "comparator": "RELION Schemes",
+            "ref": 4.994,
+            "mine_at_its_nyquist": 4.103,
+            "ok": true
+          }
+        ],
+        "cc8": 0.9476,
+        "mm05_20": 4.103,
+        "mm05_first": 4.103,
+        "reported": 3.89
+      },
+      "B1": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "pass",
+        "flags": [],
+        "q_detail": [
+          {
+            "comparator": "RELION Schemes",
+            "ref": 4.994,
+            "mine_at_its_nyquist": 4.095,
+            "ok": true
+          }
+        ],
+        "cc8": 0.9478,
+        "mm05_20": 4.095,
+        "mm05_first": 4.095,
+        "reported": 3.89
+      },
+      "B2": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "pass",
+        "flags": [],
+        "q_detail": [
+          {
+            "comparator": "RELION Schemes",
+            "ref": 4.994,
+            "mine_at_its_nyquist": 4.107,
+            "ok": true
+          }
+        ],
+        "cc8": 0.9496,
+        "mm05_20": 4.107,
+        "mm05_first": 4.107,
+        "reported": 3.89
+      },
+      "B3": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "fail U",
+        "flags": [
+          "select_R: select rule relaxed to 15.0 A: at 10.0 A it kept fewer than 3 classes"
+        ],
+        "q_detail": [
+          {
+            "comparator": "RELION Schemes",
+            "ref": 4.994,
+            "mine_at_its_nyquist": 4.092,
+            "ok": true
+          }
+        ],
+        "cc8": 0.9478,
+        "mm05_20": 4.092,
+        "mm05_first": 4.092,
+        "reported": 3.89
+      },
+      "R": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "fail U",
+        "flags": [
+          "select_R: select rule relaxed to 15.0 A: at 10.0 A it kept fewer than 3 classes"
+        ],
+        "q_detail": [
+          {
+            "comparator": "RELION Schemes",
+            "ref": 4.994,
+            "mine_at_its_nyquist": 4.402,
+            "ok": true
+          }
+        ],
+        "cc8": 0.943,
+        "mm05_20": 4.402,
+        "mm05_first": 4.402,
+        "reported": 4.16
+      },
+      "C": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "pass",
+        "flags": [],
+        "q_detail": [
+          {
+            "comparator": "RELION Schemes",
+            "ref": 4.994,
+            "mine_at_its_nyquist": 4.156,
+            "ok": true
+          }
+        ],
+        "cc8": 0.9484,
+        "mm05_20": 4.156,
+        "mm05_first": 4.156,
+        "reported": 3.94
+      },
+      "RELION": {
+        "U": true,
+        "C": true,
+        "cc8": 0.919,
+        "mm05_20": 4.994,
+        "mm05_first": 4.994,
+        "reported": 4.62374,
+        "flags": []
+      },
+      "deposited": {
+        "C": true,
+        "cc8": 0.9998,
+        "mm05_20": 3.356,
+        "mm05_first": 3.356,
+        "reported": 3.2
+      }
+    },
+    "comparators": [
+      [
+        "RELION Schemes",
+        4.994,
+        3.506
+      ]
+    ]
+  },
+  "10345": {
+    "verdicts": {
+      "A": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "pass",
+        "flags": [],
+        "q_detail": [],
+        "cc8": 0.8467,
+        "mm05_20": 8.068,
+        "mm05_first": 8.068,
+        "reported": 7.45
+      },
+      "B1": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "pass",
+        "flags": [],
+        "q_detail": [],
+        "cc8": 0.9675,
+        "mm05_20": 4.649,
+        "mm05_first": 4.649,
+        "reported": 4.56
+      },
+      "B2": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "pass",
+        "flags": [],
+        "q_detail": [],
+        "cc8": 0.9224,
+        "mm05_20": 7.013,
+        "mm05_first": 7.013,
+        "reported": 6.35
+      },
+      "B3": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "fail U",
+        "flags": [
+          "select_R: select rule relaxed to 20.0 A: at 10.0 A it kept fewer than 3 classes"
+        ],
+        "q_detail": [],
+        "cc8": 0.7805,
+        "mm05_20": 9.533,
+        "mm05_first": 9.533,
+        "reported": 9.93
+      },
+      "R": {
+        "U": true,
+        "C": false,
+        "Q": false,
+        "passes": false,
+        "old": "fail U, Q",
+        "flags": [
+          "select_R: select rule relaxed to 20.0 A: at 10.0 A it kept fewer than 3 classes"
+        ],
+        "q_detail": [],
+        "cc8": 0.5214,
+        "mm05_20": 13.328,
+        "mm05_first": 13.328,
+        "reported": 19.37
+      },
+      "C": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "pass",
+        "flags": [],
+        "q_detail": [],
+        "cc8": 0.9319,
+        "mm05_20": 7.256,
+        "mm05_first": 7.256,
+        "reported": 7.04
+      },
+      "RELION": {
+        "U": true,
+        "C": false,
+        "cc8": 0.4256,
+        "mm05_20": 18.995,
+        "mm05_first": 19.882,
+        "reported": 22.596033,
+        "flags": [
+          "class ranker at 0.25 kept no particles: threshold lowered",
+          "class ranker at 0.15 kept no particles: threshold lowered",
+          "3509 particles selected: under the proc Scheme's 5000 for 3D (the Scheme would wait for more movies); the route went on"
+        ]
+      },
+      "deposited": {
+        "C": true,
+        "cc8": 0.9999,
+        "mm05_20": 3.607,
+        "mm05_first": 3.607,
+        "reported": 3.51
+      }
+    },
+    "comparators": []
+  },
+  "10444": {
+    "verdicts": {
+      "A": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "fail C",
+        "flags": [],
+        "q_detail": [],
+        "cc8": 0.7302,
+        "mm05_20": 7.689,
+        "mm05_first": 101.672,
+        "reported": 3.43
+      },
+      "B1": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "fail C",
+        "flags": [],
+        "q_detail": [],
+        "cc8": 0.7395,
+        "mm05_20": 7.662,
+        "mm05_first": 7.662,
+        "reported": 3.28
+      },
+      "B2": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "fail C",
+        "flags": [],
+        "q_detail": [],
+        "cc8": 0.7497,
+        "mm05_20": 7.603,
+        "mm05_first": 101.116,
+        "reported": 3.21
+      },
+      "B3": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "fail C, U",
+        "flags": [],
+        "q_detail": [],
+        "cc8": 0.7857,
+        "mm05_20": 7.597,
+        "mm05_first": 7.597,
+        "reported": 3.25
+      },
+      "R": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "fail C",
+        "flags": [],
+        "q_detail": [],
+        "cc8": 0.7381,
+        "mm05_20": 7.708,
+        "mm05_first": 102.861,
+        "reported": 3.4
+      },
+      "C": {
+        "U": true,
+        "C": true,
+        "Q": true,
+        "passes": true,
+        "old": "fail C",
+        "flags": [],
+        "q_detail": [],
+        "cc8": 0.7235,
+        "mm05_20": 7.662,
+        "mm05_first": 102.841,
+        "reported": 3.36
+      },
+      "RELION": {
+        "U": true,
+        "C": false,
+        "cc8": 0.1755,
+        "mm05_20": 19.242,
+        "mm05_first": 29.307,
+        "reported": 6.91666,
+        "flags": [
+          "1 particles selected: under the proc Scheme's 5000 for 3D (the Scheme would wait for more movies); the route went on",
+          "class ranker at 0.25 kept no particles: threshold lowered",
+          "class ranker at 0.15 kept no particles: threshold lowered"
+        ]
+      },
+      "deposited": {
+        "C": true,
+        "cc8": 0.9999,
+        "mm05_20": 2.666,
+        "mm05_first": 2.666,
+        "reported": 2.66
+      }
+    },
+    "comparators": []
+  }
+}

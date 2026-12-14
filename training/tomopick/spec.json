@@ -1,0 +1,219 @@
+{
+ "note": "Cases of the pretrained tomogram picker (celeris/tomopicknet.pt): CryoET Data Portal datasets (CC0 1.0). The datasets, their split and the label kinds are those recorded in the shipped file's metadata and celeris/licenses/NOTICE 4a; the per-case class names, processing and run caps are the portal's object names and tomogram types for those datasets. Test depositions 10000, 10003, 10300 and 10334 and the CZII challenge's private test are in no case.",
+ "apix": 10.0,
+ "cases": [
+  {
+   "case": "t_10439",
+   "dataset": 10439,
+   "split": "train",
+   "family": "simulated",
+   "kind": "simulated",
+   "processing": [
+    "raw"
+   ],
+   "labels": "all",
+   "dense": "dark",
+   "classes": {
+    "cytosolic ribosome": "ribosome",
+    "virus-like capsid": "virus-like-particle",
+    "groel-groes complex": "groel",
+    "*": "generic"
+   },
+   "diameters": {
+    "nucleosome": 110,
+    "major vault protein": 400,
+    "alkaline phosphatase, placental type": 100
+   }
+  },
+  {
+   "case": "t_10441",
+   "dataset": 10441,
+   "split": "train",
+   "family": "simulated",
+   "kind": "simulated",
+   "processing": [
+    "raw"
+   ],
+   "labels": "all",
+   "dense": "dark",
+   "classes": {
+    "ferritin complex": "apo-ferritin",
+    "beta-amylase": "beta-amylase",
+    "beta-galactosidase": "beta-galactosidase",
+    "cytosolic ribosome": "ribosome",
+    "thyroglobulin": "thyroglobulin",
+    "virus-like capsid": "virus-like-particle"
+   }
+  },
+  {
+   "case": "t_10440",
+   "dataset": 10440,
+   "split": "train",
+   "family": "phantom",
+   "kind": "phantom",
+   "processing": [
+    "denoised"
+   ],
+   "voxel": 10.012,
+   "labels": "gt",
+   "dense": "dark",
+   "classes": {
+    "ferritin complex": "apo-ferritin",
+    "beta-amylase": "beta-amylase",
+    "beta-galactosidase": "beta-galactosidase",
+    "cytosolic ribosome": "ribosome",
+    "thyroglobulin": "thyroglobulin",
+    "virus-like capsid": "virus-like-particle"
+   }
+  },
+  {
+   "case": "t_10004",
+   "dataset": 10004,
+   "split": "train",
+   "family": "c_elegans",
+   "kind": "cell",
+   "max_runs": 20,
+   "processing": [
+    "raw"
+   ],
+   "labels": "all",
+   "dense": "dark",
+   "classes": {
+    "cytosolic ribosome": "ribosome"
+   }
+  },
+  {
+   "case": "t_10007",
+   "dataset": 10007,
+   "split": "train",
+   "family": "yeast",
+   "kind": "cell",
+   "max_runs": 20,
+   "processing": [
+    "denoised"
+   ],
+   "labels": "all",
+   "dense": "dark",
+   "classes": {
+    "cytosolic ribosome": "ribosome"
+   }
+  },
+  {
+   "case": "t_10008",
+   "dataset": 10008,
+   "split": "train",
+   "family": "hdcr",
+   "kind": "cell",
+   "max_runs": 20,
+   "processing": [
+    "denoised"
+   ],
+   "labels": "all",
+   "dense": "dark",
+   "classes": {
+    "cytosolic ribosome": "ribosome"
+   }
+  },
+  {
+   "case": "t_10442",
+   "dataset": 10442,
+   "split": "train",
+   "family": "syn3a",
+   "kind": "cell",
+   "max_runs": 20,
+   "processing": [
+    "denoised"
+   ],
+   "labels": "all",
+   "dense": "dark",
+   "classes": {
+    "cytosolic ribosome": "ribosome"
+   }
+  },
+  {
+   "case": "t_10455",
+   "dataset": 10455,
+   "split": "train",
+   "family": "pp7",
+   "kind": "cell",
+   "max_runs": 20,
+   "processing": [
+    "denoised"
+   ],
+   "labels": "all",
+   "dense": "dark",
+   "classes": {
+    "capsid protein": "virus-like-particle"
+   }
+  },
+  {
+   "case": "t_10493",
+   "dataset": 10493,
+   "split": "train",
+   "family": "pp7",
+   "kind": "cell",
+   "max_runs": 20,
+   "processing": [
+    "denoised"
+   ],
+   "labels": "all",
+   "dense": "dark",
+   "classes": {
+    "capsid protein": "virus-like-particle",
+    "chaperonin groel": "groel"
+   }
+  },
+  {
+   "case": "t_10494",
+   "dataset": 10494,
+   "split": "train",
+   "family": "pp7",
+   "kind": "cell",
+   "max_runs": 20,
+   "processing": [
+    "denoised"
+   ],
+   "labels": "all",
+   "dense": "dark",
+   "classes": {
+    "capsid protein": "virus-like-particle"
+   }
+  },
+  {
+   "case": "v_10445",
+   "dataset": 10445,
+   "split": "val",
+   "family": "phantom",
+   "kind": "phantom",
+   "processing": [
+    "denoised"
+   ],
+   "voxel": 10.012,
+   "labels": "gt",
+   "dense": "dark",
+   "classes": {
+    "ferritin complex": "apo-ferritin",
+    "beta-amylase": "beta-amylase",
+    "beta-galactosidase": "beta-galactosidase",
+    "cytosolic ribosome": "ribosome",
+    "thyroglobulin": "thyroglobulin",
+    "virus-like capsid": "virus-like-particle"
+   }
+  },
+  {
+   "case": "v_10426",
+   "dataset": 10426,
+   "split": "val",
+   "family": "unroofed",
+   "kind": "cell",
+   "processing": [
+    "filtered"
+   ],
+   "labels": "gt",
+   "dense": "dark",
+   "classes": {
+    "cytosolic ribosome": "ribosome"
+   }
+  }
+ ]
+}

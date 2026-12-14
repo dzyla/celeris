@@ -1,0 +1,99 @@
+/*
+ * Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+ * SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+ * Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+ * terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+ */
+
+/* The installer's window (install_page.py): the dashboard's colours (project.html) and type. */
+:root {
+  --plane: #0E1014; --surface: #161920; --well: #1D212A; --line: #272C36; --field-line: #6C7380;
+  --ink: #ECEEF1; --ink2: #A3A9B5; --ink3: #8A919E;
+  --data: #3CCFE0; --on-data: #062227; --good: #3FB37F; --you: #F2B33D; --bad: #EE6267;
+  --font: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --pad: clamp(24px, 5vw, 56px);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: grid; grid-template-columns: minmax(300px, 41%) 1fr; background: var(--surface); color: var(--ink);
+       font: 16px/1.5 var(--font); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+h1, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+:focus-visible { outline: 2px solid var(--data); outline-offset: 2px; }
+#screen:focus { outline: none; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* the map */
+aside { position: relative; display: flex; flex-direction: column; min-height: 0; background: var(--plane); overflow: hidden; }
+.inst-brand { display: flex; align-items: center; gap: 11px; padding: 24px 28px 0; font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+.inst-brand img { display: block; }
+#map { flex: 1; min-height: 0; width: 100%; cursor: grab; touch-action: none; }
+#map:active { cursor: grabbing; }
+
+/* the steps */
+main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#screen { flex: 1; min-height: 0; overflow-y: auto; padding: clamp(28px, 11vh, 84px) var(--pad) 20px; }
+h1 { font-size: 29px; line-height: 1.2; font-weight: 600; letter-spacing: -.015em; text-wrap: balance; margin-bottom: 14px; }
+.text { max-width: 62ch; color: var(--ink2); margin-bottom: 12px; overflow-wrap: anywhere; text-wrap: pretty; }
+.text.first { color: var(--ink); }
+.text.warn { color: var(--you); }
+.text a { color: var(--data); text-underline-offset: 2px; }
+#actions { display: flex; flex-wrap: wrap; gap: 12px; padding: 18px var(--pad) clamp(22px, 5vh, 40px); }
+#actions:empty { display: none; }
+button { font: inherit; font-size: 15px; color: var(--ink); background: var(--well); border: 1px solid var(--field-line); border-radius: 8px;
+         padding: 9px 18px; min-height: 42px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--ink2); }
+button.go { background: var(--data); border-color: var(--data); color: var(--on-data); font-weight: 700; padding-inline: 24px; }
+button.go:hover:not(:disabled) { background: #62DAE8; border-color: #62DAE8; }
+button.quiet { background: none; border-color: transparent; color: var(--ink2); }
+button.quiet:hover:not(:disabled) { color: var(--ink); }
+button:disabled { opacity: .45; cursor: default; }
+
+/* what was found */
+dl.found { margin-top: 8px; max-width: 620px; }
+dl.found > div { display: grid; grid-template-columns: 96px 1fr; gap: 2px 16px; padding: 11px 0; border-top: 1px solid var(--line); }
+dl.found > div.more { border-top: 0; padding-top: 0; margin-top: -5px; }
+dl.found dt { color: var(--ink3); }
+dl.found .mark { display: flex; gap: 7px; color: var(--ink2); font-size: 14px; }
+.mark svg, .steps svg { flex: none; }
+.ok svg { color: var(--good); } .warn svg { color: var(--you); }
+.mark svg { margin-top: 3px; }
+
+/* a folder, a name */
+.field { display: flex; gap: 10px; max-width: 620px; margin: 20px 0 6px; }
+input[type=text] { flex: 1; min-width: 0; font: inherit; font-size: 15px; color: var(--ink); background: var(--plane); border: 1px solid var(--field-line);
+                   border-radius: 8px; padding: 9px 12px; min-height: 42px; }
+
+[hidden] { display: none !important; }
+.whole { white-space: nowrap; }
+
+/* a choice */
+.choice { display: grid; grid-template-columns: 20px 1fr; gap: 0 12px; align-items: baseline; max-width: 560px; padding: 14px 16px; border: 1px solid var(--line);
+          border-radius: 8px; cursor: pointer; }
+.choice + .choice { margin-top: 10px; }
+.choice:has(input:checked) { border-color: var(--data); background: var(--plane); }
+.choice input { accent-color: var(--data); width: 16px; height: 16px; margin: 0; align-self: center; }
+.choice b { font-weight: 600; }
+.choice span { grid-column: 2; color: var(--ink2); font-size: 14.5px; }
+fieldset { border: 0; margin: 18px 0 0; padding: 0; min-width: 0; }
+legend { padding: 0; }
+
+/* the installation */
+.steps { list-style: none; max-width: 560px; margin-top: 10px; }
+.steps li { display: grid; grid-template-columns: 22px 1fr auto; gap: 12px; align-items: center; min-height: 44px; color: var(--ink3); }
+.steps li.run, .steps li.done { color: var(--ink); }
+.steps li.run { font-weight: 600; }
+.steps li.done svg { color: var(--good); } .steps li.fail svg { color: var(--bad); }
+.steps .how { color: var(--ink2); font-weight: 400; font-size: 14.5px; }
+.inst-bar { height: 6px; max-width: 560px; margin: 22px 0 14px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.inst-bar i { display: block; height: 100%; width: 100%; background: var(--data); border-radius: 3px; transform-origin: 0 50%; transition: transform .9s ease-out; }
+.inst-spin { animation: turn 1s linear infinite; transform-origin: 50% 50%; color: var(--data); }
+@keyframes turn { to { transform: rotate(360deg); } }
+
+@media (max-width: 760px) {
+  body { grid-template-columns: 1fr; grid-template-rows: 220px 1fr; }
+  .inst-brand { position: absolute; padding: 18px 20px; }
+  #screen { padding-top: 26px; }
+}
+@media (max-height: 560px) { #screen { padding-top: 24px; } }
+@media (prefers-reduced-motion: reduce) { .inst-spin { animation: none; } .inst-bar i { transition: none; } }

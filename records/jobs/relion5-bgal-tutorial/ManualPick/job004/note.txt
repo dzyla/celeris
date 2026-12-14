@@ -1,0 +1,10 @@
+
+ ++++ Executing new job on Thu Oct 19 09:32:35 2023
+ ++++ with the following command(s): 
+`which relion_manualpick` --i CtfFind/job003/micrographs_ctf.star --odir ManualPick/job004/ --pickname manualpick --allow_save   --fast_save --selection ManualPick/job004/micrographs_selected.star --scale 0.25 --sigma_contrast 3 --black 0 --white 0 --topaz_denoise --particle_diameter 200  --pipeline_control ManualPick/job004/
+ ++++ 
+
+ ++++ Executing new job on Thu Oct 19 09:33:44 2023
+ ++++ with the following command(s): 
+`which relion_manualpick` --i CtfFind/job003/micrographs_ctf.star --odir ManualPick/job004/ --pickname manualpick --allow_save   --fast_save --selection ManualPick/job004/micrographs_selected.star --scale 0.25 --sigma_contrast 3 --black 0 --white 0 --topaz_denoise --particle_diameter 200  --pipeline_control ManualPick/job004/
+ ++++ 

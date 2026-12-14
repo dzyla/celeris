@@ -1,0 +1,389 @@
+{
+  "script": "scripts/multigpu_determinism.py",
+  "arguments": {
+    "case": "case_A",
+    "cmd": "compare",
+    "project": "<private>",
+    "arms": "<private>",
+    "ref": "g1a",
+    "repeat": "g1b"
+  },
+  "comparator_commit": "21be6e8a",
+  "run_commits": [
+    "45665870",
+    "17cfcf2f (arm g2pre, before the fix)"
+  ],
+  "sym": "D7",
+  "ref": "g1a",
+  "repeat": "g1b",
+  "arms": {
+    "g1a": {
+      "arm": "g1a",
+      "gpus": 1,
+      "used_gpus": 1,
+      "shares": 1,
+      "model": "NVIDIA RTX PRO 4000 Blackwell",
+      "seconds": 240.9,
+      "sym": "D7",
+      "resolution_a": 2.96,
+      "box": 288,
+      "box_capped": null,
+      "memory_fallback": null
+    },
+    "g2a": {
+      "arm": "g2a",
+      "gpus": 2,
+      "used_gpus": 2,
+      "shares": 2,
+      "model": "NVIDIA RTX PRO 4000 Blackwell",
+      "seconds": 154.9,
+      "sym": "D7",
+      "resolution_a": 2.96,
+      "box": 288,
+      "box_capped": null,
+      "memory_fallback": null
+    },
+    "g1b": {
+      "arm": "g1b",
+      "gpus": 1,
+      "used_gpus": 1,
+      "shares": 1,
+      "model": "NVIDIA RTX PRO 4000 Blackwell",
+      "seconds": 127.4,
+      "sym": "D7",
+      "resolution_a": 2.96,
+      "box": 288,
+      "box_capped": null,
+      "memory_fallback": null
+    },
+    "g2b": {
+      "arm": "g2b",
+      "gpus": 2,
+      "used_gpus": 2,
+      "shares": 2,
+      "model": "NVIDIA RTX PRO 4000 Blackwell",
+      "seconds": 123.5,
+      "sym": "D7",
+      "resolution_a": 2.96,
+      "box": 288,
+      "box_capped": null,
+      "memory_fallback": null
+    },
+    "g2pre": {
+      "arm": "g2pre",
+      "gpus": 2,
+      "used_gpus": 2,
+      "shares": 2,
+      "model": "NVIDIA RTX PRO 4000 Blackwell",
+      "seconds": 120.5,
+      "sym": "D7",
+      "resolution_a": 2.96,
+      "box": 288,
+      "box_capped": null,
+      "memory_fallback": null,
+      "code": "before the fix (17cfcf2f)"
+    }
+  },
+  "diffs": {
+    "g2a": {
+      "gpus": 2,
+      "ref_gpus": 1,
+      "seconds": 154.9,
+      "ref_seconds": 240.9,
+      "memory_fallback": null,
+      "box": [
+        288,
+        288
+      ],
+      "box_capped": false,
+      "box_a": 378.71999999999997,
+      "sym": [
+        "D7",
+        "D7"
+      ],
+      "used_gpus": 2,
+      "shares": 2,
+      "poses": {
+        "particles": 10074,
+        "identical": 0.0002977963073257892,
+        "angle_deg_median": 0.0,
+        "angle_deg_p99": 0.0,
+        "angle_deg_max": 0.7071152173639519,
+        "angle_sym_deg_max": 0.7071152173639519,
+        "over_0p1_deg": 0.001886043279729998,
+        "over_1_deg": 0.0,
+        "over_10_deg": 0.0,
+        "shift_a_median": 2.1833020582562312e-05,
+        "shift_a_max": 0.12577325105667114,
+        "over_0p5_a": 0.0,
+        "half_same": 1.0,
+        "used_same": 1.0,
+        "scale_absdiff_max": 0.005814790725708008
+      },
+      "maps": {
+        "half1": {
+          "cc": 0.9999828029269168,
+          "one_minus_cc": 1.7197073083230485e-05,
+          "max_abs_rel": 0.0021108797795812836,
+          "rms_rel": 0.005864630864289222
+        },
+        "half2": {
+          "cc": 0.9999999997127111,
+          "one_minus_cc": 2.8728885936857296e-10,
+          "max_abs_rel": 9.506662175678692e-06,
+          "rms_rel": 2.397673955401223e-05
+        },
+        "map": {
+          "cc": 0.999999797499824,
+          "one_minus_cc": 2.0250017596090686e-07,
+          "max_abs_rel": 0.007639439906337469,
+          "rms_rel": 0.0006348061014221719
+        }
+      },
+      "maps_missing": [],
+      "fsc": {
+        "resolution_a": [
+          2.959,
+          2.959
+        ],
+        "missing": [],
+        "same_shells": true,
+        "core_max_absdiff": 0.00028999999999995696,
+        "corrected_max_absdiff": 0.00032999999999999696,
+        "edge_shell_max_absdiff": 0.0003399999999999792,
+        "loose_max_absdiff": 0.0004800000000000082,
+        "regularised_max_absdiff": 0.00030000000000002247,
+        "spherical_max_absdiff": 0.00030000000000000165,
+        "tight_max_absdiff": 0.0003499999999999892,
+        "unmasked_max_absdiff": 0.00023000000000000798
+      },
+      "verdict": []
+    },
+    "g1b": {
+      "gpus": 1,
+      "ref_gpus": 1,
+      "seconds": 127.4,
+      "ref_seconds": 240.9,
+      "memory_fallback": null,
+      "box": [
+        288,
+        288
+      ],
+      "box_capped": false,
+      "box_a": 378.71999999999997,
+      "sym": [
+        "D7",
+        "D7"
+      ],
+      "used_gpus": 1,
+      "shares": 1,
+      "poses": {
+        "particles": 10074,
+        "identical": 0.0002977963073257892,
+        "angle_deg_median": 0.0,
+        "angle_deg_p99": 0.0,
+        "angle_deg_max": 0.7071152173639519,
+        "angle_sym_deg_max": 0.7071152173639519,
+        "over_0p1_deg": 0.001886043279729998,
+        "over_1_deg": 0.0,
+        "over_10_deg": 0.0,
+        "shift_a_median": 2.133342786692083e-05,
+        "shift_a_max": 0.125773623585701,
+        "over_0p5_a": 0.0,
+        "half_same": 1.0,
+        "used_same": 1.0,
+        "scale_absdiff_max": 0.005814492702484131
+      },
+      "maps": {
+        "half1": {
+          "cc": 0.9999828030613275,
+          "one_minus_cc": 1.7196938672525697e-05,
+          "max_abs_rel": 0.0021111414419434866,
+          "rms_rel": 0.005864608866274982
+        },
+        "half2": {
+          "cc": 0.9999999996484857,
+          "one_minus_cc": 3.515142621424161e-10,
+          "max_abs_rel": 9.546697889282239e-06,
+          "rms_rel": 2.6514692972971266e-05
+        },
+        "map": {
+          "cc": 0.9999997975060595,
+          "one_minus_cc": 2.0249394050431135e-07,
+          "max_abs_rel": 0.007639463623013878,
+          "rms_rel": 0.0006347933660106554
+        }
+      },
+      "maps_missing": [],
+      "fsc": {
+        "resolution_a": [
+          2.959,
+          2.959
+        ],
+        "missing": [],
+        "same_shells": true,
+        "core_max_absdiff": 0.00028999999999995696,
+        "corrected_max_absdiff": 0.00032999999999999696,
+        "edge_shell_max_absdiff": 0.0003399999999999792,
+        "loose_max_absdiff": 0.0004800000000000082,
+        "regularised_max_absdiff": 0.00030000000000002247,
+        "spherical_max_absdiff": 0.00030000000000000165,
+        "tight_max_absdiff": 0.0003499999999999892,
+        "unmasked_max_absdiff": 0.00023000000000000798
+      },
+      "verdict": []
+    },
+    "g2b": {
+      "gpus": 2,
+      "ref_gpus": 1,
+      "seconds": 123.5,
+      "ref_seconds": 240.9,
+      "memory_fallback": null,
+      "box": [
+        288,
+        288
+      ],
+      "box_capped": false,
+      "box_a": 378.71999999999997,
+      "sym": [
+        "D7",
+        "D7"
+      ],
+      "used_gpus": 2,
+      "shares": 2,
+      "poses": {
+        "particles": 10074,
+        "identical": 0.0002977963073257892,
+        "angle_deg_median": 0.0,
+        "angle_deg_p99": 0.0,
+        "angle_deg_max": 0.7071152173639519,
+        "angle_sym_deg_max": 0.7071152173639519,
+        "over_0p1_deg": 0.001886043279729998,
+        "over_1_deg": 0.0,
+        "over_10_deg": 0.0,
+        "shift_a_median": 2.1827367163496092e-05,
+        "shift_a_max": 0.12577325105667114,
+        "over_0p5_a": 0.0,
+        "half_same": 1.0,
+        "used_same": 1.0,
+        "scale_absdiff_max": 0.005814671516418457
+      },
+      "maps": {
+        "half1": {
+          "cc": 0.999982802986909,
+          "one_minus_cc": 1.7197013090997082e-05,
+          "max_abs_rel": 0.002110702980687903,
+          "rms_rel": 0.0058646207176949825
+        },
+        "half2": {
+          "cc": 0.9999999996635643,
+          "one_minus_cc": 3.364356571111671e-10,
+          "max_abs_rel": 8.866090758021933e-06,
+          "rms_rel": 2.594527937865534e-05
+        },
+        "map": {
+          "cc": 0.999999797505047,
+          "one_minus_cc": 2.024949530277098e-07,
+          "max_abs_rel": 0.007639430024388965,
+          "rms_rel": 0.0006347977925546753
+        }
+      },
+      "maps_missing": [],
+      "fsc": {
+        "resolution_a": [
+          2.959,
+          2.959
+        ],
+        "missing": [],
+        "same_shells": true,
+        "core_max_absdiff": 0.00028999999999995696,
+        "corrected_max_absdiff": 0.00032999999999999696,
+        "edge_shell_max_absdiff": 0.0003399999999999792,
+        "loose_max_absdiff": 0.0004800000000000082,
+        "regularised_max_absdiff": 0.00030000000000002247,
+        "spherical_max_absdiff": 0.00030000000000000165,
+        "tight_max_absdiff": 0.0003499999999999892,
+        "unmasked_max_absdiff": 0.00023000000000000798
+      },
+      "verdict": []
+    },
+    "g2pre": {
+      "gpus": 2,
+      "ref_gpus": 1,
+      "seconds": 120.5,
+      "ref_seconds": 240.9,
+      "memory_fallback": null,
+      "box": [
+        288,
+        288
+      ],
+      "box_capped": false,
+      "box_a": 378.71999999999997,
+      "sym": [
+        "D7",
+        "D7"
+      ],
+      "used_gpus": 2,
+      "shares": 2,
+      "poses": {
+        "particles": 10074,
+        "identical": 0.0,
+        "angle_deg_median": 0.0,
+        "angle_deg_p99": 0.7071029553628839,
+        "angle_deg_max": 179.97630694332955,
+        "angle_sym_deg_max": 71.40966372281913,
+        "over_0p1_deg": 0.09172126265634306,
+        "over_1_deg": 0.0014889815366289458,
+        "over_10_deg": 0.0002977963073257892,
+        "shift_a_median": 0.0035106372088193893,
+        "shift_a_max": 31.31130599975586,
+        "over_0p5_a": 0.0010919197935278936,
+        "half_same": 1.0,
+        "used_same": 1.0,
+        "scale_absdiff_max": 0.3992677330970764
+      },
+      "maps": {
+        "half1": {
+          "cc": 0.9982103137206064,
+          "one_minus_cc": 0.0017896862793935764,
+          "max_abs_rel": 0.022604286595249344,
+          "rms_rel": 0.05984628812859039
+        },
+        "half2": {
+          "cc": 0.9982953485723752,
+          "one_minus_cc": 0.0017046514276247704,
+          "max_abs_rel": 0.020463403339636557,
+          "rms_rel": 0.05838387460010492
+        },
+        "map": {
+          "cc": 0.9999771389678717,
+          "one_minus_cc": 2.2861032128340675e-05,
+          "max_abs_rel": 0.023455800874531887,
+          "rms_rel": 0.006749632532762513
+        }
+      },
+      "maps_missing": [],
+      "fsc": {
+        "resolution_a": [
+          2.959,
+          2.959
+        ],
+        "missing": [],
+        "same_shells": true,
+        "core_max_absdiff": 0.0027699999999999947,
+        "corrected_max_absdiff": 0.0023000000000000017,
+        "edge_shell_max_absdiff": 0.004529999999999999,
+        "loose_max_absdiff": 0.0025200000000000222,
+        "regularised_max_absdiff": 0.005700000000000011,
+        "spherical_max_absdiff": 0.0024099999999999955,
+        "tight_max_absdiff": 0.0026199999999999973,
+        "unmasked_max_absdiff": 0.0031899999999999984
+      },
+      "verdict": [
+        "map cc < 0.9999 (or a map missing / undefined)",
+        "share > 0.1 deg above 2 x the one-GPU repeat's + 1 point"
+      ]
+    }
+  },
+  "note": "Refine3D with the regression guard's settings, one GPU model, each GPU held alone. Arms g1a and g1b one GPU, g2a and g2b two GPUs after the fix, g2pre two GPUs before it. diffs: every arm against g1a, the pose rule's floor from g1b; verdict [] = pass (the pre-registered rule of the benchmark page multigpu-determinism)."
+}

@@ -1,0 +1,67 @@
+# Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+# terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+
+[build-system]
+requires = ["setuptools>=77"]      # (license-files, PEP 639)
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "celeris"
+version = "0.4.0"
+description = "Celeris: fast GPU cryo-EM processing, from movies to 2D classes and 3D maps (RELION / cryoSPARC compatible)"
+readme = "README.md"
+# the noncommercial terms of LICENSE section 1 (PolyForm Noncommercial 1.0.0); commercial use needs a licence (LICENSE
+# section 2); files under a licence of their own are listed in celeris/licenses/NOTICE
+license = "PolyForm-Noncommercial-1.0.0"
+license-files = ["LICENSE", "celeris/licenses/*", "celeris/restraint_data/LICENSE.*"]
+authors = [{name = "Dawid S. Zyla"}]
+keywords = ["cryo-EM", "cryo-electron microscopy", "single-particle analysis", "cryo-electron tomography",
+            "subtomogram averaging", "atomic model refinement", "GPU", "PyTorch"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: GPU :: NVIDIA CUDA",
+    "Environment :: Web Environment",
+    "Intended Audience :: Science/Research",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+    "Topic :: Scientific/Engineering :: Image Processing",
+]
+requires-python = ">=3.12,<3.13"
+# (tifffile 2025.10.16 / imagecodecs 2025.11.11: the EER sub-pixel decoding preprocess.read_eer asks for, superres=)
+dependencies = ["torch>=2.6", "numpy", "scipy", "mrcfile", "pandas", "matplotlib", "pyyaml", "pillow", "tifffile>=2025.10.16", "imagecodecs>=2025.11.11", "zstandard", "mcp>=2", "fastapi", "uvicorn", "gemmi", "truststore"]
+
+[project.optional-dependencies]
+# the Studio's alignments and comparison metrics (celeris/studio_align.py; without it: RMSD only)
+# (pdb_align is not on PyPI: installed from its repository, so that no package of that name from PyPI is taken instead)
+align = ["pdb_align @ git+https://github.com/dzyla/pdb_align"]
+# restraints for new ligands from a SMILES / SDF / MOL2 in Exemplar (celeris/ligandcif.py; without it: dictionaries made
+# elsewhere - AceDRG, eLBOW, Grade - are read as before)
+ligands = ["rdkit"]
+
+[project.urls]
+Homepage = "https://dzyla.github.io/celeris"
+Source = "https://github.com/dzyla/celeris"
+Issues = "https://github.com/dzyla/celeris/issues"
+Releases = "https://github.com/dzyla/celeris/releases"
+
+[project.scripts]
+celeris = "celeris.cli:main"
+celeris-mcp = "celeris.mcp_server:main"
+celeris-web = "celeris.webapp:main"
+exemplar = "celeris.exemplar:main"
+
+[tool.setuptools.packages.find]
+# celeris and its data folders (web/, data/, restraint_data/, licenses/, and _docs/ in a release build: no __init__.py)
+include = ["celeris", "celeris.*"]
+namespaces = true
+
+[tool.setuptools.package-data]
+celeris = ["data/*.json", "web/*.html", "web/*.js", "web/*.json", "web/*.css", "web/*.svg", "web/*.ico", "web/*.png", "web/*.bin", "regions.pt", "restraint_data/*", "licenses/*", "picknet.pt", "denoise.pt", "tomopicknet.pt", "structor_data/*",
+           "_docs/*.md", "_docs/wiki/*.md", "_docs/wiki/figures/*"]   # (_docs: docs/ copied in by scripts/build_dist.py)

@@ -1,0 +1,1663 @@
+{
+  "record": "filament-junk",
+  "date": "2026-12-11",
+  "cases": {
+    "H3": "type IVb pilus, 128 of 899 picked micrographs (movie of the release view + 127 at random, seed 411), 0.752 A/px, width 75 A, step 15 A",
+    "H1": "TMV, 242 micrographs (202 with picks), width 180 A"
+  },
+  "pick_arms_H3": {
+    "old_vs_all_junk_margin1": {
+      "case": "H3",
+      "width_a": 75.0,
+      "step_a": 15.0,
+      "reference_pick_job": {
+        "micrographs": 128,
+        "segments": 526631,
+        "filaments": 10456,
+        "on_junk": 125044,
+        "within_width": 183435,
+        "on_junk_share": 0.2374
+      },
+      "old": {
+        "micrographs": 128,
+        "segments": 525372,
+        "filaments": 10416,
+        "on_junk": 123952,
+        "within_width": 182465,
+        "on_junk_share": 0.2359,
+        "extracted": 513733,
+        "auto_classes": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          23,
+          24,
+          25,
+          26,
+          27,
+          29,
+          30
+        ],
+        "eye_classes": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          23,
+          25,
+          26,
+          27,
+          29,
+          30
+        ],
+        "good_auto": 482778,
+        "good_auto_share": 0.9397,
+        "good_auto_by_junk_dist": {
+          "on junk": [
+            0.7715,
+            119862
+          ],
+          "< 1 width": [
+            0.9647,
+            57500
+          ],
+          "1-2 widths": [
+            0.9901,
+            65198
+          ],
+          "2-4 widths": [
+            0.9965,
+            118929
+          ],
+          ">= 4 widths": [
+            0.9969,
+            152244
+          ]
+        },
+        "good_auto_by_junk_box": {
+          "0": [
+            0.9966,
+            278871
+          ],
+          "0-0.2": [
+            0.9844,
+            80931
+          ],
+          ">= 0.2": [
+            0.8132,
+            153931
+          ]
+        },
+        "good_eye": 462772,
+        "good_eye_share": 0.9008,
+        "good_eye_by_junk_dist": {
+          "on junk": [
+            0.6495,
+            119862
+          ],
+          "< 1 width": [
+            0.9325,
+            57500
+          ],
+          "1-2 widths": [
+            0.977,
+            65198
+          ],
+          "2-4 widths": [
+            0.9869,
+            118929
+          ],
+          ">= 4 widths": [
+            0.9868,
+            152244
+          ]
+        },
+        "good_eye_by_junk_box": {
+          "0": [
+            0.9866,
+            278871
+          ],
+          "0-0.2": [
+            0.9664,
+            80931
+          ],
+          ">= 0.2": [
+            0.7108,
+            153931
+          ]
+        }
+      },
+      "new": {
+        "micrographs": 127,
+        "segments": 322101,
+        "filaments": 6861,
+        "on_junk": 0,
+        "within_width": 30,
+        "on_junk_share": 0.0,
+        "extracted": 316293,
+        "auto_classes": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30
+        ],
+        "eye_classes": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30
+        ],
+        "good_auto": 313539,
+        "good_auto_share": 0.9913,
+        "good_auto_by_junk_dist": {
+          "on junk": [
+            null,
+            0
+          ],
+          "< 1 width": [
+            1.0,
+            30
+          ],
+          "1-2 widths": [
+            0.9898,
+            50101
+          ],
+          "2-4 widths": [
+            0.9914,
+            114013
+          ],
+          ">= 4 widths": [
+            0.9917,
+            152149
+          ]
+        },
+        "good_auto_by_junk_box": {
+          "0": [
+            0.9916,
+            272674
+          ],
+          "0-0.2": [
+            0.9896,
+            43208
+          ],
+          ">= 0.2": [
+            0.9927,
+            411
+          ]
+        },
+        "good_eye": 313539,
+        "good_eye_share": 0.9913,
+        "good_eye_by_junk_dist": {
+          "on junk": [
+            null,
+            0
+          ],
+          "< 1 width": [
+            1.0,
+            30
+          ],
+          "1-2 widths": [
+            0.9898,
+            50101
+          ],
+          "2-4 widths": [
+            0.9914,
+            114013
+          ],
+          ">= 4 widths": [
+            0.9917,
+            152149
+          ]
+        },
+        "good_eye_by_junk_box": {
+          "0": [
+            0.9916,
+            272674
+          ],
+          "0-0.2": [
+            0.9896,
+            43208
+          ],
+          ">= 0.2": [
+            0.9927,
+            411
+          ]
+        }
+      },
+      "removed_by_new": {
+        "segments": 197961,
+        "of_old": 513733,
+        "on_junk": 119862,
+        "auto": {
+          "good": 168151,
+          "good_share_of_removed": 0.8494,
+          "good_share_of_kept": 0.9964,
+          "old_good_lost": 0.3483,
+          "old_bad_removed": 0.963
+        },
+        "eye": {
+          "good": 151268,
+          "good_share_of_removed": 0.7641,
+          "good_share_of_kept": 0.9865,
+          "old_good_lost": 0.3269,
+          "old_bad_removed": 0.9162
+        }
+      },
+      "new_arm": "all junk classes, margin 1 width"
+    },
+    "old_vs_contamination": {
+      "case": "H3",
+      "width_a": 75.0,
+      "step_a": 15.0,
+      "reference_pick_job": {
+        "micrographs": 128,
+        "segments": 526631,
+        "filaments": 10456,
+        "on_junk": 125044,
+        "within_width": 183435,
+        "on_junk_share": 0.2374
+      },
+      "old": {
+        "micrographs": 128,
+        "segments": 525372,
+        "filaments": 10416,
+        "on_junk": 123952,
+        "within_width": 182465,
+        "on_junk_share": 0.2359,
+        "extracted": 513733,
+        "auto_classes": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          23,
+          24,
+          25,
+          26,
+          27,
+          29,
+          30
+        ],
+        "eye_classes": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          23,
+          25,
+          26,
+          27,
+          29,
+          30
+        ],
+        "good_auto": 482778,
+        "good_auto_share": 0.9397,
+        "good_auto_by_junk_dist": {
+          "on junk": [
+            0.7715,
+            119862
+          ],
+          "< 1 width": [
+            0.9647,
+            57500
+          ],
+          "1-2 widths": [
+            0.9901,
+            65198
+          ],
+          "2-4 widths": [
+            0.9965,
+            118929
+          ],
+          ">= 4 widths": [
+            0.9969,
+            152244
+          ]
+        },
+        "good_auto_by_junk_box": {
+          "0": [
+            0.9966,
+            278871
+          ],
+          "0-0.2": [
+            0.9844,
+            80931
+          ],
+          ">= 0.2": [
+            0.8132,
+            153931
+          ]
+        },
+        "good_eye": 462772,
+        "good_eye_share": 0.9008,
+        "good_eye_by_junk_dist": {
+          "on junk": [
+            0.6495,
+            119862
+          ],
+          "< 1 width": [
+            0.9325,
+            57500
+          ],
+          "1-2 widths": [
+            0.977,
+            65198
+          ],
+          "2-4 widths": [
+            0.9869,
+            118929
+          ],
+          ">= 4 widths": [
+            0.9868,
+            152244
+          ]
+        },
+        "good_eye_by_junk_box": {
+          "0": [
+            0.9866,
+            278871
+          ],
+          "0-0.2": [
+            0.9664,
+            80931
+          ],
+          ">= 0.2": [
+            0.7108,
+            153931
+          ]
+        }
+      },
+      "new": {
+        "micrographs": 128,
+        "segments": 427323,
+        "filaments": 8446,
+        "on_junk": 39758,
+        "within_width": 87948,
+        "on_junk_share": 0.093,
+        "extracted": 419667,
+        "auto_classes": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          18,
+          20,
+          21,
+          22,
+          23,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30
+        ],
+        "eye_classes": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          18,
+          20,
+          21,
+          22,
+          23,
+          25,
+          26,
+          27,
+          28,
+          29
+        ],
+        "good_auto": 407268,
+        "good_auto_share": 0.9705,
+        "good_auto_by_junk_dist": {
+          "on junk": [
+            0.7995,
+            39178
+          ],
+          "< 1 width": [
+            0.9648,
+            47503
+          ],
+          "1-2 widths": [
+            0.9845,
+            62390
+          ],
+          "2-4 widths": [
+            0.993,
+            118395
+          ],
+          ">= 4 widths": [
+            0.993,
+            152201
+          ]
+        },
+        "good_auto_by_junk_box": {
+          "0": [
+            0.9928,
+            277988
+          ],
+          "0-0.2": [
+            0.9812,
+            71609
+          ],
+          ">= 0.2": [
+            0.8706,
+            70070
+          ]
+        },
+        "good_eye": 390388,
+        "good_eye_share": 0.9302,
+        "good_eye_by_junk_dist": {
+          "on junk": [
+            0.6991,
+            39178
+          ],
+          "< 1 width": [
+            0.9117,
+            47503
+          ],
+          "1-2 widths": [
+            0.9498,
+            62390
+          ],
+          "2-4 widths": [
+            0.9659,
+            118395
+          ],
+          ">= 4 widths": [
+            0.9598,
+            152201
+          ]
+        },
+        "good_eye_by_junk_box": {
+          "0": [
+            0.9623,
+            277988
+          ],
+          "0-0.2": [
+            0.9419,
+            71609
+          ],
+          ">= 0.2": [
+            0.7912,
+            70070
+          ]
+        }
+      },
+      "removed_by_new": {
+        "segments": 94795,
+        "of_old": 513733,
+        "on_junk": 80823,
+        "auto": {
+          "good": 72181,
+          "good_share_of_removed": 0.7614,
+          "good_share_of_kept": 0.9801,
+          "old_good_lost": 0.1495,
+          "old_bad_removed": 0.7305
+        },
+        "eye": {
+          "good": 58096,
+          "good_share_of_removed": 0.6129,
+          "good_share_of_kept": 0.966,
+          "old_good_lost": 0.1255,
+          "old_bad_removed": 0.7201
+        }
+      },
+      "new_arm": "contamination only, no margin (shipped)"
+    }
+  },
+  "owner_chain_label_H3": {
+    "old": {
+      "segments": 513733,
+      "matched": 452926,
+      "in_049": 124102,
+      "in_070": 114568,
+      "share_070": 0.253
+    },
+    "all_junk_m1": {
+      "segments": 316293,
+      "matched": 284046,
+      "in_049": 90814,
+      "in_070": 84138,
+      "share_070": 0.2962,
+      "removed": 197961,
+      "removed_070_share": 0.1795,
+      "old_049_lost": 0.2697,
+      "old_070_lost": 0.2652,
+      "old_not070_removed": 0.4106
+    },
+    "final": {
+      "segments": 419667,
+      "matched": 374594,
+      "in_049": 115287,
+      "in_070": 106608,
+      "share_070": 0.2846,
+      "removed": 94795,
+      "removed_070_share": 0.1004,
+      "old_049_lost": 0.0719,
+      "old_070_lost": 0.0689,
+      "old_not070_removed": 0.209
+    },
+    "final_lost_070": {
+      "total": 7891,
+      "on_contamination": 4604,
+      "within_75": 2001,
+      "farther": 1286,
+      "removed_on_contamination": 58568,
+      "removed_off": 36227,
+      "old_on_contamination": 59072
+    }
+  },
+  "owner_chain_survival_H3": {
+    "segments": 475175,
+    "in_049": 127978,
+    "in_070": 116799,
+    "buckets": {
+      "junk 0-0 A": [
+        110235,
+        0.1299,
+        0.117
+      ],
+      "junk 0-75 A": [
+        53488,
+        0.2766,
+        0.2505
+      ],
+      "junk 75-150 A": [
+        60909,
+        0.3117,
+        0.2846
+      ],
+      "junk 150-300 A": [
+        110627,
+        0.3198,
+        0.2925
+      ],
+      "junk 300-1e+09 A": [
+        139916,
+        0.318,
+        0.2916
+      ],
+      "contamination 0-0 A": [
+        55221,
+        0.101,
+        0.0881
+      ],
+      "contamination 0-75 A": [
+        50397,
+        0.1698,
+        0.1522
+      ],
+      "contamination 75-150 A": [
+        63711,
+        0.2548,
+        0.2328
+      ],
+      "contamination 150-300 A": [
+        117879,
+        0.3189,
+        0.2907
+      ],
+      "contamination 300-1e+09 A": [
+        187967,
+        0.3193,
+        0.2935
+      ]
+    },
+    "rules": [
+      {
+        "rule": "junk margin 0",
+        "removed": 110235,
+        "removed_share": 0.232,
+        "s049_lost": 0.1119,
+        "s070_lost": 0.1105,
+        "not049_removed": 0.2762,
+        "survival_049_of_removed": 0.1299,
+        "survival_070_of_removed": 0.117
+      },
+      {
+        "rule": "contamination margin 0",
+        "removed": 55221,
+        "removed_share": 0.1162,
+        "s049_lost": 0.0436,
+        "s070_lost": 0.0417,
+        "not049_removed": 0.143,
+        "survival_049_of_removed": 0.101,
+        "survival_070_of_removed": 0.0881
+      },
+      {
+        "rule": "junk margin 37.5",
+        "removed": 133603,
+        "removed_share": 0.2812,
+        "s049_lost": 0.1591,
+        "s070_lost": 0.1572,
+        "not049_removed": 0.3262,
+        "survival_049_of_removed": 0.1524,
+        "survival_070_of_removed": 0.1375
+      },
+      {
+        "rule": "contamination margin 37.5",
+        "removed": 78776,
+        "removed_share": 0.1658,
+        "s049_lost": 0.0701,
+        "s070_lost": 0.0675,
+        "not049_removed": 0.2011,
+        "survival_049_of_removed": 0.1138,
+        "survival_070_of_removed": 0.1001
+      },
+      {
+        "rule": "junk margin 75",
+        "removed": 163723,
+        "removed_share": 0.3446,
+        "s049_lost": 0.2275,
+        "s070_lost": 0.2252,
+        "not049_removed": 0.3877,
+        "survival_049_of_removed": 0.1779,
+        "survival_070_of_removed": 0.1606
+      },
+      {
+        "rule": "contamination margin 75",
+        "removed": 105618,
+        "removed_share": 0.2223,
+        "s049_lost": 0.1104,
+        "s070_lost": 0.1073,
+        "not049_removed": 0.2635,
+        "survival_049_of_removed": 0.1338,
+        "survival_070_of_removed": 0.1187
+      },
+      {
+        "rule": "junk_box >= 0.2",
+        "removed": 141478,
+        "removed_share": 0.2977,
+        "s049_lost": 0.1786,
+        "s070_lost": 0.1765,
+        "not049_removed": 0.3417,
+        "survival_049_of_removed": 0.1615,
+        "survival_070_of_removed": 0.1457
+      },
+      {
+        "rule": "junk_box >= 0.5",
+        "removed": 100211,
+        "removed_share": 0.2109,
+        "s049_lost": 0.0951,
+        "s070_lost": 0.0945,
+        "not049_removed": 0.2536,
+        "survival_049_of_removed": 0.1215,
+        "survival_070_of_removed": 0.1101
+      },
+      {
+        "rule": "junk_box >= 0.75",
+        "removed": 75112,
+        "removed_share": 0.1581,
+        "s049_lost": 0.0537,
+        "s070_lost": 0.0528,
+        "not049_removed": 0.1966,
+        "survival_049_of_removed": 0.0914,
+        "survival_070_of_removed": 0.0821
+      }
+    ]
+  },
+  "class_breakdown_H3": {
+    "at ice": [
+      393747,
+      0.9773
+    ],
+    "at film": [
+      124,
+      0.9355
+    ],
+    "at thick": [
+      59,
+      0.8644
+    ],
+    "at edge": [
+      60731,
+      0.7079
+    ],
+    "at contamination": [
+      59072,
+      0.5892
+    ],
+    "dist contamination 0-1e-06": [
+      59072,
+      0.5892
+    ],
+    "dist contamination 1e-06-75": [
+      54432,
+      0.74
+    ],
+    "dist contamination 75-150": [
+      68286,
+      0.8858
+    ],
+    "dist contamination 150-300": [
+      126568,
+      0.9843
+    ],
+    "dist contamination 300-1e+09": [
+      205375,
+      0.9866
+    ],
+    "dist edge 0-1e-06": [
+      60731,
+      0.7079
+    ],
+    "dist edge 1e-06-75": [
+      89912,
+      0.7296
+    ],
+    "dist edge 75-150": [
+      56997,
+      0.9436
+    ],
+    "dist edge 150-300": [
+      103955,
+      0.979
+    ],
+    "dist edge 300-1e+09": [
+      202138,
+      0.9826
+    ],
+    "dist thick 0-1e-06": [
+      59,
+      0.8644
+    ],
+    "dist thick 1e-06-75": [
+      422,
+      0.6872
+    ],
+    "dist thick 75-150": [
+      702,
+      0.584
+    ],
+    "dist thick 150-300": [
+      2499,
+      0.5382
+    ],
+    "dist thick 300-1e+09": [
+      510051,
+      0.9032
+    ],
+    "mic junk area 0-0.1": [
+      71928,
+      21,
+      0.9446
+    ],
+    "mic junk area 0.1-0.2": [
+      294277,
+      70,
+      0.9148
+    ],
+    "mic junk area 0.2-0.3": [
+      125510,
+      30,
+      0.8712
+    ],
+    "mic junk area 0.3-0.5": [
+      19562,
+      5,
+      0.7668
+    ],
+    "mic junk area 0.5-1.01": [
+      2456,
+      2,
+      0.5269
+    ]
+  },
+  "rule_curve_H3_eye": [
+    [
+      "junk (thick, edge, contamination), margin 0",
+      0.824,
+      0.168,
+      119862
+    ],
+    [
+      "contamination only, margin 0",
+      0.476,
+      0.075,
+      59072
+    ],
+    [
+      "thick+contamination, margin 0",
+      0.476,
+      0.075,
+      59131
+    ],
+    [
+      "junk (thick, edge, contamination), margin 37.5",
+      0.871,
+      0.217,
+      144923
+    ],
+    [
+      "contamination only, margin 37.5",
+      0.629,
+      0.113,
+      84588
+    ],
+    [
+      "thick+contamination, margin 37.5",
+      0.63,
+      0.114,
+      84719
+    ],
+    [
+      "junk (thick, edge, contamination), margin 75",
+      0.901,
+      0.284,
+      177362
+    ],
+    [
+      "contamination only, margin 75",
+      0.754,
+      0.162,
+      113504
+    ],
+    [
+      "thick+contamination, margin 75",
+      0.754,
+      0.163,
+      113672
+    ],
+    [
+      "junk_box >= 0.2",
+      0.873,
+      0.236,
+      153931
+    ],
+    [
+      "junk_box >= 0.35",
+      0.835,
+      0.185,
+      128239
+    ],
+    [
+      "junk_box >= 0.5",
+      0.792,
+      0.149,
+      109436
+    ],
+    [
+      "junk_box >= 0.75",
+      0.697,
+      0.101,
+      82136
+    ]
+  ],
+  "trace_ends_H3": {
+    "0-37.5 A from the end": [
+      23942,
+      0.283,
+      0.2383
+    ],
+    "37.5-75 A from the end": [
+      15803,
+      0.2952,
+      0.2592
+    ],
+    "75-150 A from the end": [
+      38327,
+      0.3112,
+      0.2763
+    ],
+    "150-300 A from the end": [
+      57993,
+      0.3209,
+      0.2888
+    ],
+    "300-1e+09 A from the end": [
+      114478,
+      0.331,
+      0.3147
+    ]
+  },
+  "fixed_pose_reconstructions_H3": {
+    "all": {
+      "n": 116799,
+      "resolution_a": 2.571,
+      "curve": "corrected",
+      "fsc_4_3": 0.7908,
+      "fsc_3_26": 0.3508,
+      "fsc_26_23": 0.1
+    },
+    "all_minus_junk": {
+      "n": 103897,
+      "resolution_a": 2.616,
+      "curve": "corrected",
+      "fsc_4_3": 0.7734,
+      "fsc_3_26": 0.3291,
+      "fsc_26_23": 0.0961
+    },
+    "all_minus_random": {
+      "n": 103897,
+      "resolution_a": 2.571,
+      "curve": "corrected",
+      "fsc_4_3": 0.7708,
+      "fsc_3_26": 0.3334,
+      "fsc_26_23": 0.0962
+    },
+    "junk_only": {
+      "n": 12901,
+      "resolution_a": 3.101,
+      "curve": "corrected",
+      "fsc_4_3": 0.3223,
+      "fsc_3_26": 0.0553,
+      "fsc_26_23": 0.0147
+    },
+    "random_only": {
+      "n": 12901,
+      "resolution_a": 3.101,
+      "curve": "corrected",
+      "fsc_4_3": 0.3452,
+      "fsc_3_26": 0.0669,
+      "fsc_26_23": 0.0107
+    },
+    "all_minus_contam": {
+      "n": 111933,
+      "resolution_a": 2.593,
+      "curve": "corrected",
+      "fsc_4_3": 0.7835,
+      "fsc_3_26": 0.3435,
+      "fsc_26_23": 0.1002
+    },
+    "all_minus_random_c": {
+      "n": 111933,
+      "resolution_a": 2.593,
+      "curve": "corrected",
+      "fsc_4_3": 0.7828,
+      "fsc_3_26": 0.3414,
+      "fsc_26_23": 0.0982
+    },
+    "contam_only": {
+      "n": 4865,
+      "resolution_a": 3.539,
+      "curve": "corrected",
+      "fsc_4_3": 0.1397,
+      "fsc_3_26": 0.0122,
+      "fsc_26_23": 0.0106
+    },
+    "random_only_c": {
+      "n": 4865,
+      "resolution_a": 3.498,
+      "curve": "corrected",
+      "fsc_4_3": 0.1654,
+      "fsc_3_26": 0.0255,
+      "fsc_26_23": 0.0033
+    }
+  },
+  "pick_arms_H1": {
+    "case": "H1",
+    "width_a": 180.0,
+    "step_a": 28.16,
+    "reference_pick_job": {
+      "micrographs": 202,
+      "segments": 19556,
+      "filaments": 443,
+      "on_junk": 19556,
+      "within_width": 19556,
+      "on_junk_share": 1.0
+    },
+    "old": {
+      "micrographs": 202,
+      "segments": 19506,
+      "filaments": 441,
+      "on_junk": 19506,
+      "within_width": 19506,
+      "on_junk_share": 1.0,
+      "extracted": 19471,
+      "auto_classes": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30
+      ],
+      "eye_classes": null,
+      "good_auto": 18744,
+      "good_auto_share": 0.9627,
+      "good_auto_by_junk_dist": {
+        "on junk": [
+          0.9627,
+          19471
+        ],
+        "< 1 width": [
+          null,
+          0
+        ],
+        "1-2 widths": [
+          null,
+          0
+        ],
+        "2-4 widths": [
+          null,
+          0
+        ],
+        ">= 4 widths": [
+          null,
+          0
+        ]
+      },
+      "good_auto_by_junk_box": {
+        "0": [
+          null,
+          0
+        ],
+        "0-0.2": [
+          null,
+          0
+        ],
+        ">= 0.2": [
+          0.9627,
+          19471
+        ]
+      }
+    },
+    "new": {
+      "micrographs": 202,
+      "segments": 19506,
+      "filaments": 441,
+      "on_junk": 19506,
+      "within_width": 19506,
+      "on_junk_share": 1.0,
+      "extracted": 19471,
+      "auto_classes": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30
+      ],
+      "eye_classes": null,
+      "good_auto": 18744,
+      "good_auto_share": 0.9627,
+      "good_auto_by_junk_dist": {
+        "on junk": [
+          0.9627,
+          19471
+        ],
+        "< 1 width": [
+          null,
+          0
+        ],
+        "1-2 widths": [
+          null,
+          0
+        ],
+        "2-4 widths": [
+          null,
+          0
+        ],
+        ">= 4 widths": [
+          null,
+          0
+        ]
+      },
+      "good_auto_by_junk_box": {
+        "0": [
+          null,
+          0
+        ],
+        "0-0.2": [
+          null,
+          0
+        ],
+        ">= 0.2": [
+          0.9627,
+          19471
+        ]
+      }
+    },
+    "removed_by_new": {
+      "segments": 0,
+      "of_old": 19471,
+      "on_junk": 0,
+      "auto": {
+        "good": 0,
+        "good_share_of_removed": null,
+        "good_share_of_kept": 0.9627,
+        "old_good_lost": 0.0,
+        "old_bad_removed": 0.0
+      }
+    },
+    "new_arm": "contamination only, no margin; region maps not trusted on this set (junk > 75 % of every micrograph)"
+  },
+  "pick_arms_H3_after_review": {
+    "change": "pieces of one cut trace share one filament id and score; trace checked every eighth of a map pixel with each point's box",
+    "analysis": {
+      "case": "pilus",
+      "width_a": 75.0,
+      "step_a": 15.0,
+      "reference_pick_job": {
+        "micrographs": 128,
+        "segments": 526631,
+        "filaments": 10456,
+        "on_junk": 125044,
+        "within_width": 183435,
+        "on_junk_share": 0.2374
+      },
+      "old": {
+        "micrographs": 128,
+        "segments": 525372,
+        "filaments": 10416,
+        "on_junk": 123952,
+        "within_width": 182465,
+        "on_junk_share": 0.2359,
+        "extracted": 513733,
+        "auto_classes": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          9,
+          10,
+          11,
+          13,
+          15,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30
+        ],
+        "eye_classes": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          9,
+          10,
+          11,
+          13,
+          15,
+          17,
+          18,
+          19,
+          20,
+          22,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30
+        ],
+        "good_auto": 456088,
+        "good_auto_share": 0.8878,
+        "good_auto_by_junk_dist": {
+          "on junk": [
+            0.6181,
+            118819
+          ],
+          "< 1 width": [
+            0.9251,
+            57500
+          ],
+          "1-2 widths": [
+            0.9696,
+            65198
+          ],
+          "2-4 widths": [
+            0.981,
+            118929
+          ],
+          ">= 4 widths": [
+            0.9794,
+            152244
+          ]
+        },
+        "good_auto_by_junk_box": {
+          "0": [
+            0.9799,
+            278871
+          ],
+          "0-0.2": [
+            0.9584,
+            80931
+          ],
+          ">= 0.2": [
+            0.6854,
+            152888
+          ]
+        },
+        "good_eye": 435021,
+        "good_eye_share": 0.8468,
+        "good_eye_by_junk_dist": {
+          "on junk": [
+            0.5467,
+            118819
+          ],
+          "< 1 width": [
+            0.879,
+            57500
+          ],
+          "1-2 widths": [
+            0.9371,
+            65198
+          ],
+          "2-4 widths": [
+            0.9529,
+            118929
+          ],
+          ">= 4 widths": [
+            0.9507,
+            152244
+          ]
+        },
+        "good_eye_by_junk_box": {
+          "0": [
+            0.9514,
+            278871
+          ],
+          "0-0.2": [
+            0.9226,
+            80931
+          ],
+          ">= 0.2": [
+            0.6192,
+            152888
+          ]
+        },
+        "eye_classes_note": "rerun of the old arm (Class2D differs between runs)"
+      },
+      "new": {
+        "micrographs": 128,
+        "segments": 428205,
+        "filaments": 7784,
+        "on_junk": 40309,
+        "within_width": 88718,
+        "on_junk_share": 0.0941,
+        "extracted": 420537,
+        "auto_classes": [
+          1,
+          2,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30
+        ],
+        "eye_classes": [
+          1,
+          2,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30
+        ],
+        "good_auto": 398120,
+        "good_auto_share": 0.9467,
+        "good_auto_by_junk_dist": {
+          "on junk": [
+            0.7783,
+            38668
+          ],
+          "< 1 width": [
+            0.9327,
+            47700
+          ],
+          "1-2 widths": [
+            0.9621,
+            62417
+          ],
+          "2-4 widths": [
+            0.9745,
+            118522
+          ],
+          ">= 4 widths": [
+            0.9685,
+            152187
+          ]
+        },
+        "good_auto_by_junk_box": {
+          "0": [
+            0.971,
+            278049
+          ],
+          "0-0.2": [
+            0.9572,
+            71722
+          ],
+          ">= 0.2": [
+            0.8445,
+            69723
+          ]
+        },
+        "good_eye": 396117,
+        "good_eye_share": 0.9419,
+        "good_eye_by_junk_dist": {
+          "on junk": [
+            0.7335,
+            38668
+          ],
+          "< 1 width": [
+            0.93,
+            47700
+          ],
+          "1-2 widths": [
+            0.9618,
+            62417
+          ],
+          "2-4 widths": [
+            0.9745,
+            118522
+          ],
+          ">= 4 widths": [
+            0.9685,
+            152187
+          ]
+        },
+        "good_eye_by_junk_box": {
+          "0": [
+            0.971,
+            278049
+          ],
+          "0-0.2": [
+            0.9566,
+            71722
+          ],
+          ">= 0.2": [
+            0.8183,
+            69723
+          ]
+        }
+      },
+      "removed_by_new": {
+        "segments": 93874,
+        "of_old": 513733,
+        "on_junk": 80189,
+        "auto": {
+          "good": 51913,
+          "good_share_of_removed": 0.553,
+          "good_share_of_kept": 0.9626,
+          "old_good_lost": 0.1138,
+          "old_bad_removed": 0.7279
+        },
+        "eye": {
+          "good": 44392,
+          "good_share_of_removed": 0.4729,
+          "good_share_of_kept": 0.9304,
+          "old_good_lost": 0.102,
+          "old_bad_removed": 0.6286
+        }
+      }
+    },
+    "owner_chain_label": {
+      "old": {
+        "segments": 513733,
+        "matched": 452926,
+        "in_049": 124102,
+        "in_070": 114568,
+        "share_070": 0.253
+      },
+      "shipped": {
+        "segments": 420537,
+        "matched": 375386,
+        "in_049": 115462,
+        "in_070": 106779,
+        "share_070": 0.2845,
+        "removed": 93874,
+        "removed_070_share": 0.0995,
+        "old_049_lost": 0.0706,
+        "old_070_lost": 0.0676,
+        "old_not070_removed": 0.2072
+      },
+      "shipped_refinement_lost": {
+        "total": 7744,
+        "on_contamination": 4575,
+        "within_75": 1960,
+        "farther": 1209,
+        "removed_on_contamination": 58422,
+        "removed_off": 35452,
+        "old_on_contamination": 59072
+      }
+    },
+    "on_contamination": {
+      "old": 61740,
+      "shipped": 255,
+      "shipped_on_untrusted_map": 255,
+      "untrusted_maps_of_128": 1
+    },
+    "shipped_before_review": {
+      "segments": 427323,
+      "on_contamination": 265,
+      "extracted": 419667
+    }
+  }
+}

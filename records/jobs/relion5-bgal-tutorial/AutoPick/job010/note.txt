@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Thu Oct 19 10:24:19 2023
+ ++++ with the following command(s): 
+`which relion_autopick` --i Select/job005/micrographs_split1.star --odir AutoPick/job010/ --pickname autopick --particle_diameter 180 --topaz_train --topaz_train_parts Select/job009/particles.star --gpu "1"  --pipeline_control AutoPick/job010/
+ ++++ 

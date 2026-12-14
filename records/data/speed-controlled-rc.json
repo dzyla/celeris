@@ -1,0 +1,789 @@
+{
+ "record": "speed-controlled-rc (R5)",
+ "commit": "9c46b128d327bcfc093e1a52ff119d1b59acb522",
+ "machine": {
+  "cpu": "AMD Ryzen Threadripper PRO 9955WX 16-Cores",
+  "threads": 32,
+  "ram_gb": 122.9,
+  "gpus": "0, NVIDIA GeForce RTX 5090, 32607 MiB, 475.00 W",
+  "driver": "615.71.09",
+  "disk": "CT2000P310SSD8 0",
+  "name": "the RTX 5090 workstation"
+ },
+ "relion": "not rerun: the values of the record speed-controlled (relion, matched)",
+ "celeris": {
+  "cold": {
+   "note": "the run the protocol times; movies' page cache evicted first; clean",
+   "commit": "9c46b128d",
+   "movies_cached_fraction_before": 0.0019,
+   "movies_cached_fraction_after_evict": 0.0,
+   "elapsed_s": 308.4,
+   "summed_wall_s": 304.6,
+   "summed_job_s": 290.7,
+   "first_map_elapsed_s": 173.2,
+   "first_map_summed_wall_s": 169.6,
+   "steps": [
+    {
+     "step": "ImportMovies",
+     "type": "Import",
+     "wall_s": 0.2,
+     "job_s": 0.0,
+     "key": "24 movies",
+     "start_s": 3.4,
+     "load_max": 2.46,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 3.02
+     }
+    },
+    {
+     "step": "MotionCtf",
+     "type": "MotionCtf",
+     "wall_s": 30.2,
+     "job_s": 29.5,
+     "key": "24 mics",
+     "start_s": 3.6,
+     "load_max": 3.3,
+     "cpu_cores_foreign_mean": 2.34,
+     "gpu_mem_peak_gb": {
+      "0": 7.1
+     }
+    },
+    {
+     "step": "Pick",
+     "type": "Pick",
+     "wall_s": 9.1,
+     "job_s": 8.5,
+     "key": "10,300 picks",
+     "start_s": 33.9,
+     "load_max": 3.67,
+     "cpu_cores_foreign_mean": 1.23,
+     "gpu_mem_peak_gb": {
+      "0": 3.94
+     }
+    },
+    {
+     "step": "Extract binned",
+     "type": "Extract",
+     "wall_s": 4.1,
+     "job_s": 2.8,
+     "key": "10,300 ptcls \u00b7 96 px",
+     "start_s": 43.0,
+     "load_max": 3.41,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 3.65
+     }
+    },
+    {
+     "step": "Class2D K50",
+     "type": "Class2D",
+     "wall_s": 43.3,
+     "job_s": 42.0,
+     "key": "10,300 ptcls \u00b7 K41",
+     "start_s": 47.2,
+     "load_max": 3.46,
+     "cpu_cores_foreign_mean": 0.71,
+     "gpu_mem_peak_gb": {
+      "0": 6.7
+     }
+    },
+    {
+     "step": "Select auto",
+     "type": "Select",
+     "wall_s": 2.1,
+     "job_s": 1.5,
+     "key": "6,257 kept",
+     "start_s": 90.5,
+     "load_max": 2.54,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 3.82
+     }
+    },
+    {
+     "step": "InitialModel D2",
+     "type": "InitialModel",
+     "wall_s": 46.2,
+     "job_s": 46.0,
+     "key": "7.23 \u00c5 D2 \u00b7 \u26a0",
+     "start_s": 92.6,
+     "load_max": 2.53,
+     "cpu_cores_foreign_mean": 1.05,
+     "gpu_mem_peak_gb": {
+      "0": 12.38
+     }
+    },
+    {
+     "step": "Extract re-centred",
+     "type": "Extract",
+     "wall_s": 6.2,
+     "job_s": 4.8,
+     "key": "5,604 ptcls \u00b7 256 px",
+     "start_s": 138.8,
+     "load_max": 1.99,
+     "cpu_cores_foreign_mean": 0.6,
+     "gpu_mem_peak_gb": {
+      "0": 4.43
+     }
+    },
+    {
+     "step": "Refine3D 1",
+     "type": "Refine3D",
+     "wall_s": 28.2,
+     "job_s": 26.9,
+     "key": "2.92 \u00c5 D2",
+     "start_s": 145.0,
+     "load_max": 3.01,
+     "cpu_cores_foreign_mean": 1.1,
+     "gpu_mem_peak_gb": {
+      "0": 8.42
+     }
+    },
+    {
+     "step": "CtfRefine",
+     "type": "CtfRefine",
+     "wall_s": 32.2,
+     "job_s": 30.4,
+     "key": "5,604 ptcls \u00b7 |\u0394df| 24 \u00c5",
+     "start_s": 173.2,
+     "load_max": 3.63,
+     "cpu_cores_foreign_mean": 2.14,
+     "gpu_mem_peak_gb": {
+      "0": 7.08
+     }
+    },
+    {
+     "step": "Refine3D 2",
+     "type": "Refine3D",
+     "wall_s": 28.2,
+     "job_s": 27.0,
+     "key": "2.87 \u00c5 D2",
+     "start_s": 205.5,
+     "load_max": 3.58,
+     "cpu_cores_foreign_mean": 1.81,
+     "gpu_mem_peak_gb": {
+      "0": 9.96
+     }
+    },
+    {
+     "step": "Polish",
+     "type": "Polish",
+     "wall_s": 27.2,
+     "job_s": 25.5,
+     "key": "5,598 ptcls \u00b7 256 px",
+     "start_s": 233.7,
+     "load_max": 4.89,
+     "cpu_cores_foreign_mean": 1.89,
+     "gpu_mem_peak_gb": {
+      "0": 8.53
+     }
+    },
+    {
+     "step": "Refine3D 3",
+     "type": "Refine3D",
+     "wall_s": 37.3,
+     "job_s": 36.0,
+     "key": "2.87 \u00c5 D2",
+     "start_s": 260.9,
+     "load_max": 4.89,
+     "cpu_cores_foreign_mean": 2.03,
+     "gpu_mem_peak_gb": {
+      "0": 7.03
+     }
+    },
+    {
+     "step": "Sharpen",
+     "type": "Sharpen",
+     "wall_s": 10.1,
+     "job_s": 9.8,
+     "key": "2.87 \u00c5 \u00b7 B -56 \u00b7 \u26a0",
+     "start_s": 298.2,
+     "load_max": 4.45,
+     "cpu_cores_foreign_mean": 1.74,
+     "gpu_mem_peak_gb": {
+      "0": 3.88
+     }
+    }
+   ]
+  },
+  "warm": {
+   "note": "movies cached; NOT clean: another GPU process (bare CUDA context, 498 MiB) during Class2D, Polish and Refine3D 3",
+   "commit": "9c46b128d",
+   "movies_cached_fraction_before": 0.0,
+   "movies_cached_fraction_after_evict": null,
+   "elapsed_s": 319.2,
+   "summed_wall_s": 316.9,
+   "summed_job_s": 297.9,
+   "first_map_elapsed_s": 193.3,
+   "first_map_summed_wall_s": 191.0,
+   "steps": [
+    {
+     "step": "ImportMovies",
+     "type": "Import",
+     "wall_s": 0.1,
+     "job_s": 0.0,
+     "key": "24 movies",
+     "start_s": 2.3,
+     "load_max": 4.49,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 3.03
+     }
+    },
+    {
+     "step": "MotionCtf",
+     "type": "MotionCtf",
+     "wall_s": 31.2,
+     "job_s": 31.1,
+     "key": "24 mics",
+     "start_s": 2.4,
+     "load_max": 4.49,
+     "cpu_cores_foreign_mean": 2.04,
+     "gpu_mem_peak_gb": {
+      "0": 7.1
+     }
+    },
+    {
+     "step": "Pick",
+     "type": "Pick",
+     "wall_s": 17.2,
+     "job_s": 14.5,
+     "key": "10,300 picks",
+     "start_s": 33.6,
+     "load_max": 3.99,
+     "cpu_cores_foreign_mean": 1.97,
+     "gpu_mem_peak_gb": {
+      "0": 7.1
+     }
+    },
+    {
+     "step": "Extract binned",
+     "type": "Extract",
+     "wall_s": 4.2,
+     "job_s": 3.0,
+     "key": "10,300 ptcls \u00b7 96 px",
+     "start_s": 50.8,
+     "load_max": 3.7,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 3.66
+     }
+    },
+    {
+     "step": "Class2D K50",
+     "type": "Class2D",
+     "wall_s": 50.5,
+     "job_s": 47.4,
+     "key": "10,300 ptcls \u00b7 K41",
+     "start_s": 55.0,
+     "load_max": 3.89,
+     "cpu_cores_foreign_mean": 2.2,
+     "gpu_mem_peak_gb": {
+      "0": 6.5
+     }
+    },
+    {
+     "step": "Select auto",
+     "type": "Select",
+     "wall_s": 2.1,
+     "job_s": 1.5,
+     "key": "6,257 kept",
+     "start_s": 105.5,
+     "load_max": 3.33,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 3.03
+     }
+    },
+    {
+     "step": "InitialModel D2",
+     "type": "InitialModel",
+     "wall_s": 39.3,
+     "job_s": 36.7,
+     "key": "7.23 \u00c5 D2 \u00b7 \u26a0",
+     "start_s": 107.6,
+     "load_max": 3.25,
+     "cpu_cores_foreign_mean": 1.7,
+     "gpu_mem_peak_gb": {
+      "0": 12.38
+     }
+    },
+    {
+     "step": "Extract re-centred",
+     "type": "Extract",
+     "wall_s": 9.1,
+     "job_s": 7.4,
+     "key": "5,604 ptcls \u00b7 256 px",
+     "start_s": 146.9,
+     "load_max": 2.83,
+     "cpu_cores_foreign_mean": 1.81,
+     "gpu_mem_peak_gb": {
+      "0": 3.81
+     }
+    },
+    {
+     "step": "Refine3D 1",
+     "type": "Refine3D",
+     "wall_s": 37.3,
+     "job_s": 36.2,
+     "key": "2.92 \u00c5 D2",
+     "start_s": 156.0,
+     "load_max": 5.35,
+     "cpu_cores_foreign_mean": 2.98,
+     "gpu_mem_peak_gb": {
+      "0": 7.7
+     }
+    },
+    {
+     "step": "CtfRefine",
+     "type": "CtfRefine",
+     "wall_s": 20.2,
+     "job_s": 19.2,
+     "key": "5,604 ptcls \u00b7 |\u0394df| 24 \u00c5",
+     "start_s": 193.3,
+     "load_max": 4.3,
+     "cpu_cores_foreign_mean": 2.67,
+     "gpu_mem_peak_gb": {
+      "0": 7.2
+     }
+    },
+    {
+     "step": "Refine3D 2",
+     "type": "Refine3D",
+     "wall_s": 35.2,
+     "job_s": 33.9,
+     "key": "2.87 \u00c5 D2",
+     "start_s": 213.4,
+     "load_max": 3.99,
+     "cpu_cores_foreign_mean": 2.44,
+     "gpu_mem_peak_gb": {
+      "0": 7.27
+     }
+    },
+    {
+     "step": "Polish",
+     "type": "Polish",
+     "wall_s": 30.2,
+     "job_s": 29.0,
+     "key": "5,600 ptcls \u00b7 256 px",
+     "start_s": 248.7,
+     "load_max": 5.35,
+     "cpu_cores_foreign_mean": 2.96,
+     "gpu_mem_peak_gb": {
+      "0": 9.02
+     }
+    },
+    {
+     "step": "Refine3D 3",
+     "type": "Refine3D",
+     "wall_s": 30.2,
+     "job_s": 28.2,
+     "key": "2.87 \u00c5 D2",
+     "start_s": 278.9,
+     "load_max": 5.67,
+     "cpu_cores_foreign_mean": 2.56,
+     "gpu_mem_peak_gb": {
+      "0": 8.6
+     }
+    },
+    {
+     "step": "Sharpen",
+     "type": "Sharpen",
+     "wall_s": 10.1,
+     "job_s": 9.8,
+     "key": "2.87 \u00c5 \u00b7 B -56 \u00b7 \u26a0",
+     "start_s": 309.1,
+     "load_max": 4.69,
+     "cpu_cores_foreign_mean": 1.84,
+     "gpu_mem_peak_gb": {
+      "0": 3.96
+     }
+    }
+   ]
+  },
+  "warm2": {
+   "note": "movies cached; clean",
+   "commit": "9c46b128d",
+   "movies_cached_fraction_before": 0.0,
+   "movies_cached_fraction_after_evict": null,
+   "elapsed_s": 320.9,
+   "summed_wall_s": 318.5,
+   "summed_job_s": 303.9,
+   "first_map_elapsed_s": 187.9,
+   "first_map_summed_wall_s": 185.5,
+   "steps": [
+    {
+     "step": "ImportMovies",
+     "type": "Import",
+     "wall_s": 0.1,
+     "job_s": 0.0,
+     "key": "24 movies",
+     "start_s": 2.2,
+     "load_max": 2.53,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 3.11
+     }
+    },
+    {
+     "step": "MotionCtf",
+     "type": "MotionCtf",
+     "wall_s": 35.2,
+     "job_s": 34.2,
+     "key": "24 mics",
+     "start_s": 2.4,
+     "load_max": 3.3,
+     "cpu_cores_foreign_mean": 2.27,
+     "gpu_mem_peak_gb": {
+      "0": 7.18
+     }
+    },
+    {
+     "step": "Pick",
+     "type": "Pick",
+     "wall_s": 14.1,
+     "job_s": 13.3,
+     "key": "10,300 picks",
+     "start_s": 37.6,
+     "load_max": 3.44,
+     "cpu_cores_foreign_mean": 2.34,
+     "gpu_mem_peak_gb": {
+      "0": 4.03
+     }
+    },
+    {
+     "step": "Extract binned",
+     "type": "Extract",
+     "wall_s": 5.1,
+     "job_s": 4.5,
+     "key": "10,300 ptcls \u00b7 96 px",
+     "start_s": 51.7,
+     "load_max": 3.35,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 3.11
+     }
+    },
+    {
+     "step": "Class2D K50",
+     "type": "Class2D",
+     "wall_s": 51.4,
+     "job_s": 49.9,
+     "key": "10,300 ptcls \u00b7 K41",
+     "start_s": 56.8,
+     "load_max": 5.86,
+     "cpu_cores_foreign_mean": 2.13,
+     "gpu_mem_peak_gb": {
+      "0": 6.8
+     }
+    },
+    {
+     "step": "Select auto",
+     "type": "Select",
+     "wall_s": 2.1,
+     "job_s": 1.5,
+     "key": "6,257 kept",
+     "start_s": 108.2,
+     "load_max": 4.35,
+     "cpu_cores_foreign_mean": null,
+     "gpu_mem_peak_gb": {
+      "0": 3.92
+     }
+    },
+    {
+     "step": "InitialModel D2",
+     "type": "InitialModel",
+     "wall_s": 44.2,
+     "job_s": 43.8,
+     "key": "7.23 \u00c5 D2 \u00b7 \u26a0",
+     "start_s": 110.3,
+     "load_max": 4.53,
+     "cpu_cores_foreign_mean": 2.59,
+     "gpu_mem_peak_gb": {
+      "0": 12.45
+     }
+    },
+    {
+     "step": "Extract re-centred",
+     "type": "Extract",
+     "wall_s": 6.1,
+     "job_s": 4.3,
+     "key": "5,603 ptcls \u00b7 256 px",
+     "start_s": 154.6,
+     "load_max": 4.92,
+     "cpu_cores_foreign_mean": 1.92,
+     "gpu_mem_peak_gb": {
+      "0": 4.52
+     }
+    },
+    {
+     "step": "Refine3D 1",
+     "type": "Refine3D",
+     "wall_s": 27.2,
+     "job_s": 26.6,
+     "key": "2.92 \u00c5 D2",
+     "start_s": 160.7,
+     "load_max": 7.36,
+     "cpu_cores_foreign_mean": 2.09,
+     "gpu_mem_peak_gb": {
+      "0": 8.48
+     }
+    },
+    {
+     "step": "CtfRefine",
+     "type": "CtfRefine",
+     "wall_s": 23.2,
+     "job_s": 21.5,
+     "key": "5,603 ptcls \u00b7 |\u0394df| 24 \u00c5",
+     "start_s": 187.9,
+     "load_max": 7.36,
+     "cpu_cores_foreign_mean": 2.29,
+     "gpu_mem_peak_gb": {
+      "0": 7.16
+     }
+    },
+    {
+     "step": "Refine3D 2",
+     "type": "Refine3D",
+     "wall_s": 35.3,
+     "job_s": 33.5,
+     "key": "2.87 \u00c5 D2",
+     "start_s": 211.1,
+     "load_max": 5.86,
+     "cpu_cores_foreign_mean": 1.73,
+     "gpu_mem_peak_gb": {
+      "0": 7.05
+     }
+    },
+    {
+     "step": "Polish",
+     "type": "Polish",
+     "wall_s": 31.2,
+     "job_s": 29.2,
+     "key": "5,598 ptcls \u00b7 256 px",
+     "start_s": 246.3,
+     "load_max": 5.81,
+     "cpu_cores_foreign_mean": 2.36,
+     "gpu_mem_peak_gb": {
+      "0": 8.61
+     }
+    },
+    {
+     "step": "Refine3D 3",
+     "type": "Refine3D",
+     "wall_s": 37.2,
+     "job_s": 36.2,
+     "key": "2.84 \u00c5 D2",
+     "start_s": 277.6,
+     "load_max": 5.66,
+     "cpu_cores_foreign_mean": 2.63,
+     "gpu_mem_peak_gb": {
+      "0": 7.48
+     }
+    },
+    {
+     "step": "Sharpen",
+     "type": "Sharpen",
+     "wall_s": 6.1,
+     "job_s": 5.4,
+     "key": "2.84 \u00c5 \u00b7 B -56 \u00b7 \u26a0",
+     "start_s": 314.8,
+     "load_max": 4.75,
+     "cpu_cores_foreign_mean": 3.07,
+     "gpu_mem_peak_gb": {
+      "0": 4.97
+     }
+    }
+   ]
+  },
+  "first_map": {
+   "step": "Refine3D 1",
+   "resolution_a": 2.92,
+   "resolution_interp_a": 2.904,
+   "elapsed_s": 173.2,
+   "summed_wall_s": 169.6
+  },
+  "final": {
+   "resolution_a": 2.87,
+   "resolution_interp_a": 2.846,
+   "b_factor": -55.5,
+   "particles": 5595,
+   "mask_volume_ma3": 1.23,
+   "tool": "Celeris Sharpen"
+  },
+  "spread_summed_wall_s": [
+   304.6,
+   318.5
+  ]
+ },
+ "common_tool": {
+  "relion_frame": {
+   "relion": {
+    "res_0143_a": 2.924,
+    "res_0143_interp_a": 2.921,
+    "res_05_a": 3.427,
+    "fsc_band_mean": 0.4722,
+    "map_model_masked_05_a": 3.04,
+    "map_model_band_mean": 0.674,
+    "dock_once_band_mean": 0.6994
+   },
+   "celeris": {
+    "res_0143_a": 2.871,
+    "res_0143_interp_a": 2.857,
+    "res_05_a": 3.502,
+    "fsc_band_mean": 0.5469,
+    "map_model_masked_05_a": 2.98,
+    "map_model_band_mean": 0.7228,
+    "dock_once_band_mean": 0.7353
+   }
+  },
+  "celeris_frame": {
+   "celeris": {
+    "res_0143_a": 2.87,
+    "res_0143_interp_a": 2.856,
+    "res_05_a": 3.501,
+    "fsc_band_mean": 0.5478,
+    "map_model_masked_05_a": 2.92,
+    "map_model_band_mean": 0.738
+   },
+   "relion": {
+    "res_0143_a": 2.923,
+    "res_0143_interp_a": 2.916,
+    "res_05_a": 3.426,
+    "fsc_band_mean": 0.4714,
+    "map_model_masked_05_a": 3.06,
+    "map_model_band_mean": 0.6731
+   }
+  }
+ },
+ "matched": {
+  "runs": [
+   {
+    "job_s": 27.4,
+    "wall_s": 28.2,
+    "iterations": 8
+   },
+   {
+    "job_s": 34.1,
+    "wall_s": 35.4,
+    "iterations": 8
+   }
+  ],
+  "resolution_a": 2.87,
+  "resolution_interp_a": 2.86,
+  "median_orientation_change_deg": 0.5,
+  "relion_job_s": 667.5,
+  "common_tool": {
+   "RELION 5 Refine3D (polished)": {
+    "box": 256,
+    "apix": 1.2448351383209229,
+    "final_exact_zero_frac": 0.0,
+    "res_0143_a": 2.951,
+    "res_05_a": 3.464,
+    "res_unmasked_a": 3.749,
+    "b_auto": -36.6,
+    "res_0143_interp_a": 2.924,
+    "fsc_band_mean": 0.4662,
+    "cfar": 0.698,
+    "sphericity": 0.981,
+    "dock": {
+     "cc": 0.7988,
+     "seconds": 6.2
+    },
+    "map_model_masked_05_a": 3.04,
+    "map_model_05_a": 3.93,
+    "map_model_band_mean": 0.6826,
+    "map_model_common_mask_05_a": 3.16,
+    "map_model_band_mean_common_mask": 0.6467,
+    "dock_once": {
+     "map_model_masked_05_a": 3.04,
+     "map_model_05_a": 3.93,
+     "map_model_band_mean": 0.6823,
+     "map_model_common_mask_05_a": 3.16,
+     "map_model_band_mean_common_mask": 0.6464
+    }
+   },
+   "Celeris Refine3D (same particles)": {
+    "box": 256,
+    "apix": 1.2448350191116333,
+    "align_angle_deg": 179.986,
+    "align_shift_a": [
+     -0.0,
+     0.0,
+     -0.0
+    ],
+    "flipped": false,
+    "align_score": 0.9535,
+    "grid_residual_deg": 0.176,
+    "score_grid": 0.83658,
+    "score_refined": 0.82529,
+    "nearest_grid_rotation": [
+     [
+      1,
+      0,
+      0
+     ],
+     [
+      0,
+      -1,
+      0
+     ],
+     [
+      0,
+      0,
+      -1
+     ]
+    ],
+    "moved": "grid rotation (exact)",
+    "align_R": [
+     [
+      0.9999953,
+      -0.0003393,
+      0.003056
+     ],
+     [
+      -0.0003396,
+      -0.9999999,
+      8.82e-05
+     ],
+     [
+      0.003056,
+      -8.92e-05,
+      -0.9999953
+     ]
+    ],
+    "align_t_px": [
+     -0.0011,
+     0.0006,
+     -0.0013
+    ],
+    "final_exact_zero_frac": 0.0,
+    "res_0143_a": 2.871,
+    "res_05_a": 3.663,
+    "res_unmasked_a": 3.663,
+    "b_auto": -38.6,
+    "res_0143_interp_a": 2.866,
+    "fsc_band_mean": 0.5038,
+    "cfar": 0.727,
+    "sphericity": 0.981,
+    "dock": {
+     "cc": 0.7939,
+     "seconds": 6.2
+    },
+    "map_model_masked_05_a": 3.01,
+    "map_model_05_a": 3.89,
+    "map_model_band_mean": 0.6956,
+    "map_model_common_mask_05_a": 3.09,
+    "map_model_band_mean_common_mask": 0.6651,
+    "dock_once": {
+     "map_model_masked_05_a": 3.01,
+     "map_model_05_a": 3.89,
+     "map_model_band_mean": 0.6984,
+     "map_model_common_mask_05_a": 3.09,
+     "map_model_band_mean_common_mask": 0.6678
+    }
+   }
+  }
+ }
+}

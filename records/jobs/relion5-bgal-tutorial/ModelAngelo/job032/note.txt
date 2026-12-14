@@ -1,0 +1,5 @@
+
+ ++++ Executing new job on Fri Oct 20 09:57:26 2023
+ ++++ with the following command(s): 
+relion_python_modelangelo build  -pf betagal.fasta -v PostProcess/job030/postprocess_masked.mrc -o ModelAngelo/job032/ -d 0,1,2,3  --pipeline-control ModelAngelo/job032/
+ ++++ 

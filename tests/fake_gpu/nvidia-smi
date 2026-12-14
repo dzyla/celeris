@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+# terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+
+"""Stand-in for nvidia-smi (tests/test_gpulock.py): answers --query-gpu / --query-compute-apps in csv from the JSON file
+FAKE_SMI_FILE: {"gpus": [{"index", "uuid", "name", "memory.used", "memory.free", "memory.total", "utilization.gpu", ...}],
+"apps": [{"pid", "gpu_uuid", "used_memory"}]}."""
+import json
+import os
+import sys
+
+
+def main():
+    with open(os.environ["FAKE_SMI_FILE"]) as f:
+        state = json.load(f)
+    args = sys.argv[1:]
+    if "-L" in args:                            # (MIG: "L", "xml": what a card in MIG mode really answered, test_gpulock)
+        print(state.get("L", ""), end="")
+        return
+    if "-x" in args:
+        print(state.get("xml", ""), end="")
+        return
+    only = args[args.index("-i") + 1] if "-i" in args else None
+    for a in args:
+        if a.startswith("--query-gpu="):
+            rows, fields = state.get("gpus", []), a.split("=", 1)[1].split(",")
+            rows = [r for r in rows if only is None or str(r["index"]) == only]
+        elif a.startswith("--query-compute-apps="):
+            rows, fields = state.get("apps", []), a.split("=", 1)[1].split(",")
+        else:
+            continue
+        for r in rows:
+            print(", ".join(str(r.get(k, "[N/A]")) for k in fields))
+
+
+main()

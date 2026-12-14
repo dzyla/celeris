@@ -1,0 +1,211 @@
+{
+  "what": "TemplateMatch: whole-image exhaustive search vs the default cascade, same image, template, orientations, defocus planes, whitening and statistics",
+  "data": "EMPIAR-11544",
+  "commit": "e90d2248",
+  "radius_a": 20.0,
+  "deposited_min_z": 7.85,
+  "arguments": {
+    "mip": "<private>",
+    "tuned": "105,111,138",
+    "radius": 20.0,
+    "mip_z": 7.85,
+    "gpu": [
+      "case_113=NVIDIA GeForce RTX 5090"
+    ],
+    "commit": "e90d2248"
+  },
+  "images": [
+    {
+      "case": "case_113",
+      "tuning_image": false,
+      "gpu": "NVIDIA GeForce RTX 5090",
+      "threshold_exhaustive": 7.724,
+      "threshold_cascade": 7.724,
+      "exhaustive_seconds": 44207.0,
+      "cascade_seconds": 18.9,
+      "exhaustive_trials": 20592000,
+      "exhaustive_pixels": 8645742,
+      "exhaustive_detections": 262,
+      "cascade_picks": 251,
+      "deposited_maxima": 236,
+      "cascade_recall_of_exhaustive": 0.9389,
+      "cascade_matched": 246,
+      "missed_by_cascade_exhaustive_z": [
+        9.130000114440918,
+        8.739999771118164,
+        8.430000305175781,
+        8.390000343322754,
+        8.350000381469727,
+        8.270000457763672,
+        8.140000343322754,
+        8.079999923706055,
+        7.849999904632568,
+        7.769999980926514,
+        7.760000228881836,
+        7.75,
+        7.75,
+        7.75,
+        7.730000019073486,
+        7.730000019073486
+      ],
+      "recall_by_exhaustive_z_above_threshold": {
+        "0-0.5": [
+          72,
+          0.861
+        ],
+        "0.5-1": [
+          70,
+          0.943
+        ],
+        "1-2": [
+          89,
+          0.978
+        ],
+        "2-99": [
+          31,
+          1.0
+        ]
+      },
+      "cascade_not_in_exhaustive": 5,
+      "cascade_not_in_exhaustive_z": [
+        8.510000228881836,
+        7.880000114440918,
+        7.860000133514404,
+        7.789999961853027,
+        7.739999771118164
+      ],
+      "z_diff_matched_detections": {
+        "n": 246,
+        "median": 0.002,
+        "p5": -0.041,
+        "p95": 0.046,
+        "min": -1.488,
+        "max": 1.376
+      },
+      "z_diff_matched_tail": [
+        {
+          "diff": -1.488,
+          "dist_a": 1.9,
+          "exh_z": 9.22,
+          "casc_z": 7.73
+        },
+        {
+          "diff": 1.376,
+          "dist_a": 0.2,
+          "exh_z": 7.91,
+          "casc_z": 9.28
+        }
+      ],
+      "matched_distance_a": {
+        "n": 246,
+        "median": 0.104,
+        "p5": 0.024,
+        "p95": 1.272,
+        "min": 0.008,
+        "max": 2.682
+      },
+      "greedy_matcher": {
+        "cascade_matched": 246,
+        "cascade_not_in_exhaustive": 5
+      },
+      "z_diff_candidates_5A": {
+        "all": {
+          "n": 595,
+          "median": -0.001,
+          "p5": -0.264,
+          "p95": 0.069,
+          "min": -2.193,
+          "max": 1.376
+        },
+        "exh_z_5-7": {
+          "n": 249,
+          "median": -0.004,
+          "p5": -0.592,
+          "p95": 0.198,
+          "min": -1.31,
+          "max": 0.805
+        },
+        "exh_z_7-8": {
+          "n": 128,
+          "median": 0.006,
+          "p5": -0.041,
+          "p95": 0.047,
+          "min": -1.131,
+          "max": 1.376
+        },
+        "exh_z_8-99": {
+          "n": 218,
+          "median": -0.0,
+          "p5": -0.043,
+          "p95": 0.047,
+          "min": -2.193,
+          "max": 0.106
+        }
+      },
+      "zmap_at_cascade_picks": {
+        "cascade_minus_zmap": {
+          "n": 251,
+          "median": 0.003,
+          "p5": -0.041,
+          "p95": 0.049,
+          "min": -1.489,
+          "max": 1.587
+        },
+        "picks_below_exhaustive_threshold": 4,
+        "unmatched_picks_below_exhaustive_threshold": 4,
+        "unmatched_picks_zmap": [
+          7.630000114440918,
+          7.690000057220459,
+          6.28000020980835,
+          7.820000171661377,
+          7.71999979019165
+        ]
+      },
+      "zmap_frame_check_detection_minus_map": {
+        "n": 262,
+        "median": 0.0,
+        "p5": -0.003,
+        "p95": 0.004,
+        "min": -0.004,
+        "max": 0.004
+      },
+      "zmap_mean_sd": [
+        5.313,
+        0.241
+      ],
+      "exhaustive_recall_of_deposited": 0.8856,
+      "exhaustive_not_at_deposited": 53,
+      "exhaustive_recall_of_deposited_greedy_matcher": 0.8856,
+      "cascade_recall_of_deposited": 0.8686,
+      "cascade_not_at_deposited": 46,
+      "cascade_recall_of_deposited_greedy_matcher": 0.8686
+    }
+  ],
+  "date": "2026-11-18",
+  "conditions": "whole image (5760 x 4092 px at 1.06 A; searched on the 1.75 A grid, 2478 x 3488 px), deposited 60S template (6Q8Y), default TemplateMatch settings with diameter 341.7 A: 1,584,000 orientations x 13 defocus planes (+-1200 A, 200 A steps) = 20,592,000 trials, threshold 7.724; exhaustive = mode exhaustive (search_planes, every pixel, z-map saved), cascade = mode fast (sieve_energy 0.98); both through the tm2d audit script (run); matching one-to-one within 20 A; deposited maxima = local maxima >= 7.85 of the deposited scaled MIP",
+  "gpu_exclusive": "RTX 5090 held alone through the Celeris GPU ledger for both runs; no other compute process on the card (desktop programs only). The cascade time is the second of two runs (the first warms up kernels); same picks in both.",
+  "exhaustive_wall_h": 12.28,
+  "throughput_trials_per_s_rtx5090": {
+    "note": "search_planes on 600 orientations x 13 planes of the same image, rows 0-2100 vs whole; HEAD (e90d2248) and the audit's code (209d22b)",
+    "head_whole": 422,
+    "head_rows_0_2100": 2410,
+    "audit_code_whole": 458,
+    "audit_code_rows_0_2100": 2406,
+    "whole_run_average": 466.0
+  },
+  "zmap_maxima_check": "all 230 local maxima >= 7.724 of the exhaustive z-map (79 px window) lie within 20 A of an exhaustive detection",
+  "cascade_phase_randomised_same_image": {
+    "gpu": "NVIDIA RTX PRO 4000 Blackwell (shared)",
+    "picks": 0,
+    "z_top": 7.51
+  },
+  "not_done": "exhaustive search on images 105 and 131 and on a phase-randomised image: started, stopped at 12-14 % to free the GPUs for other benchmarks",
+  "matching": "optimal one-to-one within the radius (maximum number of pairs, then least total distance; linear_sum_assignment per connected component); the earlier greedy nearest-neighbour matcher gives the same counts here (greedy_matcher fields)",
+  "matcher_check_30_images": {
+    "note": "an earlier 30-image cascade run (not the current cascade) against the deposited maxima: greedy vs optimal matcher",
+    "deposited": 10082,
+    "matched_greedy": 9308,
+    "matched_optimal": 9308
+  },
+  "z_diff_tails": "2 of 246 matched detections differ by more than 0.2, both at the same site (0.2 and 1.9 A apart): exhaustive 9.22 / cascade 7.73 and exhaustive 7.91 / cascade 9.28; not neighbour confusion"
+}

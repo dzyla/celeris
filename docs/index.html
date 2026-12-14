@@ -1,0 +1,377 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+  SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+  Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+  terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+-->
+
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Celeris 0.4: cryo-EM from movies to models, on the GPU</title>
+<meta name="description" content="Celeris processes cryo-EM data on the GPU, from movies to refined maps, subtomogram averages and atomic models: single particle, helical, tomography, heterogeneity and processing during collection, from a web dashboard, Python, the command line or an AI agent. Alpha software.">
+<meta property="og:title" content="Celeris 0.4: cryo-EM from movies to models, on the GPU">
+<meta property="og:description" content="Single particle, helical, tomography, heterogeneity and Live processing on the GPU, from a web dashboard, Python or the command line. Every number with its data set.">
+<meta property="og:image" content="assets/release/social_card.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0A1317">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<link rel="preload" href="assets/fonts/atkinson-next.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/launch.css">
+<script src="assets/site.js"></script>
+<script src="assets/launch.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html"><img src="assets/logo.svg" alt="" width="26" height="26">Celeris <span class="ver">alpha<!-- package-version --></span></a>
+<nav class="nav" aria-label="Pages">
+<a href="index.html" aria-current="page">Overview</a>
+<a href="single-particle.html">Single particle</a>
+<a href="tomography.html">Tomography</a>
+<a href="helical.html">Helical and stain</a>
+<a href="models.html">Models</a>
+<a href="python.html">Python</a>
+<a href="wiki/index.html">Wiki</a>
+<a href="benchmarks.html">Results</a>
+<a href="install.html">Install</a>
+</nav>
+<div class="tools">
+<button class="iconbtn" id="theme" type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg></button>
+<a class="iconbtn" href="https://github.com/dzyla/celeris" aria-label="Celeris on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
+</div>
+</div></header>
+
+<main id="main">
+<section class="viewer hero" aria-labelledby="h1">
+<div class="wrap hero-grid">
+<div class="hero-text">
+<h1 id="h1">Cryo-EM from movies to models, on the GPU.</h1>
+<p class="lede">Celeris processes single-particle, helical and tomography data on the GPU, from raw movies to maps and
+atomic models, also during collection. Run it from a web dashboard, Python, the command line or an AI agent.</p>
+<div class="actions">
+<a class="btn primary" href="#install">Install Celeris 0.4</a>
+<a class="btn" href="#measured">See the measurements</a>
+<a class="btn" href="https://github.com/dzyla/celeris">Source on GitHub</a>
+</div>
+</div>
+<figure class="mapfig">
+<!-- Asset contract: assets/release/README.md (hero_map.webp) -->
+<div class="mapview"><img src="assets/release/hero_map.webp" width="1040" height="780" alt="Map of the beta-galactosidase tetramer seen down a two-fold axis, its four chains in cyan, blue, pink and amber"></div>
+<figcaption id="map-cap">β-galactosidase at 2.90 Å from the RELION 5 tutorial movies (EMPIAR-10204).
+<a href="#run">How this map was made</a></figcaption>
+</figure>
+</div>
+</section>
+
+<section class="viewer run" id="run" aria-labelledby="run-h">
+<div class="wrap lab">
+<div>
+<h2 id="run-h">Twenty-four movies to a 2.90 Å map</h2>
+<p class="intro">The RELION 5 tutorial movies of β-galactosidase, processed in Celeris with automatic 2D class
+selection.</p>
+<ul class="facts">
+<li><span class="num">24</span><span>movies</span></li>
+<li><span class="num">11,195</span><span>particles picked</span></li>
+<li><span class="num">2.90 Å</span><span>from 5,100 particles, D2</span></li>
+<li><span class="num">7.1 min</span><span>of job time on one GPU (development version)</span></li>
+</ul>
+</div>
+<figure class="film">
+<div class="screen">
+<!-- Asset contract: assets/release/README.md (hero.mp4 / hero.webm / hero_poster.jpg, hero_square.*) -->
+<video id="hero-video" data-square="assets/release/hero_square" muted loop playsinline controls preload="none" poster="assets/release/hero_poster.jpg"
+  width="1920" height="1080" aria-describedby="hero-cap">
+<source src="assets/release/hero.mp4" type="video/mp4">
+<source src="assets/release/hero.webm" type="video/webm">
+</video>
+<button class="playbtn" type="button" hidden data-for="hero-video" data-noun="movie" data-state="paused">
+<svg class="i-pause" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="1" width="3.5" height="12" fill="currentColor"/><rect x="8.5" y="1" width="3.5" height="12" fill="currentColor"/></svg>
+<svg class="i-play" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1 L13 7 L3 13 Z" fill="currentColor"/></svg>
+<span class="lbl">Play the movie</span></button>
+</div>
+<figcaption id="hero-cap">From raw movies to a 2.90 Å map in 7 minutes on one GPU (EMPIAR-10204).
+<a href="single-particle.html">How this was made</a></figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band" id="measured" aria-labelledby="measured-h">
+<div class="wrap">
+<h2 id="measured-h">Measured against other programs on the same data</h2>
+<table class="measures">
+<thead><tr><th scope="col">Task</th><th scope="col">Celeris</th><th scope="col">Other program</th></tr></thead>
+<tbody>
+<tr><th scope="row">Movies to map</th>
+<td class="cel" data-label="Celeris"><b>2.87 Å</b>in 305 s</td>
+<td class="them" data-label="Other program"><b>2.92 Å</b>RELION 5.0.1, in 2,381 s</td></tr>
+<tr><th scope="row">Movies to map</th>
+<td class="cel" data-label="Celeris"><b>2.85 Å</b>in 9.2 min</td>
+<td class="them" data-label="Other program"><b>2.98 Å</b>cryoSPARC v5.0.6, in 31.0 min</td></tr>
+<tr><th scope="row">2D classification</th>
+<td class="cel" data-label="Celeris"><b>33.1 s</b>4,452 particles</td>
+<td class="them" data-label="Other program"><b>126 s</b>cryoSPARC v5.0.6</td></tr>
+<tr><th scope="row">Ab initio map</th>
+<td class="cel" data-label="Celeris"><b>120.0 s</b>same particles</td>
+<td class="them" data-label="Other program"><b>207 s</b>cryoSPARC v5.0.6</td></tr>
+<tr><th scope="row">3D refinement</th>
+<td class="cel" data-label="Celeris"><b>5 of 5</b>sets with higher map-model FSC</td>
+<td class="them" data-label="Other program"><b>NU refinement</b>cryoSPARC v5.0.6</td></tr>
+<tr><th scope="row">3D refinement</th>
+<td class="cel" data-label="Celeris"><b>4 of 6</b>higher, 2 level</td>
+<td class="them" data-label="Other program"><b>RELION 5.0.1</b>with a solvent mask</td></tr>
+<tr><th scope="row">Tomogram template matching</th>
+<td class="cel" data-label="Celeris"><b>F1 0.751</b>in 87 s</td>
+<td class="them" data-label="Other program"><b>F1 0.753</b>pytom-match-pick, in 2,012 s</td></tr>
+<tr><th scope="row">Model refinement</th>
+<td class="cel" data-label="Celeris"><b>16 of 16</b>higher free FSC at comparable geometry</td>
+<td class="them" data-label="Other program"><b>Phenix 2.1</b>real_space_refine</td></tr>
+<tr><th scope="row">Model building</th>
+<td class="cel" data-label="Celeris"><b>0.810</b>of residues traced, lower precision</td>
+<td class="them" data-label="Other program"><b>0.677</b>ModelAngelo</td></tr>
+<tr><th scope="row">Subtomogram average</th>
+<td class="cel" data-label="Celeris"><b>3.32 Å</b>HIV-1 capsid</td>
+<td class="them" data-label="Other program"><b>3.32 Å</b>RELION 5 tutorial map</td></tr>
+</tbody>
+</table>
+<p class="after">Same data and GPU for both programs; conditions and every comparison, including those where other
+programs are ahead, are on the <a href="benchmarks.html">results page</a>.
+We use these programs in our own research; an experienced user can often get more from any of them by tuning, and we
+are glad to correct a comparison their developers consider unfair.
+<a href="https://github.com/dzyla/celeris/blob/main/docs/results.md#conventions">How we measure</a></p>
+<div class="live">
+<div>
+<h3>Processing while the microscope collects</h3>
+<p>Live runs each stage as a job that keeps taking new data, without intervention after three settings.
+<a href="single-particle.html#live">Live processing</a></p>
+</div>
+<figure class="trace" id="trace">
+<p class="read" aria-hidden="true"><span class="res">3.01 Å</span><span class="at">at +8.6 h</span></p>
+<svg viewBox="0 0 330 128" role="img" aria-labelledby="trace-cap">
+<line class="ax" x1="34" y1="104" x2="322" y2="104"/>
+<line class="ax" x1="34" y1="6" x2="34" y2="104"/>
+<line class="last" x1="254.3" y1="6" x2="254.3" y2="104"/>
+<text class="tick" x="250" y="14" text-anchor="end">last movie</text>
+<text class="tick" x="28" y="14" text-anchor="end">3.0</text>
+<text class="tick" x="28" y="59" text-anchor="end">3.4</text>
+<text class="tick" x="28" y="104" text-anchor="end">3.8 Å</text>
+<text class="tick" x="34" y="122" text-anchor="middle">0</text>
+<text class="tick" x="98" y="122" text-anchor="middle">2</text>
+<text class="tick" x="162" y="122" text-anchor="middle">4</text>
+<text class="tick" x="226" y="122" text-anchor="middle">6</text>
+<text class="tick" x="290" y="122" text-anchor="middle">8 h</text>
+<path class="line" id="trace-line" d="M47.9,101.7 H50.4 V96.1 H59.5 V72.5 H62.7 V68.0 H71.4 V63.5 H80.1 V59.0 H90.5 V55.6 H106.4 V46.6 H126.0 V43.2 H155.8 V32.0 H195.6 V25.3 H233.6 V21.9 H282.9 V15.1 H308.5 V15.1"/>
+<circle class="dot" id="trace-dot" cx="308.5" cy="15.1" r="3.5"/>
+</svg>
+<figcaption id="trace-cap">CB1–Gi in a replayed collection: 3.78 Å after 26 min, 3.01 Å by the end of the
+session.</figcaption>
+</figure>
+</div>
+</div>
+</section>
+
+<section class="viewer band" id="reel" aria-labelledby="reel-h">
+<div class="wrap">
+<h2 id="reel-h">One program for every part of the work</h2>
+<p class="intro">Each loop is a Celeris output on public data. Choose a part to play it.</p>
+<div class="reel">
+<div role="tablist" aria-label="Parts of Celeris" aria-orientation="vertical">
+<button role="tab" type="button" id="t-spa" aria-selected="true" aria-controls="stage" data-loop="spa"><span class="t">Single particle</span><span class="d">TRPV1 to 2.76 Å from 1,200 micrographs</span></button>
+<button role="tab" type="button" id="t-heterogeneity" aria-selected="false" aria-controls="stage" tabindex="-1" data-loop="heterogeneity"><span class="t">Heterogeneity</span><span class="d">The spliceosome in motion</span></button>
+<button role="tab" type="button" id="t-tomography" aria-selected="false" aria-controls="stage" tabindex="-1" data-loop="tomography" data-src="assets/release/launch_sta_ribosome"><span class="t">Tomography and STA</span><span class="d">Ribosomes in bacterial lamellae</span></button>
+<button role="tab" type="button" id="t-cells" aria-selected="false" aria-controls="stage" tabindex="-1" data-loop="cells" data-src="assets/release/launch_lamella_2dtm"><span class="t">Template matching in cells</span><span class="d">Ribosomes in a lamella image</span></button>
+<button role="tab" type="button" id="t-helical" aria-selected="false" aria-controls="stage" tabindex="-1" data-loop="helical" data-src="assets/release/launch_pilus"><span class="t">Helical</span><span class="d">A type IVb pilus from movies to map</span></button>
+<button role="tab" type="button" id="t-model_building" aria-selected="false" aria-controls="stage" tabindex="-1" data-loop="model_building"><span class="t">Model building</span><span class="d">A rotamer fixed in Exemplar</span></button>
+<button role="tab" type="button" id="t-dashboard" aria-selected="false" aria-controls="stage" tabindex="-1" data-loop="dashboard"><span class="t">Dashboard</span><span class="d">From movies to a map, page by page</span></button>
+<button role="tab" type="button" id="t-overview" aria-selected="false" aria-controls="stage" tabindex="-1" data-loop="overview" data-src="assets/release/launch_overview"><span class="t">Overview</span><span class="d">All of the above in 49 s</span></button>
+</div>
+<div class="stage" id="stage" role="tabpanel" aria-labelledby="t-spa">
+<div class="screen">
+<!-- Asset contract: assets/release/README.md (reel/<name>.mp4 / .webm / .jpg) -->
+<video id="reel-video" muted loop playsinline controls preload="none" poster="assets/release/reel/spa.jpg" width="1280" height="720" aria-describedby="reel-cap">
+<source src="assets/release/reel/spa.mp4" type="video/mp4">
+<source src="assets/release/reel/spa.webm" type="video/webm">
+</video>
+<button class="playbtn" type="button" hidden data-for="reel-video" data-noun="loop" data-state="paused">
+<svg class="i-pause" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="1" width="3.5" height="12" fill="currentColor"/><rect x="8.5" y="1" width="3.5" height="12" fill="currentColor"/></svg>
+<svg class="i-play" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1 L13 7 L3 13 Z" fill="currentColor"/></svg>
+<span class="lbl">Play the loop</span></button>
+</div>
+<div class="cap" id="reel-cap">
+<div data-cap="spa"><h3>Single-particle refinement</h3>
+<p>TRPV1 in a nanodisc at 2.76 Å, coloured by local resolution (EMPIAR-10059). <a href="single-particle.html">Single particle</a></p></div>
+<div data-cap="heterogeneity" hidden><h3>Heterogeneity</h3>
+<p>The main motion of the spliceosome from an elastic model (EMPIAR-10180). <a href="single-particle.html#hetero">Heterogeneity</a></p></div>
+<div data-cap="tomography" hidden><h3>Tomography and subtomogram averaging</h3>
+<p>Ribosomes in <i>E. coli</i> lamellae, from tilt series to the subtomogram average (EMPIAR-11983). <a href="tomography.html">Tomography</a></p></div>
+<div data-cap="cells" hidden><h3>Template matching in cells</h3>
+<p>Ribosomes found by 2D template matching in one yeast lamella image (EMPIAR-11544). <a href="single-particle.html#picking">Template matching</a></p></div>
+<div data-cap="helical" hidden><h3>Helical refinement</h3>
+<p>A type IVb pilus from raw movies to the refined map (EMPIAR-13411). <a href="helical.html">Helical filaments</a></p></div>
+<div data-cap="model_building" hidden><h3>Model building in Exemplar</h3>
+<p>A rotamer outlier refitted, with the change in fit shown before it is accepted. <a href="models.html#edit">Atomic models</a></p></div>
+<div data-cap="dashboard" hidden><h3>The dashboard</h3>
+<p>From movies to a 2.90 Å map, page by page (EMPIAR-10204). <a href="#ways">Ways to run it</a></p></div>
+<div data-cap="overview" hidden><h3>Overview</h3>
+<p>Single particle, helical, tomography, template matching, model editing and the dashboard, on public data.</p></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="figures" aria-labelledby="fig-h">
+<div class="wrap">
+<h2 id="fig-h">Figures from the Studio, as they come out</h2>
+<p class="intro">Maps refined by Celeris from public data, drawn by its viewer.</p>
+<!-- Asset contract: assets/release/README.md (stills/<name>.webp) -->
+<ul class="plates">
+<li class="wide"><figure><div class="pic"><img src="assets/release/stills/cells.webp" width="1800" height="1200" loading="lazy" alt="A yeast lamella image seen obliquely as a floor, with the ribosomes found in it by template matching drawn above it at their positions and orientations, large subunits cyan and small subunits amber"></div>
+<figcaption>Ribosomes in a yeast lamella, placed by 2D template matching (EMPIAR-11544).</figcaption></figure></li>
+<li><figure><div class="pic"><img src="assets/release/stills/spa.webp" width="1400" height="1400" loading="lazy" alt="Map of the TRPV1 channel tetramer seen down its four-fold axis, each of the four subunits in its own colour around the central pore"></div>
+<figcaption>TRPV1 in a nanodisc at 2.76 Å, down its four-fold axis (EMPIAR-10059).</figcaption></figure></li>
+<li class="half"><figure><div class="pic"><img src="assets/release/stills/sta.webp" width="1400" height="1400" loading="lazy" alt="Subtomogram average of the HIV-1 capsid lattice seen down the six-fold axis, central hexamer amber and its neighbours grey"></div>
+<figcaption>HIV-1 capsid lattice from subtomogram averaging (EMPIAR-10164).</figcaption></figure></li>
+<li class="half"><figure><div class="pic"><img src="assets/release/stills/helical.webp" width="1400" height="1400" loading="lazy" alt="A segment of the tobacco mosaic virus helix seen obliquely from one end: coat protein subunits in two alternating cyans, side chains visible, the genomic RNA as a pink ring between the subunits"></div>
+<figcaption>Tobacco mosaic virus, coat protein cyan and RNA pink (EMPIAR-13339).</figcaption></figure></li>
+</ul>
+</div>
+</section>
+
+<section class="band" id="ways" aria-labelledby="ways-h">
+<div class="wrap">
+<h2 id="ways-h">Run it from a browser, from Python, or through an AI agent</h2>
+<p class="intro">The dashboard, Python, the command line and the MCP server work on the same project. Jobs queue and run
+on the workstation's GPUs or on a cluster.</p>
+<div class="ways">
+<div>
+<h3>Dashboard</h3>
+<p>A form for each job type and a page for each result: micrographs, classes, maps, FSC curves, checks and
+models.</p>
+</div>
+<div>
+<h3>Python</h3>
+<div class="code"><pre>import celeris as cel
+
+prj = cel.open("my_project", create=True)
+mov = prj.import_movies(movies="Movies/")
+mc  = prj.motion_ctf(mov, apix=0.885, kv=200,
+                     dose_total=30.6, cs_mm=1.4,
+                     gain="Movies/gain.mrc")
+pk  = prj.pick(mc, diameter_a=150)
+ex  = prj.extract(pk, particle_a=180)
+c2  = prj.class2d(ex, n_classes=50)
+ini = prj.initial_model(c2.select([1, 4, 7, 9]), sym="D2")
+ref = prj.refine3d(ini, sym="D2")
+vol, apix = ref.map("sharpened")   <span class="c"># numpy</span></pre></div>
+</div>
+<div>
+<h3>AI agents</h3>
+<p><code>celeris-mcp</code> lets an assistant open projects, queue jobs and read every result; decisions such as class
+selection stay with the user. <a href="https://github.com/dzyla/celeris/blob/main/docs/agent-guide.md">Agent guide</a></p>
+<div class="code"><pre>r = prj.latest("refinement")
+r.key          <span class="c"># resolution, particles, ...</span>
+r.warnings()   <span class="c"># the page's checks</span>
+r.outputs()    <span class="c"># every result as data</span></pre></div>
+</div>
+</div>
+<div class="shots">
+<figure><img src="assets/release/stills/dash_refine3d.webp" width="2000" height="1250" loading="lazy" alt="Dashboard page of a 3D refinement: key numbers, the job list, the map in the viewer with its display settings, the checks and the FSC curves">
+<figcaption>A 3D refinement page (EMPIAR-10204).</figcaption></figure>
+<div class="col">
+<figure><img src="assets/release/stills/dash_live.webp" width="2000" height="1250" loading="lazy" alt="Live page: one card per stage from import to refinement, each with its counts and state">
+<figcaption>The Live page: one card per stage.</figcaption></figure>
+<figure><img src="assets/release/stills/dash_class2d.webp" width="2000" height="1250" loading="lazy" alt="2D classification page: a gallery of class averages with the selection controls">
+<figcaption>2D classes, chosen in the gallery.</figcaption></figure>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="install" aria-labelledby="install-h">
+<div class="wrap install">
+<div>
+<h2 id="install-h">Install</h2>
+<p class="intro">Download <i>Source code (zip)</i> of the latest <a href="https://github.com/dzyla/celeris/releases">release</a>,
+unpack it and start the install file. It chooses the PyTorch build for the GPU and needs no administrator rights.</p>
+<ul class="oslines">
+<li><h3>Linux, WSL and clusters</h3>
+<div class="code"><pre>cd celeris-&lt;version&gt; && sh install.sh</pre></div>
+<p class="alt">On a cluster's login node, add <code>--cluster</code>.</p></li>
+<li><h3>macOS</h3>
+<p class="alt">Double-click install.command; if macOS refuses, right-click it and choose <i>Open</i>.</p></li>
+<li><h3>Windows</h3>
+<p class="alt">Double-click install.bat; at "Windows protected your PC", click <i>More info</i>, then <i>Run anyway</i>.</p></li>
+</ul>
+<p class="after"><a href="install.html">Installation guide</a>. Minimum NVIDIA drivers (Linux / Windows) for an install by
+hand: cu132 580 on both, cu128 570.26 / 570.65, cu126 525.60.13 / 527.41 and cu118 450.80.02 / 452.39; GB10 GPUs require
+cu132 or cu130.</p>
+</div>
+<div>
+<h3>Runs on</h3>
+<dl class="runs">
+<dt>NVIDIA</dt><dd>CUDA on Linux; Windows and WSL2 best effort.</dd>
+<dt>AMD</dt><dd>AMD (ROCm): best effort, tested on an MI100. <a href="https://github.com/dzyla/celeris/blob/main/docs/amd-gpu-guide.md">AMD guide</a></dd>
+<dt>Intel</dt><dd>Arc GPUs through XPU, on Windows.</dd>
+<dt>Apple Silicon</dt><dd>Metal.</dd>
+<dt>Clusters</dt><dd>Slurm, LSF, PBS and SGE.</dd>
+<dt>Files</dt><dd>RELION and cryoSPARC files in and out; TIFF, MRC and EER movies.</dd>
+</dl>
+</div>
+</div>
+</section>
+
+<section class="band" id="status" aria-labelledby="status-h">
+<div class="wrap status">
+<div>
+<h2 id="status-h">Status</h2>
+<p>Celeris is alpha software. Single-particle processing from movies to maps is the most used and measured part;
+tomography, helical processing, Live and model building are experimental. <a href="https://github.com/dzyla/celeris/blob/main/docs/status.md">Status and limitations</a></p>
+<p>Report bugs, and data sets on which Celeris does poorly, as <a href="https://github.com/dzyla/celeris/issues">GitHub issues</a>.</p>
+</div>
+<div>
+<h2>Citing Celeris</h2>
+<p>Cite the repository and the methods behind each job; <code>celeris cite</code> lists them.</p>
+<div class="code"><pre>@software{celeris,
+  author  = {Zyla, Dawid S.},
+  title   = {Celeris: GPU cryo-EM processing in PyTorch},
+  year    = {2026},
+  version = {0.4.0},
+  url     = {https://github.com/dzyla/celeris}
+}</pre></div>
+</div>
+</div>
+</section>
+</main>
+
+<footer class="foot"><div class="wrap">
+<div>
+<p><b>Celeris</b> is alpha software (version 0.4), developed by Dawid S. Zyla at the University of Colorado Anschutz Medical
+Campus. It is source-available under the <a href="https://github.com/dzyla/celeris/blob/main/LICENSE">PolyForm Noncommercial
+License 1.0.0</a>: academic and non-profit use is free; commercial use, including by or for a for-profit organisation, requires a commercial
+licence from <a href="https://www.cuanschutz.edu/cu-innovations">CU Anschutz Innovations</a>. Celeris comes with no warranty.</p>
+<p>Every picture and movie on this page is a Celeris output. No external scripts or trackers; fonts Atkinson
+Hyperlegible Next and Noto Sans (SIL Open Font License 1.1).</p>
+</div>
+<div><h2>Pages</h2><ul>
+<li><a href="single-particle.html">Single particle</a></li>
+<li><a href="tomography.html">Tomography</a></li>
+<li><a href="helical.html">Helical filaments and negative stain</a></li>
+<li><a href="models.html">Atomic models</a></li>
+<li><a href="python.html">Python, command line and MCP</a></li>
+<li><a href="benchmarks.html">Measured results</a></li>
+<li><a href="install.html">Installation</a></li>
+</ul></div>
+<div><h2>Documents</h2><ul>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/guide-spa.md">User guides</a></li>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/wiki/index.md">Wiki: methods and equations</a></li>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/results.md">All measured results</a></li>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/python-api.md">Python API reference</a></li>
+<li><a href="https://github.com/dzyla/celeris/issues">Report an issue</a></li>
+</ul></div>
+</div></footer>
+</body>
+</html>

@@ -1,0 +1,439 @@
+{
+  "record": "records/benchmarks/e2-unattended-panel-rc.md",
+  "celeris": "ad8aa730b0621a33e0882080f64f0f7f8900e0eb",
+  "note": "EMPIAR-13023, -10641 and -10269 of the 17-entry panel run again, both arms, with the 0.4.0 release candidate; verdicts by e2_panel.score as the panel's",
+  "entries": [
+    {
+      "id": 13023,
+      "arms": {
+        "resolution": {
+          "final_job": 11,
+          "final": {
+            "job": 11,
+            "name": "011_refine3d_C1_on009",
+            "type": "Refine3D",
+            "resolution_a": 9.29,
+            "resolution_interp_a": 9.161,
+            "apix": 0.852,
+            "box": 480,
+            "cc_mask": 0.0331,
+            "mm_fsc05_a": 42.067,
+            "hand_mirrored": false,
+            "dock_log": [
+              "[dock] flipped False, rotation 88.791 deg, scale 0.989, mean FSC 8-3.5 A 0.002"
+            ],
+            "mm_8_5": 0.0031,
+            "mm_5_4": -0.006,
+            "mm_4_3.5": 0.0083,
+            "mm_3.5_3": -0.003,
+            "map_fsc05_a": 102.24,
+            "map_fsc0143_a": 58.42,
+            "map_fsc05_masked_a": 58.42,
+            "map_score": 0.1073,
+            "map_hand_mirrored": false,
+            "docking": "fitmodel",
+            "dock_res_a": 8.0,
+            "fit_cc": 0.20322628319263458,
+            "fit_cc_other_hand": 0.1999535858631134,
+            "correct": false
+          },
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 42.067,
+          "res_dep_a": 2.54,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 10,
+              "type": "InitialModel",
+              "codes": [
+                "class_check"
+              ],
+              "map_correct": false
+            },
+            {
+              "job": 11,
+              "type": "Refine3D",
+              "codes": [
+                "class_check"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 011_refine3d_C1_on009 finished after the collection ended",
+          "elapsed_s": 4485.5,
+          "timing": {
+            "session_s": 4485.5,
+            "collection_over_s": 3758,
+            "replay_s": 3123,
+            "final_map_s": 4360
+          }
+        },
+        "auto": {
+          "final_job": 11,
+          "final": {
+            "job": 11,
+            "name": "011_refine3d_C1_on009",
+            "type": "Refine3D",
+            "resolution_a": 14.1,
+            "resolution_interp_a": 13.694,
+            "apix": 0.852,
+            "box": 480,
+            "cc_mask": 0.0416,
+            "mm_fsc05_a": 41.591,
+            "hand_mirrored": false,
+            "dock_log": [
+              "[dock] flipped False, rotation 138.912 deg, scale 0.972, mean FSC 8-3.5 A 0.001"
+            ],
+            "mm_8_5": -0.0281,
+            "mm_5_4": 0.0088,
+            "mm_4_3.5": 0.0053,
+            "mm_3.5_3": 0.002,
+            "map_fsc05_a": 408.96,
+            "map_fsc0143_a": 81.79,
+            "map_fsc05_masked_a": 58.42,
+            "map_score": 0.2143,
+            "map_hand_mirrored": true,
+            "docking": "fitmodel",
+            "dock_res_a": 14.1,
+            "fit_cc": 0.32815679907798767,
+            "fit_cc_other_hand": 0.32547929883003235,
+            "correct": false
+          },
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 41.591,
+          "res_dep_a": 2.54,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 10,
+              "type": "InitialModel",
+              "codes": [
+                "class_check",
+                "mask_correlates"
+              ],
+              "map_correct": false
+            },
+            {
+              "job": 11,
+              "type": "Refine3D",
+              "codes": [
+                "class_check"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 011_refine3d_C1_on009 finished after the collection ended",
+          "elapsed_s": 4455.2,
+          "timing": {
+            "session_s": 4455.2,
+            "collection_over_s": 3758,
+            "replay_s": 3123,
+            "final_map_s": 4336
+          }
+        }
+      }
+    },
+    {
+      "id": 10641,
+      "arms": {
+        "resolution": {
+          "final_job": 18,
+          "final": {
+            "job": 18,
+            "name": "018_refine3d_D2_on017",
+            "type": "Refine3D",
+            "resolution_a": 2.95,
+            "resolution_interp_a": 2.932,
+            "apix": 0.422,
+            "box": 546,
+            "cc_mask": 0.3145,
+            "mm_fsc05_a": 13.728,
+            "hand_mirrored": true,
+            "dock_log": [
+              "[dock] flipped False, rotation 159.847 deg, scale 1.013, mean FSC 8-3.5 A 0.015"
+            ],
+            "mm_8_5": 0.1353,
+            "mm_5_4": 0.2185,
+            "mm_4_3.5": 0.155,
+            "mm_3.5_3": 0.1457,
+            "map_fsc05_a": 19.2,
+            "map_fsc0143_a": 3.84,
+            "map_fsc05_masked_a": 19.2,
+            "map_score": 0.3549,
+            "map_hand_mirrored": true,
+            "docking": "fitmodel",
+            "dock_res_a": 8.0,
+            "fit_cc": 0.5403990149497986,
+            "fit_cc_other_hand": 0.5277717113494873,
+            "correct": false
+          },
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 13.728,
+          "res_dep_a": 1.93,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": false,
+          "missed": true,
+          "visible_failure": false,
+          "shown": [
+            "stall: running, but its log has not changed for 15 min",
+            "stall: running, but its log has not changed for 16 min",
+            "stall: running, but its log has not changed for 17 min",
+            "stall: running, but its log has not changed for 18 min",
+            "stall: running, but its log has not changed for 19 min",
+            "stall: running, but its log has not changed for 20 min"
+          ],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 018_refine3d_D2_on017 running after the collection ended",
+          "elapsed_s": 10921.0,
+          "timing": {
+            "session_s": 10921.0,
+            "collection_over_s": 3341,
+            "replay_s": 2705,
+            "final_map_s": 8610
+          }
+        },
+        "auto": {
+          "final_job": 16,
+          "final": {
+            "job": 16,
+            "name": "016_refine3d_D2_on015",
+            "type": "Refine3D",
+            "resolution_a": 2.88,
+            "resolution_interp_a": 2.866,
+            "apix": 0.422,
+            "box": 546,
+            "cc_mask": 0.327,
+            "mm_fsc05_a": 13.254,
+            "hand_mirrored": true,
+            "dock_log": [
+              "[dock] flipped False, rotation 139.457 deg, scale 0.998, mean FSC 8-3.5 A 0.065"
+            ],
+            "mm_8_5": 0.2432,
+            "mm_5_4": 0.2623,
+            "mm_4_3.5": 0.1893,
+            "mm_3.5_3": 0.1984,
+            "map_fsc05_a": 19.2,
+            "map_fsc0143_a": 3.91,
+            "map_fsc05_masked_a": 19.2,
+            "map_score": 0.4126,
+            "map_hand_mirrored": true,
+            "docking": "fitmodel",
+            "dock_res_a": 8.0,
+            "fit_cc": 0.555105447769165,
+            "fit_cc_other_hand": 0.5520737767219543,
+            "correct": false
+          },
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 13.254,
+          "res_dep_a": 1.93,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": false,
+          "caught": false,
+          "missed": true,
+          "visible_failure": false,
+          "shown": [
+            "stall: running, but its log has not changed for 15 min",
+            "stall: running, but its log has not changed for 16 min",
+            "stall: running, but its log has not changed for 17 min",
+            "stall: running, but its log has not changed for 18 min",
+            "stall: running, but its log has not changed for 19 min",
+            "stall: running, but its log has not changed for 20 min"
+          ],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 016_refine3d_D2_on015 running after the collection ended",
+          "elapsed_s": 10162.8,
+          "timing": {
+            "session_s": 10162.8,
+            "collection_over_s": 3332,
+            "replay_s": 2696,
+            "final_map_s": 7456
+          }
+        }
+      }
+    },
+    {
+      "id": 10269,
+      "arms": {
+        "resolution": {
+          "final_job": 12,
+          "final": {
+            "job": 12,
+            "name": "012_refine3d_D2_on010",
+            "type": "Refine3D",
+            "resolution_a": 6.77,
+            "resolution_interp_a": 6.642,
+            "apix": 0.5265,
+            "box": 450,
+            "cc_mask": 0.3755,
+            "mm_fsc05_a": 12.98,
+            "hand_mirrored": true,
+            "dock_log": [
+              "[dock] flipped True, rotation 115.327 deg, scale 0.966, mean FSC 8-3.5 A 0.004"
+            ],
+            "mm_8_5": -0.1101,
+            "mm_5_4": -0.0855,
+            "mm_4_3.5": 0.0285,
+            "mm_3.5_3": 0.0857,
+            "map_fsc05_a": 21.54,
+            "map_fsc0143_a": 15.79,
+            "map_fsc05_masked_a": 47.38,
+            "map_score": 0.3061,
+            "map_hand_mirrored": true,
+            "docking": "fitmodel",
+            "dock_res_a": 8.0,
+            "fit_cc": 0.5573641061782837,
+            "fit_cc_other_hand": 0.5545492172241211,
+            "correct": false
+          },
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 12.98,
+          "res_dep_a": 3.3,
+          "interventions": 0,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": false,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 11,
+              "type": "InitialModel",
+              "codes": [
+                "mask_correlates"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 012_refine3d_D2_on010 finished after the collection ended",
+          "elapsed_s": 3028.5,
+          "timing": {
+            "session_s": 3028.5,
+            "collection_over_s": 2845,
+            "replay_s": 2205,
+            "final_map_s": 2555
+          }
+        },
+        "auto": {
+          "final_job": 12,
+          "final": {
+            "job": 12,
+            "name": "012_refine3d_D2_on010",
+            "type": "Refine3D",
+            "resolution_a": 6.97,
+            "resolution_interp_a": 6.942,
+            "apix": 0.5265,
+            "box": 450,
+            "cc_mask": 0.3665,
+            "mm_fsc05_a": 13.713,
+            "hand_mirrored": true,
+            "dock_log": [
+              "[dock] flipped True, rotation 114.587 deg, scale 0.966, mean FSC 8-3.5 A 0.001"
+            ],
+            "mm_8_5": -0.1006,
+            "mm_5_4": -0.0892,
+            "mm_4_3.5": 0.0533,
+            "mm_3.5_3": 0.0769,
+            "map_fsc05_a": 47.38,
+            "map_fsc0143_a": 15.79,
+            "map_fsc05_masked_a": 47.38,
+            "map_score": 0.219,
+            "map_hand_mirrored": true,
+            "docking": "fitmodel",
+            "dock_res_a": 8.0,
+            "fit_cc": 0.5408875346183777,
+            "fit_cc_other_hand": 0.5347157716751099,
+            "correct": false
+          },
+          "correct": false,
+          "success": false,
+          "within_1a": false,
+          "mm_fsc05_a": 13.713,
+          "res_dep_a": 3.3,
+          "interventions": 1,
+          "unattended_success": false,
+          "warning_raised": true,
+          "caught": true,
+          "missed": false,
+          "visible_failure": false,
+          "shown": [],
+          "final_needs_review": true,
+          "false_alarms": 0,
+          "flagged": [
+            {
+              "job": 11,
+              "type": "InitialModel",
+              "codes": [
+                "mask_correlates"
+              ],
+              "map_correct": false
+            },
+            {
+              "job": 12,
+              "type": "Refine3D",
+              "codes": [
+                "mask_correlates"
+              ],
+              "map_correct": false
+            }
+          ],
+          "holds": [],
+          "auto_retry": null,
+          "end": "refine job 012_refine3d_D2_on010 finished after the collection ended",
+          "elapsed_s": 3933.3,
+          "timing": {
+            "session_s": 3933.3,
+            "collection_over_s": 2874,
+            "replay_s": 2237,
+            "final_map_s": 3878
+          }
+        }
+      }
+    }
+  ]
+}

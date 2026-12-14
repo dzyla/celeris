@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+# terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+
+# The Celeris dashboard of this session, served below the Open OnDemand proxy's path for this node and port.
+cd "${HOME}"
+
+<%- unless context.celeris_modules.to_s.strip.empty? -%>
+module purge
+module load <%= context.celeris_modules.to_s.strip %>
+<%- end -%>
+
+# (read from here-documents: the typed values reach the shell as text, never as code)
+read -r web <<'CELERIS_FIELD'
+<%= context.celeris_web.to_s.strip %>
+CELERIS_FIELD
+web="${web/#\~/$HOME}"
+if [ -z "${web}" ]; then
+  web=$(command -v celeris-web)
+fi
+if [ -z "${web}" ] || [ ! -x "${web}" ]; then
+  echo "No Celeris dashboard program at '${web}': install Celeris (sh install.sh) or give its celeris-web in the form."
+  exit 1
+fi
+
+export CELERIS_WEB_PASSWORD="${password}"
+# /rnode/: the proxy takes this prefix off before the request reaches the dashboard; the dashboard puts it on its
+# own links (celeris/basepath.py). /node/ proxies keep it: the dashboard accepts both.
+export CELERIS_BASE_URL="/rnode/${host}/${port}"
+data="${XDG_DATA_HOME:-$HOME/.local/share}/celeris"
+mkdir -p "${data}/web"
+
+args=(--host 0.0.0.0 --port "${port}" --workdir "${data}/web")
+read -r project <<'CELERIS_FIELD'
+<%= context.celeris_project.to_s.strip %>
+CELERIS_FIELD
+project="${project/#\~/$HOME}"
+if [ -n "${project}" ]; then
+  args+=(--project "${project}")
+fi
+<%- if context.accept_license.to_s == "1" -%>
+args+=(--accept-license)
+<%- end -%>
+
+echo "$(date): ${web} ${args[*]} (GPUs: ${CUDA_VISIBLE_DEVICES:-none})"
+exec "${web}" "${args[@]}"

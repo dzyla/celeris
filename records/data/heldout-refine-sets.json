@@ -1,0 +1,489 @@
+{
+ "what": "E1 frozen data-set list; frozen 2026-11-27 before any refinement. File names are given relative to each EMPIAR entry with the prefix <EMPIAR-N> (rewritten 2026-11-30 from the frozen file's bare relative names: the same files)",
+ "protocol": "records/benchmarks/heldout-refine.md",
+ "frozen": "2026-11-27",
+ "celeris": "bench-2026-11-27 (348ada74)",
+ "subset_rule": "> 100,000 deposited particles: 100,000 rows, numpy default_rng(0)",
+ "diameter_rule": "1.15 x model longest dimension (+40 A membrane), rounded up to 10 A, <= 0.9 x box x apix",
+ "band_rule": "band = [1.25 d, d], band2 = [2 d, 1.25 d], d = EMDB reported resolution",
+ "excluded_ours": [
+  10002,
+  10005,
+  10017,
+  10025,
+  10028,
+  10031,
+  10045,
+  10059,
+  10061,
+  10073,
+  10075,
+  10076,
+  10077,
+  10081,
+  10093,
+  10097,
+  10146,
+  10164,
+  10180,
+  10184,
+  10202,
+  10204,
+  10216,
+  10230,
+  10240,
+  10250,
+  10252,
+  10256,
+  10288,
+  10289,
+  10291,
+  10330,
+  10345,
+  10387,
+  10389,
+  10393,
+  10406,
+  10424,
+  10444,
+  10446,
+  10455,
+  10489,
+  10499,
+  10526,
+  10532,
+  10559,
+  10568,
+  10576,
+  10590,
+  10644,
+  10646,
+  10668,
+  10669,
+  10671,
+  10673,
+  10702,
+  10737,
+  10760,
+  10816,
+  10852,
+  10947,
+  10988,
+  11051,
+  11056,
+  11057,
+  11183,
+  11344,
+  11400,
+  11544,
+  11854,
+  11983,
+  12345,
+  13339,
+  13411,
+  13508
+ ],
+ "excluded_cryosparc": [
+  10005,
+  10022,
+  10024,
+  10025,
+  10028,
+  10031,
+  10059,
+  10061,
+  10073,
+  10076,
+  10077,
+  10096,
+  10097,
+  10180,
+  10202,
+  10213,
+  10249,
+  10252,
+  10256,
+  10261,
+  10267,
+  10288,
+  10289,
+  10290,
+  10291,
+  10305,
+  10330,
+  10335,
+  10345,
+  10346,
+  10359,
+  10361,
+  10395,
+  10409,
+  10424,
+  10425,
+  10492,
+  10516,
+  10612,
+  10668,
+  10673,
+  10674,
+  10697,
+  10716,
+  10721,
+  10739,
+  10792,
+  10833,
+  10853,
+  10854,
+  10855,
+  10856,
+  10927,
+  10936,
+  11030,
+  11043,
+  11119,
+  11134,
+  11135,
+  11136,
+  11350,
+  11352,
+  11432,
+  11433,
+  11435,
+  11448,
+  11474,
+  11631,
+  11632,
+  11793,
+  11799,
+  11800,
+  11807,
+  11823
+ ],
+ "sets": [
+  {
+   "key": "fas",
+   "cls": "soluble, symmetric",
+   "name": "yeast fatty acid synthase, 2.6 MDa",
+   "empiar": "10470",
+   "emdb": "EMD-4578",
+   "pdb": "6QL6",
+   "sym": "D3",
+   "d": 2.9,
+   "membrane": false,
+   "meta": "<EMPIAR-10470>/data/final_particle_stack/EMDB_4578_final_particle_stack.star",
+   "fetch": [
+    "<EMPIAR-10470>/data/final_particle_stack/"
+   ],
+   "images": {
+    "mode": "rows",
+    "args": [
+     "<EMPIAR-10470>/data/final_particle_stack/EMDB_4578_final_particle_stack.mrcs"
+    ]
+   },
+   "deposited_n": 144526,
+   "band": [
+    3.62,
+    2.9
+   ],
+   "band2": [
+    5.8,
+    3.62
+   ],
+   "subset": 100000
+  },
+  {
+   "key": "rool",
+   "cls": "soluble, symmetric (RNA)",
+   "name": "ROOL RNA nanocage, 1.7 MDa",
+   "empiar": "12708",
+   "emdb": "EMD-48179",
+   "pdb": "9MDS",
+   "sym": "D4",
+   "d": 3.1,
+   "membrane": false,
+   "meta": "<EMPIAR-12708>/data/rool_particles/J1150_particles_exported.cs",
+   "fetch": [
+    "<EMPIAR-12708>/data/rool_particles/J1150_particles_exported.cs",
+    "<EMPIAR-12708>/data/rool_particles/J1150/"
+   ],
+   "images": {
+    "mode": "cs",
+    "args": [
+     "<EMPIAR-12708>/data/rool_particles/"
+    ]
+   },
+   "deposited_n": 31656,
+   "band": [
+    3.88,
+    3.1
+   ],
+   "band2": [
+    6.2,
+    3.88
+   ],
+   "subset": null
+  },
+  {
+   "key": "trpm4",
+   "cls": "membrane, lipid nanodisc",
+   "name": "human TRPM4, Ca-free, in nanodiscs",
+   "empiar": "10126",
+   "emdb": "EMD-7132",
+   "pdb": "6BQR",
+   "sym": "C4",
+   "d": 3.2,
+   "membrane": true,
+   "meta": "<EMPIAR-10126>/data/hM4_EDTA_final_particles.star",
+   "fetch": [
+    "<EMPIAR-10126>/data/"
+   ],
+   "images": {
+    "mode": "basename",
+    "args": [
+     "<EMPIAR-10126>/data/"
+    ]
+   },
+   "deposited_n": 47247,
+   "band": [
+    4.0,
+    3.2
+   ],
+   "band2": [
+    6.4,
+    4.0
+   ],
+   "subset": null,
+   "replaced_by": "trpv5",
+   "replaced_why": "input check failed: the deposited final .star indexes the stacks of a re-extraction (job190) that are not deposited; the deposited stacks are another extraction (job191); fixed-pose reconstruction from the deposited poses 23.9 A (deposited map 3.2 A); 7 of 1,809 named stack files absent"
+  },
+  {
+   "key": "cnga1",
+   "cls": "membrane",
+   "name": "human CNGA1 channel, apo",
+   "empiar": "10722",
+   "emdb": "EMD-23306",
+   "pdb": "7LFT",
+   "sym": "C4",
+   "d": 2.6,
+   "membrane": true,
+   "meta": "<EMPIAR-10722>/data/final_particles.star",
+   "fetch": [
+    "<EMPIAR-10722>/data/final_particles.star",
+    "<EMPIAR-10722>/data/final_particles.mrcs"
+   ],
+   "images": {
+    "mode": "rename",
+    "args": [
+     "<EMPIAR-10722>/final_particles.mrcs.mrcs",
+     "<EMPIAR-10722>/data/final_particles.mrcs"
+    ]
+   },
+   "deposited_n": 266587,
+   "band": [
+    3.25,
+    2.6
+   ],
+   "band2": [
+    5.2,
+    3.25
+   ],
+   "subset": 100000
+  },
+  {
+   "key": "a2a",
+   "cls": "small (< 150 kDa) and membrane, detergent micelle",
+   "name": "adenosine A2A receptor - mini-Gs - Nb35, 137 kDa",
+   "empiar": "10309",
+   "emdb": "EMD-4390",
+   "pdb": "6GDG",
+   "sym": "C1",
+   "d": 4.11,
+   "membrane": true,
+   "meta": "<EMPIAR-10309>/data/Non-subtracted/particles.star",
+   "fetch": [
+    "<EMPIAR-10309>/data/Non-subtracted/"
+   ],
+   "images": {
+    "mode": "relative",
+    "args": [
+     "<EMPIAR-10309>/data/Non-subtracted/"
+    ]
+   },
+   "deposited_n": 38209,
+   "band": [
+    5.14,
+    4.11
+   ],
+   "band2": [
+    8.22,
+    5.14
+   ],
+   "subset": null
+  },
+  {
+   "key": "sir",
+   "cls": "small (< 150 kDa), soluble",
+   "name": "sulfite reductase minimal dimer, 124 kDa",
+   "empiar": "12180",
+   "emdb": "EMD-45359",
+   "pdb": "9C91",
+   "sym": "C1",
+   "d": 2.78,
+   "membrane": false,
+   "meta": "<EMPIAR-12180>/data/J72_stack.star",
+   "fetch": [
+    "<EMPIAR-12180>/data/J72_stack.star",
+    "<EMPIAR-12180>/data/J72_stack.mrcs"
+   ],
+   "images": {
+    "mode": "relative",
+    "args": [
+     "<EMPIAR-12180>/data/"
+    ]
+   },
+   "deposited_n": 184564,
+   "sym_note": "EMDB states no point group; C1",
+   "band": [
+    3.47,
+    2.78
+   ],
+   "band2": [
+    5.56,
+    3.47
+   ],
+   "subset": 100000
+  },
+  {
+   "key": "p26s",
+   "cls": "flexible assembly",
+   "name": "human 26S proteasome with oprozomib",
+   "empiar": "10166",
+   "emdb": "EMD-4146",
+   "pdb": "5M32",
+   "sym": "C1",
+   "d": 3.8,
+   "membrane": false,
+   "meta": "<EMPIAR-10166>/data/frealign_stack.star",
+   "fetch": [
+    "<EMPIAR-10166>/data/frealign_stack.star",
+    "<EMPIAR-10166>/data/frealign_stack.mrcs"
+   ],
+   "images": {
+    "mode": "relative",
+    "args": [
+     "<EMPIAR-10166>/data/"
+    ]
+   },
+   "deposited_n": 238631,
+   "band": [
+    4.75,
+    3.8
+   ],
+   "band2": [
+    7.6,
+    4.75
+   ],
+   "subset": 100000
+  },
+  {
+   "key": "iswi",
+   "cls": "flexible assembly",
+   "name": "ISWI - nucleosome, ADP-BeF (crosslinked)",
+   "empiar": "10482",
+   "emdb": "EMD-9718",
+   "pdb": "6JYL",
+   "sym": "C1",
+   "d": 3.37,
+   "membrane": false,
+   "meta": "<EMPIAR-10482>/data/ADPBeF/ADPBeF.star",
+   "fetch": [
+    "<EMPIAR-10482>/data/ADPBeF/"
+   ],
+   "images": {
+    "mode": "relative",
+    "args": [
+     "<EMPIAR-10482>/data/ADPBeF/"
+    ]
+   },
+   "deposited_n": 166165,
+   "sym_note": "EMDB states no point group; C1",
+   "band": [
+    4.21,
+    3.37
+   ],
+   "band2": [
+    6.74,
+    4.21
+   ],
+   "subset": 100000
+  },
+  {
+   "key": "rnap0",
+   "cls": "preferred orientation",
+   "name": "E. coli RNA polymerase elongation complex, untilted collection",
+   "empiar": "11797",
+   "emdb": "EMD-41695",
+   "pdb": "8TXO",
+   "sym": "C1",
+   "d": 3.1,
+   "membrane": false,
+   "meta": "<EMPIAR-11797>/data/stack/ForEMPIAR/RNAP-T00-Polished.star",
+   "fetch": [
+    "<EMPIAR-11797>/data/stack/ForEMPIAR/"
+   ],
+   "images": {
+    "mode": "rows",
+    "args": [
+     "<EMPIAR-11797>/data/stack/ForEMPIAR/RNAP-T00-Polished.mrcs"
+    ]
+   },
+   "deposited_n": 72000,
+   "note": "untilted (0 deg) particles; EMD-41695 / 8TXO are the entry's 60-deg tilted reconstruction and model (independent of these particles); deposited pose spread: top 10 % of 600 view bins hold 70.5 % of the particles",
+   "band": [
+    3.88,
+    3.1
+   ],
+   "band2": [
+    6.2,
+    3.88
+   ],
+   "subset": null
+  },
+  {
+   "key": "trpv5",
+   "cls": "membrane, lipid nanodisc (replaces 10126 by the frozen rule: next candidate of its class)",
+   "name": "TRPV5 W583A in nanodiscs",
+   "empiar": "10253",
+   "emdb": "EMD-0605",
+   "pdb": "6O1U",
+   "sym": "C1",
+   "d": 2.8,
+   "membrane": true,
+   "meta": "<EMPIAR-10253>/data/cryosparc_exp001887_006.star",
+   "fetch": [
+    "<EMPIAR-10253>/data/cryosparc_exp001887_006.star",
+    "<EMPIAR-10253>/data/All.star",
+    "<EMPIAR-10253>/data/All.mrcs"
+   ],
+   "images": {
+    "mode": "rename_all",
+    "args": [
+     "<EMPIAR-10253>/data/All.mrcs"
+    ]
+   },
+   "join": "<EMPIAR-10253>/data/All.star",
+   "deposited_n": 100540,
+   "band": [
+    3.5,
+    2.8
+   ],
+   "band2": [
+    5.6,
+    3.5
+   ],
+   "subset": 100000,
+   "sym_note": "EMDB states no point group; C1 (the list rule)",
+   "note": "a different EMPIAR entry from cryoSPARC case study 10256 (TRPV5-calmodulin); final particles = the deposited cryoSPARC export (100,540, the EMDB count), micrograph names and coordinates joined from All.star by image index"
+  }
+ ]
+}

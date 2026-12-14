@@ -1,0 +1,2094 @@
+{
+  "record": "blob shape vote: count majority against summed evidence",
+  "date": "2026-12-02",
+  "script": "blob_shape_eval in scripts",
+  "protocol": "Per EMPIAR entry with deposited particle positions (10204: the RELION tutorial's particles), its first <= 40 micrographs with deposited particles, binned to <= 4 A per pixel. Every picking.BLOB_SHAPES shape picked alone as a Pick job does (8 pooled noise copies seeded by the micrograph name, noise floor 0.3, min_score 1.75; kept: inside, region map >= 0.05, local std <= 2, |local mean| <= 3, the automatic threshold). The first 8 micrographs choose the shape by each rule; shapes[*] are scored on the other micrographs: picks, recall of the deposited particles within d / 2 (recall) and d / 4 (recall_q), one-to-one greedy by distance, precision at d / 2, dist = median distance (A) of the matched picks. rules[*]: mean / worst loss of recall d / 4 against each entry's best shape, entries losing > 0.02, mean loss of recall d / 2, mean extra matched distance.",
+  "device": "NVIDIA RTX 4500 Ada Generation (dumps); table on the CPU",
+  "sets": {
+    "EMPIAR-10204": {
+      "diameter_a": 150.0,
+      "micrographs": 24,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 1285,
+          "recall": 0.3072,
+          "recall_q": 0.2948,
+          "precision": 0.7136,
+          "dist": 19.0842,
+          "truth": 2985
+        },
+        "disk 0.8": {
+          "picks": 3207,
+          "recall": 0.7357,
+          "recall_q": 0.7246,
+          "precision": 0.6848,
+          "dist": 10.2131,
+          "truth": 2985
+        },
+        "disk 0.6": {
+          "picks": 3715,
+          "recall": 0.8268,
+          "recall_q": 0.8194,
+          "precision": 0.6643,
+          "dist": 10.0513,
+          "truth": 2985
+        },
+        "disk 0.4": {
+          "picks": 2819,
+          "recall": 0.6174,
+          "recall_q": 0.5508,
+          "precision": 0.6538,
+          "dist": 24.4786,
+          "truth": 2985
+        },
+        "ring 0.75": {
+          "picks": 574,
+          "recall": 0.0948,
+          "recall_q": 0.0248,
+          "precision": 0.493,
+          "dist": 43.3516,
+          "truth": 2985
+        },
+        "ring 0.5": {
+          "picks": 3658,
+          "recall": 0.7832,
+          "recall_q": 0.7521,
+          "precision": 0.6391,
+          "dist": 9.5985,
+          "truth": 2985
+        }
+      },
+      "best": "disk 0.6",
+      "chosen": {
+        "count": "disk 0.4",
+        "evidence": "disk 0.6"
+      }
+    },
+    "EMPIAR-10005": {
+      "diameter_a": 146.6999969482422,
+      "micrographs": 15,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 911,
+          "recall": 0.3625,
+          "recall_q": 0.3066,
+          "precision": 0.6191,
+          "dist": 25.4602,
+          "truth": 1556
+        },
+        "disk 0.8": {
+          "picks": 2036,
+          "recall": 0.696,
+          "recall_q": 0.6414,
+          "precision": 0.5319,
+          "dist": 12.6265,
+          "truth": 1556
+        },
+        "disk 0.6": {
+          "picks": 1946,
+          "recall": 0.6754,
+          "recall_q": 0.6163,
+          "precision": 0.5401,
+          "dist": 11.8652,
+          "truth": 1556
+        },
+        "disk 0.4": {
+          "picks": 1176,
+          "recall": 0.4293,
+          "recall_q": 0.3644,
+          "precision": 0.568,
+          "dist": 26.2297,
+          "truth": 1556
+        },
+        "ring 0.75": {
+          "picks": 508,
+          "recall": 0.1228,
+          "recall_q": 0.0662,
+          "precision": 0.376,
+          "dist": 35.1835,
+          "truth": 1556
+        },
+        "ring 0.5": {
+          "picks": 2711,
+          "recall": 0.8072,
+          "recall_q": 0.7275,
+          "precision": 0.4633,
+          "dist": 11.0001,
+          "truth": 1556
+        }
+      },
+      "best": "ring 0.5",
+      "chosen": {
+        "count": "ring 0.5",
+        "evidence": "ring 0.5"
+      }
+    },
+    "EMPIAR-10025": {
+      "diameter_a": 160.0,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 14613,
+          "recall": 0.7111,
+          "recall_q": 0.6632,
+          "precision": 0.4304,
+          "dist": 22.2248,
+          "truth": 8846
+        },
+        "disk 0.8": {
+          "picks": 11425,
+          "recall": 0.5684,
+          "recall_q": 0.5283,
+          "precision": 0.4401,
+          "dist": 14.0061,
+          "truth": 8846
+        },
+        "disk 0.6": {
+          "picks": 14261,
+          "recall": 0.6692,
+          "recall_q": 0.6037,
+          "precision": 0.4151,
+          "dist": 20.8531,
+          "truth": 8846
+        },
+        "disk 0.4": {
+          "picks": 3856,
+          "recall": 0.1561,
+          "recall_q": 0.0943,
+          "precision": 0.3581,
+          "dist": 30.962,
+          "truth": 8846
+        },
+        "ring 0.75": {
+          "picks": 11160,
+          "recall": 0.4382,
+          "recall_q": 0.3844,
+          "precision": 0.3473,
+          "dist": 28.2692,
+          "truth": 8846
+        },
+        "ring 0.5": {
+          "picks": 20966,
+          "recall": 0.8933,
+          "recall_q": 0.8417,
+          "precision": 0.3769,
+          "dist": 18.1399,
+          "truth": 8846
+        }
+      },
+      "best": "ring 0.5",
+      "chosen": {
+        "count": "ring 0.5",
+        "evidence": "ring 0.5"
+      }
+    },
+    "EMPIAR-10028": {
+      "diameter_a": 280.0,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 4285,
+          "recall": 0.9927,
+          "recall_q": 0.9419,
+          "precision": 0.765,
+          "dist": 38.9776,
+          "truth": 3302
+        },
+        "disk 0.8": {
+          "picks": 4090,
+          "recall": 0.9964,
+          "recall_q": 0.9958,
+          "precision": 0.8044,
+          "dist": 24.7903,
+          "truth": 3302
+        },
+        "disk 0.6": {
+          "picks": 4156,
+          "recall": 0.9942,
+          "recall_q": 0.9918,
+          "precision": 0.7899,
+          "dist": 22.9712,
+          "truth": 3302
+        },
+        "disk 0.4": {
+          "picks": 4273,
+          "recall": 0.993,
+          "recall_q": 0.9252,
+          "precision": 0.7674,
+          "dist": 31.7599,
+          "truth": 3302
+        },
+        "ring 0.75": {
+          "picks": 2419,
+          "recall": 0.4849,
+          "recall_q": 0.1953,
+          "precision": 0.6618,
+          "dist": 76.0799,
+          "truth": 3302
+        },
+        "ring 0.5": {
+          "picks": 4242,
+          "recall": 0.9973,
+          "recall_q": 0.9921,
+          "precision": 0.7763,
+          "dist": 26.252,
+          "truth": 3302
+        }
+      },
+      "best": "disk 0.8",
+      "chosen": {
+        "count": "disk 0.8",
+        "evidence": "ring 0.5"
+      }
+    },
+    "EMPIAR-10059": {
+      "diameter_a": 136.89999389648438,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 19539,
+          "recall": 0.6566,
+          "recall_q": 0.5236,
+          "precision": 0.7057,
+          "dist": 19.9655,
+          "truth": 21000
+        },
+        "disk 0.8": {
+          "picks": 17639,
+          "recall": 0.6271,
+          "recall_q": 0.5302,
+          "precision": 0.7466,
+          "dist": 14.8024,
+          "truth": 21000
+        },
+        "disk 0.6": {
+          "picks": 6326,
+          "recall": 0.2412,
+          "recall_q": 0.1948,
+          "precision": 0.8008,
+          "dist": 18.9594,
+          "truth": 21000
+        },
+        "disk 0.4": {
+          "picks": 1915,
+          "recall": 0.0714,
+          "recall_q": 0.0415,
+          "precision": 0.7833,
+          "dist": 31.3444,
+          "truth": 21000
+        },
+        "ring 0.75": {
+          "picks": 12295,
+          "recall": 0.3819,
+          "recall_q": 0.2879,
+          "precision": 0.6523,
+          "dist": 20.7048,
+          "truth": 21000
+        },
+        "ring 0.5": {
+          "picks": 21579,
+          "recall": 0.7115,
+          "recall_q": 0.6061,
+          "precision": 0.6924,
+          "dist": 14.25,
+          "truth": 21000
+        }
+      },
+      "best": "ring 0.5",
+      "chosen": {
+        "count": "ring 0.5",
+        "evidence": "ring 0.5"
+      }
+    },
+    "EMPIAR-10075": {
+      "diameter_a": 229.6999969482422,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 2409,
+          "recall": 0.711,
+          "recall_q": 0.6259,
+          "precision": 0.2532,
+          "dist": 11.1607,
+          "truth": 858
+        },
+        "disk 0.8": {
+          "picks": 1334,
+          "recall": 0.3065,
+          "recall_q": 0.1795,
+          "precision": 0.1972,
+          "dist": 53.071,
+          "truth": 858
+        },
+        "disk 0.6": {
+          "picks": 1662,
+          "recall": 0.3368,
+          "recall_q": 0.0536,
+          "precision": 0.1739,
+          "dist": 72.115,
+          "truth": 858
+        },
+        "disk 0.4": {
+          "picks": 2007,
+          "recall": 0.3753,
+          "recall_q": 0.028,
+          "precision": 0.1604,
+          "dist": 84.6776,
+          "truth": 858
+        },
+        "ring 0.75": {
+          "picks": 3402,
+          "recall": 0.7739,
+          "recall_q": 0.7401,
+          "precision": 0.1952,
+          "dist": 13.0104,
+          "truth": 858
+        },
+        "ring 0.5": {
+          "picks": 1666,
+          "recall": 0.3636,
+          "recall_q": 0.1911,
+          "precision": 0.1873,
+          "dist": 56.3097,
+          "truth": 858
+        }
+      },
+      "best": "ring 0.75",
+      "chosen": {
+        "count": "ring 0.75",
+        "evidence": "ring 0.75"
+      }
+    },
+    "EMPIAR-10077": {
+      "diameter_a": 213.0,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 6957,
+          "recall": 0.9844,
+          "recall_q": 0.9389,
+          "precision": 0.4913,
+          "dist": 21.0419,
+          "truth": 3472
+        },
+        "disk 0.8": {
+          "picks": 6351,
+          "recall": 0.9842,
+          "recall_q": 0.9666,
+          "precision": 0.538,
+          "dist": 16.6865,
+          "truth": 3472
+        },
+        "disk 0.6": {
+          "picks": 6135,
+          "recall": 0.9755,
+          "recall_q": 0.9139,
+          "precision": 0.5521,
+          "dist": 24.0358,
+          "truth": 3472
+        },
+        "disk 0.4": {
+          "picks": 6211,
+          "recall": 0.9315,
+          "recall_q": 0.7624,
+          "precision": 0.5207,
+          "dist": 35.5255,
+          "truth": 3472
+        },
+        "ring 0.75": {
+          "picks": 4783,
+          "recall": 0.631,
+          "recall_q": 0.4842,
+          "precision": 0.4581,
+          "dist": 29.4138,
+          "truth": 3472
+        },
+        "ring 0.5": {
+          "picks": 7009,
+          "recall": 0.979,
+          "recall_q": 0.9453,
+          "precision": 0.4849,
+          "dist": 20.2599,
+          "truth": 3472
+        }
+      },
+      "best": "disk 0.8",
+      "chosen": {
+        "count": "disk 0.8",
+        "evidence": "disk 0.8"
+      }
+    },
+    "EMPIAR-10081": {
+      "diameter_a": 170.1999969482422,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 5098,
+          "recall": 0.8556,
+          "recall_q": 0.6255,
+          "precision": 0.4011,
+          "dist": 36.0432,
+          "truth": 2390
+        },
+        "disk 0.8": {
+          "picks": 6470,
+          "recall": 0.9619,
+          "recall_q": 0.9113,
+          "precision": 0.3553,
+          "dist": 18.4833,
+          "truth": 2390
+        },
+        "disk 0.6": {
+          "picks": 6776,
+          "recall": 0.9766,
+          "recall_q": 0.9536,
+          "precision": 0.3445,
+          "dist": 11.1723,
+          "truth": 2390
+        },
+        "disk 0.4": {
+          "picks": 8154,
+          "recall": 0.9791,
+          "recall_q": 0.951,
+          "precision": 0.287,
+          "dist": 16.3984,
+          "truth": 2390
+        },
+        "ring 0.75": {
+          "picks": 6554,
+          "recall": 0.6033,
+          "recall_q": 0.0971,
+          "precision": 0.22,
+          "dist": 53.2468,
+          "truth": 2390
+        },
+        "ring 0.5": {
+          "picks": 7507,
+          "recall": 0.9615,
+          "recall_q": 0.8745,
+          "precision": 0.3061,
+          "dist": 18.3732,
+          "truth": 2390
+        }
+      },
+      "best": "disk 0.6",
+      "chosen": {
+        "count": "disk 0.4",
+        "evidence": "disk 0.6"
+      }
+    },
+    "EMPIAR-10093": {
+      "diameter_a": 178.39999389648438,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 1688,
+          "recall": 0.1322,
+          "recall_q": 0.1015,
+          "precision": 0.487,
+          "dist": 28.6474,
+          "truth": 6217
+        },
+        "disk 0.8": {
+          "picks": 1986,
+          "recall": 0.1475,
+          "recall_q": 0.1132,
+          "precision": 0.4617,
+          "dist": 26.037,
+          "truth": 6217
+        },
+        "disk 0.6": {
+          "picks": 2295,
+          "recall": 0.1795,
+          "recall_q": 0.1374,
+          "precision": 0.4863,
+          "dist": 27.4597,
+          "truth": 6217
+        },
+        "disk 0.4": {
+          "picks": 2950,
+          "recall": 0.2548,
+          "recall_q": 0.1629,
+          "precision": 0.5369,
+          "dist": 39.1045,
+          "truth": 6217
+        },
+        "ring 0.75": {
+          "picks": 903,
+          "recall": 0.0711,
+          "recall_q": 0.0463,
+          "precision": 0.4895,
+          "dist": 34.8008,
+          "truth": 6217
+        },
+        "ring 0.5": {
+          "picks": 3449,
+          "recall": 0.2466,
+          "recall_q": 0.151,
+          "precision": 0.4445,
+          "dist": 33.503,
+          "truth": 6217
+        }
+      },
+      "best": "disk 0.4",
+      "chosen": {
+        "count": "ring 0.5",
+        "evidence": "ring 0.5"
+      }
+    },
+    "EMPIAR-10097": {
+      "diameter_a": 130.0,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 886,
+          "recall": 0.0323,
+          "recall_q": 0.0184,
+          "precision": 0.4097,
+          "dist": 30.2646,
+          "truth": 11224
+        },
+        "disk 0.8": {
+          "picks": 1213,
+          "recall": 0.0523,
+          "recall_q": 0.0478,
+          "precision": 0.4839,
+          "dist": 17.1339,
+          "truth": 11224
+        },
+        "disk 0.6": {
+          "picks": 22965,
+          "recall": 0.8819,
+          "recall_q": 0.85,
+          "precision": 0.431,
+          "dist": 10.7246,
+          "truth": 11224
+        },
+        "disk 0.4": {
+          "picks": 32591,
+          "recall": 0.9761,
+          "recall_q": 0.9218,
+          "precision": 0.3362,
+          "dist": 11.8919,
+          "truth": 11224
+        },
+        "ring 0.75": {
+          "picks": 1975,
+          "recall": 0.0756,
+          "recall_q": 0.0067,
+          "precision": 0.4299,
+          "dist": 47.5473,
+          "truth": 11224
+        },
+        "ring 0.5": {
+          "picks": 1475,
+          "recall": 0.0585,
+          "recall_q": 0.0407,
+          "precision": 0.4454,
+          "dist": 24.9869,
+          "truth": 11224
+        }
+      },
+      "best": "disk 0.4",
+      "chosen": {
+        "count": "disk 0.4",
+        "evidence": "disk 0.4"
+      }
+    },
+    "EMPIAR-10184": {
+      "diameter_a": 85.30000305175781,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 11588,
+          "recall": 0.2854,
+          "recall_q": 0.1604,
+          "precision": 0.6229,
+          "dist": 19.9882,
+          "truth": 25292
+        },
+        "disk 0.8": {
+          "picks": 16465,
+          "recall": 0.4217,
+          "recall_q": 0.2773,
+          "precision": 0.6477,
+          "dist": 15.6207,
+          "truth": 25292
+        },
+        "disk 0.6": {
+          "picks": 26546,
+          "recall": 0.6906,
+          "recall_q": 0.4535,
+          "precision": 0.658,
+          "dist": 12.881,
+          "truth": 25292
+        },
+        "disk 0.4": {
+          "picks": 124,
+          "recall": 0.0037,
+          "recall_q": 0.0013,
+          "precision": 0.75,
+          "dist": 25.7375,
+          "truth": 25292
+        },
+        "ring 0.75": {
+          "picks": 119,
+          "recall": 0.0017,
+          "recall_q": 0.0007,
+          "precision": 0.3697,
+          "dist": 23.107,
+          "truth": 25292
+        },
+        "ring 0.5": {
+          "picks": 16653,
+          "recall": 0.4319,
+          "recall_q": 0.2853,
+          "precision": 0.6559,
+          "dist": 13.2203,
+          "truth": 25292
+        }
+      },
+      "best": "disk 0.6",
+      "chosen": {
+        "count": "ring 0.5",
+        "evidence": "disk 0.6"
+      }
+    },
+    "EMPIAR-10216": {
+      "diameter_a": 130.0,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 6609,
+          "recall": 0.9073,
+          "recall_q": 0.8814,
+          "precision": 0.8557,
+          "dist": 8.4043,
+          "truth": 6233
+        },
+        "disk 0.8": {
+          "picks": 6566,
+          "recall": 0.9355,
+          "recall_q": 0.9087,
+          "precision": 0.8881,
+          "dist": 4.7204,
+          "truth": 6233
+        },
+        "disk 0.6": {
+          "picks": 1139,
+          "recall": 0.1688,
+          "recall_q": 0.1561,
+          "precision": 0.9236,
+          "dist": 18.8045,
+          "truth": 6233
+        },
+        "disk 0.4": {
+          "picks": 45,
+          "recall": 0.0064,
+          "recall_q": 0.0024,
+          "precision": 0.8889,
+          "dist": 36.6489,
+          "truth": 6233
+        },
+        "ring 0.75": {
+          "picks": 8747,
+          "recall": 0.9005,
+          "recall_q": 0.8717,
+          "precision": 0.6417,
+          "dist": 4.2036,
+          "truth": 6233
+        },
+        "ring 0.5": {
+          "picks": 6954,
+          "recall": 0.9063,
+          "recall_q": 0.8915,
+          "precision": 0.8123,
+          "dist": 7.2181,
+          "truth": 6233
+        }
+      },
+      "best": "disk 0.8",
+      "chosen": {
+        "count": "ring 0.75",
+        "evidence": "ring 0.75"
+      }
+    },
+    "EMPIAR-10240": {
+      "diameter_a": 145.3000030517578,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 5134,
+          "recall": 0.4391,
+          "recall_q": 0.3363,
+          "precision": 0.7238,
+          "dist": 25.8461,
+          "truth": 8462
+        },
+        "disk 0.8": {
+          "picks": 5009,
+          "recall": 0.4536,
+          "recall_q": 0.4108,
+          "precision": 0.7662,
+          "dist": 17.8894,
+          "truth": 8462
+        },
+        "disk 0.6": {
+          "picks": 5085,
+          "recall": 0.4649,
+          "recall_q": 0.4254,
+          "precision": 0.7736,
+          "dist": 15.6247,
+          "truth": 8462
+        },
+        "disk 0.4": {
+          "picks": 5734,
+          "recall": 0.4922,
+          "recall_q": 0.4029,
+          "precision": 0.7264,
+          "dist": 22.5172,
+          "truth": 8462
+        },
+        "ring 0.75": {
+          "picks": 4403,
+          "recall": 0.3207,
+          "recall_q": 0.136,
+          "precision": 0.6164,
+          "dist": 39.0354,
+          "truth": 8462
+        },
+        "ring 0.5": {
+          "picks": 5741,
+          "recall": 0.4961,
+          "recall_q": 0.4328,
+          "precision": 0.7312,
+          "dist": 18.8429,
+          "truth": 8462
+        }
+      },
+      "best": "ring 0.5",
+      "chosen": {
+        "count": "disk 0.4",
+        "evidence": "disk 0.4"
+      }
+    },
+    "EMPIAR-10289": {
+      "diameter_a": 169.60000610351562,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 5607,
+          "recall": 0.4124,
+          "recall_q": 0.207,
+          "precision": 0.4569,
+          "dist": 42.3062,
+          "truth": 6212
+        },
+        "disk 0.8": {
+          "picks": 7252,
+          "recall": 0.5219,
+          "recall_q": 0.4126,
+          "precision": 0.447,
+          "dist": 27.4591,
+          "truth": 6212
+        },
+        "disk 0.6": {
+          "picks": 10457,
+          "recall": 0.7112,
+          "recall_q": 0.6244,
+          "precision": 0.4225,
+          "dist": 16.6168,
+          "truth": 6212
+        },
+        "disk 0.4": {
+          "picks": 9709,
+          "recall": 0.666,
+          "recall_q": 0.5984,
+          "precision": 0.4261,
+          "dist": 20.6773,
+          "truth": 6212
+        },
+        "ring 0.75": {
+          "picks": 4269,
+          "recall": 0.2717,
+          "recall_q": 0.0441,
+          "precision": 0.3954,
+          "dist": 55.9725,
+          "truth": 6212
+        },
+        "ring 0.5": {
+          "picks": 9116,
+          "recall": 0.6207,
+          "recall_q": 0.4461,
+          "precision": 0.423,
+          "dist": 29.1625,
+          "truth": 6212
+        }
+      },
+      "best": "disk 0.6",
+      "chosen": {
+        "count": "disk 0.6",
+        "evidence": "disk 0.6"
+      }
+    },
+    "EMPIAR-10291": {
+      "diameter_a": 136.10000610351562,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 17372,
+          "recall": 0.8067,
+          "recall_q": 0.7528,
+          "precision": 0.4721,
+          "dist": 17.3285,
+          "truth": 10166
+        },
+        "disk 0.8": {
+          "picks": 21716,
+          "recall": 0.9233,
+          "recall_q": 0.892,
+          "precision": 0.4322,
+          "dist": 8.9369,
+          "truth": 10166
+        },
+        "disk 0.6": {
+          "picks": 17149,
+          "recall": 0.7779,
+          "recall_q": 0.7247,
+          "precision": 0.4611,
+          "dist": 13.8442,
+          "truth": 10166
+        },
+        "disk 0.4": {
+          "picks": 5622,
+          "recall": 0.241,
+          "recall_q": 0.1782,
+          "precision": 0.4358,
+          "dist": 28.5546,
+          "truth": 10166
+        },
+        "ring 0.75": {
+          "picks": 6501,
+          "recall": 0.2744,
+          "recall_q": 0.2222,
+          "precision": 0.4292,
+          "dist": 18.2163,
+          "truth": 10166
+        },
+        "ring 0.5": {
+          "picks": 24904,
+          "recall": 0.9522,
+          "recall_q": 0.918,
+          "precision": 0.3887,
+          "dist": 8.4596,
+          "truth": 10166
+        }
+      },
+      "best": "ring 0.5",
+      "chosen": {
+        "count": "ring 0.5",
+        "evidence": "ring 0.5"
+      }
+    },
+    "EMPIAR-10345": {
+      "diameter_a": 85.19999694824219,
+      "micrographs": 24,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 5422,
+          "recall": 0.7142,
+          "recall_q": 0.4128,
+          "precision": 0.2447,
+          "dist": 18.9708,
+          "truth": 1858
+        },
+        "disk 0.8": {
+          "picks": 6311,
+          "recall": 0.7853,
+          "recall_q": 0.4957,
+          "precision": 0.2312,
+          "dist": 17.3219,
+          "truth": 1858
+        },
+        "disk 0.6": {
+          "picks": 8030,
+          "recall": 0.8864,
+          "recall_q": 0.5678,
+          "precision": 0.2051,
+          "dist": 16.825,
+          "truth": 1858
+        },
+        "disk 0.4": {
+          "picks": 11835,
+          "recall": 0.9451,
+          "recall_q": 0.5753,
+          "precision": 0.1484,
+          "dist": 18.5948,
+          "truth": 1858
+        },
+        "ring 0.75": {
+          "picks": 10801,
+          "recall": 0.7643,
+          "recall_q": 0.2906,
+          "precision": 0.1315,
+          "dist": 23.8209,
+          "truth": 1858
+        },
+        "ring 0.5": {
+          "picks": 8086,
+          "recall": 0.8079,
+          "recall_q": 0.4715,
+          "precision": 0.1856,
+          "dist": 18.946,
+          "truth": 1858
+        }
+      },
+      "best": "disk 0.4",
+      "chosen": {
+        "count": "disk 0.4",
+        "evidence": "disk 0.4"
+      }
+    },
+    "EMPIAR-10387": {
+      "diameter_a": 143.0,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 2545,
+          "recall": 0.271,
+          "recall_q": 0.1429,
+          "precision": 0.8456,
+          "dist": 34.3943,
+          "truth": 7942
+        },
+        "disk 0.8": {
+          "picks": 3791,
+          "recall": 0.3879,
+          "recall_q": 0.2531,
+          "precision": 0.8127,
+          "dist": 27.838,
+          "truth": 7942
+        },
+        "disk 0.6": {
+          "picks": 4074,
+          "recall": 0.412,
+          "recall_q": 0.2949,
+          "precision": 0.8031,
+          "dist": 24.6091,
+          "truth": 7942
+        },
+        "disk 0.4": {
+          "picks": 5369,
+          "recall": 0.5084,
+          "recall_q": 0.3392,
+          "precision": 0.7521,
+          "dist": 28.2265,
+          "truth": 7942
+        },
+        "ring 0.75": {
+          "picks": 3663,
+          "recall": 0.3231,
+          "recall_q": 0.1039,
+          "precision": 0.7005,
+          "dist": 43.6827,
+          "truth": 7942
+        },
+        "ring 0.5": {
+          "picks": 4978,
+          "recall": 0.4704,
+          "recall_q": 0.2838,
+          "precision": 0.7505,
+          "dist": 30.1223,
+          "truth": 7942
+        }
+      },
+      "best": "disk 0.4",
+      "chosen": {
+        "count": "disk 1.0",
+        "evidence": "ring 0.5"
+      }
+    },
+    "EMPIAR-10389": {
+      "diameter_a": 170.0,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 1495,
+          "recall": 0.7657,
+          "recall_q": 0.7584,
+          "precision": 0.7017,
+          "dist": 14.4536,
+          "truth": 1370
+        },
+        "disk 0.8": {
+          "picks": 1501,
+          "recall": 0.8036,
+          "recall_q": 0.7964,
+          "precision": 0.7335,
+          "dist": 8.5605,
+          "truth": 1370
+        },
+        "disk 0.6": {
+          "picks": 1083,
+          "recall": 0.5409,
+          "recall_q": 0.5285,
+          "precision": 0.6842,
+          "dist": 16.0136,
+          "truth": 1370
+        },
+        "disk 0.4": {
+          "picks": 559,
+          "recall": 0.2314,
+          "recall_q": 0.1715,
+          "precision": 0.5671,
+          "dist": 36.0854,
+          "truth": 1370
+        },
+        "ring 0.75": {
+          "picks": 866,
+          "recall": 0.3832,
+          "recall_q": 0.3672,
+          "precision": 0.6062,
+          "dist": 11.1195,
+          "truth": 1370
+        },
+        "ring 0.5": {
+          "picks": 1691,
+          "recall": 0.8766,
+          "recall_q": 0.8723,
+          "precision": 0.7102,
+          "dist": 8.3044,
+          "truth": 1370
+        }
+      },
+      "best": "ring 0.5",
+      "chosen": {
+        "count": "ring 0.5",
+        "evidence": "ring 0.5"
+      }
+    },
+    "EMPIAR-10406": {
+      "diameter_a": 192.8000030517578,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 4398,
+          "recall": 0.935,
+          "recall_q": 0.8762,
+          "precision": 0.6644,
+          "dist": 18.7376,
+          "truth": 3125
+        },
+        "disk 0.8": {
+          "picks": 4221,
+          "recall": 0.9155,
+          "recall_q": 0.8598,
+          "precision": 0.6778,
+          "dist": 18.3451,
+          "truth": 3125
+        },
+        "disk 0.6": {
+          "picks": 4227,
+          "recall": 0.8931,
+          "recall_q": 0.7571,
+          "precision": 0.6603,
+          "dist": 29.3364,
+          "truth": 3125
+        },
+        "disk 0.4": {
+          "picks": 4562,
+          "recall": 0.8778,
+          "recall_q": 0.6038,
+          "precision": 0.6013,
+          "dist": 37.9645,
+          "truth": 3125
+        },
+        "ring 0.75": {
+          "picks": 6221,
+          "recall": 0.9059,
+          "recall_q": 0.775,
+          "precision": 0.4551,
+          "dist": 23.9125,
+          "truth": 3125
+        },
+        "ring 0.5": {
+          "picks": 4354,
+          "recall": 0.9206,
+          "recall_q": 0.8493,
+          "precision": 0.6608,
+          "dist": 23.0679,
+          "truth": 3125
+        }
+      },
+      "best": "disk 1.0",
+      "chosen": {
+        "count": "disk 1.0",
+        "evidence": "disk 1.0"
+      }
+    },
+    "EMPIAR-10444": {
+      "diameter_a": 110.0,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 23087,
+          "recall": 0.9929,
+          "recall_q": 0.988,
+          "precision": 0.1144,
+          "dist": 4.9583,
+          "truth": 2661
+        },
+        "disk 0.8": {
+          "picks": 6205,
+          "recall": 0.3976,
+          "recall_q": 0.3769,
+          "precision": 0.1705,
+          "dist": 8.6058,
+          "truth": 2661
+        },
+        "disk 0.6": {
+          "picks": 1564,
+          "recall": 0.0432,
+          "recall_q": 0.012,
+          "precision": 0.0735,
+          "dist": 32.511,
+          "truth": 2661
+        },
+        "disk 0.4": {
+          "picks": 727,
+          "recall": 0.0128,
+          "recall_q": 0.0,
+          "precision": 0.0468,
+          "dist": 39.6066,
+          "truth": 2661
+        },
+        "ring 0.75": {
+          "picks": 27930,
+          "recall": 0.988,
+          "recall_q": 0.9808,
+          "precision": 0.0941,
+          "dist": 4.5001,
+          "truth": 2661
+        },
+        "ring 0.5": {
+          "picks": 14373,
+          "recall": 0.8275,
+          "recall_q": 0.8042,
+          "precision": 0.1532,
+          "dist": 10.9892,
+          "truth": 2661
+        }
+      },
+      "best": "disk 1.0",
+      "chosen": {
+        "count": "ring 0.75",
+        "evidence": "ring 0.75"
+      }
+    },
+    "EMPIAR-10526": {
+      "diameter_a": 340.1000061035156,
+      "micrographs": 16,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 698,
+          "recall": 0.6912,
+          "recall_q": 0.4118,
+          "precision": 0.0673,
+          "dist": 73.3572,
+          "truth": 68
+        },
+        "disk 0.8": {
+          "picks": 731,
+          "recall": 0.6176,
+          "recall_q": 0.3971,
+          "precision": 0.0575,
+          "dist": 66.4243,
+          "truth": 68
+        },
+        "disk 0.6": {
+          "picks": 745,
+          "recall": 0.6029,
+          "recall_q": 0.4412,
+          "precision": 0.055,
+          "dist": 61.9651,
+          "truth": 68
+        },
+        "disk 0.4": {
+          "picks": 817,
+          "recall": 0.6324,
+          "recall_q": 0.4559,
+          "precision": 0.0526,
+          "dist": 58.0756,
+          "truth": 68
+        },
+        "ring 0.75": {
+          "picks": 415,
+          "recall": 0.5882,
+          "recall_q": 0.2647,
+          "precision": 0.0964,
+          "dist": 91.7502,
+          "truth": 68
+        },
+        "ring 0.5": {
+          "picks": 811,
+          "recall": 0.6765,
+          "recall_q": 0.4265,
+          "precision": 0.0567,
+          "dist": 73.0713,
+          "truth": 68
+        }
+      },
+      "best": "disk 0.4",
+      "chosen": {
+        "count": "ring 0.5",
+        "evidence": "ring 0.5"
+      }
+    },
+    "EMPIAR-10532": {
+      "diameter_a": 152.3000030517578,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 3032,
+          "recall": 0.0913,
+          "recall_q": 0.0215,
+          "precision": 0.2648,
+          "dist": 50.8787,
+          "truth": 8795
+        },
+        "disk 0.8": {
+          "picks": 3000,
+          "recall": 0.0862,
+          "recall_q": 0.0437,
+          "precision": 0.2527,
+          "dist": 37.7671,
+          "truth": 8795
+        },
+        "disk 0.6": {
+          "picks": 3651,
+          "recall": 0.1198,
+          "recall_q": 0.0926,
+          "precision": 0.2887,
+          "dist": 25.0256,
+          "truth": 8795
+        },
+        "disk 0.4": {
+          "picks": 7424,
+          "recall": 0.3422,
+          "recall_q": 0.3062,
+          "precision": 0.4054,
+          "dist": 9.6763,
+          "truth": 8795
+        },
+        "ring 0.75": {
+          "picks": 2803,
+          "recall": 0.1016,
+          "recall_q": 0.0036,
+          "precision": 0.3189,
+          "dist": 56.5807,
+          "truth": 8795
+        },
+        "ring 0.5": {
+          "picks": 3151,
+          "recall": 0.0953,
+          "recall_q": 0.0367,
+          "precision": 0.2659,
+          "dist": 41.1321,
+          "truth": 8795
+        }
+      },
+      "best": "disk 0.4",
+      "chosen": {
+        "count": "disk 0.4",
+        "evidence": "disk 0.4"
+      }
+    },
+    "EMPIAR-10576": {
+      "diameter_a": 153.1999969482422,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 4028,
+          "recall": 0.2598,
+          "recall_q": 0.1414,
+          "precision": 0.4881,
+          "dist": 37.3392,
+          "truth": 7568
+        },
+        "disk 0.8": {
+          "picks": 7883,
+          "recall": 0.5308,
+          "recall_q": 0.4597,
+          "precision": 0.5096,
+          "dist": 23.3749,
+          "truth": 7568
+        },
+        "disk 0.6": {
+          "picks": 16126,
+          "recall": 0.8907,
+          "recall_q": 0.8473,
+          "precision": 0.418,
+          "dist": 9.5218,
+          "truth": 7568
+        },
+        "disk 0.4": {
+          "picks": 13587,
+          "recall": 0.7959,
+          "recall_q": 0.7561,
+          "precision": 0.4433,
+          "dist": 14.9832,
+          "truth": 7568
+        },
+        "ring 0.75": {
+          "picks": 1849,
+          "recall": 0.0884,
+          "recall_q": 0.0099,
+          "precision": 0.3618,
+          "dist": 51.7798,
+          "truth": 7568
+        },
+        "ring 0.5": {
+          "picks": 7565,
+          "recall": 0.4721,
+          "recall_q": 0.3511,
+          "precision": 0.4723,
+          "dist": 21.9703,
+          "truth": 7568
+        }
+      },
+      "best": "disk 0.6",
+      "chosen": {
+        "count": "disk 0.6",
+        "evidence": "disk 0.6"
+      }
+    },
+    "EMPIAR-10590": {
+      "diameter_a": 201.39999389648438,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 6247,
+          "recall": 0.6758,
+          "recall_q": 0.4658,
+          "precision": 0.696,
+          "dist": 40.9257,
+          "truth": 6434
+        },
+        "disk 0.8": {
+          "picks": 6753,
+          "recall": 0.7445,
+          "recall_q": 0.6326,
+          "precision": 0.7093,
+          "dist": 26.9165,
+          "truth": 6434
+        },
+        "disk 0.6": {
+          "picks": 6922,
+          "recall": 0.76,
+          "recall_q": 0.6857,
+          "precision": 0.7064,
+          "dist": 20.5594,
+          "truth": 6434
+        },
+        "disk 0.4": {
+          "picks": 8457,
+          "recall": 0.82,
+          "recall_q": 0.6654,
+          "precision": 0.6239,
+          "dist": 33.3213,
+          "truth": 6434
+        },
+        "ring 0.75": {
+          "picks": 8264,
+          "recall": 0.5976,
+          "recall_q": 0.1927,
+          "precision": 0.4653,
+          "dist": 58.408,
+          "truth": 6434
+        },
+        "ring 0.5": {
+          "picks": 7906,
+          "recall": 0.7883,
+          "recall_q": 0.6242,
+          "precision": 0.6415,
+          "dist": 29.4105,
+          "truth": 6434
+        }
+      },
+      "best": "disk 0.6",
+      "chosen": {
+        "count": "ring 0.5",
+        "evidence": "disk 0.4"
+      }
+    },
+    "EMPIAR-10669": {
+      "diameter_a": 425.0,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 64,
+          "recall": 0.0138,
+          "recall_q": 0.0054,
+          "precision": 0.5625,
+          "dist": 122.6147,
+          "truth": 2602
+        },
+        "disk 0.8": {
+          "picks": 161,
+          "recall": 0.0419,
+          "recall_q": 0.0208,
+          "precision": 0.677,
+          "dist": 107.2485,
+          "truth": 2602
+        },
+        "disk 0.6": {
+          "picks": 336,
+          "recall": 0.0803,
+          "recall_q": 0.0538,
+          "precision": 0.622,
+          "dist": 80.8323,
+          "truth": 2602
+        },
+        "disk 0.4": {
+          "picks": 1307,
+          "recall": 0.3194,
+          "recall_q": 0.1956,
+          "precision": 0.6358,
+          "dist": 84.3663,
+          "truth": 2602
+        },
+        "ring 0.75": {
+          "picks": 442,
+          "recall": 0.1149,
+          "recall_q": 0.0069,
+          "precision": 0.6765,
+          "dist": 147.2222,
+          "truth": 2602
+        },
+        "ring 0.5": {
+          "picks": 285,
+          "recall": 0.0761,
+          "recall_q": 0.0288,
+          "precision": 0.6947,
+          "dist": 117.4895,
+          "truth": 2602
+        }
+      },
+      "best": "disk 0.4",
+      "chosen": {
+        "count": "disk 0.4",
+        "evidence": "disk 0.4"
+      }
+    },
+    "EMPIAR-10671": {
+      "diameter_a": 100.0,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 22254,
+          "recall": 0.7319,
+          "recall_q": 0.6308,
+          "precision": 0.132,
+          "dist": 16.5603,
+          "truth": 4014
+        },
+        "disk 0.8": {
+          "picks": 30740,
+          "recall": 0.9183,
+          "recall_q": 0.8807,
+          "precision": 0.1199,
+          "dist": 9.6648,
+          "truth": 4014
+        },
+        "disk 0.6": {
+          "picks": 29943,
+          "recall": 0.8827,
+          "recall_q": 0.8652,
+          "precision": 0.1183,
+          "dist": 8.8687,
+          "truth": 4014
+        },
+        "disk 0.4": {
+          "picks": 14810,
+          "recall": 0.4527,
+          "recall_q": 0.4265,
+          "precision": 0.1227,
+          "dist": 15.1683,
+          "truth": 4014
+        },
+        "ring 0.75": {
+          "picks": 807,
+          "recall": 0.0187,
+          "recall_q": 0.0097,
+          "precision": 0.0929,
+          "dist": 23.4333,
+          "truth": 4014
+        },
+        "ring 0.5": {
+          "picks": 20763,
+          "recall": 0.6996,
+          "recall_q": 0.6562,
+          "precision": 0.1352,
+          "dist": 8.6088,
+          "truth": 4014
+        }
+      },
+      "best": "disk 0.8",
+      "chosen": {
+        "count": "disk 0.8",
+        "evidence": "disk 0.8"
+      }
+    },
+    "EMPIAR-10737": {
+      "diameter_a": 152.1999969482422,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 6619,
+          "recall": 0.434,
+          "recall_q": 0.3214,
+          "precision": 0.502,
+          "dist": 28.9311,
+          "truth": 7656
+        },
+        "disk 0.8": {
+          "picks": 6713,
+          "recall": 0.4626,
+          "recall_q": 0.4207,
+          "precision": 0.5276,
+          "dist": 17.3239,
+          "truth": 7656
+        },
+        "disk 0.6": {
+          "picks": 6759,
+          "recall": 0.4642,
+          "recall_q": 0.4415,
+          "precision": 0.5258,
+          "dist": 12.3874,
+          "truth": 7656
+        },
+        "disk 0.4": {
+          "picks": 6721,
+          "recall": 0.4159,
+          "recall_q": 0.3747,
+          "precision": 0.4737,
+          "dist": 20.3119,
+          "truth": 7656
+        },
+        "ring 0.75": {
+          "picks": 3473,
+          "recall": 0.2304,
+          "recall_q": 0.0878,
+          "precision": 0.5079,
+          "dist": 42.5483,
+          "truth": 7656
+        },
+        "ring 0.5": {
+          "picks": 7308,
+          "recall": 0.5013,
+          "recall_q": 0.4235,
+          "precision": 0.5252,
+          "dist": 16.2297,
+          "truth": 7656
+        }
+      },
+      "best": "disk 0.6",
+      "chosen": {
+        "count": "disk 0.6",
+        "evidence": "disk 0.6"
+      }
+    },
+    "EMPIAR-10760": {
+      "diameter_a": 111.0,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 33965,
+          "recall": 0.7895,
+          "recall_q": 0.6651,
+          "precision": 0.39,
+          "dist": 14.1851,
+          "truth": 16776
+        },
+        "disk 0.8": {
+          "picks": 31723,
+          "recall": 0.7972,
+          "recall_q": 0.6454,
+          "precision": 0.4216,
+          "dist": 14.806,
+          "truth": 16776
+        },
+        "disk 0.6": {
+          "picks": 14264,
+          "recall": 0.396,
+          "recall_q": 0.2508,
+          "precision": 0.4658,
+          "dist": 22.7871,
+          "truth": 16776
+        },
+        "disk 0.4": {
+          "picks": 1300,
+          "recall": 0.0251,
+          "recall_q": 0.0097,
+          "precision": 0.3238,
+          "dist": 31.9826,
+          "truth": 16776
+        },
+        "ring 0.75": {
+          "picks": 38516,
+          "recall": 0.7533,
+          "recall_q": 0.6359,
+          "precision": 0.3281,
+          "dist": 13.9678,
+          "truth": 16776
+        },
+        "ring 0.5": {
+          "picks": 35822,
+          "recall": 0.8292,
+          "recall_q": 0.6372,
+          "precision": 0.3883,
+          "dist": 16.8103,
+          "truth": 16776
+        }
+      },
+      "best": "disk 1.0",
+      "chosen": {
+        "count": "disk 1.0",
+        "evidence": "disk 1.0"
+      }
+    },
+    "EMPIAR-10816": {
+      "diameter_a": 152.60000610351562,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 2970,
+          "recall": 0.3818,
+          "recall_q": 0.1639,
+          "precision": 0.6094,
+          "dist": 40.4548,
+          "truth": 4741
+        },
+        "disk 0.8": {
+          "picks": 4246,
+          "recall": 0.5168,
+          "recall_q": 0.394,
+          "precision": 0.577,
+          "dist": 28.2,
+          "truth": 4741
+        },
+        "disk 0.6": {
+          "picks": 5415,
+          "recall": 0.6104,
+          "recall_q": 0.5556,
+          "precision": 0.5344,
+          "dist": 15.687,
+          "truth": 4741
+        },
+        "disk 0.4": {
+          "picks": 6879,
+          "recall": 0.6935,
+          "recall_q": 0.6302,
+          "precision": 0.478,
+          "dist": 14.5478,
+          "truth": 4741
+        },
+        "ring 0.75": {
+          "picks": 5687,
+          "recall": 0.5322,
+          "recall_q": 0.0538,
+          "precision": 0.4436,
+          "dist": 50.2799,
+          "truth": 4741
+        },
+        "ring 0.5": {
+          "picks": 5021,
+          "recall": 0.5777,
+          "recall_q": 0.3657,
+          "precision": 0.5455,
+          "dist": 33.4131,
+          "truth": 4741
+        }
+      },
+      "best": "disk 0.4",
+      "chosen": {
+        "count": "disk 0.4",
+        "evidence": "disk 0.4"
+      }
+    },
+    "EMPIAR-10852": {
+      "diameter_a": 95.0999984741211,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 52223,
+          "recall": 0.718,
+          "recall_q": 0.2996,
+          "precision": 0.4025,
+          "dist": 26.6095,
+          "truth": 29276
+        },
+        "disk 0.8": {
+          "picks": 45152,
+          "recall": 0.7083,
+          "recall_q": 0.2966,
+          "precision": 0.4593,
+          "dist": 26.2251,
+          "truth": 29276
+        },
+        "disk 0.6": {
+          "picks": 21526,
+          "recall": 0.4445,
+          "recall_q": 0.1882,
+          "precision": 0.6046,
+          "dist": 25.9371,
+          "truth": 29276
+        },
+        "disk 0.4": {
+          "picks": 215,
+          "recall": 0.0026,
+          "recall_q": 0.0009,
+          "precision": 0.3581,
+          "dist": 27.4632,
+          "truth": 29276
+        },
+        "ring 0.75": {
+          "picks": 23323,
+          "recall": 0.2919,
+          "recall_q": 0.1093,
+          "precision": 0.3665,
+          "dist": 28.1439,
+          "truth": 29276
+        },
+        "ring 0.5": {
+          "picks": 30124,
+          "recall": 0.5323,
+          "recall_q": 0.2285,
+          "precision": 0.5173,
+          "dist": 25.8181,
+          "truth": 29276
+        }
+      },
+      "best": "disk 1.0",
+      "chosen": {
+        "count": "disk 1.0",
+        "evidence": "disk 1.0"
+      }
+    },
+    "EMPIAR-10947": {
+      "diameter_a": 169.3000030517578,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 942,
+          "recall": 0.0466,
+          "recall_q": 0.0125,
+          "precision": 0.4183,
+          "dist": 53.6217,
+          "truth": 8458
+        },
+        "disk 0.8": {
+          "picks": 1477,
+          "recall": 0.0838,
+          "recall_q": 0.04,
+          "precision": 0.48,
+          "dist": 43.6703,
+          "truth": 8458
+        },
+        "disk 0.6": {
+          "picks": 2163,
+          "recall": 0.1344,
+          "recall_q": 0.1011,
+          "precision": 0.5257,
+          "dist": 31.0144,
+          "truth": 8458
+        },
+        "disk 0.4": {
+          "picks": 2601,
+          "recall": 0.1667,
+          "recall_q": 0.141,
+          "precision": 0.5421,
+          "dist": 19.0555,
+          "truth": 8458
+        },
+        "ring 0.75": {
+          "picks": 1693,
+          "recall": 0.0908,
+          "recall_q": 0.0056,
+          "precision": 0.4536,
+          "dist": 62.5529,
+          "truth": 8458
+        },
+        "ring 0.5": {
+          "picks": 1776,
+          "recall": 0.1052,
+          "recall_q": 0.0437,
+          "precision": 0.5011,
+          "dist": 45.4564,
+          "truth": 8458
+        }
+      },
+      "best": "disk 0.4",
+      "chosen": {
+        "count": "disk 0.4",
+        "evidence": "disk 0.4"
+      }
+    },
+    "EMPIAR-11051": {
+      "diameter_a": 152.8000030517578,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 358,
+          "recall": 0.0281,
+          "recall_q": 0.0179,
+          "precision": 0.6927,
+          "dist": 33.3693,
+          "truth": 8825
+        },
+        "disk 0.8": {
+          "picks": 561,
+          "recall": 0.0466,
+          "recall_q": 0.0402,
+          "precision": 0.7326,
+          "dist": 20.2391,
+          "truth": 8825
+        },
+        "disk 0.6": {
+          "picks": 1052,
+          "recall": 0.09,
+          "recall_q": 0.0837,
+          "precision": 0.7548,
+          "dist": 13.32,
+          "truth": 8825
+        },
+        "disk 0.4": {
+          "picks": 743,
+          "recall": 0.0587,
+          "recall_q": 0.0511,
+          "precision": 0.6972,
+          "dist": 19.9179,
+          "truth": 8825
+        },
+        "ring 0.75": {
+          "picks": 749,
+          "recall": 0.048,
+          "recall_q": 0.0117,
+          "precision": 0.5661,
+          "dist": 49.7965,
+          "truth": 8825
+        },
+        "ring 0.5": {
+          "picks": 734,
+          "recall": 0.0596,
+          "recall_q": 0.0486,
+          "precision": 0.7166,
+          "dist": 17.8408,
+          "truth": 8825
+        }
+      },
+      "best": "disk 0.6",
+      "chosen": {
+        "count": "disk 0.6",
+        "evidence": "disk 0.6"
+      }
+    },
+    "EMPIAR-11056": {
+      "diameter_a": 115.69999694824219,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 9623,
+          "recall": 0.4531,
+          "recall_q": 0.3573,
+          "precision": 0.6433,
+          "dist": 20.3326,
+          "truth": 13662
+        },
+        "disk 0.8": {
+          "picks": 12753,
+          "recall": 0.6118,
+          "recall_q": 0.5544,
+          "precision": 0.6555,
+          "dist": 12.2725,
+          "truth": 13662
+        },
+        "disk 0.6": {
+          "picks": 14411,
+          "recall": 0.6998,
+          "recall_q": 0.6428,
+          "precision": 0.6634,
+          "dist": 10.9845,
+          "truth": 13662
+        },
+        "disk 0.4": {
+          "picks": 15165,
+          "recall": 0.6931,
+          "recall_q": 0.5947,
+          "precision": 0.6244,
+          "dist": 17.3444,
+          "truth": 13662
+        },
+        "ring 0.75": {
+          "picks": 6775,
+          "recall": 0.252,
+          "recall_q": 0.111,
+          "precision": 0.5082,
+          "dist": 31.2166,
+          "truth": 13662
+        },
+        "ring 0.5": {
+          "picks": 13854,
+          "recall": 0.6327,
+          "recall_q": 0.5433,
+          "precision": 0.6239,
+          "dist": 12.4188,
+          "truth": 13662
+        }
+      },
+      "best": "disk 0.6",
+      "chosen": {
+        "count": "disk 0.6",
+        "evidence": "disk 0.6"
+      }
+    },
+    "EMPIAR-11057": {
+      "diameter_a": 118.9000015258789,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 4011,
+          "recall": 0.2501,
+          "recall_q": 0.1943,
+          "precision": 0.4762,
+          "dist": 20.6942,
+          "truth": 7638
+        },
+        "disk 0.8": {
+          "picks": 7013,
+          "recall": 0.5034,
+          "recall_q": 0.47,
+          "precision": 0.5483,
+          "dist": 11.6768,
+          "truth": 7638
+        },
+        "disk 0.6": {
+          "picks": 6743,
+          "recall": 0.4995,
+          "recall_q": 0.4851,
+          "precision": 0.5658,
+          "dist": 10.6678,
+          "truth": 7638
+        },
+        "disk 0.4": {
+          "picks": 4552,
+          "recall": 0.3226,
+          "recall_q": 0.2935,
+          "precision": 0.5413,
+          "dist": 17.1145,
+          "truth": 7638
+        },
+        "ring 0.75": {
+          "picks": 1740,
+          "recall": 0.0742,
+          "recall_q": 0.0198,
+          "precision": 0.3259,
+          "dist": 38.0854,
+          "truth": 7638
+        },
+        "ring 0.5": {
+          "picks": 7853,
+          "recall": 0.5296,
+          "recall_q": 0.4698,
+          "precision": 0.5151,
+          "dist": 11.5937,
+          "truth": 7638
+        }
+      },
+      "best": "disk 0.6",
+      "chosen": {
+        "count": "ring 0.5",
+        "evidence": "disk 0.8"
+      }
+    },
+    "EMPIAR-11183": {
+      "diameter_a": 118.9000015258789,
+      "micrographs": 40,
+      "shapes": {
+        "disk 1.0": {
+          "picks": 12292,
+          "recall": 0.4781,
+          "recall_q": 0.3173,
+          "precision": 0.3633,
+          "dist": 24.6411,
+          "truth": 9341
+        },
+        "disk 0.8": {
+          "picks": 16419,
+          "recall": 0.654,
+          "recall_q": 0.5611,
+          "precision": 0.3721,
+          "dist": 17.7914,
+          "truth": 9341
+        },
+        "disk 0.6": {
+          "picks": 10181,
+          "recall": 0.4086,
+          "recall_q": 0.3804,
+          "precision": 0.3749,
+          "dist": 12.0551,
+          "truth": 9341
+        },
+        "disk 0.4": {
+          "picks": 2060,
+          "recall": 0.0499,
+          "recall_q": 0.0443,
+          "precision": 0.2262,
+          "dist": 17.5202,
+          "truth": 9341
+        },
+        "ring 0.75": {
+          "picks": 2994,
+          "recall": 0.0816,
+          "recall_q": 0.0287,
+          "precision": 0.2545,
+          "dist": 34.5053,
+          "truth": 9341
+        },
+        "ring 0.5": {
+          "picks": 14188,
+          "recall": 0.5739,
+          "recall_q": 0.4694,
+          "precision": 0.3779,
+          "dist": 16.9348,
+          "truth": 9341
+        }
+      },
+      "best": "disk 0.8",
+      "chosen": {
+        "count": "ring 0.5",
+        "evidence": "ring 0.5"
+      }
+    }
+  },
+  "rules": {
+    "count": {
+      "sets": 35,
+      "mean_loss_q": 0.02627428451094772,
+      "worst": 0.26867671691792294,
+      "worst_set": "EMPIAR-10204",
+      "over_002": 8,
+      "mean_loss_h": 0.027486691390958513,
+      "extra_dist": 2.599208857677578
+    },
+    "evidence": {
+      "sets": 35,
+      "mean_loss_q": 0.008614447857383824,
+      "worst": 0.09163901081254688,
+      "worst_set": "EMPIAR-11183",
+      "over_002": 6,
+      "mean_loss_h": 0.00830143617605373,
+      "extra_dist": 2.0618094416393373
+    }
+  }
+}

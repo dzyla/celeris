@@ -1,0 +1,125 @@
+{
+ "uid": "J100",
+ "project_uid": "P2",
+ "type": "class_2D_new",
+ "title": "t20s 2D K50",
+ "version_created": "v5.0.6",
+ "version": "v5.0.6",
+ "status": "completed",
+ "parents": [
+  "J63"
+ ],
+ "children": [],
+ "created_at": {
+  "$date": "2026-11-04T06:36:58.325Z"
+ },
+ "queued_at": {
+  "$date": "2026-11-04T06:36:58.361Z"
+ },
+ "started_at": {
+  "$date": "2026-11-04T06:37:00.484Z"
+ },
+ "launched_at": {
+  "$date": "2026-11-04T06:36:59.853Z"
+ },
+ "running_at": {
+  "$date": "2026-11-04T06:37:03.059Z"
+ },
+ "completed_at": {
+  "$date": "2026-11-04T06:39:12.871Z"
+ },
+ "queued_to_gpu": [
+  3
+ ],
+ "resource_spec": {
+  "cpu": 4,
+  "gpu": 1,
+  "ram": 3,
+  "ssd": true
+ },
+ "instance_information": {
+  "platform_architecture": "x86_64",
+  "cpu_model": "AMD Ryzen Threadripper PRO 9955WX 16-Cores",
+  "physical_cores": 16,
+  "max_cpu_freq": 5452.554999999996,
+  "total_memory": "122.91GB",
+  "driver_version": "13.3",
+  "toolkit_version": "12.8",
+  "CUDA_version": "12.8",
+  "nvrtc_version": "12.8",
+  "gpu_info": [
+   {
+    "id": 3,
+    "name": "NVIDIA RTX PRO 4000 Blackwell",
+    "mem": 25655508992,
+    "compute_mode": "Default",
+    "driver_version": "610.57.04"
+   }
+  ],
+  "version": "v5.0.6"
+ },
+ "inputs": {
+  "particles": [
+   {
+    "job_uid": "J63",
+    "output": "imported_particles"
+   }
+  ]
+ },
+ "params_spec": {
+  "class2D_remove_duplicate_particles": {
+   "value": false
+  }
+ },
+ "params": {
+  "prepare_window_dataset": true,
+  "prepare_window_inner_radius": 0.85,
+  "prepare_window_outer_radius": 0.99,
+  "class2D_K": 50,
+  "class2D_max_res": 6.0,
+  "class2D_max_res_align": null,
+  "class2D_sigma_init_factor": 2.0,
+  "class2D_window": true,
+  "class2D_window_inner_A": null,
+  "class2D_window_outer_A": null,
+  "class2D_recenter": true,
+  "class2D_recenter_thresh": 0.2,
+  "class2D_recenter_binary": false,
+  "class2D_estimate_in_plane_pose": false,
+  "class2D_output_filaments": false,
+  "class2D_remove_duplicate_particles": false,
+  "class2D_min_dist_A": 20.0,
+  "class2D_mic_psize_A": null,
+  "class2D_clamp": false,
+  "class2D_do_ctf": true,
+  "class2D_min_res_align": null,
+  "class2D_sort_classes_by_size": true,
+  "class2D_sort_method": "similarity",
+  "class2D_similarity_allow_shift": false,
+  "class2D_hard_class_last_iter": false,
+  "class2D_do_alignment": true,
+  "class2D_force_max": true,
+  "class2D_ctf_phase_flip_only": false,
+  "class2D_random_perturb_rs": null,
+  "class2D_num_full_iter": 1,
+  "class2D_num_full_iter_batch": 20,
+  "class2D_num_full_iter_batchsize_per_class": 100,
+  "class2D_init_scale": 1.0,
+  "class2D_zp_factor": 2.0,
+  "class2D_ignore_dc": true,
+  "class2D_min_over_scale": false,
+  "class2D_nonneg": false,
+  "class2D_use_frc_reg": true,
+  "class2D_use_frc_reg_full": true,
+  "class2D_sigma_init_iter": 2,
+  "class2D_sigma_num_anneal_iters": 15,
+  "class2D_sigma_use_white": false,
+  "intermediate_plots": true,
+  "class2D_scale_bars": true,
+  "random_seed": 98924946,
+  "random_seed_default": 98924946,
+  "compute_use_ssd": true,
+  "compute_num_gpus": 1,
+  "generate_intermediate_results": false
+ }
+}

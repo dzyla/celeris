@@ -1,0 +1,4 @@
+# Only the wheels in dist/ and the pinned constraints are sent to the docker build (Dockerfile)
+*
+!dist/celeris-*-py3-none-any.whl
+!container/

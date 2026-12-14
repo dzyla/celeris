@@ -1,0 +1,1 @@
+{"maps": [{"job": "042", "which": "sharpened"}], "level": {"sigma": 3.0}, "style": "clay", "lighting": "soft", "outlines": false, "localres": true, "localres_range": [3.2, 5.2], "colors": {"bg": "#ffffff"}, "size": 384, "background": "white", "camera": {"turn_deg": [0, -90, 0], "zoom": 1.6}}

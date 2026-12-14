@@ -1,0 +1,59 @@
+# Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+# terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+
+name: A result is poor or wrong
+description: Jobs finish, but the map, classes, picks or model are worse than expected or worse than another program's on the same data.
+labels: ["results"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Reports of data on which Celeris does poorly are among the most useful we receive: they are how the defaults
+        improve. Please describe the data and the jobs, and attach the job report (job page → **Report issue**, or
+        `celeris report-issue PROJECT JOB`) of the job whose result is poor. Pictures help: 2D classes, a map slice or
+        the FSC curve from the job page.
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong
+      description: What you see (for example junk picks, broken 2D classes, a map at 8 Å where 3.5 Å is expected, a model out of density), and what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: jobs
+    attributes:
+      label: The jobs and their settings
+      description: The chain of jobs (import → ... → the poor result) and the settings you changed from their defaults; or attach the job report.
+    validations:
+      required: true
+  - type: textarea
+    id: compare
+    attributes:
+      label: Result from another program (if any)
+      description: The same data processed elsewhere - program and version, resolution or other result, and whether it started from the same particles.
+  - type: input
+    id: data
+    attributes:
+      label: Data
+      description: EMPIAR / EMDB / PDB entry if public; otherwise sample type (soluble, membrane protein in detergent / nanodisc, filament, small particle ...), detector, pixel size, number of movies or particles, symmetry.
+    validations:
+      required: true
+  - type: dropdown
+    id: share
+    attributes:
+      label: Can we have the data, or a subset, to test it?
+      options:
+        - "Yes, public data (entry above)"
+        - "Yes, privately (we will contact you)"
+        - "No"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Celeris version and GPU
+      placeholder: "0.4.0, RTX A6000"
+    validations:
+      required: true

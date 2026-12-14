@@ -1,0 +1,237 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+  SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+  Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+  terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+-->
+
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Single particle · Celeris</title>
+<meta name="description" content="Celeris single-particle processing: motion correction, CTF, picking, 2D classification, ab initio, refinement, CTF refinement, polishing, heterogeneity and post-processing, with the methods and measurements.">
+<meta property="og:title" content="Single particle · Celeris">
+<meta property="og:description" content="Celeris single-particle processing: motion correction, CTF, picking, 2D classification, ab initio, refinement, CTF refinement, polishing, heterogeneity and post-processing, with the methods and measurements.">
+<meta property="og:image" content="assets/dashboard_refine3d.jpg">
+<meta name="theme-color" content="#F6F7F9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1014" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top"><div class="wrap">
+<a class="brand" href="index.html"><img src="assets/logo.svg" alt="" width="26" height="26">Celeris <span class="ver">alpha<!-- package-version --></span></a>
+<nav class="nav" aria-label="Pages">
+<a href="index.html">Overview</a>
+<a href="single-particle.html" aria-current="page">Single particle</a>
+<a href="tomography.html">Tomography</a>
+<a href="helical.html">Helical and stain</a>
+<a href="models.html">Models</a>
+<a href="python.html">Python</a>
+<a href="wiki/index.html">Wiki</a>
+<a href="benchmarks.html">Results</a>
+<a href="install.html">Install</a>
+</nav>
+<div class="tools">
+<button class="iconbtn" id="theme" type="button" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg></button>
+<a class="iconbtn" href="https://github.com/dzyla/celeris" aria-label="Celeris on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
+</div>
+</div></header>
+<main id="main" class="wrap">
+<div class="pagehead">
+<p class="kicker">Single particle</p>
+<h1>Movies to refined, sharpened maps</h1>
+<p class="lede">The single-particle chain runs as jobs from import to a sharpened map. Each section gives the method
+and what we measured.</p>
+<ul class="toc">
+<li><a href="#micrographs">Micrographs</a></li><li><a href="#picking">Picking</a></li><li><a href="#class2d">2D classes</a></li>
+<li><a href="#abinitio">Ab initio</a></li><li><a href="#refine">Refinement</a></li><li><a href="#particles">CTF refinement and polishing</a></li>
+<li><a href="#hetero">Heterogeneity</a></li><li><a href="#post">Post-processing</a></li><li><a href="#live">During collection</a></li>
+<li><a href="#files">RELION and cryoSPARC files</a></li>
+</ul>
+</div>
+
+<section class="block" id="micrographs" aria-labelledby="mic-h">
+<h2 id="mic-h">Micrographs</h2>
+<div class="split">
+<div>
+<p>Motion correction aligns frames and patches and weights frames by exposure (Grant &amp; Grigorieff 2015; Zheng et
+al. 2017). The CTF is fitted to tile-averaged spectra (as in CTFFIND4, Rohou &amp; Grigorieff 2015), and a micrograph
+without rings is reported as failed. Defective gain pixels and lines are found and replaced.</p>
+<p>On 20 movies of EMPIAR-10025, motion correction and CTF took 75.6 s, against 235 s for cryoSPARC v5.0.6 on the same
+GPU model (<a href="benchmarks.html#speed">details</a>).</p>
+</div>
+<figure class="shot"><img src="assets/fig/dash_micrographs.webp" width="1440" height="900" loading="lazy" alt="Motion correction and CTF page with key numbers, a micrograph, its power spectrum and fitted CTF, and global and local motion">
+<figcaption>Motion correction and CTF page of CB1–Gi movies (EMPIAR-10288).</figcaption></figure>
+</div>
+</section>
+
+<section class="block" id="picking" aria-labelledby="pick-h">
+<h2 id="pick-h">Picking</h2>
+<figure class="shot launch"><video controls muted playsinline preload="none" poster="assets/release/launch_lamella_2dtm.jpg" width="1280" height="720">
+<source src="assets/release/launch_lamella_2dtm.mp4" type="video/mp4">
+<source src="assets/release/launch_lamella_2dtm.webm" type="video/webm">
+</video>
+<figcaption>Ribosomes found by 2D template matching in one yeast lamella image (EMPIAR-11544).</figcaption></figure>
+<div class="split rev">
+<figure class="shot"><img src="assets/dashboard_templatematch.jpg" width="1600" height="1000" loading="lazy" alt="Template matching page in 3D: the micrograph as a plane, each pick at its depth in the ice with its orientation axis">
+<figcaption>2D template matching on β-galactosidase micrographs (EMPIAR-10204): each pick at its depth and orientation.</figcaption></figure>
+<div>
+<ul class="plain">
+<li><b>Blob and template picking</b>: locally normalised cross-correlation (Roseman 2003), with the threshold set
+against phase-randomised copies of each micrograph.</li>
+<li><b>Learned picking</b>: a U-Net trained on 1,000 curated picks found 0.89 of the good particles on held-out
+β-galactosidase micrographs, against 0.73 for Topaz (Bepler et al. 2019) trained on the same picks.</li>
+<li><b>2D template matching</b>: CTF-weighted projections of a map searched over orientations and defocus, scored as
+in cisTEM (Rickgauer et al. 2017; Lucas et al. 2021). On 30 yeast-lamella images (EMPIAR-11544) it found 92.3 % of the
+deposited cisTEM peaks in a median of 17.5 s per image. On EMPIAR-10644, template matching to a map reached 2.22 Å in
+23.9 min, against 2.31 Å in 17.8 min by the classical route.</li>
+<li><b>Manual picking and review</b> on any picking job's micrographs.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section class="block" id="class2d" aria-labelledby="c2-h">
+<h2 id="c2-h">2D classification</h2>
+<div class="split">
+<div>
+<p>Regularised maximum-likelihood classification over in-plane angles and shifts (Sigworth 1998; Scheres 2012), with
+the particles held on the GPU. Classes are chosen in the gallery.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Data set (classes)</th><th class="num">Time</th><th class="num">FRC 0.143</th></tr></thead>
+<tbody>
+<tr><td>β-gal 4,452 (20)</td><td class="num">33.1 s / 126 s</td><td class="num">8.1 Å / 10.9 Å</td></tr>
+<tr><td>HCN1 39,352 (50)</td><td class="num">106.2 s / 146 s</td><td class="num">10.0 Å / 9.4 Å</td></tr>
+<tr><td>T20S 10,113 (50)</td><td class="num">136.1 s / 138 s</td><td class="num">8.5 Å / 6.6 Å</td></tr>
+</tbody>
+<caption>Celeris / cryoSPARC v5.0.6, same particles and GPU model; lower FRC is sharper.</caption>
+</table></div>
+</div>
+<figure class="shot"><img src="assets/fig/dash_class2d.webp" width="1440" height="900" loading="lazy" alt="2D classification page: gallery of class averages with share and resolution per class">
+<figcaption>Class gallery of CB1–Gi particles (EMPIAR-10288) in 50 classes.</figcaption></figure>
+</div>
+</section>
+
+<section class="block" id="abinitio" aria-labelledby="ab-h">
+<h2 id="ab-h">Ab initio reconstruction</h2>
+<p>Stochastic mini-batch projection matching (after Punjani et al. 2017), from a random start and the particles
+themselves. The point group is stated by the user. On the same β-galactosidase particles, Class2D and InitialModel took
+120.0 s, against 207 s for cryoSPARC v5.0.6 ab initio.</p>
+</section>
+
+<section class="block" id="refine" aria-labelledby="ref-h">
+<h2 id="ref-h">3D refinement</h2>
+<div class="split rev">
+<figure class="shot"><img src="assets/fig/dash_refine.webp" width="1440" height="1147" loading="lazy" alt="3D refinement page: key numbers, the jobs it came from and those that used it, the sharpened map drawn by the path tracer, the half-set check and the FSC curves">
+<figcaption>Refinement page of β-galactosidase at 2.90 Å (EMPIAR-10204).</figcaption></figure>
+<div>
+<p>Gold-standard refinement (Scheres &amp; Chen 2012) with regularised reconstruction (Scheres 2012). By default the
+alignment references are regularised locally, each half map on its own (after Stein 1981 and Lee 1980).</p>
+<p>At the release defaults, on six EMPIAR sets (not strictly held out), the refinement scored higher by map-model FSC
+than cryoSPARC NU refinement on all five compared, and than RELION 5.0.1 with a mask on four, level on two.
+<a href="benchmarks.html#release-refine">Every set and its conditions</a></p>
+</div>
+</div>
+<figure class="chart">
+<img class="only-light" src="assets/fig/refine_vs_cryosparc.light.svg" width="960" height="410" loading="lazy" alt="Chart: map-model FSC and refinement time for Celeris and cryoSPARC on four data sets">
+<img class="only-dark" src="assets/fig/refine_vs_cryosparc.dark.svg" width="960" height="410" loading="lazy" alt="Chart: map-model FSC and refinement time for Celeris and cryoSPARC on four data sets">
+<figcaption>Refinement against cryoSPARC on four data sets, an earlier development version. <a href="benchmarks.html#refine">Conditions</a></figcaption>
+</figure>
+</section>
+
+<section class="block" id="particles" aria-labelledby="ctf-h">
+<h2 id="ctf-h">CTF refinement, polishing and particle selection</h2>
+<div class="grid2">
+<div>
+<h3 style="margin-top:0">CTF refinement and polishing</h3>
+<p>Per-particle defocus, aberrations and magnification (Zivanov et al. 2018, 2020), applied only when a held-out half
+set shows a gain. Polishing fits a motion track per particle; Bayesian polishing (Zivanov et al. 2019) is an option.</p>
+</div>
+<div>
+<h3 style="margin-top:0">Particle sieve and other selections</h3>
+<p>The particle sieve (after CryoSieve, Zhu et al. 2023) removes particles by their high-frequency agreement with a map
+from their own half set. Other jobs rebalance views and join, split or filter particle sets.</p>
+</div>
+</div>
+</section>
+
+<section class="block" id="hetero" aria-labelledby="het-h">
+<h2 id="het-h">Heterogeneity and focused processing</h2>
+<div class="grid2">
+<div>
+<ul class="plain">
+<li><b>3D classification</b> and <b>multi-model refinement</b>, with a check that a split reproduces in both half sets.</li>
+<li><b>Modes of variation</b>: probabilistic PCA of the density (Tipping &amp; Bishop 1999), with maps along each mode.</li>
+<li><b>Volume explorer</b>: the map at the pointer position over the particles' coordinates, in the browser.</li>
+<li><b>Non-linear latent model</b> <span class="tag exp">experimental</span>.</li>
+</ul>
+</div>
+<div>
+<ul class="plain">
+<li><b>Signal subtraction</b>, <b>symmetry expansion</b> and <b>local refinement</b> (Bai et al. 2015; Scheres 2016).</li>
+<li><b>Multi-body refinement</b> <span class="tag exp">experimental</span> (Nakane et al. 2018).</li>
+<li><b>Composite maps</b>, map alignment and arithmetic.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section class="block" id="post" aria-labelledby="post-h">
+<h2 id="post-h">Post-processing and resolution</h2>
+<p>Sharpening with FSC weighting (Rosenthal &amp; Henderson 2003), local and directional resolution, and automatic or
+drawn masks. Density modification works on each half map alone and reports a cross-validated FSC.
+<a href="https://github.com/dzyla/celeris/blob/main/docs/results.md#conventions">How resolution is read</a></p>
+</section>
+
+<section class="block" id="live" aria-labelledby="live-h">
+<h2 id="live-h">During collection <span class="tag exp">experimental</span></h2>
+<p>The Live page runs the chain from import to refinement while movies arrive. In a replayed collection of CB1–Gi
+(EMPIAR-10288, development data), the first refined map reached 3.78 Å after 26 min and the final map 3.01 Å, without
+intervention after three settings. On 17 held-out EMPIAR entries, Live gave a correct map on 4
+(<a href="benchmarks.html#chains">results</a>).</p>
+</section>
+
+<section class="block" id="files" aria-labelledby="files-h">
+<h2 id="files-h">RELION and cryoSPARC files</h2>
+<p>Particles with poses, classes, half sets, optics and CTF values go in and out as RELION <code>.star</code> and
+cryoSPARC <code>.cs</code> files. Refinements imported and exported again kept their orientations within
+3 × 10<sup>−5</sup>°.</p>
+<p class="small"><a href="https://github.com/dzyla/celeris/blob/main/docs/guide-spa.md">Single-particle user guide</a> ·
+<a href="https://github.com/dzyla/celeris/blob/main/docs/wiki/index.md">Wiki: the methods with their equations and code</a></p>
+</section>
+</main>
+<footer class="foot"><div class="wrap">
+<div>
+<p><b>Celeris</b> is alpha software (version 0.4), developed by Dawid S. Zyla at the University of Colorado Anschutz Medical
+Campus. It is source-available under the <a href="https://github.com/dzyla/celeris/blob/main/LICENSE">PolyForm Noncommercial
+License 1.0.0</a>: academic and non-profit use is free; commercial use, including by or for a for-profit organisation, requires a commercial
+licence from <a href="https://www.cuanschutz.edu/cu-innovations">CU Anschutz Innovations</a>. Celeris comes with no warranty.</p>
+<p>The charts on this site are drawn by <a href="https://github.com/dzyla/celeris/blob/main/scripts/site_figures.py">scripts/site_figures.py</a>
+from the recorded measurements, and the map images by the dashboard viewer's path tracer from public data. The site loads no external scripts,
+fonts or trackers.</p>
+</div>
+<div><h4>Pages</h4><ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="single-particle.html">Single particle</a></li>
+<li><a href="tomography.html">Tomography</a></li>
+<li><a href="helical.html">Helical filaments and negative stain</a></li>
+<li><a href="models.html">Atomic models</a></li>
+<li><a href="python.html">Python, command line and MCP</a></li>
+<li><a href="benchmarks.html">Measured results</a></li>
+<li><a href="install.html">Installation</a></li>
+</ul></div>
+<div><h4>Documents</h4><ul>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/guide-spa.md">User guides</a></li>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/wiki/index.md">Wiki: methods and equations</a></li>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/results.md">All measured results</a></li>
+<li><a href="https://github.com/dzyla/celeris/blob/main/docs/python-api.md">Python API reference</a></li>
+<li><a href="https://github.com/dzyla/celeris/issues">Report an issue</a></li>
+</ul></div>
+</div></footer>
+</body>
+</html>

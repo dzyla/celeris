@@ -1,0 +1,28 @@
+{
+  "record": "pre-registration (written before any run of these comparisons): (1) the default of DensityModify's final filter, match_input with or without the extension past the input resolution; (2) the library prior inside refinement (Refine3D ref_denmod) against the hook's settings; (3) standalone DensityModify against Refine3D's own final map",
+  "written": "2026-11-30, before any of the runs below; code: the denmod-ml branch",
+  "part_1_final_filter": {
+    "variants": {
+      "X": "final_filter match_input, final_filter_extend on (the branch default)",
+      "N": "final_filter match_input, final_filter_extend off"
+    },
+    "entries": "the 15 development entries (the 5 E6 entries, the 9 EMDB entries of the 2026-11-17 bench, CB1-Gi) and the 4 primary held-out E8 entries; the 4 excluded E8 entries reported apart, not in the rule",
+    "metrics": "M1 (map-model FSC, res .. res - 0.6 A) of the unsharpened modified average - the same for both variants by construction (the filter acts after it), reported as a check; dQ = mean per-residue Q of the delivered map minus the input map's (Sharpen's filter); local-loss share = residues with dQ < -0.05",
+    "rule": "1. fewer entries with a Q regression (dQ <= -0.01) wins; 2. tie: fewer entries with a local-loss share above 10 %; 3. tie: the higher mean dQ over the 19 entries. The winner becomes the default; both stay as the setting final_filter_extend. Entries where both variants regress are reported as such."
+  },
+  "part_2_inloop": {
+    "cases": "the nightly regression guard's Refine3D cases hcn1_refine3d, cb1_refine3d and bgal_refine3d (same projects copied, same inputs, same settings: sym, pad 2), with ref_denmod on",
+    "arms": {
+      "A": "ref_denmod with the hook's settings (denmod.REFERENCE_SETTINGS: the self-fitted prior)",
+      "B": "ref_denmod with the library prior (CELERIS_REF_DENMOD_PRIOR=library: library 0.8 x res, 3.5 A envelope, adaptive_stats, reach 0.8; one candidate)"
+    },
+    "metric": "the guard's map-model FSC of the refined map against its fixed docked model: mm_4.5_3.6 (HCN1, CB1), mm_3.5_2.8 (beta-gal); also the reported resolution and the seconds",
+    "rule": "B is proposed for ref_denmod only if no case loses more than 0.004 (the guard's tolerance; repeats agree within 0.0006) and at least one case gains 0.004 or more; otherwise ref_denmod keeps REFERENCE_SETTINGS. One run per arm and case.",
+    "also": "regression_guard.py run on all six guard cases with the branch's code (default settings)"
+  },
+  "part_3_standalone_vs_refine": {
+    "what": "for each refinement of part 2 (both arms): DensityModify with the branch defaults and with final_filter_extend off on its half maps, against the refinement's own final map (map.mrc)",
+    "metrics": "map-model FSC against the guard's docked model over the guard band and over res .. res - 0.6 A (res = the refinement's FSC 0.143); mean per-residue Q; scored the same way for every map",
+    "rule": "reported per case; no default depends on it"
+  }
+}

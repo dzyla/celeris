@@ -1,0 +1,64 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+  SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+  Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+  terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+-->
+
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Celeris 3D view</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+  :root { --bg: #000; --fg: #e6e9ef; --muted: #9aa3b2; --panel: rgba(20, 23, 30, 0.86); --line: #3a4150; --accent: #5fb3ff; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }
+  #wrap { position: fixed; inset: 0; }
+  #wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #bar { position: fixed; top: 10px; left: 10px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; max-width: calc(100% - 20px);
+         background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; z-index: 5; }
+  #bar button, #bar select { font: inherit; color: var(--fg); background: #232836; border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; cursor: pointer; }
+  #bar button:hover { border-color: var(--accent); }
+  #bar .muted { color: var(--muted); }
+  #msg { position: fixed; left: 10px; bottom: 10px; max-width: calc(100% - 20px); background: var(--panel); border: 1px solid var(--line);
+         border-radius: 8px; padding: 6px 10px; z-index: 5; white-space: pre-wrap; }
+  #msg:empty { display: none; }
+  #msg.err { border-color: #d9534f; color: #ffb3ad; }
+  body.bare #bar, body.bare #msg { display: none; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c" aria-label="3D view"></canvas></div>
+<div id="bar">
+  <button type="button" id="copy" title="the view spec with the present camera, as JSON (for render() or ?spec=)">Copy view spec</button>
+  <button type="button" id="save" title="a PNG of this view at twice the screen's pixels">Save image</button>
+  <select id="sbg" aria-label="background of the saved image"><option value="shown">as shown</option><option value="white">white</option><option value="transparent">transparent</option></select>
+  <span class="muted" id="info"></span>
+</div>
+<div id="msg" role="status" aria-live="polite"></div>
+<script src="/web/volume.js"></script>
+<script src="/web/colourscale.js"></script>
+<script src="/web/mapmesh.js"></script>
+<script src="/web/sugars.js"></script>
+<script src="/web/modelgeom.js"></script>
+<script src="/web/modelview.js"></script>
+<script src="/web/v3geom.js"></script>
+<script src="/web/snfg.js"></script>
+<script src="/web/placegeom.js"></script>
+<script src="/web/placescene.js"></script>
+<script src="/web/studioplace.js"></script>
+<script src="/web/studioiflabels.js"></script>
+<script src="/web/studiogeom.js"></script>
+<script src="/web/studioattr.js"></script>
+<script src="/web/studiosym.js"></script>
+<script src="/web/studioscene.js"></script>
+<script src="/web/studiomorph.js"></script>
+<script src="/web/studioannot.js"></script>
+<script src="/web/studioanalysis.js"></script>
+<script src="/web/studiocolour.js"></script>
+<script src="/web/studiomaps.js"></script>
+<script src="/web/view.js"></script>
+</body>
+</html>
