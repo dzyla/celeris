@@ -147,43 +147,28 @@ chain (1.10 - 1.16 without the damage):
 |---|---|---|
 | C4 refinement | 0.641 | 0.78 |
 | Local refinement of every copy, High resolution | 0.674 | 0.89 |
-| ... of the copies one round of classification kept | 0.691 | 0.98 |
-| ... of those three rounds kept | 0.679 | 0.95 |
-| Three rounds, each refinement from the previous one's poses, then High resolution | 0.668 | 0.93 |
 
-One round of classification dropped 14,136 copies, 87 % of them damaged; later rounds dropped mostly good copies, so
-the workflow runs one round by default. A local refinement started from another one's poses keeps the first one's
-priors (`prior_centre` origin in [[localrefine]]): with the priors about each job's own input the poses wandered a
-little further every round (the subunit's half-map FSC 4.5 - 3.6 Å 0.480, 0.462, 0.444, 0.430 over four undamaged
-rounds; 0.480 every round about the origin). Over the whole subunit the gain is the local refinement with the High
-resolution preset (half-map FSC in the subunit 0.512 for the C4 refinement, 0.543 for every copy); dropping copies
-helps only the part that differs and costs the rest about 0.003.
+The workflow runs one round of classification. A local refinement started from another one's poses keeps the first one's
+priors (`prior_centre` origin in [[localrefine]]): with the priors about each job's own input, local refinements of all
+157,392 copies run four times in a row wandered a little further every time (the subunit's half-map FSC 4.5 - 3.6 Å
+0.480, 0.462, 0.444, 0.430; 0.480 every time about the origin). Over the whole subunit of undamaged HCN1 the gain is
+the local refinement with the High resolution preset (half-map FSC in the subunit 0.512 for the C4 refinement, 0.543
+for every copy).
 
 **One partner per particle near the axis** (a ligand or a bound protein at one of the $n$ sites): classify the
 particles, not their copies, in a mask over all $n$ sites with $n$ classes ([[class3d]]); each class then holds the
 partner at one site, and the classes turned onto one site (each class's poses times the operator that moves its site
-there) make one map. TRPV5 with one calmodulin per tetramer (EMPIAR-10256, 65,922 particles at the authors' poses,
-which smear calmodulin over the four sites; PDB 6O20): four classes of 21 - 29 %, each with calmodulin at its own
-site (0.94 - 0.98 of the channel's density there, 0.36 - 0.42 at the others); turned onto one site, the calmodulin's
-map-model FSC (6 - 4.5 Å) is 0.747, against 0.476 at the deposited poses and 0.551 with C4 imposed. The turn is
-Reconstruct's `align_classes` (the group), which chooses each class's operator on the class maps to 10 Å, each half
-set from its own half maps (so the half-map FSC past 10 Å is not shaped by the choice): on these classes both halves
-chose the same, different C4 operator for each of the three smaller classes (map correlation in the focus mask 0.97
-after the turn, 0.56 - 0.62 before), and the map it made has
-calmodulin at 0.955 of the channel's density at one site and 0.37 - 0.41 at the others (3.39 Å). Next offers it after a
-focused C1 classification of a symmetric refinement's particles, and offers the particles' classification over all
-sites when the copies' classes drain into one. On these data
-neither symmetry relaxation (calmodulin is about 5 % of the mass) nor the classification of the symmetry copies in one
-site's mask found it: the copies' classes drained into one (98.8 %), although the copies the particle classification
-labelled reconstruct with calmodulin at 0.955 - a lopsided problem (present in a quarter of the copies, weak per copy)
-on which the classes' populations, used as priors, pull copies into the largest class. With the priors held equal
-(Class3D `class_priors`, the default for symmetry copies) one of four classes holds 27 % of the copies with
-calmodulin at 0.964 of the channel's density at the masked site and 0.42 - 0.46 at the others; cryoSPARC 5.0.6's 3D
-classification of the same copies (four classes, 4 Å target) gives one class of 26 % at 0.92, and on the four-site
-particle classification both programs agree (cryoSPARC 0.91 - 0.92 at its own site, 0.35 - 0.39 at the others). The
-equal-priors class holds two copies of 11,669 particles: some particles carry calmodulin at two sites, which a
-classification of whole particles into one site each cannot show. On simulated particles with the same model at higher signal all three routes
-found it.
+there) make one map. The turn is Reconstruct's `align_classes` (the group), which chooses each class's operator on the
+class maps to 10 Å, each half set from its own half maps (so the half-map FSC past 10 Å is not shaped by the choice).
+Next offers it after a focused C1 classification of a symmetric refinement's particles, and offers the particles'
+classification over all sites when the copies' classes drain into one. For symmetry copies Class3D holds the class
+priors equal (`class_priors`). TRPV5 with one calmodulin per tetramer (EMPIAR-10256, 65,922 particles at the authors'
+poses, which smear calmodulin over the four sites; PDB 6O20) is such a case: the calmodulin's map-model FSC (6 - 4.5 Å)
+is 0.476 at the deposited poses and 0.551 with C4 imposed, and symmetry relaxation does not find calmodulin (about 5 %
+of the mass). cryoSPARC 5.0.6's 3D classification of the copies (four classes, 4 Å target) gives one class of 26 % of
+the copies with calmodulin at 0.92 of the channel's density at the masked site; its classification of the particles
+over the four sites gives calmodulin at 0.91 - 0.92 of the channel's density at each class's own site and 0.35 - 0.39
+at the others.
 
 **Localized reconstruction** ([[subparticles]]): the part sits at symmetry-related sites and has a symmetry or a
 variability of its own: the capsomers or a vertex of a virus, the spikes of an envelope. The sub-particles are

@@ -120,8 +120,8 @@ those values. *Experimental* presets rest on one data set or one run.
 | | Clean with decoys, then refine (rigid particle) | the same, then the map's class refined alone for 8 iterations with sub-pixel shifts, a contrast scale per particle, density-modified references, a soft final iteration, noise per micrograph, tightening mask edges | HCN1 3.92 Å, CB1 (EMPIAR-10288) 3.81 Å; map-model mean 0.447 / 0.589 |
 | | Clean with decoys, then refine (membrane or flexible) | the decoys as above, then the map's class refined alone for 8 iterations with sub-pixel shifts, a contrast scale per particle, density-modified references, a soft final iteration, noise per micrograph, local_reg (mask floor 0.6) and an alignment band 2× wider; no marginalisation over 4 poses and no tightening mask edges | HCN1 0.682 (31.4k of 39k particles; Refine3D of all of them 0.714) |
 | | Separate conformations | local start from the poses | INX-6 K3 from a consensus map |
-| Class3D | See the diversity (K 5, 8 Å) | K 5, 8 Å, variability start, hard | variability start 0.93 vs random start 0.83 correctly assigned (noise 4) |
-| | Fine classification (K 3, 6 Å) | K 3, 6 Å | INX-6 K4 at 6 Å |
+| Class3D | See the diversity (K 5, 8 Å) | K 5, 8 Å, variability start, hard | random start 0.83 correctly assigned (noise 4) |
+| | Fine classification (K 3, 6 Å) | K 3, 6 Å | |
 | | Focused (with a mask) | K 4, 8 Å, subtraction; asks for the mask | |
 | LocalRefine | High resolution | marginalize 4, particle_scale, ref_denmod (density-modified references in the focus mask) | same particles, poses and focus mask, map-model mean in the region vs the defaults: HCN1 cytoplasmic domain 0.413 → 0.476 (3.89 → 3.65 Å), CB1 receptor 0.434 → 0.482 (3.79 → 3.60 Å), a beta-gal half 0.495 → 0.543; about 1.4× the time. local_reg on top: +0.009 / +0.005 / −0.030, left out |
 | | Membrane or flexible region (experimental) | High resolution without marginalisation, with local_reg (mask floor 0.6), alignment band 2×, noise per micrograph, soft final iteration | HCN1 with the whole particle as the region: map-model mean 0.599 (High resolution 0.592) at 1.6× the time; not measured on a domain's mask |

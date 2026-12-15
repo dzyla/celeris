@@ -442,8 +442,8 @@ Band 4.0-3.2 Å.
 ### Our set C (38k particles, D2, no public model)
 
 Band 6.0-4.6 Å. The rest of the chain was timed on this set as well (cryoSPARC vs Celeris): 2D 139 s vs 130 s, ab initio
-206 s vs 104 s, multi-model refinement 466 s vs 96 s, 3D classification 71 s vs 182 s, 3D variability
-296 s vs modes 224 s.
+206 s vs 104 s, multi-model refinement 466 s vs 96 s; cryoSPARC's 3D classification took 71 s and its 3D variability
+296 s.
 
 *Common mask 2880.9 nm³; matched B -249.9 Å²; no model.*
 

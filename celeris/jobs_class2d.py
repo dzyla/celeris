@@ -1114,8 +1114,8 @@ def write_selected_copies(project: Project, job, uid, copy):
     """The symmetry copies a Select keeps (a class choice on a classification of symmetry-expanded copies): its own
     particles table holds each kept particle once (what any job reads as particles), copies.npz the (uid, copy) pairs -
     the jobs that take its particles with the classification's expanded poses use only these copies
-    (selected_copies). Without it every copy of a kept particle came back: a Class3D class of 16,707 of 17,808
-    beta-galactosidase copies (4,452 particles x 4) went on as 17,632 rows."""
+    (selected_copies). Without it every copy of a kept particle would come back, also the copies the chosen classes
+    do not hold."""
     j = project.job(job)
     uid, copy = np.asarray(uid, np.int64), np.asarray(copy, np.int16)
     np.savez(j.out("copies.npz"), uid=uid, copy=copy)

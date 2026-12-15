@@ -320,10 +320,22 @@ def test_refresh_fsc_refusal_writes_nothing_of_record(tmp_path):
     P, job, _ = _fsc_job(tmp_path, k_end=None, band=12)
     n0 = len(audit.entries(P, job=job.id))
     s0 = open(os.path.join(job.path, "summary.json"), "rb").read()
+    f0 = open(job.find("fsc.json"), "rb").read()
     done = refreshdiag.refresh(P, job.id, log=_q, only_fsc=True)
     assert done["fsc"]["skipped"].startswith("complete"), done
     assert len(audit.entries(P, job=job.id)) == n0 and open(os.path.join(job.path, "summary.json"), "rb").read() == s0
-    assert not os.path.exists(os.path.join(os.path.dirname(job.find("fsc.json")), refreshdiag.SKIPPED))
+    assert open(job.find("fsc.json"), "rb").read() == f0          # the job's own curves, untouched by the refusal
+    # the skip file only where the page would show the note: whether this band-limited curve ends early enough for it
+    # sits at the note's threshold and moved with the machine's floating-point sums (a 2-core runner: note shown)
+    # (the page's rule worked out here, not by refreshdiag.cut_note: the corrected curve's last measured shell at least
+    # 2 shells before the shell of the reported resolution)
+    d = json.load(open(job.find("fsc.json"), encoding="utf-8"))
+    y = d["curves"]["corrected"]
+    last = max(i for i, v in enumerate(y) if v is not None and v == v)      # (None / NaN: no data)
+    note = d.get("main_curve", "corrected") == "corrected" and bool(d["curves"].get("loose")) \
+        and 1 <= last < len(y) - 1 and round(d["box_a"] / d["resolution_a"]) - last >= 2
+    assert os.path.exists(os.path.join(os.path.dirname(job.find("fsc.json")), refreshdiag.SKIPPED)) == note, \
+        (last, d["box_a"], d["resolution_a"])
 
 
 def test_refresh_fsc_one_at_a_time_and_files_replaced_in_their_own_folder(tmp_path, monkeypatch):

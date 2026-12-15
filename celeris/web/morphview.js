@@ -15,9 +15,9 @@
 // noise floor (two half fits of the anchor frame) where the frames have half maps, else a margin; side-chain changes at
 // frames coarser than 4 A are model only (hidden unless asked for). A row centres the view on its residue or pair and draws
 // the pair as a dashed line (modelview.js overlay dashes: they follow the frames as the motion plays). Frame by frame…
-// (/morph/contacts/steps) and, on a series job, Remake with reconstructed frames (/morph/remake). What no file holds yet
-// is computed in a process of its own (an older job without contacts.json: ~100 s for 16k atoms and 10 frames); the
-// card says so (waitText) and asks again until it is there, while the view, the player and the other cards work.
+// (/morph/contacts/steps) and, on a series job, Remake with reconstructed frames (/morph/remake). A separate process
+// computes missing contacts. The card displays waitText and polls for results while the viewer, player and other
+// cards remain available.
 (function () {
 'use strict';
 const STYLE = `
@@ -81,7 +81,7 @@ const STYLES = [['cartoon', 'Secondary', 'cartoon: helices as spirals, strands a
   ['tube', 'Ribbon', 'one tube through the backbone, no secondary structure'],
   ['sides', 'Side chains', 'the cartoon with every side chain in sticks']];
 
-// a morph whose model is not in the frames means nothing: say so first (6YWE never docked: CC_mask 0.03)
+// a morph whose model is not in the frames means nothing: say so first
 const MIN_CC = 0.2;          // modelmorph.MIN_CC
 const MARGIN = 1;            // morphcontacts.MARGIN_A
 function fitBanner(S) {

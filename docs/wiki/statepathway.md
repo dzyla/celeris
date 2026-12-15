@@ -6,14 +6,14 @@ A protein at work changes between several shapes. If you know the shape of each 
 count how many are in each one. Shapes that are comfortable for the protein are common, and those on the way between
 them are rare.
 
-This step draws the counts as a landscape with valleys and ridges. The valleys are the common shapes, and the path
-between two valleys shows how the protein may get from one to the other. Each single particle is measured with much
+This step draws the counts as a landscape with valleys and ridges. The valleys are the common shapes. The step joins
+the valleys that lie closest to each other and reads how high the ground rises on the way between them. Each single particle is measured with much
 noise, so the step takes that blur into account and gives every count an error. The landscape does not show in which
 direction the protein walks; that you have to know from elsewhere.
 
 ## The problem
 
-A variability analysis ([[modes3d]], [[manifold3d]]) places every particle at a point $z_i$ of a low-dimensional space
+A variability analysis ([[modes3d]]) places every particle at a point $z_i$ of a low-dimensional space
 in which the map changes. **StatePathway** (*Landscape and pathway*) reads those coordinates as a population and asks
 what the population says: where the particles crowd (the **states**), how deep the dips in particle density between
 them are, which states are neighbours and along which route, what the states look like as maps and atomic models, and
@@ -34,8 +34,8 @@ Picture a valley with two lakes, seen from an aeroplane through haze. Count the 
 dense the ground is low and habitable; between the lakes, where few houses stand, there is a ridge. The haze blurs
 every house's position by a different amount, so the counts smear across the ridge and make it look lower than it is.
 StatePathway first removes the haze (each particle's known measurement noise), then reads the depth of each lake (a
-state's population), the height of the ridge between them (the dip), and the path a walker would take from one lake to
-the other along the valley floor.
+state's population), the height of the ridge between them (the dip), and joins the lakes that lie closest to each
+other by straight lines, reading the height of the ground along each line.
 
 The picture assumes that the houses stand where people chose to live, at equilibrium. For particles that means the
 ensemble in the vitrified ice reflects the ensemble in solution; the next section states what that rests on.
@@ -63,7 +63,7 @@ of the following can move a population beyond its reported error, and the job me
 - *Particles left out*: particles whose coordinate is hardly determined (below) are not counted. If they belong more
   to one state, its population is underestimated.
 
-**Each particle's measurement noise.** Modes3D's E-step gives, for each particle, the posterior of $z_i$ under the prior
+**Each particle's measurement noise.** Modes3D's coordinate solve gives, for each particle, the posterior of $z_i$ under the prior
 $\mathcal{N}(0, I)$: $\Sigma_i = (I + M_i)^{-1}$ and $E[z_i] = \Sigma_i b_i$, where $M_i$ is the precision the image
 carries about $z_i$. The stored coordinate $E[z_i]$ is shrunk towards the prior mean. The job undoes the shrinkage per
 dimension, with $s_i^2$ the posterior variance of that dimension:
@@ -72,19 +72,16 @@ $$\hat z_i = \frac{E[z_i]}{1 - s_i^2}$$
 
 $$\mathrm{Var}(\hat z_i) = \frac{s_i^2}{1 - s_i^2}$$
 
-This is exact when $M_i$ is diagonal, and a diagonal approximation otherwise: the E-step solves a full $K \times K$
+This is exact when $M_i$ is diagonal, and a diagonal approximation otherwise: the coordinate solve inverts a full $K \times K$
 precision, and only the diagonal of the posterior covariance is used here. For example, with a precision $M$ of rows
 (2, 1) and (1, 2), a maximum-likelihood coordinate (1, 0) gives the posterior mean (0.625, 0.125) and the diagonal variances 0.375, and the formula returns (1, 0.2), not (1, 0).
 Where the modes are correlated in a particle's image, the coordinates and their noise are therefore approximate.
 
-Modes3D stores $s_i$ (columns `mode_k_sd`); where a Modes3D job lacks them, the job runs the E-step once more with that
+Modes3D stores $s_i$ (columns `mode_k_sd`); where a Modes3D job lacks them, the job computes the posterior once more with that
 job's own mean and modes and checks that the recomputed coordinates agree with the stored ones (`pass_check` in the
-summary). Particles whose posterior variance exceeds 0.9 of the prior carry almost no information and are left out. A
-Manifold3D job stores the standard deviation of its variational posterior averaged over dimensions (`z_sd`); the same
-relation is applied per dimension, which is exact only where the decoder is locally linear, and the landscape is then
-measured along the first principal components of the unshrunk coordinates. Only reproducible coordinates are used:
-Modes3D modes whose half-set maps correlate below 0.5 are left out (listed in the summary as `left_out`), and a
-Manifold3D job whose half models disagree is refused unless `allow_unreproducible` is set.
+summary). Particles whose posterior variance exceeds 0.9 of the prior carry almost no information and are left out.
+Only reproducible coordinates are used: Modes3D modes whose half-set maps correlate below 0.5 are left out (listed in
+the summary as `left_out`) unless `allow_unreproducible` is set.
 
 **Removing the noise.** The density of the true coordinates is estimated on a grid by expectation-maximisation with
 Gaussian noise of a different size per particle (the noisy-measurement model of Bovy et al. 2011). The particles are
@@ -113,18 +110,10 @@ second state's dip insignificant.
 
 {{figure statepathway-deconvolution "Deconvolution of the measurement noise, computed with `celeris.statepath.landscape` on 20,000 simulated particles in two states. a: the true and the measured coordinates. b: the free energy of the true density (dashed), of the measurements (orange) and after deconvolution (green, with its bootstrap standard deviation as a band), with the states the job finds and their populations."}}
 
-On real data the error is dominated by where the boundary between states falls. On a mitoribosome with two states on
-a flat ridge (EMPIAR-10489, 193,887 particles, one mode), with each bootstrap replica drawing its own boundary, state 1
-held 40.8 ± 1.4 % (half sets 41.9 and 39.2 %, bootstrap range 38.2 to 43.9 %); holding the full fit's boundary fixed
-gave an error of only 0.14 %. Two states held at dip floors up to 0.5 $k_BT$ and smoothing up to 3 grid points, one
-state at 0.75 $k_BT$ or 4 grid points, and state 1 would hold 35 to 62 % with the boundary anywhere within 0.25
-$k_BT$ of the saddle.
-
 ## The algorithm
 
-1. **Coordinates.** Read the chosen modes (`modes`, or every reproducible mode, at most three) or Manifold3D
-   dimensions (`dims`), with each particle's measurement noise (`noise`: the stored posterior or a recomputed
-   one).
+1. **Coordinates.** Read the chosen modes (`modes`, or every reproducible mode, at most three), with each particle's
+   measurement noise (`noise`: the stored posterior or a recomputed one).
 2. **Grid.** 160 points in 1D, 64 per axis in 2D, 32 in 3D (`grid` 0).
 3. **Smoothing width.** First by cross-validation between the half sets: the density is fitted on one half and the
    other half's measurements are scored under it, convolved with their own noise, in both directions; the smoothest
@@ -137,10 +126,12 @@ $k_BT$ of the saddle.
    meet merge when the dip of the shallower one is below `min_barrier_kt`. A basin is kept as a state by the rule
    above. The states' boundaries are drawn by flooding $G$ from their minima (a seeded watershed: every grid point
    joins the minimum it reaches by the lowest route).
-6. **Route.** The basins and their saddles form a graph; its minimum spanning tree (saddle heights as weights) says
-   which states are adjacent. When the tree is a chain, the states have a linear order. Between consecutive states
-   the minimum free-energy path is the grid path that minimises $\sum \Delta s\, e^{G / k_B T}$ (Dijkstra 1959): it
-   crosses the lowest saddle and follows the valley floor.
+6. **Route.** The states are connected by their positions in the latent space: the minimum spanning tree of the
+   Euclidean distances between the states' centres, or the order given in `route_order`. When the tree is a chain,
+   the states have a linear order. Between two connected states the route is the straight line between their
+   centres, sampled at one point per grid step. $G$ is read along that line and reported (its highest value, where it
+   lies, and its rise above each state's minimum); it does not decide which states are connected or where the line
+   runs. The saddles between touching basins are reported beside it.
 7. **Errors.** A bootstrap over micrographs (`bootstrap` rounds) and the two half sets fitted separately (with Modes3D's
    half check, each particle at its coordinate in its own half's model). Every replica and each half draws its own
    boundaries, flooded from the full fit's minima on its own landscape. An error is the larger of the bootstrap
@@ -149,7 +140,8 @@ $k_BT$ of the saddle.
 8. **Sensitivity** to the job's own choices (`sensitivity` in the summary): the number of states at dip floors of
    0.25, 0.5, 0.75 and 1 $k_BT$; the number of states and populations at each candidate smoothing width; and, per
    saddle, the populations if the boundary lay anywhere where $G$ is within 0.25 or 0.5 $k_BT$ of the saddle.
-9. **Maps.** The latent model's map at each state's centre and at each saddle along the route; the difference of each
+9. **Maps.** The latent model's map at each state's centre and at the highest point of $G$ on each straight
+   connection of the route; the difference of each
    state's map from the mean; with `reconstruct`, a gold-standard reconstruction of each state's core particles (the
    particles whose probability of that basin is at least `core_probability`) at their poses, with half maps and FSC.
 10. **Presence** (with `model`, or a Fit model or Refine model job as input): the model is docked once into the mean
@@ -186,9 +178,9 @@ $k_BT$ of the saddle.
   independent, 1: the same partition). Agreement is reported, not imposed: a discrete classification of a continuum
   can cut it anywhere.
 
-**No arrow of time.** The order along the route comes from which basins share a saddle. An equilibrium ensemble has
-no arrow of time: the same populations arise whichever way the reaction runs, so nothing in the data says which end
-is the start. The job reports a direction only from the user: `anchor_state` (the state that comes first; it must be
+**No arrow of time.** The order along the route comes from the distances between the states (or from
+`route_order`). An equilibrium ensemble has no arrow of time: the same populations arise whichever way the reaction
+runs, so nothing in the data says which end is the start. The job reports a direction only from the user: `anchor_state` (the state that comes first; it must be
 an end of the route), or `anchor_chain` (a chain such as a tRNA or a factor whose density is present in exactly one
 end state; that end comes first or last by `anchor_chain_end`). Changing the anchor on the job page recomputes the
 direction without running the job again.
@@ -233,9 +225,15 @@ The deconvolution, a Richardson-Lucy update per noise group followed by the smoo
 
 {{code celeris.statepath.deconvolve}}
 
-The whole landscape with its states, saddles, path and errors:
+The whole landscape with its states, saddles, route and errors:
 
 {{code celeris.statepath.landscape}}
+
+The connections between the states by their distances, and the straight route between two of them:
+
+{{code celeris.statepath.distance_tree}}
+
+{{code celeris.statepath.straight_path}}
 
 The boundaries every replica draws for itself, and the direction from the anchors:
 
@@ -248,7 +246,6 @@ The boundaries every replica draws for itself, and the direction from the anchor
 | Setting | Default | What it changes |
 |---|---|---|
 | `modes` | (reproducible) | Modes3D: the modes whose coordinates span the landscape ("1" or "1, 2"); empty: every mode that reproduces between the half sets, at most 3. |
-| `dims` | 2 | Manifold3D: the number of latent principal components used (1 to 3). |
 | `allow_unreproducible` | off | Also use coordinates that do not reproduce between the half sets. |
 | `deconvolve` | on | Remove each particle's measurement noise from the density; off: the density of the measurements, with lower dips. |
 | `noise` | auto | The measurement noise: auto (the stored posterior; recomputed for a Modes3D job without it), posterior (always recomputed), stored (the stored posterior only; without one nothing is deconvolved). |
@@ -268,6 +265,7 @@ The boundaries every replica draws for itself, and the direction from the anchor
 | `iters` | 200 | ... its L-BFGS iterations per blur level and frame. |
 | `rigid_bodies` | 2,4 | ... its levels of structural domains moved as rigid bodies first in each frame; empty: off. |
 | `occupancy_threshold` | 0.5 | A chain is present in a state when its level is at least this share of its highest level over the states (and at least a quarter of the typical chain's). |
+| `route_order` | (none) | The states' order along the route (state numbers, e.g. 2, 1, 3); empty: the states are connected by the minimum spanning tree of their distances in the latent space. |
 | `anchor_state` | 0 | The state that comes first (its number in the states table); 0: no direction. |
 | `anchor_chain` | (none) | Or: the chain whose density marks one end of the route. |
 | `anchor_chain_end` | first | Whether the end state holding that chain comes first or last. |
@@ -285,7 +283,7 @@ number; "How to read this page" (folded) explains the quantities below.
   with contours 1 kT apart and the route; a 3D one is shown as the lowest $G$ over the third coordinate. Beside it, a
   linear latent model's map at the point under the pointer: moving along the coordinate shows what it changes (By
   change colours the surface by the change from the mean). A click pins the point; a click inside a basin also shows
-  that state below. A nonlinear model's maps are not formed in the browser: the states' maps are shown instead.
+  that state below.
 - States: each state's map (its core reconstruction, else the latent map at its centre) with the model that sits in
   it in the 3D viewer, shown mirrored when the model fits the other hand; its population, core particles, resolution,
   files, and a Select job of its core particles (two states or more). The table lists every state's population with
@@ -314,11 +312,9 @@ number; "How to read this page" (folded) explains the quantities below.
 - **Models lag large motions**: the restrained fit into maps at the latent model's resolution follows a motion only
   part of the way. On simulated maps of a domain of PDB 6CVM turned by 0, 7.5 and 15° (8 Å), the states' models
   reached 1.8, 5.6 and 7.8° from linear-mode maps and 0.1, 4.1 and 12.5° from the true maps; a linear mode represents
-  a rotation only to first order. On the EMPIAR-10489 mitoribosome route (PDB 6YWE, 8 Å), the small subunit's turn
-  against the large one was 5.5° in the models against 6.0° in the density's own displacement between the state maps.
-  Read the models' domain angles as lower bounds.
+  a rotation only to first order. Read the models' domain angles as lower bounds.
 - **A series moves more than the states**: a Modes3D series spans $-2$ to $+2$ standard deviations of a mode, which
-  on the mitoribosome is about twice the distance between its two states (1.87 standard deviations).
+  can be farther than the distance between the states.
 - **Selection-dependent maps**: the state cores come from coordinates fitted on both half sets together, so their
   FSC is that of a selection (`validation`); the route's frames are maps from all particles and are not
   cross-validated.
@@ -330,4 +326,4 @@ number; "How to read this page" (folded) explains the quantities below.
 
 ## References
 
-{{refs fischer2010 dashti2014 bock_grubmuller2022 bovy2011 silverman1990 chazal2013 dijkstra1959 hayward_berendsen1998 atilgan2001 shrake_rupley1973}}
+{{refs fischer2010 dashti2014 bock_grubmuller2022 bovy2011 silverman1990 chazal2013 hayward_berendsen1998 atilgan2001 shrake_rupley1973}}

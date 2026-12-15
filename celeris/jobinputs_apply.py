@@ -155,7 +155,7 @@ def apply(project: Project, spec, inputs: dict, settings: dict, reg: dict | None
         ins[poses_in.name] = None
 
     def tomo_poses(j):
-        """The tomo job whose poses tilt-stack particles carry, for a poses input that takes it (Modes3D), else None."""
+        """The tomo job whose poses tilt-stack particles carry, for a poses input that takes it, else None."""
         if poses_in is None or no_poses or not set(poses_in.types) & set(TOMO_3D[1:]):
             return None
         from .tomo_class2d import tomo_behind

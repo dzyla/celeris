@@ -129,7 +129,7 @@ def info(project, job) -> dict:
             a.update(range=c["range"], mean=c["mean"], z_sd=round(c["sd"], 4))
     try:                                             # the artefact check's verdict per mode (modecheck), if there is one
         from . import modecheck
-        if not hasattr(prov, "modes_job"):           # modecheck reads a linear model's mode_k columns (not Manifold3D)
+        if not hasattr(prov, "modes_job"):           # modecheck reads a linear model's mode_k columns
             raise KeyError("no modes")
         own = job if job.type == "Modes3D" or (project.summary_of(job).get("kind") in ("clusters", "bins")) \
             else prov.modes_job(project, job)        # a series / path: its Modes3D job's check
@@ -532,7 +532,7 @@ def _modemaps_legacy(c: np.ndarray, s: dict) -> np.ndarray:
 
 def page_classes(cls: np.ndarray, summ: dict, legacy) -> np.ndarray:
     """A class job's table labels as the page's 1-based class numbers (0: none). Jobs whose summary says cls_base 0
-    (ModeMaps, Manifold3D from now on) are converted exactly, whatever classes are empty; older jobs, written 0- or
+    (ModeMaps) are converted exactly, whatever classes are empty; older jobs, written 0- or
     1-based without saying which, by the base their class table's particle counts fit (_base_by_counts), else through
     legacy (their earlier reading)."""
     c = np.asarray(cls)
@@ -548,7 +548,7 @@ def _base_by_counts(c: np.ndarray, summ: dict) -> int | None:
     """The label base (0 or 1) of an unmarked table, from its class table's particle counts: the one base under which
     every class k holds exactly its `particles` rows (label k - 1 + base); None when neither or both fit (then the
     earlier reading). An old ModeMaps with bin 1 empty (0-based labels 1, 2, counts 0 / 3 / 3) read as bins 1 and 2
-    beside cards 2 and 3; an old 0-based Manifold3D table showed class 0 as no class."""
+    beside cards 2 and 3."""
     rows = [(int(r["cls"]), int(r["particles"])) for r in (summ or {}).get("class_table") or []
             if r.get("cls") is not None and r.get("particles") is not None]
     if not rows or not len(c):

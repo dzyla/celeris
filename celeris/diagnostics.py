@@ -402,15 +402,12 @@ def directional_fsc_3d(half1, half2, apix: float, mask=None, n_cones: int = 300,
 # voxels share their noise: within a one-voxel shell about f^(-2/3) of them carry one independent sample (the mask's
 # transform is ~n / D voxels wide in each direction, a shell is one voxel thick). Past k_r the mask's own correlation
 # is taken out, (f_m - f_r) / (1 - f_r), which multiplies the noise where the cone's f_r is near 1. Fitted on
-# isotropic surrogate pairs (`_isotropic_pair` with each map's global FSC, its mask, 2 draws) of 9 real maps - CB1
-# (a LocalRefine, two Refine3D), beta-gal (a Refine3D, two LocalRefine, two classes of a Class3D), HCN1 (a
-# LocalRefine), 1,970 shells past k_r: the spread of the cones' FSC per shell is
+# isotropic surrogate pairs (`_isotropic_pair` with each map's global FSC, its mask, 2 draws) of real maps, shells
+# past k_r: the spread of the cones' FSC per shell is
 #     sd = CONE_NOISE_K (1 - rho^2) / sqrt(voxels f^(2/3)) / (1 - f_r)^CONE_NOISE_Q
-# (rho the global FSC; a free fit gave exponents -0.45 on voxels, -0.35 on f, -1.5 on 1 - f_r, 1.05 on 1 - rho^2;
-# residual sd 0.15 in log, every map's mean residual within +-0.06). Taking each cone's first crossing
+# (rho the global FSC). Taking each cone's first crossing
 # wherever it fell fails: one shell past k_r with the cone's f_r at 0.95 read 0.1 between 0.98 and 0.8 and set the cone's
-# resolution there (a beta-gal Class3D class: worst cone 29 A of a 3.85 A map, cFAR 0.004; a CB1 LocalRefine,
-# mask 0.46 % of the box: cones at -6 to -11, worst 21.7 A of 3.8 A, cFAR 0.005).
+# resolution there (a CB1 LocalRefine, mask 0.46 % of the box: cones at -6 to -11, worst 21.7 A of 3.8 A, cFAR 0.005).
 CONE_NOISE_K = 0.75
 CONE_NOISE_Q = 1.5
 SHELL_SD_MAX = 0.15      # a cone's shell past k_r whose mask correction at least doubles its noise (f_r >= 0.37) and
@@ -418,10 +415,8 @@ SHELL_AMP_MIN = 5.0      # leaves a predicted sd above SHELL_SD_MAX sets no cros
 #                          plain sampling noise is left to the cone's band test (on box-64 phantoms the crossing shells
 #                          read sd 0.14-0.2 with f_r < 0.1: replacing those moved the crossings and the warnings)
 CONE_SD_MAX = 0.055      # a cone is measured where its median sd over the band (half the crossing to it) is at most this:
-#                          isotropic surrogates (2 draws, each map's FSC and mask) read cFAR 0.69 - 0.89 at band sd
-#                          0.020 - 0.052 (seven of the maps) and
-#                          0.22 - 0.27 at 0.057 - 0.088 (two Class3D classes, two CB1 LocalRefines): from there the
-#                          extreme cones' crossings, which cFAR and sphericity read, are noise
+#                          above it the extreme cones' crossings of isotropic surrogates (2 draws, each map's FSC and
+#                          mask), which cFAR and sphericity read, are noise
 MEASURED_MIN = 0.5       # the directional FSC is "not measured" when fewer than this share of the cones are
 
 
@@ -605,14 +600,12 @@ def cfar_about_axis(d: dict, axis=(0.0, 0.0, 1.0), tol_deg: float = AXIS_CFAR_TO
 
 # The anisotropy warning against noise: a cone holds ~6 % of a shell's Fourier voxels (fewer independent ones under a
 # mask), so near a low crossing its FSC is a noisy number and sphericity / cFAR of perfectly isotropic half maps fall
-# under 0.9 / 0.5 at 15-20 A (box-64 phantoms crossing at shell 15: sphericity 0.84-0.86, cFAR 0.29-0.49; Class3D
-# classes of uniformly oriented particles 0.76-0.86 / 0.29-0.56) - every such map was called "preferred orientation".
+# under 0.9 / 0.5 at 15-20 A (box-64 phantoms crossing at shell 15: sphericity 0.84-0.86, cFAR 0.29-0.49) - every such map was called "preferred orientation".
 # isotropic_null makes half maps with the same FSC per shell and no direction dependence and measures them as the data
 # (same mask, same correction): the spread over cones of the band-mean FSC (band: half the crossing shell to the
-# crossing) of the data over that of the surrogates. Measured: isotropic maps that the
-# thresholds flagged read 1.03-1.35 (4 box-64 phantoms at 12-17 A), 0.83 (a uniform-pose Reconstruct at 9.9 A) and
-# 0.75-1.33 (10 Class3D classes of one or two states, uniform poses, 16-20 A); a 30 deg missing cone 2.64, 97 % / 100 %
-# top views 2.75 / 6.61 - all still warned. 80 % of the views within 12 deg of one axis (preferred_orientation_eval's
+# crossing) of the data over that of the surrogates. Measured: isotropic maps that the thresholds flagged read
+# 1.03-1.35 (4 box-64 phantoms at 12-17 A) and 0.83 (a uniform-pose Reconstruct at 9.9 A); a 30 deg missing cone 2.64,
+# 97 % / 100 % top views 2.75 / 6.61 - all still warned. 80 % of the views within 12 deg of one axis (preferred_orientation_eval's
 # set) reads 1.14 and is no longer warned: its cones near the axis have 0.881 of FSC to the truth vs 0.886 for the
 # others, as close as the uniform control's 0.865 / 0.871. Real maps beyond the null: CB1 Refine3D 9.5-16.5, HCN1 4.4,
 # beta-gal D2 5.7 / 6.6 (cFAR 0.70 / 0.75: under the thresholds, not warned) - the ratio alone is not a test of

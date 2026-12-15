@@ -3,19 +3,18 @@
 # Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
 # terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
-"""Modes of variation (modes.py) on simulated particles with a known answer (needs a CUDA GPU; ~15 s).
+"""Modes of variation (modes.py) on simulated particles with a known answer (needs a CUDA GPU).
 
 A blob particle with a domain of three blobs is projected at random orientations with CTF, random shifts and noise
 (SNR ~0.4 per pixel, as in test_abinitio). (a) Continuous: the domain is translated by u x 24 A, u uniform in
 [-1, 1]; the first latent coordinate must follow u (|r| > 0.9). (b) Discrete: two states 48 A apart (u = -1 / +1); a
-two-cluster mixture on the latent coordinates must recover them. (c) Symmetric: a C5 particle whose five domains
-move together, solved in C5 with the accumulators resampled over the operators (default) and with every image
-splatted at each operator: the same modes. The particles are given at their true poses, as a
+two-cluster mixture on the latent coordinates must recover them. (c) For a C5 particle whose five domains move
+together, the test compares modes from resampling the accumulators over the symmetry operators with those from
+splatting each image at each operator. The particles are given at their true poses, as a
 consensus refinement would give them; the mean and the components are solved from the particles alone.
 
-Measured (RTX 5090, 12 iterations): (a) |r(z_1, u)| 0.98, |r(z_2, u^2)| 0.93 (the second component is the second
-harmonic of a non-linear translation, not noise), halves |cc| 0.95 / 0.86 / 0.39; (b) 100 % of particles in the right
-cluster; no motion: halves |cc| <= 0.04 (the noise floor sd is ~4 % of |mean|). ~10 s for the file.
+The continuous-motion test also checks the correlation of the second coordinate with u^2. Independent half sets
+test mode reproducibility with continuous motion and in a control without motion.
 
     pytest -q tests/test_modes.py
     CELERIS_FIG_DIR=/some/dir pytest -q tests/test_modes.py     # keep the figures and GIFs to look at
@@ -126,12 +125,11 @@ def test_continuous_motion(tmp_path):
     r = abs(np.corrcoef(z[:, 0], u.numpy())[0, 1])
     print(f"continuous: |r(z1, u)| = {r:.3f}, sd / |mean| = {(res['sd'] / res['mean_norm']).numpy().round(4)}")
     assert r > 0.9, r
-    # a translation of a blob several times its width is not linear in u: the second component is its second
-    # harmonic (u^2), not noise
+    # Check whether the second coordinate correlates with squared displacement.
     r2 = abs(np.corrcoef(z[:, 1], u.numpy() ** 2)[0, 1])
     print(f"continuous: |r(z2, u^2)| = {r2:.3f}, sd of the posterior means {z.std(0).round(3)}")
     assert r2 > 0.7, r2
-    assert z[:, 0].std() < 1.25, z.std(0)       # an EM fixed point has var(E[z]) <= 1 (0.83 at 30 iterations)
+    assert z[:, 0].std() < 1.25, z.std(0)
     rep = md.half_reproducibility(res["basis"], *_halves(clf, A, t, res["mask"]), res["box_a"])
     print(f"continuous: halves |cc| {rep['cc']}, agree to {rep['res_a']} A, subspace overlap {rep['subspace_overlap']}")
     assert rep["cc"][0] > 0.8, rep
@@ -177,7 +175,7 @@ def test_two_states(tmp_path):
 
 
 def test_noise_only():
-    """No motion: whatever the components hold is fitted noise, and it does not reproduce between halves."""
+    """Check for low correlations between half-set modes in the control without motion."""
     clf, A, t = _simulate(torch.zeros(N), seed=6)
     h = md.compare_bases(*_halves(clf, A, t))
     print(f"no motion: halves |cc| {h['cc']}, subspace overlap {h['subspace_overlap']}")
@@ -185,10 +183,8 @@ def test_noise_only():
 
 
 def test_symmetric_motion():
-    """A C5 particle whose five domains move together (C5 rotations do not map the grid onto itself): splatting
-    every image once and resampling the accumulators over the operators (the default) finds the motion as splatting
-    every image at each operator does, at a fifth of the splatting. Measured |r(z1, u)| 0.981 / 0.982, matched modes
-    |cc| 0.9998 / 0.997 / 0.998."""
+    """Compare motion recovery and mode agreement for a C5 particle whose five domains move together.
+    One approach resamples the accumulators over the symmetry operators. The other splats each image at each operator."""
     rots = [torch.tensor([[math.cos(a), -math.sin(a), 0.0], [math.sin(a), math.cos(a), 0.0], [0.0, 0.0, 1.0]])
             for a in (2 * math.pi * k / 5 for k in range(5))]
 
@@ -228,7 +224,7 @@ def test_progress_stages(tmp_path):
         progress.stage("full")
         kw = dict(n_comp=2, filter_res_a=12.0, n_iter=3, log=lambda *a: None, last=True)
         r = md.solve(clf, torch.arange(clf.N), A, t, **kw)
-        assert progress._st["loop"]["last"] and progress._st["loop"]["n"] == 4
+        assert progress._st["loop"]["last"] and progress._st["loop"]["n"] >= 2    # (the covariance fit's passes)
         progress._st["loop"]["left"] = 10.0                     # (a pace needs > 2 s: this solve is faster)
         progress._st["t_stage"] = time.time() - 10.0            # full = 20 s: halves 2 x 10.4 + outputs 2 = 32.8 s left
         assert abs(progress.estimate() - 32.8) < 0.5            # every later stage's cost known from the full solve

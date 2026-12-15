@@ -133,7 +133,9 @@ or, for those without a DOI, against the publisher's page.
 - Kiefer J, Wolfowitz J (1956) Consistency of the Maximum Likelihood Estimator in the Presence of Infinitely Many Incidental Parameters. *The Annals of Mathematical Statistics* 27:887-906. [doi:10.1214/aoms/1177728066](https://doi.org/10.1214/aoms/1177728066)<br>
   The nonparametric maximum-likelihood prior by which particle_weights shrinks each particle's B-factor toward the population (empirical Bayes).
 - Punjani A, Rubinstein JL, Fleet DJ, Brubaker MA (2017) cryoSPARC: algorithms for rapid unsupervised cryo-EM structure determination. *Nature Methods* 14:290-296. [doi:10.1038/nmeth.4169](https://doi.org/10.1038/nmeth.4169)<br>
-  Stochastic ab initio reconstruction and multi-model refinement (InitialModel, HeteroRefine); branch-and-bound pose search (Refine3D global_method bounded); the .cs / .csg file conventions.
+  Stochastic ab initio reconstruction and multi-model refinement (InitialModel, HeteroRefine); the .cs / .csg file conventions.
+- Galaz-Montoya JG, Hecksel CW, Baldwin PR, Wang E, Weaver SC, Schmid MF, Ludtke SJ, Chiu W (2016) Alignment algorithms and per-particle CTF correction for single particle cryo-electron tomography. *Journal of Structural Biology* 194:383-394. [doi:10.1016/j.jsb.2016.03.018](https://doi.org/10.1016/j.jsb.2016.03.018)<br>
+  Hierarchical orientation search that keeps several candidates at each level, coarse to fine (Refine3D global_method beam).
 - Stein CM (1981) Estimation of the mean of a multivariate normal distribution. *The Annals of Statistics* 9:1135-1151. [doi:10.1214/aos/1176345632](https://doi.org/10.1214/aos/1176345632)<br>
   Shrinkage of a noisy mean with a known noise variance (local regularisation, local_reg).
 - Efron B, Morris C (1973) Stein's estimation rule and its competitors - an empirical Bayes approach. *Journal of the American Statistical Association* 68:117-130. [doi:10.1080/01621459.1973.10481350](https://doi.org/10.1080/01621459.1973.10481350)<br>
@@ -189,16 +191,8 @@ or, for those without a DOI, against the publisher's page.
 
 **Heterogeneity**
 
-- Punjani A, Fleet DJ (2021) 3D variability analysis: Resolving continuous flexibility and discrete heterogeneity from single particle cryo-EM. *Journal of Structural Biology* 213:107702. [doi:10.1016/j.jsb.2021.107702](https://doi.org/10.1016/j.jsb.2021.107702)<br>
-  Probabilistic PCA of the density by EM (Modes3D, ModeMaps, Class3D's start).
 - Tagare HD, Kucukelbir A, Sigworth FJ, Wang H, Rao M (2015) Directly reconstructing principal components of heterogeneous particles from cryo-EM images. *Journal of Structural Biology* 191:245-262. [doi:10.1016/j.jsb.2015.05.007](https://doi.org/10.1016/j.jsb.2015.05.007)<br>
-  Principal components of the density reconstructed directly from the particle images (Modes3D).
-- Punjani A, Fleet DJ (2023) 3DFlex: determining structure and motion of flexible proteins from cryo-EM. *Nature Methods* 20:860-870. [doi:10.1038/s41592-023-01853-8](https://doi.org/10.1038/s41592-023-01853-8)<br>
-  A canonical map moved by a deformation field decoded from each particle's latent point (the deform mode of Manifold3D jobs; new jobs do not offer it).
-- Jin Q, Sorzano COS, de la Rosa-Trevin JM, Bilbao-Castro JR, Nunez-Ramirez R, Llorca O, Tama F, Jonic S (2014) Iterative elastic 3D-to-2D alignment method using normal modes for studying structural dynamics of large macromolecular complexes. *Structure* 22:496-506. [doi:10.1016/j.str.2014.01.004](https://doi.org/10.1016/j.str.2014.01.004)<br>
-  Per-image amplitudes of a linear basis of deformations of one map, fitted to each image (Manifold3D elastic).
-- Tama F, Sanejouand YH (2001) Conformational change of proteins arising from normal mode calculations. *Protein Engineering, Design and Selection* 14:1-6. [doi:10.1093/protein/14.1.1](https://doi.org/10.1093/protein/14.1.1)<br>
-  An elastic network of pseudo-atoms whose energy charges stretching, not rigid motion: the registration prior of Manifold3D elastic's motion-compensated map.
+  Principal components of the density reconstructed directly from the particle images.
 - Dashti A, Schwander P, Langlois R, Fung R, Li W, Hosseinizadeh A, Liao HY, Pallesen J, Sharma G, Stupina VA, Simon AE, Dinman JD, Frank J, Ourmazd A (2014) Trajectories of the ribosome as a Brownian nanomachine. *Proceedings of the National Academy of Sciences* 111:17492-17497. [doi:10.1073/pnas.1419276111](https://doi.org/10.1073/pnas.1419276111)<br>
   Free energy from the populations of a cryo-EM conformational continuum, G = -kT ln p (StatePathway).
 - Fischer N, Konevega AL, Wintermeyer W, Rodnina MV, Stark H (2010) Ribosome dynamics and tRNA movement by time-resolved electron cryomicroscopy. *Nature* 466:329-333. [doi:10.1038/nature09206](https://doi.org/10.1038/nature09206)<br>
@@ -209,20 +203,14 @@ or, for those without a DOI, against the publisher's page.
   EM deconvolution with a smoothing step (EMS; StatePathway).
 - Chazal F, Guibas LJ, Oudot SY, Skraba P (2013) Persistence-Based Clustering in Riemannian Manifolds. *Journal of the ACM* 60:1-38. [doi:10.1145/2535927](https://doi.org/10.1145/2535927)<br>
   Basins of a density merged by persistence (the barrier between them; StatePathway).
-- Dijkstra EW (1959) A note on two problems in connexion with graphs. *Numerische Mathematik* 1:269-271. [doi:10.1007/BF01386390](https://doi.org/10.1007/BF01386390)<br>
-  Shortest paths on a graph: the minimum free-energy path on the landscape grid (StatePathway).
 - Zhong ED, Bepler T, Berger B, Davis JH (2021) CryoDRGN: reconstruction of heterogeneous cryo-EM structures using neural networks. *Nature Methods* 18:176-185. [doi:10.1038/s41592-020-01049-4](https://doi.org/10.1038/s41592-020-01049-4)<br>
-  A latent space of the particles with a neural decoder of maps, trained variationally (Manifold3D).
-- Kingma DP, Welling M (2014) Auto-Encoding Variational Bayes. *International Conference on Learning Representations*. <https://arxiv.org/abs/1312.6114><br>
-  The variational objective (ELBO, reparameterised samples) of Manifold3D's latent fit.
-- Tipping ME, Bishop CM (1999) Probabilistic Principal Component Analysis. *Journal of the Royal Statistical Society Series B* 61:611-622. [doi:10.1111/1467-9868.00196](https://doi.org/10.1111/1467-9868.00196)<br>
-  Probabilistic PCA (Modes3D).
+  Published latent coordinates of particles, compared with Modes3D's (the Modes3D page).
 - Katsevich E, Katsevich A, Singer A (2015) Covariance Matrix Estimation for the Cryo-EM Heterogeneity Problem. *SIAM Journal on Imaging Sciences* 8:126-185. [doi:10.1137/130935434](https://doi.org/10.1137/130935434)<br>
-  The covariance of the density estimated from the particles' second moments (Modes3D method covariance).
+  The covariance of the density estimated from the particles' second moments (Modes3D, Class3D's start).
 - Andén J, Singer A (2018) Structural Variability from Noisy Tomographic Projections. *SIAM Journal on Imaging Sciences* 11:1441-1492. [doi:10.1137/17M1153509](https://doi.org/10.1137/17M1153509)<br>
-  Low-rank covariance estimation from projections, its eigenvectors as modes (Modes3D method covariance).
+  Low-rank covariance estimation from projections, its eigenvectors as modes (Modes3D, Class3D's start).
 - Hansen LP (1982) Large Sample Properties of Generalized Method of Moments Estimators. *Econometrica* 50:1029-1054. [doi:10.2307/1912775](https://doi.org/10.2307/1912775)<br>
-  The weighted (generalised) method-of-moments refit of the covariance (Modes3D method covariance).
+  The weighted (generalised) method-of-moments refit of the covariance (Modes3D).
 
 **Resolution and validation**
 
@@ -406,7 +394,7 @@ or, for those without a DOI, against the publisher's page.
 - Tirion MM (1996) Large Amplitude Elastic Motions in Proteins from a Single-Parameter, Atomic Analysis. *Physical Review Letters* 77:1905-1908. [doi:10.1103/PhysRevLett.77.1905](https://doi.org/10.1103/PhysRevLett.77.1905)<br>
   An elastic network of springs between near atoms (ModelMorph: the model bends little where the density is weak).
 - Atilgan AR, Durell SR, Jernigan RL, Demirel MC, Keskin O, Bahar I (2001) Anisotropy of Fluctuation Dynamics of Proteins with an Elastic Network Model. *Biophysical Journal* 80:505-515. [doi:10.1016/S0006-3495(01)76033-X](https://doi.org/10.1016/S0006-3495(01)76033-X)<br>
-  The anisotropic network model: C-alpha springs within a distance cutoff, charged along each pair's direction (ModelMorph; the registration prior of Manifold3D elastic).
+  The anisotropic network model: C-alpha springs within a distance cutoff, charged along each pair's direction (ModelMorph, StatePathway).
 - Hayward S, Berendsen HJC (1998) Systematic analysis of domain motions in proteins from conformational change: new results on citrate synthase and T4 lysozyme. *Proteins* 30:144-154. [doi:10.1002/(SICI)1097-0134(19980201)30:2<144::AID-PROT4>3.0.CO;2-N](https://doi.org/10.1002/(SICI)1097-0134(19980201)30:2<144::AID-PROT4>3.0.CO;2-N)<br>
   Domains as clusters of local rotations, screw axes and hinge residues (DynDom; ModelMorph).
 - Moriarty NW, Grosse-Kunstleve RW, Adams PD (2009) electronic Ligand Builder and Optimization Workbench (eLBOW): a tool for ligand coordinate and restraint generation. *Acta Crystallographica Section D* 65:1074-1080. [doi:10.1107/S0907444909029436](https://doi.org/10.1107/S0907444909029436)<br>

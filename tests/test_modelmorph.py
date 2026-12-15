@@ -134,7 +134,7 @@ def test_model_along_a_path(tmp_path):
     ref = prj.new_job("Refine3D", dict(particles=ex.id, sym="C1"), [ex], "consensus")
     prj.write_mrc(ref.out("map.mrc"), mean, APIX)
     prj.set_status(ref, "finished", dict(resolution_a=RES, sym="C1"))
-    v = prj.new_job("Modes3D", dict(n_modes=1, filter_res_a=RES, sym="C1", particles=ex.id, poses=ref.id, mask=None),
+    v = prj.new_job("Modes3D", dict(method="covariance", n_modes=1, filter_res_a=RES, sym="C1", particles=ex.id, poses=ref.id, mask=None),
                     [ex, ref], "K1")
     prj.write_mrc(v.out("mean.mrc"), mean, APIX)
     prj.write_mrc(v.out("mode_01.mrc"), (d / np.linalg.norm(d)).astype(np.float32), APIX)
@@ -229,7 +229,7 @@ def _motion_project(tmp_path, mirrored=False, n_frames=5):
     ref = prj.new_job("Refine3D", dict(particles=ex.id, sym="C1"), [ex], "consensus")
     prj.write_mrc(ref.out("map.mrc"), mean, APIX)
     prj.set_status(ref, "finished", dict(resolution_a=RES, sym="C1"))
-    v = prj.new_job("Modes3D", dict(n_modes=1, filter_res_a=RES, sym="C1", particles=ex.id, poses=ref.id, mask=None),
+    v = prj.new_job("Modes3D", dict(method="covariance", n_modes=1, filter_res_a=RES, sym="C1", particles=ex.id, poses=ref.id, mask=None),
                     [ex, ref], "K1")
     prj.write_mrc(v.out("mean.mrc"), mean, APIX)
     prj.write_mrc(v.out("mode_01.mrc"), (d / np.linalg.norm(d)).astype(np.float32), APIX)
@@ -428,7 +428,7 @@ def test_bins_with_half_maps_are_cross_validated(tmp_path):
     prj = Project(str(tmp_path / "p"))
     ex = prj.new_job("Extract", dict(note="synthetic"), [], "demo")
     prj.set_status(ex, "finished", dict(particles=0))
-    v = prj.new_job("Modes3D", dict(n_modes=1, filter_res_a=RES, sym="C1", particles=ex.id, mask=None), [ex], "K1")
+    v = prj.new_job("Modes3D", dict(method="covariance", n_modes=1, filter_res_a=RES, sym="C1", particles=ex.id, mask=None), [ex], "K1")
     prj.write_mrc(v.out("mean.mrc"), maps[1], APIX)
     prj.write_mrc(v.out("mode_01.mrc"), ((maps[2] - maps[0]) / np.linalg.norm(maps[2] - maps[0])).astype(np.float32), APIX)
     prj.set_status(v, "finished", dict(n_modes=1, filter_res_a=RES, modes=[dict(mode=1, sd=1.0, sd_rel_mean=0.1,
@@ -518,7 +518,7 @@ def test_bins_are_fitted_at_their_own_resolution(tmp_path):
     prj = Project(str(tmp_path / "p"))
     ex = prj.new_job("Extract", dict(note="synthetic"), [], "demo")
     prj.set_status(ex, "finished", dict(particles=0))
-    v = prj.new_job("Modes3D", dict(n_modes=1, filter_res_a=FILT, sym="C1", particles=ex.id, mask=None), [ex], "K1")
+    v = prj.new_job("Modes3D", dict(method="covariance", n_modes=1, filter_res_a=FILT, sym="C1", particles=ex.id, mask=None), [ex], "K1")
     prj.write_mrc(v.out("mean.mrc"), maps[1], APIX)
     prj.set_status(v, "finished", dict(n_modes=1, filter_res_a=FILT, modes=[dict(mode=1, sd=1.0, sd_rel_mean=0.1,
                                                                                  half_cc=0.9, display_res_a=FILT)]))
@@ -565,7 +565,7 @@ def _modes3d_project(tmp_path):
     prj.set_status(ex, "finished", dict(particles=0))
     ref = prj.new_job("Refine3D", dict(particles=ex.id, sym="C1"), [ex], "consensus")
     prj.set_status(ref, "finished", dict(resolution_a=4.0, sym="C1"))
-    v = prj.new_job("Modes3D", dict(n_modes=2, filter_res_a=8.0, sym="C1", particles=ex.id, poses=ref.id, mask=None),
+    v = prj.new_job("Modes3D", dict(method="covariance", n_modes=2, filter_res_a=8.0, sym="C1", particles=ex.id, poses=ref.id, mask=None),
                     [ex, ref], "K2")
     prj.set_status(v, "finished", dict(n_modes=2, filter_res_a=8.0, modes=[]))
     mpath = str(tmp_path / "m.pdb")
@@ -713,7 +713,7 @@ def test_one_state_pathway_frames_follow_its_mode(tmp_path):
     prj = Project(str(tmp_path / "p"))
     ex = prj.new_job("Extract", dict(note="synthetic"), [], "demo")
     prj.set_status(ex, "finished", dict(particles=0))
-    v = prj.new_job("Modes3D", dict(n_modes=3, particles=ex.id, poses=ex.id), [ex], "K3")
+    v = prj.new_job("Modes3D", dict(method="covariance", n_modes=3, particles=ex.id, poses=ex.id), [ex], "K3")
     prj.set_status(v, "finished", dict(n_modes=3, modes=[dict(mode=k, sd=1.0, half_cc=0.9) for k in (1, 2, 3)]))
     one = dict(class_table=[dict(cls=1, particles=100, population=1.0)], route=[1])
     mode2 = dict(one, axes=[dict(key="mode_2", label="mode 2", mode=2)])
@@ -771,7 +771,7 @@ def test_states_of_a_pathway_as_frames(tmp_path):
     prj = Project(str(tmp_path / "p"))
     ex = prj.new_job("Extract", dict(note="synthetic"), [], "demo")
     prj.set_status(ex, "finished", dict(particles=0))
-    v = prj.new_job("Modes3D", dict(n_modes=2, filter_res_a=RES, sym="C1", particles=ex.id, mask=None), [ex], "K2")
+    v = prj.new_job("Modes3D", dict(method="covariance", n_modes=2, filter_res_a=RES, sym="C1", particles=ex.id, mask=None), [ex], "K2")
     prj.write_mrc(v.out("mean.mrc"), mp(5.0), APIX)
     prj.set_status(v, "finished", dict(n_modes=2, filter_res_a=RES, modes=[
         dict(mode=1, sd=1.0, half_cc=0.2), dict(mode=2, sd=1.0, half_cc=0.9)]))
@@ -855,7 +855,7 @@ def test_bin_frames_keep_their_origin(tmp_path):
     prj = Project(str(tmp_path / "p"))
     ex = prj.new_job("Extract", dict(note="synthetic"), [], "demo")
     prj.set_status(ex, "finished", dict(particles=0))
-    v = prj.new_job("Modes3D", dict(n_modes=1, filter_res_a=RES, sym="C1", particles=ex.id, mask=None), [ex], "K1")
+    v = prj.new_job("Modes3D", dict(method="covariance", n_modes=1, filter_res_a=RES, sym="C1", particles=ex.id, mask=None), [ex], "K1")
     prj.write_mrc(v.out("mean.mrc"), maps[1], APIX, origin_a=O)
     prj.write_mrc(v.out("mode_01.mrc"), ((maps[2] - maps[0]) / np.linalg.norm(maps[2] - maps[0])).astype(np.float32),
                   APIX, origin_a=O)
@@ -884,7 +884,7 @@ def test_series_input_keeps_its_own_mode(tmp_path):
     prj = Project(str(tmp_path / "p"))
     ex = prj.new_job("Extract", dict(note="synthetic"), [], "demo")
     prj.set_status(ex, "finished", dict(particles=0))
-    v = prj.new_job("Modes3D", dict(n_modes=3, filter_res_a=8.0, sym="C1", particles=ex.id, poses=ex.id, mask=None),
+    v = prj.new_job("Modes3D", dict(method="covariance", n_modes=3, filter_res_a=8.0, sym="C1", particles=ex.id, poses=ex.id, mask=None),
                     [ex], "K3")
     g = np.random.default_rng(0)
     prj.write_mrc(v.out("mean.mrc"), g.normal(size=(16,) * 3).astype(np.float32), 2.0)
@@ -966,7 +966,7 @@ def test_model_file_placed_on_a_region_bin_is_not_moved(tmp_path):
     ref = prj.new_job("Refine3D", dict(particles=ex.id, sym="C1"), [ex], "consensus")
     prj.write_mrc(ref.out("map.mrc"), maps[1], APIX)                   # the consensus map: origin 0, same box
     prj.set_status(ref, "finished", dict(resolution_a=RES, sym="C1"))
-    v = prj.new_job("Modes3D", dict(n_modes=1, filter_res_a=RES, sym="C1", particles=ex.id, poses=ref.id, mask=None),
+    v = prj.new_job("Modes3D", dict(method="covariance", n_modes=1, filter_res_a=RES, sym="C1", particles=ex.id, poses=ref.id, mask=None),
                     [ex, ref], "K1")
     prj.write_mrc(v.out("mean.mrc"), maps[1], APIX, origin_a=O)
     prj.write_mrc(v.out("mode_01.mrc"), ((maps[2] - maps[0]) / np.linalg.norm(maps[2] - maps[0])).astype(np.float32),
@@ -990,19 +990,3 @@ def test_model_file_placed_on_a_region_bin_is_not_moved(tmp_path):
     assert np.abs(s["shift_a"]).max() < 1e-3 and s["anchor_cc_mask"] > 0.6, (s["shift_a"], s["model_frame"])
     assert "fits there" in s["model_frame"] and not s["frames_mirrored"]
 
-
-def test_explorer_offers_no_morph_on_a_manifold_path(tmp_path):
-    """The volume explorer of a Manifold3D job offered "Fit the model along this path"; its provider writes the path's
-    frames as files and returns job None, and the queue then failed resolving None. The card is not offered there
-    (explorer_list supported False) and the request is refused with the reason."""
-    from celeris.project import Project
-    prj = Project(str(tmp_path / "p"))
-    ex = prj.new_job("Extract", dict(note="synthetic"), [], "demo")
-    mf = prj.new_job("Manifold3D", dict(particles=ex.id, poses=ex.id), [ex], "z2")
-    prj.set_status(mf, "finished", dict(latent_dim=2))
-    assert mm.explorer_list(prj, mf.id)["supported"] is False
-    with pytest.raises(ValueError, match="Modes3D or ModeMaps"):
-        mm.queue_from_explorer(prj, mf.id, points=[[0, 0], [1, 1]], model="1abc")
-    from pathlib import Path
-    src = (Path(mm.__file__).parent / "web" / "latent.js").read_text(encoding="utf-8")
-    assert "m.supported === false" in src

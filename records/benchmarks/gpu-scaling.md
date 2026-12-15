@@ -25,7 +25,6 @@ Record: records/data/gpu-scaling.json (scripts/gpu_scaling_bench.py `record`).
 | initmodel_B | case B | InitialModel D2 from class2d_B of the same pass |
 | refine_A | case A | Refine3D C4 from the case's start map (global search first) |
 | refine_C | case C: 153,345 particles at 320 px, 1.2445 Å/px (EMPIAR-10204 full set, Celeris pick + extract) | Refine3D D2 from the case's start map |
-| class3d_D | case D: 80,511 particles at 128 px (EMPIAR-10076, the published major classes 0-4) | Class3D K 5 at the consensus poses, seed 0 |
 | motionctf_E | case E: 24 TIFF movies (EMPIAR-10204 / RELION tutorial; 0.885 Å/px, 200 kV, Cs 1.4, 30.6 e/Å²) | MotionCtf, gain, flip_y |
 
 - Host memory: every job sees one budget of 64 GB (as under a cgroup limit of that size), so the size-dependent
@@ -104,7 +103,6 @@ Workstation and cluster cards:
 | initmodel_B (D2) | 93.6 (1.00) | 48.5 (1.93) | 42.2 (2.22) | 68.9 (1.36) | 107.5 (0.87) | 118.6 (0.79) | 125.3 (0.75) |
 | refine_A (39,352, C4) | 113.7 (1.00) | 64.0 (1.78) | 60.0 (1.90) | 83.9 (1.36) | 165.8 (0.69) | 183.9 (0.62) | 207.0 (0.55) |
 | refine_C (153,345 at 320 px, D2) | 415.1 (1.00) | 199.8 (2.08) | 184.6 (2.25) | 322.7 (1.29) | 602.1 (0.69) | 653.3 (0.64) | 771.8 (0.54) |
-| class3d_D (80,511, K 5) | 124.0 (1.00) | 49.1 (2.53) | 52.7 (2.35) | 102.5 (1.21) | 177.4 (0.70) | 203.7 (0.61) | 209.2 (0.59) |
 | motionctf_E (24 movies) | 44.2 (1.00) | 30.3 (1.46) | 28.0 (1.58) | 38.4 (1.15) | 52.5 (0.84) | 81.5 (0.54) | 59.0 (0.75) |
 
 Cloud cards (same jobs; relative to the same PRO 4000 medians):
@@ -116,7 +114,6 @@ Cloud cards (same jobs; relative to the same PRO 4000 medians):
 | initmodel_B | 63.3 (1.48) | 51.6 (1.81) | 54.7 (1.71) | 96.0 (0.97) | 76.2 (1.23) |
 | refine_A | 47.4 (2.40) | 51.9 (2.19) | 52.3 (2.17) | 95.4 (1.19) | 96.8 (1.17) |
 | refine_C | 158.4 (2.62) | 181.3 (2.29) | 177.9 (2.33) | 331.0 (1.25) | 349.6 (1.19) |
-| class3d_D | 50.8 (2.44) | 61.2 (2.03) | 62.7 (1.98) | 95.3 (1.30) | 109.0 (1.14) |
 | motionctf_E | 41.5 (1.07) | 51.7 (0.85) | 44.4 (1.00) | 66.1 (0.67) | 67.4 (0.66) |
 
 Rented cards (same jobs; relative to the same PRO 4000 medians; the 4090 and 3090 at their hosts' power caps, see
@@ -129,37 +126,35 @@ Machines; the V100 with torch +cu126):
 | initmodel_B | 62.7 (1.49) | 91.4 (1.02) | 156.7 (0.60) | 117.0 (0.80) |
 | refine_A | 93.7 (1.21) | 184.0 (0.62) | 269.5 (0.42) | 286.1 (0.40) |
 | refine_C | 375.9 (1.10) | 695.3 (0.60) | 978.7 (0.42) | 1074.3 (0.39) |
-| class3d_D | 94.4 (1.31) | 183.3 (0.68) | 356.0 (0.35) | 326.6 (0.38) |
 | motionctf_E | 34.7 (1.27) | 47.5 (0.93) | 76.9 (0.57) | 61.6 (0.72) |
 
 Throughput (particles/s, median run; movies/s for motionctf_E), in the order PRO 4000 / PRO 6000 / PRO 4500 Blackwell
 / 4500 Ada / 4500 Ada older host / A5000 / B200 / H200 / H100 / A100 / L40S: refine_C 369 / 767 / 475 / 255 / 235 /
 199 / 968 / 846 / 862 / 463 / 439; refine_A 346 / 615 / 469 / 237 / 214 / 190 / 830 / 758 / 752 / 412 / 407; class2d_A
-375 / 896 / 518 / 339 / 298 / 324 / 926 / 922 / 873 / 465 / 573; class3d_D 649 / 1,640 / 785 / 454 / 395 / 385 /
-1,585 / 1,316 / 1,284 / 845 / 739; motionctf_E 0.54 / 0.79 / 0.62 / 0.46 / 0.29 / 0.41 / 0.58 / 0.46 / 0.54 / 0.36 /
-0.36. RTX 5090: refine_C 831, refine_A 656, class2d_A 976, class3d_D 1,528, motionctf_E 0.86. Rented cards (RTX 4090 / RTX 3090 / RTX 4060 Ti / V100):
-refine_C 408 / 221 / 157 / 143; refine_A 420 / 214 / 146 / 138; class2d_A 692 / 464 / 226 / 358; class3d_D 853 / 439 /
-226 / 247; motionctf_E 0.69 / 0.51 / 0.31 / 0.39.
+375 / 896 / 518 / 339 / 298 / 324 / 926 / 922 / 873 / 465 / 573; motionctf_E 0.54 / 0.79 / 0.62 / 0.46 / 0.29 / 0.41 /
+0.58 / 0.46 / 0.54 / 0.36 / 0.36. RTX 5090: refine_C 831, refine_A 656, class2d_A 976, motionctf_E 0.86. Rented cards
+(RTX 4090 / RTX 3090 / RTX 4060 Ti / V100): refine_C 408 / 221 / 157 / 143; refine_A 420 / 214 / 146 / 138; class2d_A
+692 / 464 / 226 / 358; motionctf_E 0.69 / 0.51 / 0.31 / 0.39.
 
-Run-to-run spread (largest minus smallest of the three runs, over the median): median 1.8 % on the workstation and
-cluster cards (31 of 49 job-card pairs within 3 %; the largest RTX 5090 class2d_A 39.3 / 40.3 / 52.5 s and refine_A
-49.0 / 60.0 / 60.1 s) and 4.3 % in
-the cloud containers (13 of 35 within 3 %; the largest B200 motionctf_E 37.5 / 41.5 / 48.5 s). All 252 timed runs
+Run-to-run spread (largest minus smallest of the three runs, over the median): median 2.0 % on the workstation and
+cluster cards (26 of 42 job-card pairs within 3 %; the largest RTX 5090 class2d_A 39.3 / 40.3 / 52.5 s, class2d_B 17.0 / 19.3 / 21.4 s and
+refine_A 49.0 / 60.0 / 60.1 s) and 4.3 % in
+the cloud containers (10 of 30 within 3 %; the largest B200 motionctf_E 37.5 / 41.5 / 48.5 s). All 216 timed runs
 counted; two more were not clean and were run again (PRO 4000 class2d_A pass 3: another session's CPU tasks, 8 or
 more on average; PRO 6000 refine_C pass 2: another session's GPU process on another card of the machine).
-Rented cards: median 1.2 % (23 of 28 within 3 %); the largest RTX 4090 refine_C 357.3 / 375.9 / 451.9 s (the
-host's 1-min load 4.5 / 5.5 / 10.3 during the three runs: other tenants), RTX 4060 Ti refine_A 267.4 / 269.5 / 306.1 s
-and class3d_D 323.2 / 356.0 / 365.3 s (host load 6-25 throughout). All 84 timed runs counted.
+Rented cards: median 1.2 % (21 of 24 within 3 %); the largest RTX 4090 refine_C 357.3 / 375.9 / 451.9 s (the
+host's 1-min load 4.5 / 5.5 / 10.3 during the three runs: other tenants) and RTX 4060 Ti refine_A 267.4 / 269.5 /
+306.1 s (host load 6-25 throughout). All 72 timed runs counted.
 
 Cloud cost (USD, metered at the provider's list rates and paid from credit, from its per-app billing report; per
-card the container's whole life: staging, manifest check, warm-up and three passes; GPU + CPU + memory): B200 5.55,
+card the container's whole life, from staging to the end of its last run; GPU + CPU + memory): B200 5.55,
 H200 4.64, H100 5.73, A100 80GB 4.81, L40S 4.14; with the 2-min GPU probe (0.005) and the CPU-only image probes
 (0.006), 24.88 in all. Volume storage was inside the free allowance. Staging the 43 GB bundle from the cloud
 volume took 1,053 s for the first container and 34-43 s for the next four.
 
 Peak GPU memory (PyTorch reserved, largest run): refine_C 10.9-11.0 GiB on the 24 GB cards, 12.2 / 13.4 GiB on the 32 GB
 cards (RTX 5090 / PRO 4500 Blackwell), 17.4 GiB on the L40S (46 GB), 26.3-26.5 GiB on the 80 GB cards, 30.9 GiB on the 96 GB card, 46.4 GiB on the H200,
-59.5 GiB on the B200; class2d_A 4.3 GiB and class3d_D 4.35-4.46 GiB on every card. The refinement sizes its batches from the free GPU
+59.5 GiB on the B200; class2d_A 4.3 GiB on every card. The refinement sizes its batches from the free GPU
 memory, so a larger card runs larger batches; every job fits a 24 GB card. Rented cards: refine_C 10.9 GiB on the
 4090, 3090 and the 16 GB 4060 Ti, 13.4 GiB on the V100 (32 GB); on the 4060 Ti refine_A reserved 6.7 GiB and
 initmodel_B 5.7 GiB (8.5 / 7.6 GiB on the 24 GB cards: smaller batches). Every job also ran on the 16 GB card, none
@@ -180,8 +175,6 @@ ran out of memory.
   by half-map resolution. The two 4500 Ada hosts agree (3.784 / 3.787 Å
   interpolated): the outcome goes with the card, not the host; the maps match the model equally.
 - initmodel_B: 5.79 Å (Nyquist of the working box) on every card.
-- class3d_D: adjusted Rand index against the published classes 0.8087 (ten cards) or 0.8097 (two cards); the two
-  solutions' class sizes differ by at most 46 particles.
 - motionctf_E: the same medians on every card (defocus 10,513 Å, astigmatism 300 Å, CTF fit 3.35 Å, drift 12.1 Å).
 - class2d_A / class2d_B: the class sets differ in detail between cards (GPU sums are not bit-reproducible and 2D
   classification amplifies it): particle-weighted mean class resolution 10.6-11.0 Å (A) and 9.6-11.2 Å (B), best class
@@ -203,8 +196,7 @@ differences, stated per card in the record:
   607.7 s against 68.7 s on the L40S). It was destroyed after the warm-up pass and is not in the record's table.
 
 Outputs (as on the other cards): refine_C 2.67 Å (interpolated 2.663-2.664) on all four; refine_A 3.78 Å (4090,
-3090, 4060 Ti; interpolated 3.773-3.778) or 3.83 Å (V100; 3.798); initmodel_B 5.79 Å; class3d_D adjusted Rand index
-0.8087 on all four (class sizes identical); motionctf_E the same medians (defocus 10,513 Å, astigmatism 300 Å, CTF fit
+3090, 4060 Ti; interpolated 3.773-3.778) or 3.83 Å (V100; 3.798); initmodel_B 5.79 Å; motionctf_E the same medians (defocus 10,513 Å, astigmatism 300 Å, CTF fit
 3.35 Å, drift 12.1 Å); class2d_A weighted mean class resolution 10.62-10.89 Å, best 9.2-9.5 Å; class2d_B 9.59-10.58 Å,
 best 8.4-8.6 Å. Map-model, scored in sessions of their own (csbench_score.py `--no-refine --dock-once`; the
 reference frame the 4090's map; the main-code refine_A maps in the same refine_A session): refine_A band 4.5-3.6 Å in
@@ -213,13 +205,13 @@ the model mask 0.6632-0.6643 (docked once; 0.6627-0.6638 docked per map; the ele
 the common solvent mask; docked per map 0.5955-0.5987, except the 4090's map, 0.5524 / 2.80 Å, whose own docking
 placed the model differently). Absolute map-model values depend on the session's placement: compare within it.
 
-What limits them: the refinements and class3d_D follow the GPU (busy 58-92 % of the runs): the 4090 at its 300 W cap
-1.10-1.31x the PRO 4000 there but 1.85-2.40x on Class2D; the 3090 0.60-0.68x (with the A5000 and 4500 Ada); the
-4060 Ti 0.35-0.42x and the V100 0.38-0.40x, while the V100 is 0.95-1.42x on Class2D. motionctf_E follows the host:
+What limits them: the refinements follow the GPU (busy 81-92 % of the runs): the 4090 at its 300 W cap
+1.10-1.21x the PRO 4000 there but 1.85-2.40x on Class2D; the 3090 0.60-0.62x (with the A5000 and 4500 Ada); the
+4060 Ti 0.42x and the V100 0.39-0.40x, while the V100 is 0.95-1.42x on Class2D. motionctf_E follows the host:
 34.7 s on the 4090's 30 CPUs (EPYC 9474F) against 76.9 s on the 4060 Ti's 15.4 (host load 6-25).
 
 Cost (USD, from the provider's per-instance rates: rental with disk over each instance's whole life - environment,
-bundle, manifest, warm-up, three passes, the main-code series, copying off - plus its per-GB transfer charges): RTX
+bundle, manifest, the runs, the main-code series, copying off - plus its per-GB transfer charges): RTX
 4090 1.72 (0.52 per hour), RTX 3090 0.90 (0.27), RTX 4060 Ti 1.98 (0.24), V100 1.80 (0.30), the L4 attempt 0.38; 6.78
 in all, of which 3.01 for moving the 43 GB bundle (some hosts bill 0.012-0.0195 per GB downloaded). Bundle: W1 to the
 first container 43 GB in about 14 min, container to container 8-21 min.
@@ -242,14 +234,13 @@ larger PyTorch reservation (9.5-11.5 GiB against 8.5-10.3 GiB; 4060 Ti 7.7 again
 
 ## What limits each job
 
-- GPU-bound: refine_A, refine_C, class2d_A, class3d_D, initmodel_B. The GPU is busy 69-93 % of the run on the 24-46 GB
-  cards and less on the large ones (PRO 6000 56-82 %, H100 45-82 %, H200 46-70 %, B200 27-69 %): the host-side steps between GPU
-  phases take a larger share, so both gain least on initmodel_B (B200 1.48x, H100 1.71x) and the H100 also on
-  class3d_D (1.98x). The B200 is
-  1.1-1.2x the H100 on the refinements and class3d_D, and slower on initmodel_B (63 against 55 s); the H200 (the
-  H100's compute with more and faster memory) is level with the H100 on the GPU jobs (0.98-1.08x). The same card on a
-  slower host loses 8-15 % (4500 Ada, EPYC 9174F node against Xeon Silver 4114 node: refine_C 602 / 653 s, class3d_D
-  177 / 204 s).
+- GPU-bound: refine_A, refine_C, class2d_A, initmodel_B. The GPU is busy 71-93 % of the run on the 24-46 GB
+  cards (RTX 5090, which also drives a desktop: 39-90 %) and less on the large ones (PRO 6000 56-82 %, H100 45-82 %, H200 54-70 %, B200 33-69 %): the host-side steps between GPU
+  phases take a larger share, so both gain least on initmodel_B (B200 1.48x, H100 1.71x). The B200 is
+  1.1x the H100 on the refinements, and slower on initmodel_B (63 against 55 s); the H200 (the
+  H100's compute with more and faster memory) is level with the H100 on the GPU jobs (0.98-1.06x). The same card on a
+  slower host loses 8-14 % (4500 Ada, EPYC 9174F node against Xeon Silver 4114 node: refine_C 602 / 653 s, class2d_A
+  116 / 132 s).
 - Fixed costs dominate class2d_B (4,452 particles; 11-33 s): 8-11 s from the job's start to the end of iteration 1
   (load, first kernels) on the workstation cards.
 - CPU and disk: motionctf_E. TIFF decoding runs on the CPU and each movie is read from the disk in every pass, so
@@ -292,23 +283,22 @@ with them), rented, in NVIDIA's PyTorch container 25.10; the bundle copied from 
 | initmodel_B | 166.7 | 0.56 | 68 % | 9.1 GiB |
 | refine_A | 263.5 | 0.43 | 88 % | 8.9 GiB |
 | refine_C | 994.4 | 0.42 | 86 % | 9.1 GiB |
-| class3d_D | 321.9 | 0.39 | 88 % | 4.4 GiB |
 | motionctf_E | 85.2 | 0.52 | 78 % | 3.4 GiB |
 
 Outputs as on the other cards: refine_C 2.67 Å (interpolated 2.664), map-model in the model mask 3.2-2.6 Å 0.5963,
 FSC 0.5 2.77 Å (docked into this map alone; 0.5528 / 2.80 Å docked once into the matched-B mean, which here is the one
-map); refine_A 3.78 Å (3.762), band 4.5-3.6 Å 0.6625; initmodel_B 5.79 Å; class3d_D adjusted Rand index 0.8087.
+map); refine_A 3.78 Å (3.762), band 4.5-3.6 Å 0.6625; initmodel_B 5.79 Å.
 
-What limits the jobs on the GB10: the GPU (busy 86-94 % on the refinements, class2d_A and class3d_D, at 25-38 W
+What limits the jobs on the GB10: the GPU (busy 86-94 % on the refinements and class2d_A, at 27-38 W
 average GPU power); its memory is the system's (LPDDR5X, 273 GB/s by NVIDIA's specification, about 40 % of the PRO
-4000's 672 GB/s). The refinements and class3d_D are the slowest relative to the PRO 4000 (0.39-0.43x), class2d_B and
+4000's 672 GB/s). The refinements are the slowest relative to the PRO 4000 (0.42-0.43x), class2d_B and
 the movies the least (0.52-0.65x: fixed costs and the CPU's share). No job came near the memory: the largest PyTorch
 reservation in the counted runs 9.1 GiB (refine_C) at 673eec85 and 16.8 GiB (refine_A) on the fix branch, of 121.7 GB
 shared.
 
 The fix branch (0d22e009: main 0189bce4 + the GB10 fixes; median of 3) runs main's newer Refine3D defaults (late
 rescues, soft final iteration), so its times do not compare with this table: class2d_A 228.6, class2d_B 51.2,
-initmodel_B 131.7, refine_A 563.2 (3.70 Å, band 0.677), class3d_D 190.0 (ARI 0.8158), motionctf_E 85.5 s; refine_C
+initmodel_B 131.7, refine_A 563.2 (3.70 Å, band 0.677), motionctf_E 85.5 s; refine_C
 not run (about 2 h for four passes).
 
 ## refine_A at the main branch against 673eec85, every card measured
@@ -360,12 +350,11 @@ the amdgpu files first). Times are the jobs' own run_started / run_finished.
 | initmodel_B | 93.8 | 92.3 / 93.8 / 93.8 | 1.00 | 8.9 GiB |
 | refine_A | 737.8 | 731.9 / 737.8 / 762.3 | 0.15 | 10.5 GiB |
 | refine_C | 2,280.6 | 2,278.2 / 2,280.6 / 2,294.9 | 0.18 | 18.6 GiB |
-| class3d_D | 338.5 | 332.2 / 338.5 / 339.2 | 0.37 | 5.3 GiB |
 | motionctf_E | 92.7 | 86.6 / 92.7 / 94.9 | 0.48 | 5.5 GiB |
 
 Outputs: refine_C 2.673 Å (interpolated 2.664), refine_A 3.78 Å (3.759 in its scoring session), the outputs of the
 other cards; map-model (scored on the MI100 in a session of its own, so to be compared with the first six maps'
-session): refine_C model-mask band 0.5955, FSC 0.5 2.77 Å; refine_A 0.6613; initmodel_B 5.79 Å; class3d_D ARI
-0.8087; motionctf_E the same medians as every card. What limits it: the 3D jobs, bound by the projection and scoring
-reads of a padded volume (the guide's known gap: 8 MB of L2 cache), at 0.15-0.37x the PRO 4000; the 2D jobs on matrix
+session): refine_C model-mask band 0.5955, FSC 0.5 2.77 Å; refine_A 0.6613; initmodel_B 5.79 Å; motionctf_E the same medians
+as every card. What limits it: the refinements, bound by the projection and scoring
+reads of a padded volume (the guide's known gap: 8 MB of L2 cache), at 0.15-0.18x the PRO 4000; the 2D jobs on matrix
 products and FFTs (the 2D classifications, InitialModel) level with it or faster (1.00-1.45x); motionctf_E on the node's CPU and disk.

@@ -249,8 +249,8 @@ origin (the volume's, written by the program that cut the map), or make it with 
 (ImportMap the crop, then MaskCreate on that job). A mask made on the map's own grid comes out bit for bit as before
 (tests/test_mask_on_grid.py). ImportMap places its `mask` the same way onto the imported map's grid.
 
-Region frames (`frames.py`): a Refine3D / Class3D at a re-centring Subtract's poses, and Modes3D / ModeMaps /
-Manifold3D there, work with the region at their box centre. Such a job records summary `frame` (centre_a from the
+Region frames (`frames.py`): a Refine3D / Class3D at a re-centring Subtract's poses, and Modes3D / ModeMaps there,
+work with the region at their box centre. Such a job records summary `frame` (centre_a from the
 consensus box centre, world_centre_a in the consensus map file's coordinates, its header origin included) and writes
 every map with the header origin that puts it on the consensus map (`frames.stamp`; Sharpen / MaskCreate /
 DensityModify on such a map follow it: `frames.after_run` in scheduler.run_job). A refinement continued at such poses,
@@ -323,14 +323,14 @@ inputs would refuse. In order:
 
 1. tomography vs single particles (`tomo_class2d.refusal`);
 2. connections left out on purpose with their reason: `REFUSED[(consumer, producer type)]` (TemplateMatch, SubParticles,
-   StatePathway, VolumeTools, ModeMaps / Manifold3D for CtfRefine / Polish / Sieve: no half maps of these particles
+   StatePathway, VolumeTools, ModeMaps for CtfRefine / Polish / Sieve: no half maps of these particles
    behind them; SymExpand where copies sharing an image would break the job; ...) and `REFUSED_POSES[consumer]` for poses
    inputs that need the map and half maps the poses go with (Subtract, SymExpand, MultiBody: `jobs.REFINEMENT_JOBS` -
    Refine3D, LocalRefine, HeteroRefine, Class3D, InitialModel, Reconstruct, Sieve);
 3. state the type does not say (`STATE_CHECKS[(consumer, input)]`): traced filaments, filament segments, a ModeMaps
    that is not clusters, a 2D source, classes, re-centring alignments;
 4. a type outside the input's types: a selection given as poses ("choose it as the particles"), subtomogram particles
-   given to a single-particle 3D job (`TOMO_PORT`: valid, not supported - Modes3D, Manifold3D and the jobs after them
+   given to a single-particle 3D job (`TOMO_PORT`: valid, not supported - Modes3D and the jobs after it
    work on one image and one pose per particle; tilt stacks have several tilt images per particle with their own
    rotations and premultiplied CTF x dose weights, `tomo_refine.TomoSet`: a port, not an adapter), else what the input
    takes against what the job holds (`HOLD_WORDS`, `KIND_WORDS`), and an exact input's `why`;

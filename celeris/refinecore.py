@@ -151,8 +151,7 @@ class RefineCore:
                                     # iteration, used in every pose search (local, global, rescue, helical: one model) and
                                     # the reconstruction. INX-6 C8 (100k, box 240, CtfRefine x 2), corrected FSC 0.143
                                     # / 0.5, mean FSC 4.5-3.5 A, 6KFH map-model FSC 0.5 / mean 4.5-3.5 A: 3.594 / 3.953 /
-                                    # 0.494 / 3.755 / 0.607 -> 3.556 / 3.919 / 0.520 / 3.648 / 0.622; with ref_denmod on a
-                                    # Class3D-cleaned 74k: 0.649 -> 0.655 model mean. On by default (same
+                                    # 0.494 / 3.755 / 0.607 -> 3.556 / 3.919 / 0.520 / 3.648 / 0.622. On by default (same
                                     # particles, poses and half maps, map-model mean, refine_presets_eval.py; runs repeat
                                     # to 0.0003): beta-gal 4,277 (6CVM, 4-3 A) 0.7573 -> 0.7609, beta-gal 5,143 0.7778 ->
                                     # 0.7824, HCN1 39k (5U6O, 4.5-3.6 A) 0.4753 -> 0.4962, no slower (bgal 180 -> 173 s,

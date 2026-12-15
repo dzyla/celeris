@@ -16,9 +16,6 @@
 //   sampleIndex(n, m) / mapValues(chans, idx, head, z) / levelFor(values, count)   the level that keeps the enclosed
 //                                       volume of the mean (the "follow" option), on a sample of the voxels
 //   ramp(t) / diverging(t) / catColor(k)                                            colours
-//   nlTensors(head, f32) / nlDecode(head, T, z) / nlWeights(head, coef)   a nonlinear model (manifold.browser_payload):
-//                                       its decoder run here (SiLU MLP: coefficients c and, kind deform, control-point
-//                                       displacements u), the channels' weights for volume.js setNonlinear
 // head: the basis payload's header (latent.basis_payload): lo / hi per channel (value = lo + q (hi - lo), q = byte / 255),
 // channel 0 the mean, 1..K the unit-norm modes, sd per mode.
 (function (root, factory) {
@@ -147,53 +144,6 @@
   }
 
   // the map's value at sampled voxels (chans: one or two RGBA Uint8Arrays, channel c in block c >> 2, slot c & 3)
-  // ---------------------------------------------------------------- a nonlinear model (manifold.browser_payload)
-  function nlTensors(head, f32) {                 // name -> {W: Float32Array, shape}
-    const T = {};
-    for (const t of head.tensors) {
-      const n = t.shape.reduce((a, b) => a * b, 1);
-      T[t.name] = {W: f32.subarray(t.offset, t.offset + n), shape: t.shape};
-    }
-    return T;
-  }
-  function affine(t, b, x) {                      // torch Linear: W (out, in) x + b
-    const [no, ni] = t.shape, y = new Float32Array(no), W = t.W;
-    for (let o = 0; o < no; o++) {
-      let s = b.W[o];
-      const r = o * ni;
-      for (let i = 0; i < ni; i++) s += W[r + i] * x[i];
-      y[o] = s;
-    }
-    return y;
-  }
-  const silu = v => { for (let i = 0; i < v.length; i++) v[i] = v[i] / (1 + Math.exp(-v[i])); return v; };
-  // z (d) -> {coef: [1, R c] (the channels' coefficients), u: Float32Array (n, n, n, 4) xyz displacements in working-box
-  // voxels, RGBA order for a 3D texture (x fastest) or null}; as flex.FlexDecoder / manifold.Decoder.forward
-  function nlDecode(head, T, z) {
-    const cfg = head.config, zz = Float32Array.from(z.slice(0, cfg.d).concat(Array(Math.max(0, cfg.d - z.length)).fill(0)));
-    const deform = head.model === 'deform', pre = deform ? 'trunk' : 'mlp';
-    let f = zz;
-    for (let k = 0; k < cfg.layers; k++) f = silu(affine(T[`${pre}.${2 * k}.weight`], T[`${pre}.${2 * k}.bias`], f));
-    const lin = affine(T['lin.weight'], T['lin.bias'], zz);
-    const last = deform ? affine(T['head_c.weight'], T['head_c.bias'], f)
-      : affine(T[`mlp.${2 * cfg.layers}.weight`], T[`mlp.${2 * cfg.layers}.bias`], f);
-    const c = lin.map((v, i) => v + last[i]);
-    const coef = [1];
-    for (const row of head.R) { let s = 0; for (let m = 0; m < row.length; m++) s += row[m] * c[m]; coef.push(s); }
-    let u = null;
-    if (deform && head.warp) {
-      const n = cfg.n_ctrl, n3 = n * n * n, raw = affine(T['head_u.weight'], T['head_u.bias'], f);
-      u = new Float32Array(n3 * 4);
-      for (let a = 0; a < 3; a++) for (let i = 0; i < n3; i++) u[4 * i + a] = cfg.u_scale * raw[a * n3 + i];
-    }
-    return {coef, u};
-  }
-  // value = sum_k coef_k (lo_k + q_k (hi_k - lo_k)) = c0 + sum_k w_k q_k (q = the texture's 0..1)
-  function nlWeights(head, coef) {
-    const w = coef.map((c, k) => c * (head.hi[k] - head.lo[k]));
-    return {w, c0: coef.reduce((s, c, k) => s + c * head.lo[k], 0)};
-  }
-
   function sampleIndex(nvox, m = 200000) {
     const step = Math.max(1, Math.floor(nvox / m)), out = new Uint32Array(Math.ceil(nvox / step));
     for (let i = 0, k = 0; i < nvox; i += step, k++) out[k] = i;
@@ -232,5 +182,5 @@
   const catColor = k => { const h = CAT[((k % CAT.length) + CAT.length) % CAT.length]; return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); };
 
   return {decode, robustRange, ticks, bin, blur, inPolygon, selectPolygon, selectBox, count, rowsOf, pathLength, along, resamplePath,
-          weights, sampleIndex, mapValues, countAbove, levelFor, ramp, diverging, catColor, CAT, nlTensors, nlDecode, nlWeights};
+          weights, sampleIndex, mapValues, countAbove, levelFor, ramp, diverging, catColor, CAT};
 });

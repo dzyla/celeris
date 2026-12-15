@@ -2072,6 +2072,8 @@ def test_without_file_locks_an_ended_lock_is_not_taken_over(tmp_path, monkeypatc
     assert emp._read_json(path)["pid"] == 2 ** 22 + 7
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="the test renames B's lock while B may still have it open: "
+                    "POSIX rename semantics (Windows refuses with a sharing violation)")
 def test_a_lock_set_aside_while_a_third_start_takes_the_folder_has_one_holder(tmp_path, monkeypatch):
     """A start setting aside a lock it had read as ended found B's live lock there instead (B had taken the folder
     over meanwhile); while it was aside, C made its own, so the put-back failed and B's lock was gone: B and C both

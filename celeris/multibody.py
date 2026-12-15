@@ -220,8 +220,8 @@ def group_labels(z: np.ndarray, k: int) -> np.ndarray:
     motions are cut first) at the quantile that leaves k // 2 groups' worth of particles on one side, and each side is
     cut the same way. One coordinate: k quantile bins (k 3 of a +-40 deg hinge: means -27, 0, 27 deg; halving the
     largest group instead gave 500 / 500 / 1,000 of 2,000, the last smeared over 40 deg and never fitted). k-means of
-    such coordinates made one group of half the particles and several of ~100 (EMPIAR-10180, 20k particles, 10
-    groups: 9,767 down to 106) - a half set's map of 50 particles holds no body to fit; equal cuts keep every group's
+    such coordinates can make one group of half the particles and several small ones - a half set's map of a few dozen
+    particles holds no body to fit; equal cuts keep every group's
     maps usable and still order the particles along the directions they vary in."""
     z = np.asarray(z, np.float64)
     lab = np.zeros(len(z), np.int64)
@@ -244,7 +244,7 @@ def group_labels(z: np.ndarray, k: int) -> np.ndarray:
 
 def seed_labels(project, latent, uids, groups: int, log=print) -> tuple[np.ndarray, dict]:
     """Conformational groups for a class-seeded start: equal groups (group_labels) of the particles' coordinates in a
-    latent job (Modes3D, ModeMaps or Manifold3D of the same particles), by uid. The reproducible coordinates where the job says which are
+    latent job (Modes3D or ModeMaps of the same particles), by uid. The reproducible coordinates where the job says which are
     (Modes3D: half-set |cc| >= modes.REPRODUCIBLE), else all of them. Returns labels (n,) (-1: a particle the latent
     job does not hold) and what was used. The grouping is made from both half sets together."""
     from . import latent as lt
@@ -253,7 +253,7 @@ def seed_labels(project, latent, uids, groups: int, log=print) -> tuple[np.ndarr
     pts = lt.points(project, lj)
     if hasattr(prov, "axes"):
         axes = prov.axes(project, lj)
-    else:                                   # (Manifold3D: its axes are in the page's info)
+    else:                                   # (a provider without axes(): its axes are in the page's info)
         inf = prov.info(project, lj)
         axes = inf.get("axes") or [c for c in inf.get("columns", []) if c.get("kind") == "latent"]
     keys = [a["key"] for a in axes if a.get("key") in pts]
@@ -1325,7 +1325,7 @@ class MultiBodySettings(RefineCore):
     boot_local: int = 4             # its search: (2 n + 1) steps per rotation axis
     boot_pose: str = "mean"         # the pose taken in the start stage: "mean" or "max"
     seed: str = "off"               # EXPERIMENTAL class-seeded start: "latent" = the particles are grouped by their
-                                    # coordinates in the latent job given as input (Modes3D / ModeMaps / Manifold3D of
+                                    # coordinates in the latent job given as input (Modes3D / ModeMaps of
                                     # the same particles), each group's maps reconstructed at the consensus poses, and
                                     # every body fitted rigidly into each group's map: the bodies start at their
                                     # group's fit. For a body the consensus map hardly holds (multibody_refine)
@@ -1354,12 +1354,12 @@ class MultiBodySettings(RefineCore):
                                     # filesystem), on, off; the directory: CELERIS_SCRATCH or the project setting
 
 
-SEED_TYPES = ("Modes3D", "ModeMaps", "Manifold3D")
+SEED_TYPES = ("Modes3D", "ModeMaps")
 
 
 def multibody_job(project: Project, particles, poses, latent=None, s: MultiBodySettings = None, label: str = "") -> Job:
     """particles: a particle job; poses: the consensus refinement (Refine3D / LocalRefine ...); latent: optional
-    Modes3D / ModeMaps / Manifold3D job of the same particles (the class-seeded start, s.seed "latent");
+    Modes3D / ModeMaps job of the same particles (the class-seeded start, s.seed "latent");
     s.body_masks: >= 2 MaskCreate jobs (or .mrc masks)."""
     if isinstance(latent, MultiBodySettings):       # (called as before the latent input: particles, poses, settings)
         latent, s, label = None, latent, (s if isinstance(s, str) else label)
@@ -1378,10 +1378,10 @@ def multibody_job(project: Project, particles, poses, latent=None, s: MultiBodyS
     if latent not in (None, "", 0):
         lj = project.job(latent)
         if lj.type not in SEED_TYPES:
-            raise ValueError(f"{lj.name}: the class-seeded start takes a Modes3D, ModeMaps or Manifold3D job")
+            raise ValueError(f"{lj.name}: the class-seeded start takes a Modes3D or ModeMaps job")
         ins.append(lj)
     if str(s.seed) == "latent" and lj is None:
-        raise ValueError("MultiBody seed latent: give the latent job (a Modes3D, ModeMaps or Manifold3D job of these "
+        raise ValueError("MultiBody seed latent: give the latent job (a Modes3D or ModeMaps job of these "
                          "particles) as the latent input")
     for m in s.body_masks:
         if not str(m).endswith(".mrc"):
@@ -1632,6 +1632,6 @@ def spec():
                                     "Reconstruct", "Sieve"),
                           doc="the consensus refinement (poses, half sets)"),
                     Input("latent", SEED_TYPES, optional=True,
-                          doc="optional: a Modes3D, ModeMaps or Manifold3D job of the same particles, whose "
+                          doc="optional: a Modes3D or ModeMaps job of the same particles, whose "
                               "coordinates group the particles for the class-seeded start (seed latent)")),
                    multibody_job, run_multibody, key=key, figures=("multibody.png", "fsc.png"))

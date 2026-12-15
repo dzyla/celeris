@@ -54,6 +54,6 @@ body:
     id: version
     attributes:
       label: Celeris version and GPU
-      placeholder: "0.4.0, RTX A6000"
+      placeholder: "0.4.1, RTX A6000"
     validations:
       required: true

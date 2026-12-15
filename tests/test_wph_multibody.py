@@ -289,7 +289,7 @@ def test_multibody_class_seeded_start(sim_wide):
     median error 16.8 deg (27.6 deg for the particles beyond 25 deg); seeded r 0.994, 1.9 deg (3.5 deg)."""
     from celeris.multibody import MultiBodySettings, multibody_job, run_multibody
     prj, uid, theta = sim_wide["prj"], sim_wide["uid"], sim_wide["theta"]
-    lat = prj.new_job("Modes3D", dict(particles=sim_wide["ex"].id, poses=sim_wide["st"].id), [sim_wide["ex"], sim_wide["st"]],
+    lat = prj.new_job("Modes3D", dict(method="covariance", particles=sim_wide["ex"].id, poses=sim_wide["st"].id), [sim_wide["ex"], sim_wide["st"]],
                       "stand_in")
     z = theta / theta.std() + np.random.default_rng(2).normal(0, 4.0 / theta.std(), len(theta))
     prj.table(lat, "particles").write(dict(uid=uid, mode_1=z.astype(np.float32),

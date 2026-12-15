@@ -49,10 +49,9 @@ Test status (M4 Pro, MPS): the test files pass except those that need `git`, `/p
 the GPU), and one helical refinement test whose filament-polarity check (95 % of segments) read 92.5 % on MPS while
 its map passed the FSC check.
 
-Test status (M5 Pro, MPS): of the tests that failed on MPS in a run of the whole test folder (9,157 passed, 931
-skipped), 5 still fail: two helical-refinement and two elastic-registration tests, and one template-match omit test
-at the edge of its limit (0.0078 against 0.0072). The other failures are the macOS ones of the CPU test lists (`/proc`,
-process identity, memory page size) and one browser test ([record](../records/benchmarks/apple-m5-pro.md)).
+On the M5 Pro with MPS, two helical-refinement tests fail for starting poses outside the priors. The template-match
+omit test gives an R density of 0.0078 against a limit of 0.0072. The [benchmark record](../records/benchmarks/apple-m5-pro.md)
+also lists macOS failures related to `/proc`, process identity and memory page size, and one browser test failure.
 
 ## 3. Speed
 

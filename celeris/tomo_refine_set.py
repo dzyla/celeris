@@ -767,7 +767,7 @@ def poses_scales(S: TomoSet, log=print) -> dict:
 
 def scales_ignored(S: TomoSet, what: str, log=print) -> bool:
     """Log that a job using these poses does not apply the poses job's per-particle scales / weights (TomoClass3D,
-    TomoModes: their models have no per-particle amplitude). True when there were any."""
+    ModeMaps on tilt stacks: their models have no per-particle amplitude). True when there were any."""
     if getattr(S, "pscale", None) is None and getattr(S, "pweight", None) is None:
         return False
     log(f"[tomo 3d] {S.scales_of} has per-particle scales / weights (particle_scale / particle_weight): {what} does not "

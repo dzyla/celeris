@@ -44,12 +44,10 @@ scale is fitted against, aligns worse) and with the half set says the halves dif
 similar size come out mixed over two modes: per flagged covariate `combined` gives the combination of all the modes it
 explains most (the largest eigenvalue of T^-1/2 (B - E0) T^-1/2) and its share.
 
-Calibration (scripts/modecheck_eval.py; blob particle, box 64, 60 micrographs, 20,000 particles, 3 seeds): a domain
-motion alone - its mode clear 3 / 3; an unmodelled defocus-dependent envelope - flagged "tracks defocus" 3 / 3 (r 0.83 -
-0.96); density present only in top views - flagged "tracks the viewing direction" 3 / 3 (75 %); motion + envelope
-(B 5000) - the motion's mode clear, the envelope's flagged, 3 / 3. Metadata scrambled (300 runs x 15 sets x 2 schemes,
-27,000 modes): 1 mode flagged; runs with any significant test 0 - 1.7 % (Holm, ALPHA 1 %). With every test at the
-particle level instead, a mode that only varies between micrographs is "explained" by a permuted defocus in every run.
+Calibration cases (scripts/modecheck_eval.py; blob particle, box 64, 60 micrographs, 20,000 particles): a domain
+motion alone, an unmodelled defocus-dependent envelope, density present only in top views, motion + envelope, and
+scrambled metadata. Per-micrograph values are permuted among micrographs: with every test at the particle level, a mode
+that only varies between micrographs would be "explained" by any per-micrograph value, a permuted defocus included.
 """
 from __future__ import annotations
 
@@ -89,7 +87,7 @@ ADVICE = {
     "view": "sampling or alignment that depends on the viewing direction (preferred orientation, anisotropy)",
     "tilt": "sampling or alignment that depends on the viewing direction (preferred orientation, anisotropy)",
     "fit": "a state that aligns worse fits worse, and so does misalignment",
-    "scale": "a real motion changes it too (the scale is fitted against the mean map)",     # synthetic: r(scale, u^2) -0.48
+    "scale": "a real motion changes it too (the scale is fitted against the mean map)",
     "score": "pick quality: junk or overlapping particles",
     "motion": "beam-induced motion",
     "class2d": "a real state can show in 2D, so can junk",

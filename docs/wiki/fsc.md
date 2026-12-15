@@ -267,11 +267,10 @@ difference of about 0.2 Å from 7.80 Å is the second correction itself at shell
 against 0.334 and 0.322 from RELION's correction alone), not the dip. `scripts/fsc_leak_dip_eval.py` repeats the
 synthetic measurements.
 
-On half maps with signal in their own masks, the second correction left the reported resolution unchanged on 10 of 12
+On half maps with signal in their own masks, the second correction left the reported resolution unchanged on 6 of 8
 sets and coarsened two maps in masks of 1.1 % of the box, from 2.965 to 2.987 Å and from 2.882 to 2.902 Å. The sets
-were beta-galactosidase at 5,000 to 153,000 particles, T20S, our C3 data set before and after CTF refinement,
-and its four 3D classes, in masks of 0.9 to 3.4 % of the box. The two-shell rule gave the same numbers as the
-one-shell rule on all 12.
+were beta-galactosidase at 5,000 to 153,000 particles, T20S and our C3 data set before and after CTF refinement, in
+masks of 1.1 to 3.4 % of the box. The two-shell rule gave the same numbers as the one-shell rule on all 8.
 
 The job parameter `fsc_leakage` records which rule a job uses: 0 none (jobs made before the second correction), 1 the
 one-shell rule, 2 the current rule. A job keeps its value when it is run again, restarted, or made again with other
@@ -442,7 +441,6 @@ is the band difference in standard errors):
 | the same | LocalRefine, a focus mask on the detergent belt | 17.05 Å | 18.60 Å | 6.20 Å | 7.4 | no (condition 4) |
 | the same, box 86 | the same, a second run | 19.49 Å | 17.05 Å | 9.52 Å | – | no (not measured) |
 | the same, box 142 | InitialModel, C3 | 6.71 Å | 13.20 Å | 13.20 Å | – | no |
-| the same, box 274 | Class3D, three classes of about 1,100 particles | 7.31-7.87 Å | 4.31-5.68 Å | 7.18-7.87 Å | – | no |
 | the same, box 218 | HeteroRefine with decoy references, three classes | 3.90-10.77 Å | 3.75-21.54 Å | 4.26-21.54 Å | – | no (one not measured) |
 | beta-galactosidase, box 96 | InitialModel, D2 | 7.08 Å | 7.08 Å | 7.08 Å | – | no |
 | HIV-1 capsid (RELION tomography tutorial), box 128 at bin 2 | TomoRefine3D, C6 | 5.40 Å | 5.40 Å | 5.40 Å | – | no |
@@ -452,7 +450,7 @@ is the band difference in standard errors):
 On refinements of ordered particles the core reads finer than the edge shell: the surface of a particle is more
 flexible than its interior. On coarse maps the two read alike, or the core is too small to measure against its
 noise. A hollow particle (a capsid, a ring) has its core in the protein wall, because the core is cut from the mask's
-half-height region. TomoClass3D and TomoModes run the check per class through their class FSC files. The check takes
+half-height region. TomoClass3D runs the check per class through its class FSC files. The check takes
 0.6 s at box 256 and 1.7 s at box 450 on one GPU (2 and 9 s on 16 CPU cores).
 
 ## The regularised-halves FSC

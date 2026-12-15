@@ -255,8 +255,19 @@ FOLLOW = {
 # the job types whose particles ExportParticles writes: it is their last suggestion, never the only one (a job with no
 # other next step, e.g. the rejected half of a 2D selection, gets none)
 EXPORT_AFTER = ("Extract", "Polish", "CtfRefine", "Subtract", "SubParticles", "Select", "SymExpand", "Class2D", "InitialModel",
-                "Refine3D", "HeteroRefine", "Class3D", "LocalRefine", "Reconstruct", "Sieve", "ImportParticles", "ModeMaps", "Manifold3D",
+                "Refine3D", "HeteroRefine", "Class3D", "LocalRefine", "Reconstruct", "Sieve", "ImportParticles", "ModeMaps",
                 "ParticleSets", "TomoRefine3D")
+
+
+def _tomo_latent(project, ref) -> bool:
+    """A Modes3D / ModeMaps job over subtomogram particles (tilt stacks; made by an older version)."""
+    if ref in (None, "", 0):
+        return False
+    try:
+        from .tomo_modes import is_tomo
+        return is_tomo(project, parse_ref(ref)[0])
+    except (KeyError, ValueError, TypeError):
+        return False
 
 
 def _follow(j, steps, add):
@@ -510,6 +521,8 @@ def suggest_next(project: Project, ref, summaries: dict | None = None, limit: in
                 settings = _made_settings(project, t, inputs or {}, settings, reg)
                 if settings is None:
                     return
+            if t == "StatePathway" and _tomo_latent(project, (inputs or {}).get("latent")):
+                settings.setdefault("reconstruct", False)     # (its make refuses reconstruct on tilt stacks)
             if t in ("Refine3D", "Reconstruct") and "sym" not in settings:
                 sym = _sym_from(project, inputs or {}, reg)
                 if sym:                              # the symmetry of the map the poses come from (a D2 ab initio
@@ -884,7 +897,7 @@ def suggest_next(project: Project, ref, summaries: dict | None = None, limit: in
             add("Sharpen", {"refine": j.id}, "sharpen the kept particles' map (B-factor, local resolution)")
         if _ctf_refinable(project, j):
             add("CtfRefine", {"refine": j.id}, "refine the kept particles' defocus against these half maps")
-    elif t in ("HeteroRefine", "Class3D", "ModeMaps", "Manifold3D", "StatePathway"):
+    elif t in ("HeteroRefine", "Class3D", "ModeMaps", "StatePathway"):
         k = best_class(s)
         add("Select", {"source": j.id}, "keep the good classes (click them in the gallery)")
         mk_route = _copies_route(project, j) if t == "Class3D" else None

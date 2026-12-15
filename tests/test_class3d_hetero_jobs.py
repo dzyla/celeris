@@ -167,7 +167,7 @@ def _truth_rows(prj, job, ex, labels, t, A):
     p = prj.table(job, "particles").read()
     src = particle_source(prj, ex)
     uid = src.parts["celUid"].to_numpy(np.int64)
-    name = src.parts["rlnImageName"].astype(str).to_numpy()
+    name = [s_.replace("\\", "/") for s_ in src.parts["rlnImageName"].astype(str)]    # (Windows: \ in the paths)
     star_i = np.array([int(s_.rsplit("/mic", 1)[1].split(".")[0]) * _PER + int(s_.split("@")[0]) - 1 for s_ in name])
     order = np.argsort(uid)
     i = star_i[order[np.searchsorted(uid[order], np.asarray(p["uid"], np.int64))]]

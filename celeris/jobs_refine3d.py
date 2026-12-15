@@ -80,23 +80,24 @@ class Refine3DSettings(RefineCore):
                                     # without a poses job at least 2, the first also searching shifts)
     global_res_a: float = 12.0      # resolution of that search (not finer than the current one)
     global_method: str = "grid"     # how that search runs: "grid" (every orientation of the grid over the whole band; a
-                                    # particle moves when the pose found scores 3 above its own) or "bounded" (finer
-                                    # than 5 A: the grid screened at 12 A, the best 32 distinct poses refined at 6 / 4.5 A
-                                    # and polished at the search's resolution with their shifts; every particle takes
-                                    # the pose found - fastsearch.py, wiki refine3d.md "Global searches: grid and bounded"). A
+                                    # particle moves when the pose found scores 3 above its own) or "beam" (a
+                                    # multiresolution beam search, finer than 5 A: the grid screened at 12 A, the best 32
+                                    # distinct poses refined at 6 / 4.5 A and polished at the search's resolution with
+                                    # their shifts; every particle takes the pose found - fastsearch.py, wiki refine3d.md
+                                    # "Global searches: grid and beam"). A
                                     # C2 data set (not public) at 3.5 A: 1.17 vs 2.43 ms per particle on an RTX PRO 4000, 0.58
                                     # vs 0.59 on an RTX 5090, as good as the exhaustive search for 99 % (the grid's pose
                                     # 79 %); CB1 at 4 A, RTX 5090: 0.30 vs 0.21 ms. From a map, global_iters 10,
-                                    # map-model none / grid / bounded: CB1 0.596 / 0.579 / 0.610, HCN1 0.654 / 0.642 /
+                                    # map-model none / grid / beam: CB1 0.596 / 0.579 / 0.610, HCN1 0.654 / 0.642 /
                                     # 0.629, beta-gal 0.490 / 0.453 / 0.491 - mixed, so not the default
-    global_low_weight: float = 1.0  # (bounded) weight of the band coarser than 10 A in the choice among the survivors
+    global_low_weight: float = 1.0  # (beam) weight of the band coarser than 10 A in the choice among the survivors
                                     # (1: the likelihood)
     anneal_iters: int = 0           # annealed multi-basin marginalisation in the first this many iterations (0: off,
                                     # but a start from a map alone anneals from iteration 2 to the one before the last
                                     # while its poses are not decided - MAP_START_ANNEAL;
                                     # one model, no helical symmetry, no search limits): before the local search every
                                     # particle gets its anneal_k best distinct poses over all orientations and shifts
-                                    # (bounded search, each half against its own reference) and is inserted at each
+                                    # (beam search, each half against its own reference) and is inserted at each
                                     # with the weight exp(2 (l - l_max) / T), T from anneal_t_start to anneal_t_end, and
                                     # (anneal_hold) stays at them to the final map (abinitio.refine_particles
                                     # anneal_basins; wiki refine3d.md has the measurements: 1 is the measured setting -
@@ -385,7 +386,11 @@ class Refine3DSettings(RefineCore):
 
     @classmethod
     def renamed(cls, values: dict) -> dict:
-        return nu_renamed(values)
+        """nu retired (nu_renamed); global_method "bounded" is the beam search's earlier name."""
+        v = nu_renamed(values)
+        if str(v.get("global_method", "")).strip().lower() == "bounded":
+            v["global_method"] = "beam"
+        return v
 
     @classmethod
     def migrate(cls, params: dict, from_version: int) -> dict:
@@ -1908,7 +1913,7 @@ MAP_START_ANNEAL = 2      # Refine3D from a map alone, anneal_iters 0: from this
                          # hard assignment then makes a reference that holds them there. EMPIAR-10309 (A2A - mini-Gs -
                          # Nb35 in a micelle, 137 kDa, 128k, box 160 A, from EMD-4390 at 30 A) read 10.03 A, poses
                          # ~random against the deposited ones (median 135 deg); more global searches (global_iters 10,
-                         # grid or bounded), no rescues, starts at 15 / 20 A, no mask, no local_reg, soft local
+                         # grid or beam), no rescues, starts at 15 / 20 A, no mask, no local_reg, soft local
                          # insertion and 25 iterations all stayed there, and from the deposited poses the same
                          # refinement held them (4.01 A, median 3.6 deg). RELION 5 left the same start over 14
                          # iterations of soft global searches (5.02 - 5.73 A). Annealed iterations 2-5 / 2-7 / 2-8 /
@@ -3621,15 +3626,15 @@ START_OUTSIDE_MAX = 0.5
 # Poses of a helical refinement (its summary "helical", or helical_rise_a > 0), passed on unchanged by the jobs in
 # HELICAL_POSE_PASSERS, and imported poses keep their poses as before. Passers = job types whose particle table holds
 # its input's poses as they were, whatever screw the job itself imposed on its maps: selections (Select, ParticleSets,
-# RebalanceViews, Sieve), reconstructions and classifications at fixed poses (Reconstruct, Class3D, Modes3D, ModeMaps,
-# Manifold3D), per-particle CTF / motion fits that keep the poses (CtfRefine, Polish), symmetry copies by operators of
+# RebalanceViews, Sieve), reconstructions and classifications at fixed poses (Reconstruct, Class3D, Modes3D, ModeMaps),
+# per-particle CTF / motion fits that keep the poses (CtfRefine, Polish), symmetry copies by operators of
 # the helix's own rotations about its axis (SymExpand, Subtract's sym_expand: other groups move the axis or the
 # register, and a D group's refined 2-fold need not lie at the box centre, where the copies are made) and a
 # Subtract that does not re-centre (a re-centring one moves the poses into its region's frame, off the helical axis; a
 # revert undoes that). Not passers: LocalRefine / MultiBody / HeteroRefine without a screw (they align again, against
 # maps without the screw), VolumeTools move_poses (the poses follow a map's move).
 HELICAL_POSE_PASSERS = ("Select", "Reconstruct", "Sieve", "RebalanceViews", "ParticleSets", "CtfRefine", "Polish",
-                        "Class3D", "Modes3D", "ModeMaps", "Manifold3D", "SymExpand", "Subtract")
+                        "Class3D", "Modes3D", "ModeMaps", "SymExpand", "Subtract")
 HELICAL_POSE_KEYS = ("poses", "source", "refine")       # the params naming the job a passer took its poses from
 HELICAL_POSE_KEY = {"ModeMaps": ("modes3d",)}           # (its `poses` is a copy of the Modes3D job's at make time)
 

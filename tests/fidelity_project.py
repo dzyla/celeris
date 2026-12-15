@@ -254,7 +254,7 @@ def build_all(root) -> dict:
     maps(md)
     J["Modes3D"] = _done(prj, md, n_modes=2, particles=50, box=24, apix=2.0,
                          modes=[dict(mode=1, half_cc=0.9), dict(mode=2, half_cc=0.8)])
-    for t in ("ModeMaps", "Manifold3D", "StatePathway"):
+    for t in ("ModeMaps", "StatePathway"):
         j = new(t, dict(modes3d=md.id, latent=md.id, particles=sel.id, poses=r3.id, kind="clusters", n_classes=2),
                 [md, sel, r3])
         classes3d(prj, j, 2, [25, 25], rng)

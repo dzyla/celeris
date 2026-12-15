@@ -116,7 +116,7 @@ tests/test_odd_box.py
 tests/test_pad_fractional.py
 tests/test_pose_scale_scoring.py
 tests/test_search_fast.py
-tests/test_bounded_search.py
+tests/test_beam_search.py
 tests/test_anneal_basins.py
 tests/test_active_set.py
 tests/test_refine_subpixel_residual.py
@@ -269,8 +269,6 @@ tests/test_helsearch.py
 tests/test_helsearch_model.py
 tests/test_helspectra.py
 tests/test_helsym_job.py
-tests/test_manifold.py
-tests/test_elastic.py
 tests/test_best_micrographs.py
 tests/test_report.py
 tests/test_deposition.py
@@ -580,3 +578,4 @@ tests/test_training_structor.py
 tests/test_review_smalls.py
 tests/test_start_scale_band.py
 tests/test_tutorial_refused.py
+tests/test_retired_rerun.py

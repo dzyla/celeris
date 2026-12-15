@@ -274,7 +274,8 @@ def test_undo_leaves_a_figure_written_again_since(tmp_path):
     open(js, "a").write(" ")
     now = open(js, "rb").read()
     r = redraw.undo(P, job.id, **quiet)
-    assert r["kept"] == [os.path.relpath(job.find("fsc_directional.png"), job.path)] and len(r["restored"]) == 2
+    assert r["kept"] == [os.path.relpath(job.find("fsc_directional.png"), job.path).replace(os.sep, "/")] \
+        and len(r["restored"]) == 2                                       # (the record's paths use / on every system)
     assert open(js, "rb").read() == now and not os.path.exists(redraw._store(job))
     after = _hashes(job)
     assert all(after[k] == before[k] for k in after if "progress" in k)

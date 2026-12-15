@@ -46,9 +46,9 @@ performs poorly are welcome as [GitHub issues](https://github.com/dzyla/celeris/
   0.032 from our own start against 0.205 from cryoSPARC's poses, and on our sets A, B and C the unfiltered half maps of
   cryoSPARC NU refinement reach a finer FSC ([status](docs/status.md#where-celeris-is-behind)). Planned: reach that isotropy from our
   own start.
-- **3D sorting of junk-heavy picks** (*planned*). Behind: with 27 % real particles our class of real particles held
-  0.58-0.77 of them against 0.86-0.89 for cryoSPARC heterogeneous refinement; with 10 % the 3D routes did not separate
-  the junk ([record](records/benchmarks/hetero-junk.md)). Planned: 3D sorting that matches it on these sets.
+- **3D sorting of junk-heavy picks** (*planned*). On [case j4](records/benchmarks/hetero-junk.md) (10 % real picks),
+  Celeris route (a2) with seed 1 achieved 0.76 recall at 0.22 precision, compared with 0.99 recall at 0.21 precision
+  for cryoSPARC heterogeneous refinement. The goal is to match cryoSPARC's recall at comparable precision.
 - **Density modification** (*planned*). Behind: Phenix resolve_cryo_em gave the higher map-model FSC on 7 of 10
   held-out entries ([record](records/benchmarks/denmod-heldout.md)). Planned: close the gap with cross-validated
   methods only, accepted when no required case gets worse.
@@ -63,8 +63,6 @@ performs poorly are welcome as [GitHub issues](https://github.com/dzyla/celeris/
   amyloid initial model tested beyond tau PHF.
 - **Multi-body refinement** (*later*). Behind: on EMPIAR-10180 the most mobile body stays below the consensus map by
   half-map FSC between 8 and 20 Å. Planned: improve the flexible bodies and move the job to alpha.
-- **Non-linear latent model (Manifold3D)** (*later*). Behind: not consistently better than Modes3D on EMPIAR-10076 and
-  EMPIAR-10180. Planned: keep it out of the New job list until it is.
 
 ## Tomography and subtomogram averaging
 

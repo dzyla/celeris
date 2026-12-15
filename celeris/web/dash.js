@@ -1463,10 +1463,10 @@ async function showJob(name, scroll = true, fresh = null) {
   const meta = jobs.find(x => x.name === j.name) || {};
   const s = j.summary || {};
   if (scroll && (CelerisRoute.wants(j.name, 'exemplar') || CelerisRoute.wants(j.name, 'view'))) prefetchMapView(j);
-  const warns = [...(s.warnings || []), ...sharpenWarns(s), ...((j.params || {}).purged ? [`This job's ${j.type === 'Extract' ? 'particle stacks' : 'micrographs'} were deleted to free disk space (purged), so they cannot be shown or used until rebuilt. Its statistics and tables are kept.`] : [])];
+  const warns = [...(j.unavailable ? [j.unavailable] : []), ...(s.warnings || []), ...sharpenWarns(s), ...((j.params || {}).purged ? [`This job's ${j.type === 'Extract' ? 'particle stacks' : 'micrographs'} were deleted to free disk space (purged), so they cannot be shown or used until rebuilt. Its statistics and tables are kept.`] : [])];
   j._warns = warns;                                     // the map page's Checks card takes them (stageVolume)
   // (an import's stand-in Import / MotionCtf / Extract: nothing to scan or continue - its maker made it whole)
-  const canRerun = !['Select'].includes(j.type) && !(j.imported && j.imported.made_by && ['Import', 'MotionCtf', 'Extract'].includes(j.type));
+  const canRerun = !j.unavailable && !['Select'].includes(j.type) && !(j.imported && j.imported.made_by && ['Import', 'MotionCtf', 'Extract'].includes(j.type));
   // a stopped / failed job nothing has used: Restart and Change settings run it again as itself (same number, the last
   // run's files to the Trash: scheduler.restart_in_place); movie jobs resume instead
   const inPlace = ['failed', 'cancelled'].includes(j.status) && !(types[j.type] || {}).restart_copy      // (scheduler.RESTART_COPY)
@@ -1859,6 +1859,9 @@ function renderStage(j) {
   if (viewer) { viewer.dispose(); viewer = null; }
   // an import's stand-ins without micrographs here (importinfo.py: the payload's `imported`): what they hold, in words
   const standIn = j.status === 'finished' && j.imported && j.imported.kind !== 'error' && !j.imported.show_panel;
+  // a job of a type this version does not have (the payload's `unavailable`): its numbers and figures, its files below;
+  // no type page (explorer, gallery) of its own
+  if (j.unavailable) return stageNumbers(st, j);
   if (j.type === 'Import' && standIn) return stageStandIn(st, j);           // web/pages.js
   if (j.type === 'Import') return stageImport(st, j);
   if (j.type === 'DownloadEMPIAR' && window.CelerisEmpiar && j.status !== 'queued')    // web/empiar.js: progress, the entry's metadata
@@ -2396,7 +2399,8 @@ const NUMLABEL = {
   core_probability: 'Probability for a state core', deconvolved: 'Noise deconvolved', dims: 'Latent dimensions used',
   directed: 'Direction known', direction_reason: 'Direction from', kt_kcal: ['kT', 'kcal/mol'], latent: 'Latent space from',
   latent_kind: 'Latent space kind', linear_order: 'States in a linear order', models_job: 'Models of the states',
-  noise_source: 'Noise from', reference_state: 'Reference state (number)', smoothing: 'Smoothing', states: 'States',
+  noise_source: 'Noise from', reference_state: 'Reference state (number)', route_source: 'States connected by',
+  smoothing: 'Smoothing', states: 'States',
   temperature_k: ['Temperature', 'K'],
   // ParticleCurve / BestMicrographs
   asu_per_particle: 'Asymmetric units per particle', asymmetric_units: 'Asymmetric units in all', b_a2: ['B-factor from the curve', 'Å²'],
@@ -2476,7 +2480,7 @@ const NUMLABEL = {
   cut_box: ['Box cut from the movies', 'px'], polish_pad: 'Padding factor', working_box: ['Box worked at', 'px'],
   half_maps_pad: 'Half maps: padding factor', optics_heldout_gain_pct: ['Optics: held-out fit gain', '%'],
   optics_heldout_z: 'Optics: held-out gain (z)', defocus_verdict: 'Per-particle defocus',
-  // maps and volumes (ImportMap, VolumeTools, ModelMap, Modes3D, ModeMaps, Manifold3D, MultiBody)
+  // maps and volumes (ImportMap, VolumeTools, ModelMap, Modes3D, ModeMaps, MultiBody)
   emdb_contour: 'Recommended contour (EMDB)', emdb_id: 'EMDB entry', half_maps: 'Half maps given', operation: 'Operation',
   reference: 'Reference', score_hand: 'Score, this hand', score_other_hand: 'Score, other hand',
   fsc_05_a: ['FSC with the reference, 0.5', 'Å'], fsc_0143_a: ['FSC with the reference, 0.143', 'Å'], filter: 'Filter', grid: 'Grid of',
@@ -4898,7 +4902,7 @@ function nyquistNote(j) {
     the resolution is a bound, not a measurement. Re-extract the particles at a smaller pixel size (a larger saved box) from this job's alignments and refine again to measure further.
     ${can ? `<button class="quiet nyqgo">Re-extract finer…</button>` : ''}</div>`;
 }
-const HALF_RECORD_JOBS = ['Refine3D', 'LocalRefine', 'Reconstruct', 'Sieve', 'InitialModel', 'HeteroRefine', 'Class3D', 'MultiBody', 'ModeMaps', 'Manifold3D', 'TomoRefine3D', 'TomoReconstructParticle', 'SubtomoRefine', 'Sharpen', 'DensityModify', 'ImportMap', 'VolumeTools', 'HelicalSearch', 'HelicalSymmetry'];
+const HALF_RECORD_JOBS = ['Refine3D', 'LocalRefine', 'Reconstruct', 'Sieve', 'InitialModel', 'HeteroRefine', 'Class3D', 'MultiBody', 'ModeMaps', 'TomoRefine3D', 'TomoReconstructParticle', 'SubtomoRefine', 'Sharpen', 'DensityModify', 'ImportMap', 'VolumeTools', 'HelicalSearch', 'HelicalSymmetry'];
 function validationNote(s, type) {
   const v = s && s.validation;
   if (!v || !VALWORD[v.status]) {
@@ -6200,19 +6204,6 @@ function nuRenamed(type, params) {
   return p;
 }
 
-// the retired Manifold3D deform model: a copy of such a job opens with model elastic (latent_dim 1-6)
-function deformRetired(type, params) {
-  if (type !== 'Manifold3D' || !params || !('model' in params || 'deform_epochs' in params)) return params;
-  const p = {...params};
-  delete p.deform_epochs;
-  if (p.model === 'deform') {
-    p.model = 'elastic';
-    if (p.latent_dim != null) p.latent_dim = Math.min(6, Math.max(1, +p.latent_dim));
-    delete p.n_ctrl;
-  }
-  return p;
-}
-
 // a job's parameters as its form shows them: a TomoPick / TomoHandPick made on a Denoise / TomoDewedge job has that job
 // as its tomograms input (params.tomograms is the TomoReconstruct behind it; jobspec.input_refs does the same)
 function formParams(j) {
@@ -6295,7 +6286,7 @@ function jobForm(type, params = {}, edit = null) {
   // the version of the job this form shows (access.check_rev): another user's change since is refused, not overwritten
   const seenRev = edit ? ((typeof jobPayload !== 'undefined' && jobPayload.get(ofProject(edit))) || {}).edit_rev ?? (jobs.find(x => x.name === edit) || {}).rev : undefined;
   if (type === 'SelectValues') return valuesPage();
-  params = deformRetired(type, nuRenamed(type, params));
+  params = nuRenamed(type, params);
   current = null; renderList();
   const t = types[type];
   if (!t) return jobPicker();
@@ -6346,9 +6337,13 @@ function jobForm(type, params = {}, edit = null) {
       const sv = f.means && Object.prototype.hasOwnProperty.call(f.means, mw) ? f.means[mw] : v;
       const hid = (f.hidden_choices || []).filter(([cv]) => String(cv) === String(sv)).map(([cv, cl, why]) => [cv, `${cl} (hidden: ${why})`]);
       const all = f.choices.concat(hid);
-      const alias = sv != null && sv !== '' && !all.some(([cv]) => String(cv) === String(sv))
-        && (f.accepts || []).map(x => String(x).toLowerCase()).includes(String(sv).toLowerCase());
-      const extra = alias ? [[sv, `${sv} (as given)`]] : [];
+      const offered = sv == null || sv === '' || all.some(([cv]) => String(cv) === String(sv));
+      const alias = !offered && (f.accepts || []).map(x => String(x).toLowerCase()).includes(String(sv).toLowerCase());
+      // a stored value this version does not offer (a retired method, seeds joint; "earlier": a job made before the
+      // setting, jobspec.settings_as_stored): shown and kept, so a save without choosing another is refused - never
+      // replaced unseen by the first choice
+      const extra = alias ? [[sv, `${sv} (as given)`]]
+        : !offered ? [[sv, `${sv === 'earlier' ? 'the earlier one' : sv} (not available in this version: choose another)`]] : [];
       return `<select id="${id}">${all.concat(extra).map(([cv, cl]) => `<option value="${esc(cv)}" ${String(cv) === String(sv) ? 'selected' : ''}>${esc(cl)}</option>`).join('')}</select>`;
     }
     const shown = Array.isArray(v) ? v.join(', ') : (v == null ? '' : v), num = f.kind === 'int' || f.kind === 'float';
@@ -7156,8 +7151,8 @@ function whenOn(f) {
   return f.when.values.map(x => String(x).toLowerCase()).includes(v);
 }
 // a setting whose default follows another setting (uimeta.DEFAULT_BY, f.default_by = {setting, values: {value: default}}):
-// when that setting changes, a value still at the old choice's default takes the new choice's (Manifold3D elastic:
-// latent_dim 8 -> 3); a value the user typed stays
+// when that setting changes, a value still at the old choice's default takes the new choice's; a value the user typed
+// stays
 function formDefaultBy(t) {
   (t.settings || []).filter(f => f.default_by).forEach(f => {
     const c = document.getElementById('f_' + f.default_by.setting), el = document.getElementById('f_' + f.name);

@@ -138,30 +138,21 @@ class HeteroRefineSettings(RefineCore):
                                     # when every reference is the same map and the poses come from a job, "references"
                                     # without poses (K copies of one map differ
                                     # by noise only: the first E-step split the heterogeneity benchmark's mixtures by
-                                    # noise, ARI 0.000 - 0.006), else "references". With start classes, class_prior and
-                                    # final_classes (heterogeneity benchmark, ARI seeds 0-2, before / after): 50/50
-                                    # 0.006 / 0.811, 80/20 0.001 / 0.827, 95/5 0.000 / 0.822, 60/30/10 0.000 / 0.645,
-                                    # EMPIAR-10076 0.603 / 0.747 (4 seeds); a one-state set not reproduced (the start
-                                    # classification kept on every case: Class3D's numbers). Job time (the start
-                                    # classification and the final choice; median of 3, idle-gated, one RTX PRO 4000)
-                                    # before / after: 50/50 58.1 / 66.6 s, 60/30/10 71.9 / 77.2 s, EMPIAR-10076
-                                    # subset 278.9 / 353.5 s (+7 - 27 %)
+                                    # noise, ARI 0.000 - 0.006), else "references"
     class_prior: bool = True        # with start classes: each particle's class by its fit plus the log of the classes'
                                     # shares (their populations as the prior, as Class3D's E-step); off (and with the
-                                    # references as given): by the fit alone, which let a small class gather particles
-                                    # that fit no class well (95/5 mixture from good classes: the 5 % class grew to 3,400
-                                    # particles for 2,000)
+                                    # references as given): by the fit alone, which lets a small class gather particles
+                                    # that fit no class well
     final_classes: bool = True      # with start classes: at the end the start classification's classes, maps, halves
                                     # and FSCs with the input poses (HETERO_FINAL_CHOICE: the refined poses' Class3D
-                                    # partition chosen by held-out fit won 7 of 22 benchmark runs and was worse on each).
+                                    # partition chosen by held-out fit: research only).
                                     # Not with helical classes, a focus mask, soft, drop_frac, a view limit or a set mask;
                                     # without poses there are no start classes, so it does not apply
     class_diff: bool = False        # each class's reference = the classes' mean + its difference from the mean filtered by
                                     # that difference's own half-set FSC (Class3D's diff_filter); off: the classes' half
                                     # maps (not FSC-weighted with several classes)
     start_res_a: float = 8.0        # ... the start classification's E-step resolution (A), also the refinement's first
-                                    # alignment resolution (from 20 A the classes of a good start mixed: near-true
-                                    # classes of a 95/5 mixture ARI 0.65 from 8 A, 0.46 from 20 A)
+                                    # alignment resolution
     decoy_res_a: float = 30.0       # "decoy" references keep the first reference only to this resolution (A)
     check_halves: bool = True       # say whether the class differences are in the data: each gold-standard half set is
                                     # classified by its own references only, so the class maps' differences from their
@@ -288,10 +279,8 @@ HETERO_NOPOSE_GLOBAL_AT = tuple(int(x) for x in os.environ.get("CELERIS_HETERO_N
                                # docs/wiki/class3d.md)
 HETERO_FINAL_CHOICE = None     # (research) HeteroRefine final_classes: None / "input" - the start classification with the
                                # input poses (default); "score" - the partition with the better held-out fit at the
-                               # input poses (the refined poses' Class3D partition or the start's, both scored alike:
-                               # chose the refined one on h1 (3 seeds), h2 (2 of 3) and EMPIAR-10076 (2 of 4), each worse
-                               # by ARI - 0.612 / 0.609 / 0.602 -> 0.585 / 0.579 / 0.589, 0.811 -> 0.761, 0.798 -> 0.735 -
-                               # and never better); "refined" - the refined poses' partition
+                               # input poses (the refined poses' Class3D partition or the start's, both scored alike);
+                               # "refined" - the refined poses' partition
 
 
 def hetero_start(s, poses_job, hspec, loaded) -> str:
@@ -473,7 +462,7 @@ def _hetero_helical_setup(project: Project, pj: Job, src, img, clf, s, hspec: li
 
 def focus_split_warnings(repro, split_ok) -> list:
     """The job warnings of a focused HeteroRefine's split verdict (summary split_reproduced), plain first words because
-    the mode splits even one state (a simulated one-state set: ~60 / 40): not reproduced -> the split may be noise;
+    the mode can split even one state: not reproduced -> the split may be noise;
     not measured -> said so (the focused Class3D its references came from quoted as that job's own verdict on its own
     partition, never as this result's)."""
     from .class3d import REPRO_MIN
@@ -525,8 +514,7 @@ def focus_difference_r(halves: list, shares, focus: torch.Tensor, box_a: float, 
     k_lo .. k_hi FIRST (k_lo: beyond every shell compared with the references both halves shared,
     focus_shared_shell), then multiplied by the focus mask grown by margin_px with a soft edge, and correlated with the
     other half's (denominator sqrt(p1) sqrt(p2)). Masking first (class_difference_r) spreads a difference held below
-    k_lo - one both halves inherit from the shared starts - into the band (a reproduction: r 0.003 unmasked, 0.910
-    masked). Returns dict(pairs, reproduced, band_a) as class_difference_r."""
+    k_lo - one both halves inherit from the shared starts - into the band. Returns dict(pairs, reproduced, band_a) as class_difference_r."""
     from .class3d import REPRO_MIN
     ex_ = set(int(k) for k in exclude)
     live = [k for k, h in enumerate(halves) if h is not None and k not in ex_]

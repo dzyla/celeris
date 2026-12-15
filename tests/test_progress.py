@@ -19,7 +19,7 @@ def test_steps_log_and_whole_job_estimate(tmp_path, monkeypatch):
         progress.stage("fit")
         lines = []
         monkeypatch.setattr(progress, "FIRST_S", 0.0)
-        st = progress.Steps(10, "image epochs", log=lines.append, tag="[flex]", what="epoch", steps_per=2, last=True)
+        st = progress.Steps(10, "image epochs", log=lines.append, tag="[fit]", what="epoch", steps_per=2, last=True)
         st.t0 -= 40.0                                       # 4 of 10 steps in 40 s: 60 s left
         progress._st["t_stage"] -= 40.0                     # (the stage began with the loop)
         st(4)

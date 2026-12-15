@@ -768,8 +768,7 @@ def test_a_selection_whose_catalog_row_was_not_kept_is_written_again(tmp_path, m
 
 
 def test_fixed_pose_jobs_and_symmetry_copies(P):
-    """Modes3D takes any job holding poses (a LocalRefine of a region, a SymExpand's copies), Manifold3D every one but
-    copies that share an image; a SymExpand job is a card of the particles chooser wherever its rows are taken
+    """Modes3D takes any job holding poses (a LocalRefine of a region, a SymExpand's copies); a SymExpand job is a card of the particles chooser wherever its rows are taken
     ("N symmetry copies (group) of M particles, from job X"), kept out (with the reason when given by API) where not."""
     prj, sx, sel = P["prj"], P["sx"], P["sel"]
     for k in ("lr", "lrs", "sx"):
@@ -777,10 +776,6 @@ def test_fixed_pose_jobs_and_symmetry_copies(P):
         assert j.params["poses"] == P[k].id, k
     j = jobs.new_job(prj, "Modes3D", {"particles": sel.id, "poses": sx.id})
     assert (j.params["particles"], j.params["poses"]) == (sel.id, sx.id)
-    j = jobs.new_job(prj, "Manifold3D", {"particles": P["lr"].id})
-    assert j.params["poses"] == P["lr"].id
-    with pytest.raises(ValueError, match="share each particle's image"):
-        jobs.new_job(prj, "Manifold3D", {"particles": sx.id})
     with pytest.raises(ValueError, match="sorts whole particles"):
         jobs.new_job(prj, "HeteroRefine", {"particles": sx.id}, {"references": [str(P["r3"].id)] * 2})
     with pytest.raises(ValueError, match="uses no 3D poses"):
@@ -796,8 +791,8 @@ def test_fixed_pose_jobs_and_symmetry_copies(P):
         assert c is not None, (t, i)
         assert c["copies"]["rows"] == 100 and "100 symmetry copies of 50 particles, from r3" in c["text"].replace(
             prj.job(P["r3"].id).name, "r3"), c["text"]
-    for t, i in (("Manifold3D", "particles"), ("Manifold3D", "poses"), ("HeteroRefine", "particles"),
-                 ("HeteroRefine", "poses"), ("Class2D", "particles"), ("ParticleSets", "particles")):
+    for t, i in (("HeteroRefine", "particles"), ("HeteroRefine", "poses"), ("Class2D", "particles"),
+                 ("ParticleSets", "particles")):
         assert sx.id not in [c["id"] for c in ji.candidates(prj, t, i)], (t, i)
 
 

@@ -126,7 +126,7 @@ A usual high-resolution loop is Refine3D, CtfRefine, Polish, Refine3D, and again
 
 - [[localrefine]] refines a masked region about a pivot point; [[subtract]] removes the rest of the particle from the
   images; [[symexpand]] makes one copy of every particle per symmetry operator, for asymmetric features.
-- [[multibody]] refines rigid bodies; [[modes3d]], [[manifold3d]] and [[modelmorph]] describe continuous motion.
+- [[multibody]] refines rigid bodies; [[modes3d]] and [[modelmorph]] describe continuous motion.
 
 ## 7. Maps and models
 

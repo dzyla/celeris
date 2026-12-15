@@ -1707,9 +1707,8 @@ def corrected_masked_fsc(h1: torch.Tensor, h2: torch.Tensor, mask: torch.Tensor,
 # At box 128 (k_l ~22, 0.5 % and 1 % masks) neither version read null halves finer: the exposure grows as fewer
 # Fourier samples per shell fall in the mask (small k_l, small mask), so coarse maps in tight masks (binned, stain,
 # subtomogram averages) are where the versions differ. Real half maps in their own masks (beta-gal 5k / 10k / 20k / 80k
-# / 153k, box 320, masks 2.1 %; T20S D7 3.4 %; our C3 set 1.1 % before and after CtfRefine; its Class3D's four
-# classes 0.9 - 1.3 %; each at the job's own bridge rule, remeasured): version 2 = version 1 on all 12 (no
-# two-shell dip); version 1 vs none: unchanged on 10, the two 1.1 % masks 2.965 -> 2.987 A and 2.882 -> 2.902 A.
+# / 153k, box 320, masks 2.1 %; T20S D7 3.4 %; our C3 set 1.1 % before and after CtfRefine; each at the job's own
+# bridge rule, remeasured): version 2 = version 1 on all 8 (no two-shell dip); version 1 vs none: unchanged on 6, the two 1.1 % masks 2.965 -> 2.987 A and 2.882 -> 2.902 A.
 # On for jobs that store it (maputil.fsc_leakage_version: job parameter fsc_leakage = the version, 1 or 2; a job made
 # before the parameter: none; CELERIS_FSC_LEAKAGE overrides: maputil). Jobs with fsc_relion also report RELION's
 # correction alone beside it (fsc_relion, fscset.relion_curve "corrected_relion"): relion_postprocess's number, 0.01 -
@@ -2527,6 +2526,34 @@ def _regularise_solve(vol: Volume, frac: float = 0.05, fsc: torch.Tensor | None 
     vol.solve(lam + 1e-6 * m.max() + 1e-30)     # + 1e-30: an empty volume solves to 0, not 0 / 0
 
 
+def shell_scaled_solve(vol: Volume):
+    """The back-projected sums divided by ONE number per shell, the shell's mean weight (the sampling density averaged
+    over the shell), not voxel by voxel: num / (mean den of the shell). Applies a covariance operator to a map with
+    the sampling density as a per-shell preconditioner (Class3D's variability start)."""
+    vol._acc()
+    vol._finish()
+    G, H = vol.G, vol.G // 2
+    n = int(_shells_at(G, vol.pad, vol.dev, 0, 1, H - 1, H, half=True).max()) + 1
+    wx = torch.full((H,), 2.0, device=vol.dev)
+    wx[0] = 1.0
+    den = vol.den.view(G, G, H)
+    s_num = torch.zeros(n, device=vol.dev, dtype=gpu.wide(vol.dev))
+    s_cnt = torch.zeros(n, device=vol.dev, dtype=gpu.wide(vol.dev))
+    sz = max(1, int(16e6 // (G * H)))
+    for z0 in range(0, G, sz):
+        z1 = min(G, z0 + sz)
+        sh = _shells_at(G, vol.pad, vol.dev, z0, z1, half=True).reshape(-1).long()
+        wv = wx.repeat((z1 - z0) * G)
+        s_num += torch.bincount(sh, weights=den[z0:z1].reshape(-1) * wv, minlength=n).to(s_num.dtype)
+        s_cnt += torch.bincount(sh, weights=wv, minlength=n).to(s_num.dtype)
+    m = (s_num / s_cnt.clamp_min(1)).float()
+    for z0 in range(0, G, sz):
+        z1 = min(G, z0 + sz)
+        sh = _shells_at(G, vol.pad, vol.dev, z0, z1, half=True).reshape(-1).long()
+        den[z0:z1] = m[sh].view(den[z0:z1].shape).to(den.dtype)
+    vol.solve(1e-6 * float(m.max()) + 1e-30)
+
+
 class NonFiniteMapError(RuntimeError):
     """A reconstruction's half map holds NaN / inf: no map, FSC or resolution may be made from it."""
 
@@ -3229,14 +3256,14 @@ def _cat_to(parts: list, dev):
     return tuple(torch.cat([p[i].to(dev) for p in parts]) for i in range(len(parts[0])))
 
 
-# refine_particles(global_method="bounded") runs fastsearch.bounded_search only at alignment resolutions finer than this
+# refine_particles(global_method="beam") runs fastsearch.beam_search only at alignment resolutions finer than this
 # (A); coarser, the grid's whole band is a few hundred frequencies and its search is cheaper (CB1, 91k particles, 6 A:
-# grid 10.3 s, bounded 21 s on an RTX 5090), and a particle moves there only when the grid's pose scores 3 above its own
-# (the grid's rule). Finer, every particle takes the bounded search's pose. Map-model FSC, Refine3D from a map with
-# global_every 10 (scripts/refine_presets_eval.py, RTX 5090; none / grid / bounded): HCN1 4.5-3.6 A 0.654 / 0.642 /
-# 0.629, beta-gal 3.5-2.8 A 0.490 / 0.453 / 0.491, CB1 4.0-3.3 A 0.596 / 0.579 / 0.612. The +3 rule on the bounded passes
+# grid 10.3 s, beam 21 s on an RTX 5090), and a particle moves there only when the grid's pose scores 3 above its own
+# (the grid's rule). Finer, every particle takes the beam search's pose. Map-model FSC, Refine3D from a map with
+# global_every 10 (scripts/refine_presets_eval.py, RTX 5090; none / grid / beam): HCN1 4.5-3.6 A 0.654 / 0.642 /
+# 0.629, beta-gal 3.5-2.8 A 0.490 / 0.453 / 0.491, CB1 4.0-3.3 A 0.596 / 0.579 / 0.612. The +3 rule on the beam passes
 # too moves ~0.1 % of particles and reads as none (0.652 / 0.485 / 0.591).
-BOUNDED_FROM_A = 5.0
+BEAM_FROM_A = 5.0
 
 
 def global_search_multi(clf, idx, A, t, refs, half, res_a, step_deg, sigma2=None, particle_scales=None, **kw):
@@ -4874,10 +4901,11 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
     (helical.screw_map) on the shells coarser than relax_register_res.
     global_at: iterations (1-based) before which every particle also gets an exhaustive orientation search at
     global_res (single model); a particle takes the global pose if it fits better than its current one.
-    global_method "grid" (that search: every orientation of the grid over the whole band) or "bounded"
-    (fastsearch.bounded_search: the grid screened at a coarse band, survivors refined coarse to fine with their shifts;
-    every particle takes the pose found, so a start pose fitted to the old reference's noise is not favoured);
-    global_low_weight: the bounded search's weight of the band coarser than 10 A in its final choice.
+    global_method "grid" (that search: every orientation of the grid over the whole band) or "beam"
+    (fastsearch.beam_search: the grid screened at a coarse band, the best candidates refined coarse to fine with their
+    shifts; every particle takes the pose found, so a start pose fitted to the old reference's noise is not favoured;
+    "bounded", its earlier name, runs it too); global_low_weight: the beam search's weight of the band coarser than
+    10 A in its final choice.
     settle_from (FAST_STEPS): the first iteration (1-based) whose pass may count as settled, so the step keeps its
     starting size until then (jobs.MAP_START_SETTLE: Refine3D from a map alone).
     step_min: the finest angular step (deg). step_min_auto (the min_step_deg setting "auto"): a pass at the finest step
@@ -5064,7 +5092,7 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
     and chosen; None without seed_starts.
     anneal_basins (one model, hard model choice, not helical, no Ewald, no search limits; off by default): annealed
     multi-basin marginalisation - an int (the first that many iterations), True, or a dict over annealmarg.DEFAULTS.
-    Before the local search of each of its iterations every particle gets the k best distinct poses of the bounded
+    Before the local search of each of its iterations every particle gets the k best distinct poses of the beam
     global search over all orientations and a wide shift range plus its current pose (fastsearch.basin_candidates;
     each half set against its own reference), with weights exp(2 (l - l_max) / T) at the iteration's temperature
     (annealmarg.basin_weights; T falls from t_start to t_end = 2, the local marginalisation's). The particle's pose
@@ -5100,8 +5128,10 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
     mask_tighten = tighten_mode(mask_tighten)       # an unknown mode fails here, not after the first iterations
     if mask_grow is None:
         mask_grow = mask_grow_on()
-    if global_method not in ("grid", "bounded"):
-        raise ValueError(f"global_method {global_method!r}: 'grid' or 'bounded'")
+    if global_method == "bounded":                  # the beam search's earlier name (jobs, scripts and calls before)
+        global_method = "beam"
+    if global_method not in ("grid", "beam"):
+        raise ValueError(f"global_method {global_method!r}: 'grid' or 'beam'")
     if mask_tighten != "off" and isinstance(solvent_mask, str):
         log(f"[3d] dynamic mask tightening: {mask_tighten}")
     dev = clf.dev
@@ -7167,13 +7197,13 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                 g_step = global_step(g_res, diam, n_ops=len(g_ops) if g_ops is not None else 1)
                 tg = time.perf_counter()
                 gs_ = slice(0, n_e)         # (coarse_sample: before coarse_until, the sample's rows)
-                bounded_ = global_method == "bounded" and g_res < BOUNDED_FROM_A
-                if bounded_:
+                beam_ = global_method == "beam" and g_res < BEAM_FROM_A
+                if beam_:
                     from . import fastsearch as fs_
-                    Ag, llg, llc, tg_ = fs_.bounded_search_multi(
+                    Ag, llg, llc, tg_ = fs_.beam_search_multi(
                         clf, idx[:n_e], A[gs_, 0], t[gs_, 0], refs[0], half[:n_e], g_res, g_step, sigma2, box=b,
                         log=log, particle_scales=pscale[gs_], ops=g_ops, ori_prior=ori_prior, tilt_limit=tl_,
-                        opts=fs_.BoundedOptions(low_weight=float(global_low_weight)))
+                        opts=fs_.BeamOptions(low_weight=float(global_low_weight)))
                     # every candidate came from the whole grid and the polish: the pose found is taken (no margin for
                     # the start pose, whose score against this reference includes its fit to the reference's noise)
                     take = torch.ones(n_e, dtype=torch.bool, device=Ag.device)
@@ -7192,9 +7222,9 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                     Ae_[take] = Ag[take]
                     del Ae_
                     big = d > 3 * g_step
-                    log(f"[3d] {'bounded ' if bounded_ else ''}global search at {g_res:.0f} A "
+                    log(f"[3d] {'beam ' if beam_ else ''}global search at {g_res:.0f} A "
                         f"({g_step:.1f} deg): {float(take.float().mean()) * 100:.1f}% of particles "
-                        f"{'took the pose found' if global_method == 'bounded' else 'improved'}, {float(big.float().sum()) / n_e * 100:.1f}% moved to a different view "
+                        f"{'took the pose found' if beam_ else 'improved'}, {float(big.float().sum()) / n_e * 100:.1f}% moved to a different view "
                         f"({time.perf_counter() - tg:.1f}s)")
                 step = max(step, g_step / 2)                                 # resume local search around the new poses
                 floor_hit = False           # a coarser grid again: the posterior floor is found anew
@@ -9177,6 +9207,8 @@ def run(clf, result, outdir: str, prm: AbinitioParams | None = None, classes=Non
     import json
     import os
     prm = prm or AbinitioParams()
+    from .jobs_initial import seeds_refusal
+    seeds_refusal(prm.seeds)                        # (seeds joint: refused, never run as another route)
     os.makedirs(outdir, exist_ok=True)
     dev = clf.dev
     box_a, diam = clf.box_a, clf.p.diameter_a
@@ -9379,7 +9411,7 @@ def run(clf, result, outdir: str, prm: AbinitioParams | None = None, classes=Non
     relaxed_from = prm.relax_from.upper() if prm.relax_from and prm.sym.upper() == "C1" else None
     if relaxed_from == "C1":
         relaxed_from = None
-    independent = M > 1 and prm.seeds in ("independent", "joint") and not relaxed_from
+    independent = M > 1 and prm.seeds == "independent" and not relaxed_from
     zk_ind = None
     if independent:
         vols_cls, Ak, cc, zk_ind, (maps, A, t, z, fs, res, vols) = independent_models(prm.sym)

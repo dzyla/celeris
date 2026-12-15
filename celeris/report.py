@@ -316,6 +316,7 @@ def _with_defaults(j: Job) -> dict:
             out[f.name] = f.default
         elif f.default_factory is not dataclasses.MISSING:
             out[f.name] = f.default_factory()
+    out.update(getattr(cls, "STORED_ONLY", None) or {})   # (not stored: what it meant then - jobspec.settings_as_stored)
     return {**out, **dict(j.params)}
 
 

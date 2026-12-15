@@ -592,7 +592,9 @@ def test_download_limits(tmp_path, monkeypatch):
     import io
     import urllib.request
     from celeris import modelval as mv
-    from celeris import voltools
+    from celeris import siteconfig, voltools
+    # no administrator's policy: the machine's own (C:\ProgramData\Celeris on a Windows runner) refused downloads there
+    monkeypatch.setattr(siteconfig, "_TEST_PATH", str(tmp_path / "no_policy" / "celeris.yaml"))
     big = gzip.compress(b"_atom_site.\n" + b"x" * 3_000_000)
 
     class R(io.BytesIO):

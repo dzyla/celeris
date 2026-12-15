@@ -345,13 +345,10 @@ WHEN: dict[str, dict] = {
         "The class table (particles, share, resolution, the *Half sets* column per class); then a Select of the "
         "user's classes and **3D refinement**.",
         # guide-spa "3D classification": decoys 76 % vs 51 % in one class
-        # focused mode: accepted as fhr7 on 6CVM / 4YG2
-        # simulations at EMPIAR-10204's SNR and EMPIAR-10076 / 10180; one-state set split 60 / 40 and 64 / 36; its half
-        # check is unmeasured with relax_sym (the registration uses every shell), C1 two-state r 0.59
+        # focused mode: its half check is unmeasured with relax_sym (the registration uses every shell)
         "Each class has its own half-set label; the job's label is its weakest class's. Which class is good is the "
-        "user's choice. A `focus_mask` (focused multi-model refinement) is experimental: its classification passed "
-        "an acceptance on simulated and EMPIAR data, but it splits even one state (60 / 40 on a simulated one-state "
-        "set), and its `split_reproduced` is a diagnostic, not a validation - with `relax_sym` it is not measured "
+        "user's choice. A `focus_mask` (focused multi-model refinement) is experimental: it can split even one state, "
+        "and its `split_reproduced` is a diagnostic, not a validation - with `relax_sym` it is not measured "
         "(symmetry registered between halves)."),
     "Class3D": W(
         "A consensus map is blurred by states: sort particles at fixed poses (preset **See the diversity (K 5, "
@@ -361,12 +358,9 @@ WHEN: dict[str, dict] = {
         "Particles with consensus poses from a refinement; a Create mask job for focused work.",
         "`reproducibility` (from `check_halves`), the class table and maps; then a Select and a refinement of the "
         "chosen class from another reference or without poses before reporting its resolution.",
-        # Class3D: two states r 0.64-0.72, one state 0.00-0.06; CB1 equal classes 0.00-0.02 were noise
-        # hetero separation test bed: unmasked o20 / o50 / h05 / h10 / n00 (region invisible without a mask)
-        "Equal sizes and posteriors near 0.8 do not show a real split (simulated one state: r 0.00-0.06, two "
-        "states 0.64-0.72). Without a mask a class may end nearly empty when the difference is not visible over the "
-        "whole particle: classify that region with a focus mask. Class FSCs are selection-biased (`validation` "
-        "unknown)."),
+        "Equal sizes and confident posteriors do not show a real split: the halves' `reproducibility` does. A "
+        "difference confined to one region may not separate over the whole particle: classify that region with a "
+        "focus mask. Class FSCs are selection-biased (`validation` unknown)."),
     "LocalRefine": W(
         "After a consensus refinement, one region (a flexible domain) should be refined on its own with a focus "
         "mask.",
@@ -481,8 +475,9 @@ WHEN: dict[str, dict] = {
     # --------------------------------------------------------------------------------------------------- variability
     "Modes3D": W(
         "After a consensus refinement, to see continuous flexibility at fixed poses.",
-        "The poses are poor or the particles still hold junk (the modes then describe that), or discrete states are "
-        "expected and **3D classification** answers the question.",
+        "The poses are poor or the particles still hold junk (the modes then describe that), discrete states are "
+        "expected and **3D classification** answers the question, or the particles are subtomogram tilt stacks (not "
+        "available in this version).",
         "Particles and a consensus refinement (optionally a mask).",
         "Each mode's half-set |cc| (below 0.5: noise) and the volume explorer; then **Variability maps & clusters**.",
         "Only reproducible modes mean anything; a mode can follow defocus or views (the artefact check on the page)."),
@@ -492,19 +487,13 @@ WHEN: dict[str, dict] = {
         "A Modes3D job.",
         "The movie / bin maps; clusters can be selected (the user's choice) and refined.",
         "Class FSCs of clusters are selection-dependent (`validation` unknown)."),
-    "Manifold3D": W(
-        "Hidden and experimental: only when the user asks for a non-linear latent model.",
-        "In every routine case: it was not consistently better than **Modes3D (modes of variation)** on EMPIAR-10076 "
-        "and EMPIAR-10180, and is hidden from the New job list for that reason.",
-        "Particles and a consensus refinement.",
-        "The half-set agreement (`half_check`); check its clusters with Modes3D or Class3D.",
-        "Hidden from the New job list; a low half agreement means the latent space holds noise."),
     "StatePathway": W(
         "A Modes3D job whose first mode reproduces: populations, barriers and the order of states along it.",
         "No mode reproduces (|cc| below 0.5), or the free energies would be reported without the equilibrium-quench "
         "assumption stated.",
-        "A Modes3D job (or a Manifold3D job above its agreement); optionally an atomic model and a 3D classification.",
-        "State populations with errors, barriers, the path; the direction only from `anchor_state` / `anchor_chain`.",
+        "A Modes3D job; optionally an atomic model and a 3D classification.",
+        "State populations with errors, barriers, the route (states joined by their distances in the latent space, or "
+        "`route_order`) with G read along it; the direction only from `anchor_state` / `anchor_chain`.",
         "Free energies assume the particles were in equilibrium before plunging; the job does not test it."),
     "ModelMorph": W(
         "An atomic model should be read along a reproducible motion (a path, series or bins).",
@@ -512,8 +501,7 @@ WHEN: dict[str, dict] = {
         "A Variability maps & clusters job (or Modes3D) and a model placed in the consensus map (**Fit model into "
         "map** / **Refine model in map**).",
         "Per-frame CC_mask, displacement per residue, rigid bodies and hinges; morph.cxc for ChimeraX.",
-        # ModelMorph: a series along a mode recovered 5.5 of 12 deg (frames cross-fade)
-        "Angles from a series along a mode are lower bounds (a simulated 12° turn came back as 5.5°)."),
+        "Angles from a series along a mode are lower bounds (the series' frames cross-fade between the states)."),
     "MultiBody": W(
         "Experimental: a consensus map with one sharp and one blurred domain that moves as a rigid body.",
         "The motion is not rigid-body, or one focused **Local refinement** of the blurred part answers the question.",

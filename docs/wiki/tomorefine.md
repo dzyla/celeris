@@ -163,7 +163,7 @@ table (columns `particle_scale`, `particle_weight`), the summary (median, 5 - 95
 figure particle_scale.png (histogram, scale against fit and against the particle's mean defocus). A
 **Subtomogram reconstruction** at these poses applies the scales and weights, so it remakes this job's map; a
 refinement continued from these poses starts from them when `particle_scale` is on and does not use them when it is
-off. Subtomogram 3D classification, modes of variation and the tilt fits do not apply them; their logs say so. With
+off. Subtomogram 3D classification and the tilt fits do not apply them; their logs say so. With
 `join_halves_a` the scales are fitted only in the shells finer than it, where each half set's reference is its own,
 and helical segments that the polarity vote turns keep the scale and weight they had.
 

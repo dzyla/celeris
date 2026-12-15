@@ -2179,7 +2179,7 @@ def subtract_loaded(project: Project, clf, idx: torch.Tensor, A: torch.Tensor, t
         clf._packed.sync()
     # g in the particle box's units: a projection's amplitude grows with the box it is made at (_BandVolume) while the
     # loaded spectra do not (norm="forward" crops), so g fitted on a working box b holds a factor B / b - the same
-    # subtraction, reported comparably (Modes3D at box 116 read 4.13 where its LocalRefine at the full 450 read 1.07)
+    # subtraction, reported comparably whatever working box the job used
     unit = b / float(getattr(clf, "B_full", b) or b)
     k_mid = (k_lo + k_hi) // 2
     out = dict(map=rj.name, cls=int(cls), map_res_a=round(res, 2), scale_median=round(float(np.median(a_all)), 4),

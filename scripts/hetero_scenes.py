@@ -3,29 +3,25 @@
 # Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
 # terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
-"""Manifold3D (celeris/manifold.py) on simulated particles with a known answer, against Modes3D + a Gaussian mixture.
+"""Simulated heterogeneity scenes with a known answer, for scripts/covmodes_eval.py (Modes3D on synthetic particles).
 
 Particle: 14 blobs (base) + domain X (three blobs, present or absent: an assembly state) + domain Y (three blobs that
-move by u x 24 A). States: 0 = base + Y at rest; 1 = base + X + Y at rest; 2 = base + X + Y moved, u ~ U(0.4, 1.4)
-(a continuum 10-34 A from state 1's position).
+move by u x 24 A). Scene easy: 0 = base + Y at rest; 1 = base + X + Y at rest; 2 = base + X + Y moved,
+u ~ U(0.4, 1.4) (a continuum 10-34 A from state 1's position). Scene hard: six assembly states and an arm swinging
+50 degrees.
 Random orientations, shifts, CTF (defocus 1-2.5 um), white noise at the given per-pixel SNR (signal variance /
-noise variance in the box). The particles are given at their true poses.
+noise variance in the box). The particles are given at their true poses (simulate).
 
-Scores: latent clusters vs the states (adjusted Rand index, purity; Gaussian mixture of 3 on the latent points),
+Scores (evaluate): latent clusters vs the states (adjusted Rand index, purity; Gaussian mixture on the latent points),
 the motion (state-2 particles: R^2 of u predicted from the latent point by k-nearest neighbours on held-out
 particles), maps vs truth (the model's map at the mean latent point of each state / of five u bins of state 2,
-against the true map: correlation in the particle sphere and FSC 0.5 resolution), time, GPU memory.
-
-    python scripts/manifold_eval.py --n 20000 --snr 0.1 --out /path/result.json
+against the true map: correlation in the particle sphere and FSC 0.5 resolution).
 """
 from __future__ import annotations
 
-import argparse
-import json
 import math
 import os
 import sys
-import time
 from types import SimpleNamespace
 
 import numpy as np
@@ -35,7 +31,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from celeris import abinitio as ab                  # noqa: E402
 from celeris import gpu                             # noqa: E402
-from celeris import manifold as mf                  # noqa: E402
 from celeris import modes as md                     # noqa: E402
 from celeris.engine import Optics, ctf_2d, freqs, ft_resize   # noqa: E402
 
@@ -126,49 +121,7 @@ class Hard:
         return np.ones(len(st), bool)
 
 
-_h = np.random.default_rng(11)
-# the hinge scene: a body and an arm of small blobs (sd 0.6-0.9 px of the 64 box: detail to ~5 A at 2 A / px), the arm
-# turning about a hinge axis along z by u x 30 deg, u ~ U(-1, 1) (its tip moves ~ +-14 px = +-56 A at 4 A / px units)
-HBODY = [(float(_h.uniform(-17, 7)), float(_h.uniform(-11, 11)), float(_h.uniform(-10, 10)),
-          float(_h.uniform(0.6, 0.9)), float(_h.uniform(0.7, 1.2))) for _ in range(90)]
-HARM = [(float(_h.uniform(9, 27)), float(_h.uniform(-3.5, 3.5)), float(_h.uniform(-4, 4)),
-         float(_h.uniform(0.6, 0.9)), float(_h.uniform(0.7, 1.2))) for _ in range(36)]
-HHINGE = np.array([8.0, 0.0, 0.0])
-
-
-class Hinge:
-    """One body and an arm turning about a hinge (axis z through (8, 0, 0)) by u x 30 deg, u ~ U(-1, 1): continuous
-    motion only, with high-resolution detail in both parts (the motion-compensated map's test)."""
-    name, n_states, probs = "hinge", 1, (1.0,)
-    deg = 30.0
-
-    def u_of(self, state, rng):
-        return rng.uniform(-1, 1, len(state))
-
-    def blobs(self, state, u):
-        return HBODY + _rotz(HARM, HHINGE, self.deg * u)
-
-    def arm(self, u=0.0):
-        return _rotz(HARM, HHINGE, self.deg * u)
-
-    def groups(self, st, u):
-        edges = np.linspace(-1, 1, 6)
-        return [(f"u{k}", (u >= edges[k] - 1e-6) & (u <= edges[k + 1] + 1e-6), 0, float(0.5 * (edges[k] + edges[k + 1])))
-                for k in range(5)]
-
-    def motion_set(self, st):
-        return np.ones(len(st), bool)
-
-
-class ArmOnly(Hard):
-    """The hard scene's state 0 alone (the arm swinging +-50 deg about its hinge on the base) (scripts/elastic_eval.py --scene arm)."""
-    name, probs = "arm", (1.0, 0, 0, 0, 0, 0)
-
-    def arm(self, u=0.0):
-        return _rotz(ARM, HINGE, 50.0 * u)
-
-
-SCENES = dict(easy=Easy, hard=Hard, hinge=Hinge, arm=ArmOnly)
+SCENES = dict(easy=Easy, hard=Hard)
 
 
 def truth_map(scene, state: int, u: float, b: int):
@@ -312,85 +265,3 @@ def evaluate(Z, maps_of, truth, b, apix, sph, scene):
     out["map_dcc_mean"] = round(float(np.mean([v["dcc"] for v in ms.values()])), 4)
     out["map_fsc05_mean_a"] = round(float(np.mean([v["fsc05_a"] for v in ms.values()])), 2)
     return out
-
-
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--n", type=int, default=20000)
-    ap.add_argument("--snr", type=float, default=0.1)
-    ap.add_argument("--box", type=int, default=64)
-    ap.add_argument("--filter", type=float, default=10.0)
-    ap.add_argument("--latent", type=int, default=8)
-    ap.add_argument("--basis", type=int, default=16)
-    ap.add_argument("--rounds", type=int, default=3)
-    ap.add_argument("--epochs", type=int, default=40)
-    ap.add_argument("--ppca-particles", type=int, default=0, help="PPCA start on a subset of this many (0: all)")
-    ap.add_argument("--modes", default="3", help="Modes3D baselines: numbers of modes (e.g. 3,8)")
-    ap.add_argument("--halves", action="store_true")
-    ap.add_argument("--probs", default="", help="state shares (e.g. 0,1,0 for the easy scene: no heterogeneity)")
-    ap.add_argument("--scene", default="easy", choices=list(SCENES))
-    ap.add_argument("--out", default="")
-    a = ap.parse_args()
-    dev = gpu.default()
-    if gpu.is_gpu(dev):
-        torch.cuda.reset_peak_memory_stats()
-    t0 = time.time()
-    probs = [float(x) for x in a.probs.split(",")] if a.probs else None
-    scene = SCENES[a.scene]()
-    clf, A, t, truth = simulate(a.n, a.snr, a.box, scene=scene, probs=probs)
-    print(f"simulated {a.n} particles in {time.time() - t0:.1f}s", flush=True)
-    idx = torch.arange(a.n)
-    res = {}
-    # ---- baselines: Modes3D (PPCA) with K modes + mixture on its coordinates
-    for K in [int(x) for x in str(a.modes).split(",") if x]:
-        t1 = time.time()
-        r0 = md.solve(clf, idx, A, t, n_comp=K, filter_res_a=a.filter, n_iter=20, log=lambda *x: None)
-        tb = time.time() - t1
-        b, apix = r0["b"], r0["apix"]
-        sph = ab.sphere_mask(b, clf.p.diameter_a / 2 / apix, 3.0, dev).cpu()
-        W0 = (r0["basis"] * r0["sd"].to(r0["basis"].device)[:, None, None, None]).cpu()
-        mean0 = r0["mean"].cpu()
-        res[f"modes3d_K{K}"] = dict(evaluate(r0["z"].numpy(), lambda z: mean0 + torch.einsum(
-            "k,kxyz->xyz", torch.as_tensor(z).float(), W0), truth, b, apix, sph, scene), seconds=round(tb, 1))
-        print(f"Modes3D K{K}:", json.dumps({k: v for k, v in res[f"modes3d_K{K}"].items() if k != "maps"}), flush=True)
-        del r0, W0
-    # ---- Manifold3D
-    t1 = time.time()
-    r = mf.solve(clf, idx, A, t, latent_dim=a.latent, n_basis=a.basis, filter_res_a=a.filter, rounds=a.rounds,
-                 epochs=a.epochs, ppca_particles=a.ppca_particles, log=print)
-    tm = time.time() - t1
-    maps = r["maps"].cpu()
-    dec = r["decoder"].cpu()
-    Z = r["m"].cpu().numpy()
-    b, apix = r["b"], r["apix"]
-    sph = ab.sphere_mask(b, clf.p.diameter_a / 2 / apix, 3.0, dev).cpu()
-    res["manifold"] = dict(evaluate(Z, lambda z: mf.volume_at(maps, dec, z), truth, b, apix, sph, scene),
-                           seconds=round(tm, 1))
-    r["decoder"].to(dev)
-    print("Manifold3D:", json.dumps({k: v for k, v in res["manifold"].items() if k != "maps"}), flush=True)
-    if a.halves:
-        t1 = time.time()
-        hs = []
-        for hh in (0, 1):
-            sel = idx[hh::2]
-            hs.append(mf.solve(clf, sel, A[sel], t[sel], latent_dim=a.latent, n_basis=a.basis, filter_res_a=a.filter,
-                               rounds=a.rounds, epochs=a.epochs, mask=r["mask"], log=lambda *x: None, seed=hh + 1,
-                               ppca_particles=a.ppca_particles))
-        e1 = mf.embed(hs[0], clf, idx, A, t, log=lambda *x: None)
-        e2 = mf.embed(hs[1], clf, idx, A, t, log=lambda *x: None)
-        ag = mf.half_agreement(hs[0]["maps"], hs[0]["decoder"], e1["m"], hs[1]["maps"], hs[1]["decoder"], e2["m"],
-                               r["mask"])
-        res["halves"] = dict(agreement=ag["agreement"], per_particle_median=ag["per_particle_median"],
-                             seconds=round(time.time() - t1, 1))
-        print("halves:", res["halves"], flush=True)
-    if gpu.is_gpu(dev):
-        res["peak_gpu_gb"] = round(torch.cuda.max_memory_allocated() / 1e9, 2)
-    res["settings"] = vars(a)
-    print(json.dumps(res, indent=1))
-    if a.out:
-        with open(a.out, "w") as f:
-            json.dump(res, f, indent=1)
-
-
-if __name__ == "__main__":
-    main()

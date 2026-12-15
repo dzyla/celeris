@@ -180,7 +180,6 @@ session.</figcaption>
 <div class="reel">
 <div role="tablist" aria-label="Parts of Celeris" aria-orientation="vertical">
 <button role="tab" type="button" id="t-spa" aria-selected="true" aria-controls="stage" data-loop="spa"><span class="t">Single particle</span><span class="d">TRPV1 to 2.76 Å from 1,200 micrographs</span></button>
-<button role="tab" type="button" id="t-heterogeneity" aria-selected="false" aria-controls="stage" tabindex="-1" data-loop="heterogeneity"><span class="t">Heterogeneity</span><span class="d">The spliceosome in motion</span></button>
 <button role="tab" type="button" id="t-tomography" aria-selected="false" aria-controls="stage" tabindex="-1" data-loop="tomography" data-src="assets/release/launch_sta_ribosome"><span class="t">Tomography and STA</span><span class="d">Ribosomes in bacterial lamellae</span></button>
 <button role="tab" type="button" id="t-cells" aria-selected="false" aria-controls="stage" tabindex="-1" data-loop="cells" data-src="assets/release/launch_lamella_2dtm"><span class="t">Template matching in cells</span><span class="d">Ribosomes in a lamella image</span></button>
 <button role="tab" type="button" id="t-helical" aria-selected="false" aria-controls="stage" tabindex="-1" data-loop="helical" data-src="assets/release/launch_pilus"><span class="t">Helical</span><span class="d">A type IVb pilus from movies to map</span></button>
@@ -203,8 +202,6 @@ session.</figcaption>
 <div class="cap" id="reel-cap">
 <div data-cap="spa"><h3>Single-particle refinement</h3>
 <p>TRPV1 in a nanodisc at 2.76 Å, coloured by local resolution (EMPIAR-10059). <a href="single-particle.html">Single particle</a></p></div>
-<div data-cap="heterogeneity" hidden><h3>Heterogeneity</h3>
-<p>The main motion of the spliceosome from an elastic model (EMPIAR-10180). <a href="single-particle.html#hetero">Heterogeneity</a></p></div>
 <div data-cap="tomography" hidden><h3>Tomography and subtomogram averaging</h3>
 <p>Ribosomes in <i>E. coli</i> lamellae, from tilt series to the subtomogram average (EMPIAR-11983). <a href="tomography.html">Tomography</a></p></div>
 <div data-cap="cells" hidden><h3>Template matching in cells</h3>
@@ -334,12 +331,13 @@ tomography, helical processing, Live and model building are experimental. <a hre
 </div>
 <div>
 <h2>Citing Celeris</h2>
-<p>Cite the repository and the methods behind each job; <code>celeris cite</code> lists them.</p>
+<p>Cite the archived version you used (every version, each with its own DOI: <a href="https://doi.org/10.5281/zenodo.25214788">doi:10.5281/zenodo.25214788</a>) and the methods behind each job; <code>celeris cite</code> lists them.</p>
 <div class="code"><pre>@software{celeris,
   author  = {Zyla, Dawid S.},
   title   = {Celeris: GPU cryo-EM processing in PyTorch},
   year    = {2026},
-  version = {0.4.0},
+  version = {0.4.1},
+  doi     = {10.5281/zenodo.25214788},
   url     = {https://github.com/dzyla/celeris}
 }</pre></div>
 </div>

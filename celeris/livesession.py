@@ -3647,12 +3647,11 @@ def _cancel_waiting(t: _Tick, sel: Job, why: str):
 
 def _ab_min_classes(t: _Tick) -> int:
     """The classes a selection must hold for the ab initio stage's InitialModel: abinitio.MIN_START_CLASSES from 2D
-    classes (start auto / classes); 1 when its settings start from the particles (or seeds joint), or when the ab
-    initio stage does not run."""
+    classes (start auto / classes); 1 when its settings start from the particles, or when the ab initio stage does not
+    run."""
     a = t.st["abinitio"]
     st = a["options"].get("settings") or {}
-    if a["state"] != "running" or str(st.get("start") or "auto").lower() == "particles" or (
-            int(st.get("n_models") or 1) > 1 and str(st.get("seeds") or "").lower() == "joint"):
+    if a["state"] != "running" or str(st.get("start") or "auto").lower() == "particles":
         return 1
     from .abinitio import MIN_START_CLASSES
     return MIN_START_CLASSES

@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License: noncommercial use, commercial licence for for-profit use" src="https://img.shields.io/badge/license-noncommercial%20%7C%20commercial%20by%20licence-0a8a9e"></a>
+  <a href="https://doi.org/10.5281/zenodo.25214788"><img alt="DOI 10.5281/zenodo.25214788 (all versions)" src="https://zenodo.org/badge/DOI/10.5281/zenodo.25214788.svg"></a>
   <img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-b26b00">
   <img alt="Python 3.12" src="https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white">
   <img alt="PyTorch 2.6 or newer" src="https://img.shields.io/badge/PyTorch-%E2%89%A5%202.6-EE4C2C?logo=pytorch&logoColor=white">
@@ -185,7 +186,7 @@ listed in [docs/status.md](docs/status.md#measured-gaps-to-cryosparc-and-phenix)
   are the parts used and measured most.
 - Experimental: Tomography, helical processing, Atomic-model fitting and building from a sequence, the ligand,
   unexplained-density and interface reports, Live processing during collection, Multi-body refinement, focused
-  heterogeneous refinement, the non-linear latent model (Manifold3D), optics fitted by CTF refinement and EER movies.
+  heterogeneous refinement, optics fitted by CTF refinement and EER movies.
 - Automated processing does not yet give a correct map on every data set. Given only the acquisition values, the
   particle diameter and the symmetry, a series of jobs without class selection gave a correct map on 4 of 5 public
   data sets, and passed the full rule, which adds a quality condition, on 3 of 5. Live sessions set to run without
@@ -254,14 +255,16 @@ third-party work Celeris contains or reimplements, with the notices their licenc
 ### Citing Celeris
 
 No paper on Celeris has been published yet; a preprint will be listed here when it is out. Work that uses Celeris
-should cite the repository (also in [CITATION.cff](CITATION.cff), GitHub's "Cite this repository"):
+should cite the archived version it used. Every version is archived at Zenodo, doi:[10.5281/zenodo.25214788](https://doi.org/10.5281/zenodo.25214788),
+where each version's own DOI is listed; also in [CITATION.cff](CITATION.cff), GitHub's "Cite this repository":
 
 ```bibtex
 @software{celeris,
   author  = {Zyla, Dawid S.},
   title   = {Celeris: GPU cryo-EM processing in PyTorch},
   year    = {2026},
-  version = {0.4.0},
+  version = {0.4.1},
+  doi     = {10.5281/zenodo.25214788},
   url     = {https://github.com/dzyla/celeris}
 }
 ```

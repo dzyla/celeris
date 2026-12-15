@@ -799,7 +799,7 @@ def spec():
                    "rounds, keep the round with the best "
                    "map in one fixed mask (CryoSieve's idea)", SieveSettings,
                    (Input("refine", ("Refine3D", "LocalRefine", "Reconstruct", "InitialModel", "Sieve"), kind="particles",
-                          require=("poses", "map"), also=("CtfRefine", "Polish", "Select"), exclude=("ModeMaps", "Manifold3D"),
+                          require=("poses", "map"), also=("CtfRefine", "Polish", "Select"), exclude=("ModeMaps",),
                           doc="the refinement (its particles and poses; a class of a HeteroRefine / Class3D), or a "
                               "CtfRefine / Polish / Select of such particles: those images at the refinement's poses"),),
                    sieve_job, run_sieve, key=key, holds=("poses", "map", "halves"),

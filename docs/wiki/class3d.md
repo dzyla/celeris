@@ -25,7 +25,7 @@ Three steps:
 
 ### In more depth: how the pixels vote
 
-{{demo classes3d "How a 3D classification decides. In the sample, half of the 300 simulated pictures show the whole beta-galactosidase (PDB 5A1A) and half show one in which half a chain is missing. Computed in your browser. Both maps are viewed from the direction of the picture. Where the two views differ, every pixel of the picture votes: blue for map 1, orange for map 2. The sum of the votes decides how much of the picture goes into each map; in the first rounds the votes count for less, so that chance does not decide. The picture is shown without its coarsest and finest detail, as it is compared. The directions are known to within a few degrees, as after a refinement. Class3D starts by default from the main differences it finds between the pictures, which works better than the random split used here."}}
+{{demo classes3d "How a 3D classification decides. In the sample, half of the 300 simulated pictures show the whole beta-galactosidase (PDB 5A1A) and half show one in which half a chain is missing. Computed in your browser. Both maps are viewed from the direction of the picture. Where the two views differ, every pixel of the picture votes: blue for map 1, orange for map 2. The sum of the votes decides how much of the picture goes into each map; in the first rounds the votes count for less, so that chance does not decide. The picture is shown without its coarsest and finest detail, as it is compared. The directions are known to within a few degrees, as after a refinement. Class3D starts by default from the main differences it finds between the pictures; the figure uses a random split."}}
 
 The figure keeps every picture at its direction and only chooses the map, as **Class3D** does. **HeteroRefine** also
 adjusts the direction for each map before it counts the votes. That helps when the states differ so much that the
@@ -73,7 +73,7 @@ Two difficulties make 3D classification harder than it looks:
   often amplify the noise instead and split by it.
 - **Self-attraction.** A particle in class $k$ is part of class $k$'s reference, so it agrees with that reference a
   little more than with the others. Hard classification therefore freezes any first partition: a population with no
-  heterogeneity at all still ends in $K$ stable, plausible-looking classes with confident posteriors (about 0.8). The
+  heterogeneity at all still ends in $K$ stable, plausible-looking classes with confident posteriors. The
   main run cannot tell; a test on independent particles can (`check_halves` below).
 
 ## The model
@@ -106,25 +106,34 @@ classes. The default is 4, the value RELION uses for 3D classification. The refe
 particle sphere, and by the focus mask when one is given.
 
 **Hard or soft.** By default (`soft` off) each particle goes into its best class only; soft assignment weights it into
-every class by $p_{ik}$. On a simulated two-state mixture (30 / 70 %) hard assignment put 0.93 and 0.85 of the
-particles in the right class at two noise levels, soft assignment 0.91 and 0.81. From starts whose classes differ by
+every class by $p_{ik}$. From starts whose classes differ by
 noise only (random subsets, consensus plus noise) the first iterations are kept soft by the temperature: $\tau_0$ is
 chosen so the typical particle is about 60 / 40 between its two best classes, and $\tau = \tau_0^{1 - u}$ falls to 1
 over the first half of the iterations ($u$ the fraction of that half done).
 
 **The variability start** (`init` variability, the default). Instead of random subsets, the classes start from the
-main directions in which the particles differ from the consensus map $C$, found by EM-PCA over all particles at once
-(probabilistic PCA of the density; Tagare et al. 2015, Punjani and Fleet 2021). Every particle's residual against the
-consensus, with a least-squares scale $s_i$,
+main directions in which the particles differ from the consensus map $C$: the leading eigenvectors of the covariance
+of the density, estimated from the particles' second moments (Katsevich et al. 2015, Andén and Singer 2018). Every
+particle's residual against the consensus, with a least-squares scale $s_i$,
 
 $$r_i = x_i - s_i\, c_i\, e^{-2\pi i f \cdot t_i}\, \mathcal{P}_{A_i}[C]$$
 
-is computed once, and a component $D$ is found by alternating the coefficient of each particle and the
-reconstruction from the coefficient-weighted residuals, a power iteration on the covariance of the residuals:
+is computed once and whitened by the noise spectrum $\sigma^2$, the real and imaginary part of each frequency taken as
+two coordinates. A component $D$ is found by a power iteration on the covariance of the residuals: each pass applies
+the second-moment operator of all particles to $D$, without its diagonal (white noise adds to the diagonal only), and
+divides the result by one number per Fourier shell, the mean sampling weight $w(k)$ of that shell. With
+$m_i = c_i\, e^{-2\pi i f \cdot t_i}\, \mathcal{P}_{A_i}[D]$ (the component at the particle's pose and shift, with its
+CTF) and $u_i = \langle r_i, m_i \rangle / \sigma^2$ (the real inner product, each frequency weighted by $1/\sigma^2$),
 
-$$a_i = \frac{\langle r_i,\, c_i \mathcal{P}_{A_i}[D] \rangle}{|c_i \mathcal{P}_{A_i}[D]|^2}$$
+$$D \leftarrow \frac{1}{w(k)} \sum_i \mathcal{P}^T_{A_i}\left[\frac{c_i\, e^{2\pi i f \cdot t_i}}{\sigma^2} \left(u_i\, r_i - \frac{1}{\sigma^2} \left(\mathrm{Re}(r_i)^2\, \mathrm{Re}(m_i) + j\, \mathrm{Im}(r_i)^2\, \mathrm{Im}(m_i)\right)\right)\right]$$
 
-$$D \leftarrow \frac{\sum_i a_i\, \mathcal{P}^T_{A_i}[c_i\, r_i]}{\sum_i a_i^2\, \mathcal{P}^T_{A_i}[c_i^2]}$$
+Without its diagonal the operator can have negative eigenvalues; when a pass's result points against its direction,
+the iteration is shifted by the size of the result, which keeps it from settling on a direction of negative variance.
+
+Each particle's coefficient along a finished component is then computed once, by least squares in the same
+noise-weighted inner product (pose, shift and CTF in $m_i$ as above):
+
+$$a_i = \frac{u_i}{\langle m_i,\, m_i \rangle / \sigma^2}$$
 
 Up to $\min(K - 1, 4)$ components are found, each orthogonal to the consensus and the earlier ones and Wiener-filtered
 like the consensus (a component cannot be finer than the map it varies); each residual is deflated by a component
@@ -142,15 +151,12 @@ its centre, so no class starts with an empty half map.
 The components are found from the frequencies to `var_res_a` (20 Å) only; the E-step compares the particles to
 `res_a`. A state held by few particles adds a variance $p(1-p)|\Delta|^2$ ($p$ its share, $\Delta$ its difference
 from the mean map) that falls below the main directions of the noise when many frequencies are included, so the
-first component found over the whole E-step band can be a direction of noise alone. On simulated two-state mixtures
-of 40,000 particles at SNR 0.01 with a 5 % minority, the start over 8 Å split the particles 50 / 50 by noise (adjusted
-Rand index 0.000, 3 seeds) and the start over 20 Å found the minority (0.643). The **adjusted Rand index** (ARI)
+first component found over the whole E-step band can be a direction of noise alone. The **adjusted Rand index** (ARI)
 measures the agreement of two partitions: 1 for identical, 0 for the agreement of chance.
 
 **References without the particle** (`loo_folds`, `diff_filter`, `split_merge`; without a focus mask). A particle
-that is part of the reference it is compared with fits that reference by its own noise as well: with a class of
-20,000 particles that favours the particle's current class by 1.7 - 2.9 nats, enough to hold whatever partition the
-first E-step makes. The particles are therefore split into `loo_folds` random folds (every copy of one image, such
+that is part of the reference it is compared with fits that reference by its own noise as well, which favours the
+particle's current class. The particles are therefore split into `loo_folds` random folds (every copy of one image, such
 as a symmetry copy, in the same fold), and a particle of fold $f$ is compared with references reconstructed without
 fold $f$ (its half set's map without the fold, averaged with the other half set's map). Each class reference is then the classes' mean $\bar{V}$ (filtered by its half-set FSC as above)
 plus the class's difference from it, filtered by the half-set FSC of that difference:
@@ -216,29 +222,18 @@ references started at the ab initio job's own poses gave 0.11, with two classes 
 `global_res_a` / 4 gave ARI 0.603 and 0.261 against 0.578 and 0.273, at 2.2-2.3 times the run time. The search runs
 once: further whole-sphere searches in every class at iterations 2 and 3 changed the ARI by +0.010 and +0.001 on the
 simulated mixtures and lowered it from 0.38 to 0.34 on EMPIAR-10076. Without poses the classes reach ARI 0.58 and
-0.27 on the simulated mixtures, against 0.59 and 0.22 at the true poses with the same reference start, and 0.81 and
-0.64 when the classes start from a classification at the true poses: where a refinement has poses, the start from
-classes at them is the better route.
+0.27 on the simulated mixtures, against 0.59 and 0.22 at the true poses with the same reference start.
 
 **Start from classes** (`start` auto, the default). When every reference is the same map and the
 poses come from a job, the references only set $K$: the classes start from a Class3D classification at those poses
 (its variability start and E-step at `start_res_a`, 8 Å), the refinement begins at that resolution without a global
 search, each particle's class is chosen with the classes' populations as the prior (`class_prior`), and at the end
-the start classification's classes and the input poses are kept (`final_classes`). A Class3D partition at the
-refined poses, scored against the start's at the input poses with the same rule (one E-step, references without each
-particle's fold, each partition's own class shares as the prior), was chosen on 7 of 22 benchmark runs (the 10 % class
-of h1 on 3 seeds, h2 on 2 of 3, EMPIAR-10076 on 2 of 4) and was worse on every one (h1 ARI 0.612 / 0.609 / 0.602 ->
-0.585 / 0.579 / 0.589, EMPIAR-10076 0.811 -> 0.761 and 0.798 -> 0.735), so it is not used. $K$ copies of one map
+the start classification's classes and the input poses are kept (`final_classes`). $K$ copies of one map
 differ by noise only, and the first comparison
 against them sorts the particles by that noise: on simulated mixtures at the true poses (40,000 particles, SNR 0.01)
-the start from copies gave ARI 0.000 - 0.006, the start from classes 0.81 (50 / 50), 0.83 (80 / 20), 0.82 (95 / 5) and 0.64
-(60 / 30 / 10), and EMPIAR-10076 0.603 against 0.747 (4 seeds) - the start classification's numbers. Its half sets
+the start from copies gave ARI 0.000 - 0.006, and on EMPIAR-10076 0.603 (4 seeds). The start classification's half sets
 were assigned against shared references to `start_res_a`, so the class FSCs are selection-dependent and the half-set
-check cannot confirm classes that differ only at lower resolution. The start from classes with a comparison of the
-start classification and the final partition took 7 - 27 % longer than the start from copies (median of 3 runs on an
-idle RTX PRO 4000, copies / classes with the comparison: 58.1 / 66.6 s on the 50 / 50 mixture, 71.9 / 77.2 s on the
-60 / 30 / 10 one, 278.9 / 353.5 s on the EMPIAR-10076 subset); the job keeps the start classification and does not run
-that comparison's two classifications.
+check cannot confirm classes that differ only at lower resolution.
 
 ## Which tool for which difference
 
@@ -248,50 +243,42 @@ EMPIAR-10204 (beta-galactosidase, 4,452 particles); their states are built from 
 differ only inside a mask; 50,000 particles per case; every method starts from one C1 Refine3D consensus of the
 particles, so the poses carry realistic errors. Scores are the ARI against the true states, mean of two seeds:
 
-| States (50 / 50 unless noted) | Class3D, no mask | Class3D, mask (subtract on) | Class3D, mask, `sym_expand` D2 | HeteroRefine | Modes3D clusters | Bayes classifier with the true maps, at the consensus poses |
-|---|---|---|---|---|---|---|
-| a domain of 5 % of the mass absent | 0.193 | 0.405 | 0.536 | 0.002 | 0.434 | 0.449 |
-| 10 % absent | 0.575 | 0.641 | 0.774 | 0.005 | 0.651 | 0.679 |
-| 30 % absent | 0.917 | 0.921 | 0.953 | 0.842 | 0.845 | 0.941 |
-| a 3 % partner, bound in 20 % | -0.001 | 0.248 | 0.230 | 0.001 | 0.238 | 0.281 |
-| a 3 % partner, bound in 50 % | 0.014 | 0.214 | 0.302 | 0.000 | 0.207 | 0.258 |
-| a 7 % domain turned by 10° | 0.001 | 0.240 | 0.569 | 0.000 | 0.237 | 0.241 |
-| a 7 % domain turned by 15° | 0.382 | 0.496 | 0.765 | 0.006 | 0.492 | 0.493 |
+| States (50 / 50 unless noted) | HeteroRefine | Bayes classifier with the true maps, at the consensus poses |
+|---|---|---|
+| a domain of 5 % of the mass absent | 0.002 | 0.449 |
+| 10 % absent | 0.005 | 0.679 |
+| 30 % absent | 0.842 | 0.941 |
+| a 3 % partner, bound in 20 % | 0.001 | 0.281 |
+| a 3 % partner, bound in 50 % | 0.000 | 0.258 |
+| a 7 % domain turned by 10° | 0.000 | 0.241 |
+| a 7 % domain turned by 15° | 0.006 | 0.493 |
 
-With `sym_expand` a particle is counted in a state when any of its copies is classed so. What the comparison shows:
+What the comparison shows:
 
-- **Masked Class3D with subtraction is the tool for a small, known region.** It is within 0.05 of the Bayes
-  classifier given the true maps at the same poses on every case: what limits it is the precision of the consensus
-  poses, not the classifier. With the true poses the same Bayes classifier reaches 0.78 to 0.92 on the domain cases;
-  a sub-degree pose error of the whole particle is large next to the difference of a 3 to 7 % region.
-- **Subtraction matters.** With the mask but `subtract` off the scores fall and the runs become unstable (partner in
-  20 %: $-0.002$ against 0.248; turned by 10°: 0.000 to 0.226 between seeds against 0.240).
+- **The consensus poses limit a small region.** With the true poses the same Bayes classifier reaches 0.78 to 0.92
+  on the 5 and 10 % absent-domain cases; a sub-degree pose error of the whole particle is large next to the difference of a 3 to 7 %
+  region.
 - **A particle of higher symmetry refined in C1** may have its odd region aligned at another symmetry copy (8 to 62 %
-  of the asymmetric state's particles here). Classifying the copies (`sym_expand`) recovers most of it.
+  of the asymmetric state's particles here); classifying the copies (`sym_expand`) is meant for this case.
 - **HeteroRefine does not find small masked differences.** Started from $K$ copies of the consensus, it stayed at
   ARI 0.006 or below on every case but the 30 % domain (0.842), and also on a 5° turn of the domain. Given the focus
   mask as its refinement mask it does no better (0.009 to 0.668), because the same mask then also drives the
   alignment, and the region alone cannot align the particle. Its own half-set check reports these splits as noise.
   Use HeteroRefine for large differences, for junk removal with decoy references, and for states that need their own
   poses; use masked Class3D for a region.
-- **No heterogeneity**: on a one-state control (K 2), masked Class3D split off 2 to 3 % of the particles as a false
-  class; classified again from each half set alone with its own consensus, the split did not come back (ARI 0.002).
-  RELION 4.0's masked classification without alignment (Kimanius et al. 2021) on the same particles, mask and
-  consensus was level with masked Class3D where the region was large or moved far (10 % domain 0.601, 30 % 0.941,
-  15° 0.477) and emptied one class to 0.6 to 1.5 % of the particles on the 5 % domain, both partner cases, the 5° turn
-  and the control.
+- **RELION 4.0's masked classification without alignment** (Kimanius et al. 2021) on the same particles, mask and
+  consensus reached 0.601 on the 10 % domain, 0.941 on the 30 % domain and 0.477 on the 15° turn, and emptied one
+  class to 0.6 to 1.5 % of the particles on the 5 % domain, both partner cases, the 5° turn and a one-state control
+  (K 2).
 
 On public data:
 
 - **EMPIAR-10076** (bacterial ribosome assembly intermediates; 80,509 particles with five published classes of 1.8 to
-  37 %, published consensus poses, K 5): Class3D without a mask agreed best with the published classes (ARI 0.759),
-  with a mask on the varying region 0.720, Modes3D clusters 0.671, HeteroRefine 0.658, RELION 4.0 with the mask 0.711.
-  The 1.8 % class was found (recall 0.92) but merged with others by Class3D, and missed by HeteroRefine (recall 0.01).
-  Where the classes differ by whole regions, the mask adds little.
+  37 %, published consensus poses, K 5): HeteroRefine agreed with the published classes with an ARI of 0.658 and
+  missed the 1.8 % class (recall 0.01); RELION 4.0 with a mask on the varying region reached 0.711.
 - **EMPIAR-10180** (pre-catalytic spliceosome, 139,715 particles, K 3, a mask on the SF3b region): no per-particle
-  labels are published. Class3D's classes reproduced in both half sets and followed the published latent coordinates
-  of the particles best (unmasked); HeteroRefine with the mask gave classes that carry no more of that information
-  than their sizes.
+  labels are published. HeteroRefine with the mask gave classes that carry no more information about the
+  particles' published latent coordinates than their sizes do.
 
 ## The algorithm
 
@@ -326,8 +313,7 @@ HeteroRefine:
 3. Refine with $K$ models for `n_iter` iterations: local search per class, class choice (hard; or soft, with a
    temperature that starts where the typical particle is about 60 / 40 and falls over the first half of the
    iterations to 2 against the full log-likelihood), merging of tiny classes, per-class solvent masks (`mask`).
-4. With start classes and `final_classes`, the start classification's classes, maps and the input poses are kept
-   (a Class3D partition at the refined poses, chosen by held-out fit, was worse on every benchmark run where it won).
+4. With start classes and `final_classes`, the start classification's classes, maps and the input poses are kept.
    Its half sets were assigned against shared references to `start_res_a`, so the record calls the class FSCs
    selection-dependent; with `drop_frac`, a view limit or a set `mask` the step is not applied.
 5. Per class: half maps, the corrected FSC in its mask, the set of FSC curves, and the half-set reproducibility of the
@@ -340,7 +326,8 @@ The reference filter: look for the factor 2 of the full set's SSNR (a half-set r
 {{code celeris.class3d._ssnr_filter}}
 
 The whole classification. The nested functions carry the steps: `variability_labels` (the residual store in half
-precision, the power iteration with `ci` the coefficients and `acc` the reconstruction from them), `estep` (the
+precision, the power iteration with `acc` the operator applied to the direction and `ci` the coefficients on the
+finished direction), `estep` (the
 log-likelihood `-ll_scale * d2` per class with the half-plane weight in `isig`), `mstep` and `backproject` (half maps
 per class, solved, `make_ref`), and the loop with the temperature `T` and the stopping rule.
 
@@ -375,11 +362,11 @@ Class3D:
 |---|---|---|
 | `n_classes` | 4 | $K$. More classes than states gives classes split by noise; check them with `check_halves`. |
 | `res_a` | 8 | E-step resolution (Å). Finer compares more detail but more noise per particle; the maps are reconstructed to the full resolution regardless. |
-| `init` | variability | variability (above), random (random subsets) or consensus (the consensus map plus independent noise per class). On a simulated 30 / 70 mixture at three noise levels, variability put 0.98 / 0.93 / 0.85 of the particles in the right class, against 0.97 / 0.83 / 0.59 for random subsets and 0.98 / 0.94 / 0.90 for an E-step against the true maps (3 seeds). |
-| `var_res_a` | 20 | The variability start finds its components from the frequencies to this resolution only (Å), so a state held by few particles is not lost among the noise's directions; the E-step stays at `res_a`. 0, or a value not coarser than `res_a`: the start over `res_a`. Simulated mixtures of 40,000 particles at SNR 0.01, ARI (mean of 3 seeds), 0 against 20: 50 / 50 0.755 against 0.799, 80 / 20 0.605 against 0.815, 95 / 5 0.000 against 0.643, 60 / 30 / 10 0.208 against 0.596; EMPIAR-10076 against its five published classes 0.687 against 0.740, in the same job time. |
-| `loo_folds` | 8 | Each particle compared with references made without its fold of the particles (0: with every particle). With `diff_filter`, ARI mean of 3 seeds on simulated mixtures at the true poses, before / after: 50 / 50 0.799 / 0.811, 80 / 20 0.815 / 0.827, 95 / 5 0.643 / 0.822, 60 / 30 / 10 0.596 / 0.645; two held-out mixtures 0.448 / 0.607 and 0.347 / 0.793; EMPIAR-10180's classes follow cryoDRGN's latent coordinates more closely (held-out kNN accuracy above the largest class's share 0.41 -> 0.48, 2 seeds); EMPIAR-10076 against its five published classes 0.758 -> 0.747 (4 seeds: two starts merge its 1.8 % class). With the folds the classification stops when fewer than 1 % of the particles change class. Not with a focus mask. |
+| `init` | variability | variability (above), random (random subsets) or consensus (the consensus map plus independent noise per class). On a simulated 30 / 70 mixture at three noise levels (3 seeds), random subsets put 0.97 / 0.83 / 0.59 of the particles in the right class, and an E-step against the true maps 0.98 / 0.94 / 0.90. |
+| `var_res_a` | 20 | The variability start finds its components from the frequencies to this resolution only (Å), so a state held by few particles is not lost among the noise's directions; the E-step stays at `res_a`. 0, or a value not coarser than `res_a`: the start over `res_a`. |
+| `loo_folds` | 8 | Each particle compared with references made without its fold of the particles (0: with every particle). With the folds the classification stops when fewer than 1 % of the particles change class. Not with a focus mask. |
 | `diff_filter` | on | Class references as the classes' mean plus each class's difference filtered by that difference's half-set FSC (above). Not with a focus mask. |
-| `split_merge` | 0 | Up to this many merge / split moves after the EM (3 or more classes), each kept only when the particles fit better held out. EMPIAR-10076 with 2: 0.825 (3 seeds; the merged 1.8 % class recovered); EMPIAR-10180 with 2: further from cryoDRGN's latent coordinates (0.37 against 0.49) at about twice the time. |
+| `split_merge` | 0 | Up to this many merge / split moves after the EM (3 or more classes), each kept only when the particles fit better held out. |
 | `reg_t` | 4 | $T_{reg}$: larger keeps more detail in the references and overfits small classes more. |
 | `n_iter` | 25 | At most this many iterations; a run usually stops earlier, when fewer than 1 % of the particles change class (0.5 % without `loo_folds`). |
 | `soft` | off | Off: each particle in its best class; on: weighted by its posterior. Posteriors are written either way. |
@@ -429,12 +416,10 @@ HeteroRefine (the refinement core's other settings are those of [[refine3d]]):
   posterior, and the corrected solvent-masked resolution. A small class reads worse simply because it has fewer
   particles: compare classes by their maps and by the resolution at equal particle numbers.
 - **Reproducibility** (`check_halves`): for each class the correlation $r$ between the two half sets' own class
-  differences. A real difference comes back in both halves; a split of one population by noise does not. Simulated
-  30 / 70 two-state sets gave $r$ 0.72 ($K = 2$), or 0.68 plus three noise splits at 0.11 to 0.13 ($K = 4$); without
-  a second state 0.00 to 0.06. Classes with $r$ below 0.3 are flagged; when fewer than two classes pass, or when the
-  job keeps two classes but a half set on its own keeps only one, the job warns that the classes are noise. The limit
-  0.3 is an empirical rule placed between these simulated one-state and two-state values; it is not a calibrated
-  significance test, and weak real differences can read below it.
+  differences. A real difference comes back in both halves; a split of one population by noise does not. Classes
+  with $r$ below 0.3 are flagged; when fewer than two classes pass, or when the job keeps two classes but a half set
+  on its own keeps only one, the job warns that the classes are noise. The limit 0.3 is a fixed rule, not a
+  calibrated significance test, and weak real differences can read below it.
 - **The check and the mask.** With a focus mask and `subtract` on, both half runs subtract the same consensus, made
   from all particles, so their agreement is not fully independent and can read high for a split that a truly
   independent test rejects. To test a masked result, refine and classify each half set from its own consensus, or
@@ -449,10 +434,7 @@ HeteroRefine (the refinement core's other settings are those of [[refine3d]]):
   map_views_masked.png the class maps multiplied by their masks), progress.png (populations per iteration, changes,
   posterior histogram), fsc.png (the largest classes), views_classes.png and classNN_angdist.bild (views per class: a
   class made of one view direction is a view, not a state).
-- **Cleaning or splitting.** On INX-6 (EMPIAR-10291, C8, 99.6k particles), Class3D at fixed poses ($K = 4$, 6 Å) split
-  off two weaker classes; refining without them (26 % of the particles) gained 0.15 Å in the map-model FSC at 0.5
-  against PDB 6KFH, while the best class alone was worse than all particles. HeteroRefine with alignment on the same
-  set gave no useful classes. Keep good classes together and refine them; drop the bad ones.
+- **Cleaning or splitting.** Keep good classes together and refine them; drop the bad ones.
 
 ## Pitfalls
 
@@ -468,8 +450,7 @@ HeteroRefine (the refinement core's other settings are those of [[refine3d]]):
 
 ## Focused multi-model refinement
 
-This mode is experimental. Its classification passed an acceptance on simulated and EMPIAR data (below); its in-job
-half-set check is a diagnostic, not a validation, and is not measured when symmetry copies are registered between the
+This mode is experimental. Its in-job half-set check is a diagnostic, not a validation, and is not measured when symmetry copies are registered between the
 half sets (`relax_sym`).
 
 Class3D with a focus mask keeps every particle at its consensus pose. Two errors of that pose then decide the class
@@ -483,24 +464,8 @@ mask. Start it from the classes of a focused Class3D (`references` such as `12:1
 `relax_sym` set to the symmetry the complex nearly has (the user's choice, never applied unless the user states it), and `rescue_iters` to
 search the worst-fitting particles again over all orientations.
 
-On particles simulated from PDB 6CVM (a D2 tetramer, 465 kDa) and PDB 4YG2 (an asymmetric complex, 374 kDa), 50,000
-per set with the spectral SNR and views of EMPIAR-10204 and poses from a consensus refinement, it raised the adjusted
-Rand index over a focused Class3D (with `sym_expand` D2 where the complex is D2) on every set: a domain of 5 % of the
-mass absent in half the particles 0.536 to 0.563, 10 % 0.774 to 0.848, a 3 % partner bound in half 0.302 to 0.396,
-a 7 % domain turned 10° 0.569 to 0.687 and 15° 0.765 to 0.817, 10 % absent from the asymmetric complex 0.835 to 0.947
-(there the rescue searches re-aligned most of the 7 % of particles the consensus had left more than 20° off). On
-EMPIAR-10076 against its five published classes it reached 0.732 against 0.720 for the focused Class3D; the Class3D
-without a mask reached 0.759 there, because those classes differ in whole regions.
-
-Its run takes 4 to 7 times as long as the focused Class3D it starts from, measured on the same GPU model (simulated
-sets 3.7 to 5.2 times, EMPIAR-10076 7.0, EMPIAR-10180 4.7): the copies of the symmetry are searched, and the rescues.
-It needs the whole data set: on each half of the simulated sets alone (25,000 particles) it was no better than the
-focused Class3D (5 % domain 0.508 against 0.539, 10° turn 0.530 against 0.569).
-
-On data with one state it still splits the particles: on a simulated set of the D2 tetramer alone (50,000
-particles, two classes asked for) it made classes of 60 % and 40 %, and of 64 % and 36 % (two seeds; a focused
-Class3D: 98 % and 2 %). The job's half-set check, a diagnostic, can tell such a split from a real one only in the
-shells where the two half sets share nothing but the data. Both half sets start from the same references, and the first iteration
+Asked for several classes, it can split a single population. The job's half-set
+check, a diagnostic, can tell a split by noise from a real one only in the shells where the two half sets share nothing but the data. Both half sets start from the same references, and the first iteration
 compares the particles with them out to $1.15 \cdot f \cdot box / res + 3$ shells ($f$: `align_res_factor`, $res$:
 `res_start_a`); a `global_search` compares them out to $box / res$ at its resolution; and with `relax_sym` each
 iteration turns the second half set into the first one's frame by the symmetry copy under which the two agree best,
@@ -513,18 +478,16 @@ difference shared below `res_start_a`, the correlation read 0.96 to 0.97 with th
 with the band cut first (a real difference: 0.83 to 0.86).
 
 With `relax_sym` no shell is left, so the summary reads "not measured, symmetry registered between halves" with no
-verdict (`split_reproduced` empty), and the job's first warning says that the split may be noise; on the simulated D2 sets, the one-state set among them, the check measures
-nothing. Without `relax_sym`, on the simulated asymmetric complex at 2 Å per pixel from a 6 Å start (a band of 4.7 to
-4.2 Å), it read $r$ 0.59 on both seeds; below 0.3 the summary says the split is not reproduced (`split_reproduced`
+verdict (`split_reproduced` empty), and the job's first warning says that the split may be noise. Without `relax_sym`, when $r$ is below 0.3 the summary says the split is not reproduced (`split_reproduced`
 false) and the first warning says that the split may be noise. A one-state control without `relax_sym` has not been
 measured. The split is likewise not measured when the particles hold nothing beyond those shells (EMPIAR-10076,
 6.55 Å Nyquist), when a class ends with almost no particles, or when no iteration ran after the start (`n_iter` 0:
 both half maps are still the starting references). The half-set check of the focused Class3D the
 `references` come from is then quoted as that job's verdict on its own partition, not as one on this result: the
-refinement may change the partition (on EMPIAR-10076 the focused Class3D reproduced all five classes on both seeds).
+refinement may change the partition.
 In every case the classes are kept as they are. Images re-centred on a region away from the box centre by a
 re-centring Subtract are refused in this mode; Class3D classifies those.
 
 ## References
 
-{{refs scheres2012a scheres2012b punjani2017 tagare2015 punjani_fleet2021 bovy2011 kimanius2021}}
+{{refs scheres2012a scheres2012b punjani2017 katsevich2015 anden_singer2018 bovy2011 kimanius2021}}

@@ -15,8 +15,8 @@ vertices). Then:
     30, a general point 60; positions, orientations and heights follow (A S v);
   - SubParticles from the micrographs (and from the particle images) of the 5-fold vertex: uids / halves of the
     particles kept, the vertex at the box centre, the subtraction removes the rest of the capsid;
-  - Class3D (no alignment) of the vertex sub-particles in C1 separates the portal vertex: class sizes ~1/12, rows
-    right against the truth, the knob in that class's map only.
+  - For Class3D in C1 without alignment, the test compares vertex assignments with the simulated portal positions
+    and checks the density of the knob in each class map.
 
     pytest -q tests/test_subparticles.py
 """
@@ -277,7 +277,7 @@ def test_subparticles_from_micrographs_and_class3d(sim):
     assert jobs.duplicate_distance(prj, j) == 0.0 and prj.aligned_particles(j).id == j.id
     portal = _truth_portal(sim, prj.table(j, "particles").read(), None)
     assert abs(portal.mean() - 1 / 12) < 0.01, portal.mean()
-    # Class3D of the vertex sub-particles (no alignment, C1): the portal vertex is one class
+    # Compare the smaller Class3D class with the simulated portal vertices.
     cj = class3d_job(prj, j, j, j, Class3DSettings(n_classes=2, res_a=12.0, n_iter=15, sharpen=False))
     run_class3d(prj, cj, log=lambda *a: None)
     ct = prj.table(cj, "particles").read()

@@ -443,7 +443,13 @@ def add_routes(app, *, _bad_request, _batched, _catalog_note, _cur_root, _in_pro
                     log=prj.rel(j.log_path) if os.path.basename(j.log_path) in top else None,
                     cluster_log=prj.rel(clog) if os.path.basename(clog) in top else None,
                     error=run["error"] if run else _cluster_error(j, summ), now=time.time(), progress=_progress_of(j),
-                    run_note=_run_note(prj, j), edit_rev=_edit_rev(prj, j), imported=_imported_of(prj, j, stamp), review=_review_of(prj, j, summ)))
+                    run_note=_run_note(prj, j), edit_rev=_edit_rev(prj, j), imported=_imported_of(prj, j, stamp), review=_review_of(prj, j, summ),
+                    unavailable=_unavailable(j)))
+
+    def _unavailable(j):
+        """A job of a type this version does not have (made by an older one): the page's note, else None."""
+        from .project import UNAVAILABLE_NOTE, type_available
+        return None if type_available(j.type) else UNAVAILABLE_NOTE
 
     def _run_note(prj, j):
         """A running row of another host whose heartbeat is stale: "no heartbeat since <time> on <host>" (runstate.note;

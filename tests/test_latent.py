@@ -130,7 +130,7 @@ def test_select_of_symmetry_copies_keeps_the_copies_chosen(tmp_path):
     u2, c2, m2 = np.repeat(uid, 2), np.tile(np.arange(2), n).astype(np.int16), np.repeat(movie, 2)
     prj.table(se, "particles").write(dict(uid=u2, copy=c2), m2)
     prj.set_status(se, "finished", dict(particles=n, copies=2))
-    mj = prj.new_job("Modes3D", dict(n_modes=1, particles=ex.id, poses=se.id, mask=None), [ex, se], "test")
+    mj = prj.new_job("Modes3D", dict(method="covariance", n_modes=1, particles=ex.id, poses=se.id, mask=None), [ex, se], "test")
     z = np.where(c2 == 1, 1.0, -1.0).astype(np.float32)        # the state: copy 1 of every particle
     prj.table(mj, "particles").write(dict(uid=u2, copy=c2, mode_1=z), m2)
     prj.set_status(mj, "finished", dict(particles=2 * n, n_modes=1, modes=[dict(mode=1, sd=1.0, half_cc=0.9)]))
@@ -143,7 +143,7 @@ def test_select_of_symmetry_copies_keeps_the_copies_chosen(tmp_path):
     assert got is not None
     assert sorted(zip(got[0].tolist(), got[1].tolist())) == sorted(zip(pts["uid"][rows].tolist(), [1] * 12))
     # whole particles (no symmetry copies): a Select as before
-    mj1 = prj.new_job("Modes3D", dict(n_modes=1, particles=ex.id, poses=se.id, mask=None), [ex, se], "plain")
+    mj1 = prj.new_job("Modes3D", dict(method="covariance", n_modes=1, particles=ex.id, poses=se.id, mask=None), [ex, se], "plain")
     prj.table(mj1, "particles").write(dict(uid=uid, mode_1=np.linspace(-1, 1, n).astype(np.float32)), movie)
     prj.set_status(mj1, "finished", dict(particles=n, n_modes=1, modes=[dict(mode=1, sd=1.0, half_cc=0.9)]))
     out1 = lt.select(prj, mj1, rows=[0, 1, 2])
@@ -187,9 +187,9 @@ def test_clusters_page(demo, client):
 
 
 def test_nonlinear_provider_without_modes_job(demo, monkeypatch):
-    """A latent model that is not Modes3D / ModeMaps (Manifold3D's provider has no modes_job): the page's first
-    request must not fail on the artefact check (it read prov.modes_job: 500 on Manifold3D 109), and the check
-    itself says no (400) instead of crashing."""
+    """A latent provider without modes_job (any model other than Modes3D / ModeMaps): the page's first request must
+    not fail on the artefact check (it read prov.modes_job: a 500), and the check itself says no (400) instead of
+    crashing."""
     from celeris import modecheck
     prj, out = demo
     job = prj.job(out["modes3d"])

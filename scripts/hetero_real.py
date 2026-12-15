@@ -3,14 +3,14 @@
 # Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
 # terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
-"""Manifold3D on the public heterogeneity benchmarks (EMPIAR-10076, -10180) through a Celeris project, scored against
-the published labels and cryoDRGN's published latent coordinates.
+"""A heterogeneity job (Modes3D) on the public heterogeneity benchmarks (EMPIAR-10076, -10180) through a Celeris
+project, scored against the published labels and cryoDRGN's published latent coordinates.
 
     setup10076 ROOT --data DIR      ImportParticles of cryoDRGN's 10076 particle set (cryoSPARC J33 poses + CTF, the
                                     published filter of 87,327), images read in place from the EMPIAR stack
     setup10180 ROOT --data DIR      ImportParticles of the 10180 RELION consensus (Example/consensus_data.star), images
                                     read in place, optionally cryoDRGN's filtered subset
-    run ROOT --type T k=v ...       a job (Manifold3D, Modes3D, ...) on the import, inline, with settings k=v
+    run ROOT --type T k=v ...       a job (Modes3D, ...) on the import, inline, with settings k=v
     score ROOT JOB --labels ...     latent points of JOB (and cryoDRGN's z) vs published labels: held-out k-NN accuracy,
                                     mixture clusters' ARI / NMI, cluster agreement with cryoDRGN
     scorez ROOT JOB --star S ...    (no labels: 10180) agreement of JOB's latent points with cryoDRGN's z of the same
@@ -175,8 +175,7 @@ def score(root: str, job: str, labels_major: str, labels_minor: str, drgn_z: str
     prj = cel.open(root)
     r = prj.job(job)
     t = r.particles()
-    zc = sorted([c for c in t.columns if c.startswith("z_") and c[2:].isdigit()], key=lambda c: int(c[2:])) or \
-        sorted([c for c in t.columns if c.startswith("mode_") and c[5:].isdigit()], key=lambda c: int(c[5:]))
+    zc = sorted([c for c in t.columns if c.startswith("mode_") and c[5:].isdigit()], key=lambda c: int(c[5:]))
     Z = t[zc].to_numpy(np.float64)
     orig = np.array([int(str(s).split("@")[0]) - 1 for s in t["image"]])       # 1-based slice -> particle index
     ind = np.asarray(load_pkl(filtered))
@@ -246,8 +245,7 @@ def scorez(root: str, job: str, star_path: str, drgn_z: str, filtered: str) -> d
     prj = cel.open(root)
     r = prj.job(job)
     t = r.particles()
-    zc = sorted([c for c in t.columns if c.startswith("z_") and c[2:].isdigit()], key=lambda c: int(c[2:])) or \
-        sorted([c for c in t.columns if c.startswith("mode_") and c[5:].isdigit()], key=lambda c: int(c[5:]))
+    zc = sorted([c for c in t.columns if c.startswith("mode_") and c[5:].isdigit()], key=lambda c: int(c[5:]))
     Z = t[zc].to_numpy(np.float64)
     blocks = star.read_star(star_path)
     df = blocks[next(iter(blocks))]
@@ -276,7 +274,7 @@ def main():
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--data", default="")
     ap.add_argument("--all", action="store_true", help="setup: every particle, not cryoDRGN's filter")
-    ap.add_argument("--type", default="Manifold3D")
+    ap.add_argument("--type", default="Modes3D")
     ap.add_argument("--label", default="")
     ap.add_argument("--labels-major", default="")
     ap.add_argument("--labels-minor", default="")

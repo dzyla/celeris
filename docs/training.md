@@ -522,5 +522,5 @@ These networks have no shipped weights: a job trains them on the user's data whi
 package. DeepPick's fine-tuning (`celeris/picknet.py`, from `picknet.pt` or from scratch), FilamentNet
 (`celeris/filamentnet.py`), Denoise's own networks and TomoDewedge (`celeris/denoise.py`, `celeris/dewedge.py`),
 learned TomoPick (`celeris/tomonet.py`, `celeris/tomonet_multi.py` when fine-tuning `tomopicknet.pt`), the filament
-picker in tomograms (`celeris/tomo_filnet.py`), and the decoders of Manifold3D (`celeris/manifold.py`) and of the
-flexible refinement (`celeris/flex.py`). Each job's settings and run log record what it trained.
+picker in tomograms (`celeris/tomo_filnet.py`). Each job's
+settings and run log record what it trained.

@@ -12,8 +12,7 @@ Celeris is alpha software. Each job type carries a maturity level (experimental,
 sharpened single-particle maps, the dashboard, the Python API, the command line and RELION / cryoSPARC file exchange
 are the parts used and measured most. Experimental: Tomography, helical processing, Atomic-model fitting and building
 from a sequence, the ligand, unexplained-density and interface reports, Live processing during collection, Multi-body
-refinement, focused heterogeneous refinement, the non-linear latent model (Manifold3D), optics fitted by CTF
-refinement, Intel and AMD GPUs and EER movies.
+refinement, focused heterogeneous refinement, optics fitted by CTF refinement, Intel and AMD GPUs and EER movies.
 
 The warnings on likely wrong results are not yet specific: on the development panel of eight public data sets
 processed from movies at default settings (the class cut-off relaxed per entry where needed), six maps were correct by their FSC against the deposited model, and with a
@@ -100,9 +99,6 @@ RELION / cryoSPARC file exchange are the parts used and measured most. The follo
   (3.78 Å) came 26 min after the first movie and the final map, 3.01 Å from 1,129,171 particles (map-model FSC 0.5
   against PDB 6N4B 3.19 Å), 1.7 h after the last movie ([live-sim-e7](../records/data/live-sim-e7.json); a development
   version, before the release defaults of Refine3D). The 17-entry panel is above.
-- The non-linear latent model (Manifold3D), which was not consistently better than Modes3D on EMPIAR-10076 and
-  EMPIAR-10180. It is left out of the dashboard's New job list; existing jobs of this type open and run again, and the
-  Python API makes it.
 - Optics fitted by CTF refinement (beam tilt, trefoil, magnification, even aberrations).
 - Intel GPUs (run on one Intel Arc GPU under Windows, no measurements recorded), AMD GPUs (best effort, tested on one AMD Instinct MI100: at this release the
   HCN1 refinement took a median of 22 min to 3.74 Å and a 153,345-particle refinement 2.9 h, 4.6 times as long as at the

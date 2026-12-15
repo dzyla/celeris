@@ -207,19 +207,9 @@ def test_two_models_each_from_a_random_start(sim, tmp_path):
     assert j.find("class01_map.mrc") and j.find("class02_map.mrc")
 
 
-def test_two_models_grown_together(sim):
-    """seeds "joint": both maps from their own random maps on the same batches (sgd3d.sgd_joint), then the usual
-    refinement and outputs; every particle ends in one of the two maps."""
+def test_unknown_seeds_refused(sim):
     prj, ex = sim["prj"], sim["ex"]
-    logs = []
-    j = jobs.initial_model_job(prj, ex, jobs.InitialModelSettings(diameter_a=DIAM, max_res_a=8.0, n_models=2,
-                                                                  seeds="joint", sgd_rounds=20))
-    summ = jobs.run_initial_model(prj, j, log=logs.append)
-    j = prj.job(j.id)
-    assert summ["start"] == "particles" and summ["classes"] == 2 and len(summ["class_table"]) == 2
-    assert j.find("class01_map.mrc") and j.find("class02_map.mrc")
-    assert any("joint SGD round" in str(x) for x in logs)
-    with pytest.raises(ValueError, match="independent, consensus or joint"):
+    with pytest.raises(ValueError, match="independent or consensus"):
         jobs.initial_model_job(prj, ex, jobs.InitialModelSettings(n_models=2, seeds="together"))
 
 

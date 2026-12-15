@@ -3,26 +3,14 @@
 # Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
 # terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
-"""Edge cases of the latent jobs' shared pieces (modes.py, manifold.py, statepath.py, multibody.py) found by review:
+"""Edge cases of the latent jobs' shared pieces (modes.py, statepath.py, multibody.py) found by review:
 group figures, small selections, labels and directions. CPU, a few seconds."""
-import os
 
 import numpy as np
 import pytest
 import torch
 
 from celeris import modes as md
-
-
-def test_latent_start_from_fewer_particles_than_latent_dimensions():
-    """Manifold3D's PPCA start on fewer particles (ppca_particles 4) than latent dimensions (8): the reduced SVD has 4
-    columns, the start must still be (n, d) with the missing directions filled (it assigned 4 columns into 8)."""
-    from celeris.manifold import _init_latent
-    c0 = torch.randn(4, 16, generator=torch.Generator().manual_seed(0))
-    z, W, mu = _init_latent(c0, 8)
-    assert z.shape == (4, 8) and W.shape == (16, 8) and mu.shape == (16,)
-    z, W, mu = _init_latent(c0, 8, gram=torch.eye(16))
-    assert z.shape == (4, 8) and W.shape == (16, 8)
 
 
 def test_group_figure_without_any_map_is_skipped(tmp_path):
@@ -53,31 +41,6 @@ def test_tomo_colours_follow_the_rows_order(monkeypatch):
     assert lt._tomo_values(prj, job)["depth"][1].tolist() == [10, 20, 30]
     order[0] = np.array([3, 1, 2])
     assert lt._tomo_values(prj, job)["depth"][1].tolist() == [30, 10, 20]
-
-
-def test_half_embedding_uses_the_models_contrast_scale_rule(monkeypatch):
-    """embed() placed particles in a half model with a contrast scale refitted per particle even when the model was
-    fitted with per_particle_scale off: the half check scored another likelihood than the model's."""
-    from types import SimpleNamespace
-
-    from celeris import manifold as mf
-    seen = []
-
-    class Stop(Exception):
-        pass
-
-    def stats(*a, scale=True, **k):
-        seen.append(scale)
-        raise Stop
-    monkeypatch.setattr(mf, "stats_pass", stats)
-    monkeypatch.setattr(mf, "Band", lambda *a, **k: SimpleNamespace(shb=torch.zeros(1, dtype=torch.long)))
-    clf = SimpleNamespace(dev=torch.device("cpu"))
-    for fitted in (False, True):
-        res = dict(maps=torch.zeros(2, 4, 4, 4), decoder=None, b=4, band_a=(40.0, 10.0), sigma2=torch.ones(3),
-                   scale_fitted=fitted)
-        with pytest.raises(Stop):
-            mf.embed(res, clf, torch.arange(3), torch.eye(3).repeat(3, 1, 1), torch.zeros(3, 2))
-    assert seen == [False, True]
 
 
 def test_modes3d_page_does_not_report_an_unchecked_job_as_zero_reproducible():
@@ -121,8 +84,7 @@ def test_a_high_pass_finer_than_the_filter_is_refused(tmp_path):
 
     from celeris import jobs
     prj, ex, ref = _consensus(tmp_path / "p")
-    for t in ("Modes3D", "Manifold3D"):
-        jobs.new_job(prj, t, {"particles": ex.id, "poses": ref.id}, {"filter_res_a": 8.0, "highpass_a": 7.75})
+    jobs.new_job(prj, "Modes3D", {"particles": ex.id, "poses": ref.id}, {"filter_res_a": 8.0, "highpass_a": 7.75})
     clf = SimpleNamespace(dev=torch.device("cpu"), box_a=240.0, bmax=32, p=SimpleNamespace(diameter_a=150.0),
                           envelope_a=0.0)
     with pytest.raises(ValueError, match="no frequency"):
@@ -160,7 +122,7 @@ class _FakePosed:
 
 
 def _modes3d_job(prj, ex, ref, uid, z, n_modes=1, sym="C1"):
-    mj = prj.new_job("Modes3D", dict(n_modes=n_modes, filter_res_a=10.0, particles=ex.id, poses=ref.id, mask=None,
+    mj = prj.new_job("Modes3D", dict(method="covariance", n_modes=n_modes, filter_res_a=10.0, particles=ex.id, poses=ref.id, mask=None,
                                      sym=sym), [ex, ref], "test")
     prj.table(mj, "particles").write(dict(uid=uid, **{f"mode_{k + 1}": np.asarray(z[:, k], np.float32)
                                                        for k in range(n_modes)}), np.ones(len(uid), np.int64))
@@ -260,7 +222,7 @@ def test_mode_maps_path_refuses_a_mode_list(tmp_path):
 
 
 def test_group_reconstruction_needs_both_half_sets():
-    """reconstruct_groups (ModeMaps bins / clusters, Manifold3D clusters, StatePathway cores) checked only a group's
+    """reconstruct_groups (ModeMaps bins / clusters, StatePathway cores) checked only a group's
     size: 25 particles all in half set 1 got a zero half map 2, an FSC against it and an FSC-weighted map. Such a
     group is not reconstructed (None, as a group under 20 particles), before any image is read."""
     from types import SimpleNamespace
@@ -275,29 +237,11 @@ def test_group_reconstruction_needs_both_half_sets():
     assert out == [None]
 
 
-def test_basis_only_settings_are_refused_for_elastic(tmp_path):
-    """The basis model's decoder settings (n_basis, epochs, hidden, layers) did nothing with model elastic but were
-    taken, and n_basis went into the label and summary as if used; the elastic-only ones did nothing with basis.
-    Each is refused where it does nothing (uimeta.WHEN), and the elastic label names no basis maps."""
-    from celeris import jobs
-    prj, ex, ref = _consensus(tmp_path / "p")
-    ins = {"particles": ex.id, "poses": ref.id}
-    for k, v in (("n_basis", 8), ("epochs", 10), ("hidden", 64), ("layers", 2)):
-        with pytest.raises(ValueError, match=k):
-            jobs.new_job(prj, "Manifold3D", ins, {"model": "elastic", "latent_dim": 3, k: v})
-    with pytest.raises(ValueError, match="elastic_bins"):
-        jobs.new_job(prj, "Manifold3D", ins, {"elastic_bins": 20})
-    j = jobs.new_job(prj, "Manifold3D", ins, {"model": "elastic", "latent_dim": 2})
-    assert "elastic" in j.label and "_M" not in j.label
-
-
 def test_explorer_class_numbers_follow_the_table_format(tmp_path):
     """ModeMaps bins with bin 1 empty: the table's 0-based labels 1, 2 were turned 1-based only when label 0 occurred,
-    so the points read bins 1 and 2 while the class cards were 2 and 3; Manifold3D's 0-based labels went to the page
-    as they were. Jobs now say cls_base 0 and are converted exactly; older jobs (no marker; early Manifold3D tables were
-    1-based) by the base their class table's particle counts fit (read otherwise, unmarked bins show 1, 2 beside
+    so the points read bins 1 and 2 while the class cards were 2 and 3. Jobs now say cls_base 0 and are converted
+    exactly; older jobs (no marker) by the base their class table's particle counts fit (read otherwise, unmarked bins show 1, 2 beside
     cards 2, 3), else their earlier reading."""
-    import celeris.manifold  # noqa: F401 - registers the Manifold3D provider
     from celeris.latent import PROVIDERS
     prj, ex, ref = _consensus(tmp_path / "p", n=6)
     uid = np.asarray(prj.table(ex, "particles").read()["uid"])
@@ -310,25 +254,11 @@ def test_explorer_class_numbers_follow_the_table_format(tmp_path):
                                                mode_1=np.linspace(0, 1, 6).astype(np.float32)), movie)
         prj.set_status(mm_, "finished", dict(kind="bins", class_table=rows, **({"cls_base": 0} if marker else {})))
         assert PROVIDERS["ModeMaps"].points(prj, mm_)["cls"].tolist() == want, (marker, lab)
-    # unmarked Manifold3D tables with the last class empty: 0-based (class 1 read as "no class" before) and 1-based
-    last_empty = [dict(cls=k, particles=n_) for k, n_ in ((1, 3), (2, 3), (3, 0))]
-    for lab, want in ((0, [1, 1, 1, 2, 2, 2]), (1, [1, 1, 1, 2, 2, 2])):
-        mf_ = prj.new_job("Manifold3D", dict(particles=ex.id, poses=ref.id), [ex, ref], f"mfold{lab}")
-        prj.table(mf_, "particles").write(dict(uid=uid, cls=np.array([lab] * 3 + [lab + 1] * 3, np.int16),
-                                               z_1=np.linspace(0, 1, 6).astype(np.float32)), movie)
-        prj.set_status(mf_, "finished", dict(class_table=last_empty, latent_dim=1))
-        assert PROVIDERS["Manifold3D"].points(prj, mf_)["cls"].tolist() == want, lab
-    for marker, want in ((True, [1, 1, 1, 3, 3, 3]), (False, [0, 0, 0, 2, 2, 2])):
-        mf_ = prj.new_job("Manifold3D", dict(particles=ex.id, poses=ref.id), [ex, ref], f"mf{int(marker)}")
-        prj.table(mf_, "particles").write(dict(uid=uid, cls=np.array([0, 0, 0, 2, 2, 2], np.int16),
-                                               z_1=np.linspace(0, 1, 6).astype(np.float32)), movie)
-        prj.set_status(mf_, "finished", dict(class_table=rows, latent_dim=1, **({"cls_base": 0} if marker else {})))
-        assert PROVIDERS["Manifold3D"].points(prj, mf_)["cls"].tolist() == want, marker
 
 
 def test_tilt_stack_mode_maps_state_their_label_base():
     """The tilt-stack ModeMaps writer stores 0-based labels like the SPA one but did not record cls_base, so its
-    points kept the old reading (bin 1 empty: points 1, 2 beside cards 2, 3). Every ModeMaps / Manifold3D writer
+    points kept the old reading (bin 1 empty: points 1, 2 beside cards 2, 3). Every ModeMaps writer
     records it (the tilt-stack run needs tilt series to run, so this reads its summary's source)."""
     import inspect
 
@@ -338,7 +268,7 @@ def test_tilt_stack_mode_maps_state_their_label_base():
 
 def test_group_maps_stop_at_the_resolution_asked(monkeypatch):
     """The groups' reconstructions of a job whose particles were loaded finer for another step
-    (StatePathway's posterior pass, Manifold3D's band) went to the loaded box's Nyquist whatever state_res_a /
+    (StatePathway's posterior pass) went to the loaded box's Nyquist whatever state_res_a /
     cluster_res_a said - and a box cap could not hold it (working_box rounds up: 20 A on a 240 A box reached 16 A).
     res_cap_a inserts nothing finer and ends the FSC curves there; without it the maps are as before."""
     from types import SimpleNamespace
@@ -380,38 +310,3 @@ def test_group_maps_stop_at_the_resolution_asked(monkeypatch):
     print(f"[cap] half-map power past shell 10: capped {pc:.4f}, free {pf:.4f}")
     assert pc < pf, (pc, pf)
 
-
-def test_manifold_cluster_cap():
-    """#8: the basis model's cluster maps stop at cluster_res_a when its band loaded the data finer; where
-    cluster_res_a set the load (the default) there is no cap; the elastic model's clusters keep the resolution loaded
-    for its motion-compensated map (stated in the setting's help)."""
-    from celeris import manifold as mf
-    s = mf.Manifold3DSettings()
-    load = min(0.9 * s.filter_res_a, s.cluster_res_a)
-    assert mf.cluster_cap(s, load) == 0.0                                       # default: clusters 6 A, filter 10 A
-    s20 = mf.Manifold3DSettings(cluster_res_a=20.0)
-    assert mf.cluster_cap(s20, min(0.9 * s20.filter_res_a, 20.0)) == 20.0
-    assert mf.cluster_cap(mf.Manifold3DSettings(cluster_res_a=0.0), 9.0) == 0.0
-    assert mf.cluster_cap(mf.Manifold3DSettings(model="elastic", latent_dim=3, cluster_res_a=20.0), 0.0) == 0.0
-
-
-def test_elastic_with_the_other_defaults_is_made(tmp_path):
-    """Manifold3D model elastic with the other defaults was refused - latent_dim 8 (the basis model's
-    default) is outside elastic's 1-6. A latent_dim not given is 3 for elastic (uimeta.DEFAULT_BY, under the given
-    settings when the job is made); a value given is kept (8 still refused); the form switches the value with the
-    model while it is at the old model's default (dash.js formDefaultBy, from the field's default_by)."""
-    from celeris import jobs, uimeta
-    from celeris.jobspec import describe
-    prj, ex, ref = _consensus(tmp_path / "p")
-    ins = {"particles": ex.id, "poses": ref.id}
-    j = jobs.new_job(prj, "Manifold3D", ins, {"model": "elastic"})
-    assert j.params["latent_dim"] == 3 and j.params["model"] == "elastic"
-    assert jobs.new_job(prj, "Manifold3D", ins, {"model": "elastic", "latent_dim": 2}).params["latent_dim"] == 2
-    assert jobs.new_job(prj, "Manifold3D", ins, {}).params["latent_dim"] == 8
-    with pytest.raises(ValueError, match="1-6"):
-        jobs.new_job(prj, "Manifold3D", ins, {"model": "elastic", "latent_dim": 8})
-    t = uimeta.annotate([describe(jobs.registry()["Manifold3D"])])[0]
-    f = next(x for x in t["settings"] if x["name"] == "latent_dim")
-    assert f["default_by"] == dict(setting="model", values={"elastic": 3}) and f["default"] == 8
-    src = open(os.path.join(os.path.dirname(md.__file__), "web", "dash.js"), encoding="utf-8").read()
-    assert "function formDefaultBy(t)" in src and "formDefaultBy(t);" in src

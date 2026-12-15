@@ -29,7 +29,8 @@ def _run(source, body):
     script = "(async () => {\n" + source + "\n" + body + """
     })().then(x => console.log(JSON.stringify(x)), e => { console.error(e); process.exitCode = 1; });
     """
-    result = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=10)
+    # through stdin, not `node -e`: a whole page script is past Windows' 32,767-character command line (WinError 206)
+    result = subprocess.run([NODE, "-"], input=script, capture_output=True, text=True, encoding="utf-8", timeout=10)
     assert result.returncode == 0, result.stderr
     assert result.stdout, "handler never completed"
     return json.loads(result.stdout)

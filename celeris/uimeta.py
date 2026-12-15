@@ -34,7 +34,7 @@ GROUPS = (
     ("3D", ("InitialModel", "AmyloidInitialModel", "Refine3D", "HeteroRefine", "Class3D", "LocalRefine", "Reconstruct",
             "SubParticles", "ParticleCurve", "BestMicrographs", "RebalanceViews", "Sieve")),
     ("Particle corrections", ("CtfRefine", "Polish", "RefineChain", "AttributeGains")),
-    ("Variability", ("Modes3D", "ModeMaps", "Manifold3D", "StatePathway", "ModelMorph", "MultiBody")),
+    ("Variability", ("Modes3D", "ModeMaps", "StatePathway", "ModelMorph", "MultiBody")),
     ("Maps", ("ImportMap", "MaskCreate", "Sharpen", "DensityModify", "HelicalSymmetry", "HelicalIndex", "HelicalScan", "HelicalSearch",
               "VolumeTools",
               "Projections", "SymmetryHint")),
@@ -50,8 +50,6 @@ GROUP_NAMES = tuple(g for g, _ in GROUPS)
 # job types left out of the New job list, the command palette and Next suggestions: their old jobs
 # open, rerun and copy as before, and the Python API / MCP still make them. Each with the reason shown on its form
 HIDDEN = {
-    "Manifold3D": "Hidden from the New job list: on EMPIAR-10076 and EMPIAR-10180 the non-linear latent model was not "
-                  "consistently better than Modes3D.",
     # (one job type for the helical symmetry)
     **{t: "Hidden from the New job list: merged into Helical symmetry, which runs this method with the same settings "
           "from whatever inputs are given." for t in ("HelicalIndex", "HelicalScan", "HelicalSearch")},
@@ -86,8 +84,7 @@ HIDDEN_SETTINGS = {
         "reweight_gamma": _PREFERRED_VIEW + "The strength of the reweighting above.",
     },
     "Modes3D": {
-        "reg_lambda": "Hidden from the form: small and moderate values make no difference; large ones remove the "
-                      "modes.",                          # (0.01 to 3 the same on real data; 30 zeroes the modes)
+        "reg_lambda": "Hidden from the form: not used by the covariance fit.",
     },
     "Polish": {
         "cache_gb": "Hidden from the form: caching the frame cuts is slower than reading the movies again.",
@@ -196,7 +193,6 @@ EXPERIMENTAL_WHY = {
                "structure or the layer lines. On the tau filaments, multi-model refinement placed 68.7 % of the "
                "filaments (60.0 % of the segments) in their deposited class; RELION 4 placed 86.2 % (72.3 %).",
     "multibody": "On EMPIAR-10180 the most mobile body stays below the consensus map by half-map FSC between 8 and 20 Å.",
-    "manifold": "Not consistently better than Modes3D on EMPIAR-10076 and EMPIAR-10180 (hidden from the New job list).",
 }
 MATURITY = {
     # alpha: the level of the release as a whole (ALPHA_WHY); every registered type is listed (tests/test_uimeta.py)
@@ -218,7 +214,6 @@ MATURITY = {
     **{t: ("experimental", "helical") for t in ("FilamentPick", "FilamentNet", "HelicalSymmetry", "HelicalIndex",
                                                 "HelicalScan", "HelicalSearch", "AmyloidInitialModel")},
     "MultiBody": ("experimental", "multibody"),
-    "Manifold3D": ("experimental", "manifold"),
 }
 LEVELS = ("experimental", "alpha", "beta")
 ALPHA_WHY = ("Alpha, the level of the release as a whole: tested on public data sets of several kinds; check a "
@@ -431,7 +426,7 @@ P_MASK = I("Mask", "A Create mask job (or an imported map's mask).")
 MASK_JOBS = ("MaskCreate", "ImportMap", "Refine3D", "LocalRefine", "HeteroRefine", "Class3D", "InitialModel",
              "Reconstruct", "Sieve", "MultiBody", "Sharpen", "DensityModify", "TomoRefine3D", "TomoReconstructParticle",
              "TomoClass3D")
-MAP_JOBS = ("InitialModel", "Refine3D", "LocalRefine", "HeteroRefine", "Class3D", "ModeMaps", "Manifold3D", "Sharpen",
+MAP_JOBS = ("InitialModel", "Refine3D", "LocalRefine", "HeteroRefine", "Class3D", "ModeMaps", "Sharpen",
             "DensityModify", "VolumeTools", "MultiBody", "TemplateMatch", "ImportMap", "HelicalSearch", "HelicalSymmetry",
             "TomoReconstructParticle", "TomoRefine3D", "Reconstruct", "Sieve", "ModelMap", "StatePathway",
             "SubParticles", "TomoClass3D", "AmyloidInitialModel", "SubtomoRefine")   # job-number map settings (suggestions; the map
@@ -1408,11 +1403,8 @@ TYPES["InitialModel"] = dict(
         "seeds": F("How the maps start", "With several maps. Independent: every map is built from its own share of "
                                          "the 2D classes, so different structures each get a start (heterogeneous "
                                          "data). Consensus: one map first, then the particles are classified at its "
-                                         "poses (every class starts from the same structure). Joint: every map from "
-                                         "its own random map, all grown at once from the particles, which are shared "
-                                         "among the maps by how well they fit each (the 2D classes are not used).",
+                                         "poses (every class starts from the same structure).",
                    section="3D classes", choices=[["independent", "Independent (one per map)"],
-                                                  ["joint", "Joint (random maps grown together)"],
                                                   ["consensus", "One consensus map, then split"]]),
         "max_box": F("Largest map size (px)", "Caps the map box to save GPU memory and time (Nyquist gets coarser). "
                                               "Empty or 0: the 2D classification's working box.", section="Memory"),
@@ -1677,12 +1669,14 @@ TYPES["Refine3D"] = dict(
                           section=S_POSE),
         "global_res_a": F("Global search resolution (Å)", "Resolution of that search (never finer than the current one).",
                           section=S_POSE),
-        "global_method": F("Global search method", "grid: every orientation scored over the whole band. bounded: every "
-                                                   "orientation screened at low resolution, the best few refined to the "
-                                                   "search's resolution, and every particle takes the pose found. "
-                                                   "Faster than grid for large boxes or symmetric particles.",
-                           choices=[["grid", "Grid"], ["bounded", "Bounded"]], section=S_POSE),
-        "global_low_weight": F("Low-resolution weight", "Bounded search: weight of the band coarser than 10 Å when "
+        "global_method": F("Global search method", "grid: every orientation scored over the whole band. beam: a "
+                                                   "multiresolution beam search - every orientation screened at low "
+                                                   "resolution, a fixed number of the best distinct poses refined "
+                                                   "through finer steps and bands to the search's resolution, and "
+                                                   "every particle takes the pose found. Faster than grid for large "
+                                                   "boxes or symmetric particles.",
+                           choices=[["grid", "Grid"], ["beam", "Beam"]], section=S_POSE),
+        "global_low_weight": F("Low-resolution weight", "Beam search: weight of the band coarser than 10 Å when "
                                                         "choosing among the refined candidates (1: the likelihood).",
                                section=S_POSE),
         "anneal_iters": F("Annealed multi-pose iterations", "In the first this many iterations every particle is "
@@ -2794,13 +2788,12 @@ TYPES["AttributeGains"] = dict(
 
 TYPES["Modes3D"] = dict(
     name="Modes3D (modes of variation)",
-    blurb="Finds the main ways the density varies between particles at fixed poses (probabilistic PCA of the "
-          "density; Tagare et al. 2015, Punjani & Fleet 2021) and each particle's position along them.",
-    needs="Particles and a consensus 3D refinement (or a subtomogram refinement: its tilt stacks).",
+    blurb="Finds the main ways the density varies between particles at fixed poses (the covariance of the "
+          "density estimated from the particles; Katsevich et al. 2015, Andén & Singer 2018) and each particle's "
+          "position along them.",
+    needs="Particles and a consensus 3D refinement.",
     typical="After a consensus refinement, to see flexibility; then Variability maps & clusters.",
-    inputs={"particles": I("Particles", "The particles (a Symmetry expansion: every copy, each image read once; "
-                                        "subtomograms: a tomography refinement or a Select of one, every tilt image "
-                                        "of a particle with its own pose and CTF)."),
+    inputs={"particles": I("Particles", "The particles (a Symmetry expansion: every copy, each image read once)."),
             "poses": I("Poses", "The poses, shifts and half sets: a consensus refinement, or a Local refinement - "
                                 "its region, in its frame, with its subtraction."),
             "mask": I("Mask", "Region the modes may use. Empty: the poses job's mask (a Local refinement's focus "
@@ -2817,15 +2810,11 @@ TYPES["Modes3D"] = dict(
                                          "as the particles fills it). Empty: all."),
         "highpass_a": F("High-pass (Å)", "Leave out frequencies coarser than this, e.g. 50 when ice or normalisation "
                                          "gradients take the first mode. 0: none.", section="Modes"),
-        "method": F("Method", "Probabilistic PCA by expectation-maximisation, or the covariance of the density fitted "
-                              "to the particles' second moments (its eigenvectors are the modes; coordinates from one "
-                              "least-squares solve).", section="Modes",
-                    choices=[["ppca", "Probabilistic PCA"], ["covariance", "Covariance fit"]]),
-        "n_iter": F("Iterations", "EM iterations (probabilistic PCA) or least-squares steps (covariance fit; 0: 12).",
-                    section="Modes"),
-        # (values 0.01-3 made no difference on real data)
-        "reg_lambda": F("Regularisation", "Larger makes modes weaker where few views sample them; values from 0.01 to "
-                                          "3 give similar results.", section="Modes"),
+        "method": F("Method", "The covariance of the density fitted to the particles' second moments (its "
+                              "eigenvectors are the modes; coordinates from one least-squares solve).", section="Modes",
+                    choices=[["covariance", "Covariance fit"]]),
+        "n_iter": F("Iterations", "Least-squares steps of the covariance fit (0: 12).", section="Modes"),
+        "reg_lambda": F("Regularisation", "Not used by the covariance fit.", section="Modes"),
         "per_particle_scale": F("Per-particle contrast scale", "Fit a contrast scale per particle, so ice thickness "
                                                                "and normalisation differences do not become a mode.",
                                 section="Modes"),
@@ -2839,12 +2828,6 @@ TYPES["Modes3D"] = dict(
                                                "along the mode.", section="Output"),
         "diameter_a": F("Particle diameter (Å)", "For the mean map's sphere mask. 0: from the extraction.",
                         section="Masking"),
-        "tilt_images": F("Tilt images per particle (tomography)", "For subtomogram particles (a tomography "
-                                                                  "refinement as the particles): every tilt image of "
-                                                                  "a particle shares its one coordinate. 0 = all its "
-                                                                  "tilt images; n = the n nearest 0° (1: the particles "
-                                                                  "as single images, for comparison). Not used on "
-                                                                  "single-particle images.", section="Modes"),
         "seed": SEED,
         "gpus": GPUS(),
     })
@@ -2881,85 +2864,6 @@ TYPES["ModeMaps"] = dict(
         "gpus": GPUS(),
     })
 
-TYPES["Manifold3D"] = dict(
-    name="Latent space (non-linear, experimental)",
-    # (not consistently better than Modes of variation on EMPIAR-10076 and EMPIAR-10180)
-    blurb="Experimental: check its result against Modes of variation. Places every particle in a low-dimensional "
-          "latent space with a decoder that makes the map at any point (the kind of analysis cryoDRGN does), at fixed "
-          "poses: discrete states come out as clusters (3D classes), continuous motions as paths.",
-    needs="Particles and a consensus 3D refinement.",
-    typical="After a consensus refinement, when the map is blurred by mixed states or motion; the clusters can be "
-            "selected and refined like 3D classes.",
-    inputs={"particles": I("Particles", "The particles."),
-            "poses": I("Poses", "The poses, shifts and half sets: a consensus refinement, or a Local refinement - "
-                                "its region, in its frame, with its subtraction."),
-            "mask": I("Mask", "Region the heterogeneity may use. Empty: the poses job's mask (a Local refinement's "
-                              "focus mask, a refinement's solvent mask).")},
-    fields={
-        "latent_dim": B("Latent dimensions", "Dimensions of the latent space (8 is a good start; 2 for a picture "
-                                             "you can read directly)."),
-        "n_basis": B("Basis maps", "How many basis maps the decoder combines. More allows larger motions and is "
-                                   "slower (memory grows with the square)."),
-        # (on EMPIAR-10180 6 fields were no better than 3)
-        "model": B("Model", "Basis maps: the decoder combines basis maps non-linearly. Elastic: a few displacement "
-                            "fields found by registering reconstructions of groups of particles, one amplitude per "
-                            "field and particle, and a motion-compensated map of the flexible parts (latent dimensions "
-                            "= fields, 1-6; 3 is a good start).",
-                   choices=[["basis", "Basis maps"], ["elastic", "Elastic motion"]]),
-        "filter_res_a": B("Resolution of the model (Å)", "Finest resolution of the heterogeneity model."),
-        "n_clusters": B("Number of clusters", "Clusters of the latent points, each a 3D class. 0: chosen by BIC."),
-        "cluster_res_a": B("Cluster maps to (Å)", "Each cluster is reconstructed from its particles at fixed poses "
-                                                  "to this resolution. 0: only the decoder's maps. Elastic: "
-                                                  "to the resolution of its motion-compensated map (map_res_a)."),
-        "sym": SYM("Symmetry imposed on the mean and the basis maps. C1 allows changes that break the consensus "
-                   "symmetry."),
-        "classes": B("Use only classes", "When the poses come from a 3D classification or Multi-model refinement: "
-                                         "only the particles of these classes (1-based numbers; choosing a class card "
-                                         "as the particles fills it). Empty: all."),
-        "highpass_a": F("High-pass (Å)", "Leave out frequencies coarser than this. 0: none.", section="Model"),
-        "rounds": F("Rounds", "Rounds of latent fit and basis re-solve (each two passes over the particles).",
-                    section="Model"),
-        "epochs": F("Latent epochs", "Passes of the latent fit per round (no images are read; seconds).",
-                    section="Model"),
-        "hidden": F("Decoder width", "Width of the decoder's hidden layers.", section="Model"),
-        "layers": F("Decoder layers", "Hidden layers of the decoder.", section="Model"),
-        "ppca_iter": F("Start iterations", "Iterations of the linear (Modes3D) start.", section="Model"),
-        "ppca_particles": F("Start particles", "The linear start uses a random subset of this many particles (0: all); "
-                            "every later round uses all of them.", section="Model"),
-        "reg_lambda": F("Regularisation", "Regularisation of the basis maps (as Modes3D's).", section="Model"),
-        "n_ctrl": F("Field control points", "Elastic model: control points per axis of the displacement field. "
-                                             "0: 14.",
-                    section="Model"),
-        "strain": F("Field smoothness", "Elastic model: how far neighbouring control points may move apart, as a share "
-                                        "of their spacing (smaller: smoother fields).", section="Model"),
-        "elastic_bins": F("Groups for the fields", "Elastic model: groups of particles (by their amplitudes) whose "
-                                                   "reconstructions are registered to find the fields, each round.",
-                          section="Model"),
-        "map_bins": F("Groups for the map", "Elastic model: groups of particles reconstructed per half set and brought "
-                                            "back to one shape for the motion-compensated map.", section="Output"),
-        "map_res_a": F("Map resolution (Å)", "Elastic model: resolution of the motion-compensated map. 0: the "
-                                             "particles' Nyquist.", section="Output"),
-        "flex_poses": F("Refine poses against each state (experimental)",
-                        "Experimental, elastic model: after the fit, every particle's pose is refined against the "
-                        "motion-compensated map in the shape of its own amplitude group, each half set alone, and "
-                        "the map is made again at those poses.", section="Output"),
-        "flex_pose_res_a": F("Pose refinement resolution (Å)", "Resolution the poses are refined at when poses are "
-                                                               "refined against each state.", section="Output"),
-        "per_particle_scale": F("Per-particle contrast scale", "Fit a contrast scale per particle, so ice thickness "
-                                                               "does not become a latent direction.", section="Model"),
-        "half_check": F("Check on half sets", "Fit each half set alone and correlate the map changes the two half "
-                                              "models predict for the same particles (noise does not reproduce). "
-                                              "About twice the time.", section="Validation"),
-        "half_particles": F("Particles for the check", "Particles placed in both half models. 0: all.",
-                            section="Validation"),
-        "max_particles": F("Particles used", "A random subset of this many particles. 0: all.", section="Model"),
-        "n_frames": F("Series frames", "Frames of the series along the latent space's main direction.",
-                      section="Output"),
-        "diameter_a": F("Particle diameter (Å)", "For the mean map's sphere mask. 0: from the extraction.",
-                        section="Masking"),
-        "seed": SEED,
-        "gpus": GPUS(),
-    })
 
 TYPES["MaskCreate"] = dict(
     name="Create mask",
@@ -4792,18 +4696,19 @@ TYPES["StatePathway"] = dict(
     name="Landscape and pathway",
     blurb="Turns the particles' coordinates along the reproducible modes of a variability job into a free-energy "
           "landscape, G = -kT ln p, after removing each particle's measurement noise; finds its basins (states) with "
-          "their populations and free energies, the barriers between them and the minimum free-energy path; makes maps "
-          "of the states and saddles and reconstructs each state's particles. Given an atomic model it measures which "
+          "their populations and free energies and the barriers between them; connects the states by their distances "
+          "in the latent space (or in the order you give) and reads the free energy along each connection; makes maps "
+          "of the states and of the points between them and reconstructs each state's particles. Given an atomic model it measures which "
           "chains' density each state holds and queues a Model along a motion job that fits the model into the states' "
           "maps along the path and reports what changes between them. Errors come from a bootstrap over micrographs and from the two half "
           "sets. The free energies assume the particles were in equilibrium before plunging and that cooling froze that "
           "ensemble; the states' order has no direction unless you anchor one end.",
-    needs="A Modes3D job with at least one reproducible mode (or a Manifold3D job); optionally an atomic model and a 3D "
+    needs="A Modes3D job with at least one reproducible mode; optionally an atomic model and a 3D "
           "classification of the same particles.",
     typical="After a Modes3D job whose first mode reproduces between the half sets: to read populations, barriers and "
             "the order of states along it.",
-    inputs={"latent": I("Variability job", "The particles' latent coordinates: a Modes3D job (or one of its maps & "
-                                           "clusters jobs) or a Manifold3D job."),
+    inputs={"latent": I("Variability job", "The particles' latent coordinates: a Modes3D job or one of its maps & "
+                                           "clusters jobs."),
             "model_job": I("Fitted model", "A Fit model / Refine model job whose model sits in the consensus map "
                                            "(instead of the Atomic model setting, which is docked into the mean map)."),
             "class3d": I("3D classes to compare", "A 3D classification of the same particles: its classes are compared "
@@ -4811,8 +4716,6 @@ TYPES["StatePathway"] = dict(
     fields={
         "modes": B("Modes", "The modes whose coordinates span the landscape, e.g. 1 or 1, 2. Empty: every mode that "
                             "reproduces between the half sets (at most 3)."),
-        "dims": F("Latent dimensions", "Manifold3D: the number of principal components of the latent coordinates used "
-                                       "(1-3).", section="Landscape"),
         "allow_unreproducible": F("Allow modes that do not reproduce", "Also measure along modes whose half sets "
                                                                         "disagree. Their landscape is noise.",
                                   section="Landscape"),
@@ -4820,10 +4723,10 @@ TYPES["StatePathway"] = dict(
                                                     "the density of the measured coordinates, whose barriers are lower "
                                                     "and minima shallower than the true ones.", section="Landscape"),
         "noise": F("Measurement noise from", "Auto: the posterior spread the variability job stored (when it has none "
-                                             "stored, its E-step is run again on the particles). "
-                                             "Posterior: always run the E-step again. Stored only: the stored "
+                                             "stored, it is computed again on the particles). "
+                                             "Posterior: always compute it again. Stored only: the stored "
                                              "spread, or none (then nothing is deconvolved).", section="Landscape",
-                   choices=[["auto", "Auto"], ["posterior", "E-step again"], ["stored", "Stored only"]]),
+                   choices=[["auto", "Auto"], ["posterior", "Computed again"], ["stored", "Stored only"]]),
         "grid": F("Grid points", "Points per dimension of the landscape grid. 0: 160 in 1D, 64 in 2D, 32 in 3D.",
                   section="Landscape"),
         "temperature_k": F("Temperature (K)", "The sample's temperature before plunging, for kcal/mol (277 K: on "
@@ -4859,6 +4762,10 @@ TYPES["StatePathway"] = dict(
                                                         "level there is at least this share of its highest level over "
                                                         "the states (and at least a quarter of a typical chain's).",
                                  section="Changes"),
+        "route_order": F("Order of the states", "The states' order along the route, as numbers in the states table "
+                                                "(e.g. 2, 1, 3): consecutive states are connected. Empty: the states "
+                                                "are connected by their shortest distances in the latent space.",
+                         section="Direction"),
         "anchor_state": B("First state", "The state (its number in the states table) that comes first. 0: none - the "
                                          "order of the states is known, its direction is not."),
         "anchor_chain": F("Anchor chain", "Or: the chain (e.g. a tRNA or a factor) whose density marks one end of the "
@@ -7402,7 +7309,7 @@ SCRATCH = F("Scratch disk", "Copy the particle images to the fast local scratch 
                             "always; off: read them where they are.", section="Performance",
             choices=[["auto", "auto"], ["on", "on"], ["off", "off"]])
 for _t in ("Class2D", "InitialModel", "Refine3D", "HeteroRefine", "Class3D", "LocalRefine", "CtfRefine", "MapScore",
-           "Modes3D", "Manifold3D", "MultiBody", "Subtract", "SubParticles", "Reconstruct", "ParticleCurve", "BestMicrographs", "Sieve", "TomoRefine3D", "TomoReconstructParticle", "TomoCtfRefine",
+           "Modes3D", "MultiBody", "Subtract", "SubParticles", "Reconstruct", "ParticleCurve", "BestMicrographs", "Sieve", "TomoRefine3D", "TomoReconstructParticle", "TomoCtfRefine",
            "TomoPolish", "RefineChain", "AttributeGains", "TomoClass3D"):
     TYPES[_t]["fields"]["scratch"] = SCRATCH
 
@@ -7517,7 +7424,7 @@ TYPES["MultiBody"]["fields"]["pose"] = F(
     section="Pose search", choices=[["mean", "Posterior mean (default)"], ["max", "Best candidate"]])
 TYPES["MultiBody"]["inputs"]["latent"] = I(
     "Latent job (class-seeded start)",
-    "Optional: a Modes of variation, Mode maps or Manifold job of the same particles. With Class-seeded start set to "
+    "Optional: a Modes of variation or Mode maps job of the same particles. With Class-seeded start set to "
     "From the latent job, its coordinates group the particles by conformation.")
 TYPES["MultiBody"]["fields"]["seed"] = F(
     "Class-seeded start (experimental)",
@@ -7647,6 +7554,7 @@ ACCEPTS = {
 MEANS = {
     ("TomoMotionCtf", "flip_y"): {"": "no", " ": "no", "true": "yes", "1": "yes", "on": "yes", "y": "yes",
                                   "false": "no", "0": "no", "off": "no", "n": "no"},     # tomo_preprocess.frames_flipped
+    ("Refine3D", "global_method"): {"bounded": "beam"},       # the beam search's earlier name (Refine3DSettings.renamed)
 }
 for (_t, _k), _a in MEANS.items():
     if _k in (TYPES.get(_t, {}).get("fields") or {}):
@@ -7720,10 +7628,6 @@ WHEN = {
     ("Subtract", "copies"): ("revert", (True,)),
     ("Refine3D", "mask_tighten"): ("mask", ("auto", "dynamic")),   # (abinitio: a str solvent mask; solvent_mask_arg
                                                                    # maps dynamic to auto)
-    **{("Manifold3D", k): ("model", ("basis",)) for k in ("n_basis", "epochs", "hidden", "layers",
-                                                            "ppca_particles")},   # manifold.BASIS_ONLY
-    **{("Manifold3D", k): ("model", ("elastic",)) for k in ("n_ctrl", "strain", "elastic_bins", "map_bins",
-                                                              "map_res_a", "flex_poses", "flex_pose_res_a")},
     ("Refine3D", "membrane_mask_band"): ("membrane", ("auto", "on")),   # (jobs_refine3d.membrane_args: never read
                                                                         # with membrane off)
 }
@@ -7732,9 +7636,8 @@ for (_t, _k), (_c, _v) in WHEN.items():
         TYPES[_t]["fields"][_k] = dict(TYPES[_t]["fields"][_k], when=dict(setting=_c, values=list(_v)))
 # settings whose default depends on another setting's value, by (job type, setting): (that setting, {value: default}).
 # A setting not given takes it when the job is made (jobs._checked_job, under the given settings); the form switches a
-# value still at the old choice's default when that setting changes (dash.js formDefaultBy). Manifold3D latent_dim: 8
-# for the basis model, 3 for elastic (1-6 allowed: elastic with the other defaults was refused)
-DEFAULT_BY = {("Manifold3D", "latent_dim"): ("model", {"elastic": 3})}
+# value still at the old choice's default when that setting changes (dash.js formDefaultBy). None at present.
+DEFAULT_BY: dict = {}
 for (_t, _k), (_c, _v) in DEFAULT_BY.items():
     if _k in (TYPES.get(_t, {}).get("fields") or {}):
         TYPES[_t]["fields"][_k] = dict(TYPES[_t]["fields"][_k], default_by=dict(setting=_c, values=dict(_v)))

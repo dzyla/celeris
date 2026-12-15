@@ -45,10 +45,7 @@ class InitialModelSettings:
     seeds: str = "independent"      # n_models > 1: "independent" - every map from its own share of the 2D classes,
                                     # then the particles refined against all (heterogeneous data); "consensus" - one map,
                                     # then a 3D classification at its poses (every class starts from the same structure;
-                                    # 2 different simulated structures: 54 % sorted right vs 70 %, abinitio.seed_rounds);
-                                    # "joint" - every map from its own random map, all grown at once on the same
-                                    # particle batches, each particle weighted by its posterior over the maps
-                                    # (sgd3d.sgd_joint; always from the particles, 2D classes are not used)
+                                    # 2 different simulated structures: 54 % sorted right vs 70 %, abinitio.seed_rounds)
     max_box: int = 0                # largest map (px): less GPU memory, faster, Nyquist coarser; 0: the 2D run's box
     mask: str = "auto"              # solvent mask of the particle refinement: "auto" (dynamic, below 15 A) or "none"
                                     # (the particle sphere only; the reported resolution is then the corrected FSC
@@ -115,9 +112,8 @@ class InitialModelSettings:
                                     # strong low-band background (s06 / s08) random starts fail in both bands; a start
                                     # from the true map keeps its fold with band high (s08: FSC 0.143 with the truth
                                     # 4.1-4.2 A after the whole route; SGD only 4.6-4.8 A, 6.8 A without the sums, 14-20
-                                    # A standard). One model only (n_models > 1 refused: not measured, and seeds joint
-                                    # would grow the models without the fold stage). Real data, C1, blob picks, one RTX
-                                    # PRO 4000 Blackwell: EMPIAR-10250 (hemoglobin, 64 kDa, 20k particles at 1.117 A/px)
+                                    # A standard). One model only (n_models > 1 refused: not measured). Real data, C1,
+                                    # blob picks, one RTX PRO 4000 Blackwell: EMPIAR-10250 (hemoglobin, 64 kDa, 20k particles at 1.117 A/px)
                                     # map vs 6NBC FSC 0.143 5.9 / 4.2 A (2 seeds; FSC 0.5 11.8 / 12.1 A) vs standard
                                     # 10.6 / 10.6 A (15.7 / 15.9 A), 1,266-1,273 s vs 115-121 s; EMPIAR-10252 (PKA,
                                     # 41 kDa, 60k particles) no fold in either band (maps vs 1ATP at an ellipsoid's level)
@@ -153,6 +149,12 @@ class InitialModelSettings:
                                     # the C1 map is a featureless shell in every run and every default run ends wrong
 
     @classmethod
+    def renamed(cls, values: dict) -> dict:
+        """Values given for a new job (jobspec.coerce): seeds joint is refused (SEEDS_JOINT)."""
+        seeds_refusal(values.get("seeds"))
+        return values
+
+    @classmethod
     def migrate(cls, params: dict, from_version: int) -> dict:
         """Version 1 jobs ran the particle start's SGD with the positivity clamp on for half the rounds; jobs before
         version 4 ran without the symmetry fallback, jobs before version 5 in the standard band."""
@@ -176,15 +178,23 @@ def _has_2d_classes(project: Project, c: Job) -> bool:
             and not c.params.get("mapscore"))
 
 
+SEEDS_JOINT = "seeds joint is not available in this version: use independent"
+
+
+def seeds_refusal(seeds) -> None:
+    """Refuses seeds joint (a new job, or a stored one run again); its finished jobs' results still open."""
+    if str(seeds or "").strip().lower() == "joint":
+        raise ValueError(SEEDS_JOINT)
+
+
 def _start_of(project: Project, c: Job, s: InitialModelSettings) -> str:
     """s.start for this input: "classes" or "particles"."""
     st = str(s.start or "auto").lower()
     if st not in ("auto", "classes", "particles"):
         raise ValueError(f"InitialModel start {s.start!r}: auto, classes or particles")
-    if str(s.seeds).lower() not in ("independent", "consensus", "joint"):
-        raise ValueError(f"InitialModel seeds {s.seeds!r}: independent, consensus or joint")
-    if int(s.n_models) > 1 and str(s.seeds).lower() == "joint":     # the maps grow from random maps on the particles
-        return "particles"
+    seeds_refusal(s.seeds)
+    if str(s.seeds).lower() not in ("independent", "consensus"):
+        raise ValueError(f"InitialModel seeds {s.seeds!r}: independent or consensus")
     if st == "auto":                                # the particles (start comment: the EMPIAR panel);
         from .jobinputs import _filaments          # filament segments keep their 2D classes (not measured: TMV, C1,
         if _has_2d_classes(project, c) and (_filaments(project, c) or int(s.n_models) > 1):   # was wrong from both
@@ -258,18 +268,15 @@ def initial_model_job(project: Project, class2d, s: InitialModelSettings, label:
     the Select may still be waiting for the choice - scheduler.py); or, with s.start "particles" (what "auto" means for
     any other job), the job holding the particles (Extract, Polish, a Select ...): a map from a random start, no 2D run
     (the parameter's name stays class2d: the jobs that read it go through images_of)."""
-    joint = int(s.n_models) > 1 and str(s.seeds).lower() == "joint"
     from .jobspec import refuse
-    if joint and str(s.start or "auto").lower() == "classes":   # (_start_of chose particles for it, unsaid)
-        refuse("start classes with seeds joint: the joint maps grow from random maps on the particles - "
-               "set start particles (or auto), or seeds independent / consensus")
+    seeds_refusal(s.seeds)
     if s.start_check and int(s.n_models) > 1:       # (skipped in the run, unsaid)
         refuse("start_check is for one model (n_models 1): the check compares that map with one from a "
                "random start")
     from .sgd3d import BANDS
     if str(s.band or "standard").lower() not in BANDS:
         refuse(f"band {s.band!r}: standard or high")
-    if str(s.band).lower() == "high" and int(s.n_models) > 1:      # (seeds joint skipped the fold stage)
+    if str(s.band).lower() == "high" and int(s.n_models) > 1:
         refuse(band_high_models(s.n_models))
     c = project.job(class2d)
     if c.type == "ImportParticles":                 # its particles (the Extract job it made), as Class2D takes them
@@ -415,8 +422,7 @@ def input_uids_of(job: Job):
 
 def band_high_models(n_models) -> str:
     """Why InitialModel refuses band high with several models."""
-    return (f"band high is for one model: with n_models {int(n_models)} it is not measured, and seeds joint grows "
-            "the models from random maps without the fold stage that band high needs at low signal. Set n_models 1, "
+    return (f"band high is for one model: with n_models {int(n_models)} it is not measured. Set n_models 1, "
             "or band standard for several models")
 
 
@@ -687,7 +693,7 @@ def initial_model_halves(M: int, seeds: str, relaxed_from, n: int):
     half map."""
     from . import abinitio as ab
     last = getattr(ab.refine_particles, "last_half", None)
-    if last is None or len(last) != n or not (M == 1 or (seeds in ("independent", "joint") and not relaxed_from)):
+    if last is None or len(last) != n or not (M == 1 or (seeds == "independent" and not relaxed_from)):
         return None
     return last.numpy().astype(np.uint8)
 
@@ -771,7 +777,7 @@ def write_class_fsc(job: Job, k: int, h1, h2, mask, box_a: float, title: str, re
     corrected curve). mask_edge: a dict that receives the mask-edge check of the class (fscset.mask_edge_check in the
     mask, unless CELERIS_MASK_EDGE_CHECK is off: its curves core / edge_shell go into the file, the dict gets
     `numbers` = the class row's entries, fscset.mask_edge_digest, and `warning`) - the tomography classifications
-    (TomoClass3D, TomoModes), whose classes get no report_halves. Returns (corrected FSC, its resolution)."""
+    (TomoClass3D; ModeMaps of a tilt-stack Modes3D job), whose classes get no report_halves. Returns (corrected FSC, its resolution)."""
     from . import abinitio as ab
     from . import diagnostics as dg
     f_c = ab.corrected_masked_fsc(h1, h2, mask)

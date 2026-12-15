@@ -30,6 +30,14 @@ import pytest
 from celeris import modelval as mv
 from celeris import morphcontacts as mc
 
+
+@pytest.fixture(autouse=True)
+def _no_mount_command(monkeypatch):
+    """The tests record subprocess.Popen (_Popen); where there is no /proc (Windows, macOS) fsinfo.fs_type asks `mount`
+    through the same module and would get the recording instead of a process."""
+    from celeris import fsinfo
+    monkeypatch.setattr(fsinfo, "_mount_table", lambda: "")
+
 # (chain, number, residue name, atom name, x, y, z) of frame A; MOVED: per (chain, number) the change in frame B
 ATOMS = [
     ("A", "1", "ASP", "CA", 0.0, 0, 0), ("A", "1", "ASP", "CB", 1.5, 0, 0), ("A", "1", "ASP", "CG", 3.0, 0, 0),
@@ -301,9 +309,8 @@ def test_older_job_on_request(tmp_path, monkeypatch):
 
 
 def test_contacts_in_a_process_of_their_own(tmp_path, monkeypatch):
-    """A job without contacts.json (an older job: ~100 s for 16k atoms and 10 frames): the request returns at once and
-    nothing is computed in it; one process per job however often the page asks; its progress, and a failure, reach the
-    page; retry starts it again."""
+    """Check that requests return immediately when contacts.json is absent and polling starts only one process per job.
+    The page must receive progress and failure reports and allow a retry."""
     calls = []
     monkeypatch.setattr(mc.subprocess, "Popen", _Popen(calls))
     computed = []

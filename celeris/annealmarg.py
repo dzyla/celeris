@@ -92,7 +92,7 @@ DEFAULTS = dict(
                         # first one always); in the others they keep their weights. 1: with the weights of the
                         # first kept iteration to the end the C2 set read 0.853 / 0.789 / 0.315 (0.857 / 0.799 / 0.322)
     search=dict(level_children=(27, 27, 7), topk_factor=1.5),
-                        # fastsearch.BoundedOptions fields of the candidate search, with final_step_deg above (None:
+                        # fastsearch.BeamOptions fields of the candidate search, with final_step_deg above (None:
                         # that search's defaults). The last level scores 7 poses about each survivor (the pose and
                         # its 6 neighbours along the axes) instead of 27 and the levels carry 1.5 x k survivors
                         # instead of 2 x: 0.73 of the search's time, the candidates hold 0.979 of the weight of the
@@ -170,11 +170,11 @@ def settings(anneal) -> dict | None:
 
 
 def search_options(a: dict):
-    """The candidate search's fastsearch.BoundedOptions from the settings (final_step_deg, and `search` laid over)."""
-    from .fastsearch import BoundedOptions
+    """The candidate search's fastsearch.BeamOptions from the settings (final_step_deg, and `search` laid over)."""
+    from .fastsearch import BeamOptions
     o = dict(final_step_deg=float(a["final_step_deg"]))
     o.update({k: (tuple(v) if isinstance(v, list) else v) for k, v in (a.get("search") or {}).items()})
-    return BoundedOptions(**o)
+    return BeamOptions(**o)
 
 
 def schedule(n: int, t_start: float, t_end: float) -> list:

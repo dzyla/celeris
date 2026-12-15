@@ -42,7 +42,7 @@ Arms: c3 = Class3D defaults (no mask); c3m = Class3D with the focus mask, subtra
 subtract off; c3mx = c3m with sym_expand D2 (the synthetic particle's symmetry; a particle takes the rarest class among its
 copies'); hr = HeteroRefine from K copies of the consensus map; hrm = the same with mask = the focus mask (its
 refinement mask, the only mask it takes); m3d = Modes3D (3 modes, the focus mask) then ModeMaps clusters (K);
-mf = Manifold3D (basis model, the focus mask, K clusters). K = the case's number of states (null case: 2).
+K = the case's number of states (null case: 2).
 
 Scores (score): ARI; classes matched to states (Hungarian on the overlap) with per-state precision / recall; each
 matched class map vs its truth map, FSC inside the focus mask (0.5 crossing, mean 20 - 8 A); frozen = the share of
@@ -93,7 +93,7 @@ CASES = {
     "c10": dict(states=("full", "minus10c"), frac=(0.5, 0.5), mask="rc10", sym="C1"),
 }
 C1_MODEL = dict(chains="ABCDEF", seed_chain="D", seed_res=(943, 1130), share=0.10, region="rc10", state="minus10c")
-ARMS = ("c3", "c3m", "c3mn", "hr", "hrm", "m3d", "mf")
+ARMS = ("c3", "c3m", "c3mn", "hr", "hrm", "m3d")
 # the focused HeteroRefine arm (phase 2), fixed before its first run: pose priors about the consensus (sigma)
 FHR = dict(prior_deg=2.0, prior_a=2.0)
 # development variants of fhr (tried on development cases only; held-out cases run only the configuration kept)
@@ -814,7 +814,7 @@ def cmd_e10180(a):
     import torch
     from celeris.class3d import rebox
     from celeris.star import read_star, write_star
-    from manifold_real import load_pkl
+    from hetero_real import load_pkl
     os.makedirs(a.out, exist_ok=True)
     b = read_star(a.star)
     key = "particles" if "particles" in b else list(b)[-1]
@@ -1090,10 +1090,6 @@ def _run_arm(prj, arm, imp, rc, mk, mask_file, K, seed, gpus, label, extra_json,
         s.update(ex)
         m = prj.run("Modes3D", particles=imp, poses=rc, mask=mk, **s, label=label + "_modes", log=False, inline=True)
         return prj.run("ModeMaps", modes3d=m, kind="clusters", n_clusters=K, seed=seed, gpus=gpus, **kw), m
-    if arm == "mf":
-        s = dict(n_clusters=K, seed=seed, gpus=gpus)
-        s.update(ex)
-        return prj.run("Manifold3D", particles=imp, poses=rc, mask=mk, **s, **kw), None
     raise SystemExit(f"unknown arm {arm}")
 
 
@@ -1370,7 +1366,7 @@ ARM_NAMES = dict(c3="Class3D, no mask", c3m="Class3D, mask + subtract", c3mn="Cl
                  fhr7d="HeteroRefine focused (fhr7) from a Class3D in the project (start partition's check)",
                  fhr8="HeteroRefine focused (fhr6's settings), a later engine",
                  c3mv3="Class3D, mask + subtract, settings version 3",
-                 m3d="Modes3D + ModeMaps clusters", mf="Manifold3D clusters", relion_m="RELION Class3D, mask, skip_align")
+                 m3d="Modes3D + ModeMaps clusters", relion_m="RELION Class3D, mask, skip_align")
 
 
 def _f(v, fmt="{:.3f}"):

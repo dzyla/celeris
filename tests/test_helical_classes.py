@@ -12,8 +12,8 @@ Two cases with known truth:
   HeteroRefine from "lattice" references of each class's symmetry, no poses (every segment searched within its
   filament's priors), classes per filament: every filament in its own class, each class map with its own screw, and the
   half sets reproduce the class differences;
-- one screw, a decorated and a bare filament (two extra blobs per subunit), at the consensus poses: Class3D with the
-  screw imposed finds the split; on a set of bare filaments only it does not reproduce one.
+- With a common screw and fixed consensus poses, the Class3D tests check assignment of decorated and bare filaments
+  and compare half-set reproducibility with a control containing only bare filaments.
 
     CELERIS_DEVICE=cpu pytest -q tests/test_helical_classes.py
 """

@@ -101,36 +101,6 @@
    "notes": "Drawn from the refinement's local-resolution-filtered map, smoothed for display by a Gaussian of 0.8 A, pieces under 500 A^3 at 0.8 x the contour removed, contour 0.0085 (one piece, 166,700 A^3); coloured by the job's local-resolution map, 2.4-3.6 A. Path traced, preset Dark, 96 samples per frame, temporal denoise; one turn about the four-fold axis in 240 frames."
   },
   {
-   "video": "reel/heterogeneity.mp4",
-   "webm": "reel/heterogeneity.webm",
-   "poster": "reel/heterogeneity.jpg",
-   "title": "The spliceosome in motion",
-   "detail": "EMPIAR-10180, 139,700 particles at the deposited poses. Elastic model, mode 1 of 3 - displacement 0 A (blue) to 90 A (red).",
-   "data_set": "EMPIAR-10180 (pre-catalytic spliceosome); the particles of cryoDRGN's published filtered subset (Zenodo 4355284) at the deposited RELION consensus poses (Example/consensus_data.star), Fourier-cropped to box 160 at 3.4 A/px",
-   "numbers": [
-    {
-     "text": "139,700 particles",
-     "source": "Manifold3D (model elastic) job summary 'particles' : 139,715 rows of the filtered set, 12 repeated rows dropped at import, 3 duplicates left out by the job"
-    },
-    {
-     "text": "mode 1 of 3 (mode 1 = 65 % of the motion; amplitude sd 12.9 A)",
-     "source": "same job summary: elastic.modes 3, mode_share [0.649, 0.193, 0.094], amplitude_sd_a [12.9, 5.6, 4.1]"
-    },
-    {
-     "text": "displacement 0-90 A colour range",
-     "source": "displacement magnitude of mode 1 across the job's 5th-95th percentile amplitudes, computed from the job's model.pt; inside the drawn density: median 9.9 A, 75th percentile 52-58 A, 99th percentile 92-94 A; the colour scale stops at 90 A"
-    },
-    {
-     "text": "61 min (3,672 s) on one RTX PRO 4000 Blackwell (24 GB), the GPU shared with other jobs; half check off",
-     "source": "same job summary 'seconds' 3671.9 and the job log GPU line"
-    },
-    {
-     "text": "(not in caption) motion-compensated map 6.80 A vs 6.89 A without the motion compensation",
-     "source": "job log [elastic] line; both at the 6.8 A Nyquist limit of the 3.4 A/px data, so not used as a claim"
-    }
-   ]
-  },
-  {
    "video": "reel/tomography.mp4",
    "webm": "reel/tomography.webm",
    "poster": "reel/tomography.jpg",

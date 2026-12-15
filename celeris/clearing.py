@@ -1103,6 +1103,9 @@ def rerun_refusal(prj, j, confirm: bool = False, as_new: bool = False) -> str | 
         return f"{j.name} is a Live session's job"
     if j.type in NEVER:
         return f"{j.type} jobs are not run again"
+    from .scheduler import retired_refusal
+    if why := retired_refusal(prj, j):              # (a job type or setting this version does not have)
+        return why
     mv = missing_movies(prj, j)
     if mv:
         held = info(j).get("trash") and not info(j).get("deleted")

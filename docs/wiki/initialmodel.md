@@ -152,8 +152,6 @@ With `n_models` > 1, `seeds` chooses how the maps start:
   model it fits best; then a soft refinement of all models (each particle in every model, weighted by its posterior).
 - **consensus**: one map, then a 3D classification of the particles at its poses ([[class3d]]), every class starting
   from the same structure.
-- **joint**: every map grows from its own random start, all at once on the same particle batches, each particle
-  weighted by its posterior over the maps; this always uses the particle route.
 
 On simulated mixtures of two structures, independent sorted 94, 56 and 59 % of the particles correctly (three seeds)
 against 55, 52 and 55 % for consensus, where 50 % is chance. The spread between seeds is large; it comes from how the
@@ -218,7 +216,7 @@ the step.
 | `start` | auto | particles: the particle route; classes: the class route; auto: particles, except classes for filament segments and for several models with `seeds` independent or consensus. With its defaults the particle route found PfCRT with a Fab in a nanodisc (EMPIAR-10330, 16,905 particles) where the class start gave a wrong map, and a map from raw T20S proteasome picks before any 2D cleaning (EMPIAR-10025); on T20S, apoferritin and INX-6 (EMPIAR-10291) it gave the same refined maps as the class route. At very low signal-to-noise ratio the class averages can find a fold that the particles alone do not: use classes for such data. |
 | `start_check` | off | Class route, one model: also make a map by the particle route and let the particles decide between the two (cross-validated fit after a short refinement of each). The class averages can agree with a wrong map when there are few views, junk classes or a near-spherical particle. |
 | `n_models` | 1 | > 1: that many maps, the particles classified among them (3D classes). |
-| `seeds` | independent | With several models: independent, consensus or joint (above). |
+| `seeds` | independent | With several models: independent or consensus (above). |
 | `max_box` | 0 | Largest map in pixels (0: the 2D run's box). Smaller: less GPU memory, faster, Nyquist coarser. |
 | `mask` | auto | auto: a dynamic solvent mask in the refinement once better than 15 Å, as in Refine3D; none: the particle sphere only (the reported resolution is then the corrected FSC in a mask made from the final map). |
 | `seed` | 0 | Random seed: run a second seed to see whether the answer repeats. |

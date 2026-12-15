@@ -108,7 +108,7 @@ def helical_reasons() -> list:
 # a child reads them as notes
 _NOTES_NOW = ("cylinder_start",)
 _MAP_FROM_PARTICLES = ("Refine3D", "LocalRefine", "HeteroRefine", "Class3D", "InitialModel", "Reconstruct", "Sieve", "MultiBody",
-                       "ModeMaps", "Manifold3D", "SubParticles")
+                       "ModeMaps", "SubParticles")
 # "verified" names what the provenance check establishes (how the half sets were kept apart; the shared mask, filter
 # and noise model remain), not the map: a wrong map (a bad start, a wrong hand, the wrong particles) can carry it
 # (EMPIAR-10216 at the defaults: 3.04 A, map-model 25.5 A; pure noise refined from its ab initio poses and a 9.4 A

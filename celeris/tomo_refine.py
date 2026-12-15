@@ -308,8 +308,9 @@ class TomoRefine3DSettings:
                                         # 0.8, a high-fit group near 2.2; rank r with the fit 0.85). Off by default:
                                         # measured on one data set. Read back (TomoSet.load): TomoReconstructParticle at these
                                         # poses applies them (poses_scales: this job's map again), a refinement
-                                        # continued from them starts from them when on; TomoClass3D, Modes3D /
-                                        # ModeMaps and the tilt fits log that they do not apply them
+                                        # continued from them starts from them when on; TomoClass3D, ModeMaps (of
+                                        # an existing tilt-stack Modes3D job) and the tilt fits log
+                                        # that they do not apply them
     particle_weight: str = "off"        # "fit": every reconstruction weights each particle by a logistic of its
                                         # fit's robust z within its tilt series and half set (the normalised
                                         # correlation drop_frac ranks by; 0.5 one robust sd below the median, 0.95
@@ -1074,7 +1075,7 @@ def group_warning(vol, apix: float, sym: str, what: str = "the reference map") -
 
 def _angle_warning(project, job, S, summ: dict, log, gate: bool = True):
     """tomo_io.extraction_angle_warning in the summary's warnings (and the log); gate False: whatever the job's
-    ctf_angle_read (Class2D, Modes3D on tilt stacks: types that read the extraction's CTF only)."""
+    ctf_angle_read (Class2D, ModeMaps of a tilt-stack Modes3D job: types that read the extraction's CTF only)."""
     from .tomo_io import extraction_angle_warning
     w = extraction_angle_warning(project, S.extract_job, job if gate else None)
     if w:

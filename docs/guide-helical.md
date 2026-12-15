@@ -737,8 +737,6 @@ checks.
 | two twists (60° / 47°, rise 22 Å), lattice references, no poses, noise 1.2 | 100 % | FSC to the truth 0.99 / 0.99 |
 | the same at noise 4, one class per segment | 95.6 % | 0.67 / 0.76 |
 | the same at noise 4, one class per filament | 100 % | 0.74 / 0.86 |
-| decorated vs bare filaments, one screw, **3D classification**, noise 4, per segment | 99.0 % | halves r 0.41 |
-| the same, per filament | 100 % | halves r 0.68 |
 | one state only, **3D classification**, random start, per filament | one class (900 / 0) | r 0.03 |
 | one state only, per segment | 883 / 17 | - |
 
@@ -753,7 +751,6 @@ deposited lists were derived from a 2D classification, so they are a reference, 
 | **2D classification**, 50 classes, helical, `filament_groups` 2 | 92.9 % (filaments 90.1 %) | class purity 0.841 (not helical: 0.833) | 2.6 min |
 | **Multi-model refinement**, the two maps, no poses, per filament | 68.7 % (75.9 %): SF 89 %, PHF 63 % | vs deposited, FSC 0.5: PHF class 8.9 Å, SF class 14.1 Å; halves r 0.71 | 35 min |
 | the same, per segment | 60.0 % (63.9 %) | the same maps; 3,530 filaments mixed | 36 min |
-| **3D classification** at a helical refinement's poses (6.75 Å), per filament | 60.2 % (72.4 %) | one half set collapsed: not reproduced | 3.6 min |
 | RELION 4 helical 3D classification, same particles and maps, one screw for both (SF's: RELION has one), 20 iterations, per segment | 72.3 % (69.2 %); a majority vote per filament afterwards 86.2 % (80.9 %) | 10.4 Å; PHF class vs EMD-0259 poor (FSC 0.5 at 44 Å, SF's screw imposed) | 2.9 h |
 
 On this data set the 2D route agrees best with the deposited lists, which were themselves derived from a 2D

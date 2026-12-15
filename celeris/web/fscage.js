@@ -160,7 +160,7 @@
 
   // job types refreshdiag.refresh_fsc does not handle: refreshdiag.handled (project.has_classes) - the same list
   // as project.CLASS_JOBS + TomoClass3D; tests/test_refreshdiag.py checks that both agree
-  const CLASS_TYPES = ['HeteroRefine', 'Class3D', 'ModeMaps', 'Manifold3D', 'StatePathway', 'SubtomoRefine', 'TomoClass3D'];
+  const CLASS_TYPES = ['HeteroRefine', 'Class3D', 'ModeMaps', 'StatePathway', 'SubtomoRefine', 'TomoClass3D'];
   function handled(job) {
     const p = (job && job.params) || {}, t = job && job.type;
     if (t === 'SubtomoRefine') return !(parseInt(p.nref || 1, 10) > 1);

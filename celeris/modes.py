@@ -5,48 +5,21 @@
 
 """Modes of variation of the density at fixed poses: continuous and discrete conformational heterogeneity as a few
 principal modes of the particles' 3D density (Modes3D job), and maps along them or of clusters in their coordinates
-(ModeMaps job). The method is probabilistic PCA solved by EM in Fourier space, after Punjani & Fleet, J Struct Biol
-213:107702 (2021).
+(ModeMaps job). The modes are the leading eigenvectors of the density's covariance, estimated from the particles'
+second moments (covmodes.py; Katsevich, Katsevich & Singer 2015, Anden & Singer 2018); each particle's coordinates
+follow from one weighted least-squares solve on the fixed modes.
 
 Model (particles at their refined poses A_i, shifts t_i and CTF):
 
     x_i = e(t_i) CTF_i a_i P_{A_i}(mu + sum_k z_ik W_k) + noise,     z_i ~ N(0, I),  noise per shell sigma^2(k)
 
-mu is the mean map and W_1..W_K the modes (re-solved from the particles, so they are in the particles' own units; the
-consensus map is not needed); a_i a per-particle scale (ice thickness, normalisation: fitted against the mean's
-projection, so a pure change of contrast is not taken for a mode). EM:
+mu is the mean map and W_1..W_K the modes; a_i a per-particle contrast scale (ice thickness, normalisation: fitted
+against the mean's projection, so a pure change of contrast is not taken for a mode).
 
-  E-step  per particle, batched GEMMs: W_i = a_i CTF_i P_{A_i} W (projections of the K modes, frequencies of the band
-          only), posterior precision I + Re(W_i^H D W_i) (D = 2 / sigma^2 per shell, half-plane counting), E[z_i] and
-          E[z_i z_i^T].
-  M-step  the mean and the K modes together: for every 3D Fourier voxel a (K+1) x (K+1) system
-          sum_i a_i^2 E[z^ z^T] CTF^2 D  V = sum_i a_i E[z^] CTF D x_i   (z^ = (1, z)), accumulated by trilinear
-          back-projection into the x >= 0 half of the grid (each image once; with symmetry the accumulators are then
-          resampled over the operators, as Refine3D does) and solved voxel by voxel, regularised by lambda x the
-          shell's mean weight. Then in real space: the modes masked (MaskCreate job / the refinement's solvent mask / an
-          automatic one) and low-passed to the filter resolution, the mean to the particle sphere; the modes are
-          rotated to their principal axes (orthogonal, ordered by variance - the prior is isotropic, so this changes
-          nothing in the model) and the noise per shell re-estimated from the residuals.
-
-Each iteration is one pass over the particles (the spectra the 2D engine holds, cropped to the band's box), so 200k
-particles on a 24 GB card are a matter of the band box (8 A on a 340 A box: 98 px, 6 GB of fp16 spectra).
 Reported per mode: sd (model standard deviation of the coordinate along the unit-norm mode, in map units, and relative
-to the masked mean's norm), the standard deviation of the posterior means (shrunk towards 0 by the noise) and, from
-two independent solves on the gold-standard halves, the correlation of the halves' modes matched to each mode, overall
-and per Fourier shell (noise does not reproduce; |cc| >= 0.5 is "reproducible"). Figures show each mode low-passed to
-where its halves agree.
-
-Synthetic checks (tests/test_modes.py, 3000 particles, box 64, CTF, SNR ~0.4): a domain moving with a uniform
-parameter -> |r(z_1, truth)| 0.98; two discrete states -> a two-cluster mixture recovers them (100 %); no motion ->
-modes that do not reproduce between halves (|cc| <= 0.04).
-
-Real data (our D2 set, 38.5k particles at the poses of a D2 Refine3D at 5.5 A, 8 A filter, RTX PRO 4000): an
-unstructured sd of ~15 % of |mean| per mode (C1) whatever the data hold, so read the half-set |cc|, not the sd.
-A known motion added to those particles (positive control, a 20-30 A domain moved by +-10-15 A) is found (|r| 0.88)
-only once it carries ~10 % of the particle's density; at 2-6 % it stays below this noise floor. The analysis is a few
-minutes per 40k particles (5 s per iteration at a 98 px band box, plus the two half solves); 192k particles: 25 s per
-iteration, 6 GB of GPU memory besides the spectra (8 GB of fp16 spectra for 200k at this box). lambda 0.01-3 changes
-neither the noise floor's structure nor the injected motion's recovery; 30 zeroes the modes.
+to the masked mean's norm) and, from two independent solves on the gold-standard halves, the correlation of the
+halves' modes matched to each mode, overall and per Fourier shell (noise does not reproduce; |cc| >= 0.5 is
+"reproducible"). Figures show each mode low-passed to where its halves agree. Measurements: docs/covariance-modes.md.
 """
 from __future__ import annotations
 
@@ -88,7 +61,7 @@ def _project(V0, ft: torch.Tensor, A: torch.Tensor, keep: torch.Tensor) -> torch
 
 
 SYM_RESAMPLE = True     # solve() at pad 2: symmetry by resampling the accumulators once per pass (False: every image
-                        # splatted at each operator; C8 INX-6: 64 s per iteration, most of it the 8 splats)
+                        # splatted at each operator)
 
 
 # The accumulators of solve() hold the x >= 0 half of the grid (abinitio.Volume's layout): (G G H, Ch), index
@@ -220,397 +193,25 @@ def solve(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_comp: int 
           n_iter: int = 20, lam: float = 0.01, sym: str = "C1", mask: torch.Tensor | None = None,
           highpass_a: float = 0.0, scale: bool = True, box: int | None = None, seed: int = 0, log=print,
           tag: str = "", grid_correct: bool | None = None, quiet_iters: bool = False, last: bool = False,
-          method: str = "ppca", **cov_kw) -> dict:
-    """Probabilistic PCA of particles idx (host indices of clf's loaded spectra) at orientations A (n, 3, 3) and model
-    shifts t (n, 2) A. mask: real (b, b, b) at the working box (None: masking.auto_mask of the mean). Returns dict:
-    mean (b^3), basis (K, b^3, unit norm), sd (K,) model sd along each unit component (map units), z (n, K) posterior
-    means (prior sd units: frame alpha of the series is coordinate alpha), scale (n,), mask, b, apix, history.
-    method "covariance": the same outputs from the low-rank moment fit of covmodes.solve (cov_kw: its own arguments;
-    n_iter = its least-squares steps).
-    Tilt stacks (subtomogram particles): clf a tomo_modes.TiltData, idx its particle rows, A and t None - every image
-    of a particle at its own composite orientation and model shift (held by the TiltData), premultiplied (x = w^2 a
-    P(mu + W z) + w n, tomo_refine's likelihood), one coordinate per particle from the sum of its images' terms
-    (tilt_pass)."""
-    tomo = bool(getattr(clf, "tilt_stacks", False))
-    if method == "covariance" and tomo:
-        raise ValueError("modes: method covariance is not implemented for tilt stacks (subtomogram particles): ppca")
+          method: str = "covariance", **cov_kw) -> dict:
+    """The modes of particles idx (host indices of clf's loaded spectra) at orientations A (n, 3, 3) and model shifts t
+    (n, 2) A, by the covariance fit of covmodes.solve (cov_kw: its own arguments; n_iter = its least-squares steps).
+    mask: real (b, b, b) at the working box (None: masking.auto_mask of the mean). Returns dict: mean (b^3), basis (K,
+    b^3, unit norm), sd (K,) model sd along each unit component (map units), z (n, K) posterior means (prior sd units:
+    frame alpha of the series is coordinate alpha), z_var, scale (n,), mask, b, apix, history."""
+    if getattr(clf, "tilt_stacks", False):
+        raise ValueError("modes: subtomogram particles (tilt stacks) are not supported in this version")
     if method == "covariance":
         from .covmodes import solve as cov_solve
         return cov_solve(clf, idx, A, t, n_comp=n_comp, filter_res_a=filter_res_a, n_iter=n_iter, lam=lam, sym=sym,
                          mask=mask, highpass_a=highpass_a, scale=scale, box=box, seed=seed, log=log, tag=tag,
                          grid_correct=grid_correct, quiet_iters=quiet_iters, last=last, **cov_kw)
-    if method != "ppca":
-        raise ValueError(f"modes: method {method!r} is not one of ppca, covariance")
-    from .abinitio import Volume, sphere_mask, symmetry_ops
-    from .abinitio import envelope_diameter as ab_envelope
-    from .masking import _lowpass, auto_mask
-    dev, box_a = clf.dev, clf.box_a
-    b = int(box or clf.bmax)
-    apix = box_a / b
-    K, n = int(n_comp), len(idx)
-    k_hi = box_a / filter_res_a
-    if k_hi > b / 2 - 2:
-        log(f"[modes] filter resolution {filter_res_a:.1f} A is beyond the working box's Nyquist "
-            f"({2 * apix:.1f} A): using {box_a / (b / 2 - 2):.1f} A")
-        k_hi = b / 2 - 2
-    k_lo = max(1.0, box_a / highpass_a) if highpass_a and highpass_a > 0 else 1.0
-    fy, fx = freqs(b, dev)
-    kr = torch.sqrt(fy[:, None] ** 2 + fx[None, :] ** 2)
-    # the band: the model is band-limited (cosine edge of the real-space low-pass to 1.1 k_hi)
-    band = (kr >= k_lo) & (kr <= min(b / 2 - 1, 1.1 * k_hi))
-    P = int(band.sum())
-    empty_band(P, box_a, b, filter_res_a, highpass_a)
-    shb = torch.round(kr[band]).long()
-    fxb = fx[None, :].expand(b, -1)[band]
-    fyb = fy[:, None].expand(-1, len(fx))[band]
-    hw = torch.where(fxb == 0, 0.5, 1.0)          # the kx = 0 column holds each coefficient and its Friedel mate
-    ph = TWO_PI / box_a
-    ops = symmetry_ops(sym).to(dev)
-    C = K + 1
-    T = C * (C + 1) // 2
-    Ch = 2 * C + T
-    if tomo:            # the images' spectra on the band in the volume frame, cached once (half solves reuse them)
-        clf.prepare(b, band, Volume(b, dev, pad=1, spectrum=False).centre_phase[band].conj(), ph, fxb, fyb, log=log)
-    # padding: accumulators (Ch), the stack of spectra and its transients per padded voxel
-    free = _free(dev)
-    pad = 2 if (8 * b ** 3) * (Ch + 4 * C + 8) * 4 < 0.35 * free else 1
-    # gridding correction on: without it trilinear sampling and splatting each damp the map away from the centre
-    # (sinc^2 per axis), the M-step's basis came back too weak for its own E-step and the coordinates grew to make up
-    # for it (synthetic domain motion: sd of the posterior means 1.9, where an EM fixed point has <= 1; with it 0.83,
-    # same |r| 0.98; per-particle scales 1.12 -> 1.03)
-    gc = True if grid_correct is None else (bool(grid_correct) or pad == 1)
-    V0 = Volume(b, dev, pad=pad, grid_correct=gc)
-    G = V0.G
-    chk = V0.centre_phase[band].conj()      # (image -> volume frame; real for an even box)
-    sph = sphere_mask(b, max(clf.p.diameter_a, getattr(clf, "envelope_a", 0.0) or 0.0) / 2 / apix, 3.0, dev)
-    sh3 = V0.shell_index().reshape(-1).long()
-    nsh = int(sh3.max()) + 1
-    cnt3 = torch.bincount(sh3, minlength=nsh).clamp_min(1).float()
-    sh_h = sh3.view(G, G, G)[:, :, G // 2:].reshape(-1)                  # the accumulators' x >= 0 half
-    w_h = torch.where(torch.arange(G // 2, device=dev) == 0, 1.0, 2.0).expand(G, G, -1).reshape(-1)
-    del sh3
-    # symmetry: each image splatted once and the accumulators resampled over the operators (pad 2, as
-    # refine_particles); at pad 1 resampling is too coarse, every image is splatted at each operator
-    resample = len(ops) > 1 and pad >= 2 and SYM_RESAMPLE
-    ops_i = torch.eye(3, device=dev)[None] if resample else ops
-    # particles per batch: projections, data, products (complex, C x P), the back-projected values (Ch x P, with
-    # their trilinear transients) - a quarter of the free memory
-    per = P * (C * 8 * 6 + Ch * 4 * 4 + 120)
-    nb = int(max(32, min(8192, 0.25 * free / per)))
-    if tomo:            # particles per batch: all the images of each
-        nb = clf.particles_per_batch(per, free)
-    else:
-        A, t = A.float(), t.float()
-    g = torch.Generator().manual_seed(seed)
-    t0 = time.time()
-
-    post = {}                                   # the final E-step's posterior variances (statepath: measurement noise)
-
-    def real_of(ft):
-        return Volume(b, dev, pad=pad, ft=ft, pre=False, grid_correct=gc).real()
-
-    def ft_of(v):
-        vol = Volume(b, dev, pad=pad, grid_correct=gc)
-        vol.set_real(v)
-        return vol.ft
-
-    def one_pass(stack, sig2b, accumulate: bool, estep: bool):
-        """stack: (2Cs, G^3) spectra (mean + Ks basis) or None (accumulate the mean from the data alone); sig2b: noise
-        power of each band frequency (None: unit weights)."""
-        Cs = 1 if stack is None else stack.shape[0] // 2
-        Ks = Cs - 1
-        Cc = Cs if accumulate else 0
-        Tc = Cc * (Cc + 1) // 2
-        acc = torch.zeros((G * G * (G // 2), 2 * Cc + Tc), device=dev) if accumulate else None       # x >= 0 half
-        conj = torch.ones(2 * Cc + Tc, device=dev)
-        conj[1:2 * Cc:2] = -1
-        pairs = _triu(Cc)
-        w = hw * (2.0 / sig2b) if sig2b is not None else hw      # log p(x|z) = -sum_half |r|^2 / sigma^2
-        res_pow = torch.zeros(int(kr.max()) + 2, device=dev)
-        res_cnt = torch.zeros_like(res_pow)
-        Z = torch.zeros((n, Ks)) if estep and Ks else None
-        Zv = torch.zeros((n, Ks)) if estep and Ks else None       # posterior variances (diagonal of Sigma_i)
-        S_all = torch.ones(n)
-        for i in range(0, n, nb):
-            j = idx[i:i + nb]
-            m = len(j)
-            ctf = ctf_2d(clf.ctf_p[j].to(dev), clf.optics, fy, fx, box_a, bfactor=has_bfactor(clf.ctf_p))[:, band]
-            tt = t[i:i + nb].to(dev)
-            AA = A[i:i + nb].to(dev)
-            sh_ = torch.exp(1j * ph * (fxb * tt[:, 0, None] + fyb * tt[:, 1, None])) * chk   # unshifted, volume frame
-            # the E-step (scale, coordinates, noise) on the images as alignment sees them, the accumulation on the
-            # images as loaded (the 3D jobs: unmasked)
-            masked = bool(getattr(getattr(clf, "p", None), "image_mask_a", 0))
-            xs = (clf._fetch_align if masked else clf._fetch)(j, dev, b)[:, band] * sh_
-            xr = clf._fetch(j, dev, b)[:, band] * sh_ if accumulate and masked else xs
-            del sh_
-            a = torch.ones(m, device=dev)
-            Ez = torch.zeros((m, 0), device=dev)
-            Ezz = torch.zeros((m, 0, 0), device=dev)
-            if stack is not None:
-                Pm = _project(V0, stack.view(-1, G, G, G), AA, band)                      # (m, Cs, P)
-                CP0 = ctf * Pm[:, 0]
-                if scale:
-                    a = ((w * (CP0.conj() * xs).real).sum(1) / (w * CP0.abs() ** 2).sum(1).clamp_min(1e-30)).clamp(0.2, 5.0)
-                r = xs - a[:, None] * CP0
-                if Ks:
-                    Wb = (a[:, None, None] * ctf[:, None]) * Pm[:, 1:]                   # (m, K, P)
-                    Wr, Wi = Wb.real * w, Wb.imag * w
-                    Mt = Wr @ Wb.real.transpose(1, 2) + Wi @ Wb.imag.transpose(1, 2)    # (m, K, K)
-                    bv = Wr @ r.real[:, :, None] + Wi @ r.imag[:, :, None]                # (m, K, 1)
-                    Sig = torch.linalg.inv(torch.eye(Ks, device=dev) + Mt)
-                    Ez = (Sig @ bv)[:, :, 0]
-                    Ezz = Sig + Ez[:, :, None] * Ez[:, None, :]
-                    r = r - (Ez[:, :, None] * Wb).sum(1)
-                    del Wb, Wr, Wi, Pm
-                res_pow.index_add_(0, shb, (r.abs() ** 2).sum(0))
-                res_cnt.index_add_(0, shb, torch.full_like(shb, m, dtype=torch.float32))
-                del r, CP0
-            if Z is not None:
-                Z[i:i + nb] = Ez.cpu()
-                if Ks and stack is not None:
-                    Zv[i:i + nb] = torch.diagonal(Sig, dim1=1, dim2=2).cpu()
-            S_all[i:i + nb] = a.cpu()
-            if accumulate:
-                zh = torch.cat([torch.ones((m, 1), device=dev), Ez], 1)                  # (m, C)
-                S = torch.zeros((m, Cc, Cc), device=dev)
-                S[:, 0, 0] = 1
-                if Ks:
-                    S[:, 0, 1:] = Ez
-                    S[:, 1:, 0] = Ez
-                    S[:, 1:, 1:] = Ezz
-                St = torch.stack([S[:, c, d] for c, d in pairs], 1)                      # (m, T)
-                base_c = ctf * w * xr
-                base_r = ctf * ctf * w
-                cv = torch.view_as_real((a[:, None] * zh)[:, None, :] * base_c[:, :, None]).reshape(m, P, 2 * Cc)
-                rv = (a[:, None] ** 2 * St)[:, None, :] * base_r[:, :, None]
-                vals = torch.cat([cv, rv], 2)
-                del cv, rv, base_c, base_r
-                for S_ in ops_i:
-                    _splat(acc, V0, AA @ S_, vals, band, conj)
-                del vals
-            del xs, xr, ctf
-        if accumulate:
-            _finish_half(acc, G, conj)
-            if resample:
-                _symmetrize_half(acc, G, ops, conj)
-        sigma2 = torch.where(res_cnt > 0, res_pow / res_cnt.clamp_min(1), torch.zeros_like(res_pow))
-        if Zv is not None:
-            post["var"] = Zv
-        return acc, Z, S_all, sigma2
-
-    def tilt_pass(stack, sig2b, accumulate: bool, estep: bool):
-        """one_pass for tilt stacks (clf: tomo_modes.TiltData). An image x of particle p in tilt t is premultiplied,
-        x = w^2 a_p e_t P_t(mu + W z_p) + w n (w = CTF x dose weight x scale, tomo_refine), so with D = 2 / sigma2 per
-        shell (half-plane counting) and x moved to the volume frame: a_p = sum D Re(P0* x) / sum D w^2 |P0|^2 over the
-        particle's images; the posterior precision I + sum_t sum_k D w^2 a^2 Re(P_k* P_l), the mean's right-hand side
-        sum D a Re(P_k* (x - w^2 a P0)) - each image's terms summed per particle (index_add), so all its tilts pin one
-        coordinate; the M-step accumulates D x and D w^2 at each image's composite orientation with its particle's
-        moments; the noise per shell sum |x - w^2 model|^2 / sum w^2 (tomo_refine's)."""
-        Cs = 1 if stack is None else stack.shape[0] // 2
-        Ks = Cs - 1
-        Cc = Cs if accumulate else 0
-        Tc = Cc * (Cc + 1) // 2
-        acc = torch.zeros((G * G * (G // 2), 2 * Cc + Tc), device=dev) if accumulate else None       # x >= 0 half
-        conj = torch.ones(2 * Cc + Tc, device=dev)
-        conj[1:2 * Cc:2] = -1
-        pairs = _triu(Cc)
-        w = hw * (2.0 / sig2b) if sig2b is not None else hw
-        res_pow = torch.zeros(int(kr.max()) + 2, device=dev)
-        res_cnt = torch.zeros_like(res_pow)
-        Z = torch.zeros((n, Ks)) if estep and Ks else None
-        Zv = torch.zeros((n, Ks)) if estep and Ks else None
-        S_all = torch.ones(n)
-        eye = torch.eye(max(Ks, 1), device=dev)[:Ks, :Ks]
-        for i, m, lp, x, h, CC in clf.batches(idx, nb, dev):
-            mi = len(lp)
-            a = torch.ones(m, device=dev)
-            Ez = torch.zeros((m, 0), device=dev)
-            Ezz = torch.zeros((m, 0, 0), device=dev)
-            Sig = None
-            if stack is not None:
-                Pm = _project(V0, stack.view(-1, G, G, G), CC, band)                      # (mi, Cs, P)
-                P0 = Pm[:, 0]
-                if scale:
-                    num = torch.zeros(m, device=dev).index_add_(0, lp, (w * (P0.conj() * x).real).sum(1))
-                    den = torch.zeros(m, device=dev).index_add_(0, lp, (w * h * P0.abs() ** 2).sum(1))
-                    a = (num / den.clamp_min(1e-30)).clamp(0.2, 5.0)
-                ai = a[lp]
-                r = x - (ai[:, None] * h) * P0
-                if Ks:
-                    Q = ai[:, None, None] * Pm[:, 1:]                                      # (mi, K, P): a P_k
-                    Qr, Qi = Q.real, Q.imag
-                    wh = w * h
-                    Mt = torch.zeros((m, Ks, Ks), device=dev).index_add_(
-                        0, lp, (Qr * wh[:, None]) @ Qr.transpose(1, 2) + (Qi * wh[:, None]) @ Qi.transpose(1, 2))
-                    bv = torch.zeros((m, Ks, 1), device=dev).index_add_(
-                        0, lp, (Qr * w) @ r.real[:, :, None] + (Qi * w) @ r.imag[:, :, None])
-                    Sig = torch.linalg.inv(eye + Mt)
-                    Ez = (Sig @ bv)[:, :, 0]
-                    Ezz = Sig + Ez[:, :, None] * Ez[:, None, :]
-                    r = r - h * (Ez[lp][:, :, None] * Q).sum(1)
-                    del Q, Qr, Qi, wh, Mt, bv
-                res_pow.index_add_(0, shb, (r.abs() ** 2).sum(0))
-                res_cnt.index_add_(0, shb, h.sum(0))
-                del r, P0, Pm
-            if Z is not None:
-                Z[i:i + m] = Ez.cpu()
-                if Ks and Sig is not None:
-                    Zv[i:i + m] = torch.diagonal(Sig, dim1=1, dim2=2).cpu()
-            S_all[i:i + m] = a.cpu()
-            if accumulate:
-                zh = torch.cat([torch.ones((m, 1), device=dev), Ez], 1)                  # (m, C)
-                Sm = torch.zeros((m, Cc, Cc), device=dev)
-                Sm[:, 0, 0] = 1
-                if Ks:
-                    Sm[:, 0, 1:] = Ez
-                    Sm[:, 1:, 0] = Ez
-                    Sm[:, 1:, 1:] = Ezz
-                St = torch.stack([Sm[:, c, d] for c, d in pairs], 1)                    # (m, T)
-                base_c = w * x
-                base_r = w * h
-                cv = torch.view_as_real((a[:, None] * zh)[lp][:, None, :] * base_c[:, :, None]).reshape(mi, P, 2 * Cc)
-                rv = (a[:, None] ** 2 * St)[lp][:, None, :] * base_r[:, :, None]
-                vals = torch.cat([cv, rv], 2)
-                del cv, rv, base_c, base_r
-                for S_ in ops_i:
-                    _splat(acc, V0, CC @ S_, vals, band, conj)
-                del vals
-            del x, h, CC
-        if accumulate:
-            _finish_half(acc, G, conj)
-            if resample:
-                _symmetrize_half(acc, G, ops, conj)
-        sigma2 = torch.where(res_cnt > 0, res_pow / res_cnt.clamp_min(1e-30), torch.zeros_like(res_pow))
-        if Zv is not None:
-            post["var"] = Zv
-        return acc, Z, S_all, sigma2
-
-    if tomo:
-        one_pass = tilt_pass        # noqa: F811 (the same EM below, on tilt stacks)
-
-    def m_solve(acc, Cc):
-        """Per-voxel (Cc x Cc) systems on the half grid; returns spectra (Cc, 2, G^3) on the full grid."""
-        pairs = _triu(Cc)
-        num = acc[:, :2 * Cc].view(-1, Cc, 2)
-        H00 = acc[:, 2 * Cc]
-        # the shell means of the full grid: each x > 0 voxel stands for its mate too
-        m_sh = torch.zeros(nsh, device=dev).index_add_(0, sh_h, H00 * w_h) / cnt3
-        reg = m_sh[sh_h]
-        eps = 1e-6 * float(m_sh.max())
-        nv = len(acc)
-        out = torch.empty((Cc, 2, nv), device=dev)
-        step = max(1, int(2e6))
-        for s0 in range(0, nv, step):
-            sl = slice(s0, s0 + step)
-            mm = min(step, nv - s0)
-            H = torch.empty((mm, Cc, Cc), device=dev)
-            for k, (c, d) in enumerate(pairs):
-                H[:, c, d] = acc[sl, 2 * Cc + k]
-                H[:, d, c] = acc[sl, 2 * Cc + k]
-            H[:, 0, 0] += 0.02 * reg[sl] + eps
-            for c in range(1, Cc):
-                H[:, c, c] += lam * reg[sl] + eps
-            out[:, :, sl] = torch.linalg.solve(H, num[sl]).permute(1, 2, 0)
-        del H
-        return _full_from_half(out, G)
-
-    def basis_real(sol):
-        Wr = torch.stack([_lowpass(real_of(sol[c].view(2, G, G, G)) * mask, apix, box_a / k_hi) for c in range(1, C)])
-        return Wr
-
-    def orthogonalise(Wr):
-        flat = Wr.reshape(K, -1)
-        ev, U = stable_eigh(flat @ flat.T, "Gram matrix of the modes")
-        o = torch.argsort(ev, descending=True)
-        flat = U[:, o].T.to(flat.dtype) @ flat
-        for k in range(K):                       # sign: the largest-magnitude voxel positive
-            if flat[k, flat[k].abs().argmax()] < 0:
-                flat[k] = -flat[k]
-        return flat.reshape(Wr.shape)
-
-    def stack_of(mean_r, Wr):
-        return torch.cat([ft_of(mean_r)] + [ft_of(w_) for w_ in Wr]).reshape(2 * (1 + len(Wr)), -1)
-
-    # ---- the mean from the data alone, then the noise against it
-    acc, _, _, _ = one_pass(None, None, True, False)
-    sol = m_solve(acc, 1)
-    del acc
-    mean_raw = real_of(sol[0].view(2, G, G, G))
-    # the sphere holds the mean's density (abinitio.envelope_diameter), not only the 2D particle mask's diameter
-    env_ = ab_envelope(mean_raw, apix, clf.p.diameter_a)
-    if env_ > max(clf.p.diameter_a, getattr(clf, "envelope_a", 0.0) or 0.0) + 2 * apix:
-        clf.envelope_a = env_
-        sph = sphere_mask(b, env_ / 2 / apix, 3.0, dev)
-        log(f"[modes] the mean's density reaches {env_:.0f} A across: the sphere is {env_:.0f} A, the particle mask "
-            f"{clf.p.diameter_a:.0f} A")
-    mean_r = mean_raw * sph
-    del sol, mean_raw
-    if mask is None:
-        mask = auto_mask(mean_r, apix, lowpass_a=max(15.0, filter_res_a), extend_a=6.0, soft_a=8.0,
-                         diameter_a=max(clf.p.diameter_a, getattr(clf, "envelope_a", 0.0) or 0.0))
-        log(f"[modes] automatic mask: {float(mask.sum()) * apix ** 3 / 1e6:.2f} M A^3")
-    mask = mask.to(dev).float()
-    st = torch.cat([ft_of(mean_r)]).reshape(2, -1)
-    _, _, a0, sigma2 = one_pass(st, None, False, False)
-    mean_r = mean_r * float(a0.mean())
-    sig2b = sigma2.clamp_min(1e-30)[shb]
-    # ---- random start: smooth noise in the mask, small next to the mean
-    mnorm = float((mean_r * mask).norm())
-    Wr = torch.stack([_lowpass(torch.randn((b, b, b), generator=g).to(dev) * mask, apix, box_a / k_hi) for _ in range(K)])
-    Wr = orthogonalise(Wr)
-    Wr = Wr / Wr.reshape(K, -1).norm(dim=1)[:, None, None, None] * 0.1 * mnorm
-    history = []
-    U_prev = None
-    log(f"[modes]{tag} {n:,} particles, {K} modes, band {box_a / k_lo:.0f}-{box_a / k_hi:.1f} A ({P} "
-        f"frequencies), box {b} (pad {pad}), {sym}, batches of {nb}")
-    # quiet_iters (a start inside another job: Manifold3D, flex): one short line per pass with the time left, not the
-    # modes' sizes
-    from .progress import Steps
-    steps = Steps(n_iter + 1, f"PPCA{tag}", log=log if quiet_iters else None, tag=f"[modes]{tag}", every=0.0, what="pass",
-                  last=last)                     # last: the solve is its job's whole stage (Modes3D's progress strip)
-    for it in range(n_iter):
-        st = stack_of(mean_r, Wr)
-        acc, _, a_it, sigma2 = one_pass(st, sig2b, True, True)
-        del st
-        sol = m_solve(acc, C)
-        del acc
-        # a (mu + W z) is unchanged by a -> c a, mu -> mu / c: the pass's mean scale goes into the maps, so the scales
-        # stay at mean 1 (left alone, the regularised mean shrank every iteration and the scales ran off to the clamp)
-        abar = float(a_it.mean())
-        mean_r = real_of(sol[0].view(2, G, G, G)) * sph * abar
-        Wr = orthogonalise(basis_real(sol)) * abar
-        del sol
-        sig2b = sigma2.clamp_min(1e-30)[shb]
-        sd = Wr.reshape(K, -1).norm(dim=1)
-        U = Wr.reshape(K, -1) / sd[:, None].clamp_min(1e-30)
-        ov = float(((U_prev @ U.T) ** 2).sum() / K) if U_prev is not None else float("nan")
-        U_prev = U
-        mnorm = float((mean_r * mask).norm())
-        history.append(dict(it=it + 1, sd_rel=[round(float(s) / max(mnorm, 1e-30), 5) for s in sd],
-                            overlap=round(ov, 5), seconds=round(since(t0), 1)))
-        steps(it + 1)
-        if not quiet_iters:
-            log(f"[modes]{tag} it {it + 1}/{n_iter}: sd / |mean| " + " ".join(f"{float(s) / mnorm * 100:.2f}%" for s in sd)
-                + (f", subspace overlap with the last {ov:.4f}" if ov == ov else "") + f" ({since(t0):.1f}s{steps.tail()})")
-    # ---- final E-step: every particle's coordinates on the final (orthogonal, ordered) basis
-    st = stack_of(mean_r, Wr)
-    _, Z, a, _ = one_pass(st, sig2b, False, True)
-    steps(n_iter + 1)
-    del st
-    sd = Wr.reshape(K, -1).norm(dim=1)
-    basis = Wr / sd[:, None, None, None].clamp_min(1e-30)
-    release_cache()
-    return dict(mean=mean_r, basis=basis, sd=sd.cpu(), z=Z, z_var=post.get("var"), scale=a, mask=mask, b=b, apix=apix,
-                box_a=box_a,
-                mean_norm=float((mean_r * mask).norm()), history=history, sigma2=sigma2.cpu(),
-                band_a=(box_a / k_lo, box_a / k_hi), seconds=round(time.time() - t0, 1))
-
+    raise ValueError(f"modes: method {method!r} is not available: method covariance")
 
 def posterior_pass(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, mean: torch.Tensor, W: torch.Tensor,
                    filter_res_a: float, highpass_a: float = 0.0, scale: bool = True, passes: int = 2,
                    log=print) -> dict:
-    """The E-step of a finished Modes3D job's model again, over particles idx (host indices of clf's loaded spectra) at
+    """The posterior coordinates under a finished Modes3D job's model again, over particles idx (host indices of clf's loaded spectra) at
     orientations A and shifts t: mean (b, b, b) and W (K, b, b, b) = sd_k u_k on the band's box b (the job's maps put
     on it with values kept: upsample). The noise per shell comes from the residuals of the pass before (the first pass:
     unit weights), as solve's iterations. Returns z (n, K) posterior means, z_var (n, K) posterior variances (diagonal
@@ -809,7 +410,7 @@ MIN_GROUP = 20                      # particles a group needs for reconstruct_gr
 
 def group_skip(n_half) -> str | None:
     """Why reconstruct_groups makes no map of a group with n_half = (particles in half set 1, in half set 2); None: it
-    makes one. The fallback maps' warnings (StatePathway, Manifold3D) say this reason."""
+    makes one. The fallback maps' warnings (StatePathway) say this reason."""
     n = int(n_half[0]) + int(n_half[1])
     if n < MIN_GROUP:
         return f"{n:,} particle{'s' if n != 1 else ''}, fewer than {MIN_GROUP}"
@@ -831,7 +432,7 @@ def reconstruct_groups(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor,
     group at a time (two half volumes in memory): per group the FSC-weighted map, half maps, solvent mask (from the
     map), corrected masked FSC and resolution. res_cap_a > 0: nothing finer than it is inserted, and the FSC curves end
     there (shells past it hold no data: a mask's leakage there is not a measurement) - the maps of a job whose particles
-    were loaded finer for another step (StatePathway's posterior pass, Manifold3D's model band) stop where it was asked;
+    were loaded finer for another step (StatePathway's posterior pass) stop where it was asked;
     a box alone could not (working_box rounds it up: a 20 A cap on a 240 A box reached 16 A)."""
     from . import abinitio as ab
     dev, box_a = clf.dev, clf.box_a
@@ -913,10 +514,7 @@ def _capped(f: torch.Tensor, kcap: float, b: int) -> torch.Tensor:
 
 
 # ---------------------------------------------------------------------------------------------- reproducibility
-REPRODUCIBLE = 0.5      # half-set |cc| of a mode from which it counts as reproducible (noise: |cc| ~ 0-0.4 here)
-# sd / |mean| of modes that did not reproduce on real data: our D2 set, 38k particles at 8 A (C1 14.5-16 %, D2 11-15 %);
-# a reference line in the figures, not a law (synthetic noise-only particles, 3000 at SNR ~0.4 and 12 A: ~4 %)
-NOISE_FLOOR = 0.15
+REPRODUCIBLE = 0.5      # half-set |cc| of a mode from which it counts as reproducible
 
 
 def half_reproducibility(B: torch.Tensor, H1: torch.Tensor, H2: torch.Tensor, box_a: float,
@@ -1410,15 +1008,14 @@ def _mode_frames(mean, u, sd, caption, rng, n, size, mask) -> list:
     return ims
 
 
-def variance_figure(path: str, sd_rel: list, half_cc, history: list, title_: str, warnings=(),
-                    floor: float = NOISE_FLOOR):
-    """Three panels: sd of each mode (% of |mean|; bars marked by reproducibility, the real-data noise floor as a
-    line), the half-set |cc| of each mode (0.5 line) and convergence (subspace change per iteration, log scale)."""
+def variance_figure(path: str, sd_rel: list, half_cc, history: list, title_: str, warnings=()):
+    """Three panels: sd of each mode (% of |mean|; bars marked by reproducibility), the half-set |cc| of each mode
+    (0.5 line) and convergence (subspace change per iteration, log scale)."""
     from .plotstyle import themed
-    themed(_draw_variance)(path, sd_rel, half_cc, history, title_, list(warnings), floor)
+    themed(_draw_variance)(path, sd_rel, half_cc, history, title_, list(warnings))
 
 
-def _draw_variance(path, sd_rel, half_cc, history, title_, warnings, floor):
+def _draw_variance(path, sd_rel, half_cc, history, title_, warnings):
     from .plotstyle import T, grid_y, plt, title, top, warnings_text
     K = len(sd_rel)
     nw = len(warnings)
@@ -1435,9 +1032,7 @@ def _draw_variance(path, sd_rel, half_cc, history, title_, warnings, floor):
             a1.bar(x[k], v[k], width=0.62, color=T.ink3)
         else:
             a1.bar(x[k], v[k], width=0.62, color="none", edgecolor=T.ink3, hatch="////", linewidth=1.0)
-    a1.axhline(floor * 100, color=T.ink2, lw=1, ls="--")
-    a1.text(K + 0.55, floor * 100, "noise floor, real data", ha="right", va="bottom", fontsize=7, color=T.ink2)
-    a1.set_ylim(0, max(float(v.max()) if K else 0, floor * 100) * 1.3)
+    a1.set_ylim(0, max(float(v.max()) if K else 0, 1e-3) * 1.3)
     a1.set_xlim(0.4, K + 0.6)
     tags = [{"reproducible": "reproducible", "not checked": ""}.get(status(None if half_cc is None else half_cc[k]),
                                                                      "noise") for k in range(K)]
@@ -1623,19 +1218,30 @@ def _draw_groups(path, maps, names, pops, res, title_, mask):
 
 
 # ========================================================================================================= jobs
+EARLIER_METHOD = "earlier"
+EARLIER_REFUSAL = "this Modes3D job ran an earlier method, which is not available in this version: method covariance"
+
+
 @dataclass
 class Modes3DSettings:
+    # a job stored without `method` was made before the setting existed and ran an earlier method: it reads as
+    # EARLIER_METHOD (jobspec.settings_as_stored), refused for a rerun / edit and cited without the covariance papers
+    STORED_ONLY = {"method": EARLIER_METHOD}
+
+    @classmethod
+    def renamed(cls, values: dict) -> dict:
+        v = dict(values)
+        v.pop("tilt_images", None)      # (a setting of subtomogram particles, which Modes3D does not take)
+        return v
+
     n_modes: int = 3                # number of modes (K), solved together
     filter_res_a: float = 8.0       # finest resolution of the modes (A); the particles are loaded only to it
     highpass_a: float = 0.0         # frequencies coarser than this (A) are left out (0: none; e.g. 50 when ice or
                                     # normalisation gradients take the first mode)
-    method: str = "ppca"            # ppca: probabilistic PCA by EM (Punjani & Fleet 2021); covariance: the low-rank
-                                    # covariance of the density fitted to the residuals' second moments, its
+    method: str = "covariance"      # the low-rank covariance of the density fitted to the residuals' second moments, its
                                     # eigenvectors the modes, coordinates by one ridge solve (covmodes.py)
-    n_iter: int = 20                # EM iterations (ppca) / least-squares steps (covariance: 0 = its default 12)
-    reg_lambda: float = 0.01        # regularisation: lambda x the shell's mean data weight added to every Fourier voxel
-                                    # of the modes (larger: weaker modes where few views sample them; 0.01-3 made no
-                                    # difference on real data, 30 zeroes them)
+    n_iter: int = 0                 # least-squares steps of the covariance fit (0: its default 12)
+    reg_lambda: float = 0.01        # not used by the covariance fit (its modes are regularised by the held-out stopping)
     sym: str = "C1"                 # symmetry imposed on the mean and the modes, the user's choice (C1: motions that
                                     # break the consensus symmetry are allowed)
     classes: tuple = ()             # poses from a Class3D / HeteroRefine: only the particles of these 1-based classes
@@ -1648,12 +1254,19 @@ class Modes3DSettings:
     n_frames: int = 20              # frames of each mode's volume series (ChimeraX: open the .cxc)
     series_range: float = 2.0       # the series runs from -range to +range standard deviations of the coordinate
     diameter_a: float = 0.0         # particle diameter (A) for the mean's sphere mask (0: from the extraction)
-    tilt_images: int = 0            # subtomogram particles (tilt stacks; tomo_modes.py): each particle's n tilt images
-                                    # nearest 0 deg (0: all; 1: the particles as single 2D images)
     seed: int = 0                   # random seed (starting modes, subset)
     gpus: str = "auto"              # GPUs: "auto" (one free), "any:2" (two free), "all" (every free one) or a list like "0,2" (the solve runs on the first)
     scratch: str = "auto"           # copy the particle stacks to the scratch disk (scratch.py): auto (when on another
                                     # filesystem), on, off; the directory: CELERIS_SCRATCH or the project setting
+
+
+def method_refusal(method: str) -> str | None:
+    """Why a Modes3D method does not run in this version; None for covariance."""
+    if method == EARLIER_METHOD:
+        return EARLIER_REFUSAL
+    if method != "covariance":
+        return f"method {method!r} is not available: method covariance"
+    return None
 
 
 def empty_band(P: int, box_a: float, b: int, filter_res_a: float, highpass_a: float) -> None:
@@ -1669,27 +1282,23 @@ def modes3d_job(project, particles, poses, mask, s: Modes3DSettings, label: str 
     and shifts are used (matched by uid); mask: optional MaskCreate job (default: the refinement's solvent mask, else
     an automatic one from the mean)."""
     from .jobspec import params_of
-    from .tomo_modes import check_input, tomo_particles
+    from .tomo_modes import tomo_particles
     p = project.job(particles)
     m = project.job(mask) if mask not in (None, "", 0) else None
+    if tomo_particles(project, p) is not None:
+        raise ValueError("Modes3D on subtomogram particles is not available in this version")
+    if why := method_refusal(s.method):
+        raise ValueError(why)
     if s.n_modes < 1:
         raise ValueError("n_modes must be at least 1")
-    if tomo_particles(project, p) is not None:       # subtomogram particles: the poses are their tilt-stack job's
-        q = check_input(project, p)
-        if poses not in (None, "", 0) and project.job(poses).id not in (q.id, p.id):
-            raise ValueError(f"{p.name} holds subtomogram particles at the poses of {q.name}: Modes3D takes those "
-                             f"(poses: from the particles job), not {project.job(poses).name}")
-        if s.method != "ppca":
-            raise ValueError("Modes3D on subtomogram particles: method ppca (the covariance fit reads single images)")
-    else:
-        q = project.job(poses)
+    q = project.job(poses)
     return project.new_job("Modes3D", dict(params_of(s), particles=p.id, poses=q.id, mask=m.id if m else None),
                            [p, q] + ([m] if m else []),
                            label or f"K{s.n_modes}_{s.filter_res_a:g}A_{s.sym}_on{p.id:03d}")
 
 
 class Posed:
-    """The particles of a fixed-pose heterogeneity job (Modes3D, ModeMaps, Manifold3D, StatePathway) at the poses of
+    """The particles of a fixed-pose heterogeneity job (Modes3D, ModeMaps, StatePathway) at the poses of
     any job holding poses, in the frame those poses were refined in:
 
     rows     one per pose row: symmetry-expanded poses (a SymExpand job, a LocalRefine / Class3D of one) give one row
@@ -1746,8 +1355,8 @@ class Posed:
         if (apix, b) not in self._rf:
             from .subtract import recentred_frame
             # particles: also a re-centring Subtract's images at the poses of a job made on other images (the
-            # consensus refinement's own: solved in the consensus frame cut to the small box, the mean read 0.11
-            # against the region, 0.97 at the Subtract's poses)
+            # consensus refinement's own: solved in the consensus frame cut to the small box, the mean would not
+            # sit on the region)
             self._rf[(apix, b)] = recentred_frame(self.project, self.qj, apix, b, particles=self.pj)
         return self._rf[(apix, b)]
 
@@ -1767,11 +1376,11 @@ class Posed:
         return A, (t if rf is None else rf.shifts(A, t))
 
     def chain(self) -> list:
-        """The poses job and, for poses a latent job passed on (ModeMaps / Manifold3D / StatePathway classes, a
+        """The poses job and, for poses a latent job passed on (ModeMaps / StatePathway classes, a
         Modes3D's), the jobs behind them down to the refinement whose poses they are."""
         out, j = [self.qj], self.qj
         for _ in range(8):
-            key = {"ModeMaps": "modes3d", "Modes3D": "poses", "Manifold3D": "poses", "StatePathway": "latent"}.get(j.type)
+            key = {"ModeMaps": "modes3d", "Modes3D": "poses", "StatePathway": "latent"}.get(j.type)
             if key is None or j.params.get(key) in (None, "", 0):
                 break
             j = self.project.job(j.params[key])
@@ -1936,7 +1545,7 @@ def map_origin(path):
 
 def shared_image_copies(project, poses_job) -> bool:
     """Whether a job's poses are symmetry copies sharing their particle's image (a SymExpand job, or a refinement /
-    classification of one): jobs that take one image per particle (Manifold3D) refuse them at make."""
+    classification of one)."""
     q = project.job(poses_job)
     if q.type == "SymExpand":
         return True
@@ -2107,9 +1716,11 @@ def modes3d(project, job, s: Modes3DSettings, log=print) -> dict:
     from .tomo_modes import tomo_modes3d, tomo_particles
     if tomo_particles(project, job.params["particles"]) is not None:     # tilt stacks (subtomogram particles)
         return tomo_modes3d(project, job, s, log=log)
+    if why := method_refusal(s.method if "method" in job.params else EARLIER_METHOD):   # (a job restarted in
+        raise ValueError(why)                                                         # place: before any loading)
     t0 = time.time()
-    # the job page's run strip (progress.py); costs relative to the full solve as measured on a 51k-particle
-    # set (3 modes, 8 A: full 273 s, each half 140 s, maps and checks 27 s)
+    # the job page's run strip (progress.py); the factors are set estimates of each stage's cost relative to the
+    # full solve
     progress.stages([("load", "Load particles"), ("full", "All particles"),
                      *([("half1", "Half 1", ("full", 0.52)), ("half2", "Half 2", ("full", 0.52))] if s.half_check else []),
                      ("outputs", "Maps and checks", ("full", 0.1))])
@@ -2262,8 +1873,7 @@ def half_coordinates(B: torch.Tensor, H: list, kept: dict, sd_full: np.ndarray, 
     half model's posterior): with v = f^2 s^2 / (1 - s^2), sd^2 = v / (1 + v) and z = f E / ((1 - s^2) (1 + v)).
     Scaling the half model's posterior mean and sd by f alone left the shrinkage 1 - s^2 of the half model's own
     prior in them, and unshrink divided by 1 - f^2 s^2 instead: at s^2 0.5 and f 1.1 that half's coordinates came
-    out 1.27x too far (f measured on tests/test_modes.py's moving domain, 2,000 particles: 1.01 - 1.21 for the mode
-    whose halves agree |cc| 0.72 - 0.94; its s^2 there is 0.01 - 0.06, so the error was under 1 %).
+    out 1.27x too far.
     Without posterior variances: f E, as before."""
     from scipy.optimize import linear_sum_assignment
     K = len(B)

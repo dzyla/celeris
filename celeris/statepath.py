@@ -6,10 +6,10 @@
 """Free-energy landscape and pathway of the states a heterogeneity model found: the StatePathway job ("Landscape and
 pathway").
 
-Input: a latent job (Modes3D, its ModeMaps, or Manifold3D) - each particle's coordinates in a latent space where the
+Input: a latent job (Modes3D or its ModeMaps) - each particle's coordinates in a latent space where the
 map changes - optionally an atomic model and the user's anchors. Output: the population free energy over the
-reproducible latent coordinates, its basins (states), the saddles between them, the minimum free-energy path, maps of
-the states along that path, which chains' density each state holds (the input model docked once, one placement in
+reproducible latent coordinates, its basins (states), the saddles between them, the route joining the states, maps of
+the states along that route, which chains' density each state holds (the input model docked once, one placement in
 every state's map), and an order of the states (a direction only from the user's anchors). The models of the states
 and what changes between them are a Model along a motion job on the states, queued by this job when it has a model
 (one model-fitting path; jobs made by older versions fitted their own models along the route and keep them).
@@ -25,14 +25,13 @@ p(z) is the density of the TRUE coordinates. What the latent job gives is a nois
 coordinate, and a density of noisy measurements is the true density blurred by the noise: barriers come out lower and
 minima shallower. Here:
 
-  * Each coordinate's measurement noise. Modes3D's E-step gives the posterior of z_i under the prior N(0, I):
+  * Each coordinate's measurement noise. Modes3D's coordinates are the posterior of z_i under the prior N(0, I):
     Sigma_i = (I + M_i)^-1, E[z_i] = Sigma_i b_i, with M_i = Re(B_i^H D B_i) the precision the image carries about z_i.
     The maximum-likelihood coordinate and its noise follow from these alone: z_hat_i = M_i^-1 (I + M_i) E[z_i] =
     E[z_i] / (1 - s_i^2) and Var = M_i^-1 = s_i^2 / (1 - s_i^2) per dimension (s_i^2 the posterior variance; diagonal:
-    `unshrink`). Modes3D jobs store s_i (columns mode_k_sd); for older ones the job runs that E-step
+    `unshrink`). Modes3D jobs store s_i (columns mode_k_sd); for older ones the job computes the posterior
     once more with the Modes3D job's own maps (`modes.posterior_pass`) and checks that it gives back the stored
-    coordinates. Manifold3D stores its variational posterior's sd (z_sd); the same relation is applied per dimension
-    (exact only where the decoder is locally linear).
+    coordinates.
   * The density of the true coordinates on a grid by expectation-maximisation deconvolution with heteroscedastic
     Gaussian noise (the particles grouped by noise level; Richardson-Lucy steps per group, each followed by a small
     smoothing - EMS, Silverman et al. 1990; the noisy-measurement model of Bovy et al. 2011). The smoothing width is
@@ -43,11 +42,13 @@ minima shallower. Here:
 
 States are the basins of G (persistence on the grid: a minimum is a state only if the barrier to its neighbour is at
 least `min_barrier_kt` and twice its error, and it holds at least `min_population`); saddles are the lowest points
-between neighbouring basins; the minimum free-energy path between two minima minimises the integral of exp(G / kT)
-along it (Dijkstra on the grid; it crosses the lowest saddle and follows the valley floor). The basins' connection
-graph is the minimum spanning tree of saddle heights: when it is a chain it gives the states' adjacency (e.g. B - A -
-C) with the barrier each way. It gives no direction: an equilibrium ensemble has no arrow of time, and the same
-populations arise whichever way the reaction runs. A direction comes only from the user (`anchor_state`, or a chain
+between neighbouring basins. The states are connected by their positions alone: the minimum spanning tree of the
+Euclidean distances between the states' centres in the latent space, or the order the user gives (`route_order`).
+When the tree is a chain it gives the states' order (e.g. B - A - C). Between two connected states the route is the
+straight line from one centre to the other; G is read along that line (its highest value and the rise from each
+state's minimum are reported), and nothing about G moves the line or changes which states are connected. The order
+has no direction: an equilibrium ensemble has no arrow of time, and the same populations arise whichever way the
+reaction runs. A direction comes only from the user (`anchor_state`, or a chain
 whose density is in one end state only, `anchor_chain`).
 
 Energies from models (older jobs' and their extras) are structural measures and are labelled so: the elastic-network
@@ -609,54 +610,104 @@ def significant_basins(w: np.ndarray, G: np.ndarray, labels: np.ndarray, G_boot:
 
 
 # ================================================================================================ paths
-def mfep(G: np.ndarray, a: int, b: int, grid: Grid | None = None, cap: float = 30.0) -> list:
-    """Minimum free-energy path between grid points a and b (flat indices): Dijkstra on the grid graph (face and
-    diagonal neighbours) with edge cost length x exp(G at the edge's midpoint), G in kT. Returns the flat indices."""
-    from scipy.sparse import coo_matrix
-    from scipy.sparse.csgraph import dijkstra
-    shape = G.shape
-    n = G.size
-    step = np.ones(G.ndim) if grid is None else np.asarray(grid.step, np.float64)
-    step = step / step.mean()
-    gg = np.minimum(np.nan_to_num(G, nan=cap, posinf=cap), cap).ravel()
-    rows, cols, vals = [], [], []
-    idx = np.arange(n).reshape(shape)
-    for o in _neighbour_offsets(shape, diagonal=True):
-        src = [slice(max(0, -x), shape[k] - max(0, x)) for k, x in enumerate(o)]
-        dst = [slice(max(0, x), shape[k] - max(0, -x)) for k, x in enumerate(o)]
-        s_, d_ = idx[tuple(src)].ravel(), idx[tuple(dst)].ravel()
-        ln = float(np.sqrt(((o * step) ** 2).sum()))
-        cost = ln * np.exp(0.5 * (gg[s_] + gg[d_]))
-        rows.append(s_)
-        cols.append(d_)
-        vals.append(cost)
-    M = coo_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(n, n)).tocsr()
-    _, pred = dijkstra(M, indices=int(a), return_predecessors=True)
-    path = [int(b)]
-    while path[-1] != int(a):
-        p = int(pred[path[-1]])
-        if p < 0:
-            return [int(a), int(b)]
-        path.append(p)
-    return path[::-1]
-
-
-def spanning_tree(nb: int, saddles: dict) -> list:
-    """Minimum spanning tree of the basins by saddle height (Kruskal): [(a, b, G_saddle, flat index)]."""
-    parent = list(range(nb))
-
-    def find(a):
-        while parent[a] != a:
-            parent[a] = parent[parent[a]]
-            a = parent[a]
-        return a
+def distance_tree(points) -> list:
+    """Minimum spanning tree of the states by the Euclidean distance between their points in the latent space (Prim;
+    ties to the lower index): [(a, b, distance)] with a < b, in the order the edges join the tree."""
+    P = np.asarray(points, np.float64)
+    nb = len(P)
+    if nb < 2:
+        return []
+    D = np.sqrt(((P[:, None, :] - P[None, :, :]) ** 2).sum(-1))
+    inside = np.zeros(nb, bool)
+    inside[0] = True
+    best = D[0].copy()
+    near = np.zeros(nb, int)
     out = []
-    for (a, b), (g, p) in sorted(saddles.items(), key=lambda kv: kv[1][0]):
-        ra, rb = find(a), find(b)
-        if ra != rb:
-            parent[ra] = rb
-            out.append((a, b, g, p))
+    for _ in range(nb - 1):
+        k = int(np.argmin(np.where(inside, np.inf, best)))
+        a, b = sorted((int(near[k]), k))
+        out.append((a, b, float(D[a, b])))
+        inside[k] = True
+        closer = ~inside & (D[k] < best)
+        best[closer] = D[k][closer]
+        near[closer] = k
     return out
+
+
+def straight_path(p0, p1, grid: Grid) -> np.ndarray:
+    """Points on the straight line from p0 to p1 in the latent space, (m, d): one per grid step along the axis that
+    crosses the most grid steps (as a path through neighbouring grid points needs), at least the two ends."""
+    p0, p1 = np.asarray(p0, np.float64), np.asarray(p1, np.float64)
+    steps = np.abs(p1 - p0) / np.asarray(grid.step, np.float64)
+    m = max(2, int(np.ceil(float(steps.max()) - 1e-9)) + 1)
+    t = np.linspace(0.0, 1.0, m)
+    return p0[None] + t[:, None] * (p1 - p0)[None]
+
+
+def parse_route_order(text: str) -> list:
+    """`route_order` as state numbers (1-based): "2, 1, 3" -> [2, 1, 3]; empty -> []. At least two states, none
+    twice."""
+    t = (text or "").replace(";", ",").replace("-", ",").strip()
+    if not t:
+        return []
+    try:
+        out = [int(x) for x in t.replace(",", " ").split()]
+    except ValueError:
+        raise ValueError(f"route_order {text!r}: state numbers separated by commas, e.g. 2, 1, 3") from None
+    if len(out) < 2 or min(out) < 1 or len(set(out)) != len(out):
+        raise ValueError(f"route_order {text!r}: two or more different state numbers (1, 2, ...)")
+    return out
+
+
+def connect(grid: Grid, G: np.ndarray, centres, gmin, route_order: list | None = None) -> dict:
+    """Which states are connected and the route through them, from the states' centres (latent coordinates) alone:
+    the minimum spanning tree of their Euclidean distances (`distance_tree`), or route_order (state numbers, 1-based;
+    consecutive states connected) when every number in it is a state. The route between two connected states is the
+    straight line between their centres (`straight_path`). G (on the grid) is only read along the lines: per connection
+    its highest value, where it lies and its rise above each state's minimum (gmin); it changes neither the connections
+    nor the route. Returns tree [{a, b, distance, G_kT, point, barrier_from_a_kT, barrier_from_b_kT}], order (the
+    states along the tree when it is a chain, else None), main_route, frames (state / between), path (points),
+    route_source ("distance" or "order") and route_note (why route_order was not used, else None)."""
+    cen = np.asarray(centres, np.float64).reshape(-1, grid.d)
+    nb = len(cen)
+    Gf = np.asarray(G, np.float64).ravel()
+    main, note = None, None
+    if route_order and nb:
+        bad = [x for x in route_order if not 1 <= int(x) <= nb]
+        if bad:
+            note = (f"route_order names state{'s' if len(bad) > 1 else ''} {', '.join(map(str, bad))}, but the "
+                    f"landscape has {nb} state{'s' if nb != 1 else ''}: the states are connected by distance")
+        else:
+            main = [int(x) - 1 for x in route_order]
+    source = "order" if main is not None else "distance"
+    if main is not None:
+        edges = [(min(a, b), max(a, b), float(np.sqrt(((cen[a] - cen[b]) ** 2).sum()))) for a, b in zip(main, main[1:])]
+        order = list(main)
+    else:
+        edges = distance_tree(cen)
+        order = chain_order(nb, edges) if nb else None
+        main = order if order is not None else (longest_chain(nb, edges) if nb else [])
+
+    def along(a, b):
+        seg = straight_path(cen[a], cen[b], grid)
+        gs = Gf[grid.index(seg)]
+        top = int(np.argmax(gs))
+        return seg, gs, top
+    tree = []
+    for a, b, dist in edges:
+        seg, gs, top = along(a, b)
+        tree.append(dict(a=a, b=b, distance=dist, G_kT=float(gs[top]), point=[float(x) for x in seg[top]],
+                         barrier_from_a_kT=float(gs[top] - gmin[a]), barrier_from_b_kT=float(gs[top] - gmin[b])))
+    path, frames = [], []
+    for i, k in enumerate(main):
+        if i:
+            a = main[i - 1]
+            seg, gs, top = along(a, k)
+            path += [q.tolist() for q in (seg if not path else seg[1:])]
+            frames.append(dict(kind="between", between=[a, k], point=[float(x) for x in seg[top]], G_kT=float(gs[top])))
+        frames.append(dict(kind="state", state=k, point=[float(x) for x in cen[k]]))
+    return dict(tree=tree, order=order, main_route=main, frames=frames, path=path, route_source=source,
+                route_note=note)
 
 
 def chain_order(nb: int, edges: list) -> list | None:
@@ -713,11 +764,12 @@ def longest_chain(nb: int, edges: list) -> list:
 def landscape(zhat: np.ndarray, var: np.ndarray | None, half: np.ndarray | None, mic: np.ndarray | None,
               n_grid: int = 0, deconvolve_noise: bool = True, min_barrier: float = 0.5, min_population: float = 0.02,
               n_boot: int = 50, seed: int = 0, iters: int = 300, smooth: float | None = None, zh=None, zh_var=None,
-              log=print, sensitivity_check: bool = True) -> dict:
+              log=print, sensitivity_check: bool = True, route_order: list | None = None) -> dict:
     """The whole landscape from measured coordinates zhat (n, d) with noise variances var (n, d) (None: no
     deconvolution, the density of the measurements), half sets and micrographs (bootstrap units). zh / zh_var: each
     particle's coordinates in its own half set's model (Modes3D's half check), for the half-set estimates (else the
-    halves' particles at the full model's coordinates). Returns grid, w
+    halves' particles at the full model's coordinates). route_order: the states' order the user gives (state numbers;
+    empty: the states connected by their distances, `describe`). Returns grid, w
     (deconvolved density), G, G_obs (measurements' density), labels, basins (table), saddles, tree, order, the
     bootstrap and half-set estimates."""
     t0 = time.time()
@@ -783,7 +835,7 @@ def landscape(zhat: np.ndarray, var: np.ndarray | None, half: np.ndarray | None,
     out = dict(grid=grid, w=w, G=G, G_obs=G_obs, labels=labels, smooth=cv, groups=groups, n=int(n), d=int(d),
                G_boot=G_boot, w_boot=w_boot, w_half=w_half, deconvolved=bool(var is not None and deconvolve_noise),
                min_barrier=float(min_barrier), min_population=float(min_population))
-    out.update(describe(grid, w, G, labels, G_boot, w_boot, w_half, G_obs, min_barrier, min_population))
+    out.update(describe(grid, w, G, labels, G_boot, w_boot, w_half, G_obs, min_barrier, min_population, route_order))
     if sensitivity_check:
         out["sensitivity"] = sensitivity(grid, hist, groups, iters, w, G, labels, out["saddles"], out["basins"], smooth,
                                          min_barrier, min_population)
@@ -824,15 +876,18 @@ def _found(w_r, pts, seeds_pts, min_barrier, min_population, tol) -> bool:
 
 
 def describe(grid: Grid, w, G, labels, G_boot, w_boot, w_half, G_obs=None, min_barrier: float = 0.5,
-             min_population: float = 0.02) -> dict:
-    """Basins (population, Delta G with errors, minimum and centre), saddles, the spanning tree, the order along it and
-    the minimum free-energy path through it.
+             min_population: float = 0.02, route_order: list | None = None) -> dict:
+    """Basins (population, Delta G with errors, minimum and centre), saddles, the connections between the states, the
+    order along them and the route through them.
+
+    Connections and route: `connect` on the states' centres (their distances, or route_order: state numbers, 1-based);
+    G is only read along the route.
 
     Errors: every bootstrap replica and each half set gets its OWN basins (`_replica`: flooded from the full fit's
     minima on its own landscape), so where a replica puts the boundary between two states counts in the populations'
     and barriers' errors. Reading the replicas with the full fit's labels holds the boundary fixed
-    and leaves that out: on a mitoribosome (two states on a flat ridge) 0.14 % against 1.4 % with the
-    replicas' own boundaries. An error is the larger of the bootstrap sd and half the difference between the halves."""
+    and leaves that out, which understates the error where two states meet on a flat ridge. An error is the larger of
+    the bootstrap sd and half the difference between the halves."""
     nb = int(labels.max()) + 1 if (labels >= 0).any() else 0
     st = basin_stats(w, G, labels, nb)
     lab = labels.ravel()
@@ -890,23 +945,8 @@ def describe(grid: Grid, w, G, labels, G_boot, w_boot, w_half, G_obs=None, min_b
                             barrier_from_a_kT=float(g - st["gmin"][a]), barrier_from_a_err_kT=_err(col(rb, 1), *hv(1)),
                             barrier_from_b_kT=float(g - st["gmin"][b]), barrier_from_b_err_kT=_err(col(rb, 2), *hv(2)),
                             barrier_from_a_halves_kT=hv(1), barrier_from_b_halves_kT=hv(2)))
-    tree = spanning_tree(nb, sad)
-    order = chain_order(nb, tree)
-    main = order if order is not None else (longest_chain(nb, tree) if nb else [])
-    path_pts, frames = [], []
-    for i, k in enumerate(main):
-        if i == 0:
-            frames.append(dict(kind="state", state=k, point=basins[k]["centre"]))
-            continue
-        a = main[i - 1]
-        seg = mfep(G, st["argmin"][a], st["argmin"][k], grid)
-        gseg = G.ravel()[seg]
-        sp = seg[int(np.argmax(gseg))]
-        path_pts += [pts[q].tolist() for q in (seg if not path_pts else seg[1:])]
-        frames.append(dict(kind="saddle", between=[a, k], point=[float(x) for x in pts[sp]], G_kT=float(G.ravel()[sp])))
-        frames.append(dict(kind="state", state=k, point=basins[k]["centre"]))
-    if nb == 1:
-        path_pts = [basins[0]["centre"]]
+    R = connect(grid, G, [b_["centre"] for b_ in basins], st["gmin"], route_order)
+    path_pts = R["path"] if nb != 1 else [basins[0]["centre"]]
     obs_bar = None
     if G_obs is not None and nb >= 2:
         # the same states on the measurements' own density (no deconvolution), its own saddles: how much the noise
@@ -927,9 +967,9 @@ def describe(grid: Grid, w, G, labels, G_boot, w_boot, w_half, G_obs=None, min_b
                note="Each bootstrap replica (micrographs resampled) and each half set fitted alone gets its own basins: "
                     "the boundary between two states is re-found in each, so its uncertainty is in the errors. "
                     "bootstrap_found: replicas whose own analysis finds the same states (as many, minima in place).")
-    return dict(basins=basins, saddles=saddles, tree=[dict(a=a, b=b, G_kT=float(g)) for a, b, g, _ in tree],
-                order=order, main_route=main, frames=frames, path=path_pts, reference_state=ref,
-                observed_barriers=obs_bar, uncertainty=unc)
+    return dict(basins=basins, saddles=saddles, tree=R["tree"], order=R["order"], main_route=R["main_route"],
+                frames=R["frames"], path=path_pts, route_source=R["route_source"], route_note=R["route_note"],
+                reference_state=ref, observed_barriers=obs_bar, uncertainty=unc)
 
 
 def sensitivity(grid: Grid, hist, groups, iters: int, w, G, labels, saddles: list, basins: list, smooth: float,
@@ -1451,10 +1491,11 @@ def route_motion(ana: dict, labels_frames: list, x_frames: list, g_frames: list,
 
 def route_profile(L: dict, zhat: np.ndarray | None = None, max_points: int = 400) -> dict:
     """The free energy along the main route, for the route figure. 1D: the coordinate itself (every grid point); more
-    dimensions: the arc length along the minimum free-energy path (L['path'], in the coordinates' units). Per point:
-    the latent coordinates, G, its bootstrap sd, the measurements' own G (no deconvolution) and the state whose basin
-    holds it (1-based; 0: none); the frames (states and saddles) at their positions on the same x, each saddle with its
-    position's error (1D); the 1st-99th percentile range of the measured coordinates along x (`data_range`: outside
+    dimensions: the arc length along the route (L['path']: straight lines between the connected states' centres, in
+    the coordinates' units). Per point: the latent coordinates, G, its bootstrap sd, the measurements' own G (no
+    deconvolution) and the state whose basin holds it (1-based; 0: none); the frames (states and the highest point
+    between two states) at their positions on the same x, in 1D with the error of the saddle's position; the
+    1st-99th percentile range of the measured coordinates along x (`data_range`: outside
     it a linear model's maps are extrapolated)."""
     grid = L["grid"]
     G = np.asarray(L["G"], np.float64).ravel()
@@ -1699,13 +1740,12 @@ def profile_density(coef: dict, prof: dict, chains: list | None = None) -> dict:
 class StatePathwaySettings:
     modes: str = ""                     # Modes3D: the modes whose coordinates span the landscape ("1" or "1, 2"); empty:
                                         # every mode that reproduces between the half sets (at most 3)
-    dims: int = 2                       # Manifold3D: the number of latent principal components used (1-3)
     allow_unreproducible: bool = False  # also use modes that do not reproduce between the half sets (noise: off)
     deconvolve: bool = True             # remove each particle's measurement noise from the density (off: the density
                                         # of the measured coordinates, whose barriers are lower and minima shallower)
     noise: str = "auto"                 # the measurement noise: "auto" (the posterior sd the latent job stored; a Modes3D
-                                        # job without it: its E-step run again on the particles), "posterior" (always run
-                                        # the E-step again), "stored" (the stored sd only: none, no deconvolution). Not
+                                        # job without it: its posterior computed again on the particles), "posterior"
+                                        # (always compute it again), "stored" (the stored sd only: none, no deconvolution). Not
                                         # "halves" (no noise: no deconvolution)
     grid: int = 0                       # grid points per dimension (0: 160 in 1D, 64 in 2D, 32 in 3D)
     temperature_k: float = 277.0        # the sample's temperature before plunging (K), for kcal / mol (277 K: on ice)
@@ -1733,6 +1773,9 @@ class StatePathwaySettings:
     occupancy_threshold: float = 0.5    # a chain's density is present in a state when its level there (its zone's mean
                                         # density over the median chain's) is at least this share of its highest level
                                         # over the states, and at least PRESENT_LEVEL (core_occupancy)
+    route_order: str = ""               # the states' order along the route, state numbers (e.g. "2, 1, 3"): consecutive
+                                        # states are connected; empty: the states are connected by the minimum spanning
+                                        # tree of their distances in the latent space
     anchor_state: int = 0               # the state (number in the states table) that comes first: gives the direction
                                         # (0: none - the order is known, the direction is not)
     anchor_chain: str = ""              # or: the chain whose density marks one end of the route (a ligand, a factor)
@@ -1741,7 +1784,7 @@ class StatePathwaySettings:
     gpus: str = "auto"                  # GPUs: "auto" (one free) or a list like "0"
 
 
-LATENT_TYPES = ("Modes3D", "ModeMaps", "Manifold3D")
+LATENT_TYPES = ("Modes3D", "ModeMaps")
 # a Modes3D mask that overlaps its own symmetry-rotated copies by more than this (mean over the expansion's operators)
 # is not focused on one subunit: a whole-particle mask on copies sharing one image gives each particle's coordinates
 # once per operator in rotated frames, so the landscape repeats the particle instead of measuring each subunit
@@ -1830,8 +1873,7 @@ def parse_modes(text: str) -> list:
 def coordinates(project, lj, s: StatePathwaySettings, log=print) -> dict:
     """The landscape's coordinates of every particle of a latent job: {kind, uid, z (n, d) as stored, var (n, d) or None
     (posterior variances), zh (n, d) half-model coordinates or None, half, movie, axes (one dict per dimension), left_out
-    (dimensions not used and why), noise_source, need_pass, modes (Modes3D numbers, 1-based), pc (Manifold3D: axes,
-    centre), latent (the job whose table / maps are read), warnings}."""
+    (dimensions not used and why), noise_source, need_pass, modes (Modes3D numbers, 1-based), pc (None), latent (the job whose table / maps are read), warnings}."""
     from .latent import PROVIDERS
     warnings = []
     if lj.type in ("Modes3D", "ModeMaps"):
@@ -1888,59 +1930,7 @@ def coordinates(project, lj, s: StatePathwaySettings, log=print) -> dict:
                     movie=np.asarray(t["movie"], np.int64) if "movie" in t else None, axes=axes, left_out=left,
                     noise_source=src, need_pass=need_pass, modes=chosen, K=K, pc=None, warnings=warnings,
                     filter_res_a=float(vs.get("filter_res_a") or 8.0))
-    if lj.type == "Manifold3D":
-        from .manifold import AGREE, latent_pcs
-        vs = project.summary_of(lj)
-        t = project.table(lj, "particles").read()
-        d = int(vs.get("latent_dim") or sum(1 for k in t if k.startswith("z_") and k[2:].isdigit()))
-        Z = np.stack([np.asarray(t[f"z_{k}"], np.float64) for k in range(1, d + 1)], 1)
-        ag = vs.get("agreement")
-        if ag is not None and ag < AGREE and not s.allow_unreproducible:
-            raise ValueError(f"{lj.name}'s half models agree poorly on how the particles differ (map-change correlation "
-                             f"{ag:.2f} < {AGREE}): a landscape over noise; allow_unreproducible to measure it anyway")
-        var1 = keep = None
-        src = "none"
-        if "z_sd" in t and s.deconvolve:
-            sd = np.asarray(t["z_sd"], np.float64)
-            # the variational posterior's sd (mean over dimensions) as the posterior sd of each dimension
-            zz, var1, keep = unshrink(Z, np.repeat((sd ** 2)[:, None], d, 1))
-            Z = zz
-            if (~keep).any():                # (as a Modes3D landscape: their unshrunk coordinates, up to 1000 x E[z],
-                warnings.append(f"{int((~keep).sum()):,} {'symmetry copies' if 'copy' in t else 'particles'} carry "
-                                f"almost no information about the coordinates "      # tilted the PCA and stretched the grid)
-                                f"(posterior variance > {MAX_POST_VAR} of the prior): left out of the latent PCA, the "
-                                f"landscape and the state assignments (no state), as their unshrunk coordinates would "
-                                f"stretch the grid")
-            src = "variational posterior sd (z_sd, one value per particle)"
-            var1 = var1[:, 0]
-            if not keep.any():
-                raise ValueError(f"no particle of {lj.name} carries information about its coordinates (posterior "
-                                 f"variance > {MAX_POST_VAR} of the prior for every one)")
-        k = max(1, min(3, int(s.dims or 2), d))
-        fitted = Z if keep is None else Z[keep]      # the axes from the informative rows; every row projected on them
-        pcs, Vt, c = latent_pcs(fitted, k)
-        if len(fitted) < len(Z):
-            pcs = ((Z - c) @ Vt.T).astype(np.float32)
-        sv = np.linalg.svd(fitted - fitted.mean(0), compute_uv=False) ** 2
-        share = sv / max(sv.sum(), 1e-300)
-        var = None if var1 is None else np.repeat(var1[:, None], k, 1)
-        uid = np.asarray(t["uid"], np.int64)
-        # (a Subtract's per-copy images as its particles - what its refusal of shared-image copies recommends: one row
-        # per (uid, copy), matched by both as a Modes3D's copies)
-        copy = np.asarray(t["copy"], np.int64) if "copy" in t else None
-        half = (np.asarray(t["half"], np.float64) + 1) if "half" in t else None
-        axes = [dict(key=f"pc_{i + 1}", label=f"latent PC {i + 1}", variance_share=round(float(share[i]), 4),
-                     agreement=ag) for i in range(k)]
-        left = [dict(key=f"pc_{i + 1}", why=f"not used ({share[i] * 100:.1f} % of the latent variance)")
-                for i in range(k, d)]
-        warnings.append("Manifold3D is experimental; its latent coordinates are not unique (any smooth remapping fits the "
-                        "same maps), so free energies along them depend on that parametrisation")
-        return dict(kind="nonlinear", latent=lj, uid=uid, copy=copy, z=np.asarray(pcs, np.float64), var=var, zh=None, half=half,
-                    movie=np.asarray(t["movie"], np.int64) if "movie" in t else None, axes=axes, left_out=left,
-                    noise_source=src, need_pass=False, modes=None, K=d, pc=dict(Vt=Vt, c=c, unshrunk=var1 is not None),
-                    warnings=warnings, filter_res_a=float(vs.get("filter_res_a") or 8.0), already_unshrunk=True,
-                    keep=keep)
-    raise ValueError(f"{lj.name}: the landscape needs a Modes3D, ModeMaps or Manifold3D job")
+    raise ValueError(f"{lj.name}: the landscape needs a Modes3D or ModeMaps job")
 
 
 def latent_volume(project, C: dict, point) -> tuple:
@@ -1952,8 +1942,7 @@ def latent_volume(project, C: dict, point) -> tuple:
         for i, k in enumerate(C["modes"]):
             z[k - 1] = p[i]
         return PROVIDERS["Modes3D"].volume(project, C["latent"], z)
-    z = C["pc"]["c"] + p @ C["pc"]["Vt"][:len(p)]
-    return PROVIDERS["Manifold3D"].volume(project, C["latent"], z)
+    raise ValueError(f"{C['latent'].name}: its job type is not available in this version")
 
 
 def _match(uid_src: np.ndarray, uid_tab: np.ndarray):
@@ -1986,7 +1975,7 @@ def run_posterior_pass(project, C, clf, idx, A, t, log=print) -> dict:
         return r.float()
     mean_b = onbox(mean)
     W = torch.stack([onbox(float(ms[k - 1]["sd"]) * read_mrc(v.find(f"mode_{k:02d}.mrc"))[0]) for k in range(1, C["K"] + 1)])
-    log(f"[pathway] the E-step of {v.name}'s model again on {len(idx):,} particles (box {b}, {vs.filter_res_a:g} A): "
+    log(f"[pathway] the coordinates' posterior under {v.name}'s model again on {len(idx):,} particles (box {b}, {vs.filter_res_a:g} A): "
         f"each coordinate's posterior sd")
     r = posterior_pass(clf, idx, A, t, mean_b, W, vs.filter_res_a, vs.highpass_a, vs.per_particle_scale, log=log)
     return r
@@ -2093,7 +2082,7 @@ def state_pathway(project, job, s: StatePathwaySettings, log=print, session=None
         from .modes import _poses_tensors
         src = P["src"]
         max_res = state_res or 2.0 * src.apix
-        if C["need_pass"]:              # the E-step reads the latent model's band: loaded at least that fine (a coarser
+        if C["need_pass"]:              # the posterior pass reads the model's band: loaded at least that fine (a coarser
             pass_res = max(0.9 * C["filter_res_a"], 2.0 * src.apix)     # state_res_a left its spectra zero past it, and
             max_res = min(max_res, pass_res) if s.reconstruct else pass_res   # the recomputed coordinates moved the
             if state_res and state_res > max_res:                       # landscape); the maps still stop at state_res_a
@@ -2125,16 +2114,16 @@ def state_pathway(project, job, s: StatePathwaySettings, log=print, session=None
             + ", slope " + ", ".join(f"{x:.3f}" for x in slope))
         C["pass_check"] = dict(r=[round(c, 4) for c in cc], slope=[round(x, 4) for x in slope])
         if min(cc) < 0.95:
-            warnings.append(f"the E-step run again gave coordinates that differ from {C['latent'].name}'s (r "
+            warnings.append(f"the posterior computed again gave coordinates that differ from {C['latent'].name}'s (r "
                             f"{min(cc):.3f} < 0.95): the measurement noise may be off")
         z, var = zp, vp
-        C["noise_source"] = "posterior (the Modes3D model's E-step run again on the particles)"
+        C["noise_source"] = "posterior (computed again under the Modes3D model on the particles)"
         _ckpt(job, "posterior_pass.npz", z=zp, var=vp, uid=C["uid"][rows],
               **({} if copy is None else dict(copy=copy)))
     keep = None
     if C.get("already_unshrunk"):
         zhat, nvar = z, var
-        keep = None if C.get("keep") is None else np.asarray(C["keep"])[rows]   # (Manifold3D: its rejected rows)
+        keep = None if C.get("keep") is None else np.asarray(C["keep"])[rows]
     elif var is not None:
         zhat, nvar, keep = unshrink(z, var)
         nvar = np.where(keep[:, None], nvar, np.inf)
@@ -2165,7 +2154,10 @@ def state_pathway(project, job, s: StatePathwaySettings, log=print, session=None
     L = landscape(zhat[use], None if nvar is None else nvar[use], None if hh is None else hh[use],
                   None if boot_unit is None else boot_unit[use], n_grid=s.grid, deconvolve_noise=nvar is not None,
                   min_barrier=s.min_barrier_kt, min_population=s.min_population, n_boot=s.bootstrap, seed=s.seed,
-                  zh=None if zh is None else zh[use], zh_var=None if zh_var is None else zh_var[use], log=log)
+                  zh=None if zh is None else zh[use], zh_var=None if zh_var is None else zh_var[use], log=log,
+                  route_order=parse_route_order(s.route_order))
+    if L.get("route_note"):
+        warnings.append(L["route_note"])
     nb = len(L["basins"])
     kt = kt_kcal(s.temperature_k)
     prob = np.zeros((n, nb), np.float32)
@@ -2184,6 +2176,11 @@ def state_pathway(project, job, s: StatePathwaySettings, log=print, session=None
     for sd_ in L["saddles"]:
         log(f"[pathway] saddle {sd_['a'] + 1}-{sd_['b'] + 1}: barrier {sd_['barrier_from_a_kT']:.2f} kT from "
             f"{sd_['a'] + 1}, {sd_['barrier_from_b_kT']:.2f} kT from {sd_['b'] + 1}")
+    for e_ in L["tree"]:
+        how = "the order given" if L["route_source"] == "order" else "by distance"
+        log(f"[pathway] connection {e_['a'] + 1}-{e_['b'] + 1} ({how}): length {e_['distance']:.3g}, G along it "
+            f"rises {e_['barrier_from_a_kT']:.2f} kT above state {e_['a'] + 1} and {e_['barrier_from_b_kT']:.2f} kT "
+            f"above state {e_['b'] + 1}")
     if nb < 2:
         warnings.append("one state: the landscape has a single basin at this precision (no path, no order)")
     # ---- maps: the latent model at each frame of the main route (states and saddles), differences from the mean
@@ -2204,7 +2201,7 @@ def state_pathway(project, job, s: StatePathwaySettings, log=print, session=None
         frame_files.append(p)
         fr["file"] = project.rel(p)
         fr["label"] = (f"state {fr['state'] + 1}" if fr["kind"] == "state"
-                       else f"saddle {fr['between'][0] + 1}-{fr['between'][1] + 1}")
+                       else f"between {fr['between'][0] + 1} and {fr['between'][1] + 1}")
     state_maps = []
     for k, b in enumerate(L["basins"]):
         vmap, _ = latent_volume(project, C, b["centre"])
@@ -2345,7 +2342,11 @@ def state_pathway(project, job, s: StatePathwaySettings, log=print, session=None
                 classes=nb, class_table=table, states=nb, saddles=sad,
                 class_table_note=CLASS_TABLE_NOTE,
                 core_probability=s.core_probability,
-                tree=[dict(a=x["a"] + 1, b=x["b"] + 1, G_kT=round(x["G_kT"], 3)) for x in L["tree"]],
+                tree=[dict(a=x["a"] + 1, b=x["b"] + 1, distance=round(x["distance"], 4), G_kT=round(x["G_kT"], 3),
+                           barrier_from_a_kT=round(x["barrier_from_a_kT"], 3),
+                           barrier_from_b_kT=round(x["barrier_from_b_kT"], 3),
+                           point=[round(v, 3) for v in x["point"]]) for x in L["tree"]],
+                route_source=L["route_source"],
                 route=dr["route"], directed=dr["directed"], first=dr["first"], direction_reason=dr["reason"],
                 linear_order=L["order"] is not None,
                 frames=[dict(kind=f["kind"], label=f["label"], point=[round(v, 3) for v in f["point"]],
@@ -2512,7 +2513,8 @@ def extras(project, job, log=print) -> dict:
     L = landscape(zhat[use], None if nvar is None else nvar[use], None if half is None else half[use], movie[use],
                   n_grid=s.grid, deconvolve_noise=nvar is not None and bool(summ.get("deconvolved", True)),
                   min_barrier=s.min_barrier_kt, min_population=s.min_population, n_boot=s.bootstrap, seed=s.seed,
-                  zh=None if zh is None else zh[use], zh_var=None if zh_var is None else zh_var[use], log=log)
+                  zh=None if zh is None else zh[use], zh_var=None if zh_var is None else zh_var[use], log=log,
+                  route_order=parse_route_order(s.route_order))
     if abs(float(L["smooth"]["smooth"]) - float(summ.get("smoothing") or 0)) > 1e-9:
         log(f"[pathway] note: smoothing {L['smooth']['smooth']:g} here, {summ.get('smoothing')} in the job")
     nb = len(L["basins"])
@@ -2727,8 +2729,9 @@ def _model_extras(project, job, s, summ, C, L, log=print) -> dict:
     return out
 
 
-NO_ARROW_NOTE = ("The states' order along the route comes from which basins share a saddle; an equilibrium ensemble "
-                 "has no arrow of time, so the order has no direction unless the user anchors one end.")
+NO_ARROW_NOTE = ("The states' order along the route comes from their distances in the latent space (or the order the "
+                 "user gives); an equilibrium ensemble has no arrow of time, so the order has no direction unless the "
+                 "user anchors one end.")
 
 
 def compare_classes(project, cj, uid, prob, core, log=print, copy=None) -> dict:
@@ -2866,7 +2869,7 @@ def state_presence(project, job, s, C, L, mapix, morigin, mean_map, state_maps, 
     The summary's `presence`."""
     from dataclasses import replace
     import torch
-    from .elastic import lowpass
+    from .covmodes import lowpass        # (a stack (C, b, b, b): one map as [None])
     D = dock_model(project, job, s, C, mapix, morigin, mean_map, log)
     out, placed, flipped = D["out"], D["placed"], D["flipped"]
     if project is not None and getattr(job, "path", None):     # the page shows it in each state's map (state_scene)
@@ -2896,7 +2899,7 @@ def state_presence(project, job, s, C, L, mapix, morigin, mean_map, state_maps, 
             if flipped:
                 from .voltools import flip_hand
                 v = np.asarray(flip_hand(v))
-            v = lowpass(torch.as_tensor(np.asarray(v, np.float32)), float(ap), max(res_f, 2.0 * float(ap))).numpy()
+            v = lowpass(torch.as_tensor(np.asarray(v, np.float32))[None], float(ap), max(res_f, 2.0 * float(ap)))[0].numpy()
             try:                                    # (the same box-centre shift core_occupancy applies)
                 from . import chainsupport as cs
                 sh = frame_centre(v.shape, ap) - frame_centre(D["mean_t"].shape, mapix)
@@ -3238,7 +3241,7 @@ def _draw_landscape(path, L, axes, title_):
         fig.colorbar(im, ax=ax, fraction=0.05, pad=0.02, label="G / kT" + (" (lowest over the other dimensions)" if d > 2 else ""))
         if along:
             p = np.asarray(L["path"])
-            ax.plot(p[:, 0], p[:, 1], color=T.accent, lw=1.8, label="minimum free-energy path")
+            ax.plot(p[:, 0], p[:, 1], color=T.accent, lw=1.8, label="route between the states")
         for k, b in enumerate(L["basins"]):
             ax.plot(b["minimum"][0], b["minimum"][1], marker="o", ms=6, color=T.series[k % len(T.series)], ls="none")
             ax.text(b["minimum"][0], b["minimum"][1], f" {k + 1}", color=T.ink, fontsize=11, fontweight="bold")
@@ -3257,10 +3260,10 @@ def _draw_landscape(path, L, axes, title_):
             if L["G_boot"] is not None:
                 sd = L["G_boot"].reshape(len(L["G_boot"]), -1)[:, idx].std(0)
                 a2.fill_between(s_, gp - sd, gp + sd, color=T.series[0], alpha=0.25, lw=0)
-            a2.set_xlabel("distance along the path")
+            a2.set_xlabel("distance along the route")
             a2.set_ylabel("G / kT")
             grid_y(a2)
-            a2.set_title("Along the path")
+            a2.set_title("Along the route")
     title(fig, "Free-energy landscape", title_)
     fig.savefig(path)
     plt.close(fig)
@@ -3501,7 +3504,7 @@ def _draw_route(path, prof, route, axes, title_):
         for a_ in axs[1:]:
             a_.axvline(f, lw=0.5, color=T.ink3, alpha=0.5)
     axs[-1].set_xlabel((axes[0]["label"] + " (prior sd units)") if prof.get("kind") == "coordinate"
-                       else "distance along the minimum free-energy path")
+                       else "distance along the route")
     title(fig, "Along the route", title_)
     fig.savefig(path)
     plt.close(fig)
@@ -3509,14 +3512,14 @@ def _draw_route(path, prof, route, axes, title_):
 
 # ================================================================================================ registry
 def state_pathway_job(project, latent, model_job=None, class3d=None, s: StatePathwaySettings = None, label: str = ""):
-    """latent: a Modes3D / ModeMaps / Manifold3D job; model_job: optional Fit model / Refine model job holding the model
+    """latent: a Modes3D / ModeMaps job; model_job: optional Fit model / Refine model job holding the model
     in the consensus map; class3d: optional class job of the same particles to compare the states with."""
     from .jobspec import params_of
     from .modelval import is_pdb_id
     s = s or StatePathwaySettings()
     lj = project.job(latent)
     if lj.type not in LATENT_TYPES:
-        raise ValueError(f"{lj.name}: the landscape needs a Modes3D, ModeMaps or Manifold3D job")
+        raise ValueError(f"{lj.name}: the landscape needs a Modes3D or ModeMaps job")
     vj = project.job(lj.params["modes3d"]) if lj.type == "ModeMaps" else lj
     # (a Modes3D over symmetry copies - a SymExpand's poses - gives a landscape over the copies: state_pathway)
     from .tomo_class2d import is_tomo
@@ -3527,15 +3530,10 @@ def state_pathway_job(project, latent, model_job=None, class3d=None, s: StatePat
                          f"then TomoReconstructParticle")
     if s.noise not in ("auto", "posterior", "stored"):
         raise ValueError(f"noise {s.noise!r}: auto, posterior or stored")
-    from .jobspec import refuse
-    if vj.type == "Manifold3D" and s.noise != "auto":                 # (its latent's own spread: noise never read)
-        refuse(f"noise {s.noise}: a Manifold3D job's landscape uses the spread its fit stored (z_sd), "
-               "whatever this setting says - leave noise auto")
     if s.anchor_chain_end not in ("first", "last"):
         raise ValueError(f"anchor_chain_end {s.anchor_chain_end!r}: first or last")
-    if not 1 <= int(s.dims) <= 3:
-        raise ValueError(f"dims {s.dims}: 1 to 3")
     parse_modes(s.modes)
+    parse_route_order(s.route_order)
     params, ins = dict(params_of(s), latent=lj.id), [lj]
     if model_job not in (None, "", 0):
         mj = project.job(model_job)
@@ -3583,12 +3581,12 @@ def spec():
     from .modelval import MODEL_JOBS
     return JobSpec("StatePathway", "the free-energy landscape of a latent model's reproducible coordinates (measurement "
                    "noise deconvolved, errors from micrograph bootstrap and the half sets), its basins as states with "
-                   "populations and free energies, the saddles and the minimum free-energy path between them, maps and "
-                   "models of the states along the path and what changes between them; an order of the states, and a "
+                   "populations and free energies, the saddles between them, the route joining the states by their "
+                   "distances in the latent space with the free energy along it, maps and models of the states along "
+                   "the route and what changes between them; an order of the states, and a "
                    "direction only from the user's anchors",
                    StatePathwaySettings,
-                   (Input("latent", LATENT_TYPES, doc="the latent model: a Modes3D (or one of its ModeMaps) or a "
-                                                       "Manifold3D job"),
+                   (Input("latent", LATENT_TYPES, doc="the latent model: a Modes3D job or one of its ModeMaps"),
                     Input("model_job", MODEL_JOBS, optional=True, require=("model",), doc="a job holding the model fitted to the consensus "
                                                                      "map; or the model setting"),
                     Input("class3d", ("Class3D", "HeteroRefine"), optional=True,

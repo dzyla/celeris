@@ -214,11 +214,26 @@ def _unfree(c, job, movie_ids):
 
 JOB_TYPES = ("Import", "ImportParticles", "ImportMicrographs", "ImportPicks", "ExportPicks", "MotionCtf", "Curate", "Pick", "Extract", "Select", "Class2D", "InitialModel", "Refine3D", "HeteroRefine",
              "Polish", "CtfRefine", "RefineChain", "AttributeGains", "Sharpen", "MaskCreate", "MapScore", "Class3D", "Subtract", "LocalRefine", "SymExpand",
-             "Modes3D", "ModeMaps", "Manifold3D", "ManualPick", "VolumeTools", "ModelValidate", "FitModel", "ModelFromSequence", "Structor", "RefineModel", "ModelMap", "Interfaces", "LigandReport", "UnexplainedDensity", "DensityModify", "HelicalSymmetry", "HelicalSearch", "HelicalIndex", "HelicalScan", "AmyloidInitialModel", "MultiBody", "DeepPick", "ReviewPicks", "FilamentPick", "FilamentNet", "TomoImport", "TomoMotionCtf", "TomoAlign", "TomoReconstruct",
+             "Modes3D", "ModeMaps", "ManualPick", "VolumeTools", "ModelValidate", "FitModel", "ModelFromSequence", "Structor", "RefineModel", "ModelMap", "Interfaces", "LigandReport", "UnexplainedDensity", "DensityModify", "HelicalSymmetry", "HelicalSearch", "HelicalIndex", "HelicalScan", "AmyloidInitialModel", "MultiBody", "DeepPick", "ReviewPicks", "FilamentPick", "FilamentNet", "TomoImport", "TomoMotionCtf", "TomoAlign", "TomoReconstruct",
              "TemplateMatch", "TomoPick", "TomoExtract", "ImportMap", "TomoReconstructParticle",
              "TomoRefine3D", "TomoCtfRefine", "TomoPolish", "Reconstruct", "ParticleCurve", "Sieve", "ExportParticles", "Starred", "ParticleSets",
              "RebalanceViews", "ClassAverages", "DownloadEMPIAR", "ModelMorph", "BestMicrographs", "StatePathway",
              "Projections", "SimulateParticles", "SymmetryHint", "SubParticles", "TomoClass3D", "Denoise", "PlaceMolecules")
+UNAVAILABLE_NOTE = "This job type is not available in this version: the job and its files are kept, but it cannot run again."
+
+
+def type_available(job_type: str) -> bool:
+    """Whether this version makes and runs jobs of this type. A project made by an older version may hold jobs of a
+    type this version does not have: they are listed and their pages and files open (UNAVAILABLE_NOTE), nothing
+    runs them."""
+    from .tomojobs import ensure_types
+    ensure_types()
+    return job_type in JOB_TYPES
+
+
+def unavailable_refusal(job) -> str:
+    """The refusal for running again (or editing) a job whose type this version does not have."""
+    return f"{job.name}: the {job.type} job type is not available in this version"
 SESSION_KEYS = ("live_end", "live_paused", "live_stop", "live_round", "live_rules", "live_min", "live_step",
                 "live_every_s", "live_session_stop", "live_replaced", "live_yield", "curate", "live_gate",
                 "live_gate_at", "live_regate", "review_accepted", "review_gate")   # params the Live session hands
@@ -283,7 +298,7 @@ PARTICLE_JOBS = ("Extract", "Polish", "CtfRefine", "Subtract", "SubParticles")  
                                                       # row per (uid, copy), each its own image and defocus)
 SET_JOBS = ("Curate", "Starred", "BestMicrographs")     # jobs holding a set of one MotionCtf job's micrographs (params
                                                          # micrographs = that job; curate.accepted asks each)
-CLASS_JOBS = ("HeteroRefine", "Class3D", "ModeMaps", "Manifold3D", "StatePathway", "SubtomoRefine")    # 3D jobs with
+CLASS_JOBS = ("HeteroRefine", "Class3D", "ModeMaps", "StatePathway", "SubtomoRefine")    # 3D jobs with
                                                         # several maps: classNN_map.mrc ..., table "particles" with cls
                                                         # (ModeMaps: clusters / bins along modes; SubtomoRefine: with
                                                         # nref > 1 only - has_classes -, cls in its poses / picks tables)

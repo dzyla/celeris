@@ -18,7 +18,7 @@ caption names. Nothing here may come from a data set that is not cleared for pub
 | `launch_<name>.mp4`, `launch_<name>.webm` | 1280 × 720, no audio, 38-49 s (the release movies, scaled from their 1920 × 1080 masters) | H.264 High (yuv420p, `+faststart`) and VP9; each 3-6 MB | `launch_pilus` (helical.html and the reel's Helical tab), `launch_sta_ribosome` (tomography.html, reel Tomography), `launch_lamella_2dtm` (single-particle.html#picking, reel Template matching), `launch_overview` (reel Overview); loaded only when played or selected |
 | `launch_<name>.jpg` | 1280 × 720 | JPEG, about 150 kB | poster of the release movie |
 
-Reel names (the tab order on the page): `spa`, `heterogeneity`, `tomography`, `cells`, `helical`, `model_building`,
+Reel names (the tab order on the page): `spa`, `tomography`, `cells`, `helical`, `model_building`,
 `dashboard`. `live` and `studio` (both the CB1-Gi map) are not shown, and no picture on the site uses the refined
 CB1-Gi map. The loops carry no burned-in caption (labels that are part of the picture, such as the before /
 after tags of `model_building`, are allowed and repeated in the caption); their captions are text on the page.

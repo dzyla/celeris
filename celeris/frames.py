@@ -5,8 +5,8 @@
 
 """Map frames: where a map made in a re-centred region's frame sits on its consensus map.
 
-A job refining or classifying a re-centring Subtract job's images at its poses (Refine3D, Class3D; Modes3D / ModeMaps /
-Manifold3D at such poses) works in the region's frame (subtract.RecentredFrame): its maps, half maps and mask hold the
+A job refining or classifying a re-centring Subtract job's images at its poses (Refine3D, Class3D; Modes3D / ModeMaps
+at such poses) works in the region's frame (subtract.RecentredFrame): its maps, half maps and mask hold the
 region at their box centre, which is the consensus map's box centre + c (the Subtract's mask centre, A). Such a job
 records the frame in its summary (`frame`: kind "region", centre_a = c, world_centre_a = where that centre lies in the
 consensus map file's coordinates: its header origin + (n // 2) apix + c) and writes every map with the header origin

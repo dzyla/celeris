@@ -276,9 +276,8 @@ ab = prj.initial_model(class2d=sel, sym="C3", n_models=2)     # sym only as the 
 ### 7. 3D classification (optional, to clean)
 
 - **3D classification** preset **See the diversity (K 5, 8 Å)** at the consensus poses. Read the summary key
-  `reproducibility` (the `check_halves` test). Simulated two states gave r 0.64-0.72, one state 0.00-0.06; CB1's
-  equal classes (0.00-0.02) were noise. Equal class sizes and posteriors near 0.8 do not
-  show that a split is real.
+  `reproducibility` (the `check_halves` test). Equal class sizes and confident posteriors do not show that a split
+  is real.
 - **Multi-model refinement** preset **Clean with decoys (junk removal)**: one class held 76 % of the particles that
   fit the map vs 51 % without decoys (an unpublished D2 data set; presets.md).
 - A smaller class is not a better class: INX-6's best class alone was worse than all particles (3.84 Å at pad 1 vs
@@ -614,10 +613,9 @@ Each with its numbers and where it is recorded.
   **Small / low-SNR particle** preset.
 - *Local regularisation is for maps with disordered parts.* HCN1 and CB1 gained most from it; on rigid beta-gal it
   equals High resolution (docs/local-regularisation.md).
-- *Class3D halves check.* A hard Class3D freezes any first partition: a one-state set gives equal classes with
-  posteriors ~0.8. Only `check_halves` tells: two simulated states r 0.64-0.72, one state 0.00-0.06.
-- *Cleaning beats a smaller class.* INX-6 lost 26 % of its particles to Class3D cleaning on the way 3.70 -> 3.47 Å,
-  but its best class alone was worse than all (guide-spa.md).
+- *Class3D halves check.* A hard Class3D freezes any first partition: a one-state set can give equal classes with
+  confident posteriors. Only `check_halves` tells.
+- *A smaller class is not a better class.* INX-6's best class alone was worse than all particles (guide-spa.md).
 - *Do not re-extract finely below ~5 Å maps, and do not repeat refinements on poor classes*; fix picking (four refinements of
   poor classes all stopped at 6.6 Å).
 - *Sharpening stays global.* Sharpening from locally filtered halves gives a locally filtered map, not a sharpened one; region-by-region filtering belongs only in the local-resolution-filtered map. Noise inside
@@ -951,8 +949,7 @@ in `help(prj.<method>)` and in MCP `job_help`. It is generated from celeris/jobg
   - *After:* The class table (particles, share, resolution, the *Half sets* column per class); then a Select of the
     user's classes and **3D refinement**.
   - *Pitfalls:* Each class has its own half-set label; the job's label is its weakest class's. Which class is good is
-    the user's choice. A `focus_mask` (focused multi-model refinement) is experimental: its classification passed an
-    acceptance on simulated and EMPIAR data, but it splits even one state (60 / 40 on a simulated one-state set), and
+    the user's choice. A `focus_mask` (focused multi-model refinement) is experimental: it can split even one state, and
     its `split_reproduced` is a diagnostic, not a validation - with `relax_sym` it is not measured (symmetry registered
     between halves).
 - **3D classification** (`Class3D`)
@@ -963,9 +960,9 @@ in `help(prj.<method>)` and in MCP `job_help`. It is generated from celeris/jobg
   - *Before:* Particles with consensus poses from a refinement; a Create mask job for focused work.
   - *After:* `reproducibility` (from `check_halves`), the class table and maps; then a Select and a refinement of the
     chosen class from another reference or without poses before reporting its resolution.
-  - *Pitfalls:* Equal sizes and posteriors near 0.8 do not show a real split (simulated one state: r 0.00-0.06, two
-    states 0.64-0.72). Without a mask a class may end nearly empty when the difference is not visible over the whole
-    particle: classify that region with a focus mask. Class FSCs are selection-biased (`validation` unknown).
+  - *Pitfalls:* Equal sizes and confident posteriors do not show a real split: the halves' `reproducibility` does. A
+    difference confined to one region may not separate over the whole particle: classify that region with a focus mask.
+    Class FSCs are selection-biased (`validation` unknown).
 - **Local refinement** (`LocalRefine`)
   - *Use when:* After a consensus refinement, one region (a flexible domain) should be refined on its own with a focus
     mask.
@@ -1074,8 +1071,9 @@ in `help(prj.<method>)` and in MCP `job_help`. It is generated from celeris/jobg
 
 - **Modes3D (modes of variation)** (`Modes3D`)
   - *Use when:* After a consensus refinement, to see continuous flexibility at fixed poses.
-  - *Skip when:* The poses are poor or the particles still hold junk (the modes then describe that), or discrete states
-    are expected and **3D classification** answers the question.
+  - *Skip when:* The poses are poor or the particles still hold junk (the modes then describe that), discrete states are
+    expected and **3D classification** answers the question, or the particles are subtomogram tilt stacks (not available
+    in this version).
   - *Before:* Particles and a consensus refinement (optionally a mask).
   - *After:* Each mode's half-set |cc| (below 0.5: noise) and the volume explorer; then **Variability maps & clusters**.
   - *Pitfalls:* Only reproducible modes mean anything; a mode can follow defocus or views (the artefact check on the
@@ -1086,20 +1084,13 @@ in `help(prj.<method>)` and in MCP `job_help`. It is generated from celeris/jobg
   - *Before:* A Modes3D job.
   - *After:* The movie / bin maps; clusters can be selected (the user's choice) and refined.
   - *Pitfalls:* Class FSCs of clusters are selection-dependent (`validation` unknown).
-- **Latent space (non-linear, experimental)** (`Manifold3D`) (hidden)
-  - *Use when:* Hidden and experimental: only when the user asks for a non-linear latent model.
-  - *Skip when:* In every routine case: it was not consistently better than **Modes3D (modes of variation)** on
-    EMPIAR-10076 and EMPIAR-10180, and is hidden from the New job list for that reason.
-  - *Before:* Particles and a consensus refinement.
-  - *After:* The half-set agreement (`half_check`); check its clusters with Modes3D or Class3D.
-  - *Pitfalls:* Hidden from the New job list; a low half agreement means the latent space holds noise.
 - **Landscape and pathway** (`StatePathway`)
   - *Use when:* A Modes3D job whose first mode reproduces: populations, barriers and the order of states along it.
   - *Skip when:* No mode reproduces (|cc| below 0.5), or the free energies would be reported without the
     equilibrium-quench assumption stated.
-  - *Before:* A Modes3D job (or a Manifold3D job above its agreement); optionally an atomic model and a 3D
-    classification.
-  - *After:* State populations with errors, barriers, the path; the direction only from `anchor_state` / `anchor_chain`.
+  - *Before:* A Modes3D job; optionally an atomic model and a 3D classification.
+  - *After:* State populations with errors, barriers, the route (states joined by their distances in the latent space,
+    or `route_order`) with G read along it; the direction only from `anchor_state` / `anchor_chain`.
   - *Pitfalls:* Free energies assume the particles were in equilibrium before plunging; the job does not test it.
 - **Model along a motion** (`ModelMorph`)
   - *Use when:* An atomic model should be read along a reproducible motion (a path, series or bins).
@@ -1107,7 +1098,7 @@ in `help(prj.<method>)` and in MCP `job_help`. It is generated from celeris/jobg
   - *Before:* A Variability maps & clusters job (or Modes3D) and a model placed in the consensus map (**Fit model into
     map** / **Refine model in map**).
   - *After:* Per-frame CC_mask, displacement per residue, rigid bodies and hinges; morph.cxc for ChimeraX.
-  - *Pitfalls:* Angles from a series along a mode are lower bounds (a simulated 12° turn came back as 5.5°).
+  - *Pitfalls:* Angles from a series along a mode are lower bounds (the series' frames cross-fade between the states).
 - **Multi-body refinement** (`MultiBody`) (experimental)
   - *Use when:* Experimental: a consensus map with one sharp and one blurred domain that moves as a rigid body.
   - *Skip when:* The motion is not rigid-body, or one focused **Local refinement** of the blurred part answers the

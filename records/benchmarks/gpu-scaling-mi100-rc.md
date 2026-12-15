@@ -1,6 +1,6 @@
 # The gpu-scaling jobs on the AMD Instinct MI100 at the 0.4.0 release candidate
 
-The question: do the seven jobs of the record gpu-scaling run on an AMD Instinct MI100 with the Refine3D defaults of
+The question: do the six jobs of the record gpu-scaling run on an AMD Instinct MI100 with the Refine3D defaults of
 the release (late rescue passes, a soft final iteration), and how long do they take there? With these defaults, at a
 development version, the HCN1 refinement (refine_A) had run out of GPU memory on the MI100 in all four attempts (record
 gpu-scaling, section "refine_A at the main branch").
@@ -28,7 +28,6 @@ gpu-scaling, section "refine_A at the main branch").
 | initmodel_B | 125.4 / 127.8 / 128.3 | 127.8 | 93.8 | 1.36 | 5.69 A | 5.79 A | 10.7 GiB |
 | refine_A (39,352 HCN1, C4) | 1,391.8 / 1,331.7 / 1,252.9 | 1,331.7 | 737.8 | 1.80 | 3.74 A (3.701-3.706) | 3.78 A (3.761) | 11.0 GiB |
 | refine_C (153,345 beta-galactosidase, D2) | 10,420.0 / 10,303.1 / 10,554.9 (three series, below) | 10,420.0 | 2,280.6 | 4.57 | 2.65 A (2.651-2.652) | 2.673 A (2.664) | 11.7 GiB |
-| class3d_D | 314.1 / 298.4 / 297.3 | 298.4 | 338.5 | 0.88 | adjusted Rand index 0.8158 | 0.8087 | 7.7 GiB |
 | motionctf_E | 133.2 / 119.0 / 125.1 | 125.1 | 92.7 | 1.35 | 24 micrographs | - | 3.7 GiB |
 
 Development version: commit 673eec85 on one MI100 (record gpu-scaling). Resolution: the job's corrected masked FSC

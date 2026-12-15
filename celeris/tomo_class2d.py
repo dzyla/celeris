@@ -46,10 +46,10 @@ from .pickjobs import PICK_JOB_TYPES
 
 TOMO_PARTICLE_JOBS = ("TomoExtract", "TomoRefine3D", "TomoReconstructParticle", "TomoClass3D")   # tilt-stack particles
 TOMO_SELECTION_JOBS = ("Select", "Class2D")     # 2D classifications of them and selections of their classes
-TOMO_LATENT_JOBS = ("Modes3D", "ModeMaps", "StatePathway")    # modes of their variation, classes along them, the
-                                                                # landscape over them (tomo_modes)
+TOMO_LATENT_JOBS = ("Modes3D", "ModeMaps", "StatePathway")    # results of a tilt-stack Modes3D job read by
+                                                                # tomo_modes (running one: not available)
 TOMO_2D_OK = ("Class2D", "Select")              # the 2D job types that take tomography particles (or their classes)
-TOMO_OK = TOMO_2D_OK + ("Modes3D",)             # ... and the other single-particle types that take them (tomo_modes)
+TOMO_OK = TOMO_2D_OK                            # ... and the other single-particle types that take them
 MAX_TILT_DEG = 10.0     # tilt_images > 1: only tilts within this of the particle's nearest-to-0 one
 
 

@@ -70,8 +70,8 @@ if (os.environ.get("CELERIS_KEEP_TF32_OVERRIDE") != "1"
 # host memory: numpy asks the kernel for transparent huge pages on every large array (madvise). On a machine whose
 # memory is fragmented - a job holding tens of GB of pinned particle spectra, which cannot be moved, and swap full -
 # each such request stalls in direct compaction: on a 64 GB workstation a 274^3 float32 array took 8.9 s to allocate
-# (0.013 s without), so a Class3D job's per-class reports (masks, FSC set, maps: a few dozen such arrays) took 6-8 min a
-# class instead of ~10 s, the process in kernel time with the GPU idle. Read by numpy on import; turned off now too
+# (0.013 s without), so a job's per-class reports (masks, FSC set, maps: a few dozen such arrays) stalled, the
+# process in kernel time with the GPU idle. Read by numpy on import; turned off now too
 # when numpy came first. A user's own setting wins.
 os.environ.setdefault("NUMPY_MADVISE_HUGEPAGE", "0")
 if os.environ["NUMPY_MADVISE_HUGEPAGE"] == "0" and "numpy" in __import__("sys").modules:

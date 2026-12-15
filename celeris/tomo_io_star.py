@@ -518,7 +518,7 @@ def note_angles(summ: dict, angles: dict | None) -> dict:
 
 def extraction_angle_warning(project: Project, extraction, reader=None) -> str:
     """'' or the warning of a job reading tilt-stack particles (TomoRefine3D, TomoReconstructParticle, TomoClass3D made
-    with ctf_angle_read >= 2; reader None: always - Class2D, Modes3D on tilt stacks) whose extraction was cut with
+    with ctf_angle_read >= 2; reader None: always - Class2D, ModeMaps of a tilt-stack Modes3D job) whose extraction was cut with
     strip-frame astigmatism angles (strip_frame_turns): the stacks carry that CTF (premultiplied; the 3D jobs' CTF is
     always their extraction's), so the job cannot turn it - a new TomoExtract can. A lineage that cannot be read: no
     warning."""

@@ -147,9 +147,9 @@ def test_hidden_settings():
 def test_hidden_types():
     """uimeta.HIDDEN: a registered type (its old jobs still open and rerun) marked hidden with a reason by annotate; the
     New job list (dash.js jobPicker) and the command palette leave it out."""
-    assert set(uimeta.HIDDEN) <= set(SPECS) and "Manifold3D" in uimeta.HIDDEN
+    assert set(uimeta.HIDDEN) <= set(SPECS) and "HelicalScan" in uimeta.HIDDEN
     out = {d["type"]: d for d in uimeta.annotate([jobspec.describe(sp) for sp in SPECS.values()])}
-    assert out["Manifold3D"]["hidden"] and "Modes3D" in out["Manifold3D"]["hidden_why"]
+    assert out["HelicalScan"]["hidden"] and "Helical symmetry" in out["HelicalScan"]["hidden_why"]
     assert not out["Modes3D"].get("hidden")
     import os
     web = os.path.join(os.path.dirname(uimeta.__file__), "web")
@@ -180,7 +180,7 @@ def test_maturity_levels():
     out = {d["type"]: d for d in uimeta.annotate([jobspec.describe(sp) for sp in SPECS.values()])}
     assert all(d["maturity"] in uimeta.LEVELS and d["maturity_why"] for d in out.values())
     exp = {t for t, d in out.items() if d["maturity"] == "experimental"}
-    assert {"FitModel", "TomoRefine3D", "HelicalSearch", "MultiBody", "Manifold3D"} <= exp
+    assert {"FitModel", "TomoRefine3D", "HelicalSearch", "MultiBody"} <= exp
     assert out["RefineModel"]["maturity"] == "alpha" and out["ModelValidate"]["maturity"] == "alpha"
     assert out["Refine3D"]["maturity"] == "alpha" and out["Class2D"]["maturity"] == "alpha"
     assert uimeta.maturity("NoSuchType")[0] == "experimental" and out["PlaceMolecules"]["maturity_why"].startswith("Tomography")
@@ -189,7 +189,7 @@ def test_maturity_levels():
     import os
     readme = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "README.md"), encoding="utf-8").read()  # (the repository's: an installed wheel holds none)
     lim = readme[readme.index("## Status and limitations"):]
-    for word in ("Atomic-model", "Tomography", "Multi-body", "helical", "Manifold3D"):
+    for word in ("Atomic-model", "Tomography", "Multi-body", "helical"):
         assert word in lim, word
     dash = open(os.path.join(os.path.dirname(uimeta.__file__), "web", "dash.js"), encoding="utf-8").read()
     assert dash.count("t.maturity === 'experimental'") == 2 and "jtlevel" in dash

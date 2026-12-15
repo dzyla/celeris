@@ -97,7 +97,7 @@ WIKI_FOR = {
     "SymExpand": "symexpand", "SubParticles": "subparticles", "CtfRefine": "ctfrefine", "Polish": "polish", "Sharpen": "sharpen",
     "DensityModify": "densitymodify", "MaskCreate": "maskcreate", "MapScore": "mapscore", "Sieve": "sieve",
     "RebalanceViews": "rebalanceviews", "ParticleCurve": "particlecurve", "AttributeGains": "attributegains", "Modes3D": "modes3d", "ModeMaps": "modes3d",
-    "Manifold3D": "manifold3d", "ModelMorph": "modelmorph", "StatePathway": "statepathway", "HelicalSymmetry": "helicalsymmetry",
+    "ModelMorph": "modelmorph", "StatePathway": "statepathway", "HelicalSymmetry": "helicalsymmetry",
     "HelicalSearch": "helicalsearch",
     "HelicalIndex": "helicalindex", "HelicalScan": "helicalscan", "AmyloidInitialModel": "amyloidinitialmodel",
     "VolumeTools": "volumetools", "ModelValidate": "modelvalidate", "ModelMap": "modelmap", "Projections": "projections", "SimulateParticles": "simulateparticles", "SymmetryHint": "symmetryhint", "FitModel": "fitmodel", "ModelFromSequence": "modelfromsequence", "Structor": "structor", "Interfaces": "interfaces", "LigandReport": "ligandreport", "UnexplainedDensity": "unexplained",

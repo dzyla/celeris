@@ -656,7 +656,7 @@ def src_box_of(project: Project, job) -> int:
 
 
 # ------------------------------------------------------------------------------------- re-centring
-ALIGN_TYPES = ("Class2D", "InitialModel", "Refine3D", "LocalRefine", "HeteroRefine", "Class3D", "ModeMaps", "Manifold3D",
+ALIGN_TYPES = ("Class2D", "InitialModel", "Refine3D", "LocalRefine", "HeteroRefine", "Class3D", "ModeMaps",
                "VolumeTools")   # VolumeTools: only one holding poses (move_poses: shift / crop_pad / align of a refinement's map)
 _shift_cache: dict = {}       # (project root, alignment job id, aligned_stamps) -> _aligned_centres
 _shift_lock = threading.Lock()

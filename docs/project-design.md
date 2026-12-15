@@ -270,8 +270,8 @@ engine's model convention (the particle's centre is at +shift from the box centr
 - **Class3D** (3D classification without alignment, RELION Class3D `--skip_align`; `celeris/class3d.py`, method in
   its docstring; particles, poses from a Refine3D / HeteroRefine / Class3D, optional reference = the consensus, by
   default the poses job's map): the poses stay fixed, K maps are fitted by EM over the class assignment only. Start
-  (`init`): "variability" (default: residuals against the consensus, EM-PCA components (Punjani & Fleet 2021),
-  k-means on the coefficients), "random" (random subsets, RELION) or "consensus" (consensus + noise per class).
+  (`init`): "variability" (default: residuals against the consensus, the leading eigenvectors of their covariance
+  by a power iteration, the coefficients clustered), "random" (random subsets, RELION) or "consensus" (consensus + noise per class).
   Hard M-step by default (posteriors still written), RELION's T (`reg_t`) regularises each class with its own
   half-map FSC. Focus `mask` (a MaskCreate job or .mrc): only the masked region is compared, and with `subtract` the
   consensus outside it is subtracted from every particle at its pose on the fly (off for particles subtracted
@@ -282,18 +282,20 @@ engine's model convention (the particle's centre is at +shift from the box centr
   = uid, pose, `cls`, `fit`, `half`, `prob_1..K` (`copy` with expansion), so `select_classes`, Refine3D
   `classes=(k,)`, MaskCreate and Sharpen take it like a HeteroRefine. Figures: class map views, sizes and
   convergence per iteration with the posterior histogram, FSC. Simulated 30/70 mixture (3000 particles, known poses):
-  0.98 of particles right at noise 3 (the true maps allow 0.98), 0.85 at noise 5 (true maps 0.90; random subsets
-  0.59).
+  the true maps put 0.98 of particles right at noise 3 and 0.90 at noise 5, random subsets 0.59 at noise 5.
 - **Modes3D** (`celeris/modes.py`; particles, a Refine3D / HeteroRefine's poses, optional MaskCreate mask):
-  probabilistic PCA of the density at fixed poses and CTF (EM in Fourier space, batched GEMMs; method after Punjani &
-  Fleet 2021), the mean and K modes masked and low-passed to the filter resolution. Each gold-standard half is solved
+  PCA of the density at fixed poses and CTF by covariance estimation (`celeris/covmodes.py`: a low-rank covariance
+  fitted to the residuals' off-diagonal second moments, Katsevich et al. 2015, Andén & Singer 2018, refitted with the
+  first fit's covariance as weights, Hansen 1982, stopped by the held-out particles' likelihood; the modes are its
+  eigenvectors, the coordinates one weighted least-squares solve on them), the mean and K modes masked and low-passed
+  to the filter resolution; subtomogram particles are not available in this version. Each gold-standard half is solved
   on its own; per mode the matched halves' |cc| (>= 0.5: "reproducible") and the resolution to which they agree, to
   which the figures low-pass it. Outputs: `mean.mrc`, `mode_NN.mrc` (unit norm; sd in the summary), series frames +
   `series_modeK.cxc` (ChimeraX), table `particles` = uid, mode_1..K, scale; figures `what_moves.png` (-/+2 sd,
   difference, where), `projections.png` (differences along z, y, x on one scale, share of power on the particle),
   `frames.png`, `variance.png`, `latent.png` and a GIF per mode (`modeK.gif`, `modeK_noise.gif` when it does not
   reproduce) with the same pictures as an H.264 MP4 (`modeK.mp4`; when an ffmpeg is installed; older jobs:
-  `python -m celeris.modes movies ROOT JOB`). Synthetic moving domain |r| 0.98; our set C (D2, 38k particles, 8 Å): sd ~15 % of |mean| per mode is noise.
+  `python -m celeris.modes movies ROOT JOB`). Synthetic moving domain |r| 0.98.
 - **ModeMaps** (on a Modes3D job): `kind` = series (from the saved maps), bins (equal-size bins along one mode) or
   clusters (Gaussian mixture on the coordinates); bins / clusters are reconstructed with gold-standard halves and
   written as classes (`classNN_*`, table `particles` with cls, prob_k), so Select, Refine3D `classes=`, Sharpen and
@@ -325,8 +327,7 @@ engine's model convention (the particle's centre is at +shift from the box centr
   it as poses (and as particles: its particles once): `jobs._posed_particles(expand=True)` gives one row per copy and
   each row's image index, refine_particles / classify fetch the image by index, so n images are loaded, not n x
   copies. Subtract on it subtracts per copy (the chain expansion -> subtraction; its own `sym_expand` goes through the
-  same `expand_poses`, same images to 1e-3), Class3D on it = Class3D `sym_expand` (synthetic C2: 99.8 % of copies in
-  the same class; GPU non-determinism). RELION export: one row per copy, the particle's rlnImageName, the expanded
+  same `expand_poses`, same images to 1e-3), Class3D on it = Class3D `sym_expand`. RELION export: one row per copy, the particle's rlnImageName, the expanded
   angles, origin = -shift, rlnRandomSubset = half + 1, plus celCopy (relion_particle_symmetry_expand's layout;
   our set C, D2: 153,832 rows, 3 s). HeteroRefine refuses it.
 - **SubParticles** (`celeris/subparticles.py`, "Sub-particles (localized reconstruction)"; the idea of Ilca et al.
@@ -341,9 +342,8 @@ engine's model convention (the particle's centre is at +shift from the box centr
   (uid, copy = vector x |G| + k), uid = the particle's: halves kept; params `images` = the images job, which
   polish.chain_even / imported_in_chain walk on) and its reconstruction at those poses (reconstruct.backproject /
   solve_halves: map, halves, mask, FSC set, sharpening, half-set record at fixed poses with the refinement's split), so
-  Refine3D / LocalRefine / Class3D take it directly (its own half maps start each half). Synthetic I capsid with one
-  unique vertex (tests/test_subparticles.py): Class3D K = 2 of the 12 vertex sub-particles per particle finds the
-  unique vertex.
+  Refine3D / LocalRefine / Class3D take it directly (its own half maps start each half); a Class3D of the 12 vertex
+  sub-particles per particle (K = 2) is the route to a unique vertex of a capsid.
 - **LocalRefine** (particles - an extraction, a Subtract or a SymExpand job -, starting poses, focus mask, optional
   reference): refinement in a box around the mask (rotations about a `fulcrum`: the mask's centre by default, the box
   centre, a point picked on the map or another mask's centre; angle limit `max_angle_deg`, shift limit `max_shift_a`

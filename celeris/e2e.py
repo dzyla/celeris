@@ -34,7 +34,7 @@ STAGES = (                  # (stage, job types), in processing order; a type in
     ("2D classes", ("Class2D",)),
     ("Selection", ("Select", "MapScore")),
     ("First 3D model", ("InitialModel", "TomoReconstructParticle")),
-    ("3D classes", ("Class3D", "HeteroRefine", "Modes3D", "ModeMaps", "Manifold3D")),
+    ("3D classes", ("Class3D", "HeteroRefine", "Modes3D", "ModeMaps")),
     ("Refinement", ("Refine3D", "LocalRefine", "MultiBody", "CtfRefine", "Polish", "Reconstruct", "Sieve", "TomoRefine3D", "TomoCtfRefine", "TomoPolish")),
     ("Final map", ("Sharpen", "DensityModify", "VolumeTools", "ImportMap", "MaskCreate", "HelicalSearch",
                    "HelicalSymmetry")),

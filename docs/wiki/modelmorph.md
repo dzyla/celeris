@@ -108,9 +108,7 @@ $$(I - R)\, p = t - \tau u$$
    as given. A model still under 0.2 is refused with what to do. After the first frame's fit the check is repeated:
    CC_mask under 0.2, or the model moved as one body by more than twice the resolution (rms), stops the job there.
    This matters because a PDB entry is in its deposition's frame, not the frames': a model that is not placed in
-   the map (the mitoribosome model PDB 6YWE as deposited, CC_mask $-0.05$ in the mean map of a Modes3D job of
-   EMPIAR-10489) is otherwise dragged through empty density in every frame. On that data the global search found the
-   placement of a Fit model job (CC_mask 0.76, in the mirrored hand).
+   the map is otherwise dragged through empty density in every frame.
 4. The order: the frame nearest the mean (latent point 0, the consensus the model was fitted to) first, then
    outwards in both directions, each frame from its neighbour's fitted model.
 5. Per frame, at the blurs $2r$, $1.4r$ and $r$: on the first frame a geometry-only start and the weight trials;
@@ -179,10 +177,9 @@ A rigid motion as a screw (angle, axis, translation along it, a point on the axi
 
 - **The angles are a lower bound.** On a simulated hinge (beta-galactosidase, PDB 6CVM, domain 5 turned by 15°) the
   job recovers the turn within 0.1° from frames made as maps at 4 Å and 0.5°
-  at 8 Å, and finds the hinge residues; on noisy 8 Å frames it can lose a frame. Through simulated particles
-  and Modes3D it found the right domain and hinge but under-read the motion: bins along the mode gave 8° of 12°, a
-  series along the mode 5.5 of 12 (a series' frames are blends of two states). Read the domains and hinges
-  as the result and the angles as at least that large.
+  at 8 Å, and finds the hinge residues; on noisy 8 Å frames it can lose a frame. A linear mode represents a rotation
+  only to first order ([[statepathway]]), so frames along a mode can under-read a motion. Read the domains and hinges as the result and the angles as at least that
+  large.
 - **A jump warning** (one step between frames more than 4x the median step) means the frames fade density from one
   place to another rather than move it - what a linear mode does with a motion larger than the resolution. More
   frames, bins, or a path through the particles' own coordinates show it better.
@@ -204,7 +201,7 @@ frame nearest the mean, fitted first) and the anchor against the last. The page'
 frames on request (computed on the CPU from frames/frame_NN.pdb and kept in data/NNN/contacts/), and *Frame by frame…*
 lists every neighbouring pair. Jobs that finished before this comparison existed get it on request, without a noise
 floor. A comparison that no file holds yet is computed by a separate process (`python -m celeris.morphcontacts ROOT JOB`,
-one per job at a time; for a model of 16,000 atoms and 10 frames about 100 s on one CPU thread); the card shows the
+one per job at a time); the card shows the
 estimated time left and fills when the result is there, while the 3D view and the player work as usual.
 
 - **Interfaces per frame**: [[interfaces]]' analysis of every frame twice, between the rigid bodies of the motion
@@ -244,8 +241,8 @@ makes such a job with the same settings. Results are labelled "series (not cross
 cross-validated)".
 
 **States of a pathway.** A [[statepathway]] job as the input gives its states as the frames: each state's core particles
-reconstructed from their own half sets (its classNN maps), in the order of its route (the minimum free-energy path,
-turned by the user's anchor when one is set), each labelled with its population. The anchor frame is the pathway's
+reconstructed from their own half sets (its classNN maps), in the order of its route (the states joined by their
+distances in the latent space, turned by the user's anchor when one is set), each labelled with its population. The anchor frame is the pathway's
 reference state. As with bins, the fit is cross-validated and the changes get a noise floor; each comparison between
 two frames is given as "state i (p %) → state j (p %), ΔG ± error", with the barrier when j is the next state on the
 route, and the page draws the landscape with the frames on it. A pathway made without reconstructions gives the latent
@@ -256,14 +253,6 @@ its frames are then those of its latent model along the pathway's mode - the Mod
 that mode of its Modes3D job (an existing bins job along the mode is reused) - and the page says so. The frames are
 then bins, not states with populations and free energies. A one-state landscape over several modes does not say which
 mode to follow; there the Modes3D job is chosen as the frames with the mode.
-
-On one of our jobs of 10 frames of a series at 6.0 Å (18 chains, 2,058 residues, 15,930 atoms; largest displacement
-3.5 Å, along a mode that did not reproduce between half sets; no floor), frame 1 to frame 10 kept 2,071 hydrogen bonds,
-gained 28 (10 carried by the backbone, 18 side chain only) and lost 16 (5 backbone), with 532 near the cutoff; salt
-bridges 55 kept, 1 gained (backbone); contacts 4,240 kept, 49 gained (23 backbone) and 28 lost (13 backbone). The one
-interface between the two bodies buried 3,700 Å² in frame 1 and 3,793 Å² in frame 10 ($\Delta G$ $-38.1$ and $-40.5$
-kcal/mol, 50 and 47 hydrogen bonds). Bonds and contacts took 0.4 s per frame and the two interface analyses 3.4 s per
-frame on 4 CPU threads.
 
 {{code celeris.morphcontacts.floor_of}}
 

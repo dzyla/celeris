@@ -356,38 +356,35 @@ point group a pose is allowed when any of its symmetry copies is, so the limit n
 allowed view. The limit enters every score as a log prior of 0 inside $\Omega$ and $-\infty$ outside; a starting pose
 outside $\Omega$ is moved along its meridian to the nearest edge and searched again over the allowed views.
 
-### Global searches: grid and bounded
+### Global searches: grid and beam
 
 The grid search scores every orientation of the asymmetric unit against every particle over the whole band: with $H$
-orientations and $F$ frequencies, $HF$ products per particle. `global_method` bounded searches the same objective in
-stages, in the manner of the branch-and-bound search of Punjani et al. (2017): every orientation of a grid twice as
-coarse is screened on the band to 12 Å; the best 32 distinct orientations per particle survive; their neighbours are
-scored at 6 Å, then 4.5 Å, with fewer survivors at each level; and the last survivors are polished at the alignment
-resolution. Every particle takes the pose found. A certified bound exists: writing the score as a sum over frequencies,
-completing the square gives, for any projection,
-
-$$s_k \leq \frac{|x_k|^2}{2\, \sigma_k^2}$$
-
-so the frequencies not yet scored can add at most half the sum of $|x_k|^2/\sigma_k^2$ over them. For a single noisy
-particle that is thousands of units against score differences of tens, so the bound prunes nothing; the pruning used
-is a fixed number of survivors per stage, chosen by how often the result matched an exhaustive search (99 % at 3.5 Å).
+orientations and $F$ frequencies, $HF$ products per particle. `global_method` beam searches the same objective as a
+multiresolution beam search, a hierarchical alignment that keeps several candidates at each level (as in Galaz-Montoya
+et al. 2016): every orientation of a grid twice as coarse is screened on the band to 12 Å, and the best 32 distinct
+orientations per particle are kept. Their neighbours, at half the angular step, are scored with their best shift on
+the band to 6 Å, then 4.5 Å, keeping the best 16 and then 8; a local polish at the alignment resolution keeps 2 and
+then 1, and the final candidates are scored again. At each level a diversity filter keeps only candidates that are
+more than an angle or a shift apart, so that the beam holds distinct poses rather than neighbours of one. Candidates
+are kept by rank alone, and a pose that leaves the beam is not recovered. The number kept per level was chosen by how
+often the result matched an exhaustive search (99 % at 3.5 Å). Every particle takes the pose found.
 Refined from a map alone with a global search in every iteration (`global_iters` 10; map-model FSC against a docked
 deposited model, mean over the top band):
 
-| Data | No global search | Grid | Bounded |
+| Data | No global search | Grid | Beam |
 |---|---|---|---|
 | CB1, 90,992 particles, C1 (PDB 6N4B, 4.5-3.6 Å) | 0.596 | 0.579 | 0.610 |
 | HCN1, 39,352 particles, C4 (PDB 5U6O, 4.5-3.6 Å) | 0.654 | 0.642 | 0.629 |
 | Beta-galactosidase, 3,980 particles, D2 (PDB 6CVM, 3.5-2.8 Å) | 0.490 | 0.453 | 0.491 |
 
-The bounded search helped CB1, tied on beta-galactosidase and cost HCN1, so `global_method` stays grid.
+The beam search helped CB1, tied on beta-galactosidase and cost HCN1, so `global_method` stays grid.
 
 ### Annealed multi-basin marginalisation
 
 The local marginalisation spreads a particle over poses a degree or two apart, not over distant ones; a particle in a
 wrong basin (another view, a pseudo-symmetric mate, another centre) adds its density there, and the next reference
 favours that basin. With `anneal_iters` $n > 0$, the first $n$ iterations finer than 6 Å give every particle up to
-`anneal_k` (6) distinct candidate poses from a bounded search over all orientations and shifts within
+`anneal_k` (6) distinct candidate poses from a beam search over all orientations and shifts within
 `anneal_shift_a` (30 Å), each half set against its own reference, and insert the particle at each candidate with the
 weight
 
@@ -448,7 +445,7 @@ beta-galactosidase 0.5272 (off: 0.5275), T20S 0.6288 (0.6253), HCN1 0.6927 (0.67
 2.3 times the time; the test keeps it off there, so their maps and times are unchanged (regression guard, six cases).
 
 Without the option the poses were unrelated to the deposited ones (median angular distance 135° after the best global
-rotation) and other remedies left the run there: a global search in every iteration (grid or bounded), no rescues, a
+rotation) and other remedies left the run there: a global search in every iteration (grid or beam), no rescues, a
 start at 15 or 20 Å, no solvent mask, no local regularisation, soft insertion in every iteration and 25 iterations.
 From the deposited poses the same refinement held them (4.01 Å, median 3.6°). RELION 5 left the same start over 14
 iterations whose global searches weigh every orientation by its posterior (its poses after the first iteration were as
@@ -526,7 +523,7 @@ Whether a pose lies in the allowed views of `limit_tilt_deg`, any symmetry copy 
 
 {{code celeris.viewlimit.ViewLimit.allowed}}
 
-One level of the bounded search: every surviving candidate's neighbours scored with their best shift.
+One level of the beam search: every candidate's neighbours scored with their best shift.
 
 {{code celeris.fastsearch._level}}
 
@@ -564,7 +561,7 @@ default. The local regularisation settings (`local_reg_window` 1, `local_reg_pow
 | `drop_frac` | 0 | Leave the worst-fitting share out of each reconstruction. 0.1 gave the same resolution on INX-6 and beta-galactosidase and silently removed 10 % of the particles. |
 | `limit_tilt_deg`, `limit_tilt_min_deg`, `limit_tilt_max_deg` | 0, 0, 0 | The views searched ("Limiting the views searched"); 0: the whole sphere. |
 | `global_iters`, `global_res_a` | 0, 12 Å | The first iterations that also search all orientations, and their resolution (not finer than the current one). |
-| `global_method`, `global_low_weight` | grid, 1 | grid or bounded ("Global searches"); the weight of the band coarser than 10 Å in the bounded search's final choice (1: the likelihood). |
+| `global_method`, `global_low_weight` | grid, 1 | grid or beam ("Global searches"); the weight of the band coarser than 10 Å in the beam search's final choice (1: the likelihood). |
 | `global_shift_a` | 0 | Without a poses job, the range of shifts the first search tries around the extraction centre (0: a tenth of the particle diameter). |
 | `rescue_frac`, `rescue_iters` | 1, (2, 4) | The share of worst-fitting particles searched again over all orientations, and the iterations that do it (0: off). About 1 to 4 ms per particle and pass. |
 | `rescue_res_a`, `rescue_shift_a`, `rescue_topk` | 30 Å, 30 Å, 16 | The rescue's resolution, shift range and the number of hypotheses polished (1: the single best on a finer shift grid, 2.3 times slower). |
@@ -652,4 +649,4 @@ default. The local regularisation settings (`local_reg_window` 1, `local_reg_pow
 
 ## References
 
-{{refs scheres2012a scheres_chen2012 rosenthal_henderson2003 chen2013 punjani2017 kiefer_wolfowitz1956 terwilliger2020 rose1998 neal_hinton1998 henderson2013}}
+{{refs scheres2012a scheres_chen2012 rosenthal_henderson2003 chen2013 punjani2017 kiefer_wolfowitz1956 terwilliger2020 rose1998 neal_hinton1998 henderson2013 galaz_montoya2016}}

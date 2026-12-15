@@ -10,7 +10,7 @@ every WRITE_S seconds, removed when the job ends). project.run_log starts it for
 
     progress.stages([("fit", "Fit"), ("halves", "Half check", ("fit", 1.0)), ("clusters", "Clusters")])
     progress.stage("fit")
-    steps = progress.Steps(n_epochs * n_batches, "image epochs", log=log, tag="[flex]", last=True)
+    steps = progress.Steps(n_epochs * n_batches, "image epochs", log=log, tag="[fit]", last=True)
     for ...: steps(i + 1)
 
 A stage's third item (ref, factor) says it costs about factor x the duration of stage ref; with it, and a loop marked

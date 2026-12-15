@@ -15,7 +15,7 @@ project: an Extract-like particle job (uids only, no images), a Refine3D-like po
 Modes3D job (mean, modes, mask, coordinates, summary as modes3d() writes them) and, with --clusters, a ModeMaps job's
 summary and table (a two-cluster mixture; no reconstructions). Each particle's truth is in the Modes3D table as
 true_u (domain A's shift) and true_b (domain B present: 1): colour the scatter by them. Runs on the CPU with
-CELERIS_DEVICE=cpu (~1-3 min) or on a GPU.
+CELERIS_DEVICE=cpu or on a GPU.
 
 --states (StatePathway's test): domain A sits in three states of KNOWN populations instead of sliding uniformly -
 u = 0 (60 %), -0.6 (30 %) and +0.6 (10 %), each with sd 0.12 (true Delta G 0.69 and 1.79 kT, order -0.6 - 0 - +0.6:

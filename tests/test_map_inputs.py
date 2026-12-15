@@ -118,10 +118,9 @@ def P(tmp_path_factory):
     p.set_status(J["InitialModel"], "finished", dict(resolution_a=9.0))
     J["InitialModel:2"] = p.new_job("InitialModel", dict(n_models=2), [], "two")
     J["SubtomoRefine:2"] = p.new_job("SubtomoRefine", dict(nref=2), [], "two")   # classes only with nref > 1
-    for t in ("HeteroRefine", "Class3D", "ModeMaps", "Manifold3D", "StatePathway"):
+    for t in ("HeteroRefine", "Class3D", "ModeMaps", "StatePathway"):
         J[t] = p.new_job(t, {}, [], "k2")
-    for t in ("InitialModel:2", "SubtomoRefine:2", "HeteroRefine", "Class3D", "ModeMaps", "Manifold3D",
-              "StatePathway"):
+    for t in ("InitialModel:2", "SubtomoRefine:2", "HeteroRefine", "Class3D", "ModeMaps", "StatePathway"):
         for k in (1, 2):
             _write(J[t], full, f"class{k:02d}_", 100 * k)
         p.set_status(J[t], "finished", dict(classes=2, class_table=[dict(cls=1, particles=10, resolution_a=6.0),
@@ -170,7 +169,7 @@ EXPECT = {
     "Refine3D": ("", 2, (3, 4), 1), "LocalRefine": ("", 2, (3, 4), 1), "InitialModel": ("", 2, (3, 4), 1),
     "InitialModel:2": ("", 202, (203, 204), 201), "HeteroRefine": (":1", 102, (103, 104), 101),
     "Class3D": ("", 202, (203, 204), 201), "ModeMaps": (":2", 202, (203, 204), 201),
-    "Manifold3D": (":2", 202, (203, 204), 201), "StatePathway": (":2", 202, (203, 204), 201),
+    "StatePathway": (":2", 202, (203, 204), 201),
     "Sharpen": ("", 5, (3, 4), 6), "DensityModify": ("", 1, (3, 4), 10), "VolumeTools": ("", 2, None, 1),
     "MultiBody": ("", 7, (3, 4), 1), "TemplateMatch": ("", 1, None, 1), "ImportMap": ("", 1, (3, 4), 1),
     "HelicalSearch": ("", 1, None, 1), "HelicalSymmetry": ("", 1, None, 1), "ModelMap": ("", 2, None, 1), "AmyloidInitialModel": ("", 1, None, 1),

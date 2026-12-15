@@ -107,11 +107,11 @@ def local_window(clf, idx, A, t, refs, half, sigma2, res_a: float, diam_a: float
 
 
 def basin(clf, idx, A, t, refs, half, sigma2, res_a: float, diam_a: float, box: int, ops=None, scales=None, opts=None):
-    """Each particle's best pose over all orientations, shifts near its own (fastsearch.bounded_search): (A, t)."""
+    """Each particle's best pose over all orientations, shifts near its own (fastsearch.beam_search): (A, t)."""
     from . import abinitio as ab, fastsearch as fs
     step = ab.global_step(res_a, diam_a, n_ops=len(ops) if ops is not None else 1)
-    Ac, _, _, tc = fs.bounded_search_multi(clf, idx, A, t, refs, half, res_a, step, sigma2, particle_scales=scales,
-                                           box=box, log=lambda *_: None, ops=ops, opts=opts)
+    Ac, _, _, tc = fs.beam_search_multi(clf, idx, A, t, refs, half, res_a, step, sigma2, particle_scales=scales,
+                                        box=box, log=lambda *_: None, ops=ops, opts=opts)
     return Ac.cpu(), tc.cpu()
 
 

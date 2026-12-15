@@ -1038,6 +1038,26 @@ def _from_this_folder(args, console: Console, log: str | None, why: str, retry: 
 RELEASE_HINT = "To install the files of this folder instead, run install again with --release."
 
 
+def _offer_this_folder(args, console: Console, log: str | None, why: str) -> bool:
+    """An install from git whose repository cannot be used (no such branch, the server not reachable, git missing),
+    run in the window or a terminal: the question whether to install the files of the folder the installer runs from
+    instead, as --release does (updates then come from releases; a clone with local changes or commits is still not
+    replaced). Never asked with --yes or without someone to answer: a server down for a moment never turns an install
+    that follows git into a copy by itself. True when the answer is yes."""
+    if console.yes or not console.interactive:
+        return False
+    if not _yes(console.ask(f" {why} Install the files of this folder ({args.source}) instead? Updates then come from "
+                            "releases. [y/N] ", "n", kind="yesno", title="Install this folder's files instead?",
+                            ok="Install this folder", cancel="Stop",
+                            text=f"{why} The files of this folder ({args.source}) can be installed instead; updates "
+                                 "then come from releases. Your projects and settings are kept.")):
+        return False
+    args.release = True
+    console.say(f" Celeris will be installed from this folder ({args.source}); updates then come from releases.")
+    _append_log(log, f"updates: repository not used ({why}); this folder chosen instead: {args.source}")
+    return True
+
+
 def _updates_step(args, console: Console, rec: dict | None, log: str | None, new: bool = False) -> dict | None:
     """Where updates come from: None = releases (this release's files are copied), or {url, branch, shown, auto} = a
     git clone the dashboard updates itself. --git / --release decide; else an install from git stays one; else the
@@ -1087,6 +1107,8 @@ def _updates_step(args, console: Console, rec: dict | None, log: str | None, new
     elif not has_git:
         if new:
             return _from_this_folder(args, console, log, "git is not installed on this computer (or not on the PATH).")
+        if _offer_this_folder(args, console, log, "git is not installed on this computer (or not on the PATH)."):
+            return None
         raise InstallError("git is not installed on this computer (or not on the PATH). Install git, or run install "
                            "again with --release to install from this release's files.")
     url = url or I.default_git_url(args.source)
@@ -1101,6 +1123,8 @@ def _updates_step(args, console: Console, rec: dict | None, log: str | None, new
     except InstallError as e:
         if new:                         # a new install: the files of this folder are installed instead
             return _from_this_folder(args, console, log, e.message)
+        if was and _offer_this_folder(args, console, log, e.message):   # (asked: the window cannot pass --release)
+            return None
         msg = e.message if args.git is not None or was else f"{e.message} {GIT_NOTE}"
         raise InstallError(f"{msg} {RELEASE_HINT}") from None     # (also an install from git: the way out is named)
     if args.no_auto_update or policy != "allowed":

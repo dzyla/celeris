@@ -492,7 +492,7 @@ def figure_names(job) -> list[str]:
 from .validation import HEADLINE as VALWORD, status_text as _status_text   # (the record's words: dash.js VALWORD)
 # the job types whose page says "Half-set record unavailable" without a record (dash.js HALF_RECORD_JOBS)
 HALF_RECORD_JOBS = ("Refine3D", "LocalRefine", "Reconstruct", "Sieve", "InitialModel", "HeteroRefine", "Class3D",
-                    "MultiBody", "ModeMaps", "Manifold3D", "TomoRefine3D", "TomoReconstructParticle", "SubtomoRefine",
+                    "MultiBody", "ModeMaps", "TomoRefine3D", "TomoReconstructParticle", "SubtomoRefine",
                     "Sharpen", "DensityModify", "ImportMap", "VolumeTools", "HelicalSearch",
                     "HelicalSymmetry")
 _RANK = {"bad": 0, "caution": 1, "info": 2, "good": 3}

@@ -36,11 +36,11 @@ FRAMES = ("particle", "tight", "box")
 # jobs whose maps are reconstructions of the particles centred in their box (a VolumeTools / ImportMap / ModelMap /
 # FitModel map may be shifted, re-boxed or of something else: the automatic rule)
 PARTICLE_MAP_JOBS = ("Refine3D", "LocalRefine", "HeteroRefine", "Class3D", "InitialModel", "Reconstruct", "MultiBody",
-                     "ModeMaps", "Modes3D", "Manifold3D", "Sharpen", "DensityModify", "Sieve", "StatePathway",
+                     "ModeMaps", "Modes3D", "Sharpen", "DensityModify", "Sieve", "StatePathway",
                      "SubParticles", "ParticleCurve", "RefineChain")
 # jobs with a diameter_a setting that is the 3D mask the particles were aligned in (0: 1.25 x the particle size)
 _MASK_SETTING = ("Refine3D", "LocalRefine", "HeteroRefine", "Class3D", "InitialModel", "Reconstruct", "MultiBody",
-                 "Modes3D", "Manifold3D", "Sieve", "SubParticles", "ParticleCurve")
+                 "Modes3D", "Sieve", "SubParticles", "ParticleCurve")
 _FILAMENT_JOBS = ("FilamentNet", "FilamentPick", "AmyloidInitialModel", "HelicalSearch", "HelicalSymmetry")
 
 _cache: dict = {}

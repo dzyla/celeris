@@ -84,8 +84,8 @@ def _initial_model(P, label, params, n_input, drawn, shift_x=None, models=1):
     """An InitialModel as initial_model_job stores a particle start, finished with poses for the drawn uids
     (jobs._initial_model_from_particles); models > 1: that many classes (cls / model columns, class maps)."""
     prj, uid, movie, rng = P["prj"], P["uid"], P["movie"], P["rng"]
-    s = jobs.InitialModelSettings(max_particles=len(drawn), n_models=models,
-                                  seeds="joint" if models > 1 else "independent")
+    s = jobs.InitialModelSettings(max_particles=len(drawn), n_models=models,      # several models: an older job's
+                                  seeds="joint" if models > 1 else "independent")  # seeds (no longer offered), read
     src = prj.job(params.get("select") or params["class2d"])
     im = prj.new_job("InitialModel", dict(params_of(s), start="particles", **params), [src], label)
     n = len(drawn)

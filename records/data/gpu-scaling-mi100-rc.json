@@ -1,5 +1,5 @@
 {
-  "what": "The seven gpu-scaling jobs (record gpu-scaling) on an AMD Instinct MI100 at the 0.4.0 release candidate's code; rows of every series (warm-up tag w, timed r1-r3), the development-version medians on the same card type for comparison.",
+  "what": "Six gpu-scaling jobs (record gpu-scaling) on an AMD Instinct MI100 at the 0.4.0 release candidate's code; rows of every series (warm-up tag w, timed r1-r3), the development-version medians on the same card type for comparison.",
   "commit": "d69c56e0b009a0b13e8ae11ebfa6706830f0d465",
   "machine": {
     "card": "AMD Instinct MI100",
@@ -30,11 +30,10 @@
     "initmodel_B": 93.8,
     "refine_A": 737.8,
     "refine_C": 2280.6,
-    "class3d_D": 338.5,
     "motionctf_E": 92.7
   },
   "series": {
-    "five": {
+    "jobs": {
       "env": {},
       "rows": [
         {
@@ -106,51 +105,6 @@
             "power_mean_w": 140.4,
             "others_running_mean": 6.31,
             "job_rss_max_gib": 3.62
-          }
-        },
-        {
-          "job": "class3d_D",
-          "tag": "w",
-          "status": "finished",
-          "seconds": 323.6,
-          "torch_peak_allocated_gib": 6.6,
-          "torch_peak_reserved_gib": 7.73,
-          "quality": {
-            "classes": 5,
-            "particles": 80509,
-            "ari": 0.8158,
-            "class_sizes": [
-              20053,
-              20662,
-              10865,
-              26829,
-              2100
-            ],
-            "recall": [
-              0.9275,
-              0.9723,
-              0.9445,
-              0.9346,
-              0.8841
-            ],
-            "precision": [
-              0.64,
-              0.8091,
-              0.9332,
-              0.9232,
-              0.9818
-            ]
-          },
-          "per_s": 248.8,
-          "rc": 0,
-          "clean": true,
-          "not_clean": [],
-          "during": {
-            "gpu_util_mean": 72.3,
-            "gpu_mem_max_mib": 8765.0,
-            "power_mean_w": 143.2,
-            "others_running_mean": 3.32,
-            "job_rss_max_gib": 9.56
           }
         },
         {
@@ -245,51 +199,6 @@
           }
         },
         {
-          "job": "class3d_D",
-          "tag": "r1",
-          "status": "finished",
-          "seconds": 314.1,
-          "torch_peak_allocated_gib": 6.6,
-          "torch_peak_reserved_gib": 7.73,
-          "quality": {
-            "classes": 5,
-            "particles": 80509,
-            "ari": 0.8158,
-            "class_sizes": [
-              20053,
-              20662,
-              10865,
-              26829,
-              2100
-            ],
-            "recall": [
-              0.9275,
-              0.9723,
-              0.9445,
-              0.9346,
-              0.8841
-            ],
-            "precision": [
-              0.64,
-              0.8091,
-              0.9332,
-              0.9232,
-              0.9818
-            ]
-          },
-          "per_s": 256.32,
-          "rc": 0,
-          "clean": true,
-          "not_clean": [],
-          "during": {
-            "gpu_util_mean": 68.4,
-            "gpu_mem_max_mib": 8765.0,
-            "power_mean_w": 139.3,
-            "others_running_mean": 6.06,
-            "job_rss_max_gib": 6.56
-          }
-        },
-        {
           "job": "motionctf_E",
           "tag": "r1",
           "status": "finished",
@@ -381,51 +290,6 @@
           }
         },
         {
-          "job": "class3d_D",
-          "tag": "r2",
-          "status": "finished",
-          "seconds": 298.4,
-          "torch_peak_allocated_gib": 6.6,
-          "torch_peak_reserved_gib": 7.73,
-          "quality": {
-            "classes": 5,
-            "particles": 80509,
-            "ari": 0.8158,
-            "class_sizes": [
-              20053,
-              20662,
-              10865,
-              26829,
-              2100
-            ],
-            "recall": [
-              0.9275,
-              0.9723,
-              0.9445,
-              0.9346,
-              0.8841
-            ],
-            "precision": [
-              0.64,
-              0.8091,
-              0.9332,
-              0.9232,
-              0.9818
-            ]
-          },
-          "per_s": 269.81,
-          "rc": 0,
-          "clean": true,
-          "not_clean": [],
-          "during": {
-            "gpu_util_mean": 75.1,
-            "gpu_mem_max_mib": 8765.0,
-            "power_mean_w": 137.5,
-            "others_running_mean": 5.51,
-            "job_rss_max_gib": 9.93
-          }
-        },
-        {
           "job": "motionctf_E",
           "tag": "r2",
           "status": "finished",
@@ -514,51 +378,6 @@
             "power_mean_w": 153.2,
             "others_running_mean": 5.31,
             "job_rss_max_gib": 3.27
-          }
-        },
-        {
-          "job": "class3d_D",
-          "tag": "r3",
-          "status": "finished",
-          "seconds": 297.3,
-          "torch_peak_allocated_gib": 6.6,
-          "torch_peak_reserved_gib": 7.73,
-          "quality": {
-            "classes": 5,
-            "particles": 80509,
-            "ari": 0.8158,
-            "class_sizes": [
-              20053,
-              20662,
-              10865,
-              26829,
-              2100
-            ],
-            "recall": [
-              0.9275,
-              0.9723,
-              0.9445,
-              0.9346,
-              0.8841
-            ],
-            "precision": [
-              0.64,
-              0.8091,
-              0.9332,
-              0.9232,
-              0.9818
-            ]
-          },
-          "per_s": 270.81,
-          "rc": 0,
-          "clean": true,
-          "not_clean": [],
-          "during": {
-            "gpu_util_mean": 69.3,
-            "gpu_mem_max_mib": 8966.0,
-            "power_mean_w": 139.6,
-            "others_running_mean": 5.12,
-            "job_rss_max_gib": 6.57
           }
         },
         {

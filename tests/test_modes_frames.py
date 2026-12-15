@@ -3,13 +3,11 @@
 # Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
 # terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
-"""Modes3D's rows and frames (modes.Posed) on simulated particles (tests/test_modes.py's simulator; GPU, or
-CELERIS_DEVICE=cpu): (a) the region's frame - the same particles solved with the shifts of a re-centring Subtract's
-frame (t + (A c)_xy, subtract.RecentredFrame) give the consensus solve's mean and modes moved by -c, so a LocalRefine's
-region analysed in its own box is the same variability; (b) symmetry-expanded rows - rows that share an image (idx =
-each row's image, a SymExpand job's copies) solve exactly as the same images stored once per row.
+"""Test Modes3D rows and frames (modes.Posed) on simulated particles from tests/test_modes.py (GPU or CELERIS_DEVICE=cpu).
 
-Measured (RTX 5090): (a) mean cc 0.997, mode 1 |cc| 0.995 after the move, |r(z1, u)| 0.97; (b) identical to 1e-5."""
+For a region centred at c, compare the mean and first mode from shifts t + (A c)_xy with the consensus maps
+translated by -c. For symmetry-expanded rows, compare the mean and coordinates obtained with shared images
+and with one image per row. Check that all copies of a particle belong to the same half set."""
 import numpy as np
 import pytest
 import torch

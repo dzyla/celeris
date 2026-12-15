@@ -39,7 +39,6 @@ HOLDS = {
     "Refine3D": ("poses", "map", "halves", "helix"), "LocalRefine": ("poses", "map", "halves"),
     "HeteroRefine": ("poses", "map", "halves", "classes"), "Class3D": ("poses", "map", "halves", "classes"),
     "ModeMaps": ("poses", "map", "halves", "classes"),
-    "Manifold3D": ("poses", "map", "halves", "classes"),
     "StatePathway": ("poses", "map", "halves", "classes"),   # the states' cores (cls) and their reconstructions
     "SymExpand": ("poses",), "Modes3D": ("modes",),
     "Reconstruct": ("poses", "map", "halves"),   # the poses it used (with their half sets), its map and half maps
@@ -104,7 +103,7 @@ KIND_HOLDS = {"particles": ("images", "poses"), "poses": ("poses",), "map": ("ma
               "helix": ("helix",), "tilts": ("tilts",)}
 NAME_KINDS = {"particles": "particles", "poses": "poses", "map": "map", "reference": "map", "mask": "mask"}
 ALIGNMENT_ORDER = ("Refine3D", "LocalRefine", "HeteroRefine", "Class3D", "InitialModel", "SymExpand", "Subtract",
-                   "SubParticles", "ModeMaps", "Manifold3D", "ImportParticles")
+                   "SubParticles", "ModeMaps", "ImportParticles")
 
 
 # job types an input leaves out although they hold what its kind takes, and why: the chooser does not list them
@@ -113,10 +112,6 @@ _EXPANDED_SHARED = ("its rows are symmetry copies that share each particle's ima
 REFUSED = {
     ("Modes3D", "TemplateMatch"): "TemplateMatch poses carry a defocus per pick that only Reconstruct / Refine3D "
                                   "apply: reconstruct or refine its picks first and take that job's poses",
-    ("Manifold3D", "TemplateMatch"): "TemplateMatch poses carry a defocus per pick that only Reconstruct / Refine3D "
-                                     "apply: reconstruct or refine its picks first and take that job's poses",
-    ("Manifold3D", "SymExpand"): f"{_EXPANDED_SHARED}, and Manifold3D fits one image per particle: take Modes3D for "
-                                 f"the expanded copies, or a Subtract job with sym_expand (one image per copy)",
     ("HeteroRefine", "SymExpand"): f"{_EXPANDED_SHARED}, and HeteroRefine sorts whole particles among its maps: "
                                    f"classify the copies with Class3D (or refine a region of them with LocalRefine)",
     ("Class2D", "SymExpand"): "2D classification uses no 3D poses, so a symmetry expansion adds nothing: take its "
@@ -142,7 +137,7 @@ for _t in ("CtfRefine", "Polish", "Sieve"):
 _LATENT_REFINE = ("its classes are reconstructions at the consensus poses of a split along modes of variation: give "
                   "the consensus refinement (its poses and half maps), or refine one class's particles first")
 for _t in ("CtfRefine", "Polish", "Sieve"):
-    REFUSED.update({(_t, "ModeMaps"): _LATENT_REFINE, (_t, "Manifold3D"): _LATENT_REFINE})
+    REFUSED[(_t, "ModeMaps")] = _LATENT_REFINE
 REFUSED[("PlaceMolecules", "InitialModel")] = ("ab initio poses are coarse and its map is a start: refine the particles "
                                               "(Refine3D) and give that job")
 REFUSED[("ReviewPicks", "TemplateMatch")] = ("template-matching picks carry poses and depths that a review by hand "

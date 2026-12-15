@@ -3,24 +3,26 @@
 # Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
 # terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
-"""Bounded global pose search: every orientation screened at low resolution, the survivors refined coarse to fine.
+"""Multiresolution beam search over orientations: every orientation screened at low resolution, the best candidates
+refined coarse to fine.
 
 refine_particles' global search (abinitio.global_search) scores every orientation of its grid over the whole band to
 the alignment resolution: at 3.5 A with a 3.3 deg grid ~2 x 10^5 orientations x ~1.5 x 10^4 frequencies per particle.
-Most of those orientations are ruled out by the low frequencies alone. This module screens a grid twice as coarse on
-the band to 12 A (a few hundred frequencies: one GEMM per batch), keeps the best 32 distinct poses per particle, and
-refines the survivors through finer angular steps at finer bands (6 A, 4.5 A, then the alignment resolution: the local
-search's fused scoring kernel, splat.score, with a 3 x 3 shift grid, on a float16 copy of the reference except for the
-last level), keeping fewer survivors at each level - the hierarchy of branch and bound (Punjani et al. 2017,
-cryoSPARC), with the pruning measured rather than certified: the certified bound (the unscored frequencies add at most
-sum |x|^2 / (2 sigma2)) is thousands of units of log-likelihood on noisy images and prunes nothing (wiki refine3d.md,
-"Global searches: grid and bounded", has the bound and the recall against the exhaustive search).
+This module screens a grid twice as coarse on the band to 12 A (a few hundred frequencies: one GEMM per batch), keeps
+the best 32 distinct poses per particle, and refines them through finer angular steps at finer bands (6 A, 4.5 A, then
+the alignment resolution: the local search's fused scoring kernel, splat.score, with a 3 x 3 shift grid, on a float16
+copy of the reference except for the last level), keeping the best 16 / 8 / 2 / 1 - a beam search: a fixed number of
+top-scoring candidates carried from level to level, a diversity filter at each (candidates more than an angle or a
+shift apart: distinct poses), the last levels a local polish, the final candidates scored again. Candidates are kept
+by rank alone; a pose outside the beam at the screen is not recovered (wiki refine3d.md, "Global searches: grid and
+beam", has the agreement with the exhaustive search). Hierarchical alignment keeping several candidates per level:
+Galaz-Montoya et al. 2016.
 
 The objective is global_search's, ll = Re<ctf conj(x) e_t, P> / sigma2 - <ctf^2 / sigma2, |P|^2> / 2 over the band to
 res_a. The screen, the levels and the polish search with the whole band; low_weight (!= 1) weights the frequencies
 coarser than low_split_a only in the final choice among choice_keep polished survivors. Every candidate comes from the
 grid (keep_current off): a start pose's score against the reference it helped make holds that reference's fit to its
-noise. bounded_search returns what global_search returns for topk = 1 (best A, its score, the current pose's score)
+noise. beam_search returns what global_search returns for topk = 1 (best A, its score, the current pose's score)
 plus the refined shifts; exhaustive=True is the reference it is measured against (every orientation of the grid at
 res_a, the best 8 distinct polished). scripts/fastglobal_bench.py measures both.
 """
@@ -37,8 +39,8 @@ from .engine import TWO_PI, ctf_2d, freqs, has_bfactor
 
 
 @dataclass
-class BoundedOptions:
-    """Settings of bounded_search (the defaults are the measured ones: wiki refine3d.md "Global searches: grid and bounded")."""
+class BeamOptions:
+    """Settings of beam_search (the defaults are the measured ones: wiki refine3d.md "Global searches: grid and beam")."""
     screen_res_a: float = 12.0      # band of the screen over the whole grid (A; never finer than res_a)
     screen_step_deg: float = 0.0    # the screen grid's step (deg); 0: the search's step_deg x screen_coarsen
     screen_coarsen: float = 2.0     # (screen_step_deg 0) the screen grid's step over the exhaustive step
@@ -53,11 +55,6 @@ class BoundedOptions:
     level_children: tuple = ()      # poses per survivor level by level (the levels, then the polish; the last value
                                     # for any further level); empty: children at every level
     topk_factor: float = 2.0        # (topk > 1) every level but the last keeps at least topk_factor x topk survivors
-    margin_z: float = 0.0           # > 0: a survivor is kept only while its score is within margin_z sqrt(p_rem) +
-                                    # margin_grid of the best one's (p_rem = the best pose's power <ctf^2 W, |P|^2> over
-                                    # the frequencies not yet scored: the unseen bands' score has sd ~sqrt(p_rem)); the
-                                    # keep values stay caps
-    margin_grid: float = 2.0
     shift_step_a: float = 0.0       # the first level's shift step (A; 0: a quarter of its resolution); halved per level
     low_weight: float = 1.0         # weight of the frequencies coarser than low_split_a in the final choice among the
                                     # polished survivors (and the returned scores); the screen, the levels and the polish
@@ -248,14 +245,6 @@ def _level(vol, keep, flat, kxr, kyr, ph, Qf, C2f, A_c, t_c, valid, t0, h_deg, g
     return llo.reshape(m, K * J), Ao.reshape(m, K * J, 3, 3), to.reshape(m, K * J, 2)
 
 
-def _margin(vol, A_best, Qf, C2f, keepf, flatf, krf, kmin, o):
-    """The pruning margin per particle: margin_z sqrt(p_rem) + margin_grid, p_rem = <ctf^2 W, |P(A_best)|^2> over the
-    band's frequencies beyond kmin (cycles per box) - not yet scored."""
-    P = vol.project(A_best, keepf)
-    p = (C2f[:, flatf] * (P.real ** 2 + P.imag ** 2) * (krf > kmin)).sum(1)
-    return (o.margin_z * p.clamp_min(0).sqrt() + o.margin_grid)[:, None]
-
-
 def _band_keep(vol, kr, kmax):
     keep = (kr >= 1) & (kr <= kmax)
     flat = vol._masked(keep)[0]
@@ -281,12 +270,12 @@ def _top_distinct(ll, A_c, t_c, k, ops, min_deg, min_shift):
     return ll, A_c[ar, kk], t_c[ar, kk], torch.isfinite(ll) & ~pad
 
 
-def bounded_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs, half: torch.Tensor, res_a: float,
-                   step_deg: float, sigma2: torch.Tensor | None = None, box: int | None = None, log=print,
-                   shifts: torch.Tensor | None = None, dev=None, particle_scales=None, ops: torch.Tensor | None = None,
-                   ori_prior=None, tilt_limit=0.0, opts: BoundedOptions | None = None, exhaustive: bool = False,
-                   stats: dict | None = None, exhaustive_keep: int = 8, topk: int = 1, top_min_deg: float = 5.0,
-                   top_min_shift: float = 4.0):
+def beam_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs, half: torch.Tensor, res_a: float,
+                step_deg: float, sigma2: torch.Tensor | None = None, box: int | None = None, log=print,
+                shifts: torch.Tensor | None = None, dev=None, particle_scales=None, ops: torch.Tensor | None = None,
+                ori_prior=None, tilt_limit=0.0, opts: BeamOptions | None = None, exhaustive: bool = False,
+                stats: dict | None = None, exhaustive_keep: int = 8, topk: int = 1, top_min_deg: float = 5.0,
+                top_min_shift: float = 4.0):
     """Global orientation search of particles idx (current poses A (n, 3, 3), shifts t (n, 2) A) against the half-set
     references refs = [ref_half0, ref_half1] (abinitio.Volume), as global_search with topk = 1, in stages:
 
@@ -299,13 +288,13 @@ def bounded_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, ref
     3. polish: the same at res_a, the step halved until <= opts.final_step_deg, the best survivor returned.
 
     exhaustive: stage 1 on the grid of step_deg at the band to res_a, its best pose polished as in 3 (the reference the
-    bounded search is measured against, same objective and polish). Returns (A (n, 3, 3), ll (n,), current ll (n,),
+    beam search is measured against, same objective and polish). Returns (A (n, 3, 3), ll (n,), current ll (n,),
     t (n, 2)); scores in the search's objective at res_a (low_weight applied). stats: filled with seconds per stage.
     topk > 1: the best topk polished survivors that are distinct (more than top_min_deg apart in any symmetry copy, or
     more than top_min_shift A) instead of the best one: A (n, topk, 3, 3), ll (n, topk; -inf where fewer were found),
     current ll (n,), t (n, topk, 2), best first; every level then keeps at least topk survivors."""
     from .abinitio import _search_particle_scales, global_grid, tilt_inside, _tf32, _is_limit
-    o = opts or BoundedOptions()
+    o = opts or BeamOptions()
     dev = dev or clf.dev
     box_a, b = clf.box_a, box or clf.bmax
     n = len(idx)
@@ -391,7 +380,6 @@ def bounded_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, ref
     gap = torch.full((n,), float("inf"), device=dev)
     A, t = A.to(dev).float(), t.to(dev).float()
     keepf, flatf = _band_keep(v0, kr, kmax_f)
-    krf = kr.reshape(-1)[flatf]
     kxf = fx[None, :].expand_as(kr).reshape(-1)[flatf]
     kyf = fy[:, None].expand_as(kr).reshape(-1)[flatf]
     rows_sum, rows_w = None, 0
@@ -479,8 +467,6 @@ def bounded_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, ref
             valid = torch.isfinite(topv)
             if T > K0:
                 topv, A_c, t_c, valid = _top_distinct(topv, A_c, t_c, K0, ops_d, 1.0 * s_step, 2.0)
-            if o.margin_z > 0 and not exhaustive:
-                valid &= topv >= topv[:, :1] - _margin(vol, A_c[:, 0], Qf, C2f, keepf, flatf, krf, box_a / s_res, o)
             if stats is not None and "screen_cands" in stats:      # (diagnostics: the screen's survivors per particle)
                 stats["screen_cands"].append((sel.cpu(), topv.cpu(), A_c.cpu(), t_c.cpu()))
             if o.keep_current and not exhaustive:
@@ -518,8 +504,6 @@ def bounded_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, ref
                     ll_c, A_c, t_c, valid = _top_distinct(ll_c, A_c, t_c, k_, ops_d, 1.5 * h_, 1.5 * g_)
                 else:
                     valid = torch.isfinite(ll_c)
-                if o.margin_z > 0 and not exhaustive and li_ + 1 < len(lvk):
-                    valid &= ll_c >= ll_c[:, :1] - _margin(vol, A_c[:, 0], Qf, C2f, keepf, flatf, krf, lv[li_][0] and box_a / lv[li_][0], o)
                 if n_rows is not None:
                     n_rows.append(float(valid.sum()) / m)
                 if stats is not None:
@@ -663,15 +647,15 @@ def polish(clf, idx, A, t, refs, half, res_a, steps=(0.5, 0.25, 0.125), sigma2=N
     return A, t, ll
 
 
-def bounded_search_multi(clf, idx, A, t, refs, half, res_a, step_deg, sigma2=None, particle_scales=None, **kw):
-    """bounded_search with the particles shared among clf's GPUs (refs copied to each); results on clf.dev."""
+def beam_search_multi(clf, idx, A, t, refs, half, res_a, step_deg, sigma2=None, particle_scales=None, **kw):
+    """beam_search with the particles shared among clf's GPUs (refs copied to each); results on clf.dev."""
     from .abinitio import _cat_to, _search_particle_scales, on_devices
     particle_scales = _search_particle_scales(particle_scales, len(idx), clf.dev)
 
     def work(lo, hi, d):
-        return bounded_search(clf, idx[lo:hi], A[lo:hi], t[lo:hi], [r.on(d) for r in refs], half[lo:hi], res_a,
-                              step_deg, None if sigma2 is None else sigma2.to(d), dev=d,
-                              particle_scales=None if particle_scales is None else particle_scales[lo:hi], **kw)
+        return beam_search(clf, idx[lo:hi], A[lo:hi], t[lo:hi], [r.on(d) for r in refs], half[lo:hi], res_a,
+                           step_deg, None if sigma2 is None else sigma2.to(d), dev=d,
+                           particle_scales=None if particle_scales is None else particle_scales[lo:hi], **kw)
     return _cat_to(on_devices(clf, len(idx), work), clf.dev)
 
 
@@ -679,10 +663,10 @@ def shift_screen(clf, idx, t, refs, half, res_a: float = 25.0, step_deg: float =
                  step_a: float = 7.5, sigma2=None, box=None, dev=None, particle_scales=None, ops=None, tilt_limit=0.0):
     """Where else in the box a particle may be centred: every orientation of global_grid(step_deg) x a square grid of
     shifts (step step_a, within radius_a of the stored shift t (n, 2)) scored at the band to res_a against the half-set
-    references - a few hundred frequencies, GEMMs as bounded_search's screen. Per particle: the best score with the
+    references - a few hundred frequencies, GEMMs as beam_search's screen. Per particle: the best score with the
     shift within 1.4 steps of t (near (n,)), and the best elsewhere (far (n,)) with its shift (t_far (n, 2), absolute,
     the peak refined by a parabola through its grid neighbours along x and y). The candidates of a wide translation
-    range for bounded_search, which itself searches shifts only within a few A of the shift it is given."""
+    range for beam_search, which itself searches shifts only within a few A of the shift it is given."""
     from .abinitio import _search_particle_scales, global_grid, _tf32
     dev = dev or clf.dev
     box_a, b = clf.box_a, box or clf.bmax
@@ -772,9 +756,9 @@ def basin_candidates(clf, idx, A, t, refs, half, res_a, step_deg, sigma2=None, p
                      min_deg: float = 5.0, min_shift: float = 4.0, shift_radius_a: float = 30.0,
                      shift_step_a: float = 7.5, shift_res_a: float = 25.0, shift_step_deg: float = 12.0,
                      far_frac: float = 0.3, far_margin: float = 2.0, ops=None, ori_prior=None, tilt_limit=0.0,
-                     box=None, log=print, opts: BoundedOptions | None = None, stats: dict | None = None):
+                     box=None, log=print, opts: BeamOptions | None = None, stats: dict | None = None):
     """The distinct poses a particle may have, over all orientations and a wide range of shifts (annealed multi-basin
-    marginalisation, abinitio.refine_particles anneal): bounded_search's best k distinct polished survivors about the
+    marginalisation, abinitio.refine_particles anneal): beam_search's best k distinct polished survivors about the
     stored shift, the same about another centre for the particles whose shift_screen finds one (shift_radius_a > 0: the
     best score further than 1.4 shift_step_a from the stored shift, taken when it is within far_margin of the best
     near it, for at most the share far_frac of the particles, best first), and the current pose with its own score.
@@ -785,13 +769,13 @@ def basin_candidates(clf, idx, A, t, refs, half, res_a, step_deg, sigma2=None, p
     from .abinitio import on_devices, _cat_to, _search_particle_scales, symmetry_ops
     dev = clf.dev
     n = len(idx)
-    o = opts or BoundedOptions()
+    o = opts or BeamOptions()
     st = stats if stats is not None else {}
     ts = time.perf_counter()
     kw = dict(box=box, log=log, ops=ops, ori_prior=ori_prior, tilt_limit=tilt_limit, opts=o, topk=k,
               top_min_deg=min_deg, top_min_shift=min_shift)
-    Ac, llc, cur, tc = bounded_search_multi(clf, idx, A, t, refs, half, res_a, step_deg, sigma2,
-                                            particle_scales=particle_scales, **kw)
+    Ac, llc, cur, tc = beam_search_multi(clf, idx, A, t, refs, half, res_a, step_deg, sigma2,
+                                         particle_scales=particle_scales, **kw)
     st["search_s"] = round(time.perf_counter() - ts, 1)
     parts_A, parts_t, parts_ll = [Ac, A.to(dev).float()[:, None]], [tc, t.to(dev).float()[:, None]], [llc, cur[:, None]]
     st["far"] = 0
@@ -818,10 +802,10 @@ def basin_candidates(clf, idx, A, t, refs, half, res_a, step_deg, sigma2=None, p
         if len(w):
             ts = time.perf_counter()
             wc = w.cpu()
-            Af, llf, _, tf_ = bounded_search_multi(clf, idx[wc], A[wc] if A.device.type == "cpu" else A[w], t_far[w],
-                                                   refs, half[wc] if half.device.type == "cpu" else half[w], res_a,
-                                                   step_deg, sigma2,
-                                                   particle_scales=None if ps is None else ps[w], **kw)
+            Af, llf, _, tf_ = beam_search_multi(clf, idx[wc], A[wc] if A.device.type == "cpu" else A[w], t_far[w],
+                                                refs, half[wc] if half.device.type == "cpu" else half[w], res_a,
+                                                step_deg, sigma2,
+                                                particle_scales=None if ps is None else ps[w], **kw)
             Afa = Ac[:, :1].expand(-1, k, -1, -1).clone()
             tfa = tc[:, :1].expand(-1, k, -1).clone()
             lfa = torch.full((n, k), -float("inf"), device=dev)
@@ -862,7 +846,7 @@ def rescore_candidates(clf, idx, A_k, t_k, valid, refs, half, res_a, step_deg: f
                        dev=None, particle_scales=None, ori_prior=None):
     """Candidate poses kept from an earlier search (A_k (n, K, 3, 3), t_k (n, K, 2), valid (n, K)) scored again against
     the present references at res_a, each moved to the best of its 27 neighbouring rotations (step_deg) x 3 x 3 shifts
-    (res_a / 8): (A (n, K, 3, 3), t (n, K, 2), ll (n, K); -inf where not valid), in bounded_search's objective. A
+    (res_a / 8): (A (n, K, 3, 3), t (n, K, 2), ll (n, K); -inf where not valid), in beam_search's objective. A
     fraction of a search's cost (K x 27 rotations at the band, no screen and no coarser levels). step_deg 0: the poses
     scored where they are (one projection each)."""
     from .abinitio import _search_particle_scales

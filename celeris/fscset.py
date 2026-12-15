@@ -62,7 +62,8 @@ A corrected (or loose) curve that comes back up past its crossing gets a warning
 of the set is read from the curve cut at its first crossing (`rise_guard`: the RELION rule reads the same shell; the
 guard keeps any rule or interpolation off the risen shells), recorded as `fsc_guard`.
 
-Beside the set, the mask-edge check (mask_edge_check, report_halves; jobs.write_class_fsc for TomoClass3D / TomoModes):
+Beside the set, the mask-edge check (mask_edge_check, report_halves; jobs.write_class_fsc for TomoClass3D and the
+ModeMaps of a tilt-stack Modes3D job):
 the corrected FSC in the tight mask's core (from max(8 A, the resolution) past the mask's inner edge) and in its edge
 shell (the mask minus the core), against the null of the half maps' own noise (null_rms), curves "core" /
 "edge_shell", summary keys resolution_mask_core_a / resolution_mask_edge_a (+ _interp_a) and mask_edge (the record), and
@@ -924,11 +925,10 @@ def _regularised_entry(h1, h2, tight, apix: float, corrected, dev, k_last: int, 
 # 13.22 A, their edge shells 5.93 / 5.93 / 5.54 A, band z 12.5 / 11.2 / 15.0 against the data's own null (null_rms;
 # 3.4 / 4.3 / 8.7 while the null's mean - unequal noise in the halves - was left in its rms); the same particles at
 # lattice poses, no refinement: 11.46 A, core 9.05 / edge 11.46 A, not measured (the core's null 0.43 at 9 A, 3.5 x
-# from the correction's gain 7 shells past k_r). 28 maps without an imprint - 15
-# refinements of beta-galactosidase, HCN1 and our C3 membrane protein (automatic and focus masks) and 13 more,
-# mostly coarse, reported 3.9 - 43 A (tomography refinements, C6 at bin 2, initial models C3 / D2, Class3D and
-# HeteroRefine classes): no warning; 5 not measured (small cores against their noise), one focus mask on a detergent
-# belt held off by condition 4 alone (core at the reported resolution: an imprint the reported number does not show
+# from the correction's gain 7 shells past k_r). Maps without an imprint -
+# refinements of beta-galactosidase, HCN1 and our C3 membrane protein (automatic and focus masks) and coarser maps
+# (tomography refinements, C6 at bin 2, initial models C3 / D2): no warning; small cores against their noise not
+# measured; one focus mask on a detergent belt held off by condition 4 alone (core at the reported resolution: an imprint the reported number does not show
 # is not flagged).
 MASK_EDGE_MIN_A = 8.0       # the core: the tight mask's half-height region eroded by its own inner edge (0.5 -> 0.99,
 MASK_EDGE_RES = 1.0         # measured) plus max(MASK_EDGE_MIN_A, MASK_EDGE_RES x the resolution); at 4 - 6 A (0.6 - 0.9

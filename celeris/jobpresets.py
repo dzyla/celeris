@@ -408,16 +408,15 @@ BUILTIN: list[dict] = [
          description="Five classes compared at 8 Å at the consensus poses: what different structures (and junk) the "
                      "particles hold. The usual first 3D classification after ab initio.",
          values=dict(n_classes=5, res_a=8.0, init="variability", soft=False), version=4),
-         # init field comment: variability 0.98 / 0.93 / 0.85 right vs random 0.97 / 0.83 / 0.59; soft field comment:
-         # hard better (0.93 vs 0.91); 8 A: the default and cryoSPARC's.
+         # init variability and hard assignment: the defaults (field comments); 8 A: the default and cryoSPARC's.
          # version 2: var_res_a 20 (the default, field comment) applies to all three Class3D presets;
          # version 3: halves_own_subtraction (the default, field comment) too; version 4: loo_folds /
          # diff_filter / split_merge (field comments), which act without a focus mask only
     dict(type="Class3D", name="Fine classification (K 3, 6 Å)",
          description="Three classes compared to 6 Å: smaller differences between well-aligned particles. Class3D does "
                      "not re-align; for classes that also refine their poses use Multi-model refinement.",
-         values=dict(n_classes=3, res_a=6.0), version=4),   # INX-6 Class3D K4 at 6 A (benchmark-inx6.md); reg_t
-                                                               # field comment: small classes overfit, so few of them
+         values=dict(n_classes=3, res_a=6.0), version=4),   # reg_t field comment: small classes overfit, so few
+                                                               # of them
     dict(type="Class3D", name="Focused (with a mask)",
          description="Classes of one region: choose a Create mask job around it as the focus mask; the rest of the "
                      "consensus map is subtracted from every particle before comparing.",

@@ -89,6 +89,78 @@ def test_landscape_1d_known_populations():
     assert len(L["saddles"]) == 2
 
 
+def _two_densities():
+    """Three states at fixed centres in 2D (state 1 between 2 and 3, closer to 2) and two landscapes over them that
+    disagree on every dip: in the first the ridge between 1 and 2 is high and the one between 1 and 3 low, in the
+    second the other way round, and a low valley runs straight from 2 to 3 in the first only."""
+    grid = sp.Grid(np.array([-3.0, -2.0]), np.array([0.1, 0.1]), (61, 41))
+    P = grid.points()
+    centres = np.array([[0.0, 0.0], [-1.0, 0.5], [2.0, -0.5]])
+
+    def landscape(h12, h13, valley23):
+        G = np.full(len(P), 6.0)
+        for c in centres:
+            G = np.minimum(G, 0.5 * ((P - c) ** 2).sum(1))
+        G = np.minimum(G + 1.0 * (np.abs(P[:, 0] + 0.5) < 0.15) * h12 + 1.0 * (np.abs(P[:, 0] - 1.0) < 0.15) * h13,
+                       6.0)
+        if valley23:
+            G = np.where(np.abs(P[:, 1] - 1.5) < 0.2, 0.3, G)
+        return G.reshape(grid.n)
+    return grid, centres, landscape(4.0, 0.5, True), landscape(0.5, 4.0, False)
+
+
+def test_connections_and_route_do_not_depend_on_the_density():
+    """The states' connections and the drawn route come from the states' positions only: with the centres fixed, two
+    different free-energy landscapes give the same connections, order, route and frame positions of the states; only
+    the free energy read along the route (and where its highest point lies) differs."""
+    grid, cen, G1, G2 = _two_densities()
+    gmin = [0.0, 0.0, 0.0]
+    r1, r2 = sp.connect(grid, G1, cen, gmin), sp.connect(grid, G2, cen, gmin)
+    key = lambda r: [(e["a"], e["b"], round(e["distance"], 12)) for e in r["tree"]]          # noqa: E731
+    assert key(r1) == key(r2) == [(0, 1, round(float(np.hypot(1.0, 0.5)), 12)),
+                                  (0, 2, round(float(np.hypot(2.0, 0.5)), 12))]
+    assert r1["order"] == r2["order"] == [1, 0, 2] and r1["main_route"] == r2["main_route"]
+    np.testing.assert_array_equal(np.asarray(r1["path"]), np.asarray(r2["path"]))
+    assert r1["route_source"] == r2["route_source"] == "distance"
+    # the route is the straight lines through the centres, one point per grid step along the longer axis
+    P = np.asarray(r1["path"])
+    assert len(P) == 11 + 21 - 1
+    np.testing.assert_allclose(P[0], cen[1])
+    np.testing.assert_allclose(P[10], cen[0])
+    np.testing.assert_allclose(P[-1], cen[2])
+    seg = P[10:]
+    d = seg - cen[0]
+    np.testing.assert_allclose(d[:, 0] * -0.5 - d[:, 1] * 2.0, 0.0, atol=1e-12)          # on the line 1 -> 3
+    st = lambda r: [(f["kind"], f.get("state")) for f in r["frames"]]                     # noqa: E731
+    assert st(r1) == st(r2) == [("state", 1), ("between", None), ("state", 0), ("between", None), ("state", 2)]
+    for f1, f2 in zip(r1["frames"], r2["frames"]):
+        if f1["kind"] == "state":
+            assert f1["point"] == f2["point"]
+    # the free energy along the route is read off each landscape: a diagnostic, different here
+    b1 = {(e["a"], e["b"]): e["barrier_from_a_kT"] for e in r1["tree"]}
+    b2 = {(e["a"], e["b"]): e["barrier_from_a_kT"] for e in r2["tree"]}
+    assert b1[(0, 1)] > b2[(0, 1)] + 2 and b2[(0, 2)] > b1[(0, 2)] + 2
+    # the user's order replaces the tree, the landscape still does not enter
+    o1 = sp.connect(grid, G1, cen, gmin, [2, 3, 1])
+    o2 = sp.connect(grid, G2, cen, gmin, [2, 3, 1])
+    assert o1["route_source"] == "order" and o1["main_route"] == o2["main_route"] == [1, 2, 0]
+    assert [(e["a"], e["b"]) for e in o1["tree"]] == [(1, 2), (0, 2)]
+    np.testing.assert_array_equal(np.asarray(o1["path"]), np.asarray(o2["path"]))
+    bad = sp.connect(grid, G1, cen, gmin, [1, 4])
+    assert bad["route_source"] == "distance" and "4" in bad["route_note"] and key(bad) == key(r1)
+
+
+def test_distance_tree_and_route_order():
+    assert sp.distance_tree(np.zeros((1, 2))) == []
+    t = sp.distance_tree(np.array([[0.0], [5.0], [1.0], [2.5]]))
+    assert sorted((a, b) for a, b, _ in t) == [(0, 2), (1, 3), (2, 3)]
+    assert sp.parse_route_order("") == [] and sp.parse_route_order("2, 1, 3") == [2, 1, 3]
+    assert sp.parse_route_order("3 - 1") == [3, 1]
+    for bad in ("1", "1, 1", "0, 2", "a, b"):
+        with pytest.raises(ValueError, match="route_order"):
+            sp.parse_route_order(bad)
+
+
 def test_direction_needs_an_anchor():
     basins = [dict(number=k + 1) for k in range(3)]
     d = sp.direction([1, 0, 2], basins)
@@ -172,7 +244,7 @@ def _project(root, n=6000, box=24, one=False):
     mode /= np.linalg.norm(mode)
     prj.write_mrc(ref.out("map.mrc"), mean, 4.0)
     prj.set_status(ref, "finished", dict(particles=n, resolution_a=10.0))
-    mj = prj.new_job("Modes3D", dict(n_modes=1, filter_res_a=10.0, particles=ex.id, poses=ref.id, mask=None),
+    mj = prj.new_job("Modes3D", dict(method="covariance", n_modes=1, filter_res_a=10.0, particles=ex.id, poses=ref.id, mask=None),
                      [ex, ref], "test")
     prj.write_mrc(mj.out("mean.mrc"), mean, 4.0)
     prj.write_mrc(mj.out("mode_01.mrc"), mode, 4.0)
@@ -376,8 +448,7 @@ def test_registered():
 
 
 def test_models_shown_in_the_hand_they_fit(tmp_path):
-    """A model fitted to the mirrored frames is drawn with mirrored frames (6YWE in a mitoribosome: CC_mask 0.08 in the
-    frames as written, 0.87 mirrored): new jobs write frame_NN_mirrored.mrc, older ones get them from /frames."""
+    """Check that /frames returns maps in the hand used for model fitting and reuses mirrored maps when available."""
     import json
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
@@ -467,7 +538,7 @@ def test_replica_boundaries_and_sensitivity():
     # the saddle's own position comes with an error; the route profile marks the frames on the coordinate
     prof = sp.route_profile(L, zh[:, None])
     assert prof["kind"] == "coordinate" and len(prof["x"]) == len(prof["G"]) == len(prof["state"])
-    assert [f["kind"] for f in prof["frames"]] == ["state", "saddle", "state"]
+    assert [f["kind"] for f in prof["frames"]] == ["state", "between", "state"]
     assert prof["data_range"][0] < -1 and prof["data_range"][1] > 1
     # seeded flooding reproduces the persistence labels' basins from their minima
     lab = sp.seeded_basins(L["G"], [sp.basin_stats(L["w"], L["G"], L["labels"], 2)["argmin"][i] for i in range(2)])
@@ -582,7 +653,7 @@ def _project_copies(root, n=2000, box=24, group="C3", mask="subunit", half_col=T
     prj.table(se, "particles").write(dict(uid=u3, copy=c3, rot=z3, tilt=z3, psi=z3, shift_x_a=z3, shift_y_a=z3,
                                           half=h3), m3)
     prj.set_status(se, "finished", dict(particles=n, copies=S, rows=n * S))
-    mj = prj.new_job("Modes3D", dict(n_modes=1, filter_res_a=10.0, particles=ex.id, poses=se.id, mask=None),
+    mj = prj.new_job("Modes3D", dict(method="covariance", n_modes=1, filter_res_a=10.0, particles=ex.id, poses=se.id, mask=None),
                      [ex, se], "test")
     prj.write_mrc(mj.out("mean.mrc"), mean, 4.0)
     prj.write_mrc(mj.out("mode_01.mrc"), mode, 4.0)
@@ -707,110 +778,6 @@ def test_mask_symmetry_overlap():
     assert abs(sp.mask_symmetry_overlap(_blob(box, (8, 0, 0), 8.0), "D2") - 1 / 3) < 0.03
 
 
-# ---- a landscape over a Manifold3D of per-copy images (a Subtract job with sym_expand as its particles)
-def _project_manifold_copies(root, n=900, group="C3", copy_col=True):
-    """A Manifold3D-like job over a Subtract's per-copy images (sym_expand C3): one row per (uid, copy), each copy in
-    one of three states along z_1, the copies of a particle sharing its half set and micrograph."""
-    prj = Project(str(root))
-    S = int(group[1:])
-    k, zhat = _states(n * S, seed=3)
-    uid = np.arange(1, n + 1, dtype=np.int64) * 7919 + 3
-    movie = (np.arange(n) // 20).astype(np.int64) + 1
-    half = (np.random.default_rng(5).permutation(n) % 2).astype(np.uint8)
-    ex = prj.new_job("Extract", dict(note="uids only"), [], "test")
-    prj.table(ex, "particles").write(dict(uid=uid), movie)
-    prj.set_status(ex, "finished", dict(particles=n))
-    ref = prj.new_job("Refine3D", dict(particles=ex.id, sym=group), [ex], "poses")
-    zero = np.zeros(n, np.float32)
-    prj.table(ref, "particles").write(dict(uid=uid, rot=zero, tilt=zero, psi=zero, shift_x_a=zero, shift_y_a=zero,
-                                           half=half), movie)
-    prj.set_status(ref, "finished", dict(particles=n, resolution_a=10.0))
-    u3, c3, m3, h3 = np.repeat(uid, S), np.tile(np.arange(S), n).astype(np.int16), np.repeat(movie, S), np.repeat(half, S)
-    z3 = np.zeros(n * S, np.float32)
-    sub = prj.new_job("Subtract", dict(particles=ex.id, poses=ref.id, sym_expand=group), [ex, ref], "copies")
-    prj.table(sub, "particles").write(dict(uid=u3, copy=c3, rot=z3, tilt=z3, psi=z3, shift_x_a=z3, shift_y_a=z3,
-                                           half=h3), m3)
-    prj.set_status(sub, "finished", dict(particles=n * S, copies=S))
-    mf = prj.new_job("Manifold3D", dict(particles=sub.id, poses=sub.id), [sub], "test")
-    cols = dict(uid=u3, z_1=zhat.astype(np.float32),
-                z_2=(0.3 * np.random.default_rng(7).standard_normal(n * S)).astype(np.float32),
-                z_sd=np.full(n * S, 0.2, np.float32), half=h3, cls=np.zeros(n * S, np.int16))
-    if copy_col:
-        cols["copy"] = c3
-    prj.table(mf, "particles").write(cols, m3)
-    prj.set_status(mf, "finished", dict(particles=n * S, latent_dim=2, agreement=0.8, filter_res_a=10.0))
-    return prj, mf, k, u3, c3
-
-
-class _FakePosed:
-    """modes.Posed's surface _posed_for reads: one row per image, each with its (uid, copy) (a Subtract's own image
-    per copy), in an order other than the latent table's."""
-
-    def __init__(self, uid, copy, order):
-        import pandas as pd
-        self.src = type("Src", (), {})()
-        self.src.parts = pd.DataFrame(dict(celUid=np.asarray(uid)[order], celCopy=np.asarray(copy)[order]))
-        self.img = np.arange(len(order), dtype=np.int64)
-        self.pj = self.qj = self.poses = self.half = self.history = None
-        self.t_start = np.zeros((len(order), 2), np.float32)
-
-    def like(self, job):
-        pass
-
-    def uid_copy(self):
-        return (self.src.parts["celUid"].to_numpy(np.int64)[self.img],
-                self.src.parts["celCopy"].to_numpy(np.int64)[self.img])
-
-    def subset(self, sel):
-        self.img = self.img[sel]
-
-
-def test_manifold3d_over_subtract_copies(tmp_path, monkeypatch):
-    """A Manifold3D whose particles are a Subtract's per-copy images (sym_expand: what Manifold3D's own refusal of
-    shared-image copies recommends) has one row per (uid, copy) and a copy column: StatePathway reads its rows by (uid,
-    copy) as a Modes3D's - the landscape's table keeps the copies, and the posed images match their own rows (refused
-    before as "a job made before Modes3D wrote it: run the Modes3D job again")."""
-    from celeris import modes
-    from celeris.latent import PROVIDERS
-    prj, mf, k, u3, c3 = _project_manifold_copies(tmp_path / "p")
-    mean, mode = _blob(24, (0, 0, 0), 40.0), _blob(24, (6, 0, 0))      # (a stand-in for its decoder: no model.pt here)
-    monkeypatch.setattr(PROVIDERS["Manifold3D"], "volume",
-                        lambda project, job, z: ((mean + 0.1 * float(np.asarray(z)[0]) * mode).astype(np.float32), 4.0))
-    s = sp.StatePathwaySettings(bootstrap=2, reconstruct=False)
-    C = sp.coordinates(prj, mf, s, log=lambda *a, **k: None)
-    assert C["copy"] is not None and sorted(zip(C["uid"].tolist(), np.asarray(C["copy"]).tolist())) == sorted(
-        zip(u3.tolist(), c3.tolist()))
-    j = sp.state_pathway_job(prj, mf.id, s=s)
-    summ = sp.state_pathway(prj, j, s, log=lambda *a, **k: None)
-    prj.set_status(j, "finished", summ)
-    assert summ["copies"]["rows"] == len(u3) and summ["copies"]["particles"] == len(u3) // 3
-    t = prj.table(j, "particles").read()
-    assert "copy" in t and sorted(zip(t["uid"].tolist(), t["copy"].tolist())) == sorted(zip(u3.tolist(), c3.tolist()))
-    assert _together(np.asarray(t["uid"], np.int64), np.asarray(t["half"]), np.asarray(t["movie"]))
-    ex_ = sp.extras(prj, prj.job(j.id), log=lambda *a, **k: None)
-    assert ex_["states"] == summ["states"]
-    # the posed images (a reconstruct run's) matched by (uid, copy), not refused as duplicate uids
-    order = np.random.default_rng(11).permutation(len(u3))
-    monkeypatch.setattr(modes, "posed_rows", lambda *a, **k: _FakePosed(u3, c3, order))
-    P = sp._posed_for(prj, j, C, s, lambda *a, **k: None)
-    assert (C["uid"][P["row"]] == u3[order]).all() and (np.asarray(C["copy"])[P["row"]] == c3[order]).all()
-
-
-def test_copies_without_copy_column_refusal_names_the_latent_type(tmp_path, monkeypatch):
-    """A latent table without a copy column whose poses are symmetry copies (duplicate uids) is refused, and the
-    refusal names the latent job's own type (it said "run the Modes3D job again" for a Manifold3D)."""
-    from celeris import modes
-    prj, mf, k, u3, c3 = _project_manifold_copies(tmp_path / "p", n=300, copy_col=False)
-    s = sp.StatePathwaySettings(bootstrap=2, reconstruct=False)
-    C = sp.coordinates(prj, mf, s, log=lambda *a, **k: None)
-    assert C["copy"] is None
-    monkeypatch.setattr(modes, "posed_rows", lambda *a, **k: _FakePosed(u3, c3, np.arange(len(u3))))
-    j = sp.state_pathway_job(prj, mf.id, s=s)
-    with pytest.raises(ValueError) as e:
-        sp._posed_for(prj, j, C, s, lambda *a, **k: None)
-    assert "Manifold3D" in str(e.value) and "Modes3D" not in str(e.value), str(e.value)
-
-
 def _placed_two_chains(n=40, apix=2.0):
     m, _thin, _w = _two_chains()
     m.xyz = m.xyz - m.xyz.mean(0) + (n // 2) * apix
@@ -922,10 +889,10 @@ def test_states_without_halves_named():
 def test_one_sided_state_falls_back_to_its_latent_map_and_says_why(tmp_path, monkeypatch):
     """The job with reconstruct on (the default) where every state's core lies in one half set: reconstruct_groups
     makes no map of such a core, the state's map is the latent model's, and the warning said "too few core particles"
-    for states of hundreds. It now gives the reason (modes.group_skip); Manifold3D clusters say it the same way."""
+    for states of hundreds. It now gives the reason (modes.group_skip)."""
     from types import SimpleNamespace
     from celeris import abinitio as ab
-    from celeris import jobs, manifold, modes
+    from celeris import jobs, modes
     n = 3000
     prj, mj, k, uid = _project(tmp_path / "p", n=n)
     real = sp.landscape                 # (without half sets: the halves set below would change the smoothing, so the cores)
@@ -967,11 +934,9 @@ def test_one_sided_state_falls_back_to_its_latent_map_and_says_why(tmp_path, mon
         assert f"{cores[st]:,} particles, all in half set {1 if st == 1 else 2}" in x and cores[st] >= modes.MIN_GROUP, (x, cores)
     for st in range(1, 4):
         assert j.find(f"class{st:02d}_map.mrc")
-    # the shared rule and the Manifold3D cluster warning
+    # the shared rule
     assert modes.group_skip([12, 3]) == "15 particles, fewer than 20" and modes.group_skip([30, 2]) is None
     assert "all in half set 1" in modes.group_skip([40, 0]) and "all in half set 2" in modes.group_skip([0, 40])
-    assert manifold.unreconstructed_cluster(1, modes.group_skip([0, 40])).startswith(
-        "cluster 2 has no reconstruction (40 particles, all in half set 2")
 
 
 def test_state_models_on_a_cluster_node_say_why():
@@ -1039,39 +1004,6 @@ def test_uninformative_rows_are_left_out_with_or_without_deconvolution(tmp_path)
         probs = np.stack([np.asarray(r[f"prob_{k + 1}"]) for k in range(summ["states"])], 1)
         assert out.sum() == 40 and (np.asarray(r["cls"])[out] == -1).all() and (probs[out] == 0).all(), dec
         assert (probs[~out].sum(1) > 0).mean() > 0.95, dec
-
-
-def test_manifold_rows_without_information_are_left_out(tmp_path, monkeypatch):
-    """A Manifold3D input's rows whose variational sd is near the prior's were unshrunk without the
-    rejection a Modes3D landscape applies (up to 1000 x E[z]), entered the latent PCA (a row at (0, 1) with z_sd 0.99
-    became (0, 50)) and the landscape. They are left out of the PCA, the landscape and the state assignments, as on the
-    Modes3D route; the axes are those of the informative rows."""
-    prj = Project(str(tmp_path / "p"))
-    n, g = 600, np.random.default_rng(3)
-    uid = np.arange(1, n + 1, dtype=np.int64)
-    lj = prj.new_job("Manifold3D", dict(latent_dim=2), [], "test")
-    sd = np.full(n, 0.2, np.float32)
-    sd[:25] = 0.99
-    z1 = np.where(np.arange(n) % 3 == 0, -1.5, np.where(np.arange(n) % 3 == 1, 0.0, 1.5)) + 0.2 * g.normal(size=n)
-    z2 = 0.3 * g.normal(size=n)
-    z2[:25] = 1.0                                                       # (unshrunk: ~ 50 along z_2)
-    prj.table(lj, "particles").write(dict(uid=uid, z_1=z1.astype(np.float32), z_2=z2.astype(np.float32), z_sd=sd),
-                                     np.repeat(np.arange(1, n // 20 + 1), 20).astype(np.int64))
-    prj.set_status(lj, "finished", dict(latent_dim=2, agreement=0.9, filter_res_a=8.0))
-    C = sp.coordinates(prj, prj.job(lj.id), sp.StatePathwaySettings(), log=lambda *a, **k: None)
-    w = [x for x in C["warnings"] if "carry almost no information" in x]
-    assert w and w[0].startswith("25 particles") and "left out of the latent PCA" in w[0], C["warnings"]
-    assert int((~C["keep"]).sum()) == 25 and not C["keep"][:25].any()
-    assert abs(C["pc"]["Vt"][0][0]) > 0.99, C["pc"]["Vt"]           # PC1 = z_1 (the states), not the outliers' z_2
-    monkeypatch.setattr(sp, "latent_volume", lambda project, C_, point: (np.zeros((8, 8, 8), np.float32), 4.0))
-    s = sp.StatePathwaySettings(bootstrap=2, reconstruct=False, dims=1)
-    j = sp.state_pathway_job(prj, lj.id, s=s)
-    summ = sp.state_pathway(prj, j, s, log=lambda *a, **k: None)
-    t = prj.table(j, "particles").read()
-    row = {int(u): i for i, u in enumerate(np.asarray(t["uid"]))}
-    out = np.array([row[int(u)] for u in uid[:25]])
-    assert (np.asarray(t["cls"])[out] == -1).all() and float(np.asarray(t["prob_1"])[out].max()) == 0.0
-    assert summ["states"] == 3, summ["states"]
 
 
 def test_coarse_state_maps_do_not_coarsen_the_recomputed_coordinates(tmp_path):

@@ -534,7 +534,7 @@ def test_gzipped_entity_names_limit_counts_bytes(tmp_path, monkeypatch):
     import gzip
     text = "data_x\n_entity.id 1\n_entity.pdbx_description 'ββββ'\n_struct_asym.id A\n_struct_asym.entity_id 1\n"
     path = tmp_path / "entity.cif.gz"
-    with gzip.open(path, "wt", encoding="utf-8") as f:
+    with gzip.open(path, "wt", encoding="utf-8", newline="\n") as f:     # (Windows text mode would write \r\n)
         f.write(text)
     monkeypatch.setattr(mv, "MODEL_GZ_MAX", len(text))
     assert mv.entity_names(path) == {}

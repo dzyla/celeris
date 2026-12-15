@@ -3,10 +3,10 @@
 # Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
 # terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
-"""torch.load without pickle's code execution, for files of the project (model.pt of a Manifold3D job, TomoNet
-networks, tomo_motion terms): weights_only=True, with numpy arrays, scalars and dtypes allowed. Such files sit in job
-folders that other members of a group-shared project can write; torch.load(weights_only=False) would run whatever a planted
-file's pickle named, inside the dashboard (the Volume explorer opens model.pt)."""
+"""torch.load without pickle's code execution, for files of the project (TomoNet
+networks, tomo_motion terms, trained networks of the picking and denoising jobs): weights_only=True, with numpy
+arrays, scalars and dtypes allowed. Such files sit in job folders that other members of a group-shared project can
+write; torch.load(weights_only=False) would run whatever a planted file's pickle named, inside the dashboard."""
 from __future__ import annotations
 
 import os
@@ -59,8 +59,7 @@ _TORCH_NAMES = {"Size", "device", "dtype", "UntypedStorage", "TypedStorage", "me
 _STORAGES = {f"{t}Storage" for t in ("Float", "Double", "Half", "BFloat16", "Long", "Int", "Short", "Char", "Byte",
                                      "Bool", "ComplexFloat", "ComplexDouble", "Untyped", "Typed")}
 PKL_MAX = 256 << 20                    # a checkpoint's pickle (not its tensors) larger than this is refused
-CKPT_MAX = 64 << 30                    # a checkpoint file larger than this is refused before it is read (Manifold3D
-                                       # writes its float16 basis stack whole: 33 maps of 512^3 are 8.9 GB)
+CKPT_MAX = 64 << 30                    # a checkpoint file larger than this is refused before it is read
 SPOOL_MAX = 512 << 20                  # the private copy of a checkpoint stays in memory up to this, then on disk
 ZIP_MAGIC = b"PK\x03\x04"
 OPS_MAX = 20_000_000

@@ -49,9 +49,7 @@ class ReconstructSettings:
     align_classes: str = ""         # a point group (e.g. C4): poses from a job with classes - each class's poses turned by
                                     # the group's operator that brings its class map onto the largest class's (A S^T),
                                     # before every class is reconstructed together: one partner per particle at one of
-                                    # n symmetric sites, classified over all sites, made one map (TRPV5 with calmodulin,
-                                    # EMPIAR-10256: calmodulin 0.955 of the channel's density at one site, map-model
-                                    # 6-4.5 A 0.747, against 0.476 at the deposited poses); the operators are chosen
+                                    # n symmetric sites, classified over all sites, made one map; the operators are chosen
                                     # to ALIGN_CLASSES_RES_A, each half set from its own class half maps
     max_res_a: float = 0.0          # resolution limit (A): images loaded and the maps made to Nyquist there (0: the
                                     # particles' Nyquist)

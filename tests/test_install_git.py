@@ -291,6 +291,85 @@ def test_existing_git_install_unreachable_still_stops(repo, tmp_path, capsys):
     assert g(repo["app"], "rev-parse", "HEAD") == head
 
 
+def _emptied_remote(w):
+    """The install's repository is replaced by an empty one (a renamed repository whose old address now names a new,
+    empty one): "has no branch main"."""
+    import shutil
+    shutil.rmtree(w["remote"])
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", w["remote"]], check=True)
+
+
+def _answering(monkeypatch, answer):
+    """Someone at the window or terminal: Enter for every question, `answer` for the one offering this folder."""
+    asked = []
+    ask = F.Console.ask
+
+    def fake(self, question, default, **ui):
+        if ui.get("title") == "Install this folder's files instead?":
+            asked.append(question)
+            self.say(question + answer)
+            return answer
+        return ask(self, question, default, **ui)
+    monkeypatch.setattr(F, "_terminal_ok", lambda: True)
+    monkeypatch.setattr(F, "_terminal_line", lambda: "")
+    monkeypatch.setattr(F.Console, "ask", fake)
+    return asked
+
+
+def _plain(w):
+    return F.main(["--prefix", w["prefix"], "--source", w["source"], "--no-open", "--uv", "uv", "--gpu", "cpu"])
+
+
+def test_git_install_whose_repository_is_gone_offers_this_folder(repo, monkeypatch, capsys):
+    """An install from git whose repository has no branch any more, run again in the window (which cannot pass
+    --release): the question, and yes installs the folder the installer runs from; updates then come from releases."""
+    assert _run(repo, "--git", repo["remote"]) == 0
+    _emptied_remote(repo)
+    capsys.readouterr()
+    asked = _answering(monkeypatch, "y")
+    assert _plain(repo) == 0
+    out = capsys.readouterr().out
+    assert len(asked) == 1 and "has no branch main" in asked[0] and repo["source"] in asked[0]
+    assert "will be installed from this folder" in out and "Traceback" not in out
+    assert installer.read_record(repo["prefix"])["source"] == "release"
+    assert not os.path.isdir(os.path.join(repo["app"], ".git"))
+
+
+def test_git_install_whose_repository_is_gone_stops_on_no(repo, monkeypatch, capsys):
+    assert _run(repo, "--git", repo["remote"]) == 0
+    head = g(repo["app"], "rev-parse", "HEAD")
+    _emptied_remote(repo)
+    capsys.readouterr()
+    _answering(monkeypatch, "n")
+    assert _plain(repo) == 1
+    out = capsys.readouterr().out
+    assert "has no branch main" in out and "--release" in out
+    assert g(repo["app"], "rev-parse", "HEAD") == head and installer.read_record(repo["prefix"])["source"] == "git"
+
+
+def test_git_install_whose_repository_is_gone_keeps_local_work(repo, monkeypatch, capsys):
+    """Yes to the question is --release: a clone with local changes is still not replaced."""
+    assert _run(repo, "--git", repo["remote"]) == 0
+    _write(os.path.join(repo["app"], "notes.txt"), "mine")
+    _emptied_remote(repo)
+    capsys.readouterr()
+    _answering(monkeypatch, "y")
+    assert _plain(repo) == 1
+    assert "has local changes in 1 file (notes.txt)" in capsys.readouterr().out
+    assert os.path.exists(os.path.join(repo["app"], "notes.txt")) and os.path.isdir(os.path.join(repo["app"], ".git"))
+
+
+def test_git_install_whose_repository_is_gone_with_yes_stops(repo, capsys):
+    """--yes never turns an install that follows git into a copy; the message names --release."""
+    assert _run(repo, "--git", repo["remote"]) == 0
+    _emptied_remote(repo)
+    capsys.readouterr()
+    assert _run(repo) == 1
+    out = capsys.readouterr().out
+    assert "has no branch main" in out and "--release" in out
+    assert installer.read_record(repo["prefix"])["source"] == "git"
+
+
 @pytest.mark.parametrize("record", ["damaged", "release", "dry run"])
 def test_a_clone_under_a_wrong_record_is_never_replaced(repo, tmp_path, capsys, record):
     """The record is not trusted alone: a git checkout in app (under a damaged or stale record) stops the install when

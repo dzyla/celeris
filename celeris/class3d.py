@@ -8,10 +8,10 @@ keep the orientations and shifts of a consensus refinement, and K maps are fitte
 maximisation over the class assignment only.
 
     start    (default) labels from the main directions of variability: every particle's residual against the
-             consensus, components found by EM-PCA over all particles at once (Punjani & Fleet 2021), the
-             coefficients clustered into K groups. EM from random subsets (RELION) has to amplify noise into the
-             first differences and at low SNR often splits by noise instead: simulated 30/70 mixture, noise 5,
-             0.85 of particles right vs 0.59 (true maps: 0.90). Random subsets and consensus + noise are options.
+             consensus, components found by a power iteration on the debiased covariance of the residuals over
+             all particles at once, the coefficients clustered into K groups. EM from random subsets (RELION) has to
+             amplify noise into the first differences and at low SNR often splits by noise instead. Random subsets
+             and consensus + noise are options.
     E-step   every particle (or symmetry copy, see below) against every class, at its fixed pose, over the
              frequencies up to res_a: ll_k = -s sum_f |x - CTF P_k e_t|^2 / sigma2(f), s the share of the box inside
              the particles' circular mask (the masked images' independent Fourier coefficients: calibrated
@@ -56,6 +56,7 @@ import torch.nn.functional as F
 from . import gpu
 from .clock import since
 from .abinitio import (SYM_RESAMPLE, Volume, _free, _live, _real_space_constraints, _regularise_solve, _to_box, auto_pad,
+                       shell_scaled_solve,
                        corrected_masked_fsc, fsc_maps, fsc_sphere, half_plane_weight, lowpass, mask_diameter, require_finite_halves, resolution_from_fsc, sphere_mask,
                        symmetry_ops)
 from .maputil import kgrid3
@@ -150,9 +151,8 @@ BIC_SPREADS = 0                 # mixture_starts' delta_bic: spreads counted per
                                 # seeds a case, d 2 / 4, 2,000 / 20,000 rows, K 2 / 3), runs with delta_bic > 0 at
                                 # 0 against 1: one Gaussian cloud 0 against 0 of 160, one heavy-tailed cloud 19
                                 # against 10 of 160 (11 against 5 of 20 at K 3, d 4, 2,000 rows: no test of
-                                # heterogeneity with either), two populations 377 against 311 of 560. Class3D's split / merge
-                                # (the only reader) on simulated two-state and one-state sets, K 3, 4 seeds each: the
-                                # same classes (accuracy 0.974 - 0.979 both), one more move tried and not kept
+                                # heterogeneity with either), two populations 377 against 311 of 560. Read by Class3D's
+                                # split / merge only
 
 
 def mixture_starts(Z: torch.Tensor, nvar: torch.Tensor, K: int, seed: int, n_starts: int = 8, n_iter: int = 300,
@@ -163,7 +163,7 @@ def mixture_starts(Z: torch.Tensor, nvar: torch.Tensor, K: int, seed: int, n_sta
     class k is N(mu_k, V + nvar_i) (extreme deconvolution, Bovy et al. 2011). k-means on these coordinates cuts them
     into equal pieces whatever the data hold (coordinates dominated by noise are one round cloud); the mixture lets
     the classes have their own sizes. One spread for all classes: with a spread per class a wide class took the tails
-    of a heavy-tailed cloud (CB1: a 0.2 % class) and starts flipped with GPU rounding. Starts: k-means' best partition,
+    of a heavy-tailed cloud and starts flipped with GPU rounding. Starts: k-means' best partition,
     then n_starts - 1 k-means++ ones, each kept only when clearly better (TIE_NATS)."""
     R, d = Z.shape
     dev = Z.device
@@ -215,7 +215,7 @@ def mixture_starts(Z: torch.Tensor, nvar: torch.Tensor, K: int, seed: int, n_sta
     mixture_starts.last_q = q.float().cpu() if mixture_starts.keep_q else None   # (start_core: each row's posterior)
     info = dict(weights=[round(float(w), 4) for w in pw], loglik_gain=round(llk - ll1, 1), delta_bic=round(dbic, 1),
                 noise_share=round(float((nvar.mean(0) / v_all).mean()), 3))
-    # (delta_bic is no test of heterogeneity: CB1's heavy-tailed one-population coordinates read +1587 at K 4)
+    # (delta_bic is no test of heterogeneity: heavy-tailed one-population coordinates read large positive values)
     log(f"[class3d] variability coordinates: mixture of {K} with weights "
         f"{', '.join(f'{w:.2f}' for w in info['weights'])} (log-likelihood {llk - ll1:+.1f} over one class; "
         f"measurement noise {info['noise_share'] * 100:.0f}% of the coordinates' spread)")
@@ -232,7 +232,7 @@ def reseed_small(Z: torch.Tensor, lab: torch.Tensor, cen: torch.Tensor, half: to
     than min_n rows (default max(20, 1 % of the rows), at most R / 2K), or with fewer than half of that in either
     gold-standard half (half (R,) 0 / 1), takes the rows nearest its centre from the clusters that can spare them
     (those above min_n), half by half. k-means on noisy coordinates puts a few outliers in a cluster of their own
-    (beta-gal, 4,139 particles, K 12: a class of 2, so one of its half maps had no particles)."""
+    (a class of a few rows, so that one of its half maps may have no particles)."""
     R, K = len(lab), len(cen)
     if min_n is None:
         min_n = max(20, int(math.ceil(0.01 * R)))
@@ -290,8 +290,7 @@ def report_band(res_a: float, box_a: float, b: int) -> float:
     """The last shell a reported class map keeps: Refine3D's band (refine_particles' insert_kmax: 1.3 x box_a / res + 6
     shells, at most b / 2 - 1), past which its final map's FSC weights are 0. In a tight solvent mask the corrected FSC
     of noise shells scatters about 0 by a few hundredths (fewer independent voxels than in the sphere): weighted, those
-    shells only added noise (simulated C2 set, noise 3: map vs truth in the mask 0.9958 sphere-weighted, 0.9932 by the
-    mask's curve to Nyquist, 0.9968 to this band; tests/test_class3d_weight.py)."""
+    shells add noise (tests/test_class3d_weight.py checks the band on a simulated C2 set)."""
     return min(b / 2 - 1, 1.3 * box_a / res_a + 6) if res_a == res_a and res_a > 0 else b / 2 - 1
 
 
@@ -320,9 +319,9 @@ def report_class_mask(map_: torch.Tensor, h1: torch.Tensor, h2: torch.Tensor, re
     reports, not the sphere's: a first mask from classify's map (weighted by the sphere FSC) at the sphere's
     resolution gives the corrected FSC in a solvent mask; the mask is then made again from the map weighted by that FSC
     at its resolution. The caller weights the class map by the corrected FSC in the returned mask (weighted_class_map)
-    - the curve it reports, as Refine3D's final map. A focused, C3-expanded classification (box 448, 0.88 A) read
-    3.4 / 8.0 / 9.1 / 7.4 / 7.4 A in the sphere against 2.67 - 2.85 A in the solvent masks: its class maps had been
-    filtered at ~8 A beside a reported ~2.7 A. record (report_mask's): the second mask's check."""
+    - the curve it reports, as Refine3D's final map. In a focused, symmetry-expanded classification the sphere FSC can
+    read far coarser than the solvent mask's: a class map weighted by it would be filtered far coarser than the
+    resolution reported beside it. record (report_mask's): the second mask's check."""
     from .jobs import report_mask
     m0 = report_mask(map_, apix, res_sphere, h1, h2, diameter_a, record={}, log=lambda *a: None)
     f0 = corrected_masked_fsc(h1, h2, m0)
@@ -360,7 +359,7 @@ def class_files(job, r: Class3DResult, k: int, report: bool, apix: float, diamet
 
 
 REPRO_MIN = 0.3           # a class whose difference from the mean correlates less than this between the half sets'
-                          # own classifications is not reproduced (measured: no second state 0.0 - 0.1, see below)
+                          # own classifications is not reproduced
 
 
 def half_reproducibility(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, K: int, res_a: float,
@@ -370,9 +369,9 @@ def half_reproducibility(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tenso
     settings, its own references: no particle of one half is in the other's), and each half's class maps, minus that
     half's mean map, are correlated with the other half's in the particle's sphere up to res_a; classes are matched
     by that correlation (Hungarian). A real difference between particles comes back in both halves (r near 1 at
-    high signal); a split of one population by noise does not: hard classification freezes any first partition
+    high signal); a split of one population by noise does not: hard classification can freeze a first partition
     (each particle is part of the class reference it is compared with), so the maps of a noise split differ by more
-    than random halves would and posteriors read ~0.8 - the main run alone cannot tell. Returns per half-class
+    than random halves would and the posteriors read confident - the main run alone cannot tell. Returns per half-class
     pair (sorted by share) r and both shares, and the number of classes with r >= REPRO_MIN. rows (symmetry-expanded
     classification, as classify's): the particle of each row, A and t per row; a row is in its particle's half, so
     every copy of a particle is classified in the same half run (the copies share the particle's noise). final_box:
@@ -473,41 +472,28 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
     to the references (only that region is compared); subtract: consensus map (units of the particle spectra) whose
     part outside the focus mask is subtracted from every particle at its pose before comparing. soft:
     posterior-weighted reconstructions (else each row in its best class, once annealed); priors: class priors in the
-    posterior. cross_half: each row compared with the other half-set's reference only (no self-attraction; measured
-    worse: the smaller class's noisier reference loses every particle, CB1 K 4 at 8 A -> 90,953 / 0 / 4 / 0, a
-    simulated two-state set the same). ll_scale: log-likelihood factor (None: the share of the box inside the particles' soft circular mask -
+    posterior. cross_half (research): each row compared with the other half-set's reference only (no
+    self-attraction; the smaller class's reference is noisier). ll_scale: log-likelihood factor (None: the share of the box inside the particles' soft circular mask -
     masked images have that share of independent Fourier coefficients, so the posteriors are calibrated). relax_ops:
     (S, 3, 3) operators of a (pseudo-)symmetry: each row is also tried at A @ R and keeps its best per class (the
     first reconstruction puts every row at all of them). box: box of the iterations (default: Nyquist just beyond
     res_a); final_box: box of the final maps (default clf.bmax). start_cluster (init "variability"): "mixture"
     (mixture_starts: the classes keep the sizes the coordinates hold) or "kmeans" (equal pieces of a
-    unimodal cloud). Simulated 30/70 two-state sets (40k particles, 12 A): K 2 ARI 0.43 -> 0.52 at noise 6 (true
-    labels as the start: 0.58), 0.11 -> 0.23 at noise 10 (0.31; sizes 12.1k / 27.9k, true 12k / 28k); K 4: share of
-    particles in a class of their state 0.858 -> 0.843 (noise 6), 0.72 -> 0.71 (noise 10); one-state sets: equal
-    classes either way. var_starts / var_probe: each variability component starts from var_starts random directions,
-    var_probe passes each, and the one whose coefficients explain the most chi^2 (the variance along it, which the power
-    iteration maximises) runs the rest of the passes. One start per component stayed off the main
-    direction now and then: a simulated 50/50 set (6,000 particles, noise 3) had one half set in 20 seeds classified at
-    chance (half-set r 0.30 instead of 0.95); four starts: 20 of 20 right, r 0.95. Variability start ~1.5x the time
-    (CB1 91k, K 4: 11 -> 17 s, half-set check 7 -> 10 s); one-state sets stay unreproduced
-    (simulated r 0.01-0.04, CB1 r <= 0.02).
+    unimodal cloud). var_starts / var_probe: each variability component starts from var_starts random directions,
+    var_probe passes each, and the one with the largest variance beyond the noise along it (which the power
+    iteration maximises) runs the rest of the passes: a single random start can stay off the main direction.
 
-    Not tried with success: a coarse-to-fine E-step, the PCA at 20 / 30 A, a measured
-    self-term taken out of each row's own class (= cross_half: collapse), classes as the consensus plus a
-    half-set-filtered difference (no collapse, no gain - while each particle was in its references; with loo_folds it
-    is diff_filter), soft EM with or without priors. Even from the true maps the
+    Even from the true maps the
     hard iterations drift from the true labels at low SNR (noise 10: ARI 0.27 after one E-step, 0.02 - 0.11 at the
     end): classes mix, their difference shrinks, assignments get worse. Whether the classes are in the data at all
     is half_reproducibility's question.
 
     var_res_a (None: res_a): the variability start's components (variability_labels)
     are found from the frequencies to var_res_a only; the E-step keeps res_a. The power iteration finds the top
-    eigenvectors of the residuals' covariance, and with many frequencies a state held by few particles stays below
-    the noise's own top directions: in a simulated heterogeneity benchmark, a 95/5
-    two-state set of 40,000 particles - at 8 A the first component split it 50/50 by noise (ARI 0.00, then frozen), at
-    20 A it found the minority (ARI 0.62, 1,646 of 2,000 particles; one seed, development run). The Class3D job's
+    eigenvectors of the residuals' covariance, and with many frequencies a state held by few particles can stay below
+    the noise's own top directions; the coarser band holds more of its signal per frequency. The Class3D job's
     default (Class3DSettings version 2); a value not coarser than res_a is the start over res_a. The start then works
-    at its own box (Nyquist just beyond var_res_a): the same frequencies, ~5x less time (variability_labels).
+    at its own box (Nyquist just beyond var_res_a): the same frequencies on a smaller box (variability_labels).
 
     loo_folds (RESEARCH, 0 = off): every row is compared with references that hold none of its own noise - the
     particles are split into loo_folds random folds (a particle's copies in one fold), and a row of fold f is scored
@@ -527,12 +513,8 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
     class from its core only - the rows whose mixture posterior of their class is at least start_core (and the rows reseed_small moved);
     the other rows enter from the first E-step on. 0: every row. A starting class that holds a small state together
     with the edge of a large state makes a reference partly like the large state, which then gathers more of it every
-    iteration (EMPIAR-10076's 1.8 % class: 1,917 -> 2,871 particles in 3 iterations, from the 37 % class; started from
-    the published labels the EM keeps it clean). Not a default: without START_CORE_MIN, with more classes than states
-    the spare classes' cores were empty and the classification collapsed into one class (held-out spike 95 / 5 and TRPV1
-    90 / 10 at K 4: ARI 0.786 / 0.978 -> 0.000 / 0.007); with it (v2), level with the default on eight new held-out
-    arms (70S and TmrAB pairs at 90 / 10 and 97 / 3, K 2 and 4) - EMPIAR-10076 K 5 minority F1 0.531 -> 0.711 (6 seeds,
-    development) did not carry over.
+    iteration. Not a default. START_CORE_MIN keeps the cores of spare classes (more classes than states) from being
+    empty.
     estep_mask / init_lowpass (RESEARCH): the E-step's images with the alignment circle (default) or as loaded;
     init_maps low-passed to res_a (default) or not.
 
@@ -572,8 +554,8 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
     NF = int(loo_folds or 0)
     if NF == 1 or NF < 0:
         raise ValueError("loo_folds: 0 (off) or at least 2 folds")
-    if min_change is None:      # with folds ~0.5 % of the particles flip between folds' references every iteration
-        min_change = 0.01 if NF else 0.005      # (m4: 15 - 25 iterations at 0.005, ARI flat after ~6)
+    if min_change is None:      # with folds some particles flip between folds' references every iteration
+        min_change = 0.01 if NF else 0.005
     fold_r = None
     if NF:              # every row of one physical image (symmetry copies, repeated indices) in one fold: they share its noise
         key_ = idx
@@ -656,8 +638,7 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
     s_best = torch.zeros((R, K), dtype=torch.long, device=dev)   # chosen relax copy per row and class
     if ll_scale is None:        # share of the box inside the particles' soft circular mask (engine._load)
         # (the 3D jobs' images carry the box-edge window and _fetch_align's 1.5 x radius circle instead, a larger
-        # share - e.g. 0.67 vs 0.40 for the test mixture at diameter 170 A - but that calibrated worse there: mean max
-        # posterior 0.989 at accuracy 0.978, against 0.973 with this; soft 0.984 / 0.971 against 0.962 / 0.975)
+        # share; the factor is the particles' circular mask's)
         B_ = getattr(clf, "B_full", None)
         r_px = clf.radius_a / clf.apix_full if B_ else 0
         ll_scale = min(1.0, math.pi * (r_px + 0.025 * B_) ** 2 / B_ ** 2) if B_ else 1.0
@@ -930,11 +911,12 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
         return refs, res
 
     def variability_labels(n_comp: int, n_it: int = 10) -> torch.Tensor:
-        """Starting labels from the main directions of variability (EM-PCA, Punjani & Fleet 2021): every
-        row's residual against the consensus (scaled per row), r_i = x_i - s_i CTF P_C, and components D found one at a
-        time by alternating c_i = <r_i, CTF P_D> / |CTF P_D|^2 and D = the reconstruction of c_i r_i (weights c_i^2
-        CTF^2) - power iteration on the covariance of the residuals, every particle at once. The coefficients are
-        clustered (k-means, K clusters). A mixture whose classes differ by little signal is found from the
+        """Starting labels from the main directions of variability: every row's residual against the consensus
+        (scaled per row), r_i = x_i - s_i CTF P_C, and components D found one at a time by a power iteration on the
+        debiased covariance of the whitened residuals (power: the second-moment operator without its diagonal,
+        scaled per shell by the sampling density; Katsevich et al. 2015, Anden & Singer 2018), every particle at
+        once. Each row's coefficient on a finished component is computed once, by least squares; the coefficients
+        are clustered (a Gaussian mixture or k-means, K clusters). A mixture whose classes differ by little signal is found from the
         difference all particles share, where EM from random subsets has to amplify noise first: 30/70 mixture at
         noise 5, 3 seeds: 0.54-0.85 from random subsets, see tests/test_class3d.py. The residuals are computed once
         (band only, fp16) and deflated by each component as it is found, so the images are read twice whatever
@@ -942,8 +924,7 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
         # var_res_a coarser than res_a: the components see the frequencies to var_res_a only, so the start works at
         # its own small box (Nyquist just beyond var_res_a, as be is for res_a): the same frequencies on the same
         # Fourier grid (a volume's grid step is 1 / (pad box_a) at any box), only the real-space masks are sampled
-        # coarser. e10076 (80.5k, K 5, box 118 -> 54, A5000): start 64 -> 12 s, check_halves 114 -> 60 s, ARI and
-        # half-set r per seed as before.
+        # coarser.
         kv = box_a / float(var_res_a) if (var_res_a and var_res_a > res_a) else kal
         small = bool(var_res_a and var_res_a > res_a and kv >= 2)     # (else the E-step box, unchanged)
         bv = min(be, 2 * int(math.ceil(kv + 6))) if small else be
@@ -1038,10 +1019,8 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
             log(f"[class3d] variability components from the frequencies to {var_res_a:g} A (E-step to {res_a:g} A)")
         # every row's residual at these weights, kept for all the passes below (fp16, band only: on the GPU when it
         # fits, else pinned host memory) and deflated by each component once it is found - the images are read twice,
-        # not 1 + n_comp (n_it + 1) times, and the consensus and earlier components are not projected again.
-        # (INX-6 99.6k particles in host memory, K 4: 60 -> 35-42 s; HCN1 38.6k: 19 -> 14 s; a D2 set of 15.8k: 15 -> 11 s;
-        # same starting labels, same class resolutions. What is left is the
-        # n_comp x n_it insertions: at 12 A instead of res_a they were 2.4x faster, but the classes changed.)
+        # not 1 + n_comp (n_it + 1) times, and the consensus and earlier components are not projected again; the
+        # cost left is the n_comp x n_it insertions.
         on_gpu = gpu.is_gpu(dev) and R * Fb_ * 4 < 0.25 * _free(dev)
         store = torch.empty((R, Fb_, 2), dtype=torch.float16, device=dev if on_gpu else "cpu",
                             pin_memory=gpu.is_gpu(dev) and not on_gpu)
@@ -1065,12 +1044,21 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
             return torch.view_as_complex(store[sl].to(dev, non_blocking=True).float()) / sc
 
         def power(c, Dr, n_pass, final):
-            """n_pass passes of the power iteration for component c from direction Dr (each pass: coefficients of
-            every row against the current direction, then that direction's reconstruction from c_i r_i); final: the
-            last pass also keeps the coefficients' precision and deflates the residuals. Returns the last pass's
-            direction, the next direction and the chi^2 its coefficients explain, sum_i c_i^2 |CTF P_D|^2 / sigma^2
-            (the Rayleigh quotient that the power iteration maximises: the variance along the direction)."""
-            D, lam = None, 0.0
+            """n_pass passes of the power iteration for component c from direction Dr on the covariance of the
+            whitened residuals, each frequency's real and imaginary parts two coordinates (w = 1 / sigma^2, h the
+            half-plane weight): with u_i = sum h w Re(r_i^* M_i) (M_i = CTF P D) each pass applies the debiased
+            second-moment operator sum_i P^T CTF w (u_i r_i - w (Re(r_i)^2 Re(M_i) + j Im(r_i)^2 Im(M_i))) (the
+            diagonal left out: white noise has no off-diagonal second moment; insertion weighs the kx = 0 column by
+            h) and scales the result by one number per shell, the shell's mean sampling weight
+            (shell_scaled_solve: no per-voxel division, no per-row coefficient inside the iteration). Without its
+            diagonal the operator is indefinite: when a pass's result points against its direction (a negative
+            Rayleigh quotient) the iteration is shifted by the result's size, which keeps it from settling on a
+            direction of negative variance (not a guarantee of the largest positive eigenvalue: the shift comes
+            before the next pass's mask and filter). final: the last pass computes every row's coefficient on the
+            finished direction once (least squares on the fixed component), its precision, and deflates the
+            residuals. Returns the last pass's direction, the next direction and the Rayleigh quotient of the
+            debiased operator along it (the variance along the direction beyond the noise)."""
+            D, lam, shift = None, 0.0, 0.0
             for it_ in range(n_pass):
                 # project out the consensus and earlier components, unit norm, smooth like the consensus
                 V = Volume(bv, dev)
@@ -1090,11 +1078,16 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
                     r = residual(sl)
                     ctf, cb, e_t = ctf_rows(sl)
                     M = D.project(A[sl], band_) * (cb * e_t)
-                    m2 = (M.abs() ** 2 * isig).sum(1)
-                    ci = (r.conj() * M).real.mul(isig).sum(1) / m2.clamp_min(1e-20)
-                    coef[sl, c] = ci
-                    lam_t += (ci * ci * m2).sum()
+                    wh = isig * hwb_
+                    m2 = (M.abs() ** 2 * wh).sum(1)
+                    u = (r.conj() * M).real.mul(wh).sum(1)            # <r_i, CTF P D> / sigma^2
+                    # the diagonal of the real second moments: Re(r)^2 Re(M) + j Im(r)^2 Im(M)
+                    dg = torch.complex(r.real ** 2 * M.real, r.imag ** 2 * M.imag)
+                    lam_t += (u * u - (r.real ** 2 * M.real ** 2 + r.imag ** 2 * M.imag ** 2).mul(
+                        isig * wh).sum(1)).sum()
                     if last:
+                        ci = u / m2.clamp_min(1e-20)  # the row's coefficient on the finished component, once
+                        coef[sl, c] = ci
                         # precision of the coefficient: the masked images hold ll_scale of their coefficients
                         # independently; the half plane counts each frequency with its mate (hwb)
                         prec[sl, c] = 2 * ll_scale * (M.abs() ** 2 * isig * hwb_).sum(1)
@@ -1102,25 +1095,28 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
                             store[sl].copy_(torch.view_as_real((r - ci[:, None] * M) * sc).half())
                         continue
                     xf = torch.zeros((len(r), bv * (bv // 2 + 1)), dtype=torch.complex64, device=dev)
-                    xf[:, band_flat] = ci[:, None] * cb * e_t.conj() * (r if vband is None else r * vband)
-                    acc.insert(xf.view(len(r), bv, bv // 2 + 1), (ci[:, None, None] ** 2) * ctf * ctf, A[sl], kmax=kins,
-                               ops=ins_ops(acc.pad))
+                    xf[:, band_flat] = cb * e_t.conj() * isig * (u[:, None] * r - isig * dg)
+                    acc.insert(xf.view(len(r), bv, bv // 2 + 1), ctf * ctf, A[sl], kmax=kins, ops=ins_ops(acc.pad))
                 lam = float(lam_t)
                 if not last:
                     if ins_ops(acc.pad) is None:
                         acc.symmetrize(ops)
-                    _regularise_solve(acc, 0.02)
+                    shell_scaled_solve(acc)
                     acc.free_acc()
                     screw(acc, bv)
-                    Dr = acc.real()
+                    Dn = D.real()
+                    y = acc.real()
+                    dd = (Dn * Dn).sum().clamp_min(1e-30)
+                    if float((Dn * y).sum()) < 0:     # toward a negative eigenvalue: shift by the result's size
+                        shift = max(shift, 1.1 * float(y.norm() / dd.sqrt()))
+                    Dr = y + shift * Dn
                 del acc
             return D, Dr, lam
 
         n_probe = max(1, min(var_probe, n_it))
         for c in range(n_comp):
             # several random starts, each a few passes, the one along which the residuals vary most goes on: one
-            # power iteration from one random start sometimes stayed off the main direction for all n_it passes
-            # (a two-state 50/50 set, one half set: 1 start in 20 gave no split)
+            # power iteration from one random start can stay off the main direction for all n_it passes
             starts = []
             for s_ in range(max(1, var_starts)):
                 Dr0 = torch.randn((be,) * 3, generator=gD).to(dev)
@@ -1132,7 +1128,7 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
             del starts
             D, _, lam = power(c, Dr, n_it - n_probe + 1, True)
             if len(lams) > 1:
-                log(f"[class3d] variability component {c + 1}: {len(lams)} starts, explained chi2 after {n_probe} "
+                log(f"[class3d] variability component {c + 1}: {len(lams)} starts, variance beyond the noise after {n_probe} "
                     f"passes " + " / ".join(f"{l_:.4g}" for l_ in lams) + f" -> {lam:.4g}")
             comps.append(D)
             sd = float(coef[:, c].std())
@@ -1160,7 +1156,7 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
             core = (conf >= float(start_core)) | (out_ != lab)
             # a class whose core is too small for a first reconstruction (START_CORE_MIN) starts from all its rows:
             # with more classes than states the spare classes' posteriors are spread and their cores empty, and from
-            # empty references every particle went to the one class that had a core (held-out K 4: one class of 99.8 %)
+            # empty references every particle would go to the one class that had a core
             n_min = max(START_CORE_MIN[0], int(math.ceil(START_CORE_MIN[1] * R)))
             n_core = torch.bincount(out_[core], minlength=K)
             small = (n_core < n_min)[out_]
@@ -1337,7 +1333,7 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
         if classify.on_iteration is not None:         # (research / diagnostics: the labels of every iteration)
             classify.on_iteration(it, z, ll)
         W = post if soft or T > 1.0 + 1e-6 else F.one_hot(z, K).float()   # hard once annealed: hard from a random
-                                                                          # start splits by the noise (0.53 vs 0.97)
+                                                                          # start splits by the noise
         if priors:
             pi = (W.mean(0) + 1e-4 / K)
             pi = pi / pi.sum()
@@ -1418,7 +1414,7 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
     log(f"[class3d] final maps (box {bf}): " + ", ".join(
         f"class {k + 1} {int((z == k).sum())} ({res_f[k]:.2f} A)" if res_f[k] == res_f[k] else f"class {k + 1} empty"
         for k in range(K)) + f" ({since(t0):.1f}s)")
-    if live:        # (no resolution: res_f is the sphere's, not what the job reports - ~8 vs ~2.7 A in a focused run)
+    if live:        # (no resolution: res_f is the sphere's, not what the job reports)
         _live("class3d", it, it, [m if m is not None else torch.zeros((bf,) * 3) for m in maps], [None] * K,
               box_a / bf, counts=torch.bincount(z, minlength=K).tolist())
     return Class3DResult(z=z.cpu(), post=post.cpu(), A=Az.cpu(), fit=fit.cpu(), maps=maps, halves=halves, fsc=fscs,
@@ -1546,11 +1542,9 @@ class Class3DSettings:
                                     # at its pose before comparing (signal subtraction on the fly); off for particles
                                     # that are already subtracted (e.g. a Subtract job)
     init: str = "variability"       # starting classes: "variability" (particles clustered along the main directions of
-                                    # variability of their residuals against the consensus, EM-PCA), "random"
+                                    # variability of their residuals against the consensus), "random"
                                     # (random particle subsets) or "consensus" (the consensus map low-passed to
-                                    # res_a, independent noise per class). Simulated 30/70 mixture, noise 3 / 4 / 5:
-                                    # variability 0.98 / 0.93 / 0.85 of particles right (true maps: 0.98 / 0.94 /
-                                    # 0.90), random 0.97 / 0.83 / 0.59 (3 seeds). Variability classes are cut by a
+                                    # res_a, independent noise per class). Variability classes are cut by a
                                     # Gaussian mixture of the coordinates with their measurement noise (mixture_starts),
                                     # not k-means: k-means cut a one-population cloud into equal classes
     sym: str = "C1"                 # point-group symmetry imposed on the class maps, the user's choice (never applied unless the user states it)
@@ -1561,24 +1555,13 @@ class Class3DSettings:
     var_res_a: float = 20.0         # variability start: its components from the frequencies to this resolution (A)
                                     # only (the E-step stays at res_a); 0, or a value not coarser than res_a: to
                                     # res_a (the start of version-1 jobs). With many frequencies a state of few
-                                    # particles stays below the noise's own main directions (heterogeneity benchmark,
-                                    # 40,000 particles at SNR 0.01, ARI mean of 3 seeds, 0 -> 20: 95/5 0.000 -> 0.643,
-                                    # 80/20 0.605 -> 0.815, 50/50 0.755 -> 0.799, 60/30/10 0.208 -> 0.596,
-                                    # EMPIAR-10076 0.687 -> 0.740; job time the same,
-                                    # paired on one GPU: 50/50 16-18 s, 95/5 18-23 s)
+                                    # particles can stay below the noise's own main directions
     loo_folds: int = 8              # every particle is compared with class references made without its own fold of the
                                     # particles (this many random folds, all copies of one image in one fold; 0: with
                                     # every particle, as older jobs ran).
-                                    # A particle inside its class's reference favours that class by its own noise
-                                    # (1.7 - 2.9 nats at 20,000 a class), which held whatever the first E-step gave. With
-                                    # diff_filter (heterogeneity benchmark, ARI mean of 3 seeds, before / after): 50/50
-                                    # 0.799 / 0.811, 80/20 0.815 / 0.827, 95/5 0.643 / 0.822, 60/30/10 0.596 / 0.645;
-                                    # held out 90/10 hinge 0.448 / 0.607, 95/5 0.347 / 0.793; EMPIAR-10180 by cryoDRGN's
-                                    # latent coordinates better (kNN excess 0.41 -> 0.48); EMPIAR-10076 (4 seeds) 0.758 ->
-                                    # 0.747 (starts that merge its 1.8 % class: split_merge). Without a focus mask only (with one: as before;
-                                    # inside a small mask the self-term is small and the folds cost the smaller class).
-                                    # Job time (idle protocol, median of 3, RTX PRO 4000 Blackwell): 50/50 14.1 -> 17.9 s,
-                                    # 95/5 17.0 -> 34.1 s, 60/30/10 20.9 -> 32.1 s, EMPIAR-10076 (80k, K 5) 120.2 -> 140.9 s
+                                    # A particle inside its class's reference favours that class by its own noise,
+                                    # which holds whatever the first E-step gave. Without a focus mask only (inside a
+                                    # small mask the self-term is small)
     diff_filter: bool = True        # each class's reference = the classes' mean + its difference from the mean filtered
                                     # by that difference's own half-set FSC (its Wiener filter): noise one class's map
                                     # has and the others' not entered every comparison at every frequency (references
@@ -1588,25 +1571,17 @@ class Class3DSettings:
     split_merge: int = 0            # with loo_folds and 3 or more classes: up to this many moves after the EM - the two
                                     # classes that cost least to merge become one and a class whose own particles hold two
                                     # populations (BIC) becomes two, the EM again from there (at most 8 iterations) - each
-                                    # kept only when the particles fit better held out. EMPIAR-10076 K 5, a start that
-                                    # merged the 1.8 % class: 0.683 -> 0.831 with 2; EMPIAR-10180 K 3: worse by
-                                    # cryoDRGN's latent coordinates (kNN excess 0.49 -> 0.37) at 2x the time. 0: none
+                                    # kept only when the particles fit better held out. 0: none
     soft: bool = False              # soft: every particle in every class weighted by its posterior; hard: in
-                                    # its best class only (posteriors are written either way). Hard was better on the
-                                    # simulated mixture: 0.93 vs 0.91 (noise 4), 0.85 vs 0.81 (noise 5)
+                                    # its best class only (posteriors are written either way)
     class_priors: str = "auto"      # the classes' populations as priors in the E-step (updated every iteration): "on";
                                     # "off": every class equally likely before the data; "auto": off for symmetry
                                     # copies (SymExpand poses, sym_expand), on otherwise. Copies of a partner at one of
-                                    # n sites are a lopsided problem (1 in n copies) on which the populations pull the
-                                    # rare copies into the large class: TRPV5 + calmodulin (EMPIAR-10256), K 4 copies
-                                    # in one site's mask - on: one class of 98.8 %; off: a class of 27 % with
-                                    # calmodulin at 0.964 of the channel's density there (cryoSPARC's copies 0.923);
-                                    # HCN1 copies with a damaged CNBD in 30 %: the damaged class holds 66 % of them at
-                                    # 75 % purity (on: 25 % at 93 %); simulated calmodulin copies 0.994 / 1.0 either way
+                                    # n sites are a lopsided problem (1 in n copies) on which the populations can pull
+                                    # the rare copies into the large class
     check_halves: bool = True       # classify each gold-standard half set on its own too and say whether the class
                                     # differences come back (half_reproducibility; about twice the classification time;
-                                    # symmetry-expanded copies too, each in its particle's half). Simulated 30/70 two-state sets: r 0.72 (K 2) / 0.68 + three
-                                    # noise splits at 0.11 - 0.13 (K 4); without a second state 0.00 - 0.06
+                                    # symmetry-expanded copies too, each in its particle's half)
     halves_own_subtraction: bool = True  # with check_halves, a focus mask and subtract: each half set's check subtracts
                                     # its own half map of the reference (made from that half alone), not the full
                                     # consensus - which holds the other half's noise, so the two checks were not
@@ -1642,9 +1617,8 @@ class Class3DSettings:
     helical_z_percentage: float = 0.3   # ... central part of the box the symmetry is imposed from (and the FSC's)
     helical_classes: str = "filament"   # ... the unit that gets a class: "filament" (its segments' evidence summed: a
                                     # filament is one state), "window" (a stretch of helical_class_window_a along it) or
-                                    # "segment". Synthetic decorated / bare mixture at noise 4: segment 0.990 of
-                                    # segments right, filament 1.000 (half-set reproducibility r 0.41 -> 0.68); one
-                                    # state, random start: segment 883 / 17, filament 900 / 0
+                                    # "segment". Synthetic one-state set, random start: segment 883 / 17, filament
+                                    # 900 / 0
     helical_class_window_a: float = 0.0    # ... window length (A) for helical_classes "window"
 
     @classmethod
@@ -1669,9 +1643,7 @@ def sym_expand_hint(mask, sym_expand, sym, poses_sym, poses_type=""):
     symmetry the poses were refined in) and sym_expand is off; None otherwise. Never a detected symmetry: only the
     user's. Why: a particle aligned to another symmetry copy has its region elsewhere than the mask, so in C1 it is
     classified by the wrong region (masked test bed: a C1
-    consensus of a D2 particle put 8 - 62 % of an asymmetric state's particles at another copy; sym_expand D2 raised
-    focused Class3D from ARI 0.405 to 0.536 at 5 % of the mass, 0.641 -> 0.774 at 10 %, 0.496 -> 0.765 for a 15 deg
-    hinge)."""
+    consensus of a D2 particle put 8 - 62 % of an asymmetric state's particles at another copy)."""
     if not str(mask or "").strip() or str(sym_expand or "").strip() or poses_type == "SymExpand":
         return None
     stated = [str(g).strip().upper() for g in (poses_sym, sym) if str(g or "").strip().upper() not in ("", "C1")]
@@ -1801,7 +1773,7 @@ def _half_consensus(project, rj, qj, poses_halves, cons, b, apix, rf, log):
 def loo_args(s, focus, rows) -> dict:
     """classify's loo_folds / diff_filter / split_merge from the settings: without a focus mask only (inside a small
     mask the self-term is small - one E-step from the true partition with it 0.467, without 0.458 on the test bed's 5 %
-    region - and the folds cost the smaller class: o50 0.217 -> 0.199); split_merge with one row per particle."""
+    region); split_merge with one row per particle."""
     if focus is not None:
         return dict(loo_folds=0, diff_filter=False, split_merge=0)
     return dict(loo_folds=int(s.loo_folds), diff_filter=bool(s.diff_filter),
@@ -2024,8 +1996,8 @@ def run_class3d(project, job, log=print) -> dict:
                           max_posterior_hist=posterior_hist(post, z, k),
                           # resolution_a: the class's headline, as Refine3D's - the corrected FSC in its solvent mask
                           # (the curve its map is weighted by); the particle sphere's (classify's) beside it, and the
-                          # headline only where no mask FSC was measured. Before: the sphere's, which in a focused,
-                          # symmetry-expanded run read 7.4-9.1 A for classes whose mask FSC was 2.6-2.9 A
+                          # headline only where no mask FSC was measured (in a focused, symmetry-expanded run the
+                          # sphere's can read far coarser than the mask's)
                           resolution_a=(round(r_c, 2) if r_c == r_c else
                                         round(r.res[k], 2) if r.res[k] == r.res[k] and nk >= min_n else None),
                           resolution_sphere_a=round(r.res[k], 2) if r.res[k] == r.res[k] and nk >= min_n else None,

@@ -89,7 +89,7 @@ Code b9b8a0130, the whole `tests/` folder with `CELERIS_DEVICE` unset (MPS), 3 p
 
 | Cause | Tests | Class | Outcome |
 |---|---|---|---|
-| float64 tensors made or cast on the MPS device (Metal has no float64): tomogram dose filter (90 tests), Subtract, helical symmetry scores and search grid, Class3D's held-out log-likelihood, TM FDR, particle weights, tomogram TM, STA refinement terms, frame defocus, gain estimate, elastic composite, tilt-series peaks, helical scan, STA3D dose weights, symmetry hint, ab initio mask kernel, unexplained density, Modes3D covariance sums | 252 | product bug on MPS | fixed (`gpu.wide` / `gpu.exact`); the rerun reached five more such places (particle-weight prior grid, tomogram CTF refinement sums, tomogram TM rotation, gain-estimate maps and solve, multi-body posteriors), also fixed |
+| float64 tensors made or cast on the MPS device (Metal has no float64): tomogram dose filter (90 tests), Subtract, helical symmetry scores and search grid, Class3D's held-out log-likelihood, TM FDR, particle weights, tomogram TM, STA refinement terms, frame defocus, gain estimate, tilt-series peaks, helical scan, STA3D dose weights, symmetry hint, ab initio mask kernel, unexplained density, Modes3D covariance sums | 252 | product bug on MPS | fixed (`gpu.wide` / `gpu.exact`); the rerun reached five more such places (particle-weight prior grid, tomogram CTF refinement sums, tomogram TM rotation, gain-estimate maps and solve, multi-body posteriors), also fixed |
 | MPS's QR stops the process (MPSNDArray assertion) above 32,768 rows: Modes3D's half-set comparison | 13 (12 after one worker crash, repeated) | product bug on MPS | fixed: `gpu.qr` on the host for tall matrices; test_portability allows no other `linalg.qr` |
 | maps on the CPU, masks on the GPU in the symmetry check; `torch.cuda` in `doctor.py` | 3 | product bugs | already fixed on the merge branch |
 | the macOS failures of the CPU lists above (`/proc`, process identity, page sizes, dashboard start, tolerance edges) | 20 | macOS, not the GPU | as in the CPU section |
@@ -105,8 +105,7 @@ Modes3D (6 tests: float64 on the device in its Rayleigh-Ritz start, line search 
 search (10 tests: float64 lattice and phase grids on the device) were then moved to `gpu.exact` / the host for MPS:
 test_covmodes and test_modes 17 passed, test_helsearch_model all passed on the M5 Pro; on an RTX A4500 the three files
 gave 32 passed with and without the change. Still failing on MPS: two helical-refinement tests of start poses outside
-the priors, two elastic-registration tests (the halves' independence and the classifier state), and the omit-composite
-limit above; these need a check of their numerics on MPS, not done here.
+the priors and the omit-composite limit above; these need a check of their numerics on MPS, not done here.
 
 Final check on the release candidate's code (48c6bb2ac, PyTorch 2.15.0 installed as the guide describes for macOS 15
 and later), the 74 files plus test_safeload_scan, test_dashboard_hardening and test_structor_start, 3 workers: 1,100

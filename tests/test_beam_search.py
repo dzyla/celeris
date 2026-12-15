@@ -3,9 +3,9 @@
 # Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
 # terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
-"""fastsearch.bounded_search (Refine3D global_method "bounded"): on images made from the reference at known poses, the
-bounded search (screen at a coarse band, survivors refined coarse to fine) returns the exhaustive search's best pose,
-and both find the true one. Runs on the CPU (the levels' torch scoring path) in a few seconds."""
+"""fastsearch.beam_search (Refine3D global_method "beam"): on images made from the reference at known poses, the
+beam search (screen at a coarse band, the best candidates refined coarse to fine) returns the exhaustive search's best
+pose, and both find the true one. Runs on the CPU (the levels' torch scoring path) in a few seconds."""
 from types import SimpleNamespace
 
 import torch
@@ -56,35 +56,35 @@ def _angle(Aa, Ab):
     return torch.rad2deg(torch.arccos(c.clamp(-1, 1)))
 
 
-def test_bounded_search_returns_the_exhaustive_argmax():
+def test_beam_search_returns_the_exhaustive_argmax():
     clf, refs, A_true, half = _case()
     n = len(A_true)
     idx = torch.arange(n)
     A0 = torch.eye(3).expand(n, 3, 3).clone()                     # the start pose carries nothing (identity)
     t0 = torch.zeros(n, 2)
     common = dict(clf=clf, idx=idx, A=A0, t=t0, refs=refs, half=half, res_a=10.0, step_deg=10.0, log=lambda *a: None)
-    Ae, lle, _, te = fs.bounded_search(**common, exhaustive=True)
-    opts = fs.BoundedOptions(screen_res_a=20.0, level_res_a=(14.0,), keep=(8, 4), polish_keep=(4, 2, 1),
-                             final_step_deg=1.5)
-    Ab, llb, _, tb = fs.bounded_search(**common, opts=opts)
+    Ae, lle, _, te = fs.beam_search(**common, exhaustive=True)
+    opts = fs.BeamOptions(screen_res_a=20.0, level_res_a=(14.0,), keep=(8, 4), polish_keep=(4, 2, 1),
+                          final_step_deg=1.5)
+    Ab, llb, _, tb = fs.beam_search(**common, opts=opts)
     d_ex = _angle(Ae, A_true)
     assert float(d_ex.max()) < 4.0, d_ex                         # the exhaustive search finds the true poses
     d = _angle(Ab, Ae)
-    assert float(d.max()) < 2.0, d                               # the bounded search returns the same pose
+    assert float(d.max()) < 2.0, d                               # the beam search returns the same pose
     assert float((llb - lle).abs().max()) < 0.05 * float(lle.abs().max()) + 1e-3
     assert float((tb - te).norm(dim=1).max()) < 1.0              # and the same shift (A)
 
 
 def test_low_band_weight_changes_the_objective_not_the_answer_here():
-    """The deciding objective with the band coarser than 10 A weighted 0.25 (BoundedOptions.low_weight): on clean
+    """The deciding objective with the band coarser than 10 A weighted 0.25 (BeamOptions.low_weight): on clean
     synthetic images the same true poses; the returned scores are that objective's (lower than the likelihood's)."""
     clf, refs, A_true, half = _case(n=12, seed=7)
     n = len(A_true)
     common = dict(clf=clf, idx=torch.arange(n), A=torch.eye(3).expand(n, 3, 3).clone(), t=torch.zeros(n, 2), refs=refs,
                   half=half, res_a=8.0, step_deg=10.0, log=lambda *a: None)
     base = dict(screen_res_a=20.0, level_res_a=(12.0,), keep=(8, 4), polish_keep=(4, 2, 1), final_step_deg=1.5)
-    A1, ll1, _, _ = fs.bounded_search(**common, opts=fs.BoundedOptions(**base))
-    A2, ll2, _, _ = fs.bounded_search(**common, opts=fs.BoundedOptions(**base, low_weight=0.25))
+    A1, ll1, _, _ = fs.beam_search(**common, opts=fs.BeamOptions(**base))
+    A2, ll2, _, _ = fs.beam_search(**common, opts=fs.BeamOptions(**base, low_weight=0.25))
     assert float(_angle(A1, A_true).max()) < 4.0
     assert float(_angle(A2, A_true).max()) < 4.0
     assert bool((ll2 < ll1).all())
@@ -95,18 +95,18 @@ def test_current_pose_is_not_a_candidate_by_default():
     nothing - the candidates come from the whole grid only."""
     clf, refs, A_true, half = _case(n=10, seed=9)
     n = len(A_true)
-    opts = fs.BoundedOptions(screen_res_a=20.0, level_res_a=(14.0,), keep=(8, 4), polish_keep=(4, 2, 1),
-                             final_step_deg=1.5)
+    opts = fs.BeamOptions(screen_res_a=20.0, level_res_a=(14.0,), keep=(8, 4), polish_keep=(4, 2, 1),
+                          final_step_deg=1.5)
     kw = dict(clf=clf, idx=torch.arange(n), t=torch.zeros(n, 2), refs=refs, half=half, res_a=10.0, step_deg=10.0,
               log=lambda *a: None, opts=opts)
-    Aa, lla, _, _ = fs.bounded_search(A=A_true.clone(), **kw)
-    Ab, llb, _, _ = fs.bounded_search(A=torch.eye(3).expand(n, 3, 3).clone(), **kw)
+    Aa, lla, _, _ = fs.beam_search(A=A_true.clone(), **kw)
+    Ab, llb, _, _ = fs.beam_search(A=torch.eye(3).expand(n, 3, 3).clone(), **kw)
     assert torch.allclose(Aa, Ab, atol=1e-5)
     assert torch.allclose(lla, llb, rtol=1e-5, atol=1e-4)
 
 
 def test_smaller_neighbourhoods_and_fewer_survivors_find_the_same_poses():
-    """BoundedOptions level_children (7 / 15 poses per survivor instead of 27) and topk_factor: cheaper levels return the
+    """BeamOptions level_children (7 / 15 poses per survivor instead of 27) and topk_factor: cheaper levels return the
     default search's best pose on this easy case, and the neighbourhoods are what they say."""
     R7, R15, R27 = fs._neighbours(2.0, 7), fs._neighbours(2.0, 15), fs._neighbours(2.0, 27)
     assert R7.shape == (7, 3, 3) and R15.shape == (15, 3, 3) and R27.shape == (27, 3, 3)
@@ -122,14 +122,14 @@ def test_smaller_neighbourhoods_and_fewer_survivors_find_the_same_poses():
     common = dict(clf=clf, idx=torch.arange(n), A=torch.eye(3).expand(n, 3, 3).clone(), t=torch.zeros(n, 2), refs=refs,
                   half=half, res_a=10.0, step_deg=10.0, log=lambda *a: None)
     base = dict(screen_res_a=20.0, level_res_a=(14.0,), keep=(16, 8), final_step_deg=1.5)
-    A0, ll0, _, _ = fs.bounded_search(**common, opts=fs.BoundedOptions(**base))
+    A0, ll0, _, _ = fs.beam_search(**common, opts=fs.BeamOptions(**base))
     for o in (dict(level_children=(27, 15)), dict(level_children=(27, 7)), dict(children=15)):
-        A1, ll1, _, _ = fs.bounded_search(**common, opts=fs.BoundedOptions(**base, **o))
+        A1, ll1, _, _ = fs.beam_search(**common, opts=fs.BeamOptions(**base, **o))
         assert float((_angle(A1, A0) < 3.0).float().mean()) >= 0.9
         assert float(_angle(A1, A_true).median()) < 2.5
     # topk: fewer survivors carried between the levels still return topk distinct poses, the best one the same
-    Ak, llk, _, tk = fs.bounded_search(**common, opts=fs.BoundedOptions(**base), topk=3, top_min_deg=8.0)
-    Af, llf, _, tf = fs.bounded_search(**common, opts=fs.BoundedOptions(**base, topk_factor=1.0), topk=3, top_min_deg=8.0)
+    Ak, llk, _, tk = fs.beam_search(**common, opts=fs.BeamOptions(**base), topk=3, top_min_deg=8.0)
+    Af, llf, _, tf = fs.beam_search(**common, opts=fs.BeamOptions(**base, topk_factor=1.0), topk=3, top_min_deg=8.0)
     assert Af.shape == (n, 3, 3, 3) and bool((llf[:, :-1] >= llf[:, 1:]).all())
     assert float((_angle(Af[:, 0], Ak[:, 0]) < 3.0).float().mean()) >= 0.9
 
@@ -194,14 +194,14 @@ def test_score_rows_blocks_give_the_unblocked_reduction():
     assert torch.allclose(s9[(1 + 1) * 3 + 0 + 1], ey) and torch.allclose(s9[1 * 3 + 0], ex.conj())
 
 
-def test_bounded_search_levels_stay_within_a_small_budget(monkeypatch):
+def test_beam_search_levels_stay_within_a_small_budget(monkeypatch):
     """With little free memory (fastsearch._free mocked) every block of the levels' torch scoring holds at most the
     planned share of it (SCORE_ROWS_SHARE), the blocks are smaller than a level's rows, and the search returns what
     it returns with ample memory."""
     clf, refs, A_true, half = _case(n=12, seed=11)
     n = len(A_true)
-    opts = fs.BoundedOptions(screen_res_a=20.0, level_res_a=(14.0,), keep=(8, 4), polish_keep=(4, 2, 1),
-                             final_step_deg=1.5)
+    opts = fs.BeamOptions(screen_res_a=20.0, level_res_a=(14.0,), keep=(8, 4), polish_keep=(4, 2, 1),
+                          final_step_deg=1.5)
     kw = dict(clf=clf, idx=torch.arange(n), A=torch.eye(3).expand(n, 3, 3).clone(), t=torch.zeros(n, 2), refs=refs,
               half=half, res_a=10.0, step_deg=10.0, log=lambda *a: None, opts=opts)
     seen = []
@@ -211,13 +211,13 @@ def test_bounded_search_levels_stay_within_a_small_budget(monkeypatch):
         seen.append(tuple(P.shape))
         return real(P, q, c2, E9)
     monkeypatch.setattr(fs, "_score_block", spy)
-    A0, ll0, _, t0 = fs.bounded_search(**kw)
+    A0, ll0, _, t0 = fs.beam_search(**kw)
     n_ample = len(seen)
     assert seen and max(r for r, _, _ in seen) > 8               # ample memory: a level's rows in one block
     small = 4e6
     monkeypatch.setattr(fs, "_free", lambda dev: small)
     seen.clear()
-    A1, ll1, _, t1 = fs.bounded_search(**kw)
+    A1, ll1, _, t1 = fs.beam_search(**kw)
     budget = fs.SCORE_ROWS_SHARE * small
     assert seen
     for r, J, F in seen:
@@ -225,3 +225,18 @@ def test_bounded_search_levels_stay_within_a_small_budget(monkeypatch):
     assert len(seen) > n_ample                                   # the levels' rows split into blocks
     assert torch.allclose(A1, A0, atol=1e-5)                    # the same poses (arccos is too coarse at 0 deg)
     assert torch.allclose(ll1, ll0, rtol=1e-5, atol=1e-4) and torch.allclose(t1, t0, atol=1e-4)
+
+
+def test_bounded_is_read_as_beam():
+    """global_method "bounded" (the beam search's earlier name, in stored jobs, scripts and calls) is coerced to "beam",
+    the form shows it as beam, and the job's references follow it."""
+    from celeris import citations as cit, uimeta
+    from celeris.jobs import Refine3DSettings
+    from celeris.jobspec import coerce
+    assert coerce(Refine3DSettings, {"global_method": "bounded"})["global_method"] == "beam"
+    assert coerce(Refine3DSettings, {"global_method": "beam"})["global_method"] == "beam"
+    assert coerce(Refine3DSettings, {"global_method": "grid"})["global_method"] == "grid"
+    assert uimeta.TYPES["Refine3D"]["fields"]["global_method"]["means"] == {"bounded": "beam"}
+    for m in ("beam", "bounded"):
+        assert "galaz_montoya2016" in cit.keys_for("Refine3D", {"global_method": m})
+    assert "galaz_montoya2016" not in cit.keys_for("Refine3D", {"global_method": "grid"})

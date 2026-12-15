@@ -47,7 +47,7 @@ made) and data/jNNN_contacts_fAA_fBB.json / .csv for frame 1 vs the last and eac
 any pair (and the per-step table) on request (GET /api/project/latent/morph/contacts[/steps] -> `request` /
 `request_steps`): what is not in a file yet is computed on the CPU in a process of its own (`start`: python -m
 celeris.morphcontacts ROOT JOB --what A-B | steps, one per job at a time, progress in data/NNN/contacts/progress.json,
-never in a request thread - an older job of 16k atoms and 10 frames takes ~100 s) and kept in data/NNN/contacts/; the
+never in a request thread) and kept in data/NNN/contacts/; the
 page polls. Jobs made before the floor have none (it needs a second fit of the anchor).
 """
 from __future__ import annotations
@@ -932,7 +932,7 @@ def steps(project, job, log=lambda *a: None, progress=None) -> dict:
 
 
 # ============================================ on request: in a process of its own (never in the dashboard's request threads)
-EST_S_PER_ATOM_FRAME = 6.2e-4   # the overview, one CPU thread: an older job of 15,930 atoms and 10 frames took ~98 s
+EST_S_PER_ATOM_FRAME = 6.2e-4   # the overview, one CPU thread: seconds per atom and frame
 EST_S_PER_ATOM_PAIR = 1.0e-4    # a comparison from the frames' files (two Frames read and measured)
 EST_START_S = 8.0               # the worker's imports
 

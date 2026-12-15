@@ -161,7 +161,7 @@ def project(tmp_path_factory):
     df = dfs[np.searchsorted(mids, movie)]
     z1 = (df - df.mean()) / df.std() + 0.5 * rng.normal(size=n)
     z2 = rng.normal(size=n)
-    mj = prj.new_job("Modes3D", dict(n_modes=2, filter_res_a=12.0, sym="C1", particles=ex.id, poses=ref.id, mask=None),
+    mj = prj.new_job("Modes3D", dict(method="covariance", n_modes=2, filter_res_a=12.0, sym="C1", particles=ex.id, poses=ref.id, mask=None),
                      [ex, ref], "K2")
     prj.table(mj, "particles").write(dict(uid=uid, mode_1=z1.astype(np.float32), mode_2=z2.astype(np.float32),
                                           scale=(1 + 0.1 * rng.normal(size=n)).astype(np.float32)), movie)

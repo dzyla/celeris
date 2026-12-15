@@ -145,7 +145,7 @@ def test_phase_columns_of_a_fitting_job(monkeypatch):
     rows = pd.DataFrame(dict(movie_id=[1, 2], meta=[json.dumps(dict(phase_shift_deg=42.5)), json.dumps({})]))
     prj = SimpleNamespace(root="/nonexistent/x", micrographs=lambda j: rows)
     job = SimpleNamespace(id=77, root="/nonexistent/x", params={"phase_plate": "fit"})
-    monkeypatch.setattr(pm, "_mem_phase", {("/nonexistent/x", 77, 3): 101.0})
+    monkeypatch.setattr(pm, "_mem_phase", {pm._phase_key("/nonexistent/x", 77, 3): 101.0})   # (abspath: C:\... on Windows)
     monkeypatch.setattr(pm, "_phase_cache", {})
     assert pm._phase_columns(prj, job, 1, 3)["phase_shift"].tolist() == [42.5] * 3
     assert pm._phase_columns(prj, job, 2, 2)["phase_shift"].tolist() == [0.0, 0.0]    # no fit: 0

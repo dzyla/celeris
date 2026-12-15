@@ -59,7 +59,7 @@ DEFAULTS = {("Class3D", "poses"): "Refine3D", ("Subtract", "mask"): "MaskCreate"
             ("TomoReconstructParticle", "stacks"): "TomoExtract", ("TomoCtfRefine", "stacks"): "TomoRefine3D",
             ("TomoPolish", "stacks"): "TomoRefine3D", ("TomoClass3D", "stacks"): "TomoRefine3D",
             ("SymExpand", "poses"): "Refine3D", ("SubParticles", "poses"): "Refine3D", ("Modes3D", "poses"): "Refine3D",
-            ("Manifold3D", "poses"): "Refine3D", ("PlaceMolecules", "particles"): "Refine3D",
+            ("PlaceMolecules", "particles"): "Refine3D",
             ("HeteroRefine", "references"): "Refine3D", ("DensityModify", "maps"): "Refine3D",
             ("BestMicrographs", "particles"): "Refine3D", ("RefineChain", "refine"): "Refine3D",
             ("Sieve", "refine"): "Refine3D", ("Polish", "refine"): "Refine3D", ("CtfRefine", "refine"): "Refine3D",

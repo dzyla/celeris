@@ -3,19 +3,19 @@
 # Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
 # terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
-"""Modes3D's two solvers - probabilistic PCA by EM (modes.solve, method ppca) and the low-rank covariance fit
-(covmodes.solve, method covariance) - on simulated particles with a known answer, same particles, same settings.
+"""Modes3D's solver - the low-rank covariance fit (covmodes.solve, method covariance) - on simulated particles with a
+known answer.
 
 Scenes (particles at their true poses):
   cont    tests/test_modes.py: a domain translated by u x 24 A, u ~ U(-1, 1); 3000 particles, box 64, SNR ~0.4
   states  the same domain at u = -1 / +1 (40 / 60 %): a two-cluster mixture on (z1, z2)
   noise   no motion: the modes must not reproduce between halves
   c5      a C5 particle whose five domains move together, solved in C5
-  easy / hard   scripts/manifold_eval.py's scenes (states + motion; hard: six assembly states and a swinging arm) at
+  easy / hard   scripts/hetero_scenes.py's scenes (states + motion; hard: six assembly states and a swinging arm) at
           --n particles and --snr
 Scores: |r(z1, u)| (cont / c5), mixture accuracy (states), half-set |cc| of each mode (two independent solves on the
 odd / even particles), for easy / hard the k-NN state accuracy, adjusted Rand index of a Gaussian mixture, motion R^2
-(manifold_eval.evaluate) and the maps at each group's mean coordinates vs the true maps; against the true covariance
+(hetero_scenes.evaluate) and the maps at each group's mean coordinates vs the true maps; against the true covariance
 (population of true maps, masked and low-passed as the solve's modes) the share of its top-K variance the modes
 capture and the subspace overlap; time and peak GPU memory per solve.
 
@@ -172,8 +172,8 @@ def scene_tm(name, method, kw, out):
     print(name, method, json.dumps(o), flush=True)
 
 
-def scene_mf(name, method, kw, a, out, cache={}):
-    import manifold_eval as me
+def scene_sim(name, method, kw, a, out, cache={}):
+    import hetero_scenes as me
     key = (name, a.n, a.snr)
     if key not in cache:
         scene = me.SCENES[name]()
@@ -210,10 +210,10 @@ def scene_mf(name, method, kw, a, out, cache={}):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--scenes", default="cont,states,noise,c5")
-    ap.add_argument("--methods", default="ppca,covariance")
+    ap.add_argument("--methods", default="covariance")
     ap.add_argument("--modes", type=int, default=3)
     ap.add_argument("--filter", type=float, default=12.0)
-    ap.add_argument("--iters", default="20,12", help="n_iter per method (ppca, covariance)")
+    ap.add_argument("--iters", default="12", help="n_iter (least-squares steps)")
     ap.add_argument("--n", type=int, default=20000)
     ap.add_argument("--snr", type=float, default=0.1)
     ap.add_argument("--box", type=int, default=64)
@@ -224,14 +224,14 @@ def main():
     a = ap.parse_args()
     meths = a.methods.split(",")
     _TAG[0] = a.tag
-    its = dict(zip(("ppca", "covariance"), [int(x) for x in a.iters.split(",")]))
+    its = dict(covariance=int(a.iters.split(",")[-1]))
     out = dict(settings=vars(a))
     for sc in a.scenes.split(","):
         for m in meths:
             extra = json.loads(a.cov) if a.cov and m == "covariance" else {}
             kw = dict(n_comp=a.modes, filter_res_a=a.filter, n_iter=its[m], **extra)
             if sc in ("easy", "hard"):
-                scene_mf(sc, m, kw, a, out)
+                scene_sim(sc, m, kw, a, out)
             else:
                 scene_tm(sc, m, kw, out)
             if a.out:

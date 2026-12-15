@@ -5,7 +5,15 @@ title: "Celeris: GPU cryo-EM processing in PyTorch"
 authors:
   - family-names: Zyla
     given-names: Dawid S.
-version: 0.4.0
+version: 0.4.1
+doi: 10.5281/zenodo.25214788
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25214788
+    description: "Every version of Celeris at Zenodo (each version's own DOI is listed there)"
+  - type: doi
+    value: 10.5281/zenodo.25214789
+    description: "Celeris 0.4.0, archived at Zenodo"
 repository-code: "https://github.com/dzyla/celeris"
 url: "https://dzyla.github.io/celeris"
 license: PolyForm-Noncommercial-1.0.0

@@ -334,7 +334,7 @@ def family(project: Project, job: Job, reg=None) -> int | None:
     return im.id if im is not None else None
 
 
-TIERS = (("Refine3D", "LocalRefine", "HeteroRefine", "Class3D", "ModeMaps", "Manifold3D"), ("InitialModel",))   # newest first in
+TIERS = (("Refine3D", "LocalRefine", "HeteroRefine", "Class3D", "ModeMaps"), ("InitialModel",))   # newest first in
 # the first tier that has one: an ab initio run made after the refinements is not "the newest alignments"; SymExpand /
 # Subtract / ImportParticles are taken only when chosen
 
@@ -432,7 +432,7 @@ def _route_class3d(project, j, mk, add, what="these copies"):
 
 def _route_expand(project, j):
     """The SymExpand job a route job's copies come from: each round's LocalRefine starts from its poses (the
-    consensus's) - from the previous round's, the poses drift a little more every round (wiki symmetry-relaxation)."""
+    consensus's)."""
     try:
         return project.ancestor(j, ("SymExpand",))
     except (ValueError, KeyError):

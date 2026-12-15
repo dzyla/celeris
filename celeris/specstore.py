@@ -772,7 +772,7 @@ class PackedSpectra:
             1, c["sh"][None].expand(len(ft), -1), m, "amax", include_self=True) / 127.0
         # the rows the 16-bit store rejects (a value beyond float16 once scaled: inf there) are rejected here too - a
         # corrupt image normalised to ~1e29 kept its row in int8 (finite scales) and overflowed every second moment
-        # (EMPIAR-10180: PPCA and covariance Modes3D both failed in their first eigh)
+        # (EMPIAR-10180: Modes3D failed in its first eigh)
         ok = torch.isfinite(s).all(1) & (s.amax(1) * 127.0 * self.scale_ <= F16_MAX)
         s = torch.where(s > 0, s, torch.ones_like(s))
         q = torch.round(a / s[:, c["sh"], None]).clamp_(-127, 127).to(torch.int8)

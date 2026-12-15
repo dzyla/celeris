@@ -174,7 +174,7 @@ def test_working_box_waits_refuses_reports_and_bounds(monkeypatch):
     monkeypatch.setattr(ab, "_box_alone", lambda dev, f: 20 * GB)
     with pytest.raises(engine.GpuMemoryShort):
         ab.working_box(clf, 2, 2, log=lambda *a: None)
-    # a box the caller asks no more than (elastic maps to map_res_a): sized and recorded against it
+    # a box the caller asks no more than (upto): sized and recorded against it
     monkeypatch.setattr(ab, "_box_free", lambda dev: _need(48) + 1)
     assert ab.working_box(clf, 2, 2, log=lambda *a: None, upto=48) == 48 and clf.working_box_cut is None
     monkeypatch.setattr(ab, "_box_free", lambda dev: 0.0)

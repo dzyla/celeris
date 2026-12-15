@@ -256,7 +256,7 @@ def cmd_simulate(a):
 
 # ------------------------------------------------------------------------------------------------- EMPIAR-10076
 def _load_pkl(path):
-    from manifold_real import load_pkl
+    from hetero_real import load_pkl
     return np.asarray(load_pkl(path))
 
 

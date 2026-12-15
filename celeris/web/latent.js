@@ -78,7 +78,7 @@ const STYLE = `
 // with its summary key latent_space: true
 const TYPES = ['Modes3D', 'ModeMaps'];
 function wants(j) {
-  if (!j || j.status !== 'finished') return false;
+  if (!j || j.status !== 'finished' || j.unavailable) return false;     // (a job type this version does not have)
   const s = j.summary || {};
   if (s.latent_space === true) return true;
   if (!TYPES.includes(j.type)) return false;
@@ -178,7 +178,7 @@ async function mount(st, o) {
     let m;
     try { m = await o.api('/api/project/latent/morph?job=' + encodeURIComponent(j.name)); } catch (e) { el.remove(); return; }
     if (!root.isConnected) return;
-    if (m.supported === false) { el.remove(); return; }    // (Manifold3D: no ModelMorph on its path's frames)
+    if (m.supported === false) { el.remove(); return; }    // (a latent job whose frames ModelMorph does not take)
     const rows = m.morphs.map(r => `<tr data-j="${esc(r.job)}" tabindex="0" title="${esc(r.job)}: open its page (the model played along the frames)"><td>${esc(r.job.slice(0, 3))}</td><td>${esc(r.status)}</td>
       <td>${r.max_displacement_a != null ? (+r.max_displacement_a).toFixed(1) + ' Å' : '–'}</td><td>${r.cc_mask_median != null ? (+r.cc_mask_median).toFixed(2) : '–'}</td></tr>`).join('');
     let open = false; try { open = localStorage.getItem('celeris-lx-morph') === '1'; } catch (e) {}
@@ -229,16 +229,6 @@ async function mount(st, o) {
     if (!viewer) return;
     if (d.browser === false) return serverMap();   // nonlinear: no basis (head stays null), the map from the server
     if (!head) return;
-    if (NL) {                                   // nonlinear: the decoder runs here, one GPU pass bakes map(z)
-      const t0 = performance.now();
-      const dec = GG.nlDecode(head, NL.T, S.z);
-      viewer.setNonlinear(Object.assign(GG.nlWeights(head, dec.coef), {u: dec.u}));
-      window.__lx.bakeMs = performance.now() - t0;
-      curLevel = S.level;
-      $('#lxlvv').textContent = +curLevel.toPrecision(3);
-      hud.textContent = `z = (${S.z.map(v => v.toFixed(2)).join(', ')})`;
-      return;
-    }
     const zz = S.z.slice(0, head.modes);
     curLevel = levelNow();
     const w = GG.weights(head, zz, curLevel);
@@ -246,7 +236,7 @@ async function mount(st, o) {
     $('#lxlvv').textContent = (+curLevel.toPrecision(3)) + (S.follow ? '' : '');
     hud.textContent = `z = (${S.z.map(v => v.toFixed(2)).join(', ')})` + (S.follow ? ` · level ${(+curLevel.toPrecision(3))} (same volume)` : '');
   };
-  let srvT = 0, srvGen = 0, srvRange = null, srvBusy = false, NL = null;
+  let srvT = 0, srvGen = 0, srvRange = null, srvBusy = false;
   const serverMap = () => {                    // a model the browser cannot evaluate: its map from the server, debounced
     clearTimeout(srvT); srvBusy = true;          // path playback waits until this map is drawn
     srvT = setTimeout(async () => {
@@ -283,20 +273,6 @@ async function mount(st, o) {
     if (!alive()) return;
     const n = new DataView(ab).getUint32(0, true);
     head = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 4, n)));
-    if (head.kind === 'nonlinear') {           // Manifold3D: channels + the decoder's weights
-      try { head = viewer.loadNonlinear(ab); } catch (e) { hud.textContent = e.message; return; }
-      NL = {T: GG.nlTensors(head, new Float32Array(ab, head.tensorsAt))};
-      window.__lx.nl = {head, T: NL.T};
-      lvlo = Math.max(head.min, 0) + 0.02 * (head.max - head.min); lvhi = head.max;
-      if (S.level == null) S.level = head.level;
-      S.follow = false; showLvMode();
-      $('#lxchg').checked = false;
-      for (const el of document.querySelectorAll('[data-lvm="follow"], #lxchg')) { el.disabled = true; el.title = 'not for a nonlinear model: one level for every map'; }
-      viewer.setLevel(S.level);
-      $('#lxlv').value = lvToSlider(S.level);
-      applyMap();
-      return;
-    }
     const size = head.shape[0] * head.shape[1] * head.shape[2];
     chans = Array.from({length: Math.ceil(head.n / 4)}, (_, g) => new Uint8Array(ab, 4 + n + g * size * 4, size * 4));
     sampleIdx = GG.sampleIndex(size, 150000);
@@ -589,7 +565,7 @@ async function mount(st, o) {
   st.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => { S.tool = b.dataset.tool; S.drawing = null; showTool(); showPin(); actCard(); drawOver(); });
   $('#lxlv').oninput = e => {
     const L = sliderToLv(+e.target.value);
-    if (d.browser === false || NL) {           // a server / baked map: its level at once, no new map; a level set by hand is Fixed
+    if (d.browser === false) {                 // a server map: its level at once, no new map; a level set by hand is Fixed
       S.level = curLevel = L; if (S.follow) { S.follow = false; showLvMode(); }
       if (viewer) { viewer.setLevel(L); viewer.scrub(); }
       $('#lxlvv').textContent = +L.toPrecision(3);

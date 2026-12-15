@@ -453,7 +453,7 @@ def test_ctf_keep_on_an_old_job_keeps_the_angles_and_readers_turn_them(tmp_path,
 
 # ------------------------------------------------------------------------------------- jobs on an older extraction
 def test_jobs_on_premultiplied_stacks_warn(tmp_path, monkeypatch):
-    """TomoClass3D, Class2D and Modes3D on tilt stacks read the CTF the extraction multiplied into them,
+    """TomoClass3D and Class2D on tilt stacks read the CTF the extraction multiplied into them,
     which they cannot turn: like TomoRefine3D they warn when the extraction's lineage holds strip-frame angles (the
     lookup stands in for an older TomoMotionCtf here)."""
     import test_tomo_refine as tr
@@ -473,6 +473,3 @@ def test_jobs_on_premultiplied_stacks_warn(tmp_path, monkeypatch):
     c2 = jobs.new_job(P, "Class2D", dict(particles=ex.id), dict(n_classes=2, n_iter=2, min_per_class=0,
                                                                  max_res_a=20.0))
     assert any(said in w for w in jobs.registry()["Class2D"].run(P, c2)["warnings"])
-    m3 = jobs.new_job(P, "Modes3D", dict(particles=j4.id), dict(n_modes=1, filter_res_a=20.0, n_iter=2,
-                                                                 diameter_a=150.0, half_check=False))
-    assert any(said in w for w in jobs.registry()["Modes3D"].run(P, m3)["warnings"])

@@ -56,7 +56,7 @@ without a recorded validation, or is expected to run and has not been run. Probl
 
 | Platform | Status | Record |
 | :-- | :-- | :-- |
-| Linux x86-64, NVIDIA Ampere, Ada, Hopper and Blackwell GPUs (RTX A5000, RTX 3090, A100, RTX 4060 Ti, RTX 4090, RTX 4500 Ada, L40S, H100, H200, RTX 5090, RTX PRO 4000 / 4500 / 6000 Blackwell, B200), PyTorch CUDA 12.8 build | tested | the same seven jobs on each card: [gpu-scaling.json](../records/data/gpu-scaling.json) |
+| Linux x86-64, NVIDIA Ampere, Ada, Hopper and Blackwell GPUs (RTX A5000, RTX 3090, A100, RTX 4060 Ti, RTX 4090, RTX 4500 Ada, L40S, H100, H200, RTX 5090, RTX PRO 4000 / 4500 / 6000 Blackwell, B200), PyTorch CUDA 12.8 build | tested | the same six jobs on each card: [gpu-scaling.json](../records/data/gpu-scaling.json) |
 | Linux x86-64, NVIDIA Volta (V100), PyTorch CUDA 12.6 build | tested | [gpu-scaling.json](../records/data/gpu-scaling.json) |
 | Linux x86-64, NVIDIA Turing (RTX 20xx, T4, Quadro RTX), CUDA 12.6 / 12.8 / 13.0 / 13.2 builds | best effort: the builds hold Turing kernels; one RTX 2080 Ti passed `celeris doctor` and the GPU test suites in both container images, and one TITAN RTX the GPU test suites in a clean CUDA 13.2 install | [container-gpus.md](../records/benchmarks/container-gpus.md), [torch-215-cu132](../records/benchmarks/torch-215-cu132.md) |
 | PyTorch CUDA 13.0 build (driver 580 or newer) on Linux x86-64 | tested | refinements on RTX 4500 Ada and RTX A5000: [localreg-heldout.json](../records/data/localreg-heldout.json) |
@@ -109,7 +109,7 @@ image. Both images require the NVIDIA Container Toolkit with Docker.
 doctor` names the other image when the GPU or the driver needs it.
 
 ```bash
-VERSION=0.4.0                                   # the version of the source tree (pyproject.toml)
+VERSION=0.4.1                                   # the version of the source tree (pyproject.toml)
 pip install build                               # the package build_dist.py builds with
 python scripts/build_dist.py --out dist         # dist/ then holds this build's sdist and wheel only (a release zip works too)
 docker build --build-arg WHEEL="celeris-$VERSION-py3-none-any.whl" -t celeris .
@@ -123,7 +123,7 @@ and results it writes into the mounted folder belong to root on the host, and th
 writable folders for its settings and caches (the image has no home folder for another user):
 
 ```bash
-VERSION=0.4.0                                   # the release to run
+VERSION=0.4.1                                   # the release to run
 mkdir -p "$HOME/.celeris-container/config" "$HOME/.celeris-container/home"
 docker run --rm --gpus all --user "$(id -u):$(id -g)" -p 127.0.0.1:8765:8765 -v "$PWD":/data \
     -v "$HOME/.celeris-container/config":/config -e CELERIS_CONFIG_DIR=/config \
@@ -148,7 +148,7 @@ attestations (Sigstore) cover both container images and three uploaded files,
 `celeris-<version>-py3-none-any.whl`, `celeris-<version>.tar.gz` and `celeris-<version>-source.zip`.
 
 ```bash
-VERSION=0.4.0                                   # the release downloaded
+VERSION=0.4.1                                   # the release downloaded
 sha256sum -c SHA256SUMS --ignore-missing
 gh attestation verify "celeris-$VERSION-py3-none-any.whl" --repo dzyla/celeris
 gh attestation verify "oci://ghcr.io/dzyla/celeris:$VERSION" --repo dzyla/celeris

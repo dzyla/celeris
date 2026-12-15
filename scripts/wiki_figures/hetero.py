@@ -4,7 +4,7 @@
 # terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
 """Wiki figures of the heterogeneity, helical and symmetry pages: symmetry, symexpand, class3d,
-multibody, modes3d, manifold3d, modelmorph, statepathway, helicalsearch, helicalindex, helicalscan,
+multibody, modes3d, modelmorph, statepathway, helicalsearch, helicalindex, helicalscan,
 amyloidinitialmodel, filaments, and the particle-subset pages subtract, subparticles, sieve, rebalanceviews,
 particlecurve, attributegains.
 

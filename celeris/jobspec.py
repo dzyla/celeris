@@ -188,6 +188,15 @@ def settings_of(job, cls):
     return cls(**out)
 
 
+def settings_as_stored(job, cls):
+    """settings_of, except a setting the class lists in STORED_ONLY ({name: word}) that the job does not store: that
+    word, not today's default (a job made before the setting existed ran something its default no longer means -
+    Modes3D method). What a rerun, an edit, the forms and the citations read; a job's own run reads settings_of."""
+    s = settings_of(job, cls)
+    miss = {k: w for k, w in (getattr(cls, "STORED_ONLY", None) or {}).items() if k not in (job.params or {})}
+    return dataclasses.replace(s, **miss) if miss else s
+
+
 _FIELD = re.compile(r"^\s+(\w+)\s*:\s*([^=#]+?)\s*(?:=\s*(.*?))?\s*(?:#\s?(.*))?$")
 _MORE = re.compile(r"^\s+#\s?(.*)$")
 

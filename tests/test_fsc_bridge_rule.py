@@ -232,7 +232,7 @@ def test_reports_carry_the_curves_own_decision(monkeypatch):
     e = dip_entry(ab.fsc_info_of(f), N * APIX, 9.9)
     from celeris.maputil import dip_note
     assert _bridge_text(e) == dip_note(e) and e["resolution_masked_corrected_a"] > 0  # (one formatter)
-    # a copy keeps it when told (HeteroRefine / MultiBody / elastic: keep_fsc_info)
+    # a copy keeps it when told (HeteroRefine / MultiBody: keep_fsc_info)
     assert ab.fsc_info_of(ab.keep_fsc_info(f.clone(), f)) is ab.fsc_info_of(f)
     # postprocess (Sharpen jobs, MCP, api.sharpen_maps) and api.fsc
     r = postprocess(h1.numpy(), h2.numpy(), m.numpy(), APIX, SharpenSettings(), dev=torch.device("cpu"),

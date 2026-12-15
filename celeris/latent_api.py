@@ -79,7 +79,7 @@ def router(project_of, cached, gz, kick=lambda: None):
             raise HTTPException(400, f"{j.name}: the map is computed on the server (/api/project/latent/volume)")
         size = max(48, min(int(size), 256))
         v = prov.modes_job(prj, j) if hasattr(prov, "modes_job") else j
-        if hasattr(prov, "basis_files"):           # a nonlinear model: its own files (Manifold3D: model.pt)
+        if hasattr(prov, "basis_files"):           # a provider with files of its own (not mean.mrc / mode_01.mrc)
             files = [f for f in prov.basis_files(prj, j) if f]
         else:
             files = [f for f in (v.find("mean.mrc"), v.find("mode_01.mrc")) if f]

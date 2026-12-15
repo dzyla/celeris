@@ -122,3 +122,23 @@ def test_list_lines_are_pytest_arguments():
                 words = words[1:]
                 assert len(words) == 1 and "::" in words[0], (p, line)
             assert len(words) == 1 and re.fullmatch(r"tests/test_\w+\.py(::[\w\[\]-]+)?", words[0]), (p, line)
+
+
+def test_windows_known_failures_name_tests_that_exist():
+    """tests/windows_known_failures.txt (skipped on Windows by tests/conftest.py) names test functions that exist, each
+    once and with a reason (parsed here as conftest._windows_known does: node id, two spaces, the reason)."""
+    seen = set()
+    with open(os.path.join(ROOT, "tests", "windows_known_failures.txt"), encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            node, _, why = line.partition("  ")
+            node = node.strip()
+            path, _, name = node.partition("::")
+            assert why.strip() and re.fullmatch(r"tests/test_\w+\.py", path) and name, line
+            assert node not in seen, f"listed twice: {node}"
+            seen.add(node)
+            src = open(os.path.join(ROOT, path), encoding="utf-8").read()
+            assert re.search(rf"^def {re.escape(name.split('[', 1)[0])}\(", src, re.M), node
+    assert seen

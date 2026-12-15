@@ -5,9 +5,8 @@
 
 """Modes of variation from the covariance of the density (Modes3D method "covariance"): the second moments of the
 particles' residuals are fitted by a low-rank covariance, its eigenvectors are the modes, and every particle's
-coordinates follow from one weighted least-squares solve on that fixed basis. No latent variables are estimated while
-the modes are found, and no per-voxel normal equations are solved: the same outputs as the probabilistic PCA of
-modes.solve (mean, unit-norm modes, sd, posterior coordinates and their sd), reached another way.
+coordinates follow from one weighted least-squares solve on that fixed basis. Outputs: the mean, unit-norm modes, their
+sd, and every particle's coordinates and their sd (modes.solve returns them).
 
 Model (particle i at its refined pose A_i, shift t_i, CTF_i, contrast scale a_i):
 
@@ -58,7 +57,7 @@ adjoint by autograd, once per pass). The fit:
      search is exact too (quartic_weighted). The diagonal stays out, so the noise level still only scales.
   5. stopping: 10 % of the particles are held out (HOLDOUT); each stage stops where their marginal log-likelihood
      under N(0, diag(noise) + B B^T) is highest (PATIENCE 2). Fitted to its optimum the moment fit takes up noise
-     (synthetic domain motion: training likelihood above the PPCA solve's, held-out below it). Then (REFIT) the whole
+     (synthetic domain motion: the training likelihood rises while the held-out one falls). Then (REFIT) the whole
      fit again on every particle with the numbers of steps the held-out particles chose.
   6. modes = eigenvectors of U^T U in real space (unit norm, ordered by variance lambda_k, sd_k = sqrt(lambda_k), the
      largest voxel positive); the noise per shell re-estimated as the residual power less the model's.
@@ -74,13 +73,11 @@ The returned dict is modes.solve's (mean, basis, sd, z, z_var, scale, mask, sigm
 summary and per-particle columns, ModeMaps, the volume explorer, StatePathway, the mode check and MaskCreate's
 variability read it unchanged.
 
-Measured (docs/covariance-modes.md has the tables; same particles and settings as the PPCA solve): synthetic domain
-motion (tests/test_modes.py scene, 3,000 particles) |r(z1, u)| 0.982 vs 0.981, held-out log-likelihood 4643.8 vs
-4644.2 nats per particle, two states 100 % in a mixture, no motion halves |cc| <= 0.03; scripts/manifold_eval.py hard
-scene (50,000, 8 modes) k-NN state accuracy 0.957 vs 0.959, 90 vs 49 s. EMPIAR-10076 (87,327, 8 modes, 8 A): k-NN of
-the published major / minor classes 0.932 / 0.659 vs 0.930 / 0.660, mixture ARI 0.535 / 0.442 vs 0.525 / 0.412;
-EMPIAR-10180 (139,710, 10 A): canonical correlations with cryoDRGN's z 0.843 / 0.795 vs 0.859 / 0.804. Fewer modes
-reproduce between halves (4 vs 6 on both) and the job takes 2.3-2.8x as long: PPCA stays Modes3D's default.
+Measured (docs/covariance-modes.md has the tables): synthetic domain motion (tests/test_modes.py scene, 3,000
+particles) |r(z1, u)| 0.982, two states 100 % in a mixture, no motion halves |cc| <= 0.03; a harder synthetic
+scene (50,000, 8 modes) k-NN state accuracy 0.957. EMPIAR-10076 (87,327, 8 modes, 8 A): k-NN of the published
+major / minor classes 0.932 / 0.659, mixture ARI 0.535 / 0.442, 4 of 8 modes reproduce between the half sets;
+EMPIAR-10180 (139,710, 10 A): canonical correlations with cryoDRGN's z 0.843 / 0.795.
 """
 from __future__ import annotations
 
@@ -809,8 +806,7 @@ def solve(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_comp: int 
 
     # ---- 3. least squares: preconditioned, scaled conjugate-gradient steps with exact line search; each stage stops
     # where the held-out particles' marginal log-likelihood is highest (iterated to its optimum the plain fit takes up
-    # noise: on the synthetic domain motion its training likelihood rose above the PPCA solve's while the held-out
-    # one fell). Stage "plain": the unweighted off-diagonal objective; stage "weighted": the same residuals weighted
+    # noise: on the synthetic domain motion its training likelihood kept rising while the held-out one fell). Stage "plain": the unweighted off-diagonal objective; stage "weighted": the same residuals weighted
     # by the plain fit's covariance (Sigma0^-1 on both sides of each image's second moments, the efficient weighting;
     # the plain fit counts the strong low-frequency signal's variance into every cross product)
     out_now = [None]

@@ -3,10 +3,10 @@
 # Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
 # terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
-"""Bounded global pose search (celeris.fastsearch) against the exhaustive search on real particles: time per particle
+"""Beam search over orientations (celeris.fastsearch) against the exhaustive search on real particles: time per particle
 and recall of the exhaustive search's best pose. The particles of a finished refinement (a random subset), its two half
 maps as the references (each particle against its own half's); the exhaustive search scores every orientation of the
-grid of step global_step(res, diameter) on the whole band to res and polishes its 8 best distinct poses; the bounded
+grid of step global_step(res, diameter) on the whole band to res and polishes its 8 best distinct poses; the beam
 search screens a coarser grid at a coarse band and refines survivors (same objective, same polish). Today's
 global_search (abinitio) is timed on the same particles (its grid's projections are shared by all particles of a call:
 time it on several thousand particles). Prints one JSON line per configuration. Works on a copy of the project's
@@ -16,11 +16,11 @@ catalog; FASTGLOBAL_WORK = the folder for the session's spectra (default: the jo
         --configs "default;keep=24:12:6;low_weight=0.25" [--low-weight 1] [--gold-step 2.1] [--no-today]
         [--no-exhaustive] [--out results.jsonl]
 
-A configuration is BoundedOptions fields key=value,... (tuples a:b:c). Recall: the bounded pose within --deg
+A configuration is BeamOptions fields key=value,... (tuples a:b:c). Recall: the beam search's pose within --deg
 (symmetry-equivalent) and --px of the exhaustive one, counted over particles whose exhaustive best pose stands --gap
 above the best pose more than 2 deg away ("clear peak"); `as_good` = that, or a score >= the exhaustive one - 0.5.
 --current random: random start poses (the search must not lean on them); --gold-step: also a finer exhaustive search
-as the reference; --low-weight: the exhaustive reference's final choice weight (BoundedOptions.low_weight)."""
+as the reference; --low-weight: the exhaustive reference's final choice weight (BeamOptions.low_weight)."""
 from __future__ import annotations
 
 import argparse
@@ -106,7 +106,7 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--res", type=float, default=3.5)
     ap.add_argument("--step", type=float, default=0.0, help="exhaustive grid step (0: global_step)")
-    ap.add_argument("--configs", default="default", help="';'-separated k=v,k=v option sets (BoundedOptions fields; "
+    ap.add_argument("--configs", default="default", help="';'-separated k=v,k=v option sets (BeamOptions fields; "
                                                          "tuples as a:b:c)")
     ap.add_argument("--low-weight", type=float, default=1.0)
     ap.add_argument("--gap", type=float, default=3.0)
@@ -157,8 +157,8 @@ def main():
         st = {}
         sync(dev)
         t0 = time.perf_counter()
-        Ae, lle, llce, te = fs.bounded_search(**base, exhaustive=True, opts=fs.BoundedOptions(low_weight=a.low_weight),
-                                              stats=st)
+        Ae, lle, llce, te = fs.beam_search(**base, exhaustive=True, opts=fs.BeamOptions(low_weight=a.low_weight),
+                                           stats=st)
         sync(dev)
         dt = time.perf_counter() - t0
         ex = dict(A=Ae, ll=lle, t=te, gap=st["gap"])
@@ -183,12 +183,12 @@ def main():
     gold = None
     if a.gold_step:
         # a finer exhaustive search (every orientation of a grid of gold_step, best 8 distinct polished): the reference
-        # both the exhaustive search at `step` and the bounded one are measured against (as_good_gold: score within
+        # both the exhaustive search at `step` and the beam one are measured against (as_good_gold: score within
         # 0.5 of the finer search's or better)
         st = {}
         t0 = time.perf_counter()
-        Ag, llg_, _, tg_ = fs.bounded_search(**dict(base, step_deg=a.gold_step), exhaustive=True,
-                                             opts=fs.BoundedOptions(low_weight=a.low_weight), stats=st)
+        Ag, llg_, _, tg_ = fs.beam_search(**dict(base, step_deg=a.gold_step), exhaustive=True,
+                                          opts=fs.BeamOptions(low_weight=a.low_weight), stats=st)
         sync(dev)
         fin = lambda A_, t_: fs.polish(clf, D["idx"], A_, t_, D["refs"], D["half"], a.res, sigma2=D["sigma2"], box=D["b"],
                                        low_weight=a.low_weight)[2].cpu()
@@ -205,19 +205,19 @@ def main():
         if cfg and cfg != "default":
             for kv in cfg.split(","):
                 k, v = kv.split("=")
-                if ":" in v or isinstance(getattr(fs.BoundedOptions(), k), tuple):
+                if ":" in v or isinstance(getattr(fs.BeamOptions(), k), tuple):
                     kw[k] = tuple(float(x) if "." in x else int(x) for x in v.split(":"))
                 else:
-                    kw[k] = type(getattr(fs.BoundedOptions(), k))(v) if not isinstance(getattr(fs.BoundedOptions(), k), bool) \
+                    kw[k] = type(getattr(fs.BeamOptions(), k))(v) if not isinstance(getattr(fs.BeamOptions(), k), bool) \
                         else v in ("1", "true", "True")
         kw.setdefault("low_weight", a.low_weight)
-        o = fs.BoundedOptions(**kw)
+        o = fs.BeamOptions(**kw)
         best = None
         for _ in range(a.repeat):
             st = {}
             sync(dev)
             t0 = time.perf_counter()
-            Ab, llb, llcb, tb = fs.bounded_search(**base, opts=o, stats=st)
+            Ab, llb, llcb, tb = fs.beam_search(**base, opts=o, stats=st)
             sync(dev)
             dt = time.perf_counter() - t0
             best = dt if best is None else min(best, dt)

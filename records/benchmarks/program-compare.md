@@ -165,15 +165,14 @@ and T20S 1,284.8-1,324.8 s over 4 runs (3 %); cryoSPARC within 1-2 % on most row
 homogeneous 203.0-226.8 s (12 %) and T20S ab initio 380-1,029 s. Same card, gate and tag as window 2; every run below
 kept the rule.
 
-Heterogeneity (record heterogeneity for the cases and arms; Celeris defaults of the tag, which include the
-new HeteroRefine default; cryoSPARC v5.0.6 defaults; RELION 5.0.1 Class3D with its GUI defaults, alignment on one GPU,
+Heterogeneity (record heterogeneity for the cases and arms; Celeris defaults of the tag; cryoSPARC v5.0.6 defaults; RELION 5.0.1 Class3D with its GUI defaults, alignment on one GPU,
 without alignment on 6 CPU threads). Job seconds, median of 3 seeds (runs), except RELION on the EMPIAR-10076 subset
 (one seed):
 
-| Case | Celeris Class3D | cryoSPARC 3D Classification | RELION Class3D, no alignment | Celeris HeteroRefine | cryoSPARC Heterogeneous Refinement | RELION Class3D, alignment |
-|---|--:|--:|--:|--:|--:|--:|
-| m1 (40,000, K 2) | 29.2 (30.5 / 28.3 / 29.2) | 42.9 (43.0 / 42.3 / 42.9) | 168.3 (167.6 / 168.3 / 168.4) | 67.4 (69.3 / 66.5 / 67.4) | 347.9 (246.1 / 349.5 / 347.9) | 947.8 (967.1 / 936.6 / 947.8) |
-| EMPIAR-10076 subset (80,509, K 5) | 143.1 (144.7 / 142.4 / 143.1) | 83.7 (84.3 / 83.0 / 83.7) | 789.3 (n = 1) | 300.7 (302.5 / 298.1 / 300.7) | 575.8 (575.8 / 750.6 / 566.8) | 2,325.9 (n = 1) |
+| Case | cryoSPARC 3D Classification | RELION Class3D, no alignment | Celeris HeteroRefine | cryoSPARC Heterogeneous Refinement | RELION Class3D, alignment |
+|---|--:|--:|--:|--:|--:|
+| m1 (40,000, K 2) | 42.9 (43.0 / 42.3 / 42.9) | 168.3 (167.6 / 168.3 / 168.4) | 67.4 (69.3 / 66.5 / 67.4) | 347.9 (246.1 / 349.5 / 347.9) | 947.8 (967.1 / 936.6 / 947.8) |
+| EMPIAR-10076 subset (80,509, K 5) | 83.7 (84.3 / 83.0 / 83.7) | 789.3 (n = 1) | 300.7 (302.5 / 298.1 / 300.7) | 575.8 (575.8 / 750.6 / 566.8) | 2,325.9 (n = 1) |
 
 cryoSPARC rows (once each; window 1 gives the medians of the others):
 

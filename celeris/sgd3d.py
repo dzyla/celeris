@@ -83,7 +83,7 @@ class RandomStart:
                                     # SGD's): s08 (SNR 0.04 + low-band background) at 5 A, the grid (6.7 deg, 3.1 A
                                     # shifts) 18 % within 10 deg of the truth, 1.0 / 8 / 1.7 51 % (median of those 2.0
                                     # vs 3.6 deg), 0.5 s per 1,000; 1.5 (the screen's band coarser than the round's, as
-                                    # in refinement's bounded search) 21 %: that band holds the background; s01 at 3.5 A
+                                    # in refinement's beam search) 21 %: that band holds the background; s01 at 3.5 A
                                     # 76 vs 92 %, 4.9 vs 2.9 deg - the likelihood's own optimum (the true pose never scores
                                     # above the pose found): no search gets closer on these images. Band high: 1.0 / 8 /
                                     # 1.7 / screen_shift 0.5 from 0.8 of the rounds (HIGH_C2F)
@@ -132,7 +132,7 @@ class RandomStart:
                                     # at the same number of hypotheses (abinitio.global_search ops=, global_step
                                     # n_ops=): 6.7 deg -> 3.3 deg in C8 at max_hyp 5e4, and the kept poses are distinct
                                     # views, not symmetry copies of one. Off: the whole sphere, as before. Not yet
-                                    # measured (sgd_from_random and _place only; sgd_joint searches the whole sphere)
+                                    # measured (sgd_from_random and _place only)
     polish: bool = False            # each round: the batch's kept poses (topk) scored again with their 26 neighbours
                                     # half a step away (tilts and in-plane angle), the best topk of those kept - the
                                     # search grid's step halved for topk x 27 hypotheses per particle instead of 8 x as
@@ -1294,104 +1294,6 @@ def _independent_models(clf, idx: torch.Tensor, M: int, sym: str, rs: RandomStar
     return Vm, torch.stack(A, 1), torch.stack(t, 1), z
 
 
-JOINT_ANNEAL = 0.5          # share of the joint SGD's rounds over which the maps' posterior is tempered (below)
-JOINT_SPREAD = 4.0          # first round: temperature = this x the batch's sd of a particle's scores among the maps
-
-
-def sgd_joint(clf, idx: torch.Tensor, M: int, sym: str = "C1", rs: RandomStart | None = None, seed: int = 0,
-              log=print) -> list:
-    """M maps grown at once, each from its OWN random start, on the same batches (seeds "joint"): every particle of a
-    batch is searched in every map and enters each map at its best poses there, weighted by its posterior over the
-    maps x its posterior over the poses in that map. No consensus map and no random shares of the particles (a random
-    share of a mixture reconstructs the mixture: `_independent_models` starts every map near the same average).
-    The posterior over the maps is tempered: p_m ~ exp(L_m / T), L_m = logsumexp of the map's pose scores (scaled
-    likelihoods: comparable among maps), T from JOINT_SPREAD x the batch's spread of L among the maps (every map
-    gets nearly every particle while none has structure - else the first map with any takes all) down to 1 after
-    JOINT_ANNEAL of the rounds. Batches hold M x the single-map count. Returns the maps (Volumes on the SGD's box)."""
-    rs = rs or RandomStart()
-    dev = clf.dev
-    box_a, diam = clf.box_a, clf.p.diameter_a
-    res_start, res_end = schedule(diam, box_a / clf.bmax, rs)
-    bs = _sgd_box(clf, res_end)
-    apix = box_a / bs
-    n = len(idx)
-    ops = ab.symmetry_ops(sym).to(dev)
-    mask = ab.sphere_mask(bs, diam / 2 / apix, 2.0, dev)
-    Vs = []
-    for m in range(M):
-        V = ab.Volume(bs, dev)
-        V.set_real(random_blobs(bs, diam / 2 / apix, seed + 31 * m, dev) * mask)
-        ab.lowpass(V, res_start, box_a)
-        Vs.append(V)
-    fy, fx = freqs(bs, dev)
-    ph = TWO_PI / box_a
-    g = torch.Generator().manual_seed(seed + 11)
-    sigma2 = _noise_model(clf, idx, bs, g)
-    r_s = rs.shift_a or 0.1 * diam
-    t0 = time.time()
-    for it in range(rs.rounds):
-        f = it / max(rs.rounds - 1, 1)
-        res = round_res(f, res_start, res_end, rs)
-        step = ab.global_step(res, diam, max_hyp=rs.max_hyp)
-        nb = min(n, M * int(round(rs.batch_start + (rs.batch_end - rs.batch_start) * f)))
-        j = idx[torch.randperm(n, generator=g)[:nb]]
-        sh = shift_grid(r_s, max(res / 3, 2 * apix))
-        found = [ab.global_search(clf, j, torch.eye(3).expand(nb, 3, 3), torch.zeros(nb, 2), [V, V],
-                                  torch.zeros(nb, dtype=torch.long), res, step, sigma2=sigma2, box=bs, topk=rs.topk,
-                                  shifts=sh, scaled=True, log=lambda *a: None) for V in Vs]
-        ll = torch.stack([fm[1] for fm in found], 1)                    # (nb, M, topk)
-        L = torch.logsumexp(ll, 2)
-        spread = float((L - L.mean(1, keepdim=True)).std())
-        T = 1.0 + max(0.0, JOINT_SPREAD * spread - 1.0) * max(0.0, 1.0 - f / JOINT_ANNEAL)
-        pm = torch.softmax(L / T, 1)                                    # (nb, M)
-        w = pm[:, :, None] * torch.softmax(ll, 2)
-        if rs.drop > 0 and it >= rs.rounds // 4:
-            w = w * _fits_well(clf, j, ll.reshape(nb, -1), res, bs, sigma2, rs.drop)[:, None, None]
-        Vb = [ab.Volume(bs, dev) for _ in range(M)]
-        for i in range(0, nb, 512):
-            jj = j[i:i + 512]
-            x = clf._fetch(jj, dev, bs)
-            ctf = ctf_2d(clf.ctf_p[jj].to(dev), clf.optics, fy, fx, box_a, bfactor=has_bfactor(clf.ctf_p))
-            for m in range(M):
-                Ab, tb = found[m][0], found[m][3]
-                for q in range(Ab.shape[1]):
-                    tt = tb[i:i + 512, q]
-                    xs = x * torch.exp(1j * ph * (fx[None, None, :] * tt[:, 0, None, None]
-                                                  + fy[None, :, None] * tt[:, 1, None, None]))
-                    wq = w[i:i + 512, m, q, None, None]
-                    Vb[m].insert(xs * ctf * wq, ctf * ctf * wq, Ab[i:i + 512, q], kmax=min(bs / 2 - 1, box_a / res + 2),
-                                 ops=ops)
-        dm = [_shift_offset(found[m][0], found[m][3], w[:, m], sym) / apix for m in range(M)] if rs.center_shift else None
-        del found
-        for m in range(M):
-            ab._regularise_solve(Vb[m], 0.05)
-            Vb[m].free_acc()
-            ab.lowpass(Vb[m], res, box_a)
-            ab._real_space_constraints(Vb[m], mask, positive=f < rs.positive, center=rs.center)
-            Vs[m].ft = (1 - rs.eta) * Vs[m].ft + rs.eta * Vb[m].ft
-            if dm is not None:
-                _roll_running(Vs[m], dm[m])
-        del Vb
-        ab._live("sgd", it + 1, rs.rounds, Vs, [res] * M, apix)
-        if it % 10 == 0 or it == rs.rounds - 1:
-            share = pm.mean(0).tolist()
-            log(f"[3d] joint SGD round {it + 1}/{rs.rounds}: {M} maps, {res:.1f} A, {nb} particles, step {step:.1f} deg, "
-                f"temperature {T:.1f}, share per map " + " / ".join(f"{s * 100:.0f}%" for s in share)
-                + f", largest map posterior {float(pm.max(1).values.mean()):.2f} ({since(t0):.0f}s)")
-    gpu.synchronize()
-    return Vs
-
-
-def _joint_models(clf, idx: torch.Tensor, M: int, sym: str, rs: RandomStart, seed: int, log=print):
-    """seeds "joint": sgd_joint's maps, then every particle placed in every map and given to the one it fits best.
-    Returns what _independent_models does."""
-    Vm = sgd_joint(clf, idx, M, sym, rs, seed, log=log)
-    A, t, ll = zip(*[_place(clf, idx, V, rs, log=lambda *a: None) for V in Vm])
-    z = torch.stack(ll, 1).argmax(1)
-    log(f"[3d] every particle against every map: per map {torch.bincount(z, minlength=M).tolist()}")
-    return Vm, torch.stack(A, 1), torch.stack(t, 1), z
-
-
 def view_averages(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_views: int = 30, per_view: int = 300,
                   seed: int = 0):
     """A check in place of the 2D classes: rough averages of the particles in the most populated viewing directions (about
@@ -1461,6 +1363,8 @@ def run_particles(clf, outdir: str, prm: ab.AbinitioParams | None = None, rs: Ra
     idx) -> boolean mask of the particles kept: applied to the picked centres before the SGD (its held-out draws and
     gold-standard halves) and again to the placed centres before the half split. half_of: abinitio.run's."""
     prm = abinit_overrides(prm or ab.AbinitioParams())
+    from .jobs_initial import seeds_refusal
+    seeds_refusal(prm.seeds)                        # (seeds joint: refused, never run as another route)
     rs = overrides(rs or RandomStart())
     for k in ("CELERIS_SGD", "CELERIS_ABINIT"):
         if os.environ.get(k):
@@ -1476,15 +1380,12 @@ def run_particles(clf, outdir: str, prm: ab.AbinitioParams | None = None, rs: Ra
         f"{rs.batch_start} to {rs.batch_end} particles, {round(res0, 1):g} -> {round(res1, 1):g} A"
         f"{' in equal frequency steps' if rs.freq_linear else ''}; the hand of the map is arbitrary")
     t0 = time.perf_counter()
-    independent = M > 1 and prm.seeds in ("independent", "joint") and not relaxed
+    independent = M > 1 and prm.seeds == "independent" and not relaxed
     _best_of_starts.last = None
     if independent and rs.n_starts > 1:             # (these routes grow every map once: no choice among starts)
         log(f"[3d] {rs.n_starts} random starts asked for, 1 run: with {M} maps and seeds \"{prm.seeds}\" every map is "
             f"grown once (no choice among starts)")
-    if independent and prm.seeds == "joint":
-        vols, A, t, z = _joint_models(clf, idx, M, sym, rs, prm.seed, log=log)
-        fit = None
-    elif independent:
+    if independent:
         vols, A, t, z = _independent_models(clf, idx, M, sym, rs, prm.seed, prm.seed_rounds, log=log)
         fit = None
     else:

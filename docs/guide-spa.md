@@ -1020,15 +1020,12 @@ average; 0.05-0.43 % of the power on these maps, with the apoferritin maps at 1.
   diversity (K 5, 8 Å)** is the usual first analysis. **Fine classification (K 3, 6 Å)** looks for smaller
   differences. **Focused (with a mask)** classifies one region and requires a Create mask job. The classes start from
   the main directions of variability of the particles, found from the frequencies to `var_res_a` only (20 Å), so a
-  state held by few particles is not lost among the noise's directions. On a simulated 95 / 5 mixture of 40,000
-  particles the start over 8 Å split the particles by noise and the start over 20 Å found the minority (adjusted Rand
-  index 0.000 against 0.643, 3 seeds).
+  state held by few particles is not lost among the noise's directions.
   Without a focus mask, each particle is compared with class references made without it (`loo_folds`), and each
   reference is the classes' mean plus the class's own difference filtered by its half-set FSC (`diff_filter`). A
-  particle no longer holds the class it started in, so the classification can leave its first partition: on simulated
-  mixtures the adjusted Rand index rose from 0.643 to 0.822 (95 / 5) and from 0.799 to 0.811 (50 / 50, 3 seeds each).
+  particle no longer holds the class it started in, so the classification can leave its first partition.
   When a start merges a small class into a large one, `split_merge` 2 tries merge / split moves after the
-  classification (EMPIAR-10076: 0.683 to 0.831 on such a start); it is off by default.
+  classification; it is off by default.
 - **Multi-model refinement** (`HeteroRefine`) also refines each class's poses. Preset **Clean with decoys (junk
   removal)** adds two decoy classes to the user's map: copies of it with the phases randomised beyond 30 Å, which
   keep its size and power but no structure. The decoys collect particles that fit no structure, so the particles that
@@ -1043,9 +1040,7 @@ average; 0.05-0.43 % of the power on these maps, with the apoferritin maps at 1.
   the search took 25 of the job's 29 minutes, and the classes agreed with the published five-class assignment with an
   adjusted Rand index of 0.36; the same references started at the ab initio job's own poses gave 0.11, with two
   classes emptied. On simulated mixtures of 40,000 particles (two states 50/50, three states 60/30/10) the classes
-  found without poses reached 0.56 and 0.19, against 0.59 and 0.22 with the true poses and the same references, and
-  0.81 and 0.64 when the classes started from a classification at the true poses (`start` classes): when a refinement
-  of these particles exists, give its poses.
+  found without poses reached 0.56 and 0.19, against 0.59 and 0.22 with the true poses and the same references.
 - Keep the good classes with **Select classes**, or start a refinement from one class map (*Reference class*).
 - The class FSC of a 3D classification is biased by the selection, because both half sets were assigned to the classes
   against one pooled reference. Use it to compare classes. Before reporting a resolution, refine the selected class
@@ -1137,7 +1132,7 @@ No preset compensates for poor particles. On beta-gal, CTF refinement alone rais
 ### Order of steps for a high-resolution map
 
 1. Clean the particles first: **3D classification** with preset **See the diversity (K 5, 8 Å)**, then keep the good
-   classes with **Select classes**. On INX-6, this step removed 26 % of the particles on the way from 3.70 to 3.47 Å.
+   classes with **Select classes**.
    A smaller class is not necessarily better: INX-6's best class alone was worse than all classes together (3.84 Å at
    pad 1, against 3.61 Å).
 2. Box: re-extract with **Nyquist ~2 Å (full)**. Box size matters near 3 Å: for beta-gal, a box of 283 Å instead of
@@ -1283,8 +1278,9 @@ reconstruction at fixed poses needs less memory than a refinement and keeps a la
   resolution from 4.62 to 4.38 Å at higher cost (196 → 319 s), so it is enabled in every preset except Fast look. Its
   parameters (`rescue_iters`, `rescue_shift_a`, `rescue_res_a`, `rescue_topk`) rarely need changing.
 - `global_iters`: the first iterations search all orientations, for a start with pose errors.
-- `global_method`: grid (default) or bounded. The bounded search screens every orientation at 12 Å and refines the best
-  few to the alignment resolution. Every particle takes the pose it finds. On CB1, refined from a map with a global
+- `global_method`: grid (default) or beam. The beam search is a multiresolution beam search: it screens every
+  orientation at 12 Å, keeps the best 32 distinct poses and refines them through finer angular steps at 6 Å, 4.5 Å and
+  the alignment resolution, keeping fewer at each level. Every particle takes the pose it finds. On CB1, refined from a map with a global
   search in every iteration, the map-model FSC (4.5-3.6 Å) was 0.610 against 0.579 with the grid search and 0.596
   without a global search; on HCN1 it was lower (0.629 against 0.642 and 0.654), on beta-gal the same as without one, so
   compare against a refinement without it before keeping it. `global_low_weight` weights the band coarser than 10 Å in its final choice (1: the likelihood).
@@ -1734,8 +1730,7 @@ job their half maps came from.
   - The best round is the one with the highest mean FSC among rounds whose half sets are not compromised. The job page
     and the publication report show that round's half-set label and how it was chosen.
 
-Beta-gal: 3.00 → CTF refinement 2.93 → polishing 2.88 Å at a 340 Å box. INX-6: 3.70 → 3.47 Å with cleaning by 3D classification, CTF refinement
-× 2, `ref_denmod` and `particle_scale`. Judge by the map-model FSC when a model is available.
+Beta-gal: 3.00 → CTF refinement 2.93 → polishing 2.88 Å at a 340 Å box. Judge by the map-model FSC when a model is available.
 
 ## Gains by step
 
@@ -1843,24 +1838,13 @@ half set from its own half map) reached 3.65 Å. Each SubParticles job took abou
 ## Flexibility
 
 - **Modes3D** (`Modes3D`; [wiki](/docs/wiki/modes3d)) computes the principal modes of variation of the density at fixed poses, with the
-  reproducibility of each mode between half sets. Modes that do not reproduce are noise.
+  reproducibility of each mode between half sets. The covariance of the density is estimated from the particles'
+  second moments, its leading eigenvectors are the modes, and each particle's coordinates follow from one
+  least-squares solve. Modes that do not reproduce are noise. Modes3D on subtomogram particles is not available in
+  this version.
 - **Variability maps & clusters** (`ModeMaps`) produces a volume series along a mode, maps in bins along it, clusters
   of the particles' coordinates as classes (for Select classes / 3D refinement), or a series along a path drawn in the explorer
   (`kind` path, `path`, `n_frames`).
-- Modes3D and Variability maps & clusters also take subtomogram particles (the tilt stacks of a subtomogram
-  refinement): see [Modes of variation of subtomograms](guide-sta.md#modes-of-variation-of-subtomograms).
-- **Latent space (non-linear, experimental)** (`Manifold3D`) places every particle at a point in a low-dimensional
-  latent space with a decoder that generates the map at any point, the type of analysis performed by cryoDRGN. It is
-  hidden from the New job list and remains available from Python and MCP: on EMPIAR-10076 (ribosome assembly
-  intermediates) its clusters matched the published classes better than **Modes3D** (adjusted Rand index 0.65 against
-  0.52), but on EMPIAR-10180 (spliceosome, continuous motion) its latent space agreed less with cryoDRGN's than
-  **Modes3D** did. Start with **Modes3D**. The essentials ([wiki](/docs/wiki/manifold3d)):
-  - With `half_check`, each half set is fitted separately and the map changes that the two half models predict for
-    the same particles are correlated; an agreement near 0 means that the latent space holds noise.
-  - `model` elastic describes each particle's map as one canonical map deformed by `latent_dim` (1-6) smooth
-    displacement fields, found by registering reconstructions of groups of particles, and also writes a
-    motion-compensated map. Choosing elastic sets `latent_dim` to 3 unless another value was given. `model` deform
-    is refused.
 
 ### The volume explorer
 
@@ -1914,10 +1898,6 @@ angle, pose confidence, contrast scale, pick score, 2D class and half set.
 - In the explorer, a flag is shown on the mode's slider (*artefact?* / *check*), the side panel has a short summary
   card, and the full table (every value per mode, its share, r with its interval, p) is at the bottom of the page. The
   job list shows the first flagged mode.
-
-On simulated particles (20,000 particles, three seeds), a domain motion was never flagged. A defocus-dependent envelope
-was flagged as tracking defocus (r 0.83–0.96), and density present only in top views as tracking the viewing direction
-(75 %), in every run. With the metadata shuffled, none of 7,500 modes was flagged.
 
 ### Model along a motion
 
@@ -1994,18 +1974,17 @@ instead of continuously.
 
 Performance on a simulated hinge (one beta-gal domain rotated by 15°): from frames given as maps, the job recovered the
 rotation within 0.1° at 4 Å and 0.5° at 8 Å and identified the hinge residues; on noisy 8 Å frames it can fail on
-individual frames. Through particles and Modes3D it identified the correct domain and hinge but underestimated the
-amplitude of the motion: bins along the mode gave 8° of 12°, and a series along the mode 5.5° of 12° (its frames are
-blends). Treat the angles as lower bounds; the domains and hinges are the reliable result.
+individual frames. A linear mode represents a rotation only to first order, so frames along a mode can underestimate
+the amplitude of a motion. Treat the angles as lower bounds; the domains and hinges are the reliable result.
 
 ### Landscape and pathway
 
 **Landscape and pathway** (`StatePathway`; [wiki](/docs/wiki/statepathway)) reads the particles' coordinates along the reproducible modes of a Modes3D
-job (the `latent` input; a Manifold3D job also works) as a population. It finds the states (regions of the coordinates
+job (the `latent` input) as a population. It finds the states (regions of the coordinates
 where particles accumulate), measures how many particles each state holds with an error, finds the dips in particle
-density between neighbouring states and the path that joins them, and reconstructs the states. Given an atomic
-model, it measures which chains' density each state holds and queues a **Model along a motion** job that fits the
-model into the states' maps and reports what changes between them.
+density between neighbouring states and the free energy along the route that joins them, and reconstructs the
+states. Given an atomic model, it measures which chains' density each state holds and queues a **Model along a
+motion** job that fits the model into the states' maps and reports what changes between them.
 
 - The result is stated as populations: each state's share of the particles with its error, and their ratio. The same
   numbers expressed as free energies, G = -kT ln p (in kT and kcal/mol), are in the details. They assume that the
@@ -2053,25 +2032,14 @@ model into the states' maps and reports what changes between them.
   The job measures how much the Modes3D mask overlaps its own symmetry-rotated copies and warns when it covers the
   whole particle (the copies would then repeat each particle in rotated frames). The table holds one row per copy:
   a **Select** of a state keeps the copies in it, and Class3D or LocalRefine continue from those copies.
-- Order and direction: the states' order along the path comes from which states share a saddle. It has no direction,
-  because an equilibrium ensemble has no arrow of time. A direction is given only by the user: *First state*
+- Order and direction: the states are connected by their distances in the latent space (the minimum spanning tree
+  of the distances between the states' centres), or in the order given in `route_order`. Between two connected states
+  the route is a straight line; the free energy is read along it and reported, and does not choose the connections.
+  The order has no direction, because an equilibrium ensemble has no arrow of time. A direction is given only by the user: *First state*
   (`anchor_state`) or a chain whose density marks one end (`anchor_chain`). The page's anchor control recomputes the
   direction without running the job again.
 - A 3D classification of the same particles (`class3d`) is compared with the states (shared particles per class and
   state, normalised mutual information: 0 independent, 1 the same partition); the job does not force them to agree.
-- Measured: on 20,000 simulated particles of three states with known populations 0.599 / 0.301 / 0.100 (images with
-  CTF and noise, Modes3D solved on them), the job along mode 1 gave 0.600 ± 0.004 / 0.298 ±
-  0.004 / 0.102 ± 0.003, ΔG 0.70 ± 0.02 and 1.78 ± 0.03 kT (true 0.69 and 1.79 kT) and the order B - A - C without a
-  direction until state B was anchored. Over the two reproducible modes (2D) the populations were 0.604 / 0.298 / 0.097
-  and ΔG 0.71 ± 0.02 / 1.83 ± 0.03 kT: the 2D errors underestimate the deviations from the true values (by up to
-  1.7 times in this simulation).
-- On a mitochondrial ribosome set (EMPIAR-10489, 193,887 particles, one reproducible Modes3D mode, default settings)
-  the job finds two states holding 40.8 ± 1.4 % and 59.2 ± 1.4 % of the particles (half sets 41.9 / 39.2 %, bootstrap
-  range 38.2 - 43.9 %). The density dips by 1.14 ± 0.03 kT from the smaller state and 0.64 ± 0.04 kT from the larger.
-  Both half sets and 50 of 50 replicas find the two states, but one state remains at a dip floor of 0.75 kT or a
-  smoothing of 4 grid points. The populations depend on where the boundary between the states is drawn: with the
-  boundary anywhere within 0.25 kT of the saddle, the smaller state would hold 35 - 62 %. The ± 1.4 % does not include
-  this uncertainty.
 
 ## Final map
 

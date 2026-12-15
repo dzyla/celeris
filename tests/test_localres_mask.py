@@ -159,7 +159,7 @@ def test_sharpen_job_local_resolution_is_found(tmp_path):
 
 def _modes3d(p, src, cc=(0.8, 0.1)):
     """A finished Modes3D job: mode 1 (reproducible) moves the bad domain, mode 2 (noise) the good one."""
-    j = p.new_job("Modes3D", dict(particles=src.id, poses=src.id), [src], "m")
+    j = p.new_job("Modes3D", dict(method="covariance", particles=src.id, poses=src.id), [src], "m")
     for k, c in ((1, BAD), (2, GOOD)):
         u = _blob(c, 6).astype(np.float32)
         p.write_mrc(j.out(f"mode_{k:02d}.mrc"), u / np.linalg.norm(u), APIX)

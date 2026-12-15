@@ -123,7 +123,7 @@ def test_decayed_sums():
 
 def _blob_case(n=16, b=24, apix=4.0, seed=5):
     """Images of an asymmetric cluster of Gaussian blobs at known poses and shifts, CTF applied, little noise; a
-    stand-in for a loaded Classifier2D (tests/test_bounded_search.py's case, with shifts)."""
+    stand-in for a loaded Classifier2D (tests/test_beam_search.py's case, with shifts)."""
     from celeris.engine import TWO_PI, Optics, ctf_2d, freqs
     dev = torch.device("cpu")
     g = torch.Generator().manual_seed(seed)
@@ -159,8 +159,8 @@ def _angle(Aa, Ab):
 
 
 def test_high_band_refused_with_several_models():
-    """Band high is measured for one model; with seeds joint the models would grow without the fold stage."""
-    for seeds in ("joint", "independent"):
+    """Band high is measured for one model."""
+    for seeds in ("consensus", "independent"):
         with pytest.raises(ValueError, match="band high is for one model"):
             jobs.initial_model_job(None, None, jobs.InitialModelSettings(band="high", n_models=2, seeds=seeds))
 

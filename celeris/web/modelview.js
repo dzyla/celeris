@@ -2458,10 +2458,10 @@ ${window.CelerisVolume.RAMP_GLSL || ''}
     // lines say the setting they were made under - st.auto.set)
     const autoStyle = () => window.CelerisVolume.meshStyleFor ? window.CelerisVolume.meshStyleFor(vst.head.shape) : {};
     const autoNow = () => { const a = autoStyle(); return window.CelerisVolume.meshFor(st.auto, vst.data, vst.iso, vst.head.shape, a.style, a.setting); };
-    const autoOk = () => !vst.fr && !vst.nl && !!vst.data && !!vst.head && !!window.CelerisVolume.meshLinesOf;
+    const autoOk = () => !vst.fr && !!vst.data && !!vst.head && !!window.CelerisVolume.meshLinesOf;
     // the shown map's mesh lines (volume.js meshLinesOf: the mesh style's lines on the shown grid at the view's level, box
     // units) when the page gives none (modelmap.js gives the map's own voxels about the view's centre)
-    // (made again only when the shown data, level, grid or budget change; frames and baked nonlinear volumes: none - their
+    // (made again only when the shown data, level, grid or budget change; frames: none - their
     // CPU bytes are not what is drawn; over the budget - lower on a low-end GPU: none, the ray-marched mesh)
     // Not made when they could not be drawn: the page's lines given or on their way (linesComing: modelmap.js fetching its
     // box about the centre - the whole map's were made meanwhile and kept, 1.4 M segments / 34 MB for 44 k drawn),

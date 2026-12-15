@@ -42,7 +42,7 @@ from . import validation as vl
 from .engine import release_cache
 from .maputil import kgrid3, read_mrc
 from .refinecore import RefineCore, engine_args, several_models_unsupported
-from .jobspec import Input, JobSpec, _n, params_of, settings_of, warn_mark
+from .jobspec import Input, JobSpec, _n, params_of, settings_as_stored, settings_of, warn_mark
 from .project import CLASS_JOBS, PARTICLE_JOBS, Job, Project, class_table, has_classes, logged, particle_uids
 from .jobs_sources import (  # noqa: F401
     particle_source, match_rows, template_match_uids, _centres, polish_track_offsets, duplicates_warning,
@@ -118,11 +118,11 @@ _PARTICLES = ("Extract", "Polish", "CtfRefine", "Subtract", "Select", "SymExpand
 from .tomo_class2d import TOMO_PARTICLE_JOBS  # noqa: E402 - tilt-stack particles (Class2D's input: tomo_class2d)
 _POSES = ("InitialModel", "Refine3D", "HeteroRefine", "Class3D", "LocalRefine", "Subtract", "SymExpand",
           "SubParticles")
-_POSES_CLS = _POSES + ("ModeMaps", "Manifold3D")     # also clusters / bins along the modes of a Modes3D job (classes=)
+_POSES_CLS = _POSES + ("ModeMaps",)    # also clusters / bins along the modes of a Modes3D job (classes=)
 SUBTRACT_POSES = REFINEMENT_JOBS + ("SymExpand",)      # subtract.POSE_JOBS: poses with their map and half maps
 _TM = ("TemplateMatch",)                # 3D poses of template-matching picks (its map.mrc: the template)
-_TOMO_POSES = ("TomoRefine3D", "TomoReconstructParticle", "TomoClass3D")   # tilt stacks at poses (Modes3D: tomo_modes)
-_FIXED_POSE_EXCLUDE = ("TemplateMatch",)   # Modes3D / Manifold3D: why in jobinputs.REFUSED
+_TOMO_POSES = ("TomoRefine3D", "TomoReconstructParticle", "TomoClass3D")   # tilt stacks at poses
+_FIXED_POSE_EXCLUDE = ("TemplateMatch",)   # Modes3D: why in jobinputs.REFUSED
 
 
 def _res_key(s: dict) -> str:
@@ -174,7 +174,6 @@ def registry() -> dict[str, JobSpec]:
     from . import filamentnet as fnet, filamentpick as fpick
     from .symexpand import POSE_JOBS, SymExpandSettings, run_symexpand, symexpand_job
     from . import modes as md
-    from . import manifold as mf
     specs = [
         voltools.spec(), modelval.spec(), modelfit.spec(), seqmodel.spec(), structor.spec(), modelrefine.spec(), molmap.spec(), interfacejob.spec(), ligandreport.spec(), unexplained.spec(), modelmorph.spec(), statepath.spec(), multibody.spec(), denmod.spec(),
         importmap.spec(), importmics.spec(), importpicks.spec(), exportpicks.spec(), helsymjob.spec(), helsearch.spec(), helindexjob.spec(), helscanjob.spec(), volproj.spec(), simulate.spec(), symhint.spec(), empiar.spec(),
@@ -234,7 +233,7 @@ def registry() -> dict[str, JobSpec]:
                 figures=("curate.png",)),
         JobSpec("Select", "the classes kept from a classification: chosen in the gallery when it has finished, or "
                 "automatically (2D classes)", SelectSettings,
-                (Input("source", ("Class2D", "HeteroRefine", "Class3D", "InitialModel", "ModeMaps", "Manifold3D",
+                (Input("source", ("Class2D", "HeteroRefine", "Class3D", "InitialModel", "ModeMaps",
                                   "StatePathway", "MapScore"),
                        doc="the classification whose classes are chosen (a MapScore job: the particles above its "
                            "threshold, chosen on its page or the default one)"),),
@@ -311,7 +310,7 @@ def registry() -> dict[str, JobSpec]:
                 class3d_job, run_class3d, key=_class3d_key,
                 figures=("map_views.png", "class_history.png", "progress.png", "fsc.png", "views_classes.png")),
         JobSpec("Polish", "per-particle motion tracks and per-frame dose weights from a refinement", PolishSettings,
-                (Input("refine", ("Refine3D",), kind="particles", require=("poses", "map"), exclude=("ModeMaps", "Manifold3D"),
+                (Input("refine", ("Refine3D",), kind="particles", require=("poses", "map"), exclude=("ModeMaps",),
                        doc="the refinement (its particles, poses and map; a class of a HeteroRefine / Class3D)"),),
                 polish_job, run_polish,
                 key=lambda s: f"{_n(s.get('particles'))} ptcls · {s.get('box', '')} px", figures=("polish.png", "warp.png", "tracks.png", "defocus_frames.png")),
@@ -326,7 +325,7 @@ def registry() -> dict[str, JobSpec]:
                 figures=("chain.png",), holds=()),
         JobSpec("CtfRefine", "per-particle defocus against the particle's own half map (gold standard)",
                 CtfRefineSettings, (Input("refine", ("Refine3D",), kind="particles", require=("poses", "map"),
-                                          also=("CtfRefine", "Polish", "Select"), exclude=("ModeMaps", "Manifold3D"),
+                                          also=("CtfRefine", "Polish", "Select"), exclude=("ModeMaps",),
                                           doc="the refinement (its particles, poses, half maps; a class of a "
                                               "HeteroRefine / Class3D), or a CtfRefine / Polish / Select of such "
                                               "particles: its images at the refinement behind it"),),
@@ -417,12 +416,11 @@ def registry() -> dict[str, JobSpec]:
                 figures=("mapscore.png",)),
         JobSpec("Modes3D", "modes of variation at fixed poses: the main ways the density changes between particles, "
                 "each particle's coordinate along them, a volume series per mode", md.Modes3DSettings,
-                (Input("particles", ("Extract", "Polish", "CtfRefine", "Select") + _TOMO_POSES, kind="particles",
+                (Input("particles", ("Extract", "Polish", "CtfRefine", "Select"), kind="particles",
                        exclude=_FIXED_POSE_EXCLUDE,
                        doc="particles with their poses (a refinement, a LocalRefine of a region, a SymExpand job: "
-                           "every symmetry copy, each image loaded once; subtomogram particles: a TomoRefine3D / "
-                           "TomoReconstructParticle / TomoClass3D job or a Select of one - their tilt stacks)"),
-                 Input("poses", _POSES_CLS + _IMPORTED + ("Reconstruct",) + _TOMO_POSES, kind="poses",
+                           "every symmetry copy, each image loaded once)"),
+                 Input("poses", _POSES_CLS + _IMPORTED + ("Reconstruct",), kind="poses",
                        exclude=_FIXED_POSE_EXCLUDE,
                        doc="the poses (shifts, halves; default: the particles job's): a consensus refinement, imported "
                            "poses, or a LocalRefine - its region's frame, its subtraction and its focus mask"),
@@ -437,20 +435,6 @@ def registry() -> dict[str, JobSpec]:
                 (Input("modes3d", ("Modes3D",), doc="the Modes3D job"),),
                 md.mode_maps_job, md.run_mode_maps, key=md.maps_key,
                 figures=("map_views.png", "latent.png", "fsc.png", "what_moves.png", "projections.png", "frames.png")),
-        JobSpec("Manifold3D", "non-linear heterogeneity at fixed poses: each particle a point in a low-dimensional "
-                "latent space, a decoder that makes the map at any point, clusters of the points as classes",
-                mf.Manifold3DSettings,
-                (Input("particles", ("Extract", "Polish", "CtfRefine", "Select"), kind="particles",
-                       exclude=_FIXED_POSE_EXCLUDE + ("SymExpand",),   # copies share an image: REFUSED
-                       doc="particles with their poses (a refinement, a LocalRefine of a region)"),
-                 Input("poses", _POSES_CLS + _IMPORTED + ("Reconstruct",), kind="poses",
-                       exclude=_FIXED_POSE_EXCLUDE + ("SymExpand",),
-                       doc="the poses (shifts, halves; default: the particles job's): a consensus refinement, imported "
-                           "poses, or a LocalRefine - its region's frame, its subtraction and its focus mask"),
-                 Input("mask", ("MaskCreate",), optional=True, kind="mask",
-                       doc="region the heterogeneity may use (default: the poses job's mask)")),
-                mf.manifold3d_job, mf.run_manifold3d, key=mf.key,
-                figures=("latent.png", "map_views.png")),
     ]
     from .tomojobs import tomo_registry
     specs += list(tomo_registry().values())
@@ -582,7 +566,7 @@ def _checked_job(project: Project, spec, job_type: str, inputs: dict, settings: 
     say("reading the sample and stain defaults")
     settings = {**membrane_defaults(project, job_type)["settings"], **stain_defaults(project, job_type, inputs, settings)["settings"],
                 **(settings or {})}
-    from .uimeta import default_by                  # a setting's default by another's value (Manifold3D elastic: latent_dim 3)
+    from .uimeta import default_by                  # a setting's default by another's value (uimeta.DEFAULT_BY)
     settings.update(default_by(job_type, settings))
     given = dict(inputs)
     say("resolving the inputs")
@@ -640,7 +624,7 @@ def _checked_job(project: Project, spec, job_type: str, inputs: dict, settings: 
 # ExportParticles), or were not measured on such images. Polish takes them: it cuts the particles from the movies
 # again (and writes them refocused in the same window and box unless told otherwise: PolishSettings.refocus_box_a).
 REFOCUS_REFUSED = ("CtfRefine", "Subtract", "LocalRefine", "MultiBody", "MapScore", "SubParticles", "Modes3D",
-                   "ModeMaps", "Manifold3D", "StatePathway", "ExportParticles", "RefineChain", "AttributeGains",
+                   "ModeMaps", "StatePathway", "ExportParticles", "RefineChain", "AttributeGains",
                    "ClassAverages", "BestMicrographs", "Sieve", "ParticleCurve")
 
 
@@ -671,15 +655,20 @@ def rerun(project: Project, ref, log=print):
     the movies it does not have yet (e.g. new ones of a live Import). Returns (job, run) where run() does the work
     (call it on a worker thread)."""
     from . import pipeline as pl
+    from .scheduler import retired_refusal
     old = project.job(ref)
+    if why := retired_refusal(project, old):        # (a job type or setting this version does not have)
+        raise ValueError(why)
     if old.type in ("MotionCtf", "Pick", "Extract"):
         project.set_status(old, "running")
         return old, lambda: pl.run(project, [old], log=log)
     spec = registry().get(old.type)
     if spec is None:
-        raise ValueError(f"{old.type} jobs are not run again (make a new one)")
+        from .project import type_available, unavailable_refusal
+        raise ValueError(f"{old.type} jobs are not run again (make a new one)" if type_available(old.type)
+                         else unavailable_refusal(old))
     from .jobspec import input_refs
-    j = spec.make(project, *input_refs(spec, old.params), settings_of(old, spec.settings),
+    j = spec.make(project, *input_refs(spec, old.params), settings_as_stored(old, spec.settings),
                   old.label)                                   # the user's label stays
     from .maputil import job_bridge_rule, job_fsc_leakage, job_fsc_relion   # the FSC bridge rule it ran
     project.update_params(j, fsc_bridge_rule=job_bridge_rule(old.params),     # with (not a setting: settings_of drops

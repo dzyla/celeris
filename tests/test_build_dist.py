@@ -21,11 +21,13 @@ def test_linked_worktree_builds_the_committed_tree(tmp_path, monkeypatch):
     root.mkdir()
 
     def git(*args, input=None):
+        # bytes both ways: Windows text-mode stdin would send git mktree \r\n, and the \r stays in the entry's name
         return subprocess.run(
-            ["git", "-C", str(root), *args], input=input, text=True, capture_output=True, check=True,
+            ["git", "-C", str(root), *args], input=None if input is None else input.encode("utf-8"),
+            capture_output=True, check=True,
             env={**os.environ, "GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.org",
                  "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.org"},
-        ).stdout.strip()
+        ).stdout.decode("utf-8").strip()
 
     git("init", "-q")
     blob = git("hash-object", "-w", "--stdin", input="committed\n")

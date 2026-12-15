@@ -1720,30 +1720,7 @@ starts from those particles' poses.
 
 ## Modes of variation of subtomograms
 
-**Modes3D (modes of variation)** (`Modes3D`) also takes subtomogram particles: choose a **Subtomogram refinement**
-(or **Reconstruct subtomograms**, **Subtomogram 3D classification**, or a **Select classes** job of one of them) as
-*Particles*. The particles keep that job's poses. Every tilt image of a particle enters the model with its own
-orientation, its CTF at the particle's depth and its dose weight, and all images of one particle share one coordinate
-per mode, so a particle is described by the 20–40 views of its tilt series instead of one. The other settings are
-those of the single-particle job (`n_modes`, `filter_res_a`, `half_check`, ...); *Tilt images per particle*
-(`tilt_images`, default 0 = all) uses only each particle's n tilt images nearest 0°. The method and its equations are
-on the [Modes3D wiki page](/docs/wiki/modes3d).
-
-The finished job opens in the volume explorer, as for single particles; its *Colour* menu adds the particles' tilt
-series, the defocus of the lowest tilt, the depth in the tomogram, the tilt of that view and the pose fit. A lasso or
-box selection makes a **Select classes** job of the tilt-stack particles, which **Subtomogram refinement** and
-**Reconstruct subtomograms** take as *Stacks*; with *+ Reconstruct* ticked the job queued is a Reconstruct subtomograms
-of the selection. **Variability maps & clusters** (`ModeMaps`) writes the series along a mode from the job's maps, and
-reconstructs bins along a mode (`n_bins`) or clusters of the coordinates from the tilt stacks at the poses, each with
-gold-standard half maps; to refine some of them, select them in its class gallery (**Select classes**) and give the
-selection to a Subtomogram refinement. **Landscape and pathway** runs on such a job only with `reconstruct` off. The
-artefact check compares each mode's coordinates with the tilt series (values permuted among series), the collection
-order, the defocus of the lowest tilt, the depth in the tomogram, the number of tilt images, the viewing direction at
-the lowest tilt (the orientation of the missing wedge relative to the particle), the pose fit, the contrast scale and
-the half set.
-
-Read a mode as a change of the particles only when it reproduces between the half sets and the artefact check
-does not attribute a large share of its variance to the tilt series or another recorded quantity.
+Modes3D (modes of variation) on subtomogram particles is not available in this version.
 
 ## Place molecules
 

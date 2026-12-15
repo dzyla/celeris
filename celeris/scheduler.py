@@ -227,6 +227,41 @@ def replaced_refusal(project: Project, j: Job) -> str | None:
             f"again on {name}")
 
 
+def retired_refusal(project: Project, j: Job) -> str | None:
+    """Why a job made by an older version does not run again (Restart, Run again, Change settings, a copy); None when
+    it may: a job type this version does not have, InitialModel seeds joint, Modes3D with a method other than
+    covariance or on subtomogram particles - the refusals of make / run, checked before anything of the job is cleared
+    or moved (its results stay as they are)."""
+    from .project import type_available, unavailable_refusal
+    if not type_available(j.type):
+        return unavailable_refusal(j)
+    if j.type not in ("InitialModel", "Modes3D"):
+        return None
+    from .jobs import registry
+    from .jobspec import settings_as_stored
+    spec = registry().get(j.type)
+    try:                                         # (as stored: a Modes3D without `method` ran an earlier method)
+        s = settings_as_stored(j, spec.settings)
+    except (ValueError, TypeError) as e:         # (refused here, before anything is cleared: not left to the run)
+        return f"{j.name}: its stored settings cannot be read ({e}): it does not run again - make a new job"
+    return _retired_settings(project, j, j.type, s)
+
+
+def _retired_settings(project: Project, j: Job, type_: str, s) -> str | None:
+    """retired_refusal's settings part, on the settings given (Change settings: the new ones)."""
+    if type_ == "InitialModel":
+        from .jobs_initial import SEEDS_JOINT
+        if str(getattr(s, "seeds", "") or "").strip().lower() == "joint":
+            return SEEDS_JOINT
+    elif type_ == "Modes3D":
+        from .tomo_modes import tomo_particles
+        if tomo_particles(project, (j.params or {}).get("particles")) is not None:
+            return "Modes3D on subtomogram particles is not available in this version"
+        from .modes import method_refusal
+        return method_refusal(s.method)
+    return None
+
+
 def replace_refusal(project: Project, j: Job) -> str | None:
     """Why a stopped / failed job cannot run again as itself (restart_in_place); None when it can. Movie jobs resume
     instead (what they made is kept); a job whose outputs another job has used (running or finished on them) is
@@ -280,7 +315,7 @@ def restart_in_place(project: Project, ref, log=print, queue: bool = True) -> Jo
     on it stay queued on it); what the last run wrote goes to Trash/<name>_runK (Project.clear_run), then it is queued.
     Refused (replace_refusal) for movie jobs, Live jobs and jobs whose outputs were used."""
     j = project.job(ref)
-    why = replace_refusal(project, j)
+    why = retired_refusal(project, j) or replace_refusal(project, j)
     if why:
         raise ValueError(why)
     _pin_settings(project, [j])                  # (what its earlier runs tell, before their run log goes)
@@ -298,8 +333,9 @@ def queue_rerun(project: Project, ref, queue: bool = True) -> Job:
     runs again as itself (restart_in_place) when nothing used it, any other particle job is copied to a new job with
     the same inputs and settings (jobs.rerun)."""
     from .jobs import registry
-    from .jobspec import settings_of
     old = project.job(ref)
+    if why := retired_refusal(project, old):         # (before anything is cleared, moved or copied)
+        raise ValueError(why)
     if why := replaced_refusal(project, old):        # (not copied either: the copy would run on the replaced inputs)
         raise ValueError(why)
     if old.status in ("failed", "cancelled") and replace_refusal(project, old) is None:
@@ -328,11 +364,13 @@ def queue_rerun(project: Project, ref, queue: bool = True) -> Job:
         except ValueError as e:
             raise ValueError(f"{old.name} changed meanwhile: {e}") from e
         return project.job(old.id)
-    from .jobspec import input_refs
+    from .jobspec import input_refs, settings_as_stored
     spec = registry().get(old.type)
     if spec is None:
-        raise ValueError(f"{old.type} jobs are not run again (make a new one)")
-    j = spec.make(project, *input_refs(spec, old.params), settings_of(old, spec.settings),
+        from .project import type_available, unavailable_refusal
+        raise ValueError(f"{old.type} jobs are not run again (make a new one)" if type_available(old.type)
+                         else unavailable_refusal(old))
+    j = spec.make(project, *input_refs(spec, old.params), settings_as_stored(old, spec.settings),
                   old.label)                                   # the user's label stays
     from .maputil import job_bridge_rule, job_fsc_leakage, job_fsc_relion   # the FSC bridge rule it ran
     project.update_params(j, fsc_bridge_rule=job_bridge_rule(old.params),     # with (not a setting: settings_of drops
@@ -366,10 +404,11 @@ def queue_rerun(project: Project, ref, queue: bool = True) -> Job:
     return j
 
 
-def _ended_with(project: Project, j: Job) -> list[Job]:
+def _ended_with(project: Project, j: Job, left: list | None = None) -> list[Job]:
     """The jobs that ended because `j` did, to resume with it: the other jobs of its process (a movie chain: failed with
     it, or "stopped with" one of them), jobs that followed it ("follows" in their summary) and jobs queued on it that
-    failed for it ("input ... did not finish"), and theirs in turn."""
+    failed for it ("input ... did not finish"), and theirs in turn. A job this version does not run again
+    (retired_refusal) stays as it is, with the jobs after it: (job, why) appended to left."""
     out, todo, seen = [], [j], {j.id}
     rows = project.jobs()
     while todo:
@@ -392,6 +431,10 @@ def _ended_with(project: Project, j: Job) -> list[Job]:
             blocked = k.id in c.inputs and err.startswith("input ") and "did not finish" in err and k.name in err
             if mine or follower or blocked:
                 seen.add(c.id)
+                if why := retired_refusal(project, c):
+                    if left is not None:
+                        left.append((c, why))
+                    continue
                 out.append(c)
                 todo.append(c)
     return out
@@ -443,7 +486,10 @@ def resume_job(project: Project, job, log=print, alone: bool = False) -> Job:
         raise ValueError(f"{j.name} is {j.status}: only a failed or stopped job resumes"
                          + (" (Continue with new movies runs a finished one on the movies it lacks)"
                             if j.status == "finished" else ""))
-    with_it = [] if alone else _ended_with(project, j)
+    left = []
+    with_it = [] if alone else _ended_with(project, j, left)
+    for c, why in left:
+        log(f"[resume] {c.name} is not queued again with {j.name}: {why}")
     for c in [j] + with_it:
         if _process_ending(project, c):
             raise ValueError(f"{c.name}'s process {c.params.get('run_pid')} is still ending: resume in a moment")
@@ -727,6 +773,8 @@ def _settings_checks(project: Project, j, type_: str, s) -> None:
     """The make functions' refusals that read only the settings (and at most the job's own catalog row): run on an
     edit in place, which never calls make (scheduler.change_settings). A type without one: coerce and WHEN decide."""
     from . import pipeline as pl
+    if why := _retired_settings(project, j, type_, s):     # (InitialModel seeds joint, Modes3D's method / particles)
+        raise ValueError(why)
     if type_ == "Pick":
         pl.check_pick(s)
     elif type_ == "MotionCtf":
@@ -755,9 +803,6 @@ def _settings_checks(project: Project, j, type_: str, s) -> None:
     elif type_ == "CtfRefine":
         from .ctfrefine import check_ctf_refine
         check_ctf_refine(s)
-    elif type_ == "Manifold3D":
-        from .manifold import check_elastic
-        check_elastic(s)
     elif type_ == "Sharpen":
         from .sharpen import check_sharpen
         check_sharpen(s)
@@ -805,7 +850,7 @@ def change_settings(project: Project, job, values: dict) -> Job:
     queued; a default label follows the new settings."""
     from dataclasses import asdict, replace
     from .jobs import registry
-    from .jobspec import coerce, settings_of
+    from .jobspec import coerce, settings_as_stored
     from .moviejobs import movie_registry
     from .uimeta import TYPES
     from . import pipeline as pl
@@ -820,7 +865,7 @@ def change_settings(project: Project, job, values: dict) -> Job:
     spec = registry().get(made.type) or movie_registry().get(made.type)
     if spec is None:
         raise ValueError(f"{j.type} jobs have no settings to change")
-    old = pl.extract_settings(project, j) if j.type == "Extract" else settings_of(made, spec.settings)
+    old = pl.extract_settings(project, j) if j.type == "Extract" else settings_as_stored(made, spec.settings)
     if j.type == "FilamentNet" and "region_filter" not in j.params:     # (made before the setting: as it runs - off
         from .filamentnet import cuts_at_junk                           # on negative stain, not the form's default)
         old = replace(old, region_filter=cuts_at_junk(project, j))
@@ -1146,7 +1191,7 @@ def effective_settings(project: Project, job) -> dict | None:
     since, which a form would fill with today's defaults. None: a type without registered settings."""
     from dataclasses import asdict
     from .jobs import registry
-    from .jobspec import settings_of
+    from .jobspec import settings_as_stored
     from .moviejobs import movie_registry
     from . import pipeline as pl
     j = project.job(job)
@@ -1156,7 +1201,7 @@ def effective_settings(project: Project, job) -> dict | None:
     spec = registry().get(j.type) or movie_registry().get(j.type)
     if spec is None:
         return None
-    s = pl.extract_settings(project, j) if j.type == "Extract" else settings_of(j, spec.settings)
+    s = pl.extract_settings(project, j) if j.type == "Extract" else settings_as_stored(j, spec.settings)
     return asdict(s)
 
 
@@ -1191,7 +1236,6 @@ def _input_plan(project: Project, job, inputs: dict, ended: bool = False) -> dic
     curate of other micrographs cleared -, label). Refusals (a job that started, its own input, a cycle) raise.
     ended: a stopped / failed job is planned too (edit_job runs it again with the new inputs)."""
     from .jobs import registry
-    from .jobspec import settings_of
     from .moviejobs import movie_registry
     from dataclasses import asdict
     j = project.job(job)
@@ -1224,7 +1268,7 @@ def _input_plan(project: Project, job, inputs: dict, ended: bool = False) -> dic
             return "none"
         jr, k = parse_ref(v)
         return f"{project.job(jr).id}:{k}" if k else project.job(jr).id
-    from .jobspec import input_refs, make_inputs
+    from .jobspec import input_refs, make_inputs, settings_as_stored
     stored = dict(zip([i.name for i in make_inputs(spec)], input_refs(spec, j.params)))   # (InitialModel: its Select)
     now = {i.name: norm(i, stored.get(i.name, j.params.get(i.name))) for i in spec.inputs}
     want = {i.name: (norm(i, inputs[i.name]) if i.name in inputs else now[i.name]) for i in spec.inputs}
@@ -1237,7 +1281,7 @@ def _input_plan(project: Project, job, inputs: dict, ended: bool = False) -> dic
                     if str(r).split(":")[0].isdigit()]:
         if j.name in project.lineage(i):      # each would wait for the other, queued for ever
             raise ValueError(f"{project.job(i).name} is queued on {j.name}: it cannot be its input")
-    settings = {k: v for k, v in asdict(settings_of(j, spec.settings)).items()}
+    settings = {k: v for k, v in asdict(settings_as_stored(j, spec.settings)).items()}
     old = dict(settings)
     from .jobinputs import class_fields_of
     pin = next((i for i in spec.inputs if i.kind == "poses"), None)

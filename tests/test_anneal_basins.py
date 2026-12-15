@@ -15,9 +15,9 @@ import torch
 from celeris import abinitio as ab, annealmarg as am, fastsearch as fs
 from celeris.engine import ctf_2d, freqs
 
-from test_bounded_search import _angle, _blobs, _case
+from test_beam_search import _angle, _blobs, _case
 
-OPTS = fs.BoundedOptions(screen_res_a=20.0, level_res_a=(14.0,), keep=(16, 8), polish_keep=(4, 4), final_step_deg=1.5)
+OPTS = fs.BeamOptions(screen_res_a=20.0, level_res_a=(14.0,), keep=(16, 8), polish_keep=(4, 4), final_step_deg=1.5)
 
 
 def test_schedule_and_settings():
@@ -109,7 +109,7 @@ def test_candidates_hold_both_basins_and_the_weights_cool_to_the_true_one():
 
 
 def test_candidates_cover_a_wide_shift_range():
-    """A particle 18 A from its stored shift: bounded_search alone looks a few A around it; shift_screen finds the
+    """A particle 18 A from its stored shift: beam_search alone looks a few A around it; shift_screen finds the
     other centre and the candidates about it win."""
     clf, refs, A_true, half = _case(n=10, b=32, apix=4.0, noise=0.02, seed=11)
     n = len(A_true)
@@ -609,7 +609,7 @@ def test_stored_jobs_keep_their_annealing_policy(tmp_path, monkeypatch):
     a1, a2 = am.settings(jobs.anneal_arg(settings_of(before, R))), am.settings(jobs.anneal_arg(settings_of(after, R)))
     assert a1["rescue"] is True and a1["alt_cache"] is False and a1["soft_confirm"] is False
     assert a1["min_shared"] == 0.0 and a1["search"] is None and a1["rescore_every"] == 1
-    assert am.search_options(a1) == fs.BoundedOptions(final_step_deg=a1["final_step_deg"])
+    assert am.search_options(a1) == fs.BeamOptions(final_step_deg=a1["final_step_deg"])
     assert all(a2[k] == v for k, v in am.DEFAULTS.items() if k not in ("iters", "k", "t_start", "t_end",
                                                                          "shift_radius_a", "hold", "at"))
 

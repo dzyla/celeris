@@ -17,7 +17,7 @@ WEB = Path(__file__).resolve().parents[1] / "celeris" / "web"
 
 
 def _run_growth(body, *, timed_out=False, recycled=False, accept=False, navigate=False):
-    source = (WEB / "modeledit.js").read_text()
+    source = (WEB / "modeledit.js").read_text(encoding="utf-8")
     handlers = source[source.index("  let growStop"):source.index("  // Ligand: op place_ligand")]
     harness = """
     const inputs = {}, calls = [], checks = [], hist = [];
@@ -96,7 +96,7 @@ def test_build_here_stops_after_the_in_flight_step_on_navigation():
 
 
 def test_pagehide_detaches_the_browser_attachment():
-    source = (WEB / "modeledit.js").read_text()
+    source = (WEB / "modeledit.js").read_text(encoding="utf-8")
     lifecycle = source[source.index("  const job = j.name;"):source.index("  const autosaved =")]
     js = """
     const handlers = {}, requests = [], j = {name: '002_model'};

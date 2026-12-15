@@ -328,7 +328,7 @@ def test_local_refine_on_the_fly_subtraction(sim):
     # Modes3D at these poses repeats the subtraction on its own, smaller working box (12 A: box 36 of 64): the same
     # per-shell scale at 40 A (before it was reported in the working box's projection units: x 64 / 36)
     from celeris.modes import run_modes3d
-    mj = prj.new_job("Modes3D", dict(n_modes=1, filter_res_a=12.0, n_iter=3, sym="C1", particles=lj.id,
+    mj = prj.new_job("Modes3D", dict(method="covariance", n_modes=1, filter_res_a=12.0, n_iter=3, sym="C1", particles=lj.id,
                                      poses=lj.id, mask=None), [lj], "otf_modes")
     sm = run_modes3d(prj, mj, log=lambda *a: None)["subtracted"]
     print(f"[test] per-shell scale at {summ['subtracted']['shell_scale_a'][0]} A: LocalRefine "
@@ -637,10 +637,8 @@ def _region_jobs(sim):
 
 
 def test_modes_of_recentred_images_at_the_consensus_poses(sim):
-    """Modes3D on a re-centring Subtract's images at the consensus refinement's own poses (matched by uid: the
-    consensus frame, 42 A from the images' box centre): the region's frame, as at the Subtract's poses
-    (modes.Posed.frame passes the particles to subtract.recentred_frame). Before, the solve ran in the consensus frame
-    cut to the 40 px box: the mean against B at the box centre 0.11 (0.97 at the Subtract's poses)."""
+    """Check that Modes3D uses the region frame for re-centred images with poses from Subtract, consensus refinement
+    or region refinement. Compare the mean map in each case with domain B at the box centre."""
     from celeris.modes import Modes3DSettings, modes3d_job, run_modes3d
     prj, sj, cons, mj, rr = _region_jobs(sim)
     got = {}
@@ -809,7 +807,7 @@ def test_region_frame_maps_open_on_the_consensus(sim, tmp_path):
     dice = lambda u, v: float(2 * (u * v).sum() / (u.sum() + v.sum()))  # noqa: E731
     d_new, d_old = dice(m_c, wB), dice(m_old, wB)
     # Modes3D at the region refinement's poses: its maps in the same frame and place
-    mj = prj.new_job("Modes3D", dict(n_modes=1, filter_res_a=12.0, n_iter=3, sym="C1", particles=rj.id, poses=rj.id,
+    mj = prj.new_job("Modes3D", dict(method="covariance", n_modes=1, filter_res_a=12.0, n_iter=3, sym="C1", particles=rj.id, poses=rj.id,
                                      mask=None), [rj], "region_modes")
     sm = run_modes3d(prj, mj, log=lambda *a: None)
     c_mod = _overlay(prj.job(mj.id).find("mean.mrc"), cons.find("map_nomask.mrc"), wB)
@@ -1548,7 +1546,7 @@ def test_modes3d_repeats_the_subtraction_without_the_removed_part(two_dom):
     lj = local_refine_job(prj, sj, sj, two_dom["masks"]["K"], two_dom["rj"],
                           LocalRefineSettings(n_iter=2, drop_frac=0.0, sharpen=False), label="lr_for_modes")
     run_local_refine(prj, lj, log=lambda *a: None)
-    mj = prj.new_job("Modes3D", dict(n_modes=1, filter_res_a=12.0, n_iter=2, sym="C1", particles=lj.id, poses=lj.id,
+    mj = prj.new_job("Modes3D", dict(method="covariance", n_modes=1, filter_res_a=12.0, n_iter=2, sym="C1", particles=lj.id, poses=lj.id,
                                      mask=None), [lj], "modes_on_removed")
     sm = run_modes3d(prj, mj, log=lambda *a: None)["subtracted"]
     assert sm["removed_mask"] == two_dom["masks"][3].id, sm

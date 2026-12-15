@@ -102,8 +102,8 @@ def test_what_celeris_writes_round_trips(tmp_path):
     tomonet_multi.save(m, str(t), **{k: v for k, v in (meta or {}).items() if k not in ("model", "widths", "channels",
                                                                                         "input_apix")})
     tomonet_multi.load(str(t))
-    # the other formats as their savers write them: a plain state dict (DeepPick, FilamentNet), manifold.save_model's
-    # half maps + decoder state, tomo_motion's tensors with numpy arrays, scalars, lists and dicts
+    # the other formats as their savers write them: a plain state dict (DeepPick, FilamentNet), a dict of float16
+    # maps with a state dict inside, tomo_motion's tensors with numpy arrays, scalars, lists and dicts
     lin = torch.nn.Linear(3, 2)
     for i, obj in enumerate([lin.state_dict(),
                              dict(maps=torch.zeros(2, 3).half(), decoder=lin.state_dict(), b_out=64, apix=1.5,
@@ -248,12 +248,6 @@ def test_the_private_copy_is_what_torch_reads(tmp_path, monkeypatch):
         return out
     monkeypatch.setattr(safeload, "_check_file", check_then_swap)
     assert torch.equal(safeload.torch_load(str(f))["w"], torch.arange(10.0))
-
-
-def test_checkpoint_limit_covers_what_celeris_writes():
-    """Manifold3D saves its float16 basis stack whole: 32 maps + the mean on a 512^3 grid are 8.9 GB; the reader must
-    accept that (the limit was 8 GiB)."""
-    assert safeload.CKPT_MAX >= 33 * 512 ** 3 * 2 + (1 << 30)
 
 
 def _fd_dir(fh):
@@ -403,31 +397,3 @@ def test_concurrent_cold_loads_make_one_copy_at_a_time(tmp_path, monkeypatch):
         t.join()
     assert res == [499500.0] * 3 and peak[0] == 1
 
-
-def test_manifold_refuses_a_model_it_could_not_read_back(tmp_path, monkeypatch):
-    """Manifold3D's writer and safeload's reader share one limit: a model over CKPT_MAX is refused when written."""
-    from celeris import manifold
-    monkeypatch.setattr(safeload, "CKPT_MAX", 1 << 20)
-    dec = torch.nn.Linear(2, 2)
-    res = dict(maps=torch.zeros(3, 64, 64, 64), decoder=dec, decoder_config={}, apix=1.0, box_a=64.0, b=64,
-               band_a=(10.0, 5.0))
-    with pytest.raises(ValueError, match="n_basis"):
-        manifold.save_model(str(tmp_path / "m.pt"), res)
-    assert not (tmp_path / "m.pt").exists()
-
-
-def test_manifold_size_estimate_refuses_before_the_fit():
-    """The run's estimate from its settings matches what save_model writes, and refuses (n_basis + mean) x b^3 float16
-    over the reader's limit before any fitting."""
-    import io
-    from celeris import manifold
-    dec = torch.nn.Linear(8, 17)
-    res = dict(maps=torch.zeros(17, 48, 48, 48), decoder=dec, decoder_config={}, apix=1.0, box_a=48.0, b=48,
-               band_a=(10.0, 5.0))
-    buf = io.BytesIO()
-    torch.save(dict(maps=res["maps"].half(), decoder=dec.state_dict()), buf)
-    est = manifold.model_bytes(17, 48)
-    assert buf.tell() <= est <= buf.tell() + manifold.MODEL_OVERHEAD + (1 << 20)
-    manifold.check_model_size(17, 512)                                     # (16 basis maps at 512^3: 4.3 GB, fine)
-    with pytest.raises(ValueError, match="n_basis"):
-        manifold.check_model_size(33, 1024)                                # (66 GB: over the 64 GB limit)

@@ -129,7 +129,7 @@ def test_cut_short_flags_curves_that_stop_before_their_own_crossing():
 @node
 def test_refresh_note_only_where_refreshdiag_would_act():
     """The cut-short note is shown for a finished one-model job's own fsc.json only - not for a class file,
-    a class job or class type (Manifold3D without a class table), an unfinished job; a job refreshdiag refused gets
+    a class job or class type (StatePathway without a class table), an unfinished job; a job refreshdiag refused gets
     its reason (the skip file beside fsc.json) instead; a redrawn job gets the redrawn note."""
     box_a, n = 481.4, 82
     cut = [1.0] * 22 + [None] * (n - 22)
@@ -141,7 +141,7 @@ def test_refresh_note_only_where_refreshdiag_would_act():
              (d_cut, fin, "jobs/005/data/j005_class01_fsc.json"),
              (d_cut, dict(status="finished", summary=dict(class_table=[{}, {}])), "j005_fsc.json"),
              (d_cut, dict(status="running", summary={}), "j005_fsc.json"),
-             (d_cut, dict(status="finished", type="Manifold3D", summary={}), "j005_fsc.json"),
+             (d_cut, dict(status="finished", type="StatePathway", summary={}), "j005_fsc.json"),
              (d_cut, dict(status="finished", summary={}), "j005_fsc.json", dict(reason="grid")),
              (d_full, dict(status="finished", summary=dict(fsc_refreshed=dict(date="x"))), "j005_fsc.json"),
              (d_full, fin, "j005_fsc.json")]

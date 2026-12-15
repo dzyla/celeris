@@ -1,5 +1,5 @@
 // tests/test_charts_shared.py: dash.js keyOf / besideStrip on the cases the design reviews found
-const src = require('fs').readFileSync(process.argv[2], 'utf8');
+const src = require('fs').readFileSync(process.argv[2], 'utf8').replace(/\r\n/g, '\n');  // (a Windows checkout: CRLF)
 const grab = name => { const i = src.indexOf(`function ${name}(`); return src.slice(i, src.indexOf('\n}\n', i) + 2); };
 let STRIP = [];
 globalThis.window = {};

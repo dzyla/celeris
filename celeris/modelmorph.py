@@ -62,21 +62,16 @@ RIGID_LEVELS = (2, 4)           # the rigid stage's structural domains: 2, then 
                                 # (beta-gal domain 5, 7.5 deg jump into the first frame at 6 A: 2-4 6.75 deg, 2 alone
                                 # 5.28, 4 alone 6.36; 4 bodies in every later small step bent the static part 1.41 A,
                                 # 2 bodies there 0.88 A, the angles the same)
-MIN_BODY_RES = 200              # StatePathway's rigid levels: no finer level than bodies of this many residues on average.
-                                # 6CVM chain A (1,023 residues) through StatePathway at 8 A (scripts/statepath_eval.py
-                                # model): 8 bodies of 128 fitted the linear mode's cross-fade at the 0 deg state (domain 5
-                                # rmsd 0.74 -> 3.02 A); EMPIAR-10489 (6YWE, 20,386 residues): 8 bodies of ~2,550 carry
-                                # its SSU motion (2,4 alone: 0.39 of the density's chain moves, 2,4,8: 0.82)
+MIN_BODY_RES = 200              # StatePathway's rigid levels: no finer level than bodies of this many residues on average
+                                # (small bodies follow a linear mode's cross-fade instead of the domains' motion)
 RIGID_ENM = 0.1                 # the network's weight in the rigid stage (keeps bodies from sliding into each other)
 MAX_PIECES = 400
 LINK_MAX_A = float("inf")       # the rigid stage is also undone past this link stretch: off (2 A undid the right 7.5 deg
                                 # turn at 4 A from a zero start, anchor 1.5 vs 7.2 deg; the fit test alone is the guard)
 LINK_SIGMA_A = 0.25             # bonds between rigid pieces: soft springs of this sd in the rigid stage (0.1 at 4 A from
                                 # a zero start: anchor 6.8 vs 7.2 deg, mean error 0.32 vs 0.26)
-# The model must be in the frames before any frame is fitted (6YWE as deposited, never docked, dragged through
-# empty space for 2 h 10 min, CC_mask 0.03 in every frame). Measured on a Modes3D result (EMPIAR-10489 mitoribosome, 8 A), the
-# frame nearest the mean: 6YWE as deposited CC_mask -0.05; a FitModel placement 0.09 in the frames as they are and
-# 0.76 mirrored (the model fits the other hand); 6YWE docked by the global search 0.76 (mirrored, 125 s on an RTX 5090).
+# The model must be in the frames before any frame is fitted: a model never docked is dragged through empty space in
+# every frame. A model may fit the mirrored frames (the other hand) better than the frames as they are.
 PLACED_CC = 0.3                 # CC_mask at the frames' resolution at or above which the model counts as placed
 MIN_CC = 0.2                    # under this after docking, or after the first frame's fit: the model is not in the frames
 PAGE_ATOMS = 50000              # the page's trace (model_trace.json) of a larger model: backbone ribbon atoms only
@@ -1160,9 +1155,10 @@ def _states_without_halves(route, halves, info) -> str:
 def state_frames(project: Project, j) -> dict:
     """The states of a StatePathway job as the frames of a motion: each state's core particles reconstructed from its
     own half sets (classNN_map.mrc, classNN_half1 / 2_unfil.mrc: the fit is cross-validated and the changes get a noise
-    floor), in the order of the route (the minimum free-energy path; the summary's `route`, turned by the user's
-    anchor), each labelled with its population; `states` holds per frame the population, dG and the barrier / dG to the
-    next state with their errors. A state without a reconstruction (StatePathway reconstruct off) is the latent
+    floor), in the order of the route (the summary's `route`: the states connected by their distances in the latent
+    space or in the order the user gave, turned by the user's anchor), each labelled with its population; `states`
+    holds per frame the population, dG and the barrier (the saddle's, when the two basins touch) / dG to the next
+    state with their errors. A state without a reconstruction (StatePathway reconstruct off) is the latent
     model's map at its centre (frames/stateNN_latent.mrc): no half maps, not cross-validated."""
     from .maputil import read_mrc
     from .modelval import _origin
@@ -1487,8 +1483,8 @@ class ModelMorphSettings:
                                     # is placed there (a morph pulls a chain without density into its neighbours')
     dock: str = "auto"              # the model's fit to the frame nearest the mean is measured first (CC_mask at the
                                     # frames' resolution): "auto" docks a model that is not placed there (CC_mask under
-                                    # PLACED_CC) by Fit model into map's global search, every orientation and both hands
-                                    # (6YWE into an 8 A ribosome frame: 2 min); "always" docks any model; "off" takes it
+                                    # PLACED_CC) by Fit model into map's global search, every orientation and both hands;
+                                    # "always" docks any model; "off" takes it
                                     # as given. A model under MIN_CC after that is refused before anything is fitted
     mode: int = 0                   # series (a Modes3D input or a ModeMaps series): the mode whose series is fitted; 0:
                                     # a one-mode ModeMaps series' own mode, else mode 1 (a series of several modes
@@ -1536,8 +1532,7 @@ def explorer_list(project: Project, job) -> dict:
     this path")."""
     from .modelval import MODEL_JOBS, model_file
     job = project.job(job)
-    # a ModeMaps job's family is its Modes3D's; any other latent job (Manifold3D) is its own (its page asked for
-    # params["modes3d"] and answered 400)
+    # a ModeMaps job's family is its Modes3D's
     root = project.job(job.params["modes3d"]) if job.type != "Modes3D" and job.params.get("modes3d") else job
     rows = project.jobs()
     fam = {root.id} | {int(r.id) for r in rows.itertuples() if r.type == "ModeMaps"
@@ -1560,8 +1555,7 @@ def explorer_list(project: Project, job) -> dict:
     return dict(morphs=out, models=models[::-1], supported=job.type in MORPH_SOURCES)
 
 
-MORPH_SOURCES = ("Modes3D", "ModeMaps")     # latent jobs whose frames ModelMorph takes (a Manifold3D path's frames are
-                                            # files in its data folder, not a job: the explorer offers no morph there)
+MORPH_SOURCES = ("Modes3D", "ModeMaps")     # latent jobs whose frames ModelMorph takes
 
 
 def queue_from_explorer(project: Project, job, points=None, n_frames: int = 12, model_job=None, model: str = "",

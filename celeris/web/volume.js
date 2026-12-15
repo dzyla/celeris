@@ -356,40 +356,6 @@
     if (eb.w > m) { k = 7; }
     return k;
   }`;
-  // a nonlinear latent model's map (manifold.browser_payload, setNonlinear): one layer of map(z) baked into the R8 map
-  // texture. Output voxel j -> working-box voxel i = (j + 0.5) bb / S - 0.5, p = i - bb // 2; warp: q = p + u(p), u
-  // trilinear on the n^3 control grid spanning +-L/2 (grid_sample align_corners, border); value = c0 + sum_k w_k
-  // channel_k(q) (zero outside the box, as grid_sample's zeros), stored as (value - omin) / (omax - omin)
-  const FS_BAKE = `#version 300 es
-  precision highp float; precision highp sampler3D; precision highp int;
-  uniform sampler3D b0; uniform sampler3D b1; uniform sampler3D b2; uniform sampler3D b3; uniform sampler3D b4;
-  uniform sampler3D b5; uniform sampler3D b6; uniform sampler3D uf;
-  uniform vec4 bw[7]; uniform float c0; uniform float omin; uniform float omax;
-  uniform int layer; uniform float bb; uniform float S; uniform float L; uniform int nc; uniform int warp;
-  out vec4 o;
-  vec3 uAt(ivec3 i) { return texelFetch(uf, i, 0).xyz; }
-  vec3 disp(vec3 p) {
-    float m = float(nc - 1);
-    vec3 s = clamp((p / (0.5 * L) + 1.0) * 0.5 * m, 0.0, m);
-    ivec3 a = ivec3(floor(s)), e = min(a + 1, ivec3(nc - 1));
-    vec3 f = s - vec3(a);
-    vec3 x00 = mix(uAt(a), uAt(ivec3(e.x, a.y, a.z)), f.x), x10 = mix(uAt(ivec3(a.x, e.y, a.z)), uAt(ivec3(e.x, e.y, a.z)), f.x);
-    vec3 x01 = mix(uAt(ivec3(a.x, a.y, e.z)), uAt(ivec3(e.x, a.y, e.z)), f.x), x11 = mix(uAt(ivec3(a.x, e.y, e.z)), uAt(e), f.x);
-    return mix(mix(x00, x10, f.y), mix(x01, x11, f.y), f.z);
-  }
-  void main() {
-    vec3 j = vec3(floor(gl_FragCoord.xy), float(layer));
-    float h = floor(0.5 * bb);
-    vec3 p = (j + 0.5) * bb / S - 0.5 - h;
-    vec3 X = (warp == 1 ? p + disp(p) : p) + h;
-    float v = 0.0;
-    if (all(greaterThanEqual(X, vec3(-0.5))) && all(lessThanEqual(X, vec3(bb - 0.5)))) {
-      vec3 t = (X + 0.5) / bb;
-      v = c0 + dot(texture(b0, t), bw[0]) + dot(texture(b1, t), bw[1]) + dot(texture(b2, t), bw[2]) + dot(texture(b3, t), bw[3])
-        + dot(texture(b4, t), bw[4]) + dot(texture(b5, t), bw[5]) + dot(texture(b6, t), bw[6]);
-    }
-    o = vec4(clamp((v - omin) / (omax - omin), 0.0, 1.0), 0.0, 0.0, 1.0);
-  }`;
   // a motion's frames (loadFrames / setFrame): one layer of (1 - t) frame a + t frame b (channels ca, cb of two RGBA
   // textures of the frames payload, one quantisation for all) into the R8 map texture
   const FS_MIX = `#version 300 es
@@ -2709,7 +2675,6 @@ ${PAL_GLSL}  vec3 regionHue(float c) {      // a region's colour (8-bit value k:
     const programLater = (fs, name) => rtp.get(fs, name);
     const ready = (pr, wait) => rtp.state(pr, wait) === 'ready';
     const prog = program(FS), progOcc = program(FS_OCC), progOmip = program(FS_OMIP), progPost = program(FS_POST);
-    let progBake = null;                         // FS_BAKE, made with the first nonlinear model
     let progMix = null;                          // FS_MIX, made with the first frames
     // the mesh's lines (VS_MLINE): a corner quad, the segments per instance, a layer (colour + depth) of their own
     const progLine = (() => {
@@ -3705,7 +3670,7 @@ ${PAL_GLSL}  vec3 regionHue(float c) {      // a region's colour (8-bit value k:
       else for (let i = 0; i < n; i++) out[i] = (s * da[4 * i + ca] + t * db[4 * i + cb] + 0.5) | 0;
       F.stale = false;
     }
-    // the same into the map texture on the GPU: one draw per layer (as setNonlinear)
+    // the same into the map texture on the GPU: one draw per layer
     function bakeFrames() {
       const F = st.fr, sh = st.head.shape, P = progMix || (progMix = program(FS_MIX));
       gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_3D, F.tex[F.a >> 2]);
@@ -3953,7 +3918,7 @@ ${PAL_GLSL}  vec3 regionHue(float c) {      // a region's colour (8-bit value k:
     // shell, no frames (those keep the ray-marched mesh), mapmesh.js loaded. A page's own scene (modelview.js) lays its
     // lines through st.lineTex instead
     function meshOwn() {
-      if (!(st.mesh && !st.scenePass && !st.multi && !st.cut && !(st.useCol && st.texC) && !(st.useMask && st.texM) && !st.fr && !st.nl
+      if (!(st.mesh && !st.scenePass && !st.multi && !st.cut && !(st.useCol && st.texC) && !(st.useMask && st.texM) && !st.fr
         && st.data && st.head && typeof window !== 'undefined' && window.CelerisMapMesh)) return false;
       meshExtract();
       return MLN.ok;                                 // (over the budget: the ray-marched mesh)
@@ -4792,78 +4757,6 @@ ${PAL_GLSL}  vec3 regionHue(float c) {      // a region's colour (8-bit value k:
         redraw();
       },
       get frames() { const F = st.fr; return F && {n: F.n, a: F.a, b: F.b, t: F.t, head: F.head}; },
-      // a nonlinear latent model (manifold.browser_payload as an ArrayBuffer): its channels as RGBA textures (units 8-14);
-      // the map itself comes with setNonlinear(z's weights). Returns the header; its tensors start at head.tensorsAt
-      loadNonlinear(ab) {
-        const n = new DataView(ab).getUint32(0, true);
-        const head = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 4, n)));
-        const sh = head.shape, size = sh[0] * sh[1] * sh[2], groups = Math.ceil(head.n / 4);
-        if (groups > 7) throw new Error(`${head.n} channels: the browser takes 28`);
-        for (const k of ['texV', 'texC', 'texM']) if (st[k]) { gl.deleteTexture(st[k]); st[k] = null; }
-        st.maskData = null;
-        st.mv.forEach(t => gl.deleteTexture(t)); st.mv = []; st.multi = null; st.mdata = null; st.useCol = false; dropFrames();
-        if (st.nl) { st.nl.tex.forEach(t => gl.deleteTexture(t)); if (st.nl.uf) gl.deleteTexture(st.nl.uf); }
-        const tx = [];
-        for (let g = 0; g < groups; g++) tx.push(texRGBA(8 + g, new Uint8Array(ab, 4 + n + g * size * 4, size * 4), sh));
-        if (!progBake) progBake = program(FS_BAKE);
-        st.nl = {head, tex: tx, uf: null, nc: head.config.n_ctrl || 1};
-        head.tensorsAt = 4 + n + groups * size * 4;
-        st.data = new Uint8Array(size); st.data0 = null;
-        st.texV = tex(0, st.data, sh);
-        if (!st.head && head.extent) st.home = Math.min(1.9, Math.max(0.6, 1.25 * head.extent));
-        st.head = {shape: sh, apix: head.apix, apix_file: head.apix_file, box: head.box, min: head.min, max: head.max,
-                   level: head.level, levels: head.levels, extent: head.extent, name: head.name, crop: sh[0]};
-        st.oIso = -1;
-        if (st.home && !st.zoomed) st.dist = homeDist();
-        return head;
-      },
-      // map(z) into the viewer's map: w (the channels' weights, value = c0 + w . channels(0..1)), c0, u (Float32Array
-      // n^3 x 4 control-point displacements, working-box voxels, x fastest; null: no warp). One GPU pass, then the
-      // occupancy at once (a GPU pass of its own); on software renderers the map is read back for the CPU occupancy
-      nlData() { return st.nl ? st.data : null; },   // the baked map's bytes (read back only on the CPU-occupancy path)
-      setNonlinear(o) {
-        const N = st.nl; if (!N || st.dead) return;
-        const H = N.head, sh = H.shape;
-        if (o.u) {
-          if (!N.uf) {
-            N.uf = gl.createTexture();
-            gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_3D, N.uf);
-            gl.texStorage3D(gl.TEXTURE_3D, 1, gl.RGBA32F, N.nc, N.nc, N.nc);
-            for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, p, gl.NEAREST);
-          }
-          gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_3D, N.uf);
-          gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-          gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, N.nc, N.nc, N.nc, gl.RGBA, gl.FLOAT, o.u);
-          gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-        }
-        for (let g = 0; g < 7; g++) { gl.activeTexture(gl.TEXTURE8 + g); gl.bindTexture(gl.TEXTURE_3D, N.tex[g] || dummyRGBA); }
-        if (!o.u) { gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_3D, N.uf || dummyRGBA); }
-        const P = progBake; gl.useProgram(P);
-        for (let g = 0; g < 7; g++) gl.uniform1i(P.U('b' + g), 8 + g);
-        gl.uniform1i(P.U('uf'), 15);
-        const bw = new Float32Array(28); o.w.forEach((x, k) => { if (k < 28) bw[k] = x; });
-        gl.uniform4fv(P.U('bw'), bw); gl.uniform1f(P.U('c0'), o.c0);
-        gl.uniform1f(P.U('omin'), H.min); gl.uniform1f(P.U('omax'), H.max);
-        gl.uniform1f(P.U('bb'), H.bb); gl.uniform1f(P.U('S'), sh[2]); gl.uniform1f(P.U('L'), H.L);
-        gl.uniform1i(P.U('nc'), N.nc); gl.uniform1i(P.U('warp'), o.u && H.warp ? 1 : 0);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, st.fboOcc);
-        gl.viewport(0, 0, sh[2], sh[1]);
-        const back = st.oPath !== 'gpu', row = back ? new Uint8Array(sh[2] * sh[1] * 4) : null;
-        for (let z = 0; z < sh[0]; z++) {
-          gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, st.texV, 0, z);
-          gl.uniform1i(P.U('layer'), z);
-          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-          if (back) {
-            gl.readPixels(0, 0, sh[2], sh[1], gl.RGBA, gl.UNSIGNED_BYTE, row);
-            const off = z * sh[1] * sh[2];
-            for (let i = 0; i < sh[1] * sh[2]; i++) st.data[off + i] = row[4 * i];
-          }
-        }
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        st.oIso = -1;
-        if (st.oPath === 'gpu') makeOcc(); else occLater(140);
-        redraw();
-      },
       // the comparison's state: {on: [bool], levels: [in the maps' units], colors: ['#rrggbb'], mode: 'all' | 'morph' |
       // 'diff' | 'linear', tiles: bool (side by side), a, b, t (morph: A, B, 0..1), lin (linear: {w: [8], c, dw: [8], dc,
       // color: 0 plain / 1 by the change}: the field 0.5 + w . channels(0..1) + c, latentgeom.weights)}; any subset.

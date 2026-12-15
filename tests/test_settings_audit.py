@@ -196,13 +196,45 @@ def test_refocus_refused_with_ewald_or_helical_at_make():
 
 
 def test_initial_model_combinations_refused_at_make():
-    """InitialModel start classes with seeds joint ran from the particles, and start_check with several models was
-    skipped, both unsaid: refused when the job is made (before any input is read)."""
+    """InitialModel start_check with several models was skipped, unsaid: refused when the job is made (before any
+    input is read)."""
     S = jobs.InitialModelSettings
-    with pytest.raises(ValueError, match="seeds joint"):
-        jobs.initial_model_job(None, 1, S(n_models=3, seeds="joint", start="classes"))
     with pytest.raises(ValueError, match="start_check"):
         jobs.initial_model_job(None, 1, S(n_models=2, start_check=True))
+
+
+def test_initial_model_seeds_joint_refused_old_jobs_read():
+    """seeds joint is refused at coerce (form, MCP, api, presets) and at make; an older job's stored seeds joint still
+    reads as settings (its results open)."""
+    from types import SimpleNamespace
+
+    from celeris import uimeta
+    from celeris.jobs_initial import SEEDS_JOINT
+    from celeris.jobspec import coerce
+    S = jobs.InitialModelSettings
+    for v in ("joint", " Joint "):
+        with pytest.raises(ValueError) as e:
+            coerce(S, dict(n_models=2, seeds=v))
+        assert str(e.value) == SEEDS_JOINT
+    with pytest.raises(ValueError, match="seeds joint is not available"):
+        jobs.initial_model_job(None, 1, S(n_models=2, seeds="joint"))
+    assert coerce(S, dict(n_models=2, seeds="consensus"))["seeds"] == "consensus"
+    assert [c[0] for c in uimeta.TYPES["InitialModel"]["fields"]["seeds"]["choices"]] == ["independent", "consensus"]
+    old = jobs.settings_of(SimpleNamespace(params=dict(n_models=2, seeds="joint", settings_version=5),
+                                           type="InitialModel"), S)
+    assert old.seeds == "joint" and old.n_models == 2
+
+
+def test_seeds_joint_refused_by_the_engines():
+    """A direct caller of the ab initio engines (sgd3d.run_particles, abinitio.run) with seeds joint is refused before
+    any work, never run as the consensus route."""
+    from celeris import abinitio as ab, sgd3d
+    from celeris.jobs_initial import SEEDS_JOINT
+    prm = ab.AbinitioParams(n_models=2, seeds="joint")
+    for run in (lambda: sgd3d.run_particles(None, "", prm), lambda: ab.run(None, None, "", prm)):
+        with pytest.raises(ValueError) as e:
+            run()
+        assert str(e.value) == SEEDS_JOINT
 
 
 def test_ctf_refine_band_refused_at_make():
@@ -394,24 +426,6 @@ def test_reused_network_training_settings_refused():
     assert jobspec.when_refusal("Denoise", DenoiseSettings(steps=4000)) is None
     assert "network" in jobspec.when_refusal("FilamentNet", FilamentNetSettings(network=5, train_micrographs=10))
     assert jobspec.when_refusal("FilamentNet", FilamentNetSettings(network=5, threshold=0.5)) is None
-
-
-def test_manifold_elastic_and_statepath_noise_refused_at_make(tmp_path):
-    """Manifold3D's elastic-model settings were refused after the particles loaded (flex_poses after the whole fit);
-    StatePathway noise on a Manifold3D latent was never read (its fit's stored spread is used)."""
-    from celeris import manifold, statepath
-    from celeris.project import Project
-    M = manifold.Manifold3DSettings
-    for st, word in ((M(model="elastic", latent_dim=8), "latent_dim"), (M(model="elastic", latent_dim=4, elastic_bins=5),
-                     "elastic_bins"), (M(model="elastic", latent_dim=3, ppca_particles=1000), "ppca_particles")):
-        with pytest.raises(ValueError, match=word):
-            manifold.check_elastic(st)
-    manifold.check_elastic(M(model="basis", latent_dim=8))
-    p = Project(str(tmp_path / "prj"))
-    lj = p.new_job("Manifold3D", {}, [], "m")
-    p.set_status(lj, "finished", {})
-    with pytest.raises(ValueError, match="leave noise auto"):
-        statepath.state_pathway_job(p, lj.id, s=statepath.StatePathwaySettings(noise="posterior"))
 
 
 def test_3d_tomo_jobs_refuse_stacks_without_premultiplied_ctf(tmp_path):

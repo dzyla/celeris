@@ -13,7 +13,7 @@ against the true maps); at a lower SNR the default start (variability components
 random subsets often do not; with symmetry expansion, every copy of a C2 particle whose domain sits on one of its
 two subunits must find that subunit, and the half-set check on the copies (each copy in its particle's half) must
 reproduce those classes and not classes of a set with one state. The Class3D job's particle table must work for Select and as the poses of
-Refine3D (classes=(k,)) like a HeteroRefine's. ~10 s.
+Refine3D (classes=(k,)) like a HeteroRefine's.
 
     pytest -q tests/test_class3d.py
 """
@@ -104,8 +104,8 @@ def _focus_mask(b):
 
 
 def test_classes_recovered(mixture):
-    """Whole particle, default settings (variability start, hard): the domain splits the particles. Measured 0.978
-    (true maps: 0.979; random-subset start 0.967, soft 0.973)."""
+    """Check whole-particle classification by domain presence with the variability start and hard assignments.
+    Reference accuracies for this mixture are 0.979 with the true maps and 0.967 with a random-subset start."""
     clf, A, labels, d = mixture
     t = torch.zeros(N, 2)
     r = c3.classify(clf, torch.arange(N), A, t, 2, 12.0, n_iter=15, log=lambda *a: None)
@@ -114,7 +114,7 @@ def test_classes_recovered(mixture):
     assert acc > 0.95, acc
     k_dom = int(np.bincount(r.z.numpy()[labels == 1], minlength=2).argmax())
     assert abs(float((r.z == k_dom).float().mean()) - SHARE) < 0.05
-    # the class with the domain has density there, the other not
+    # Compare the two class maps at the domain site.
     b = r.box
     m = _focus_mask(b) > 0.5
     dens = [float(r.maps[k][m].mean() / r.maps[k][r.maps[k] > 0].mean()) for k in range(2)]
@@ -127,11 +127,9 @@ def test_classes_recovered(mixture):
 
 
 def test_leave_fold_out_and_difference_filter(mixture):
-    """loo_folds: one E-step from the true partition's reconstructions no longer profits from each particle's own
-    noise in its class's reference (with it the accuracy exceeds what the true maps give); diff_filter with the folds
-    classifies the mixture from the default start at least as well as the default (heterogeneity
-    benchmark). Measured on 1,500 of these particles: true partition
-    0.997 with the self-term, 0.978 without (true maps 0.979); default start 0.987, folds + difference filter 0.981."""
+    """Check the effect of excluding each particle's fold from its reference in one E-step from the true partition.
+    On 1,500 simulated particles, accuracy is 0.997 with the self-term and 0.978 without it (true maps, 0.979).
+    With the default start, check classification accuracy and map finiteness using folds and the difference filter."""
     clf, A, labels, d = mixture
     t = torch.zeros(N, 2)
     kw = dict(log=lambda *a: None)
@@ -151,10 +149,8 @@ def test_leave_fold_out_and_difference_filter(mixture):
 
 
 def test_split_merge_keeps_only_better_held_out_fits(mixture):
-    """split_merge: after the EM a merge / split move is tried and kept only when the held-out log-likelihood rises
-    (a split only of a class whose own variability coordinates hold two populations by BIC); the result is a valid
-    classification either way and records its moves (EMPIAR-10076 K 5, a seed whose start merged the 1.8 % class:
-    ARI 0.683 -> 0.831 with the moves)."""
+    """Check that split_merge records each proposed move and keeps it only if the held-out log-likelihood rises.
+    The classification must have valid labels whether the move is accepted or rejected."""
     clf, A, labels, d = mixture
     t = torch.zeros(N, 2)
     r = c3.classify(clf, torch.arange(N), A, t, 3, 12.0, n_iter=8, loo_folds=4, diff_filter=True, split_merge=1,
@@ -167,9 +163,8 @@ def test_split_merge_keeps_only_better_held_out_fits(mixture):
 
 
 def test_variability_band(mixture):
-    """var_res_a: the variability start from the low frequencies only. At or below the E-step resolution it is the
-    default start exactly; at 30 A the 30 / 70 domain split is still found (the benchmark case it is for, a 95 / 5
-    mixture of 40,000 particles: records/benchmarks/heterogeneity.md)."""
+    """Check that var_res_a at or finer than the E-step resolution preserves the default assignments.
+    At 30 A, check recovery of the simulated 30 / 70 domain split."""
     clf, A, labels, d = mixture
     t = torch.zeros(N, 2)
     kw = dict(n_iter=15, log=lambda *a: None)
@@ -186,9 +181,8 @@ def test_variability_band(mixture):
 
 
 def test_focused_with_subtraction(mixture):
-    """Focus mask on the variable domain, the consensus outside it subtracted at each pose (measured 0.972); a K=3
-    run from the consensus + noise must still put the domain particles in one class (measured purity 0.92, recall
-    1.00: the particles without the domain fill the other two classes)."""
+    """Check classification accuracy with a mask on the variable domain and the external consensus signal subtracted
+    at each pose. For K=3 with a consensus start, check domain class purity and recall (0.92 and 1.00 on this mixture)."""
     clf, A, labels, d = mixture
     t = torch.zeros(N, 2)
     cons = c3.classify(clf, torch.arange(N), A, t, 1, 12.0, n_iter=1, log=lambda *a: None)
@@ -210,9 +204,8 @@ def test_focused_with_subtraction(mixture):
 
 
 def test_symmetry_expansion(tmp_path):
-    """A C2 particle with the extra domain on one of its two subunits (a random one per particle, 40 % of the
-    particles have it): expanded over C2 and focused on one subunit's domain site, every copy is classified on its
-    own - the copies that carry the domain are found, also in particles whose other copy is empty. Measured: 0.976."""
+    """Check domain assignments for individual C2 copies and class reproducibility across half sets.
+    In the simulation, 40 % of particles carry the domain on one randomly chosen subunit. The control has no domain."""
     n = 2000
     rng = np.random.default_rng(5)
     has = rng.random(n) < 0.4
@@ -246,7 +239,7 @@ def test_symmetry_expansion(tmp_path):
     hr = c3.half_reproducibility(clf, torch.arange(n), A_r, t_r, 2, 12.0, half, **kw)
     print(f"[class3d] C2 expansion, half sets: r {[p['r'] for p in hr['pairs']]}")
     assert hr["reproduced"] == 2, hr
-    # one state (no domain on any copy): the copies' classes do not come back from the half sets
+    # Check half-set reproducibility in a single-state control with no domain on any copy.
     A0 = _simulate(str(tmp_path / "c2_none.mrcs"), [_volume(base)], np.zeros(n, int), seed=6)
     s0 = Session(str(tmp_path / "work0"), log=lambda *a: None)
     s0.load(str(tmp_path / "c2_none.mrcs"), diameter=200, max_res=8, gpus="0")
@@ -260,8 +253,8 @@ def test_symmetry_expansion(tmp_path):
 
 
 def test_low_snr_start(tmp_path):
-    """Noise 5 (true maps: 0.90 of particles right): the variability start finds the split (measured 0.844-0.859 over
-    3 seeds; 0.893 with the mixture start); random subsets mostly split by noise (0.51-0.71)."""
+    """Check recovery of the simulated domain split with the variability start at noise level 5.
+    Reference accuracies are 0.90 with the true maps and 0.51-0.71 with random-subset starts."""
     labels = (np.random.default_rng(3).random(N) < SHARE).astype(int)
     global NOISE
     keep, NOISE = NOISE, 5.0
@@ -279,9 +272,8 @@ def test_low_snr_start(tmp_path):
 
 
 def test_variability_start_several_starts(tmp_path):
-    """One random start of the power iteration sometimes stays off the main direction for all its passes: a 50 / 50
-    set at noise 5, seeds 1000-1019 with one start: 17 at 0.874-0.881, seeds 1002 / 1012 / 1015 at 0.84 / 0.82 / 0.83;
-    with 4 starts (the one with the largest explained chi^2 after 3 passes goes on) all 20 at 0.875-0.883."""
+    """Compare the minimum classification accuracy across seeds for one and four power iteration starts
+    on a simulated 50 / 50 mixture at noise level 5."""
     labels = (np.random.default_rng(3).random(N) < 0.5).astype(int)
     global NOISE
     keep, NOISE = NOISE, 5.0
@@ -343,9 +335,8 @@ def test_class3d_table_for_select_and_refine(tmp_path):
 
 
 def test_tiny_start_class_reseeded():
-    """The variability start's k-means can give a class a handful of outliers (beta-gal, 4,139 particles, K 12: a
-    class of 2, one of its half sets empty): such a class is filled from the rows nearest its centre, to at least
-    max(20, 1 % of the rows) and half of that per half set, without taking another class below that."""
+    """Check that reseeding a class of two outliers preserves minimum class sizes across all classes.
+    Each class needs at least max(20, 1 % of the rows) in total and half that minimum per half set."""
     g = torch.Generator().manual_seed(0)
     R, K = 4139, 12
     Z = torch.randn((R, 4), generator=g)
@@ -389,10 +380,8 @@ def test_kmeans_starts_degenerate_coordinates():
 
 
 def test_half_reproducibility(mixture, tmp_path):
-    """Equal classes with confident posteriors come from one population as easily as from two (hard classification
-    freezes its first partition: CB1, K 4, four ~25 % classes of identical maps); the half sets classified on their own
-    tell them apart. Two states: the class difference comes back in both halves (r 0.63 measured); one state (the same
-    particles without the domain), K 2 / 3: r < REPRO_MIN for every class."""
+    """Check that independent half sets reproduce both classes of the two-state mixture.
+    For the single-state control without the domain, no class should reproduce at K=2 or K=3."""
     clf, A, labels, d = mixture
     half = torch.randperm(N, generator=torch.Generator().manual_seed(1)) % 2
     hr = c3.half_reproducibility(clf, torch.arange(N), A, torch.zeros(N, 2), 2, 12.0, half, log=lambda *a: None)
@@ -986,9 +975,8 @@ def test_partition_scored_with_its_own_shares(mixture):
 
 
 def test_loo_settings_old_jobs_and_focus_mask():
-    """Settings version 4 (loo_folds, diff_filter, split_merge): a job stored before keeps the E-step it ran with (0 /
-    off / 0); with a focus mask the three stay off (inside a small mask the self-term is small and the folds cost the
-    smaller class: test bed o50 0.217 -> 0.199), and split_merge needs one row per particle."""
+    """Check that settings version 3 and a focus mask each disable loo_folds, diff_filter and split_merge.
+    Without a mask, split_merge requires one row per particle."""
     from types import SimpleNamespace
     from celeris.jobspec import settings_of
     S = c3.Class3DSettings

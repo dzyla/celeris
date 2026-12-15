@@ -111,9 +111,9 @@ map-model FSC 0.5 against 6CVM 2.86-2.87 Å and 2.98 Å. The two machines refine
 on the GB10, 4,907 on the RTX PRO 4000 from identical micrographs): in these runs the blob picker's noise reference was
 drawn with the GPU's random number generator, whose numbers for a fixed seed depend on the GPU model. Seeded random
 numbers are drawn on the processor and moved to the GPU, so the picks do not depend on the GPU model
-(tests/test_device_rng.py). On the seven jobs of the GPU comparison (`scripts/gpu_scaling_bench.py`: the same data,
+(tests/test_device_rng.py). On six jobs of the GPU comparison (`scripts/gpu_scaling_bench.py`: the same data,
 settings and commit as on eleven other GPUs, but one timed run per job instead of three, and PyTorch's CUDA 13.0 build
-instead of the CUDA 12.8 build, which does not run on this GPU) the GB10 ran at 0.39-0.65 times the speed of the RTX
+instead of the CUDA 12.8 build, which does not run on this GPU) the GB10 ran at 0.42-0.65 times the speed of the RTX
 PRO 4000, with the same maps (refine_C 2.67 Å).
 
 ## Why these features are POSIX-only

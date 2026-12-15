@@ -1229,11 +1229,11 @@ class JobResult:
     @property
     def settings(self) -> dict:
         """The job's settings (its settings dataclass, upgraded from an older version if need be)."""
-        from .jobspec import settings_of
+        from .jobspec import settings_as_stored
         spec = self._spec()
         if spec is None:
             return {}
-        return dataclasses.asdict(settings_of(self._job, spec.settings))
+        return dataclasses.asdict(settings_as_stored(self._job, spec.settings))
 
     def citations(self) -> list[dict]:
         """What this job rests on, for its settings (cel.citations(job))."""
@@ -2058,8 +2058,10 @@ class JobResult:
             else:
                 t["map_path"] = paths
             return t
+        maps = self.files("*.mrc")
         raise NotAvailable(f"{self.name} ({self.type}) has no classes (Class2D, HeteroRefine, Class3D, ModeMaps, "
-                           f"InitialModel with n_models > 1)")
+                           f"InitialModel with n_models > 1)"
+                           + (f"; its map files open by name with .map(name): {', '.join(maps)}" if maps else ""))
 
     def select(self, classes, note: str = "") -> "JobResult":
         """Keep these classes (1-based) of a classification: a new Select job, or the choice a waiting Select job
@@ -2433,7 +2435,8 @@ def citations(job_type=None, settings: dict | None = None) -> list[dict]:
     setting that brings it in, "" for the ones it always uses); settings (or a JobResult's): only what those used.
     `cel.citations` is also the module: cel.citations.bibtex(cel.citations.refs_for("Polish"))."""
     from . import citations as cit
-    if isinstance(job_type, JobResult):
+    of_job = isinstance(job_type, JobResult)
+    if of_job:
         job_type, settings = job_type.type, (job_type.settings if settings is None else settings)
     if job_type is None:
         return cit.citations()
@@ -2441,7 +2444,12 @@ def citations(job_type=None, settings: dict | None = None) -> list[dict]:
         t = _spec_of(job_type).type
     except ValueError:
         t = job_type                                   # a module of MODULE_REFS (engine, isac, ...)
-    return cit.citations(t, settings)
+    try:
+        return cit.citations(t, settings)
+    except ValueError:
+        if of_job:                                     # a job of a type this version does not have (made by an older
+            return []                                  # one): nothing listed, as its report lists none
+        raise
 
 
 # ------------------------------------------------------------------------------------------- array functions

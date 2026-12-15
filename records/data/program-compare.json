@@ -2103,35 +2103,6 @@
      }
     ]
    },
-   "m1 C-class3d": {
-    "runs_s": [
-     30.5,
-     28.3,
-     29.2
-    ],
-    "median_s": 29.2,
-    "n": 3,
-    "runs": [
-     {
-      "seed": "0",
-      "seconds": 30.5,
-      "wall_s": 35.9,
-      "load1_max": 1.37
-     },
-     {
-      "seed": "1",
-      "seconds": 28.3,
-      "wall_s": 32.8,
-      "load1_max": 3.23
-     },
-     {
-      "seed": "2",
-      "seconds": 29.2,
-      "wall_s": 34.7,
-      "load1_max": 1.28
-     }
-    ]
-   },
    "m1 C-hetero": {
     "runs_s": [
      69.3,
@@ -2158,35 +2129,6 @@
       "seconds": 67.4,
       "wall_s": 72.7,
       "load1_max": 1.41
-     }
-    ]
-   },
-   "e10076s C-class3d": {
-    "runs_s": [
-     144.7,
-     142.4,
-     143.1
-    ],
-    "median_s": 143.1,
-    "n": 3,
-    "runs": [
-     {
-      "seed": "0",
-      "seconds": 144.7,
-      "wall_s": 148.4,
-      "load1_max": 6.84
-     },
-     {
-      "seed": "1",
-      "seconds": 142.4,
-      "wall_s": 146.3,
-      "load1_max": 6.53
-     },
-     {
-      "seed": "2",
-      "seconds": 143.1,
-      "wall_s": 146.9,
-      "load1_max": 5.1
      }
     ]
    },

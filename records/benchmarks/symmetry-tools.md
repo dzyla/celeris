@@ -197,20 +197,14 @@ built into these data: secondary), h1u (HCN1 39,352 x 4, subunit A, 5U6O), h1d (
 470-586 - its consensus density times a model mask, at each copy's pose with CTF and shift - subtracted from a random
 30 % of the 157,392 copies; truth per copy).
 
-Links: every job ran; the Select of a classification of copies kept particles, not copies (17,808 -> 17,632 rows
-after a class of 16,707), fixed (copies.npz, any job of copies decides which copies a later job takes); round 2+
-LocalRefine took 1 deg priors (fixed: the expanded-copy priors along the route); Next chained wrong (fixed).
-
 Whole subunit, half maps in the subunit mask (c3h 4.5-3.6 / h1u, h1d 4.5-3.6):
 
 | arm | c3h | h1u | h1d |
 |---|---|---|---|
 | consensus | 0.748 | 0.512 | 0.474 |
 | LocalRefine round 0 (all copies) | 0.716 | 0.480 | 0.442 |
-| chained rounds 1 / 2 / 3 (from the previous round's poses) | 0.691 / 0.670 / 0.655 | 0.461 / 0.443 / 0.428 | 0.411 / 0.387 / 0.365 |
-| chained, final High resolution | 0.721 | 0.470 | 0.406 |
-| Reconstruct, consensus poses: all / round-1 / round-3 copies | 0.736 / 0.731 / 0.725 | 0.498 / 0.496 / 0.497 | 0.462 / 0.457 / 0.452 |
-| High resolution LocalRefine from the consensus poses: all / round 1 / round 3 | 0.778 / 0.775 / 0.767 | 0.543 / 0.542 / 0.541 | 0.507 / 0.498 / 0.492 |
+| Reconstruct, consensus poses, all copies | 0.736 | 0.498 | 0.462 |
+| High resolution LocalRefine from the consensus poses, all copies | 0.778 | 0.543 | 0.507 |
 
 The region that varies (h1d: the CNBD; map-model 6-4.5 A vs 5U6O in its mask, density relative to the rest of the
 chain - undamaged 1.10 - 1.16):
@@ -218,34 +212,17 @@ chain - undamaged 1.10 - 1.16):
 | arm | CNBD map-model | CNBD half maps | density |
 |---|---|---|---|
 | consensus | 0.641 | 0.342 | 0.78 |
-| chained final | 0.622 | 0.375 | 0.96 |
-| Reconstruct all / round 1 | 0.621 / 0.655 | 0.316 / 0.385 | 0.78 / 0.89 |
-| High resolution from consensus poses: all / round 1 / round 3 | 0.674 / 0.691 / 0.679 | 0.436 / 0.489 / 0.466 | 0.89 / 0.98 / 0.95 |
-| undamaged h1u: all / round 1 | 0.664 / 0.663 | 0.733 / 0.731 | 1.16 / 1.15 |
+| Reconstruct, all copies | 0.621 | 0.316 | 0.78 |
+| High resolution from consensus poses, all copies | 0.674 | 0.436 | 0.89 |
+| undamaged h1u, all copies | 0.664 | 0.733 | 1.16 |
 
-Classification on h1d: round 1 kept 143,240 of 157,376 copies; of the 14,136 dropped 87 % were damaged (damaged
-share 30.0 % -> 24.4 % kept; recall of good copies 0.98); rounds 2 / 3 dropped mostly good copies (24.9 / 24.6 %).
-c3h: round 1 class 3 (2,588 copies, 3.6 %) has no density at the top Fab (chains Q,R: 0.04 of F1/F2's, other classes
-1.00 - 1.16) - copies without that Fab; dropping them: Fab Q,R density 1.040 -> 1.064, its half maps 4.5-3.6 A 0.794 ->
-0.796, whole subunit 0.778 -> 0.775. The model's second Fab (O,P) has no density in any map or class (ratio ~0).
+The model's second Fab (O,P) has no density in any map (ratio ~0).
 
-Chained route after the LocalRefine fixes (whole-map subtraction, prior_centre origin, Class3D carrying the origin;
-fresh jobs, head after merge b143cad3), half maps in the subunit (4.5-3.6 A) lr0 / lr1 / lr2 / lr3 / final High
-resolution: h1d 0.442 / 0.432 / 0.428 / 0.426 / 0.491 (CNBD map-model 6-4.5 A 0.620 / 0.642 / 0.625 / 0.620 / 0.668,
-density 0.81 / 0.92 / 0.88 / 0.87 / 0.93); c3h 0.716 / 0.715 / 0.712 / 0.707 / 0.769 (map-model 3.6-3 A final 0.504;
-copies 72,681 -> 69,611 -> 66,693 -> 64,056). Before the fixes the same chain lost 0.02 a round (h1d final CNBD
-0.622). The anchored arms (High resolution of round 1's copies from the consensus poses) stay ahead: CNBD 0.691 /
-0.98, c3h 0.775.
-
-Findings: (1) the gain over the consensus is the High resolution local refinement of the copies from the consensus's
-poses (all copies: c3h +0.030, h1u +0.031); chaining local refinements drifts every round, even without damage.
-(2) Dropping copies by focused classification helps the region that varies (CNBD map-model +0.017, density 0.89 ->
-0.98) and costs the rest a little (~0.003); one round is best. Workflow and Next now: one round, every refinement
-from the SymExpand's poses, High resolution.
+Finding: the gain over the consensus is the High resolution local refinement of the copies from the consensus's
+poses (all copies: c3h +0.030, h1u +0.031).
 
 height_defocus (LocalRefine, expanded copies; median |dz| 7 - 22 A): bgal map-model 3.5-2.8 A off 0.5232, +1 0.5356,
--1 0.5183; round 0 c3h 0.7196 -> 0.7167, h1u 0.5548 -> 0.5457, h1d 0.5177 -> 0.5097; with High resolution on round 3
-copies c3h 0.7320 -> 0.7303, h1u 0.5719 -> 0.5743, h1d 0.5348 -> 0.5351. Not better everywhere: stays off.
+-1 0.5183; round 0 c3h 0.7196 -> 0.7167, h1u 0.5548 -> 0.5457, h1d 0.5177 -> 0.5097. Not better everywhere: off.
 
 c3h model trimmed (2026-11-27; the chains that do not fit the map removed): our model holds a second
 Fab per protomer with no density. Per-chain check in the consensus map (job 43; correlation with the chain's model
@@ -255,24 +232,21 @@ G, I, K (39 - 61 atoms, glycans) 0.25 - 0.34 / 0.71 - 0.87 (weak, kept). A copy 
 (a trimmed copy beside the inputs; the original untouched) and the subunit as D,C,Q,R (F1, F2, first Fab)
 score c3h from now on. Rescored (half maps / map-model in the D,C,Q,R mask, 4.5-3.6 A; 3.6-3.0 A map-model):
 consensus 0.780 / 0.765 (0.523); LocalRefine of every copy 0.762 / 0.759 (0.512); High resolution from the consensus
-poses, every copy 0.803 / 0.768 (0.550), round 1's copies 0.801 / 0.766 (0.545); chained route (fresh, fixed engine)
-final 0.795 / 0.764 (0.539); before the LocalRefine fixes 0.771 / 0.744 (0.509). The focus mask the refinements and
-classifications used still held the empty Fab's volume (it came from the full model); not rerun - the cryoSPARC arm
-takes the same mask.
+poses, every copy 0.803 / 0.768 (0.550). The focus mask the refinements used held the empty Fab's volume (it came from
+the full model); the cryoSPARC arm takes the same mask.
 
 cryoSPARC 4 route on c3h (old import; rerun on the checked import below) (2026-11-27, RTX PRO 4000 Blackwell; the same star / consensus map / focus mask;
 import of the CTF-refined consensus export, sign -1): sym_expand C3 -> new_local_refine (fulcrum mask centre) ->
 [class_3D, 4 classes, focus mask, target 8 A -> keep by the stand-in rule -> new_local_refine from the previous
 round] x 3 -> final new_local_refine with non-uniform regularisation. Every class_3D split the copies into four equal
 classes (17,000 - 19,600 each), all at 8.1 A (the target resolution caps the class FSC) and all with the top Fab
-(density 0.94 - 1.05 of F1/F2's): the rule kept every copy, and no class isolated the 3.6 % of copies without the Fab
-that Celeris's round 1 found. Its maps turn off the model's frame round by round (rigid fit onto the consensus map:
+(density 0.94 - 1.05 of F1/F2's): the rule kept every copy. Its maps turn off the model's frame round by round (rigid fit onto the consensus map:
 0.9 / 1.6 / 2.7 / 3.3 / 4.2 deg, 0.4 - 2.0 A); scored after that fit, D,C,Q,R mask (half maps / map-model 4.5-3.6 A;
 map-model 3.6-3.0 A): defaults lr0 0.541 / 0.567 (0.281), rounds 1 - 3 0.513 / 0.567, 0.507 / 0.568, 0.514 / 0.562,
 final 0.533 / 0.561 (0.276); with the alignment prior (3 deg / 2 A) lr0 0.741 / 0.666 (0.398), after one round
 0.699 / 0.695 (0.401). Times: local refinements 15 - 34 min each (prior 15 / 20 min), class_3D 5 - 7 min. Celeris on
 the same particles (A5000): consensus 0.780 / 0.765 (0.523), High resolution from the consensus poses 0.803 / 0.768
-(0.550), chained route final 0.795 / 0.764 (0.539).
+(0.550).
 Input check: reconstruction at the exported consensus poses, no refinement, D,C,Q,R mask (half maps / map-model
 4.5-3.6 A; 3.6-3.0 A): cryoSPARC homo_reconstruct 0.735 / 0.749 (0.247 / 0.441), Celeris Reconstruct 0.779 / 0.765
 (0.343 / 0.521) - the same poses read differently, so part of the gap is the import: the RELION export carried the
@@ -288,8 +262,7 @@ was most of the 11-27 gap (0.735 -> 0.768 half maps); what is left at fixed pose
 4.5-3.6 A unfitted, fitted onto the consensus in brackets): with the alignment prior (3 deg / 2 A) lr0 0.762 / 0.741
 (0.763 / 0.675), after one round of class 3D + local refinement 0.732 / 0.682 (0.733 / 0.700); defaults lr0 0.583 /
 0.586 (0.587 / 0.605), after one round 0.564 / 0.380 (moved 1.8 deg; fitted 0.573 / 0.598). Celeris on the same
-particles: consensus 0.780 / 0.765, High resolution from the consensus poses 0.803 / 0.768, chained route final
-0.795 / 0.764. With the inputs checked, the c3h route numbers above are no longer provisional: cryoSPARC's local
+particles: consensus 0.780 / 0.765, High resolution from the consensus poses 0.803 / 0.768. With the inputs checked, the c3h route numbers above are no longer provisional: cryoSPARC's local
 refinement of the copies stays 0.04 (half maps) / 0.03 (map-model) under Celeris's at its best (prior), and its
 default and chained arms drift.
 
@@ -308,22 +281,9 @@ study says): C1 reconstruction at them 3.39 A, calmodulin 0.52 at one site, map-
 | Refine3D C4 | 0.52 | 0.562 / 0.551 / 0.493 | 3.19 |
 | Refine3D C4 + sym_relax (C1, 6 iterations) | 0.52, no shared asymmetry (warned) | 0.492 / 0.444 / 0.370 | 3.43 |
 | ... aligning to 10 A only | 0.42 | | 9.35 |
-| SymExpand C4 + Class3D of the copies in a mask of one calmodulin site (K 4) | one class of 98.8 % - no split | | |
-| Class3D of the particles in a mask over the four sites (K 4, variability start; as cryoSPARC's case study) | classes of 21 - 29 %, each with calmodulin at its own site: 0.94 - 0.98 there, 0.36 - 0.42 at the others | | |
-| ... random start | 57 / 14 / 28 / 1 % (one mixed class) | | |
-| the four classes turned into one frame (A S_j^T), Reconstruct C1 | 0.955 / 0.41, 0.37, 0.38 | 0.736 / 0.747 / 0.623 | 3.39 |
+| Class3D of the particles in a mask over the four sites (K 4, random start) | 57 / 14 / 28 / 1 % (one mixed class) | | |
 
-So the per-particle focused classification over all four sites, then each class turned into one frame, gives the
-single-calmodulin map (CaM map-model 0.747 vs 0.476 / 0.551 smeared). Symmetry relaxation does not find calmodulin
-(about 5 % of the mass, near the axis), nor does focused classification of the expanded copies with one site's mask
-(diagnosed below). Turning classes into one frame: Reconstruct `align_classes` C4 (job 46 on the K 4
-classes): operators 1 / 4 / 2 / 3 for classes 1 - 4 (19,128 / 14,040 / 16,029 / 16,725 particles), masked map cc
-after / before the turn 0.950 / 0.688, 0.953 / 0.694, 0.953 / 0.730; calmodulin 0.955 / 0.409, 0.371, 0.377; CaM
-map-model 6-4.5 A 0.747; 3.39 A - the numbers of the earlier turn by hand. After review (operators chosen on maps cut to 10 A,
-each half set from its own class half maps, maps centred inside the focus mask; job 49): the same operators in both
-halves (1 / 4 / 2 / 3), cc after / before 0.966 / 0.558, 0.968 / 0.562, 0.969 / 0.619; the map unchanged (calmodulin
-0.955 / 0.409, 0.371, 0.377; map-model 0.747; 3.39 A). Next offers it after a focused C1 Class3D of a symmetric
-refinement's particles (tests/test_job_inputs.py::test_partner_at_one_site_next).
+Symmetry relaxation does not find calmodulin (about 5 % of the mass, near the axis).
 
 cryoSPARC 5.0.6 on the same particles (one RTX PRO 4000 Blackwell, 2026-11-28; import of the deposited particles
 with their poses; one image of them is corrupt - values to 1e34 - and cryoSPARC's 3D classification stops on NaN with
@@ -335,63 +295,14 @@ otherwise). Calmodulin per site scored on the class maps as above (cryoSPARC wri
 | 3D Classification of the particles in the four-site mask, K 4 | 16,330 - 16,599 each (25 %) | 0.91 - 0.92 / 0.35 - 0.39 | 2.3 min |
 | Symmetry Expansion C4 + 3D Classification of the copies in one site's mask, K 4 | 62,113 / 65,549 / 66,683 / 69,339 | the 69,339 class 0.923 / 0.42, 0.42, 0.43; the others 0.29 - 0.74 spread over the other sites | 6 min |
 
-So cryoSPARC's copy route splits it: one class of 26 % of the copies with calmodulin at the masked site at 0.923
-(oracle copies 0.955), where Celeris's copies classification drains (98.8 %; best variant 0.76 precision; the finer
-E-step band alone does not close it, table below). Annealed assignment from balanced random subsets (cryoSPARC's
-scheme) was tried: no gain (table below). The oracle is the limit of the precision numbers, not the classes: scored
-like cryoSPARC's, on its maps, the equal-priors K 4 class (job 39, 73,087 copies, 27 %) has calmodulin at 0.964 at
-the masked site and 0.42 - 0.46 at the others - above cryoSPARC's 0.923 and the oracle copies' 0.955 - and it holds 2
-copies of 11,669 particles and 3 of 934 (44,875 with one, 8,421 with none): calmodulin at two sites of some
-particles, which the particle classification's labels (one site per particle) cannot have. Equal priors is the
-default for symmetry copies (Class3D class_priors auto) since 2026-11-28: simulated calmodulin copies K 4 0.994 / 1.0
-and K 2 0.904 / 1.0 (populations as priors 0.994 / 1.0, 0.924 / 1.0); HCN1 copies with a damaged CNBD in 30 %
-(route round 1, K 4): equal priors 39,268 / 41,442 / 42,724 / 33,942 copies, 13.6 / 75.2 / 12.0 / 16.5 % damaged -
-the damaged class holds 66 % of the damaged copies, the other three 13.9 % damaged; populations as priors 12,885 copies
-93 % damaged (25 % of them) beside 143,497 at 24.5 %. Through the job's default (class_priors auto, TRPV5 copies K 4):
-0.758 / 0.817, as with the setting off. Regression guard on this code (RTX A5000): beta-gal 0.5275, T20S 0.6253, HCN1
-0.6754 (better), HCN1 LocalRefine 0.4112, CB1 0.5889 (better), INX-6 0.4752: ok; refine-honesty tests pass. The
-four-site particle route is matched by both programs (Celeris 0.94 - 0.98 at 1.06 A/px, cryoSPARC 0.91 - 0.92 at
-1.88 A/px).
+cryoSPARC's copy route gives one class of 26 % of the copies with calmodulin at the masked site at 0.923; its
+particle route 0.91 - 0.92 at the class's own site (1.88 A/px). Regression guard on this code (RTX A5000): beta-gal
+0.5275, T20S 0.6253, HCN1 0.6754, HCN1 LocalRefine 0.4112, CB1 0.5889, INX-6 0.4752: ok.
 
-### Why the copies' classification fails on TRPV5 (RTX A5000, 2026-11-28)
+### TRPV5 simulated with a known answer (RTX A5000, 2026-11-28)
 
-Known answer, simulated: 30,000 particles projected from the fitted 6O20 (calmodulin at one site of
-each), noise 3, 2.118 A/px box 128, refined C4. All three routes find it: particle Class3D over the four sites K 4
-purity 1.0 (7,480 - 7,525 per class); SymExpand + copies Class3D in one site's mask K 2: best class 92.4 % right copies
-at 100 % recall, K 4: 99.4 % / 100 %; sym_relax copy consistency 1.0; oracle copies (truth as the classes) calmodulin
-0.95.
-
-Real: oracle labels from the particle classes above (each particle's class gives the copy with
-calmodulin in the masked site: 263,688 copies, 25 % "here"). Reconstructing the oracle "here" copies: calmodulin 0.955
-(job 30) - the signal is in the copies; the classification does not hold it. Best class's precision / recall of the
-"here" copies, mask of one site (job 12), 25 iterations unless said:
-
-| copies Class3D | precision | recall | time |
-|---|---|---|---|
-| K 4, defaults (variability start) | 0.253 | 1.000 (drained: 98.8 %) | 9 min |
-| K 4 random start / res 12 A / no subtraction | 0.253 / 0.251 / 0.252 | 1.0 | |
-| K 2 | 0.986 | 0.138 | 4 min |
-| K 4 / K 2, reference FSC shared by the classes | 0.253 / 0.986 | 1.0 / 0.138 | |
-| K 4 / K 2, class priors held equal (not updated) | 0.758 / 0.527 | 0.817 / 0.956 | 6 / 3 min |
-| K 4 / K 2, soft assignment | 0.614 / 0.569 | 0.930 / 0.938 | 8 min |
-| K 4 / K 2, soft + equal priors | 0.754 / 0.506 | 0.832 / 0.966 | 9 min |
-| K 6, equal priors | 0.821 | 0.710 | 8 min |
-| K 4, equal priors, 40 iterations | 0.758 | 0.817 (converged as at 25) | 6 min |
-| K 4, E-step to 4.5 A (cryoSPARC's 4 A target) | 0.958 | 0.286 | |
-| K 4, equal priors, E-step to 4.5 / 6 A | 0.741 / 0.751 | 0.807 / 0.813 | |
-| K 4, random start, equal priors (annealing as built: start T 1.0 on these copies - no annealing) | 0.744 | 0.825 | |
-| ... start T 4 falling to 1 over half / 0.8 of 25 / 40 iterations | 0.738 / 0.649 | 0.816 / 0.609 | |
-| K 4, random start, populations as priors, T 4 over 0.8 of 40 | 0.250 (drained) | 1.0 | |
-| K 4, equal priors, no subtraction (E-step 8 / 4.5 A) | 0.705 / 0.691 | 0.790 / 0.780 | |
-
-Equal priors move the drained K 4 from 0.25 to 0.76 precision against the oracle; at first (before the class maps
-were scored) that read as short of the particle route (asked: >= 0.9 precision at >= 0.8 recall) and equal priors
-and soft assignment were dropped. Scored on the maps (above: 0.964, cryoSPARC 0.923) and with two-site particles in
-the class, the oracle is what caps the precision: equal priors became the default for copies (class_priors auto);
-soft assignment and the shared reference FSC stay dropped. The drain is the class sizes (log prior) on a lopsided
-problem - a quarter of the copies, weak per copy - at the real data's signal; the simulation at higher signal does
-not show it. Also offered for a partner at one of n sites: the particles over all sites (K n) + Reconstruct
-align_classes; Next offers it when the copies' classes drain (largest >= 90 %).
+30,000 particles projected from the fitted 6O20 (calmodulin at one site of each), noise 3, 2.118 A/px box 128, refined
+C4: sym_relax copy consistency 1.0; the true copies (truth as the classes) reconstructed: calmodulin 0.95.
 
 ## Regression guard on the final engine (93836683, RTX A5000)
 

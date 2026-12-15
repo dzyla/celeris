@@ -35,6 +35,7 @@ import argparse
 import glob
 import json
 import os
+import re
 import sys
 import time
 
@@ -295,7 +296,9 @@ def train(a):
     rng = torch.Generator().manual_seed(a.seed)
     data, train_ids, val_ids = {}, [], []
     for spec in a.data:
-        d, _, vf = spec.partition(":")
+        drive = spec[:2] if re.match(r"[A-Za-z]:[\\/]", spec) else ""     # (a Windows drive: C:\... is not DIR:)
+        d, _, vf = spec[len(drive):].partition(":")
+        d = drive + d
         vf = float(vf) if vf else a.val_frac
         ids = sorted(os.path.basename(f)[:-4] for f in glob.glob(f"{d}/labels/*.npy"))
         perm = np.random.default_rng(a.seed).permutation(ids)

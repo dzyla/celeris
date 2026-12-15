@@ -10,6 +10,12 @@ import sys
 
 import pytest
 
+# the repository root on sys.path: tests import tests.<module> and scripts.<module> (helpers and evaluation scripts
+# beside the package), which a plain `pytest` (not `python -m pytest`) does not put there - GitHub's runners run it so
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+
 os.environ.setdefault("CELERIS_GPU_LOCKS", "off")
 os.environ.setdefault("CELERIS_CATALOG_BACKUPS", "off")     # (catalogdb.py: no automatic catalog backups in tests;
                                                            # tests/test_catalog_robust.py turns them on)
@@ -83,6 +89,32 @@ def pytest_configure(config):
             return
         if os.access(root, os.W_OK):
             os.environ["PYTEST_DEBUG_TEMPROOT"] = root
+
+
+def _windows_known() -> dict:
+    """{node id: why} from tests/windows_known_failures.txt (a node id without [parameters] stands for every one)."""
+    out = {}
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "windows_known_failures.txt"),
+              encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith("#"):
+                node, _, why = line.partition("  ")
+                out[node.strip()] = why.strip()
+    return out
+
+
+def pytest_collection_modifyitems(config, items):
+    """On Windows, the tests of tests/windows_known_failures.txt are skipped with the reason given there."""
+    if sys.platform != "win32":
+        return
+    known = _windows_known()
+    for item in items:
+        # the test file relative to this checkout (whatever pytest's rootdir), the test's name and parameters verbatim
+        rel = os.path.relpath(str(item.path), _ROOT).replace(os.sep, "/")
+        why = known.get(f"{rel}::{item.name}") or known.get(f"{rel}::{getattr(item, 'originalname', item.name)}")
+        if why is not None:
+            item.add_marker(pytest.mark.skip(reason=f"known on Windows (tests/windows_known_failures.txt): {why}"))
 
 
 @pytest.fixture(autouse=True)

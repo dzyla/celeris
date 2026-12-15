@@ -40,7 +40,6 @@ GUIDE_FOR = {
     "AttributeGains": f"{_SPA}#gains-by-step",
     "Modes3D": f"{_SPA}#flexibility", "ModeMaps": f"{_SPA}#flexibility", "ModelMorph": f"{_SPA}#model-along-a-motion",
     "StatePathway": f"{_SPA}#landscape-and-pathway",
-    "Manifold3D": f"{_SPA}#flexibility",
     "MultiBody": f"{_SPA}#local-and-focused-refinement", "Subtract": f"{_SPA}#local-and-focused-refinement",
     "SymExpand": f"{_SPA}#local-and-focused-refinement",
     "SubParticles": f"{_SPA}#sub-particles-localized-reconstruction", "ImportMap": f"{_SH}#maps-from-elsewhere-and-map-tools",

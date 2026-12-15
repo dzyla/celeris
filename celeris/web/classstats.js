@@ -68,7 +68,7 @@
     // classes assigned before the half-set split (SubtomoRefine from a table's classes): the halves' r is no test
     const repNot = s.reproducibility && s.reproducibility.not_a_test ? String(s.reproducibility.not_a_test) : '';
     // reproduced: the class's difference from the mean map correlates between the half sets by r >= REPRO_MIN
-    // (class3d.REPRO_MIN; simulated two states 0.64 - 0.72, one state split by noise 0.00 - 0.06)
+    // (class3d.REPRO_MIN)
     const repOk = r => typeof r.rep === 'number' && !repNot ? r.rep >= REPRO_MIN : null;
     const repCell = r => typeof r.rep !== 'number' ? '–' : repNot
       ? `<span class="muted" title="${esc(repNot)}">${r.rep.toFixed(2)} (not a test)</span>`

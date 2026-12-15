@@ -170,8 +170,6 @@ def test_model_files_load_without_pickle_code(tmp_path):
     with pytest.raises(Exception):
         torch_load(str(tmp_path / "evil.pt"))
     assert not mark.exists()
-    src = open(os.path.join(os.path.dirname(webapp.__file__), "manifold.py"), encoding="utf-8").read()
-    assert "weights_only=False" not in src
 
 
 # ---------------------------------------------------------------------------------------------- monitor.js

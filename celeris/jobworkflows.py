@@ -235,9 +235,7 @@ BUILTIN: list[dict] = [
                for job in TOMO_TAIL]),
     # wiki symmetry-relaxation "Expansion and focused classification": the copies of one subunit refined locally, then
     # classified in its mask without alignment, the good classes kept (the user's choice: Select waits), the kept copies
-    # refined with High resolution from the SymExpand's poses (from the previous round's they drift: HCN1, C3 set);
-    # rounds 1 by default (known answer, 30 % of HCN1 copies without a domain: round 1's choice the best, later rounds
-    # dropped good copies)
+    # refined with High resolution from the SymExpand's poses; rounds 1 by default
     dict(name="Symmetry expansion and focused classification",
          description="Every particle of a symmetric refinement once per symmetry copy, one subunit of each copy refined "
                      "locally in a mask of it, then classified in that mask without alignment; you keep the classes of "
