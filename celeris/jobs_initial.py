@@ -1109,10 +1109,31 @@ def initial_model_halves(M: int, seeds: str, relaxed_from, n: int):
 def write_model_maps(job: Job, map_, mask, h1, h2, apix: float, pre: str = "", masked=None, origin_a=None):
     """One model's map files (tensors or arrays): <pre>map.mrc (map x mask, or masked), map_nomask.mrc, mask.mrc,
     half1_unfil.mrc, half2_unfil.mrc. origin_a: their header origin (x, y, z A; a region's frame), None: 0."""
+    from . import gpu
     from .maputil import write_mrc
-    for nm, v in (("map", map_ * mask if masked is None else masked), ("map_nomask", map_), ("mask", mask),
-                  ("half1_unfil", h1), ("half2_unfil", h2)):
-        write_mrc(job.out(f"{pre}{nm}.mrc"), v, apix, origin_a=origin_a)
+    staging = None
+
+    def write(name: str, volume: np.ndarray | torch.Tensor) -> None:
+        nonlocal staging
+        # write_mrc finishes before the next copy. Reuse the same host
+        # allocation for like-sized device volumes, never a caller's array.
+        if torch.is_tensor(volume) and volume.device.type != "cpu":
+            if not volume.is_contiguous():
+                staging = None  # let write_mrc handle the layout
+            elif staging is None or staging.shape != volume.shape or staging.dtype != volume.dtype:
+                staging = None  # release any previous allocation before the copy
+                staging = gpu.host_volume(volume.detach())
+                volume = staging
+            else:
+                staging.copy_(volume.detach())
+                volume = staging
+        write_mrc(job.out(f"{pre}{name}.mrc"), volume, apix, origin_a=origin_a)
+
+    write("map", map_ * mask if masked is None else masked)
+    write("map_nomask", map_)
+    write("mask", mask)
+    write("half1_unfil", h1)
+    write("half2_unfil", h2)
 
 
 def report_mask(map_: torch.Tensor, apix: float, res_a, h1: torch.Tensor, h2: torch.Tensor, diameter_a=None, *,
@@ -1188,7 +1209,7 @@ def write_class_fsc(job: Job, k: int, h1, h2, mask, box_a: float, title: str, re
     (TomoClass3D; ModeMaps of a tilt-stack Modes3D job), whose classes get no report_halves. Returns (corrected FSC, its resolution)."""
     from . import abinitio as ab
     from . import diagnostics as dg
-    f_c = ab.corrected_masked_fsc(h1, h2, mask)
+    f_c, masked, _, unmasked, _ = ab.corrected_masked_fsc(h1, h2, mask, parts=True)
     r_c = ab.resolution_from_fsc(f_c, box_a)
     extra = {}
     if mask_edge is not None:
@@ -1202,8 +1223,8 @@ def write_class_fsc(job: Job, k: int, h1, h2, mask, box_a: float, title: str, re
                 mask_edge.update(numbers=fscset.mask_edge_digest(e["record"]),
                                  warning=fscset.mask_edge_warning(e["record"]))
     dg.write_fsc(job.out(f"class{k:02d}_fsc.json")[:-5],
-                 dict(corrected=f_c.cpu().numpy(), unmasked=ab.fsc_maps(h1, h2).cpu().numpy(),
-                      masked=ab.fsc_maps(h1 * mask, h2 * mask).cpu().numpy(), **extra,
+                 dict(corrected=f_c.cpu().numpy(), unmasked=unmasked.cpu().numpy(),
+                      masked=masked.cpu().numpy(), **extra,
                       **{nm: np.asarray(c.cpu() if torch.is_tensor(c) else c) for nm, c in curves.items()}),
                  box_a, resolution_a=round(resolution_a if resolution_a else r_c, 3), title=title)
     return f_c, r_c
@@ -1286,7 +1307,7 @@ def _initial_model_class_figures(job: Job, table: list, z, tag: str, sym: str):
         plots3d.views_grid_figure(job.out("views_classes.png"), groups, tag, sym=sym)
 
 
-def _sharpen_job_maps(project: Project, job: Job, s, classes=(0,), log=print) -> dict:
+def _sharpen_job_maps(project: Project, job: Job, s, classes=(0,), log=print, *, live_maps=None) -> dict:
     """The job's own sharpening and local resolution (settings sharpen / local_res / mtf / mtf_apix) of each map
     (classes: 0 for a single map, else the 1-based classes). A failure is logged, not fatal: the refinement stands."""
     if not getattr(s, "sharpen", False):
@@ -1297,7 +1318,7 @@ def _sharpen_job_maps(project: Project, job: Job, s, classes=(0,), log=print) ->
         try:
             aniso = getattr(s, "anisotropic_sharpen", False)
             r = sharpen_in_job(project, job, cls=c, mtf=s.mtf, mtf_apix=s.mtf_apix, local_res=s.local_res,
-                               anisotropic=aniso, log=log)
+                               anisotropic=aniso, log=log, live_maps=live_maps if not c else None)
             out[str(c) if c else "map"] = {k: r[k] for k in ("resolution_a", "resolution_fsc05_a", "b_factor",
                                                              "mask_note", "guinier_fit", "local_resolution", "map", "warnings")
                                            if k in r}

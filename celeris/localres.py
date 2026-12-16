@@ -142,7 +142,7 @@ def default_window(res_global: float, apix: float, box: int) -> int:
 @lru_cache(maxsize=4)
 def _shells(d: int, device: str):
     sh = torch.round(kgrid3(d, device)).long().reshape(-1)
-    keep = sh < d // 2 + 1
+    keep = torch.nonzero(sh < d // 2 + 1).flatten()
     return sh[keep], keep
 
 
@@ -179,7 +179,7 @@ def _beyond_points(h1: torch.Tensor, h2: torch.Tensor, m: torch.Tensor, apix: fl
     """Coarse-grid points outside the mask where the half maps hold density (BEYOND_*), grown by BEYOND_GROW_A; None
     without solvent to measure the noise in (no mask, or one filling the box)."""
     out = m < 0.01
-    n_out = int(out.sum())
+    n_out = int(torch.count_nonzero(out))
     if n_out < 1000:
         return None
     b = h1.shape[0]
@@ -187,7 +187,8 @@ def _beyond_points(h1: torch.Tensor, h2: torch.Tensor, m: torch.Tensor, apix: fl
     s2 = kgrid3(b, h1.device).square_() / (b * apix) ** 2                   # |k|^2, 1/A^2
     a = torch.fft.irfftn(torch.fft.rfftn(0.5 * (h1 + h2)) * torch.exp(-2 * lp_a ** 2 * s2), s=h1.shape)   # Gaussian
     del s2
-    vals = a[out]
+    # Flatten first so mask indexing needs one offset per selected voxel.
+    vals = a.reshape(-1)[out.reshape(-1)]
     if n_out > 2_000_000:
         vals = vals[gpu.randint(0, n_out, (2_000_000,), 0, vals.device)]
     med = vals.median()
@@ -195,6 +196,23 @@ def _beyond_points(h1: torch.Tensor, h2: torch.Tensor, m: torch.Tensor, apix: fl
     dens = (a[cen[:, 0], cen[:, 1], cen[:, 2]] - med > BEYOND_Z * sd).float().reshape(1, 1, nc, nc, nc)
     r = max(1, math.ceil(BEYOND_GROW_A / (st * apix)))
     return F.max_pool3d(dens, 2 * r + 1, stride=1, padding=r).reshape(-1) > 0
+
+
+def _sample_grid(coarse: torch.Tensor, b: int, stride: int) -> torch.Tensor | None:
+    """Interpolate a coarse volume in slabs with up to 64 MiB of sampling coordinates."""
+    x = torch.arange(b, device=coarse.device, dtype=torch.float32) / stride / max(len(coarse) - 1, 1) * 2 - 1
+    depth = max(1, (64 << 20) // (12 * b * b))
+    full = coarse.new_empty((b, b, b)) if depth < b else None
+    for z in range(0, b, depth):
+        zz, yy, xx = torch.meshgrid(x[z:z + depth], x, x, indexing="ij")
+        grid = torch.stack([xx, yy, zz], -1)[None]
+        slab = F.grid_sample(coarse[None, None], grid, mode="bilinear", padding_mode="border",
+                             align_corners=True)[0, 0]
+        if full is None:
+            return slab
+        full[z:z + depth] = slab
+        del grid, slab
+    return full
 
 
 def localres(h1: np.ndarray | torch.Tensor, h2: np.ndarray | torch.Tensor, mask: np.ndarray | torch.Tensor | None,
@@ -298,7 +316,6 @@ def localres(h1: np.ndarray | torch.Tensor, h2: np.ndarray | torch.Tensor, mask:
     if extra is not None:
         inside |= extra
     cin = cen[inside]
-    f1, f2 = h1.reshape(-1), h2.reshape(-1)
 
     def measure(c_all, d):
         """The windowed FSC crossing at the centres c_all with a window of d px: (resolution A, shell bracket A)."""
@@ -309,27 +326,37 @@ def localres(h1: np.ndarray | torch.Tensor, h2: np.ndarray | torch.Tensor, mask:
         # worse on maps whose resolution changes up to the edge (tests/test_localres.py: mean edge error 7 % clamped,
         # 19 % mirrored, 21 % zero-padded, 11 % with a tapered window): the step (zeros) or kink (mirror) the padding
         # puts in the shared signal correlates the halves at every frequency, so edge voxels read too fine.
-        lo = d // 2
-        cc = c_all.clamp(lo, b - d + lo)
-        o = torch.arange(d, device=dev) - lo
-        oz, oy, ox = torch.meshgrid(o, o, o, indexing="ij")
-        off = (oz * b * b + oy * b + ox).reshape(-1)
-        res = torch.full((len(cc),), float("nan"), device=dev)
+        # Several centres at the faces clamp to the same patch. On the CPU
+        # measure each distinct window once and restore the original sampling grid.
+        cc = (c_all - d // 2).clamp_(0, b - d)
+        inverse = None
+        if cc.device.type == "cpu":
+            key = (cc[:, 0] * b + cc[:, 1]) * b + cc[:, 2]
+            key, inverse = torch.unique(key, return_inverse=True)
+            cc = torch.stack((key // (b * b), key // b % b, key % b), 1)
+
+        def windows(volume: torch.Tensor) -> torch.Tensor:
+            return volume.unfold(0, d, 1).unfold(1, d, 1).unfold(2, d, 1)
+
+        # Unfold creates views. Gather just the requested cubes, avoiding an
+        # int64 index array with one entry per voxel in the batch.
+        views = windows(h1), windows(h2)
+        res = torch.empty(len(cc), device=dev)
         bs, per_window = _batch_size(d, len(sh), dev, memory_mb, batch)
         brackets = torch.empty_like(res)
+        norm = win.sum()
         for i in range(0, len(cc), bs):
             c = cc[i:i + bs]
-            base = c[:, 0] * b * b + c[:, 1] * b + c[:, 2]
-            ix = base[:, None] + off[None]
+            indices = c.unbind(1)
 
-            def windowed(flat):
-                p = flat[ix]
-                mean = (p * win).sum(1, keepdim=True) / win.sum()
-                return ((p - mean) * win).reshape(-1, d, d, d)
+            def windowed(view):
+                p = view[indices].reshape(len(c), -1)
+                mean = (p * win).sum(1, keepdim=True) / norm
+                return p.sub_(mean).mul_(win).reshape(-1, d, d, d)
 
-            p1, p2 = windowed(f1), windowed(f2)
-            F1 = torch.fft.rfftn(p1, dim=(1, 2, 3)).reshape(len(c), -1)[:, keep]
-            F2 = torch.fft.rfftn(p2, dim=(1, 2, 3)).reshape(len(c), -1)[:, keep]
+            p1, p2 = map(windowed, views)
+            F1 = torch.fft.rfftn(p1, dim=(1, 2, 3)).reshape(len(c), -1).index_select(1, keep)
+            F2 = torch.fft.rfftn(p2, dim=(1, 2, 3)).reshape(len(c), -1).index_select(1, keep)
             del p1, p2
 
             def shell_sum(x):
@@ -340,6 +367,8 @@ def localres(h1: np.ndarray | torch.Tensor, h2: np.ndarray | torch.Tensor, mask:
             sf, s1 = window_crossing(num, p1, p2, thr)
             res[i:i + bs] = d * apix / sf.clamp_min(1.0)
             brackets[i:i + bs] = d * apix / (s1 - 1).clamp_min(1) - d * apix / s1
+        if inverse is not None:
+            res, brackets = res[inverse], brackets[inverse]
         return res.clamp(2 * apix, d * apix), brackets, bs, per_window
 
     try:
@@ -373,11 +402,8 @@ def localres(h1: np.ndarray | torch.Tensor, h2: np.ndarray | torch.Tensor, mask:
     fill = d * apix if beyond else float(res.median()) if len(res) else res_global
     coarse = torch.nan_to_num(coarse, nan=fill).reshape(nc, nc, nc)
     # trilinear interpolation to every voxel (coarse point i sits at voxel i * st)
-    x = torch.arange(b, device=dev, dtype=torch.float32) / st / max(nc - 1, 1) * 2 - 1
-    zz, yy, xx = torch.meshgrid(x, x, x, indexing="ij")
-    grid = torch.stack([xx, yy, zz], -1)[None]                                # grid_sample wants (x, y, z)
-    full = F.grid_sample(coarse[None, None], grid, mode="bilinear", padding_mode="border", align_corners=True)[0, 0]
-    vals = full[m > 0.5]
+    full = _sample_grid(coarse, b, st)
+    vals = full.reshape(-1)[m.reshape(-1) > 0.5]
     q = torch.quantile(vals[::max(1, math.ceil(len(vals) / 1_000_000))], torch.tensor([0.05, 0.25, 0.5, 0.75, 0.95], device=dev)) \
         if len(vals) else torch.full((5,), float("nan"))
     hist_edges = np.round(np.linspace(nyq, min(d * apix, 4 * max(res_global, nyq)), 41), 3)
@@ -411,6 +437,14 @@ def interp_uniform(q: torch.Tensor, f: torch.Tensor, dx: float) -> torch.Tensor:
     return torch.where(x > len(f) - 1, torch.zeros_like(t), f[i] * (1 - t) + f[i + 1] * t)
 
 
+def _level_bounds(levels: np.ndarray | torch.Tensor, i: int) -> tuple:
+    """Neighbours of level i in log resolution, including the two open ends."""
+    c = math.log(levels[i])
+    left = math.log(levels[i - 1]) if i > 0 else c - 1e9
+    right = math.log(levels[i + 1]) if i + 1 < len(levels) else c + 1e9
+    return left, c, right
+
+
 def ladder_weight(lr: torch.Tensor, levels, i: int, wt: torch.Tensor | None = None, down: torch.Tensor | None = None,
                   below: torch.Tensor | None = None) -> torch.Tensor:
     """The weight of level i of a ladder (levels: increasing resolutions or low-passes, A) at every voxel of lr (the log
@@ -421,9 +455,7 @@ def ladder_weight(lr: torch.Tensor, levels, i: int, wt: torch.Tensor | None = No
     down = torch.empty_like(lr) if down is None else down
     below = torch.empty_like(lr, dtype=torch.bool) if below is None else below
     n = len(levels)
-    c = math.log(levels[i])
-    left = math.log(levels[i - 1]) if i > 0 else c - 1e9
-    right = math.log(levels[i + 1]) if i + 1 < n else c + 1e9
+    left, c, right = _level_bounds(levels, i)
     torch.le(lr, c, out=below)
     torch.sub(lr, left, out=wt).div_(max(c - left, 1e-9)).clamp_(0, 1)
     torch.sub(right, lr, out=down).div_(max(right - c, 1e-9)).clamp_(0, 1)
@@ -470,14 +502,41 @@ def local_filter(v: torch.Tensor, lres: torch.Tensor, apix: float, n_levels: int
     k = k[:h].abs()
     kk = torch.sqrt(k[:, None, None] ** 2 + k[None, :, None] ** 2 + kz[None, None, :] ** 2) / apix   # 1/A
     kk, inv = torch.unique(kk, return_inverse=True)
-    j = torch.arange(b, device=dev)
-    fold = torch.minimum(j, b - j)
-    inv = inv.int()[fold[:, None], fold[None, :]]                            # (b, b, b // 2 + 1)
+    from . import splat
+    inv = inv.int()
+    arch = gpu.nvidia_arch(dev) if v.is_cuda and b >= 128 else None
+    compact = (arch and arch[1][0] >= 8 and v.dtype == lres.dtype == torch.float32
+               and not (v.requires_grad or lres.requires_grad) and b * b * h < 2**30 and splat.enabled(v))
+    dense = None
+
+    def filtered(ft: torch.Tensor, weights: torch.Tensor, dst: torch.Tensor | None = None) -> torch.Tensor:
+        # Fold both full axes during the product. Keep the octant in the same
+        # physical order as cuFFT so adjacent threads read adjacent indices.
+        nonlocal inv, dense, compact
+        if compact and (ft.is_contiguous() or ft.stride() == (b, 1, b * b)):
+            try:
+                if not ft.is_contiguous() and inv.is_contiguous():
+                    inv = inv.permute(2, 0, 1).contiguous().permute(1, 2, 0)
+                index = inv.contiguous() if ft.is_contiguous() else inv
+                result = ft if dst is None else dst
+                splat.octant_product(ft, index, weights.contiguous(), result)
+                return result
+            except Exception as e:
+                gpu.kernel_fallback("local resolution product", e)
+                compact = False
+        if dense is None:
+            j = torch.arange(b, device=dev)
+            fold = torch.minimum(j, b - j)
+            dense = inv[fold[:, None], fold[None, :]]
+            compact = False
+            inv = None
+        return torch.mul(ft, weights[dense], out=dst)
+
     lr = torch.log(lres.clamp_min(1e-3))
     if smooth_a > 0:
         # the per-voxel choice of level from a smoother field (numbers in the docstring)
         g = torch.exp(-2 * math.pi ** 2 * (kk * smooth_a) ** 2)
-        lr = torch.fft.irfftn(torch.fft.rfftn(lr) * g[inv], s=v.shape)
+        lr = torch.fft.irfftn(filtered(torch.fft.rfftn(lr), g), s=v.shape)
     if floor_a > 0:
         lr = lr.clamp_min(math.log(floor_a))
     Fv = torch.fft.rfftn(v)
@@ -501,16 +560,36 @@ def local_filter(v: torch.Tensor, lres: torch.Tensor, apix: float, n_levels: int
         from .mapfilter import sharpening_gain
         return sharpening_gain(kk.square(), b_factor, w)
 
-    spec, lp = torch.empty_like(Fv), torch.empty_like(v)
-    down, wt, below = torch.empty_like(v), torch.empty_like(v), torch.empty_like(v, dtype=torch.bool)
+    spec = torch.empty_like(Fv)
+    on_gpu = gpu.is_gpu(dev)
+    lp = None if on_gpu else torch.empty_like(v)
+    fused = (on_gpu and v.dtype == lr.dtype == torch.float32 and v.is_contiguous()
+             and not lr.requires_grad and splat.enabled(v))
+    if fused:
+        lr = lr.contiguous()
+    wt = None
     for i, r in enumerate(levels):
-        # (in pieces below torch's parallel grain: on a busy machine each multithreaded op on these ~50k values waited
-        # longer for the CPU's thread pool than its work takes)
-        w = torch.cat([level_filter(kk[a:a + 16384], r) for a in range(0, len(kk), 16384)])
-        lp = torch.fft.irfftn(torch.mul(Fv, w[inv], out=spec), s=v.shape, out=lp)
-        # hat weight of this level for each voxel (in log resolution); the same operations in place, in buffers kept
-        # across levels (each new full-size array is fresh memory to fault in)
+        if on_gpu:
+            # The inverse FFT allocates its own result even with out=. Release
+            # the previous level first and process all frequencies in one call.
+            lp = None
+            w = level_filter(kk, r)
+        else:
+            # Stay below the CPU thread pool's parallelization threshold.
+            w = torch.cat([level_filter(kk[a:a + 16384], r) for a in range(0, len(kk), 16384)])
+        lp = torch.fft.irfftn(filtered(Fv, w, spec), s=v.shape, out=lp)
+        if fused and lp.is_contiguous():
+            try:
+                splat.blend_level(lr, lp, out, wsum, *_level_bounds(levels, i), i == 0, i == n_levels - 1)
+                continue
+            except Exception as e:
+                gpu.kernel_fallback("local resolution blend", e)
+                fused = False
+        if wt is None:
+            down, wt, below = torch.empty_like(v), torch.empty_like(v), torch.empty_like(v, dtype=torch.bool)
         ladder_weight(lr, levels, i, wt, down, below)
         out += lp.mul_(wt)
         wsum += wt
-    return finite_map(out / wsum.clamp_min(1e-6))
+    # The spectral workspace can go before the full-volume finite check.
+    del spec, lp, Fv, inv, dense, lr
+    return finite_map(out.div_(wsum.clamp_min_(1e-6)))

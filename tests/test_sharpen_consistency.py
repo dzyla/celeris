@@ -13,6 +13,7 @@ classes, old jobs and presets keep their meaning, DensityModify's own mask rule 
 
     pytest -q tests/test_sharpen_consistency.py
 """
+from collections.abc import Iterator
 import os
 
 import numpy as np
@@ -74,7 +75,20 @@ def _sharpen_job(p, rj, **kw):
     return p.job(sj.id), run_sharpen(p, sj, log=q)
 
 
-def test_in_job_and_sharpen_job_agree(refinement):
+@pytest.fixture
+def fixed_reductions() -> Iterator[None]:
+    # Independent GPU atomics can round one FSC bin differently. Isolate map
+    # ownership and mask selection by making both reductions repeatable.
+    import torch
+    mode = torch.get_deterministic_debug_mode()
+    try:
+        torch.use_deterministic_algorithms(True)
+        yield
+    finally:
+        torch.set_deterministic_debug_mode(mode)
+
+
+def test_in_job_and_sharpen_job_agree(refinement, fixed_reductions):
     p, rj = refinement
     in_job = sharpen_in_job(p, rj, local_res=False, log=q)
     sj, job = _sharpen_job(p, rj)                       # default settings: mask "auto"

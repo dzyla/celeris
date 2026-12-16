@@ -806,7 +806,7 @@ def half_start(rj, cls: int, res0: float, log=print, tag: str = "3d") -> str:
 
 # Stage 4, files: a model's solvent mask for the report and its map files.
 def model_files(job, clf, map_, h1, h2, apix: float, res: float, mask=None, pre: str = "", empty: bool = False,
-                nomask=None, check: bool | str = False, record: dict | None = None, log=print):
+                nomask=None, check: bool | str = False, record: dict | None = None, log=print, writer=None):
     """The model's files (jobs.write_model_maps: map, map before masking, mask, unfiltered halves; pre = "classNN_")
     and the mask they were written with, returned: the refinement's own last solvent mask, else one made now from the
     map (jobs.report_mask, checked: a run in a sphere still reports in a solvent mask); empty (a class without
@@ -828,6 +828,7 @@ def model_files(job, clf, map_, h1, h2, apix: float, res: float, mask=None, pre:
     from . import jobs as J
     from .masking import StrongDensity
     rec = {} if record is None else record
+    un = None
     if empty:
         mask = torch.zeros_like(map_)
     elif mask is None:
@@ -855,11 +856,22 @@ def model_files(job, clf, map_, h1, h2, apix: float, res: float, mask=None, pre:
                 f"outside it): the map and the resolution use a checked solvent mask made from the final map ("
                 f"{sub.get('kind')}, {sub.get('density_outside', 0) * 100:.1f} % outside)"))
             log(f"[mask] warning: {rec['warning']}")
+    write = J.write_model_maps if writer is None else writer
     if nomask is None:
-        J.write_model_maps(job, map_, mask, h1, h2, apix, pre=pre)
+        write(job, map_, mask, h1, h2, apix, pre=pre)
     else:
-        nomask = torch.as_tensor(nomask).to(map_.device if torch.is_tensor(map_) else "cpu")
-        J.write_model_maps(job, nomask, mask, h1, h2, apix, pre=pre, masked=nomask * torch.as_tensor(mask).to(nomask.device))
+        # Keep the original host copy for output. Only the product needs
+        # the compute device, where the mask check may already have staged it.
+        if un is None:
+            un = torch.as_tensor(nomask).to(map_.device if torch.is_tensor(map_) else "cpu")
+        m = torch.as_tensor(mask).to(un.device)
+        # Only reuse a private host-to-device copy, never the caller's map.
+        if (un.device.type != "cpu" and torch.as_tensor(nomask).device.type == "cpu"
+                and un.dtype == m.dtype and un.shape == m.shape and not (un.requires_grad or m.requires_grad)):
+            un.mul_(m)
+        else:
+            un = un * m
+        write(job, nomask, mask, h1, h2, apix, pre=pre, masked=un)
     return mask
 
 

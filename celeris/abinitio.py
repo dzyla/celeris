@@ -1759,7 +1759,8 @@ def _fsc_plan(a: torch.Tensor, b: torch.Tensor) -> tuple[torch.Tensor, torch.Ten
     """Dense shell IDs for fused sums, otherwise the original selected shells and mask."""
     n = len(a)
     if (n >= 64 and n < 32768 and a.dtype == b.dtype == torch.float32 and not (a.requires_grad or b.requires_grad)
-            and gpu.is_gpu(a.device) and splat.enabled(a, scatter=True)):
+            and gpu.is_gpu(a.device) and not torch.are_deterministic_algorithms_enabled()
+            and splat.enabled(a, scatter=True)):
         # Store shell numbers in the common rfftn output order (x, z, y).
         full = _rounded_shells(n, a.device, torch.int16, transposed=True)
         return full, None, full
@@ -9330,6 +9331,7 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                     # Only the final report reaches disk. Allow one byte per
                     # voxel across iterations when GPU memory is plentiful.
                     defer_report = gpu.nvidia_arch(dev) and _free(dev, release=False) > 256 * b**3
+                    report_fields = []
                     for h in (0, 1):
                         mod_ = own_ and hw_[h] is not None
                         # stats() reads band means from the first half only.
@@ -9338,6 +9340,7 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                             fields.add("band_ids")
                         if mflh_[h] < 1.0:
                             fields.add("signal_fraction")
+                        report_fields.append(fields)
                         lrs_.append(lreg.local_regularise(hp_[h], box_a / b, res[0], h=None if mod_ else hr_[h],
                                                           mask=nm_, fsc=hw_[h] if mod_ else fsc_half(0, h),
                                                           weights=None if mod_ or hw_[h] is fscs[0] else hw_[h],
@@ -9411,7 +9414,7 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                                             fsc=hw_[h] if mod_ else fsc_half(0, h),
                                             weights=None if mod_ or hw_[h] is fscs[0] else hw_[h],
                                             k_top=min(b / 2, 1.25 * k_al_h[h]), diameter_a=env, inverse_variance=iv_,
-                                            info=i_c_, summary_fields=fields, **dict(lro_, power=p_))
+                                            info=i_c_, summary_fields=report_fields[h], **dict(lro_, power=p_))
                                     if mflh_[h] < 1.0 and "signal_fraction" in i_c_:
                                         # (graded alignment mask) the reference as the E-step gets it
                                         ref_c_, gm_c_ = graded_reference(f_c_, rmk_c_,

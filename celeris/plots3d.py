@@ -9,6 +9,7 @@ diagnostics.py (FSC as JSON / STAR / EMDB XML, angular distribution as JSON).
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 import math
 import os
 import textwrap
@@ -352,21 +353,61 @@ def masked_path(path: str) -> str:
     return root + MASKED_SUFFIX + ext
 
 
-def _project(v, ax: int, mk=None, op: str = "sum") -> np.ndarray:
-    """v (x mk) reduced along axis ax - op sum, max, or any (v != 0) - slab by slab along axis 0 in float32 (no copy
-    of the whole volume: float16 masks stay float16)."""
-    acc, rows = None, []
-    for z0 in range(0, v.shape[0], _SLAB):
-        c = np.asarray(v[z0:z0 + _SLAB])
-        c = (c != 0).astype(np.float32) if op == "any" else c.astype(np.float32, copy=False)
+def _projections(v: np.ndarray, axes: Iterable[int], mk: np.ndarray | None = None, op: str = 'sum') -> dict:
+    """Reduce every requested axis while the same converted and masked slab is hot.
+    Keep the original slab boundaries and FP32 sum order along each axis.
+    """
+    axes = tuple(dict.fromkeys(axes))
+    if not axes:
+        return {}
+    out = {ax: np.empty(v.shape[:ax] + v.shape[ax + 1:], np.float32) for ax in axes if ax != 0}
+
+    def reduce_slab(z0: int) -> np.ndarray | None:
+        partial = None
+        slab = slice(z0, z0 + _SLAB)
+        c = np.asarray(v[slab])
+        c = c != 0 if op == "any" else c.astype(np.float32, copy=False)
         if mk is not None:
-            c = c * np.asarray(mk[z0:z0 + _SLAB], np.float32)
-        r = c.sum(ax) if op == "sum" else c.max(ax)
-        if ax == 0:
-            acc = r if acc is None else (acc + r if op == "sum" else np.maximum(acc, r))
-        else:
-            rows.append(r)
-    return acc if ax == 0 else np.concatenate(rows, 0)
+            c = c * np.asarray(mk[slab], np.float32)
+        for ax in axes:
+            r = c.sum(ax) if op == "sum" else c.max(ax)
+            if ax:
+                out[ax][slab] = r
+            else:
+                partial = r.astype(np.float32, copy=False)
+        return partial
+
+    # The other two axes write disjoint rows. Combine axis zero in the
+    # same slab order as the serial reduction, even if workers finish early.
+    from concurrent.futures import ThreadPoolExecutor
+    from contextlib import nullcontext
+    workers = 1
+    if isinstance(v, np.ndarray) and v.size >= 128**3 and (mk is None or isinstance(mk, np.ndarray)):
+        import torch
+        # Limit extra per-worker slabs for large masks and float16 conversion.
+        buffers = 1 + int(v.dtype != np.float32) + int(mk is not None and mk.dtype != np.float32)
+        slab_bytes = buffers * _SLAB * v.shape[1] * v.shape[2] * 4
+        workers = min(4, torch.get_num_threads(), max(1, (64 << 20) // slab_bytes))
+    starts = range(0, v.shape[0], _SLAB)
+    with ThreadPoolExecutor(workers) if workers > 1 else nullcontext() as pool:
+        for i in range(0, len(starts), workers):
+            batch = starts[i:i + workers]
+            for r in (pool.map if pool else map)(reduce_slab, batch):
+                if r is None:
+                    continue
+                if 0 not in out:
+                    out[0] = r
+                elif op == "sum":
+                    out[0] += r
+                else:
+                    np.maximum(out[0], r, out=out[0])
+    return out
+
+
+def _project(v, ax: int, mk=None, op: str = "sum") -> np.ndarray:
+    if ax < 0:
+        ax += v.ndim
+    return _projections(v, (ax,), mk, op)[ax]
 
 
 def _section(v, ax: int) -> np.ndarray:
@@ -457,12 +498,16 @@ def view_images(v, mask=None, masked: bool = False, panels=_PANELS6, sphere_px: 
     central section of v (v x mask when masked); outline = the mask's maximum projection along that axis or its
     central section (contoured at 0.5), the sphere of sphere_px voxels without a mask, else None."""
     b = v.shape[0]
-    mk = mask if mask is not None else None
+    mk = mask
+    panels = tuple(panels)
+    axes = [ax for kind, ax in panels if kind == "p"]
+    images = _projections(v, axes, mk if masked else None)
+    outlines = _projections(mk, axes, op="max") if mk is not None else {}
     out = []
     for kind, ax in panels:
         if kind == "p":
-            im = _project(v, ax, mk if masked else None)
-            o = _project(mk, ax, op="max") if mk is not None else None
+            im = images[ax]
+            o = outlines.get(ax)
         else:
             im = _section(v, ax)
             o = _section(mk, ax) if mk is not None else None
@@ -479,7 +524,9 @@ def window_images(v, panels=_PANELS6) -> list | None:
     not cut to a window (window_kind)."""
     if window_kind(v) is None:
         return None
-    return [_support(_project(v, ax, op="any")).astype(np.float32) if kind == "p" else
+    panels = tuple(panels)
+    extents = _projections(v, (ax for kind, ax in panels if kind == "p"), op="any")
+    return [_support(extents[ax]).astype(np.float32) if kind == "p" else
             _support(_section(v, ax)).astype(np.float32) for kind, ax in panels]
 
 
@@ -873,9 +920,17 @@ def write_all(outdir: str, *, class_imgs, reproj, pops, class_labels, maps, map_
 
 
 
+def _central_sections(vol: np.ndarray, limits: tuple | np.ndarray | None = None) -> np.ndarray:
+    """Scale only the three displayed planes, using the whole map's contrast."""
+    c = vol.shape[0] // 2
+    planes = np.stack((vol[c], vol[:, c], vol[:, :, c]))
+    lo, hi = np.percentile(vol, [1, 99.9]) if limits is None else limits
+    return np.clip((planes - lo) / max(hi - lo, 1e-12), 0, 1)
+
+
 @themed
 def localres_figure(path: str, vol: np.ndarray, lres: np.ndarray, mask: np.ndarray, res_global: float, stats: dict,
-                    title_: str):
+                    title_: str, limits=None):
     """Central sections of the map coloured by local resolution inside the mask (blue finer than the global
     resolution, red coarser, gray at it) and the distribution of local resolution in the mask."""
     from matplotlib.colors import TwoSlopeNorm
@@ -887,9 +942,9 @@ def localres_figure(path: str, vol: np.ndarray, lres: np.ndarray, mask: np.ndarr
     fig = plt.figure(figsize=(13, 4.6))
     gs = fig.add_gridspec(1, 4, left=0.02, right=0.98, top=top(fig, 0.8), bottom=0.22, wspace=0.22,
                           width_ratios=[1, 1, 1, 1.25])
-    g = norm_img(vol, 1, 99.9)
-    for i, (sl, lr, mk, nm) in enumerate([(g[c], lres[c], mask[c], "z"), (g[:, c], lres[:, c], mask[:, c], "y"),
-                                          (g[:, :, c], lres[:, :, c], mask[:, :, c], "x")]):
+    g = _central_sections(vol, limits)
+    for i, (sl, lr, mk, nm) in enumerate([(g[0], lres[c], mask[c], "z"), (g[1], lres[:, c], mask[:, c], "y"),
+                                          (g[2], lres[:, :, c], mask[:, :, c], "x")]):
         ax = fig.add_subplot(gs[0, i])
         ax.imshow(sl, cmap=GRAY, origin="lower")
         over = np.ma.masked_where(mk < 0.5, lr)
@@ -911,6 +966,9 @@ def localres_figure(path: str, vol: np.ndarray, lres: np.ndarray, mask: np.ndarr
     ax.set(title="Local resolution in the mask", xlabel="Å", ylabel="% of mask voxels")
     grid_y(ax)
     cax = fig.add_axes([0.08, 0.13, 0.5, 0.03])
+    # This strip and its labels sit entirely below the three images.
+    # Export its raster without resampling all six image layers again.
+    cax._celeris_isolated = True
     cb = fig.colorbar(im, cax=cax, orientation="horizontal")
     cb.outline.set_visible(False)
     cb.ax.tick_params(colors=T.ink3, labelsize=8)

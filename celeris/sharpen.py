@@ -23,11 +23,15 @@ the diagnostics needed to trust it.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+from concurrent.futures import Executor
+from contextlib import AbstractContextManager
+from pathlib import Path
 import json
 import os
 import time
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import Any, ClassVar
 
 import numpy as np
 import torch
@@ -344,15 +348,49 @@ def anisotropic_filter(dfsc: dict, box: int, apix: float, b_factor: float = 0.0,
     return sharpening_gain(s2v, b_factor, fsc_w * lp)
 
 
+def _fsc_policy() -> tuple:
+    from . import abinitio as ab
+    from .maputil import bridge_rule, fsc_leakage_version
+    return bridge_rule(), fsc_leakage_version(), ab.fsc_weight_mode(), ab.FILL_DIPS
+
+
+@dataclass(frozen=True)
+class RefinementFSC:
+    """A single non-helical report's inputs and curves, for immediate sharpening."""
+    maps: tuple
+    parts: tuple
+    versions: tuple
+    policy: tuple
+
+    @classmethod
+    def measure(cls, h1: torch.Tensor, h2: torch.Tensor, mask: torch.Tensor) -> RefinementFSC:
+        from .abinitio import corrected_masked_fsc
+        maps = h1, h2, mask
+        versions = tuple(None if x.is_inference() else x._version for x in maps)
+        return cls(maps, corrected_masked_fsc(*maps, parts=True), versions, _fsc_policy())
+
+    def for_sharpening(self, h1: torch.Tensor, h2: torch.Tensor, mask: torch.Tensor) -> tuple | None:
+        # A header mismatch in _written_map can switch individual inputs
+        # back to files. The mask is also clamped before sharpening.
+        if self.policy != _fsc_policy() or None in self.versions:
+            return None
+        for src, version, current in zip(self.maps, self.versions, (h1, h2, mask)):
+            if (src._version != version or src.dtype != torch.float32 or not torch.is_tensor(current)
+                    or src.device != current.device or not torch.equal(src, current)):
+                return None
+        return self.parts
+
+
 def postprocess(h1: np.ndarray | torch.Tensor, h2: np.ndarray | torch.Tensor, mask: np.ndarray | torch.Tensor,
                 apix: float, s: SharpenSettings, dev=None, mtf_path: str = "", *, statistics_only: bool = False,
-                helical: bool = False) -> dict:
+                helical: bool = False, _report: RefinementFSC | None = None) -> dict:
     """The sharpening of two half maps (n^3, same box) with a soft mask; returns maps, curves and numbers. mtf_path:
     the detector MTF file (resolved s.mtf), the map divided by it before the fit and the sharpening.
     statistics_only: return input FSC, resolution, amplitudes and the B-factor fit without generating filtered maps
     or output-map diagnostics. Large MPS maps run on the CPU to bound the work in a Metal command buffer.
     helical: the mask is a helical FSC mask (z = the helical axis) - the density outside it is counted against its
     cross-section (its maximum over z), since its taper beyond the central z_percentage is by design.
+    The returned mask may share storage with a host input and should be treated as read-only.
     This is the shared input analysis used by density modification, including its refinement-reference hook."""
     from .abinitio import corrected_masked_fsc
     from .mapfilter import finite_map, sharpening_gain
@@ -375,10 +413,10 @@ def postprocess(h1: np.ndarray | torch.Tensor, h2: np.ndarray | torch.Tensor, ma
     n = t1.shape[0]
     box_a = n * apix
     kk = kgrid3(n, dev)
-    sh = torch.round(kk).long()
     nsh = n // 2 + 1
     k_end = halves_content_end(t1, t2, kk)   # a band-limited reconstruction holds nothing past its band: no FSC there
-    f_c, f_m, f_r, f_un, k_r = corrected_masked_fsc(t1, t2, m, parts=True)   # the one the refinements use
+    parts = _report.for_sharpening(t1, t2, m) if _report is not None and not helical else None
+    f_c, f_m, f_r, f_un, k_r = parts if parts is not None else corrected_masked_fsc(t1, t2, m, parts=True)
     from .abinitio import fsc_info_of
     dip_info = fsc_info_of(f_c)                 # its bridge decision (maputil.bridge_dip): flagged / bridged dip
     f_un, f_m, f_r, f_c = (x[:nsh].cpu().numpy().copy() for x in (f_un, f_m, f_r, f_c))
@@ -397,13 +435,19 @@ def postprocess(h1: np.ndarray | torch.Tensor, h2: np.ndarray | torch.Tensor, ma
     applied = max(s.resolution_a or res, content_a)
     k_res = box_a / applied
 
-    full = 0.5 * (t1 + t2)
+    full = (t1 + t2).mul_(0.5)
+    del t1, t2
     s_sh = np.arange(nsh) / box_a                                     # 1/A per shell
     mtf_sh = mtf_curve(mtf_path, s.mtf_apix or apix, s_sh) if mtf_path else np.ones(nsh)
     relion_fit = s.fit_method == "relion"
     Ffull = torch.fft.rfftn(full) if relion_fit or not statistics_only else None
     F = Ffull if relion_fit else torch.fft.rfftn(full * m)
-    valid = sh.reshape(-1) < nsh
+    shape = full.shape
+    del full
+    # The shell grid is only needed after phase randomisation. Reuse
+    # the same valid offsets for both Guinier curves.
+    sh = torch.round(kk).long()
+    valid = torch.nonzero(sh.reshape(-1) < nsh).flatten()
     shc = sh.reshape(-1)[valid]
     cnt = torch.bincount(shc, minlength=nsh).float()
 
@@ -414,6 +458,7 @@ def postprocess(h1: np.ndarray | torch.Tensor, h2: np.ndarray | torch.Tensor, ma
         return (avg if relion_fit else avg.sqrt()).cpu().numpy()
 
     amp = amplitude(F)
+    del F
     amp_fit = amp / mtf_sh                                            # MTF-corrected
     if s.fit_weighted or (relion_fit and s.fsc_weight):
         fc_ = np.clip(np.nan_to_num(f_c, nan=0.0), 0, 1)
@@ -450,8 +495,9 @@ def postprocess(h1: np.ndarray | torch.Tensor, h2: np.ndarray | torch.Tensor, ma
                     amp=amp, amp_fit=amp_fit, mtf=mtf_sh, s2=s2, fit=fit, fit_to_a=float(fit_to),
                     b_factor=float(b), b_auto=float(b_auto), b_factor_mode="auto" if automatic else "manual",
                     content_to_a=round(content_a, 2))
-    inv_mtf = torch.as_tensor(1.0 / mtf_sh, device=dev, dtype=torch.float32)[sh.clamp(max=nsh - 1)]
-    s2v = (kk / box_a) ** 2
+    # Combine shell-only factors before expanding to the Fourier grid.
+    inv_mtf = torch.as_tensor(1.0 / mtf_sh, device=dev, dtype=torch.float32)
+    sh.clamp_(max=nsh - 1)
     dfsc = None
     aniso = bool(getattr(s, "anisotropic", False))
     if aniso:
@@ -464,7 +510,7 @@ def postprocess(h1: np.ndarray | torch.Tensor, h2: np.ndarray | torch.Tensor, ma
         aniso = dfsc.get("status") != "not measured"
     if aniso:
         filt = anisotropic_filter(dfsc, n, apix, b_factor=b, edge_shells=s.edge_shells, dev=dev,
-                                  resolution_a=applied if s.resolution_a else content_a, fsc_weight=s.fsc_weight) * inv_mtf
+                                  resolution_a=applied if s.resolution_a else content_a, fsc_weight=s.fsc_weight) * inv_mtf[sh]
     else:
         weight = inv_mtf
         if s.fsc_weight:
@@ -473,20 +519,24 @@ def postprocess(h1: np.ndarray | torch.Tensor, h2: np.ndarray | torch.Tensor, ma
             if len(z):                                      # positive values weight nothing (only matters for a low-pass
                 fw[k_r + z[0]:] = 0                         # resolution_a finer than the FSC's; the default cuts there)
             fc = torch.as_tensor(fw, device=dev, dtype=torch.float32)
-            weight = weight * torch.sqrt(2 * fc / (1 + fc))[sh.clamp(max=nsh - 1)]
+            weight = weight * torch.sqrt(2 * fc / (1 + fc))
         w = max(1, s.edge_shells)
         edge = torch.clamp((kk - k_res) / w + 0.5, 0, 1)
-        weight = weight * 0.5 * (1 + torch.cos(np.pi * edge))
-        filt = sharpening_gain(s2v, b, weight)
-    sharp = finite_map(torch.fft.irfftn(Ffull * filt, s=full.shape))
-    Fs = torch.fft.rfftn(sharp * m)
-    amp_s = amplitude(torch.fft.rfftn(sharp) if relion_fit else Fs)
+        weight = (weight * 0.5)[sh] * (1 + torch.cos(np.pi * edge))
+        del edge
+        filt = sharpening_gain((kk / box_a) ** 2, b, weight)
+        del weight
+    del sh
+    sharp = finite_map(torch.fft.irfftn(Ffull * filt, s=shape))
+    del filt
+    amp_s = amplitude(torch.fft.rfftn(sharp if relion_fit else sharp * m))
+    valid = shc = None
 
     # mask checks: the share of the (15 A low-passed) map's density outside the mask, and the mask's own correlation
-    lp = torch.fft.irfftn(Ffull * (kk / box_a < 1 / 15.0), s=full.shape)
+    lp = torch.fft.irfftn(Ffull * (kk / box_a < 1 / 15.0), s=shape)
     dens = lp > 0.15 * lp.max()
     m_out = m.amax(dim=0, keepdim=True).expand_as(m) if helical else m      # (masking.density_outside's along_z)
-    outside = float((dens & (m_out < 0.05)).sum() / dens.sum().clamp_min(1))     # beyond the soft edge
+    outside = float(torch.count_nonzero(dens & (m_out < 0.05)) / torch.count_nonzero(dens).clamp_min(1))     # beyond the soft edge
     i_res = min(int(round(box_a / res)), nsh - 1)
     fsc_dip = dip_entry(dip_info, box_a, resolution_from_fsc(f_un, box_a, 0.143))
     warnings = [dip_note(fsc_dip)] if fsc_dip else []
@@ -510,7 +560,10 @@ def postprocess(h1: np.ndarray | torch.Tensor, h2: np.ndarray | torch.Tensor, ma
     if getattr(s, "anisotropic", False) and not aniso:
         warnings.append(f"anisotropic: the directional FSC is not measured ({dfsc.get('measured_share', 0) * 100:.0f} % "
                         f"of its cones measurable), so the isotropic filter was applied")
-    return dict(sharp=sharp.cpu().numpy(), mask=m.cpu().numpy(), apix=apix, box_a=box_a,
+    # As on CPU, reuse a supplied float32 host mask. The job passes its
+    # own clipped array, and no stage changes mask values after validation.
+    mask_out = mask if isinstance(mask, np.ndarray) and mask.dtype == np.float32 else gpu.host_volume(m).numpy()
+    return dict(sharp=gpu.host_volume(sharp).numpy(), mask=mask_out, apix=apix, box_a=box_a,
                 fsc_resolution_a=float(res),
                 applied_lowpass_a=float(applied) if not aniso or s.resolution_a else None,
                 filter_mode="directional" if aniso else "isotropic", fit_to_a=float(fit_to),
@@ -580,7 +633,7 @@ def localres_measurable(fsc_corrected, thr: float = 0.143) -> bool:
 
 
 def sharpen_in_job(project: Project, job: Job, cls: int = 0, mtf: str = "", mtf_apix: float = 0.0,
-                   local_res: bool = True, anisotropic: bool = False, log=print) -> dict:
+                   local_res: bool = True, anisotropic: bool = False, log=print, *, live_maps=None) -> dict:
     """Sharpening and local resolution of a refinement job's own half maps with its own (solvent) mask, written into
     the job (sharpened.mrc, postprocess.png, localres.mrc, ...; a class of a HeteroRefine / Class3D job with its
     classNN_ prefix): what a Sharpen job would give with mask="refine", without a separate job. Returns the summary
@@ -590,7 +643,8 @@ def sharpen_in_job(project: Project, job: Job, cls: int = 0, mtf: str = "", mtf_
     # the job's own FSC bridge rule and leakage correction (also on a refresh, outside its run)
     with bridge_rule_scope(job_bridge_rule(job.params), leak=job_fsc_leakage(job.params),
                            relion=job_fsc_relion(job.params)):
-        return sharpen_maps(project, job, s, _InJob(job, f"class{cls:02d}_" if cls else ""), log=log)
+        return sharpen_maps(project, job, s, _InJob(job, f"class{cls:02d}_" if cls else ""), log=log,
+                            live_maps=live_maps)
 
 
 def _keep_copy(src: str, dst: str) -> str:
@@ -649,7 +703,76 @@ def _rule_keys(f_c, box_a: float) -> dict:
         return {}
 
 
-def sharpen_maps(project: Project, rj: Job, s: SharpenSettings, out, log=print) -> dict:
+def _display_limits(vol: np.ndarray) -> np.ndarray:
+    """Exact linear percentiles with bounded workspace for large maps.
+
+    A sample only suggests cutoffs. Count both full tails before using
+    them. If either rank is missing, ties fill the buffer or the data
+    contain nonfinite values, leave the calculation to NumPy.
+    """
+    pct = [1., 99.9]
+    if vol.dtype != np.float32 or not vol.flags.c_contiguous or vol.size < 1 << 20:
+        return np.percentile(vol, pct)
+    x = vol.reshape(-1)
+    sample = x[::max(1, x.size // 200000)]
+    lo, hi = np.percentile(sample, [1.5, 99.7]).astype(x.dtype)
+    # Low values grow from the left, high values from the right.
+    tails = np.empty(x.size // 32, x.dtype)
+    left, right = 0, len(tails)
+    for start in range(0, x.size, 1 << 20):
+        a = x[start:start + (1 << 20)]
+        if not np.isfinite(a).all():
+            break
+        low, high = a[a <= lo], a[a >= hi]
+        if left + low.size > right - high.size:
+            break
+        tails[left:left + low.size] = low
+        tails[right - high.size:right] = high
+        left += low.size
+        right -= high.size
+    else:
+        ranks = (x.size - 1) * (np.asarray(pct) / 100.)
+        i, j = ranks.astype(np.int64)
+        j -= x.size - tails.size
+        if i + 1 < left and j >= right:
+            tails[:left].partition([i, i + 1])
+            tails[right:].partition([j - right, j + 1 - right])
+            return np.array([np.quantile(tails[k:k + 2], r - int(r))
+                             for k, r in zip((i, j), ranks)])
+    return np.percentile(vol, pct)
+
+
+def _written_map(path: str | Path, tensor: np.ndarray | torch.Tensor | None) -> tuple[np.ndarray | torch.Tensor, float]:
+    """Use freshly written FP32 voxels, retaining the pixel size rounded by the MRC header."""
+    if torch.is_tensor(tensor):
+        import mrcfile
+        with mrcfile.open(path, permissive=True, header_only=True) as f:
+            h = f.header
+            if int(h.mode) == 2 and tuple(tensor.shape) == (int(h.nz), int(h.ny), int(h.nx)):
+                return tensor.detach().float().contiguous(), float(f.voxel_size.x)
+    return read_mrc(path)
+
+
+def _plot_pool(half: torch.Tensor | np.ndarray) -> AbstractContextManager:
+    """Overlap host plotting with writes and local resolution on large CUDA maps."""
+    from concurrent.futures import ThreadPoolExecutor
+    from contextlib import nullcontext
+
+    if torch.is_tensor(half) and half.is_cuda and half.numel() >= 128 ** 3:
+        return ThreadPoolExecutor(1, thread_name_prefix="sharpen-plot")
+    return nullcontext()
+
+
+def _masked_volume(volume: np.ndarray, mask: np.ndarray) -> np.ndarray:
+    """Parallel first touch and SIMD multiplication for large host maps."""
+    if (volume.nbytes >= 64 << 20 and volume.dtype == mask.dtype == np.float32
+            and volume.shape == mask.shape and torch.get_num_threads() > 1
+            and all(a.flags.c_contiguous and a.flags.writeable for a in (volume, mask))):
+        return torch.mul(torch.from_numpy(volume), torch.from_numpy(mask)).numpy()
+    return volume * mask
+
+
+def sharpen_maps(project: Project, rj: Job, s: SharpenSettings, out, log=print, *, live_maps=None) -> dict:
     """The sharpening of rj's half maps (class s.cls of a class job) with s; files through out.out(name) (a Sharpen
     job, or _InJob for the refinement job itself). Returns the summary."""
     from .jobinputs import map_paths
@@ -658,8 +781,17 @@ def sharpen_maps(project: Project, rj: Job, s: SharpenSettings, out, log=print) 
     mp = map_paths(rj, s.cls, project)               # (any job with half maps; a class's classNN_ files)
     if not (mp["half1"] and mp["half2"]):
         raise ValueError(f"{rj.name} has no half maps" + (f" for class {s.cls}" if pre else ""))
-    h1, apix = read_mrc(mp["half1"])
-    h2, a2 = read_mrc(mp["half2"])
+    # Only the immediate single-map refinement owns these three tensors.
+    # Standalone jobs, refreshes and alternate mask paths read files as usual.
+    if not (live_maps is not None and isinstance(out, _InJob) and not s.cls and s.mask == "refine"
+            and s.local == "off" and not s.pocs and not s.anisotropic):
+        live_maps = None
+    report = live_maps if isinstance(live_maps, RefinementFSC) else None
+    if report is not None:
+        live_maps = report.maps
+    first, second, solvent = live_maps if live_maps is not None else (None, None, None)
+    h1, apix = _written_map(mp["half1"], first)
+    h2, a2 = _written_map(mp["half2"], second)
     # every map written here is on the half maps' grid: their origin kept (an imported map's frame, which its model
     # is in; 0 for our own refinements)
     org = mrc_origin(mp["half1"], apix)
@@ -718,7 +850,7 @@ def sharpen_maps(project: Project, rj: Job, s: SharpenSettings, out, log=print) 
             if mpath is None:
                 raise ValueError(f"{rj.name} has no mask.mrc: use mask halves (made from the half maps), a "
                                  f"MaskCreate job or an .mrc")
-            mask, mapix = read_mrc(mpath)
+            mask, mapix = _written_map(mpath, solvent)
             if _alignment_mask(rj, mpath):
                 mask_note = _ALIGNMENT_MASK_NOTE.format(job=rj.name)
                 log(f"[sharpen] {mask_note}")
@@ -774,11 +906,15 @@ def sharpen_maps(project: Project, rj: Job, s: SharpenSettings, out, log=print) 
             f"{pocs_info['before']['max_res_a']:.2f} -> {pocs_info['after']['max_res_a']:.2f} A, sphericity "
             f"{_num(pocs_info['before']['sphericity']['0.143'], 3)} -> {_num(pocs_info['after']['sphericity']['0.143'], 3)}, "
             f"cFAR {_num(pocs_info['before']['cfar'])} -> {_num(pocs_info['after']['cfar'])}")
+    mask = mask.clamp(0, 1) if torch.is_tensor(mask) else np.clip(mask, 0, 1)
+    if not all(torch.is_tensor(x) for x in (h1, h2, mask)):
+        report = None
     dev = gpu.default()
     if gpu.large_mps_volume(dev, h1.shape[0]):
         dev = "cpu"
-    def process(d):
-        return postprocess(h1, h2, np.clip(mask, 0, 1), apix, s, dev=d, mtf_path=mtf_path,
+
+    def process(d: torch.device | str) -> dict:
+        return postprocess(h1, h2, mask, apix, s, dev=d, mtf_path=mtf_path, _report=report,
                            helical=_is_helical(rj) and mask_arg == "refine")
     try:
         r = process(dev)
@@ -790,35 +926,26 @@ def sharpen_maps(project: Project, rj: Job, s: SharpenSettings, out, log=print) 
         log("[sharpen] macOS stopped the GPU, retrying sharpening on the CPU")
         dev = "cpu"
         r = process(dev)
-    write_mrc(out.out("sharpened.mrc"), r["sharp"], apix, origin_a=org)
-    write_mrc(out.out("sharpened_masked.mrc"), r["sharp"] * r["mask"], apix, origin_a=org)
     src_name = rj.name + (f" class {s.cls}" if pre else "")
     tag = src_name if out.name == rj.name else f"{out.name} (from {src_name})"
-    figure(out.out("postprocess.png"), r, tag)
-    dfsc_summ = None
-    if pocs_info:
-        from .diagnostics import write_directional
-        dfsc_summ = write_directional(out.out, pocs_info["dfsc"], title_=tag, log=log)
-    elif getattr(s, "anisotropic", False):
-        from .diagnostics import write_directional
-        dfsc_summ = write_directional(out.out, r["directional"], title_=tag, log=log)
-    from .diagnostics import write_fsc
-    write_fsc(out.out("fsc.json")[:-5], r["fsc"], r["box_a"], resolution_a=round(r["resolution_a"], 3),
-              main="corrected", title=tag)
-    with open(out.out("guinier.json"), "w", encoding="utf-8") as f:
-        json.dump(dict(s2_inv_a2=r["s2"].round(6).tolist(), ln_amplitude=np.log(np.maximum(r["amp"], 1e-30)).round(4).tolist(),
-                       ln_amplitude_sharpened=np.log(np.maximum(r["amp_sharp"], 1e-30)).round(4).tolist(),
-                       **(dict(ln_amplitude_fit=np.log(np.maximum(r["amp_fit"], 1e-30)).round(4).tolist())
-                          if (r["fit"].get("mtf") or r["fit"].get("weighted")) and r.get("amp_fit") is not None else {}),
-                       resolution_a=round(float(r["resolution_a"]), 3),
-                       fit={k: v for k, v in r["fit"].items()}, b_factor=r["b_factor"], b_auto=r["b_auto"]), f)
-    lres = None
-    nyq = 2.0 * apix
-    if s.local_res and not localres_measurable(r["fsc"]["corrected"]):   # it would read Nyquist everywhere
-        log(f"[sharpen] {src_name}: the corrected FSC stays above 0.143 up to Nyquist ({nyq:.2f} A): local resolution "
-            f"skipped, every voxel would read Nyquist (re-extract at a finer pixel to measure it)")
-    elif s.local_res:
-        lres = local_resolution(out, h1, h2, r, apix, s, tag, log, dev=dev, origin_a=org)
+    # The same worker computes contrast and draws both figures in order.
+    # Only the plotting code reads display_limits. The main thread can
+    # write the maps and measure resolution while contrast is computed.
+    def draw_postprocess(path: str | Path) -> None:
+        r["display_limits"] = _display_limits(r["sharp"])
+        figure(path, r, tag)
+
+    with _plot_pool(h1) as pool:
+        if pool:
+            plot = pool.submit(draw_postprocess, out.out("postprocess.png"))
+        write_mrc(out.out("sharpened.mrc"), r["sharp"], apix, origin_a=org)
+        write_mrc(out.out("sharpened_masked.mrc"), _masked_volume(r["sharp"], r["mask"]), apix, origin_a=org)
+        if not pool:
+            draw_postprocess(out.out("postprocess.png"))
+        dfsc_summ, lres = _sharpen_diagnostics(out, h1, h2, mask, r, apix, s, tag, src_name, org, pocs_info, log, pool)
+        if pool:
+            plot.result()
+    if lres is not None:
         r["warnings"] += lres.pop("warnings", [])
     local_info = None
     if s.local == "off" and not isinstance(out, _InJob):   # (a rerun without it: no earlier run's files left)
@@ -869,8 +996,45 @@ def sharpen_maps(project: Project, rj: Job, s: SharpenSettings, out, log=print) 
     return summ
 
 
+def _sharpen_diagnostics(
+    out: Job | _InJob, h1: torch.Tensor | np.ndarray, h2: torch.Tensor | np.ndarray,
+    mask: torch.Tensor | np.ndarray, r: Any, apix: float, s: SharpenSettings, tag: str, src_name: str, org: tuple,
+    pocs_info: dict | None, log: Callable, pool: Executor | None = None,
+) -> tuple:
+    """Save the curves and measure local resolution without changing the postprocess plot inputs."""
+    dfsc_summ = None
+    if pocs_info:
+        from .diagnostics import write_directional
+        dfsc_summ = write_directional(out.out, pocs_info["dfsc"], title_=tag, log=log)
+    elif getattr(s, "anisotropic", False):
+        from .diagnostics import write_directional
+        dfsc_summ = write_directional(out.out, r["directional"], title_=tag, log=log)
+    from .diagnostics import write_fsc
+    write_fsc(out.out("fsc.json")[:-5], r["fsc"], r["box_a"], resolution_a=round(r["resolution_a"], 3),
+              main="corrected", title=tag)
+    with open(out.out("guinier.json"), "w", encoding="utf-8") as f:
+        json.dump(dict(s2_inv_a2=r["s2"].round(6).tolist(), ln_amplitude=np.log(np.maximum(r["amp"], 1e-30)).round(4).tolist(),
+                       ln_amplitude_sharpened=np.log(np.maximum(r["amp_sharp"], 1e-30)).round(4).tolist(),
+                       **(dict(ln_amplitude_fit=np.log(np.maximum(r["amp_fit"], 1e-30)).round(4).tolist())
+                          if (r["fit"].get("mtf") or r["fit"].get("weighted")) and r.get("amp_fit") is not None else {}),
+                       resolution_a=round(float(r["resolution_a"]), 3),
+                       fit={k: v for k, v in r["fit"].items()}, b_factor=r["b_factor"], b_auto=r["b_auto"]), f)
+    lres = None
+    nyq = 2.0 * apix
+    if s.local_res and not localres_measurable(r["fsc"]["corrected"]):   # it would read Nyquist everywhere
+        log(f"[sharpen] {src_name}: the corrected FSC stays above 0.143 up to Nyquist ({nyq:.2f} A): local resolution "
+            f"skipped, every voxel would read Nyquist (re-extract at a finer pixel to measure it)")
+    elif s.local_res:
+        # Keep the host copy for plotting and use the already clipped
+        # device mask for the window measurements.
+        lres = local_resolution(out, h1, h2, r, apix, s, tag, log, origin_a=org, plot_pool=pool,
+                                device_mask=mask if torch.is_tensor(mask) and mask.is_cuda else None)
+    return dfsc_summ, lres
+
+
 def local_resolution(job, h1, h2, r: dict, apix: float, s, title_: str, log=print, threshold: float = 0.143,
-                     stride_px: int = 0, filtered: bool = True, tag: str = "sharpen", dev=None, origin_a=None) -> dict:
+                     stride_px: int = 0, filtered: bool = True, tag: str = "sharpen", dev=None, origin_a=None,
+                     *, device_mask=None, plot_pool=None) -> dict:
     """Local resolution of the half maps inside the mask (localres.py): localres.mrc (A per voxel), localres_filtered.mrc
     (the B-sharpened map low-passed at every voxel to its local resolution; filtered=False: not made), localres.png,
     localres.json. r: postprocess's result (mask, resolution, corrected FSC, B-factor, MTF); s: anything with
@@ -884,8 +1048,9 @@ def local_resolution(job, h1, h2, r: dict, apix: float, s, title_: str, log=prin
     t0 = time.time()
     m = r["mask"]
     window = int(round(s.local_window_a / apix)) if s.local_window_a else 0
-    out = localres(h1, h2, m, apix, r["resolution_a"], window_px=window, stride=int(stride_px or 0), thr=threshold,
-                   filtered=False, dev=dev, memory_mb=s.local_memory_mb)
+    out = localres(h1, h2, m if device_mask is None else device_mask, apix, r["resolution_a"],
+                   window_px=window, stride=int(stride_px or 0), thr=threshold, filtered=False,
+                   dev=dev, memory_mb=s.local_memory_mb)
     if not out["stats"]["assessed"]:
         with open(job.out("localres.json"), "w", encoding="utf-8") as f:
             json.dump(out["stats"], f)
@@ -896,29 +1061,40 @@ def local_resolution(job, h1, h2, r: dict, apix: float, s, title_: str, log=prin
         return dict(assessed=False, method="not assessed", **{k: out["stats"][k] for k in
                     ("window_a", "warnings")}, seconds=round(time.time() - t0, 1))
     lr = out["map"]
-    full = 0.5 * (torch.as_tensor(h1, device=dev) + torch.as_tensor(h2, device=dev))
-    if r.get("mtf") is not None and np.any(r["mtf"] != 1):          # the same MTF correction as the sharpened map
-        kk = kgrid3(full.shape[0], dev)
-        inv = torch.as_tensor(1.0 / r["mtf"], device=dev, dtype=torch.float32)
-        full = torch.fft.irfftn(torch.fft.rfftn(full) * inv[torch.round(kk).long().clamp(max=len(inv) - 1)], s=full.shape)
-    from .localres import local_filter
     # each voxel: low-passed to its local resolution, sharpened by the B-factor and weighted by the FSC curve moved to
     # that resolution - the B-factor alone lifted the noise inside every voxel's limit into fragments
     # never finer than the global resolution: the local estimates finer than it (INX-6 core 3.0 A vs 3.65 A) are noisy, and
     # sharpening to them made the core fragmented too; the map gets less detail where the region is worse, not more
-    lr_np = lr.cpu().numpy()
+    lr_np = gpu.host_volume(lr).numpy()
+    st = out["stats"]
+    path = job.out("localres.png")
+
+    def draw_local() -> None:
+        plots3d.localres_figure(path, r["sharp"], lr_np, m, r["resolution_a"], st, title_, r.get("display_limits"))
+
+    # The figure uses the measured resolutions, independent of filtering.
+    # Join before publishing the summary so renderer errors reach the job.
+    drawing = plot_pool.submit(draw_local) if plot_pool is not None else None
     write_mrc(job.out("localres.mrc"), lr_np, apix, origin_a=origin_a)
     if filtered:
+        full = 0.5 * (torch.as_tensor(h1, device=dev) + torch.as_tensor(h2, device=dev))
+        if r.get("mtf") is not None and np.any(r["mtf"] != 1):          # the same MTF correction as the sharpened map
+            kk = kgrid3(full.shape[0], dev)
+            inv = torch.as_tensor(1.0 / r["mtf"], device=dev, dtype=torch.float32)
+            full = torch.fft.irfftn(torch.fft.rfftn(full) * inv[torch.round(kk).long().clamp(max=len(inv) - 1)], s=full.shape)
+        from .localres import local_filter
         filt = local_filter(full, lr, apix, b_factor=r["b_factor"], fsc=r["fsc"]["corrected"],
                             res_global=r["resolution_a"], smooth_a=r["resolution_a"], floor_a=r["resolution_a"])
-        write_mrc(job.out("localres_filtered.mrc"), filt.cpu().numpy(), apix, origin_a=origin_a)
+        write_mrc(job.out("localres_filtered.mrc"), gpu.host_volume(filt).numpy(), apix, origin_a=origin_a)
         del filt
     elif os.path.isfile(job.out("localres_filtered.mrc")):
         os.remove(job.out("localres_filtered.mrc"))      # not a previous run's filtered map beside this run's estimates
-    st = out["stats"]
     with open(job.out("localres.json"), "w", encoding="utf-8") as f:
         json.dump(st, f)
-    plots3d.localres_figure(job.out("localres.png"), r["sharp"], lr_np, m, r["resolution_a"], st, title_)
+    if drawing is None:
+        draw_local()
+    else:
+        drawing.result()
     warnings = list(st.get("warnings", []))
     nyq = 2 * apix
     if r["resolution_a"] <= LOCALRES_NYQUIST * nyq:
@@ -1022,7 +1198,7 @@ def figure(path: str, r: dict, title_: str):
     ax.set_title(f"Guinier plot · applied B {r['b_factor']:.0f} Å²")
     v, m = r["sharp"], r["mask"]
     c = v.shape[0] // 2
-    lo_, hi = np.percentile(v, [1, 99.9])
+    lo_, hi = r["display_limits"] if "display_limits" in r else np.percentile(v, [1, 99.9])
     for i, (sl, ms, name) in enumerate([(v[c], m[c], "z"), (v[:, c], m[:, c], "y"), (v[:, :, c], m[:, :, c], "x")]):
         ax = fig.add_subplot(gs[1, i])
         ax.imshow(sl, cmap=GRAY, vmin=lo_, vmax=hi, origin="lower")

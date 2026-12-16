@@ -31,6 +31,7 @@ Large series are thinned (lines to 4,000 points, scatters to 20,000).
 """
 from __future__ import annotations
 
+from typing import Any, TYPE_CHECKING
 import base64
 import io
 import json
@@ -39,6 +40,10 @@ import os
 
 import numpy as np
 from . import pathmap
+
+if TYPE_CHECKING:
+    from matplotlib.axes import Axes
+    from matplotlib.figure import Figure
 
 MAX_LINE, MAX_SCATTER, MAX_IMAGE, MAX_Z = 4000, 20000, 640, 160
 
@@ -68,9 +73,30 @@ def _thin(n: int, n_max: int) -> slice:
 def _png(rgba: np.ndarray) -> str:
     from PIL import Image
     a = (np.clip(rgba, 0, 1) * 255).astype(np.uint8)
+    # Opaque grayscale panels need one sample per pixel. Check the actual
+    # display bytes so even a single coloured or translucent pixel survives.
+    if (a.ndim == 3 and a.shape[-1] == 4 and (a[..., 3] == 255).all()
+            and np.array_equal(a[..., 0], a[..., 1]) and np.array_equal(a[..., 0], a[..., 2])):
+        a = np.ascontiguousarray(a[..., 0])
     buf = io.BytesIO()
-    Image.fromarray(a).save(buf, format="PNG", optimize=True)
+    Image.fromarray(a).save(buf, format="PNG", compress_level=3)
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def _hover_values(z: np.ndarray) -> list:
+    """Match Python round(v, 5) for the dashboard heatmap."""
+    # Below 2**52 every half integer is representable. Scaling can
+    # round onto a tie but cannot cross one. Resolve ties and large
+    # values with the original scalar operation.
+    with np.errstate(over="ignore", invalid="ignore", under="ignore"):
+        scaled = z * 100000.
+        nearest = np.rint(scaled)
+        special = ~(np.abs(scaled) < 2**52) | (np.abs(scaled - nearest) == .5)
+        rows = (nearest / 100000.).tolist()
+    for i, j in zip(*special.nonzero()):
+        v = float(z[i, j])
+        rows[i][j] = round(v, 5) if math.isfinite(v) else None
+    return rows
 
 
 def _image(im) -> dict | None:
@@ -87,7 +113,7 @@ def _image(im) -> dict | None:
         out = dict(src=_png(rgba[::-1] if lower else rgba), shape=[h, w])
         if max(h, w) <= MAX_Z:                       # small (heatmaps): the values too, for hover
             z = np.asarray(arr.filled(np.nan), float)
-            out["z"] = [[round(v, 5) if math.isfinite(v) else None for v in row] for row in z.tolist()]
+            out["z"] = _hover_values(z)
             clim = im.get_clim()
             out["clim"] = [float(clim[0]), float(clim[1])]
     else:
@@ -284,6 +310,9 @@ def _axes(ax, fig) -> dict:
         p["frame_off"] = True
     p["grid_y"] = any(l.get_visible() for l in ax.yaxis.get_gridlines())
     from matplotlib.colors import to_rgba
+    # Successive curves often share the frequency axis. Compare bytes to
+    # preserve signed zero and limit the cache to one displayed axis.
+    last_grid = None
     for ln in ax.get_lines():
         if not ln.get_visible():
             continue
@@ -300,7 +329,10 @@ def _axes(ax, fig) -> dict:
             mk = dict(open=True, edge=_hex(ln.get_markeredgecolor()), ew=float(ln.get_markeredgewidth()))
         g = ln.get_gid()                             # ("hover:a|b|...": what each point says on hover, in its own words)
         says = str(g)[6:].split("|") if isinstance(g, str) and g.startswith("hover:") else None
-        p["lines"].append(dict(x=_num(x, MAX_LINE), y=_num(y, MAX_LINE), color=_hex(ln.get_color()),
+        grid = x[_thin(len(x), MAX_LINE)].tobytes()
+        if grid != last_grid:
+            last_grid, labels = grid, _num(x, MAX_LINE)
+        p["lines"].append(dict(x=labels, y=_num(y, MAX_LINE), color=_hex(ln.get_color()),
                                **({"says": says} if says and len(says) == x.size <= MAX_LINE else {}),
                                width=float(ln.get_linewidth()), dash=str(ln.get_linestyle()),
                                marker=str(ln.get_marker()), size=float(ln.get_markersize()),
@@ -541,10 +573,25 @@ def _rendered(fig):
     return _RENDER[key]
 
 
+def _panel_buffer(ax: Axes, fig: Figure) -> tuple[np.ndarray, np.ndarray]:
+    # Only opt in for a fixed layout where the entire crop (including
+    # labels) is on the figure background, clear of all other artists.
+    if id(fig) not in _RENDER and getattr(ax, "_celeris_isolated", False):
+        from matplotlib.backends.backend_agg import FigureCanvasAgg
+        try:
+            renderer = FigureCanvasAgg(fig).get_renderer()
+            fig.patch.draw(renderer)
+            ax.draw(renderer)
+            return np.asarray(renderer.buffer_rgba()), renderer
+        except Exception:  # Retain the full draw for other Matplotlib versions.
+            pass
+    return _rendered(fig)
+
+
 def _raster(ax, fig) -> dict | None:
     """The panel (with its tick labels and title) cut out of the rendered figure, placed where it was."""
     try:
-        buf, renderer = _rendered(fig)
+        buf, renderer = _panel_buffer(ax, fig)
         bb = ax.get_tightbbox(renderer)
         H, W = buf.shape[:2]
         x0, x1 = max(0, int(bb.x0)), min(W, int(np.ceil(bb.x1)))
@@ -561,13 +608,25 @@ def json_path(png_path: str) -> str:
     return os.path.splitext(png_path)[0] + ".plot.json"
 
 
+def _encode(spec: dict) -> str:
+    """Use the C encoder directly for finite figures, including large lists of hover values."""
+    def scalar(o: Any) -> object:
+        if isinstance(o, (np.integer, np.bool_, np.floating)):
+            return _clean(o)
+        return None
+
+    try:
+        return json.dumps(spec, separators=(",", ":"), allow_nan=False, default=scalar)
+    except ValueError:
+        # Native NaN and infinities bypass the default hook.
+        return json.dumps(_clean(spec), separators=(",", ":"), allow_nan=False, default=lambda o: None)
+
+
 def write(fig, png_path: str):
     """fig's data next to its PNG (a failure is silent: the PNG is the figure; the JSON only makes it interactive)."""
     try:
-        spec = _clean(figure_spec(fig))
+        text = _encode(figure_spec(fig))
         tmp = json_path(png_path) + ".tmp"
-        # dumps, not dump: json.dump streams through the pure-Python encoder, dumps uses the C one (same text)
-        text = json.dumps(spec, separators=(",", ":"), allow_nan=False, default=lambda o: None)
         with open(tmp, "w", encoding="utf-8") as f:
             f.write(text)
         pathmap.replace(tmp, json_path(png_path))

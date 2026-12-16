@@ -9,6 +9,8 @@ celeris.jobs re-exports every name.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+from concurrent.futures import Executor
 import dataclasses
 import functools
 import json
@@ -18,7 +20,7 @@ import re
 import shutil
 import time
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import Any, ClassVar
 
 import numpy as np
 import torch
@@ -39,7 +41,7 @@ from .jobs_sources import (
 )
 from .jobs_class2d import LIVE_STACK_RETRIES, selected_copies
 from .jobs_report import (_scale_to_data, NEGATIVE_FIT_WARNING, refinement_report, search_scale,
-                          search_scale_note, sphere_fsc)
+                          search_scale_note)
 from .jobs_initial import _sharpen_job_maps, solvent_mask_summary
 
 
@@ -1174,19 +1176,90 @@ def map_to_box(vol: np.ndarray, apix: float, b: int, apix_new: float) -> torch.T
     centred (voxel n // 2). Another pixel size goes through voltools.resample: exact Fourier crop / pad to a size that
     reaches apix_new within 1e-4 (the map first padded with its edge value where no size does; rounding the size to
     an even number scaled the map by up to 1 / n)."""
-    v = vol.float() if torch.is_tensor(vol) else torch.from_numpy(np.array(vol, np.float32))
+    # All steps read the input. Borrow ordinary map buffers until the final
+    # window copy, keeping the result independent even for an unchanged box.
+    if torch.is_tensor(vol):
+        v = vol.float()
+    elif isinstance(vol, np.ndarray) and vol.dtype == np.float32 and vol.flags.c_contiguous and vol.flags.writeable:
+        v = torch.from_numpy(vol)
+    else:
+        v = torch.from_numpy(np.array(vol, np.float32))
     v = cube_map(v)                                   # (a box that is not a cube: each axis cut about its own centre)
     if abs(apix / apix_new - 1) >= 1e-6:              # (on the map's device: a numpy map on the CPU, as before)
         from .voltools import resample
         v = resample(v, apix, apix_new, max_pad=0.25, dev=v.device)[0]
     n2 = v.shape[0]
-    out = torch.zeros((b,) * 3)
+    out = torch.empty((b,) * 3) if b <= n2 else torch.zeros((b,) * 3)
     m = min(b, n2)
     # centre voxel n2 // 2 -> b // 2 (voltools.window): (n2 - m) // 2 and (b - m) // 2 put it one voxel off when one of
     # the sizes is odd (beta-gal 450 at 0.885 A -> 1.123 A: resampled to 355, the map 1 voxel off in x, y and z)
     a, c = n2 // 2 - m // 2, b // 2 - m // 2
     out[c:c + m, c:c + m, c:c + m] = v[a:a + m, a:a + m, a:a + m]
     return out
+
+
+def _start_box(v: np.ndarray | torch.Tensor, apix: float, b: int, apix_new: float) -> torch.Tensor:
+    """Consume a private map read for this round, sharing its pixels on an unchanged grid."""
+    if (isinstance(v, np.ndarray) and v.dtype == np.float32 and v.shape == (b,) * 3
+            and v.flags.c_contiguous and v.flags.writeable and abs(apix / apix_new - 1) < 1e-6
+            and torch.get_default_dtype() == torch.float32):
+        return torch.from_numpy(v)
+    return map_to_box(v, apix, b, apix_new)
+
+
+def _map_slabs(v: np.ndarray, fn: Callable) -> list:
+    """Run independent NumPy scans on bounded slabs with a small CPU team."""
+    from concurrent.futures import ThreadPoolExecutor
+    depth = max(1, (1 << 20) // math.prod(v.shape[1:]))
+    slabs = [(i, v[i:i + depth]) for i in range(0, len(v), depth)]
+    workers = min(8, torch.get_num_threads(), len(slabs))
+    if workers <= 1 or v.size < 4 << 20:
+        return list(map(fn, slabs))
+    with ThreadPoolExecutor(workers) as pool:
+        return list(pool.map(fn, slabs))
+
+
+def _usable_half(v: np.ndarray) -> bool:
+    """Check finite density with nonzero spread without allocating a squared volume."""
+    bounds = _map_slabs(v, lambda pair: (pair[1].min(), pair[1].max()))
+    if not np.isfinite(bounds).all():
+        return False
+    # A separation of 1e-10 guarantees at least one deviation >= 5e-11
+    # from any mean, enough for a nonzero float32 variance even on large maps.
+    # Keep the original reduction for nearly constant and subnormal inputs.
+    span = float(max(hi for _, hi in bounds)) - float(min(lo for lo, _ in bounds))
+    return span >= 1e-10 or v.std() > 0
+
+
+def _density_radius(v: np.ndarray) -> float | None:
+    """95th percentile of occupied voxel radii, interpolated in distance units."""
+    # Solvent masks commonly set most voxels to zero. A strict majority
+    # determines both middle order statistics, even for an even box.
+    bounds = _map_slabs(v, lambda pair: (np.count_nonzero(pair[1] == 0), pair[1].max()))
+    peak = np.max([hi for _, hi in bounds])
+    if not np.isfinite(peak):
+        return None
+    centre = np.float32(0) if 2 * sum(z for z, _ in bounds) > v.size else np.median(v)
+    threshold = 0.1 * max(float(peak - centre), 1e-12)
+    mid = len(v) // 2
+
+    def distances(pair: tuple) -> np.ndarray:
+        start, slab = pair
+        above = slab > threshold if centre == 0 else slab - centre > threshold
+        idx = np.flatnonzero(above)
+        z, plane = np.divmod(idx, v.shape[1] * v.shape[2])
+        y, x = np.divmod(plane, v.shape[2])
+        return (z + start - mid) ** 2 + (y - mid) ** 2 + (x - mid) ** 2
+
+    r2 = np.concatenate(_map_slabs(v, distances))
+    if len(r2) <= 10:
+        return None
+    # Square roots are monotone. Only the two adjacent order statistics
+    # contribute to the linear percentile, so take their roots after selection.
+    rank = 0.95 * (len(r2) - 1)
+    lo, hi = math.floor(rank), math.ceil(rank)
+    r2.partition((lo, hi))
+    return float(np.quantile(np.sqrt(r2[[lo, hi]].astype(np.float64)), rank - lo))
 
 
 def reference_size_check(ref, ref_apix: float, mask_a: float, data_apix: float) -> list[str]:
@@ -1199,14 +1272,9 @@ def reference_size_check(ref, ref_apix: float, mask_a: float, data_apix: float) 
     if abs(ref_apix - 1.0) < 1e-4 and abs(data_apix - 1.0) > 0.02:
         out.append(f"the reference's header gives exactly 1.000 A/px (particles {data_apix:.3f} A/px): if that is a "
                    f"default, not its pixel size, import it with its real pixel size (Import a map)")
-    a = v - np.median(v)
-    on = a > 0.1 * max(float(a.max()), 1e-12)               # the density, roughly (no low-pass needed for its size)
-    if on.sum() > 10 and mask_a > 0:
-        n = v.shape[0]
-        g = np.stack(np.nonzero(on), 1) - n // 2              # the density's voxels in C order (np.indices of the whole
-        # map, 3 n^3 int64, was 1.1 GB at 360^3 for the same rows)
-        r = np.sqrt((g.astype(np.float64) ** 2).sum(1))
-        size_a = 2 * float(np.percentile(r, 95)) * ref_apix
+    radius = _density_radius(v) if mask_a > 0 else None
+    if radius is not None:
+        size_a = 2 * radius * ref_apix
         if size_a > 1.6 * mask_a or size_a < 0.35 * mask_a:
             out.append(f"the reference's density is {size_a:.0f} A across at its header's {ref_apix:.3f} A/px, the "
                        f"particles' mask {mask_a:.0f} A: if the particle is the same, its pixel size is about "
@@ -2596,7 +2664,7 @@ def half_maps_start(project: Project, rj: Job | None, qj: Job | None, half, cls:
         # load the new one): not the round's - refused, never started from unchecked half maps
         raise ValueError(f"{rj.name}: its half maps were replaced while they were checked: run it again")
     out = [h1, h2]
-    if not all(np.isfinite(h).all() and h.std() > 0 for h in out):
+    if not all(_usable_half(h) for h in out):
         return None
     return tuple(out), apix
 
@@ -2949,7 +3017,9 @@ def _refine3d_fitting(project: Project, job: Job, log=print) -> dict:
         ab.refine_particles.last_smallest_oom = None
         pad0 = getattr(ab.refine_particles, "last_pad", None)
         try:
-            summ = _refine3d_round(project, job, log, s=s)
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=1, thread_name_prefix="fsc-noise") as pool:
+                summ = _refine3d_round(project, job, log, s=s, noise_pool=pool)
             break
         except Exception as e:                       # noqa: BLE001 - only out of memory at the smallest footprint
             at = getattr(ab.refine_particles, "last_smallest_oom", None)
@@ -3601,9 +3671,33 @@ def anneal_arg(s) -> dict | None:
     return a
 
 
+class _ReportMaps:
+    """One model write on the round's existing worker. Inputs stay read-only through wait()."""
+
+    def __init__(self, pool: Executor, device: torch.device | str) -> None:
+        self.pool, self.device = pool, device
+        self.future = None
+
+    def submit(self, *args: Any, **kwargs: Any) -> None:
+        from .jobs_initial import write_model_maps
+
+        def save() -> None:
+            with gpu.use(self.device), torch.no_grad():
+                write_model_maps(*args, **kwargs)
+
+        # The worker copies on its default stream. Finish the mask product
+        # and both half maps first, even when running on a custom stream.
+        gpu.current_stream(self.device).synchronize()
+        self.future = self.pool.submit(save)
+
+    def wait(self) -> None:
+        self.future.result()
+
+
+
 @maputil.shared_band_job
 def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings | None = None, inputs=None,
-                    known_halves=None, directional: bool = True) -> dict:
+                    known_halves=None, directional: bool = True, noise_pool=None) -> dict:
     """One refinement: the job's results written, its summary returned (not written). inputs: (particles, poses,
     reference) jobs instead of the job's own params (a continuous refinement's round); known_halves: (sorted uids,
     halves) the particles had in its earlier rounds - one coming back keeps its half; directional False: no
@@ -3628,6 +3722,8 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
     resplit_ = bool(L.resplit) and qj is not None       # halves made again at qj's poses: a coarse common start
     ses, clf, info = L.ses, L.clf, L.info
     dev, b, box_a = clf.dev, clf.bmax, clf.box_a
+    if noise_pool is not None and gpu.is_gpu(dev) and str(s.mask).lower() == "auto":
+        ab.prefetch_fsc_noise(noise_pool, b, dev)
     A = ab.euler_to_matrix(torch.as_tensor(poses["rot"]), torch.as_tensor(poses["tilt"]),
                            torch.as_tensor(poses["psi"])).float() if qj is not None else torch.eye(3).repeat(len(img), 1, 1)
     t = torch.as_tensor(t_start).float()
@@ -3711,15 +3807,17 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
         if rj is not None and not s.reference_map:
             log(f"[3d] reference {rj.name}" + (f" class {ref_cls}" if ref_cls else "") + f" ({ref.shape[0]} px at "
                 f"{ref_apix:.4f} A) on the working grid ({b} px at {box_a / b:.4f} A), from {res0:.2f} A")
-        vol = map_to_box(ref, ref_apix, b, box_a / b) if rf is None else rf.map(ref, ref_apix, frame=ref_frame)
+        vol = _start_box(ref, ref_apix, b, box_a / b) if rf is None else rf.map(ref, ref_apix, frame=ref_frame)
         # (not for a helical map: a filament fills the box, so the size says nothing about the pixel size)
         for w_ in () if helical else reference_size_check(ref, ref_apix, clf.p.diameter_a, float(src.apix)):
             log(f"[3d] warning: {w_}")
             ref_warnings.append(w_)
+    del ref, R0
     hm = None if s.reference_map or cylinder else half_maps_start(project, rj, qj, half, ref_cls, resplit=L.resplit)
-    halves0 = None if hm is None else [map_to_box(h, hm[1], b, box_a / b) if rf is None
+    halves0 = None if hm is None else [_start_box(h, hm[1], b, box_a / b) if rf is None
                                        else rf.map(h, hm[1], frame=None if rj is None else frame_of(project, rj))
                                        for h in hm[0]]
+    del hm
     if rf is not None:
         t = rf.shifts(A, t)
         log(f"[3d] {qj.name}'s images are re-centred on its region: the reference, the mask and the poses moved to "
@@ -3916,7 +4014,11 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
     sym_used = s.sym
     # (sym_relax) the soft final iteration only after the relaxed pass, the run's last reconstruction
     main_args = dict(core_args, soft_final=0) if relax_defers_soft(s, hel is not None, sym_used) else core_args
-    maps, A, t, z, fscs, res, vols = ab.refine_particles(clf, idx, A, t, [init], **main_args,
+    # Transfer ownership so neither the caller nor the engine wrapper retains
+    # the original half maps throughout refinement.
+    starts = [init]
+    del vol, init
+    maps, A, t, z, fscs, res, vols = ab.refine_particles(clf, idx, A, t, starts, consume_inits=True, **main_args,
                                                          settle_from=settle_from, res_start=res0, step_cap=step_cap,
                                                          global_at=global_at,
                                                          global_res=glob_res, box=b,
@@ -3997,22 +4099,44 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
     vols = None
     # (the common file stage; a sphere during refinement: a solvent mask made for the report)
     mask_rec = {}           # (an automatic mask that cuts the particle is replaced: refinecore.model_files check)
+    # Without the live unmasked map the report reads map_nomask.mrc.
+    # Keep synchronous writes there, in live rounds and on tight devices
+    # where retaining the masked product could change FSC batching.
+    nomask = eo.nomask[0] if eo.nomask else None
+    output = None
+    if noise_pool is not None and nomask is not None and hel is None and b >= 256 and gpu.nvidia_arch(h1.device):
+        from .engine import gpu_free
+        if gpu_free(h1.device) > 52 * b ** 3:
+            output = _ReportMaps(noise_pool, h1.device)
     smask = rc.model_files(job, clf, maps[0], h1, h2, apix, res[0], mask=eo.mask,
-                           nomask=eo.nomask[0] if eo.nomask else None, record=mask_rec, log=log,
+                           nomask=nomask, record=mask_rec, log=log, writer=output.submit if output else None,
                            check=(hel is None and str(s.mask or "auto").strip().lower() in ("auto", "dynamic", "static"))
                            and ("warn" if str(getattr(s, "mask_tighten", "off") or "off").strip().lower()
                                 in ("peak", "peak_edges") and str(s.mask or "auto").strip().lower() in ("auto", "dynamic")
                                 else True))   # (a user-chosen peak mask: warned, kept; tightening acts on auto only -
                                               # a static mask that cuts the particle is replaced, not blamed on it)
+    # Only scalar metadata is needed after model_files. Release both owners
+    # of the particle store before the report FFTs.
+    report_diameter = ab.mask_diameter(clf)
+    wavelength, particle_diameter = clf.optics.wavelength, clf.p.diameter_a
+    n_images = int(clf.N)
+    capped = (getattr(clf, "box_capped", None), clf.box_a)      # (read before clf goes: the summary's box warning)
+    from .jobs_class2d import blanked_count, note_blanked
+    n_blank = blanked_count(clf)                                # (and the images the loader set to zero)
+    ses.clf = clf = L = None
+
     if hel is not None:     # a helix runs through the box's z faces: tapered there (fscset.face_taper) - the
         from .fscset import face_taper      # unmasked curve and rule 2's unmasked fallback alike
         ft_ = face_taper(h1.shape[0], box_a / b, h1.device)
+        # The report's unmasked helix still needs the face taper. The masked curve
+        # is already part of the phase-randomisation correction for both geometries.
         fsc_sol = ab.corrected_masked_fsc(h1, h2, smask, fallback_window=ft_)
         fsc_unm = ab.fsc_maps(h1 * ft_, h2 * ft_)
         del ft_
     else:
-        fsc_sol = ab.corrected_masked_fsc(h1, h2, smask)
-        fsc_unm = ab.fsc_maps(h1, h2)
+        from .sharpen import RefinementFSC
+        report_fsc = RefinementFSC.measure(h1, h2, smask)
+        fsc_sol, _, _, fsc_unm, _ = report_fsc.parts
     fit, used, half_used = eo.score, eo.used, eo.half
     _write_results(project, job, src, img, rc.pose_columns(job, s, A, t, eo, poses, src, box_a))
     # (from the curve before a rise past its crossing: fscset.rise_guard - the same shell under RELION's rule)
@@ -4023,16 +4147,18 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
             f" {s.helical_sym}" if s.helical_sym.upper() != "C1" else "") if hel is not None else sym_used)
     report = refinement_report(job, tag, sym_used, box_a, apix, A_start, A, t, fit, used,
                                ab.refine_particles.last_history,
-                               # (with the half maps the report makes its own FSC set - tight, loose, soft sphere,
-                               # unmasked - and reads none of the caller's curves: the uncorrected masked FSC and
-                               # a second soft-sphere correction were computed here and dropped)
-                               fsc=dict(corrected=fsc_sol, unmasked=fsc_unm),
-                               resolution_a=res_sol, maps=[rc.masked_view(maps[0], eo.nomask[0] if eo.nomask else None,
-                                                                         smask, mask_rec).cpu().numpy()],
-                               masks=[smask.cpu().numpy()], nomask=[eo.nomask[0] if eo.nomask else None],
-                               halves=[(h1, h2)], corrected=fsc_sol, diameter_a=ab.mask_diameter(clf), device=dev, log=log,
+                               # With halves the report computes the full FSC set, including
+                               # its own spherical curve. Only extra curves belong in fsc.
+                               fsc={},
+                               # The renderer prefers the already available unmasked map. Let it
+                               # transfer the fallback only if the unmasked map is unavailable.
+                               resolution_a=res_sol, maps=[maps[0]],
+                               masks=[smask], nomask=[nomask],
+                               halves=[(h1, h2)], corrected=fsc_sol, diameter_a=report_diameter, device=dev, log=log,
                                directional=directional, helical=hel is not None,
                                limit_tilt=ab.refine_particles.last_search_limits)
+    if output:
+        output.wait()  # propagate disk errors before sharpening or publishing any result
     if sym_frame:
         report["warnings"] = sym_frame.pop("warnings", []) + report.get("warnings", [])
     if hel is not None:
@@ -4075,16 +4201,11 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
     ls_ = large_set_summary(s, len(idx), ab.refine_particles, log)
     if ls_ is not None:
         reg_summ["large_set"] = ls_
-    e_summ = ewald_summary(job, e_mode, e_sign, getattr(s, "ewald", "off"), clf.optics.wavelength, clf.p.diameter_a,
+    e_summ = ewald_summary(job, e_mode, e_sign, getattr(s, "ewald", "off"), wavelength, particle_diameter,
                            box_a, apix, tag, res_sol, report)
-    n_images = int(clf.N)
-    capped = (getattr(clf, "box_capped", None), clf.box_a)      # (read before clf goes: the summary's box warning)
-    from .jobs_class2d import blanked_count, note_blanked
-    n_blank = blanked_count(clf)                                # (and the images the loader set to zero)
-    ses.clf = clf = vols = vol = init = halves0 = L = None      # the particle spectra (5 GB at box 576), the half
-                                                                # volumes and the refine (L.clf held the store too)
     release_cache()                                             # cache before sharpening: it ran out of GPU memory
-    sharp = _sharpen_job_maps(project, job, s, log=log)
+    sharp = _sharpen_job_maps(project, job, s, log=log,
+                              live_maps=(h1, h2, smask) if hel is not None else report_fsc)
     summ = dict(rc.base_summary(s, eo, n_rows, n_images, n_dup, dist), symmetry_frame=sym_frame,
                 # A requested relaxation changes the output group.
                 **({"sym": sym_used, "sym_requested": s.sym} if sym_used.upper() != str(s.sym).upper() else {}),
@@ -4163,8 +4284,7 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
                                  "resolution). Compare it with a known map or model, or a run from another "
                                  "helical_start_seed.", inherit=True)] if hstart == "cylinder" else [])
               + (vl.helical_reasons() if hel is not None else []))    # screw-averaged halves: at most unknown
-    ses.clf = clf = None             # (the local name too: release_cache below frees
-    release_cache()                  # nothing while it holds the spectra)
+    release_cache()
     return summ
 
 
