@@ -205,9 +205,8 @@ def test_sphere_resolution_is_the_soft_sphere_curves(sim, monkeypatch):
         seen.append((f.detach().cpu().numpy().copy(), int(h1.shape[-1]) * apix))
         return f
 
-    from celeris import jobs_refine3d  # (split: patched where used)
-    for _mod in (jobs, jobs_refine3d):
-        monkeypatch.setattr(_mod, "sphere_fsc", keep)
+    # Reconstruct imports sphere_fsc from jobs at run time.
+    monkeypatch.setattr(jobs, "sphere_fsc", keep)
     _, s = _run(sim, {"particles": sim["ex"].id, "poses": sim["truth"].id})
     assert seen
     f, box_a = seen[-1]

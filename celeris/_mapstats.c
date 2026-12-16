@@ -96,8 +96,100 @@ done:
     return result;
 }
 
+// Advance the 624-word MT19937 state without producing or tempering outputs.
+// Each range reads a different part of the ring, so the compiler can use
+// SIMD on consecutive words. The final word wraps to the updated first one.
+static inline uint32_t mix(uint32_t a, uint32_t b) {
+    uint32_t v = (a & 0x80000000u) | (b & 0x7fffffffu);
+    return (v >> 1) ^ ((0u - (b & 1u)) & 0x9908b0dfu);
+}
+
+#if defined(__x86_64__) && defined(__GNUC__) && !defined(__clang__) && defined(__linux__)
+__attribute__((target_clones("avx2", "default")))
+#endif
+static void advance(uint32_t *s, int rounds) {
+    for (int r = 0; r < rounds; ++r) {
+        for (int i = 0; i < 227; ++i)
+            s[i] = s[i + 397] ^ mix(s[i], s[i + 1]);
+        for (int i = 227; i < 623; ++i)
+            s[i] = s[i - 227] ^ mix(s[i], s[i + 1]);
+        s[623] = s[396] ^ mix(s[623], s[0]);
+    }
+}
+
+static PyObject *twist(PyObject *self, PyObject *args) {
+    uint32_t words[624];
+    const char *data;
+    Py_ssize_t size;
+    int rounds;
+    if (!PyArg_ParseTuple(args, "y#i", &data, &size, &rounds)) return NULL;
+    if (size != sizeof(words) || rounds < 0) {
+        PyErr_SetString(PyExc_ValueError, "expected 624 words and a nonnegative twist count");
+        return NULL;
+    }
+    memcpy(words, data, sizeof(words));
+    Py_BEGIN_ALLOW_THREADS
+    advance(words, rounds);
+    Py_END_ALLOW_THREADS
+    return PyBytes_FromStringAndSize((const char *)words, sizeof(words));
+}
+
+// Advance by a non-integral number of twists at a volume boundary.
+// The next 624 raw words then follow directly from this rotated ring.
+static void skip_words(uint32_t *state, int count) {
+    advance(state, count / 624);
+    int shift = count % 624;
+    if (shift) {
+        uint32_t next[624];
+        memcpy(next, state + shift, (624 - shift) * sizeof(uint32_t));
+        advance(state, 1);
+        memcpy(next + 624 - shift, state, shift * sizeof(uint32_t));
+        memcpy(state, next, sizeof(next));
+    }
+}
+
+static PyObject *checkpoints(PyObject *self, PyObject *args) {
+    uint32_t words[624];
+    const char *data;
+    Py_ssize_t size;
+    int n, count, rounds;
+    if (!PyArg_ParseTuple(args, "y#iii", &data, &size, &n, &count, &rounds)) return NULL;
+    if (size != sizeof(words) || n < 16 || n > (1 << 29) || count < 1 || count > 8 ||
+            rounds < 1 || rounds > 256) {
+        PyErr_SetString(PyExc_ValueError, "invalid checkpoint dimensions");
+        return NULL;
+    }
+    int stride = rounds * 624;
+    int blocks = (n + stride - 1) / stride;
+    Py_ssize_t rows = (Py_ssize_t)count * (blocks + (n % 16 != 0));
+    if (rows > (256 << 20) / (Py_ssize_t)sizeof(words)) return PyErr_NoMemory();
+    PyObject *result = PyByteArray_FromStringAndSize(NULL, rows * sizeof(words));
+    if (!result) return NULL;
+    char *out = PyByteArray_AS_STRING(result);
+    memcpy(words, data, sizeof(words));
+    Py_BEGIN_ALLOW_THREADS
+    for (int v = 0; v < count; ++v) {
+        for (int i = 0; i < n; i += stride) {
+            memcpy(out, words, sizeof(words));
+            out += sizeof(words);
+            skip_words(words, n - i < stride ? n - i : stride);
+        }
+        // torch.randn overwrites an incomplete final SIMD group with
+        // sixteen fresh samples, advancing the next volume by 16 more.
+        if (n % 16) {
+            memcpy(out, words, sizeof(words));
+            out += sizeof(words);
+            skip_words(words, 16);
+        }
+    }
+    Py_END_ALLOW_THREADS
+    return result;
+}
+
 static PyMethodDef methods[] = {
     {"stats", stats, METH_VARARGS, "Extrema and squared deviations for finite float32 data."},
+    {"checkpoints", checkpoints, METH_VARARGS, "MT19937 states for independent CUDA blocks."},
+    {"twist", twist, METH_VARARGS, "Advance a packed MT19937 state by whole twists."},
     {NULL, NULL, 0, NULL}
 };
 static struct PyModuleDef module = {PyModuleDef_HEAD_INIT, "_mapstats", NULL, -1, methods};

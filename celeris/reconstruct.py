@@ -367,7 +367,8 @@ def backproject(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, half: 
     return vols
 
 
-def solve_halves(vols, fsc: torch.Tensor | None = None, wiener: float = 0.0, regulariser: str = "fixed", log=None):
+def solve_halves(vols, fsc: torch.Tensor | None = None, wiener: float = 0.0, regulariser: str = "fixed", log=None,
+                 *, compact=False):
     """Solve both half Volumes as refine_particles does: num / (den + 2 % of the shell's mean den), or with fsc and
     wiener > 0 the Wiener / MAP regulariser from that FSC (abinitio._regularise_solve). regulariser: "fixed", the only
     one (the sampling-aware Wiener term measured from both halves was removed). The accumulators stay (a second solve
@@ -376,7 +377,7 @@ def solve_halves(vols, fsc: torch.Tensor | None = None, wiener: float = 0.0, reg
     if str(regulariser or "fixed").lower() != "fixed":
         raise ValueError(f"regulariser {regulariser!r}: only 'fixed'")
     for v in vols:
-        ab._regularise_solve(v, 0.02, fsc=fsc if wiener > 0 else None, tau2_fudge=wiener or 1.0)
+        ab._regularise_solve(v, 0.02, fsc=fsc if wiener > 0 else None, tau2_fudge=wiener or 1.0, compact=compact)
 
 
 # ---------------------------------------------------------------------------------------------- the job

@@ -35,9 +35,15 @@ beyond 3 A at 300 kV". A map coarser than d_D gains nothing measurable (`expecta
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
+from typing import TYPE_CHECKING
 import math
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from .abinitio import Volume
+    import torch
 
 MODES = ("off", "+1", "-1", "both", "auto")
 BAND_LO = 1.25              # the band the arms are compared in: shells from 1.25 x to 1 x the flat map's resolution
@@ -279,6 +285,28 @@ def one_support(arms: dict, log=print) -> dict:
     return {s: a["curve"] for s, a in arms.items()}
 
 
+def _arm_maps(vols: Sequence[Volume], regulariser: str) -> Sequence[torch.Tensor]:
+    """Consume the two accumulators of one Ewald trial and return its real maps."""
+    from .reconstruct import solve_halves
+
+    if regulariser != "fixed":
+        # Sampling weights depend on both halves.
+        solve_halves(vols, regulariser=regulariser)
+        for v in vols:
+            v.free_acc()
+        return vols[0].real(), vols[1].real()
+
+    maps = []
+    for v in vols:
+        # Fixed weights are independent. The next half needs neither this
+        # accumulator nor its Hermitian spectrum once we have the real map.
+        solve_halves((v,), compact=True)
+        v.free_acc()
+        maps.append(v.real())
+        v.ft = None
+    return maps
+
+
 def try_signs(clf, idx, A, t, half, sym: str, b: int, pad: int, grid_correct: bool, make_mask, ctf_p=None,
               weight=None, regulariser: str = "fixed", signs=(0.0, 1.0, -1.0), log=print) -> tuple[dict, object]:
     """Reconstruct the images idx at poses (A, t) in their halves once per sign (reconstruct.backproject: flat, +1, -1),
@@ -286,19 +314,15 @@ def try_signs(clf, idx, A, t, half, sym: str, b: int, pad: int, grid_correct: bo
     first arm (flat), so the arms differ only in the insertion. Returns ({sign: corrected FSC (cpu)}, the mask)."""
     import time
 
-    from . import abinitio as ab
     from .engine import release_cache
-    from .reconstruct import backproject, solve_halves
+    from .reconstruct import backproject
     curves, mask = {}, None
     for s in signs:
         t0 = time.perf_counter()
         vols = backproject(clf, idx, A, t, half, sym, b, pad=pad, grid_correct=grid_correct, ctf_p=ctf_p, weight=weight,
                            ewald=float(s))
-        solve_halves(vols, regulariser=regulariser)
-        for v in vols:
-            v.free_acc()
-        h1, h2 = vols[0].real(), vols[1].real()
-        vols = None
+        h1, h2 = _arm_maps(vols, regulariser)
+        del vols
         if mask is None:
             mask = make_mask(h1, h2)
         curves[float(s)] = measure_arm(h1, h2, mask)

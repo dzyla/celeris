@@ -22,6 +22,8 @@ projection-matching stage: local refinement with gold-standard halves, outputs, 
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
+from typing import TYPE_CHECKING
 import math
 import os
 import time
@@ -36,6 +38,10 @@ from . import abinitio as ab
 from . import gpu
 from .clock import since
 from .engine import TWO_PI, ctf_2d, freqs, has_bfactor, rot_grid, upsample2
+
+if TYPE_CHECKING:
+    from .engine import Classifier2D
+    from .abinitio import Volume
 
 
 @dataclass
@@ -792,6 +798,26 @@ def _centres(clf, idx: torch.Tensor, V: ab.Volume, sigma2: torch.Tensor, r_s: fl
     return torch.cat(out)
 
 
+
+def _insert_poses(
+    volume: Volume, x: torch.Tensor, ctf: torch.Tensor, rotations: torch.Tensor, shifts: torch.Tensor,
+    weights: torch.Tensor, kmax: float, ph: torch.Tensor, ops: list,
+) -> None:
+    """Backproject the batch at every kept pose with its posterior weight."""
+    if (x.is_cuda and x.dtype == torch.complex64 and ctf.dtype == weights.dtype == torch.float32
+            and not torch.are_deterministic_algorithms_enabled()):
+        rows = torch.arange(len(x), device=x.device)
+        if volume.insert_support(x, ctf, rows, rotations, shifts, weights, weights, kmax, ph, ops):
+            return
+    fy, fx = volume.fy, volume.fx
+    for q in range(rotations.shape[1]):
+        tt = shifts[:, q]
+        phase = fx[None, None, :] * tt[:, 0, None, None] + fy[None, :, None] * tt[:, 1, None, None]
+        xs = x * torch.exp(1j * ph * phase)
+        wq = weights[:, q, None, None]
+        volume.insert(xs * ctf * wq, ctf * ctf * wq, rotations[:, q], kmax=kmax, ops=ops)
+
+
 def sgd_from_random(clf, idx: torch.Tensor, sym: str = "C1", rs: RandomStart | None = None, seed: int = 0,
                     init: ab.Volume | None = None, rounds: int | None = None, tag: str = "", log=print) -> ab.Volume:
     """The projection-matching rounds on particles idx: from a random map, or from init (at its final resolution, a further stage of
@@ -867,6 +893,7 @@ def sgd_from_random(clf, idx: torch.Tensor, sym: str = "C1", rs: RandomStart | N
     trace_h, best_q, best_it, stop_at = [], float("inf"), 0, None
     total = rounds + max(0, int(rs.extra_rounds))
     t0 = time.time()
+    grid_cache = {}  # at most one orientation grid, private to this start
     for it in range(total):
         f = min(1.0, it / max(rounds - 1, 1))
         res = round_res(f, res_start, res_end, rs)
@@ -898,7 +925,8 @@ def sgd_from_random(clf, idx: torch.Tensor, sym: str = "C1", rs: RandomStart | N
                 Ab_, ll_, _, tb_ = ab.global_search(clf, jj, torch.eye(3).expand(len(jj), 3, 3), t_b[lo:hi],
                                                     [Vh[h], Vh[h]], torch.zeros(len(jj), dtype=torch.long), res, step,
                                                     sigma2=sigma2, box=bs, topk=rs.topk, shifts=sh, scaled=True, ops=unit,
-                                                    log=lambda *a: None, ori_prior=prior)
+                                                    log=lambda *a: None, ori_prior=prior, _grid_cache=grid_cache,
+                                                    _real_sgd=not gold and not rs.center_shift)
             if Ab_.dim() == 3:                       # topk 1: global_search returns one pose per particle, no k axis
                 Ab_, ll_, tb_ = Ab_[:, None], ll_[:, None], tb_[:, None]
             if rs.polish:
@@ -920,11 +948,7 @@ def sgd_from_random(clf, idx: torch.Tensor, sym: str = "C1", rs: RandomStart | N
                 jj = j[sl]
                 x = clf._fetch(jj, dev, bs)
                 ctf = ctf_2d(clf.ctf_p[jj].to(dev), clf.optics, fy, fx, box_a, bfactor=has_bfactor(clf.ctf_p))
-                for q in range(Ab.shape[1]):
-                    tt = tb[sl, q]
-                    xs = x * torch.exp(1j * ph * (fx[None, None, :] * tt[:, 0, None, None] + fy[None, :, None] * tt[:, 1, None, None]))
-                    wq = w[sl, q, None, None]
-                    Vb.insert(xs * ctf * wq, ctf * ctf * wq, Ab[sl, q], kmax=min(bs / 2 - 1, box_a / res + 2), ops=ops)
+                _insert_poses(Vb, x, ctf, Ab[sl], tb[sl], w[sl], min(bs / 2 - 1, box_a / res + 2), ph, ops)
         if rs.sums > 0:
             # (the sums S stay in their frame when the map is re-centred below - centre of mass - or by center_shift: a
             # batch aligned to a moved map adds to sums from before the move. Harmless once the centre settles; band
@@ -977,7 +1001,8 @@ def sgd_from_random(clf, idx: torch.Tensor, sym: str = "C1", rs: RandomStart | N
                 best_q, best_it = q_, it
             elif it - best_it >= rs.patience:
                 stop_at = it
-        ab._live("sgd", it + 1, total, [V], [res], apix)
+        if not getattr(clf, "_sgd_secondary", False):
+            ab._live("sgd", it + 1, total, [V], [res], apix)
         if rs.trace and (it % 20 == 0 or it == total - 1 or stop_at is not None):
             log(f"[3d] projection matching{tag} round {it + 1}: {res:.1f} A, cc with {os.path.basename(rs.trace)} {_trace_cc(V, rs.trace, apix):.3f}")
         if it % 10 == 0 or it == total - 1 or stop_at is not None:
@@ -1056,8 +1081,10 @@ def _heldout_fit(clf, idx: torch.Tensor, V: ab.Volume, rs: RandomStart, views: d
     res_a = schedule(clf.p.diameter_a, clf.box_a / clf.bmax, rs)[1] * 1.3
     n = len(idx)
     sigma2 = _noise_model(clf, idx, V.b, torch.Generator().manual_seed(5))
-    A, ll, _, _ = ab.global_search(clf, idx, torch.eye(3).expand(n, 3, 3), torch.zeros(n, 2), [V, V],
-                                   torch.zeros(n, dtype=torch.long), res_a, ab.global_step(res_a, clf.p.diameter_a, max_hyp=2e4),
+    # Match the placed search's shift phases and matrix shapes for repeatable scoring.
+    poses = ((torch.eye(3).expand(n, 3, 3), torch.zeros(n, 2), [V, V], torch.zeros(n, dtype=torch.long))
+             if torch.are_deterministic_algorithms_enabled() else (None, None, [V], None))
+    A, ll, _, _ = ab.global_search(clf, idx, *poses, res_a, ab.global_step(res_a, clf.p.diameter_a, max_hyp=2e4),
                                    sigma2=sigma2, box=V.b, shifts=shift_grid(rs.shift_a or 0.1 * clf.p.diameter_a, res_a / 2.2, rs.max_shifts),
                                    scaled=True, log=lambda *a: None)
     if views is not None:
@@ -1066,6 +1093,46 @@ def _heldout_fit(clf, idx: torch.Tensor, V: ab.Volume, rs: RandomStart, views: d
         except Exception:                                  # noqa: BLE001 - a recorded diagnostic
             pass
     return float(ll.mean())
+
+
+def _start_maps(
+    clf: Classifier2D, rest: torch.Tensor, sym: str, rs: RandomStart, seed: int, log: Callable,
+) -> Iterator[Volume]:
+    """Run independent starts in device-sized groups. Selection always sees maps in seed order."""
+    import copy
+
+    def run(local: Classifier2D, k: int, report: Callable) -> Volume:
+        return sgd_from_random(local, rest, sym, rs, seed + 101 * k, tag=f" start {k + 1}/{rs.n_starts}", log=report)
+
+    devices = getattr(clf, "devs", ())
+    if (os.environ.get("CELERIS_PARALLEL_STARTS") != "1" or len(devices) < 2
+            or rs.split_a or rs.fold is not None or rs.trace or rs.init_map):
+        for k in range(rs.n_starts):
+            yield run(clf, k, log)
+        return
+
+    # Wait for the loader before sharing its read-only spectra. Only
+    # the primary updates the dashboard while the group is running.
+    clf._wait_loaded(clf.N)
+    log(f"[3d] independent SGD starts on up to {min(len(devices), rs.n_starts)} devices")
+    for start in range(0, rs.n_starts, len(devices)):
+        count = min(len(devices), rs.n_starts - start)
+
+        def work(lo: int, hi: int, dev: torch.device | str) -> tuple:
+            local = copy.copy(clf)
+            local.dev, local.devs = dev, [dev]
+            local._sgd_secondary = lo != 0
+            if lo and getattr(local, "_packed", None) is not None:
+                from .engine import gpu_free
+                local._packed = local._packed.local_reader(dev, min(128 << 20, gpu_free(dev) // 16))
+            messages = []
+            volume = run(local, start + lo, messages.append if lo else log)
+            return volume, messages
+
+        for volume, messages in ab.on_devices(clf, count, work, min_share=1):
+            for message in messages:
+                log(message)
+            yield volume.on(clf.dev)
 
 
 def _best_of_starts(clf, idx: torch.Tensor, sym: str, rs: RandomStart, seed: int, log=print,
@@ -1113,8 +1180,7 @@ def _best_of_starts(clf, idx: torch.Tensor, sym: str, rs: RandomStart, seed: int
     keep_all = rs.choose == "agreement" and str(group or sym).upper() == "C1"     # (the agreement compares every start)
     saved = []
     rec["views"] = []
-    for k in range(rs.n_starts):
-        V = sgd_from_random(clf, rest, sym, rs, seed + 101 * k, tag=f" start {k + 1}/{rs.n_starts}", log=log)
+    for k, V in enumerate(_start_maps(clf, rest, sym, rs, seed, log)):
         views = {}
         fit = _heldout_fit(clf, held, V, rs, views=views, sym=sym)
         log(f"[3d] random start {k + 1}/{rs.n_starts}: fit of {len(held):,} held-out particles {fit:.2f}"

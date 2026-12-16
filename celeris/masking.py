@@ -149,19 +149,36 @@ def solvent_stats(lp: torch.Tensor, apix: float, diameter_a: float | None) -> tu
 def _components(m: np.ndarray, keep_frac: float, info: dict | None = None, max_pieces: int = 0) -> np.ndarray:
     """The connected pieces of a binary map at least keep_frac of the largest one (and only the max_pieces largest of
     those, when > 0). info: pieces, pieces_kept, piece_voxels (the largest first, up to 12)."""
-    lab, n = ndimage.label(m)
+    # Empty planes cannot connect components. Cropping preserves their
+    # scan order, which also breaks ties when max_pieces limits the set.
+    bounds = np.s_[:]
+    if m.ndim == 3 and m.size >= 64 ** 3:
+        xy = m.any(axis=0)
+        if not xy.any():
+            if info is not None:
+                info.update(pieces=0, pieces_kept=0, piece_voxels=[])
+            return m
+        occupied = (m.any(axis=(1, 2)), xy.any(axis=1), xy.any(axis=0))
+        bounds = tuple(slice(v.argmax(), len(v) - v[::-1].argmax()) for v in occupied)
+    core = m[bounds]
+    lab, n = ndimage.label(core)
     if info is not None:
         info.update(pieces=int(n), pieces_kept=int(n), piece_voxels=[int(m.sum())] if n == 1 else [])
     if n <= 1:
         return m
-    sizes = np.bincount(lab.ravel())[1:]
+    # bincount widens to machine integers. Omit the background first.
+    sizes = np.bincount(lab[core] if core.dtype == np.bool_ else lab[core != 0])[1:]
     keep = np.flatnonzero(sizes >= keep_frac * sizes.max()) + 1
     if max_pieces > 0 and len(keep) > max_pieces:
         keep = keep[np.argsort(-sizes[keep - 1], kind="stable")[:max_pieces]]
     if info is not None:
         info["pieces_kept"] = int(len(keep))
         info["piece_voxels"] = [int(x) for x in np.sort(sizes)[::-1][:12]]
-    return np.isin(lab, keep)
+    accepted = np.zeros(n + 1, dtype=bool)
+    accepted[keep] = True
+    result = np.zeros(m.shape, dtype=bool)
+    result[bounds] = accepted[lab]
+    return result
 
 
 def _soften(core: np.ndarray, vox: float, extend_a: float, soft_a: float, dist: bool = False):

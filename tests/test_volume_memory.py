@@ -7,6 +7,8 @@
 
     CELERIS_DEVICE=cpu pytest -q tests/test_volume_memory.py       (CPU: the numbers; a GPU also checks the memory)
 """
+from pathlib import Path
+from typing import Any
 import pytest
 import torch
 
@@ -59,7 +61,7 @@ def _volume(b, pad, dev, seed, gc=False, pre=False):
 
 
 @pytest.mark.parametrize("b,pad,gc,pre", [(24, 2, False, False), (26, 2, True, True), (24, 1, True, False),
-                                          (30, 1.5, True, False)])
+                                          (30, 1.5, True, False), (25, 2, True, False)])
 def test_real_same_numbers(b, pad, gc, pre):
     for dev in _devices():
         v = _volume(b, pad, dev, 1, gc, pre)
@@ -98,6 +100,7 @@ def test_merged_real_same_numbers(filt):
 
 
 def test_solve_slab_changes_no_number(monkeypatch):
+    monkeypatch.setenv("CELERIS_SPLAT", "0")  # exercise the slab fallback
     for dev in _devices():
         v = ab.Volume(20, dev, pad=2, spectrum=False)
         v.clear()
@@ -145,6 +148,7 @@ def test_real_and_merged_map_hold_less_gpu_memory():
 
 
 def test_solve_slabs_hold_less_gpu_memory(monkeypatch):
+    monkeypatch.setenv("CELERIS_SPLAT", "0")  # compare both PyTorch slab sizes
     if not _peaks():
         pytest.skip("a GPU's peak-memory counter (none on MPS)")
     dev = gpu.default()
@@ -233,3 +237,78 @@ def test_refine_pad_own_estimate(monkeypatch):
         assert ab.refine_peak(320, 1, 2, own=True, **kw) == ab.refine_peak(320, 1, 2, **kw)
     assert ab.refine_peak(320, 2, 2, own=True) == ab.refine_peak(320, 2, 2)
     assert ab.refine_peak(320, 1, 1, own=True) < ab.refine_peak(320, 1, 2, own=True)
+
+
+def test_packed_solve(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    dev = gpu.default()
+    if not gpu.nvidia_arch(dev) or not ab.splat.enabled(torch.empty(1, device=dev)):
+        pytest.skip("requires NVIDIA Triton")
+    monkeypatch.setattr(gpu, "kernel_fallback", lambda what, e: pytest.fail(str(e)))
+    # Nonuniform row ends, empty rows, a signed zero, and a partial final slab.
+    a, b = (ab.Volume(256, dev, pad=2, spectrum=False) for _ in range(2))
+    a._acc()
+    a.acc.view(512, 512, 256, 3)[20:260, 50:400, :75].uniform_()
+    a.acc.view(512, 512, 256, 3)[-1, -1, 98, 1] = -0.
+    b.acc, b._open = a.acc, False
+    reg = torch.linspace(.1, 2., 93, device=dev)
+    monkeypatch.setenv("CELERIS_SOLVE_ROWS", "0")
+    a.solve(reg, compact=True)
+    monkeypatch.setenv("CELERIS_SOLVE_ROWS", "1")
+    b.solve(reg, compact=True)
+    assert b._row_width == 99 and b._half.nbytes < a._half.nbytes // 4
+    assert torch.equal(a.real(), b.real())
+    filt = reg.flip(0)
+    expected = ab.merged_real(a, a, filt)
+    for left, right in ((a, b), (b, a), (b, b)):
+        assert torch.equal(ab.merged_real(left, right, filt), expected)
+    ab.require_finite_halves([[b, b]])
+    monkeypatch.setenv("CELERIS_HOST_LEDGER", str(tmp_path))
+    parked = ab._park_spectra([b], float("inf"))
+    if parked:
+        try:
+            assert b._row_offsets.device.type == b._half.device.type == "cpu"
+        finally:
+            ab._unpark_spectra([b], parked)
+    assert torch.equal(b.ft.view(torch.int32), a.ft.view(torch.int32))
+    assert b._row_offsets is b._row_width is None
+    # Compare both fallback expansions. PyTorch negation preserves the
+    # sign change of zero on reflection, unlike Triton on some devices.
+    def unsupported(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError("simulate unavailable Friedel kernel")
+
+    monkeypatch.setenv("CELERIS_SOLVE_ROWS", "0")
+    a.solve(reg, compact=True)
+    monkeypatch.setenv("CELERIS_SOLVE_ROWS", "1")
+    b.solve(reg, compact=True)
+    monkeypatch.setattr(ab.splat, "friedel", unsupported)
+    monkeypatch.setattr(gpu, "kernel_fallback", lambda *args: None)
+    assert torch.equal(b.ft.view(torch.int32), a.ft.view(torch.int32))
+    b.acc[1, 0] = torch.nan
+    b.solve(reg, compact=True)
+    assert b._row_offsets is not None
+    with pytest.raises(ab.NonFiniteMapError, match="2 of"):
+        ab.require_finite_halves([[b]])
+
+
+@pytest.mark.skipif(not torch.cuda.is_available() or torch.device(gpu.default()).type != "cuda", reason="CUDA transfer")
+@pytest.mark.parametrize("dtype,shape", [(torch.float32, (3072, 4096)), (torch.float32, (256, 256, 512)),
+                                         (torch.float16, (256, 256, 512))])
+def test_large_cuda_volume_bits(dtype: torch.dtype, shape: tuple[int, ...]) -> None:
+    # Include signed zeros, subnormals and NaN payloads in the copied data.
+    x = torch.empty(shape, device="cuda", dtype=dtype)
+    bits = x.view(torch.int16).flatten()
+    bits.view(-1, 65536).copy_(torch.arange(-32768, 32768, device="cuda").short())
+    before = x.cpu().view(torch.int16)
+    result = gpu.host_volume(x)
+    assert not result.is_pinned()
+    assert torch.equal(result.view(torch.int16), before)
+    assert torch.equal(x.view(torch.int16).cpu(), before)
+    if x.ndim == 2:
+        crop = x[:, 11:-23]
+        staged = gpu.host_volume(crop)
+        assert staged.is_contiguous()
+        assert torch.equal(staged.view(torch.int16), before[:, 22:-46])
+    view = x.transpose(0, -1)
+    copied = gpu.host_volume(view)
+    assert copied.stride() == view.stride()
+    assert torch.equal(copied.transpose(0, -1).view(torch.int16), before)

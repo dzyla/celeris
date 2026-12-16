@@ -8,7 +8,7 @@ and the device name "cuda", torch.version.hip set) are "cuda"; Intel (torch.xpu,
 (torch.backends.mps) is "mps"; "cpu" without a GPU. CELERIS_DEVICE=cuda / xpu / mps / cpu chooses one."""
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 import contextlib
 import functools
 import os
@@ -1713,6 +1713,43 @@ def stream(dev):
         return None
     m = _mod(dev)
     return m.Stream(dev) if is_gpu(dev) and m is not None and hasattr(m, "Stream") else None
+
+
+def capture_tensor(
+    dev: torch.device | str, fn: Callable[[], torch.Tensor],
+    *, side: torch.cuda.Stream | None = None, pool: tuple[int, int] | None = None,
+) -> Callable[[], torch.Tensor] | None:
+    """Capture a warmed, fixed-shape computation. The caller owns all input buffers and
+    serializes replays on one stream. Clone the result so later replays cannot change it.
+    Use local capture to leave unrelated workers alone and avoid flushing the allocator.
+    """
+    with use(dev):
+        caller = current_stream(dev)
+        if side is None:
+            side = stream(dev)
+        side.wait_stream(caller)
+        graph = torch.cuda.CUDAGraph()
+        with on_stream(side):
+            graph.capture_begin(pool=pool, capture_error_mode="thread_local")
+            try:
+                result = fn()
+            finally:
+                graph.capture_end()
+        caller.wait_stream(side)
+
+    def replay() -> torch.Tensor:
+        graph.replay()
+        return result.clone()
+
+    return replay
+
+
+def stream_capturing() -> bool:
+    return torch.cuda.is_current_stream_capturing()
+
+
+def driver_stream_address(dev: torch.device | str) -> int:
+    return current_stream(dev).cuda_stream
 
 
 def current_stream(dev):

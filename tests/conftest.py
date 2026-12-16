@@ -326,3 +326,33 @@ def _ordinary_account(monkeypatch):
     that question sets it True itself."""
     from celeris import siteconfig
     monkeypatch.setattr(siteconfig, "can_write_system", lambda: False)
+
+
+@pytest.fixture
+def sm80_device() -> str:
+    """Run hardware-only tests on Ampere or newer NVIDIA devices."""
+    from celeris import gpu
+    dev = gpu.default()
+    arch = gpu.nvidia_arch(dev)
+    if not arch or arch[1] < (8, 0):
+        pytest.skip("requires SM80 or newer")
+    return dev
+
+
+@pytest.fixture
+def triton_device(sm80_device: str) -> str:
+    """Require compiled Celeris kernels in addition to the device capability."""
+    import torch
+    from celeris import splat
+    if not splat.enabled(torch.empty(1, device=sm80_device)):
+        pytest.skip("requires Triton kernels")
+    return sm80_device
+
+
+@pytest.fixture
+def no_kernel_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fail if an optimized path reports an error and switches to eager execution."""
+    def fail(name: str, exc: Exception) -> None:
+        pytest.fail(f"{name} fell back to eager execution ({exc})")
+
+    monkeypatch.setattr("celeris.gpu.kernel_fallback", fail)

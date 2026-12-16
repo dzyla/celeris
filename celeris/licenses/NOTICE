@@ -387,3 +387,12 @@ under their own licences; Celeris does not include their code.
 RDKit (https://www.rdkit.org, BSD 3-Clause; Copyright (c) 2006-2026 the RDKit contributors) is installed with Celeris
 as a dependency (restraints for new ligands from a SMILES / SDF / MOL2: celeris/ligandcif.py, ligandrestraints.py,
 modelligand.py); its wheel carries its own licence file and Celeris includes none of its code.
+
+
+9. AVX math functions adapted for CUDA - zlib licence
+-----------------------------------------------------
+
+celeris/_phase_replay.cu contains an altered scalar CUDA implementation of the range reduction and
+polynomials in ATen/native/cpu/avx_mathfun.h as distributed with PyTorch 2.11. It follows the AVX2
+normal fill to reproduce the CPU sequence. The source file retains the zlib notice from Giovanni
+Garberoglio (2012), whose implementation was based on Julien Pommier's sse_mathfun.h.

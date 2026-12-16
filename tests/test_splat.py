@@ -6,12 +6,14 @@
 """splat.py's fused kernels (Triton) give the torch paths' numbers: Volume.project (keep mask or the whole half plane,
 both spectrum layouts, magnification) and Volume.insert (with and without symmetry operators, pad 1 and 2).
 On a CUDA GPU the compiled kernels; without one, Triton's interpreter on the CPU (skipped without Triton)."""
+from typing import Any
 import importlib.util
 import os
 
 import pytest
 import torch
 
+from celeris import _orientation_search as panelscan
 from celeris import abinitio as ab, gpu, splat
 
 pytestmark = pytest.mark.skipif(importlib.util.find_spec("triton") is None, reason="Triton not installed")
@@ -389,15 +391,21 @@ def test_tile_sums_keep_a_frame_s_non_finite_value_in_its_own_parity(kernels):
     assert float((a[ok] - b[ok]).abs().max() / a[ok].abs().max()) < 1e-5
 
 
-@pytest.mark.parametrize("b,pad,sym,sh,mag", [(32, 2, "C1", 9, False), (31, 1, "C3", 25, True)])
+@pytest.mark.parametrize("b,pad,sym,sh,mag", [(32, 2, "C1", 9, False), (31, 1, "C3", 25, True),
+                                                 (64, 2, "C1", 9, False)])
 def test_soft_insert_matches_individual_hypotheses(kernels, monkeypatch, b, pad, sym, sh, mag):
     """The grouped kernel equals explicit posterior-weighted insertions, including repeated particles, odd-box
     centring, anisotropic magnification, symmetry, zero weights and unequal contrast / particle weights."""
     _need_scatter(kernels)
     dev = kernels
     torch.manual_seed(71)
-    n, R = 4, 7
+    n = 4
     rows = torch.tensor([0, 0, 1, 1, 1, 3, 3], device=dev)
+    if b == 64:
+        # Partial frequency tile and a final group with just five valid rotations.
+        monkeypatch.setattr(splat, "_soft_rows", lambda *args: 16)
+        rows = rows.repeat_interleave(3)
+    R = len(rows)
     A = ab.euler_to_matrix(torch.rand(R) * 360, torch.rand(R) * 180, torch.rand(R) * 360).to(dev)
     t0 = torch.randn(n, 2, device=dev)
     t = t0[rows]
@@ -605,3 +613,196 @@ def test_noise_variance_channel_matches_torch(kernels, monkeypatch, sym):
     assert a0.shape[1] == 4 and float(a0[:, 3].abs().max()) > 0
     for a in (a1, a2):
         assert float((a0 - a).abs().max() / a0.abs().max()) < 1e-5
+
+
+@pytest.mark.parametrize("box,pad", [(14, 1), (17, 2), (32, 2)])
+def test_fused_solve_grid(kernels: str, monkeypatch: pytest.MonkeyPatch, box: int, pad: int) -> None:
+    """Include the origin, the Nyquist plane, truncated shell tables and halfway radii."""
+    if not gpu.is_gpu(kernels):
+        pytest.skip("requires compiled round-to-nearest division")
+    v = ab.Volume(box, kernels, pad=pad, spectrum=False)
+    v.clear()
+    v.acc.copy_(torch.randn_like(v.acc))
+    v.acc[:, 2].abs_()
+    v._open = True
+    reg = torch.arange(1, box // 2 + 1, device=kernels, dtype=torch.float32)
+    monkeypatch.setenv("CELERIS_SPLAT", "0")
+    v.solve(reg)
+    out = torch.full_like(v.ft, float("nan"))
+    splat.solve_grid(v.acc, reg, out, pad)
+    assert torch.equal(out, v.ft)
+
+
+@pytest.mark.parametrize("topk", [1, 8])
+@pytest.mark.parametrize("scaled", [False, True])
+@pytest.mark.parametrize("shifts", [1, 9, 21, 25, 49, 57, 61])
+def test_profiled_scan_across_chunks(
+    kernels: str, monkeypatch: pytest.MonkeyPatch, topk: int, shifts: int, scaled: bool,
+    no_kernel_fallback: None,
+) -> None:
+    if not gpu.is_gpu(kernels):
+        pytest.skip("requires compiled round-to-nearest division")
+    sel = torch.tensor([1, 3, 4], device=kernels)
+    xs = torch.randn(shifts * len(sel), 32, device=kernels, dtype=torch.complex64)
+    c2 = torch.rand(len(sel), 32, device=kernels)
+    pk = torch.randn(64, 73, device=kernels)
+    p2k = torch.rand(32, 73, device=kernels)
+
+    def scan(enabled: bool) -> Any:
+        monkeypatch.setattr(splat, "enabled", lambda t: enabled)
+        shape = (5, topk) if topk > 1 else (5,)
+        scores = torch.full(shape, -torch.inf, device=kernels)
+        indices = torch.zeros(shape, dtype=torch.long, device=kernels)
+        out = (scores, indices, indices.clone())
+        panelscan._global_scan_kept(xs, c2, pk, p2k, 32, shifts, sel, scaled, None, out)
+        return out
+
+    torch.testing.assert_close(scan(True), scan(False), rtol=0, atol=0)
+
+
+@pytest.mark.parametrize("g,pad", [(256, 1), (256, 2), (258, 2)])
+def test_gluon_shell_totals(
+    g: int, pad: int, monkeypatch: pytest.MonkeyPatch, sm80_device: str, no_kernel_fallback: None,
+) -> None:
+    """Check every bin including axis, Nyquist, rounding ties and empty inputs."""
+    dev = sm80_device
+    pytest.importorskip("triton.experimental.gluon")
+    monkeypatch.setenv("CELERIS_GLUON_SHELLS", "1")
+    h = g // 2
+    v = ab.Volume(g // pad, dev, pad=pad, spectrum=False)
+    v._acc()
+    r = torch.arange(-h, h, dtype=torch.double, device=dev).square()
+    bins = ((r[:, None, None] + r[None, :, None] + r[None, None, h:]).sqrt() / pad).round().long()
+    weights = torch.ones_like(r[h:]) * 2
+    weights[0] = 1
+    weights = weights.expand_as(bins).flatten()
+    counts = torch.bincount(bins.flatten(), weights)
+    for scale in (0, 1):
+        v.acc[:, 2].uniform_().mul_(scale)
+        sums = torch.bincount(bins.flatten(), weights * v.acc[:, 2])
+        actual, copies = ab._shell_totals(v, len(counts))
+        torch.testing.assert_close(copies, counts, rtol=0, atol=0)
+        torch.testing.assert_close(actual, sums, rtol=0, atol=0)
+
+
+@pytest.mark.parametrize("filtered", [False, True])
+def test_projection_window_preserves_coordinates_and_fallback(
+    kernels: str, filtered: bool, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    if gpu.nvidia_arch(kernels) is None:
+        pytest.skip("NVIDIA reference window")
+    dev, b, band = kernels, 192, 51
+    torch.manual_seed(18)
+    v = ab.Volume(b, dev, pad=2, grid_correct=True, spectrum=False).projection_layout()
+    src = torch.randn((b, b, b), device=dev)
+    v.set_real(src)
+    args = (b / band, b) if filtered else None
+    if filtered:
+        ab.lowpass(v, *args)
+    checked = v.real() if filtered else None
+    full = v.ft
+    keep = v.kr <= band
+    n, j, f = 3, 5, int(keep.sum())
+    A = ab.euler_to_matrix(torch.rand(n*j) * 360, torch.rand(n*j) * 180,
+                           torch.rand(n*j) * 360).to(dev).reshape(n, j, 3, 3)
+    q = torch.randn((n, f), dtype=torch.complex64, device=dev)
+    c2 = torch.rand((n, f), device=dev)
+    phases = torch.randn((9, f), dtype=torch.complex64, device=dev)
+    weights = torch.rand((n, j, 9), device=dev)
+    rows = torch.arange(n, device=dev)
+
+    def samples() -> tuple[torch.Tensor, ...]:
+        return (v.project(A.flatten(0, 1), keep),
+                *v.score_local(A, keep, rows, q, c2, phases[0], phases[1]),
+                *v.soft_moments(A, keep, weights, phases, rows))
+
+    expected = samples()
+    wide = v.project(2 * A.flatten(0, 1), keep)
+    v._window_reference(src, band, args, checked)
+    assert v.has_spectrum() and v._ft is None
+    assert v._projection_storage().shape[-1] == 2 * (2 * band + 3)
+    for got, want in zip(samples(), expected):
+        assert torch.equal(got, want)
+    if filtered:
+        cached = v.real()
+        assert torch.equal(cached, checked) and cached.data_ptr() != checked.data_ptr()
+    # Build one full batch and a tail from the same rotations. The
+    # checked grids must be valid for any subset used by either half.
+    poses, rotations = A[:, :1], A[0]
+    refs = (v, v)
+    angles, grids = ab._local_window_grid(refs, keep, poses, rotations, 2)
+    expected_angles = torch.cat([rotations[None, None] @ p[:, :, None] for p in poses.split(2)])
+    assert torch.equal(angles, expected_angles)
+    for grid in grids:
+        assert grid[0] is v._window.cube
+        for fn, args_ in [(v.score_local, (rows, q, c2, phases[0], phases[1])),
+                          (v.soft_moments, (weights, phases, rows))]:
+            ordinary = fn(angles[:, 0], keep, *args_)
+            cached = fn(angles[:, 0], keep, *args_, grid)
+            assert all(torch.equal(a, b) for a, b in zip(ordinary, cached))
+    assert ab._local_window_grid(refs, keep, 2 * poses, rotations, 2) == (None, (None, None))
+    assert ab._local_window_grid(refs, keep, poses, rotations, n) == (None, (None, None))
+    assert v._window is not None
+    def fail_after_release(source: Any) -> None:
+        v.ft = None
+        raise gpu.OutOfMemoryError("simulated FFT workspace exhaustion")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(v, "set_real", fail_after_release)
+        with pytest.raises(gpu.OutOfMemoryError):
+            _ = v.ft
+    assert v._window is not None and torch.equal(samples()[0], expected[0])
+    # Same mask, nonorthogonal matrices request frequencies outside the window.
+    assert torch.equal(v.project(2 * A.flatten(0, 1), keep), wide)
+    assert v._window is None and torch.equal(v.ft, full)
+    v._window_reference(src, band, args, checked)
+    v.ft = None
+    assert not v.has_spectrum() and v.ft is None
+
+
+@pytest.mark.parametrize("shifts,height", [(5, 88), (7, 46), (9, 70)])
+def test_class_shift_reference_slice(kernels: str, shifts: int, height: int) -> None:
+    arch = gpu.nvidia_arch(kernels)
+    if not arch or arch[1] < (8, 0):
+        pytest.skip("Class2D real shift kernel requires SM80 or later")
+    generator = torch.Generator(device=kernels).manual_seed(180)
+
+    def rand(*shape: int) -> torch.Tensor:
+        return torch.randn(*shape, generator=generator, device=kernels, dtype=torch.complex64)
+
+    phase = rand(shifts, height)
+    # Odd particle count, incomplete final block and non-contiguous output.
+    spectra = rand(height, 63, 301 * shifts)
+    scores = torch.full((shifts, 68, 301, shifts), -1., device=kernels)
+    dst = scores[:, 2:65]
+    splat.class_shift(phase, spectra, dst)
+    expected = (phase @ spectra.flatten(1)).real.view_as(dst)
+    torch.testing.assert_close(dst, expected, rtol=0, atol=0)
+    power = rand(301, 68).real.contiguous()[:, 2:65]
+    prior = rand(68).real.contiguous()[2:65]
+    splat.class_shift(phase, spectra, dst, power, prior)
+    expected = 2 * expected - power.T[None, :, :, None] + prior[None, :, None, None]
+    torch.testing.assert_close(dst, expected, rtol=0, atol=0)
+    assert (scores[:, :2] == -1).all() and (scores[:, 65:] == -1).all()
+
+
+def test_chunked_shift_ties_and_tail(kernels: str) -> None:
+    if not gpu.is_gpu(kernels):
+        pytest.skip("requires a GPU matrix product")
+    rows = torch.zeros(49, 7, 1, device=kernels)
+    rows[16:18, 0] = 2.
+    rows[34, 1] = 3.
+    rows[48, 2] = 4.
+    rows[18, 3] = rows[47, 3] = float("nan")
+    rows[0, 4] = rows[34, 4] = 1.
+    rows[48, 5] = 1.
+    rows[:, 6] = -float("inf")
+    panel = torch.ones(1, 137, device=kernels)
+    power = torch.ones(7, 137, device=kernels)
+    power[5] = 2. ** 31
+    saved = power.clone()
+    expected = ((rows @ panel) - 0.5 * power).max(0)
+    scores, offsets = splat.shift_chunks(rows.flatten(0, 1), panel, power, 49, 17)
+    assert torch.equal(power, saved)
+    torch.testing.assert_close(scores, expected.values, rtol=0, atol=0, equal_nan=True)
+    assert torch.equal(offsets.long(), expected.indices)

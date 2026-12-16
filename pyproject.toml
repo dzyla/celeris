@@ -42,6 +42,7 @@ dependencies = ["torch>=2.6", "numpy", "scipy", "mrcfile", "pandas", "matplotlib
                 "pdb_align @ https://github.com/dzyla/pdb_align/archive/e2e0c3af9589ea26ea1b5239c9be2a2773b38e8f.tar.gz"]
 
 [project.optional-dependencies]
+nvcomp = ["nvidia-libnvcomp-cu12==6.1.0.15"]
 # pdb_align is a default dependency; `align` stays as an empty extra so that `pip install celeris[align]` of older
 # instructions still works
 align = []
@@ -68,6 +69,6 @@ include = ["celeris", "celeris.*"]
 namespaces = true
 
 [tool.setuptools.package-data]
-celeris = ["data/*.json", "web/*.html", "web/*.js", "web/*.json", "web/*.css", "web/*.svg", "web/*.ico", "web/*.png", "web/*.bin", "regions.pt", "junknet.pt", "restraint_data/*", "licenses/*", "picknet.pt", "denoise.pt", "tomopicknet.pt", "structor_data/*",
+celeris = ["_phase_replay.cu", "data/*.json", "web/*.html", "web/*.js", "web/*.json", "web/*.css", "web/*.svg", "web/*.ico", "web/*.png", "web/*.bin", "regions.pt", "junknet.pt", "restraint_data/*", "licenses/*", "picknet.pt", "denoise.pt", "tomopicknet.pt", "structor_data/*",
            "_docs/*.md", "_docs/wiki/*.md", "_docs/wiki/figures/*",
            "_docs/explain/*.html"]   # (_docs: docs/ copied in by scripts/build_dist.py)

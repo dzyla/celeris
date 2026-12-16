@@ -11,8 +11,10 @@ the results of a search sized from the released reading. Fakes of the GPU calls,
 
     CELERIS_DEVICE=cpu pytest -q tests/test_free_sizing.py
 """
+import pytest
 import torch
 
+from celeris import _orientation_search as panelscan
 from celeris import abinitio as ab
 from celeris import gpu
 
@@ -103,14 +105,14 @@ def test_global_search_searches_again_after_running_out_with_the_cache_counted(m
     t = torch.zeros(40, 2)
     kw = dict(log=lambda *a: None, shifts=torch.tensor([[0.0, 0.0], [2.0, 0.0], [0.0, 2.0]]))
     ref = ab.global_search(clf, idx, A, t, [vol, vol], half, 20.0, 15.0, cache_free=False, **kw)
-    seen, real = [], ab._global_scan_kept
+    seen, real = [], panelscan._global_scan_kept
 
     def scan(*a, **k):
         if not seen:
             seen.append(1)
             raise gpu.OutOfMemoryError("CUDA out of memory (simulated: cached blocks that a large allocation cannot use)")
         return real(*a, **k)
-    monkeypatch.setattr(ab, "_global_scan_kept", scan)
+    monkeypatch.setattr(panelscan, "_global_scan_kept", scan)
     sizes = []
     real_free = ab._free
     monkeypatch.setattr(ab, "_free", lambda dev, release=True: sizes.append(release) or real_free(dev, release))
@@ -136,9 +138,24 @@ def test_multi_mask_fsc_fills_the_same_dip_after_cpu_fallback(monkeypatch):
     assert ab.fsc_info_of(direct)["dip_filled"] == [2]
 
     spectra = curves()
-    devices = iter((True, False))
-    monkeypatch.setattr(gpu, "is_gpu", lambda dev: next(devices))
+    # Only the initial memory check simulates a GPU. All recursive work is on CPU.
+    devices = iter((True,))
+    monkeypatch.setattr(gpu, "is_gpu", lambda dev: next(devices, False))
     monkeypatch.setattr(ab, "_free", lambda dev: 0)
     fallback = ab.corrected_masked_fscs(h1, h2, [mask], **opts)[0]
     assert ab.fsc_info_of(fallback).get("dip_filled") == [2]
     torch.testing.assert_close(fallback, direct)
+
+
+def test_optional_kernel_memory_policy(monkeypatch: pytest.MonkeyPatch) -> None:
+    events = []
+    monkeypatch.setattr(gpu, "kernel_fallback", lambda name, exc: events.append((name, exc)))
+    failure = RuntimeError("compile failed")
+    oom = gpu.OutOfMemoryError("allocation failed")
+    with gpu.optional_kernel("compile"):
+        raise failure
+    with pytest.raises(gpu.OutOfMemoryError), gpu.optional_kernel("retry"):
+        raise oom
+    with gpu.optional_kernel("recover", fallback_on_oom=True):
+        raise oom
+    assert events == [("compile", failure), ("recover", oom)]

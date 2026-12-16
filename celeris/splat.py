@@ -35,6 +35,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 import os
+import math
 
 import torch
 
@@ -193,10 +194,18 @@ def _build():
     def _trilinear(
         ft_ptr: 'tl.tensor', qx: 'tl.tensor', qy: 'tl.tensor', qz: 'tl.tensor', m: 'tl.tensor', G: 'tl.tensor',
         origin: 'tl.tensor', sc: 'tl.tensor', sz: 'tl.tensor', sy: 'tl.tensor', sx: 'tl.tensor',
-    ) -> 'tuple[tl.tensor, tl.tensor]':
+        HALF: tl.constexpr = False, AXIAL: tl.constexpr = False,
+    ) -> 'tuple[tl.tensor, ...]':
+        # Full spectra have two strided channels. Half-grid accumulators also
+        # interpolate the denominator and conjugate negative x frequencies.
+        if HALF:
+            mate = qx < 0
+            qx = tl.abs(qx)
+            qy = tl.where(mate, -qy, qy) + G // 2
+            qz = tl.where(mate, -qz, qz) + G // 2
         x0f = tl.floor(qx)
         y0f = tl.floor(qy)
-        z0f = tl.floor(qz)
+        z0f = qz if AXIAL else tl.floor(qz)
         fx = qx - x0f
         fy = qy - y0f
         fz = qz - z0f
@@ -205,7 +214,9 @@ def _build():
         z0 = z0f.to(tl.int64) - origin
         re = tl.zeros(qx.shape, dtype=tl.float32)
         im = tl.zeros(qx.shape, dtype=tl.float32)
-        for dz in tl.static_range(2):
+        den = tl.zeros(qx.shape, dtype=tl.float32)
+        # An axial rotation selects one integer plane and four neighbours.
+        for dz in tl.static_range(1 if AXIAL else 2):
             wz = fz if dz == 1 else 1.0 - fz
             zz = z0 + dz
             okz = (zz >= 0) & (zz < G)
@@ -216,12 +227,17 @@ def _build():
                 for dx in tl.static_range(2):
                     wx = fx if dx == 1 else 1.0 - fx
                     xx = x0 + dx
-                    ok = m & okzy & (xx >= 0) & (xx < G)
+                    ok = m & okzy & (xx >= 0) & (xx < (G // 2 if HALF else G))
                     o = zz * sz + yy * sy + xx * sx
-                    wt = wz * wy * wx
+                    wt = wy * wx if AXIAL else wz * wy * wx
                     re += wt * tl.load(ft_ptr + o, mask=ok, other=0.0)
                     im += wt * tl.load(ft_ptr + o + sc, mask=ok, other=0.0)
-        return re, im
+                    if HALF:
+                        den += wt * tl.load(ft_ptr + o + 2, mask=ok, other=0.0)
+        if HALF:
+            return re, tl.where(mate, -im, im), den
+        else:
+            return re, im
 
     @triton.jit
     def _slice_values(
@@ -256,6 +272,62 @@ def _build():
                                sc, sz, sy, sx)
         tl.store(out_ptr + 2 * offs, re, mask=m)
         tl.store(out_ptr + 2 * offs + 1, im, mask=m)
+
+    @kernel
+    def project_panel(
+        rows: 'tl.tensor', power: 'tl.tensor', ft: 'tl.tensor', a: 'tl.tensor', kx: 'tl.tensor', ky: 'tl.tensor',
+        chk: 'tl.tensor', h: 'tl.tensor', f: 'tl.tensor', G: 'tl.tensor', half_g: 'tl.tensor', origin: 'tl.tensor',
+        sc: 'tl.tensor', sz: 'tl.tensor', sy: 'tl.tensor', sx: 'tl.tensor', ld: 'tl.tensor',
+        TRANSPOSE: tl.constexpr, R: tl.constexpr, C: tl.constexpr,
+    ) -> None:
+        # Sample adjacent frequencies. Transpose within the
+        # program for the frequency-major GEMM operands.
+        lane = tl.arange(0, R * C)
+        i = tl.program_id(0) * R + lane // C
+        p = tl.program_id(1) * C + lane % C
+        valid = (i < h) & (p < f)
+        re, im = _slice_values(ft, a, kx, ky, chk, i, p, valid, G, half_g, origin, sc, sz, sy, sx)
+        # Keep the interpolation FMAs, but round both power terms
+        # separately as in projection_pack.
+        rr = tl.inline_asm_elementwise("mul.rn.f32 $0, $1, $1;", constraints="=f,f",
+                                       args=[re], dtype=tl.float32, is_pure=True, pack=1)
+        ii = tl.inline_asm_elementwise("mul.rn.f32 $0, $1, $1;", constraints="=f,f",
+                                       args=[im], dtype=tl.float32, is_pure=True, pack=1)
+        dest = tl.trans(tl.reshape(p * ld + i, (R, C)))
+        live = tl.trans(tl.reshape(valid, (R, C)))
+        tl.store(power + dest, tl.trans(tl.reshape(rr + ii, (R, C))), live)
+        if TRANSPOSE:
+            tl.store(rows + dest, tl.trans(tl.reshape(re, (R, C))), live)
+            tl.store(rows + f * ld + dest, tl.trans(tl.reshape(im, (R, C))), live)
+        else:
+            out = rows + i * (2 * f) + p
+            tl.store(out, re, valid)
+            tl.store(out + f, im, valid)
+
+    @kernel
+    def pack_support(
+        x: 'tl.tensor', ctf: 'tl.tensor', flat: 'tl.tensor', checker: 'tl.tensor', hw: 'tl.tensor',
+        xb: 'tl.tensor', c2: 'tl.tensor', width: 'tl.tensor', count: 'tl.tensor', zero: 'tl.tensor',
+        neg_zero: 'tl.tensor', BLOCK: tl.constexpr,
+    ) -> None:
+        # Keep the CTF products rounded before applying the half-plane weights.
+        row = tl.program_id(0).to(tl.int64)
+        j = tl.program_id(1) * BLOCK + tl.arange(0, BLOCK)
+        valid = j < count
+        src = row * width + tl.load(flat + j, valid, 0)
+        dst = row * count + j
+        c = tl.load(ctf + src, valid, 0.)
+        w = tl.load(hw + j, valid, 0.)
+        scale = tl.load(checker + j, valid, 0.) * w
+        re = tl.load(x + 2 * src, valid, 0.)
+        im = tl.load(x + 2 * src + 1, valid, 0.)
+        # Torch promotes the two real factors to complex. Include their
+        # zero imaginary parts to preserve signs at zero crossings.
+        a = tl.fma(re, c, im * neg_zero)
+        b = tl.fma(re, zero, im * c)
+        tl.store(xb + 2 * dst, tl.fma(a, scale, b * neg_zero), valid)
+        tl.store(xb + 2 * dst + 1, tl.fma(a, zero, b * scale), valid)
+        tl.store(c2 + dst, (c * c) * w, valid)
 
     @kernel
     def support(
@@ -438,7 +510,7 @@ def _build():
 
     @triton.jit
     def _score_tile_kernel(cross_ptr, pw_ptr, ft_ptr, a_ptr, rows_ptr, q_ptr, c2_ptr, kx_ptr, ky_ptr, chk_ptr,
-                           exr_ptr, exi_ptr, eyr_ptr, eyi_ptr, J, NT, P, G, half_g, sc, sz, sy, sx,
+                           exr_ptr, exi_ptr, eyr_ptr, eyi_ptr, J, NT, P, G, half_g, origin, sc, sz, sy, sx,
                            JT: tl.constexpr, BLOCK: tl.constexpr):
         # _score_kernel's sums with JT orientations of one row per program: the row's frequencies, q, c2 and the
         # shift phases are read once per block of frequencies for all JT slices (one program per orientation read
@@ -480,9 +552,9 @@ def _build():
             fx = qx - x0f
             fy = qy - y0f
             fz = qz - z0f
-            x0 = x0f.to(tl.int64)
-            y0 = y0f.to(tl.int64)
-            z0 = z0f.to(tl.int64)
+            x0 = x0f.to(tl.int64) - origin
+            y0 = y0f.to(tl.int64) - origin
+            z0 = z0f.to(tl.int64) - origin
             pr = tl.zeros((JT, BLOCK), dtype=tl.float32)
             pi = tl.zeros((JT, BLOCK), dtype=tl.float32)
             for dz in tl.static_range(2):
@@ -711,8 +783,11 @@ def _build():
         tl.store(out_ptr + 2 * b, 6.283185307179586 * tl.sum(tl.sum(accx, 1), 0))
         tl.store(out_ptr + 2 * b + 1, 6.283185307179586 * tl.sum(tl.sum(accy, 1), 0))
 
-    from . import _kernels_search
-    _kernels_search.register(kernel)
+    from . import _kernels_movie, _kernels_filter, _kernels_volume, _kernels_search
+
+    _kernels_volume.register(kernel, _trilinear)
+    for module in (_kernels_movie, _kernels_filter, _kernels_search):
+        module.register(kernel)
 
     @kernel
     def symmetrize(
@@ -851,10 +926,31 @@ def _build():
 BLOCK = 256
 
 
+def _raw_inputs(first: torch.Tensor, *others: torch.Tensor) -> bool:
+    """Raw pointer kernels need dense inputs on one device with no lazy view bits or autograd."""
+    return all(t.device == first.device and t.is_contiguous() and not (t.requires_grad or t.is_conj() or t.is_neg())
+               for t in (first, *others))
+
+
 def _launch_1d(name: str, count: int, first: torch.Tensor, *args: Any, block: int = BLOCK, **options: Any) -> None:
     """Keep a 1D launch grid and its kernel's BLOCK parameter in sync."""
     grid = (triton_cdiv(count, block),)
     gpu.launch(_K[name], grid, first.device)(first, *args, BLOCK=block, **options)
+
+
+def slab_planes(src: torch.Tensor, depth: int) -> torch.Tensor:
+    """Normalize a depth crop of the unscaled inverse FFT and pack it as spatial planes."""
+    steps, rows, height, width = src.shape
+    plane = height * width
+    if (src.stride(1) != 1 or src.stride(3) != depth or src.stride(2) != width * depth
+            or (steps > 1 and src.stride(0) != plane * depth) or steps * plane * depth >= 2**31):
+        return src.mul(1.0 / depth).contiguous()
+    out = src.new_empty(src.shape)
+    tile = 64
+    grid = (triton_cdiv(plane, tile), triton_cdiv(rows, tile), steps)
+    go = gpu.launch(_K["slab_planes"], grid, src.device)
+    go(src, out, depth, plane, rows, 1.0 / depth, TILE=tile, num_warps=4)
+    return out
 
 
 def ctf_plane(
@@ -892,6 +988,19 @@ def insert(acc: torch.Tensor, v: torch.Tensor, w: torch.Tensor, A: torch.Tensor,
     go(acc, vr, w, A, kx, ky.float().contiguous(), kx if kz is None else kz.float().contiguous(),
        w if nch < 4 else v2.float().contiguous().reshape(-1), n * P, P, G, H, float(G // 2), HAS_KZ=kz is not None,
        NCH=nch, BLOCK=BLOCK)
+
+
+def pack_support(
+    x: torch.Tensor, ctf: torch.Tensor, flat: torch.Tensor, checker: torch.Tensor, hw: torch.Tensor,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Gather an even box's frequency band and apply CTF and centring weights."""
+    n, count = len(x), len(flat)
+    xb = x.new_empty((n, count))
+    c2 = ctf.new_empty((n, count))
+    go = gpu.launch(_K["pack_support"], (n, triton_cdiv(count, BLOCK)), x.device)
+    go(torch.view_as_real(x), ctf, flat, checker, hw, torch.view_as_real(xb), c2,
+       x[0].numel(), count, 0., -0., BLOCK, enable_fp_fusion=False)
+    return xb, c2
 
 
 def insert_support(acc: torch.Tensor, x: torch.Tensor, c2: torch.Tensor, rows: torch.Tensor, A: torch.Tensor,
@@ -965,6 +1074,26 @@ def project(ft: torch.Tensor, A: torch.Tensor, kx: torch.Tensor, ky: torch.Tenso
     return out
 
 
+def project_panel(
+    ft: torch.Tensor, A: torch.Tensor, kx: torch.Tensor, ky: torch.Tensor, chk: torch.Tensor,
+    *, origin: int, transpose: bool, out: tuple[torch.Tensor, torch.Tensor] | None = None,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Pack a streamed tile or write a slice of the retained search matrices."""
+    h, f, g = len(A), len(kx), ft.shape[-1]
+    if out is None:
+        rows = ft.new_empty((2 * f, h)) if transpose else ft.new_empty((h, 2 * f)).T
+        power = ft.new_empty((f, h))
+    else:
+        rows, power = out
+    r, c = 32, 16
+    grid = (triton_cdiv(h, r), triton_cdiv(f, c))
+    go = gpu.launch(_K["project_panel"], grid, ft.device)
+    go(rows, power, ft, A.float().contiguous(), kx.float().contiguous(), ky.float().contiguous(),
+       chk.float().contiguous(), h, f, g, float(g // 2 + origin), origin, *ft.stride(), power.stride(0),
+       transpose, r, c)
+    return rows, power
+
+
 def soft_moments(ft, A, weights, phases, best_j, kx, ky, chk, *, origin=0):
     """Return the posterior mean slice (with shifts), expected slice power, and best rotation's slice.
     A (n, J, 3, 3), weights (n, J, Sh), phases (Sh, P): no (n, J, P) projection tensor is allocated."""
@@ -1008,7 +1137,7 @@ def score(ft: torch.Tensor, A: torch.Tensor, rows: torch.Tensor, q: torch.Tensor
            torch.view_as_real(q.resolve_conj().contiguous()), c2.float().contiguous(),
            kx.float().contiguous(), ky.float().contiguous(), chk.float().contiguous(),
            exr[:, 0].contiguous(), exr[:, 1].contiguous(), eyr[:, 0].contiguous(), eyr[:, 1].contiguous(),
-           J, nt, P, ft.shape[-1], float(ft.shape[-1] // 2), sc, sz, sy, sx, JT=jt, BLOCK=blk, num_warps=nw)
+           J, nt, P, ft.shape[-1], float(ft.shape[-1] // 2 + origin), origin, sc, sz, sy, sx, JT=jt, BLOCK=blk, num_warps=nw)
         return cross, pw
     go = gpu.launch(_K["score"], (R * J,), cross.device)
     go(cross, pw, ft, A.float().contiguous(), rows.contiguous(),
@@ -1151,6 +1280,529 @@ def triton_cdiv(a: int, b: int) -> int:
     return (a + b - 1) // b
 
 
+def axial_symmetry(src: torch.Tensor, ops: list, G: int, identities: int) -> bool:
+    """Symmetrize complete pairs of planes. False leaves src untouched for the general path."""
+    H, dev = G // 2, src.device
+    # Bound the coordinate table and keep voxel indices within signed int32.
+    # Channel offsets in the large accumulator use 64-bit arithmetic.
+    if (not 128 <= G <= 1536 or G % 2 or not 1 <= len(ops) <= 15 or gpu.nvidia_arch(dev) is None
+            or gpu.tf32() or torch.is_autocast_enabled()):
+        return False
+    committed = False
+    try:
+        matrices = torch.stack(ops)
+        if not bool(((matrices[:, 2, 2].abs() == 1) & (matrices[:, 2, :2] == 0).all(1)
+                     & (matrices[:, :2, 2] == 0).all(1) & (matrices.abs() <= 1).all((1, 2))).all()):
+            return False
+        blocks = triton_cdiv(G * G * H, 1024)
+        maxima = torch.empty(blocks, device=dev, dtype=torch.int32)
+        gpu.launch(_K["extent"], (blocks,), dev)(src, maxima, G, BLOCK=1024)
+        radius2 = int(maxima.max())
+        if radius2 == 2147483647:
+            return False
+        if radius2 < 0:
+            return True
+        reach2 = (radius2 ** 0.5 + 2.) ** 2
+        # As in Volume.symmetrize, rotate with FP32 matmul, without snapping
+        # near-integer coordinates. z=1 gives the sign for every other plane.
+        y, x = torch.meshgrid(torch.arange(-H, H, device=dev, dtype=torch.float32),
+                              torch.arange(H, device=dev, dtype=torch.float32), indexing="ij")
+        xy = torch.stack((x, y, torch.ones_like(x)), -1).view(-1, 3)
+        points = src.new_empty((len(ops), G * H, 3))
+        for dst, op in zip(points, ops):
+            torch.mm(xy, op.T, out=dst)
+        # The negative Nyquist and zero planes are each self-contained.
+        # The remaining pairs are independent, so only a small batch is live.
+        order = [0, H] + [i for z in range(1, H) for i in (z, G - z)]
+        planes = torch.tensor(order, device=dev, dtype=torch.long)
+        batch = min(G, max(4, (8_000_000 // (G * H * 4)) * 4))
+        tmp = src.new_empty((batch, G * H, 3))
+        grid = src.view(G, G * H, 3)
+        for start in range(0, G, batch):
+            ids = planes[start:start + batch]
+            go = gpu.launch(_K["axial"], (triton_cdiv(G * H, BLOCK), len(ids)), dev)
+            go(src, points, ids, tmp, reach2, G, len(ops), identities, BLOCK=BLOCK, enable_fp_fusion=False)
+            committed = True
+            grid.index_copy_(0, ids, tmp[:len(ids)])
+        return True
+    except Exception as e:
+        if committed:  # Never reapply symmetry to a partially updated grid.
+            raise
+        gpu.kernel_fallback("axial symmetry", e)
+        return False
+
+
+def symmetry_sample(src: torch.Tensor, points: torch.Tensor, G: int) -> torch.Tensor:
+    """Trilinear read of a half-grid accumulator, with Friedel conjugation."""
+    out = torch.empty_like(points, memory_format=torch.contiguous_format)
+    _launch_1d("symmetry", len(points), src, points.contiguous(), out, len(points), G, G // 2, enable_fp_fusion=False)
+    return out
+
+
+def merge_slab(
+    a: torch.Tensor, b: torch.Tensor | None, factors: torch.Tensor | None, pad: float, start: int,
+    width: int | None,
+    *, rows: tuple[torch.Tensor | None, torch.Tensor | None] | None = None,
+) -> torch.Tensor:
+    """Shift, average and optionally filter a slab from two centred spectra."""
+    ra, rb = rows or (None, None)
+    G = a.shape[1] if ra is None else math.isqrt(ra.numel() - 1)
+    out = torch.empty((G, G, width), dtype=torch.complex64, device=a.device)
+    _launch_1d("merge", out.numel(),
+        a, b, ra, rb, a.numel() // 2, b.numel() // 2, factors, torch.view_as_real(out), start, width,
+        len(factors) if factors is not None else 0, G=G, PAD=int(pad), HALF=ra is not None or a.shape[-1] == G // 2)
+    return out
+
+
+def rotate_channels(vol: torch.Tensor, rotations: torch.Tensor, shifts: torch.Tensor) -> torch.Tensor:
+    """Sample a contiguous channel-first cube for each (R, t) without a coordinate grid."""
+    c, n = vol.shape[:2]
+    out = vol.new_empty((len(rotations), c, n, n, n))
+    block = 256
+    go = gpu.launch(_K["rotate"], (triton_cdiv(n**3, block), len(rotations)), vol.device)
+    go(vol, rotations.contiguous(), shifts.contiguous(), out, 1.0/n, N=n, C=c, BLOCK=block, enable_fp_fusion=False)
+    return out
+
+
+def shortlist_density(samples: torch.Tensor, edge: float, threshold: float) -> tuple[torch.Tensor, torch.Tensor]:
+    """Weighted, centred densities and spreads for translation search.
+
+    Keep PyTorch's reduction order. Recompute the cheap envelope in
+    registers and overwrite both temporary arrays after reducing them.
+    """
+    rows, width = samples.shape
+    first, second = torch.empty_like(samples), torch.empty_like(samples)
+    block = 512
+    go = gpu.launch(_K["envelope"], (triton_cdiv(width, block), rows), samples.device)
+    inverse = 1. / max(threshold, 1e-30)
+    go(samples, edge, inverse, None, first, second, width, BLOCK=block, enable_fp_fusion=False)
+    mean = second.sum(1) / first.sum(1).clamp_min(1e-6)
+    go(samples, edge, inverse, mean, first, second, width, BLOCK=block, enable_fp_fusion=False)
+    return first, second.sum(1).clamp_min(1e-30).sqrt()
+
+
+def correlation_reference(ref: torch.Tensor) -> torch.Tensor:
+    """Pack a reused CUDA spectrum once in the layout of batched real FFTs."""
+    if (ref.is_cuda and ref.dtype == torch.complex64 and not ref.requires_grad and ref.nbytes <= 512 << 20
+            and not torch.is_autocast_enabled() and not torch.are_deterministic_algorithms_enabled()):
+        if gpu.nvidia_arch(ref.device) is not None and enabled(ref):
+            try:
+                return ref.contiguous()
+            except gpu.OutOfMemoryError:
+                pass
+    return ref
+
+
+def cross_spectrum(ref: torch.Tensor, batch: torch.Tensor) -> torch.Tensor:
+    """Multiply by the conjugate without materializing a conjugated FFT batch."""
+    if (batch.is_cuda and batch.dtype == ref.dtype == torch.complex64
+            and batch.shape[1:] == ref.shape and 0 < batch.numel() < 2**30
+            and _raw_inputs(ref, batch)
+            and not torch.is_autocast_enabled() and not torch.are_deterministic_algorithms_enabled()
+            and gpu.nvidia_arch(batch.device) is not None and enabled(batch)):
+        out = torch.empty_like(batch)
+        try:
+            _launch_1d("cross_spectrum", batch.numel(),
+                torch.view_as_real(ref), torch.view_as_real(batch), torch.view_as_real(out),
+                batch.numel(), ref.numel(), enable_fp_fusion=False)
+            return out
+        except gpu.OutOfMemoryError:
+            raise
+        except Exception as exc:
+            del out
+            gpu.kernel_fallback("cross spectrum", exc)
+    return ref[None] * batch.conj()
+
+
+def translation_peak(
+    num: torch.Tensor, spread: torch.Tensor, den: torch.Tensor, positions: torch.Tensor,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Peak over selected translation voxels. Only per-tile winners reach memory."""
+    block = 2048
+    grid = (triton_cdiv(len(positions), block), len(num))
+    values = num.new_empty((grid[1], grid[0]))
+    indices = torch.empty_like(values, dtype=torch.int32)
+    go = gpu.launch(_K["translation_peak"], grid, num.device)
+    go(num, spread, den, positions, values, indices, num.stride(0), len(positions),
+       BLOCK=block, enable_fp_fusion=False)
+    score, tile = values.max(1)
+    return score, indices.gather(1, tile[:, None])[:, 0].long()
+
+
+def add_density(
+    vol: torch.Tensor, centres: torch.Tensor, radii: torch.Tensor, factors: torch.Tensor, amplitude: torch.Tensor,
+    n: int,
+) -> None:
+    """Accumulate five separable FP32 electron scattering terms per atom."""
+    size = factors.shape[2]
+    block = 256
+    go = gpu.launch(_K["density"], (len(centres), triton_cdiv(size**3, block)), vol.device)
+    go(vol, centres, radii, factors, amplitude, n, H=size // 2, BLOCK=block)
+
+
+def solve_rows(acc: torch.Tensor, reg: torch.Tensor, G: int) -> tuple | None:
+    """Offsets of the nonempty prefixes in a half grid, or None for dense grids.
+
+    An omitted triplet solves to +0 only when its regulariser is positive.
+    Combine that check and the allocation size in one host read.
+    """
+    h = G // 2
+    if (not 0 < G <= 1024 or G % 2 or acc.shape != (G * G * h, 3)
+            or acc.dtype != torch.float32 or not acc.is_contiguous()):
+        raise ValueError("invalid accumulator for row packing")
+    lengths = torch.empty(G * G, dtype=torch.int32, device=acc.device)
+    go = gpu.launch(_K["row_lengths"], (G * G,), acc.device)
+    go(acc.view(torch.int32), lengths, h, 1 << (3 * h - 1).bit_length())
+    offsets = lengths.new_zeros(G * G + 1)
+    torch.cumsum(lengths, 0, dtype=torch.int32, out=offsets[1:])
+    size, width = torch.stack((torch.where((reg > 0).all(), offsets[-1], 0), lengths.max())).tolist()
+    if not 0 < size < G * G * h * .9:
+        return None
+    return offsets, size, width
+
+
+def shell_inputs(
+    acc: torch.Tensor, bins: torch.Tensor, weighted: torch.Tensor, start: int, G: int, pad: float,
+) -> None:
+    """Fill a half-grid slab with shell indices and weighted denominators."""
+    _launch_1d("shell_inputs", len(bins), acc, bins, weighted, start, len(bins), G, PAD=int(pad))
+
+
+def solve_grid(
+    acc: torch.Tensor, reg: torch.Tensor, out: torch.Tensor, pad: float,
+    *, rows: torch.Tensor | None = None,
+) -> None:
+    """Write the positive half alone or both halves with zero Nyquist."""
+    G = out.shape[-2] if rows is None else math.isqrt(rows.numel() - 1)
+    half = rows is not None or out.shape[-1] == G // 2
+    _launch_1d("solve", G * G * (G // 2), acc, reg, out, rows, out.numel() // 2, len(reg), G=G, PAD=int(pad), HALF=half)
+    if not half:
+        out[..., 0].zero_()
+
+
+def friedel(
+    half: torch.Tensor, start: int = 0, width: int | None = None,
+    *, rows: torch.Tensor | None = None,
+) -> torch.Tensor:
+    """Recreate the full centred grid or an inverse FFT input slab."""
+    G = half.shape[1] if rows is None else math.isqrt(rows.numel() - 1)
+    shift = width is not None
+    if shift:
+        out = half.new_empty((G, G, width, 2))
+    else:
+        width = G
+        out = half.new_empty((2, G, G, G))
+    _launch_1d("friedel", G * G * width, half, rows, half.numel() // 2, out, start, width, G=G, SHIFT=shift)
+    return torch.view_as_complex(out) if shift else out
+
+
+def phase_product(ft: torch.Tensor, ph: torch.Tensor, replace: torch.Tensor) -> None:
+    """Write the randomized Fourier coefficients into the disposable noise FFT."""
+    _launch_1d("phase_product", ft.numel(),
+        torch.view_as_real(ft), torch.view_as_real(ph), replace, ft.numel(), ft.size(0) * ft.size(1),
+        ft.size(2), ft.stride() != replace.stride(), enable_fp_fusion=False, enable_reflect_ftz=False)
+
+
+def fsc_grid(n: int, dev: torch.device | str, dtype: torch.dtype, transposed: bool) -> torch.Tensor:
+    """Round kgrid3 directly into the requested storage order, with one squared axis table."""
+    k2 = (torch.fft.fftfreq(n, device=dev, dtype=torch.float32) * n).square()
+    shape = (n // 2 + 1, n, n) if transposed else (n, n, n // 2 + 1)
+    out = torch.empty(shape, device=dev, dtype=dtype)
+    _launch_1d("fsc_grid", out.numel(), k2, out, out.numel(), n, transposed, enable_fp_fusion=False)
+    return out.movedim(0, 2) if transposed else out
+
+
+def fsc_sums(
+    a: torch.Tensor, b: torch.Tensor, shells: torch.Tensor, full: bool,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Read the complex64 rfftn outputs in storage order, including the x-major FFT layout."""
+    x_first = not a.is_contiguous()
+    if x_first:
+        a, b, shells = (t.permute(2, 0, 1) for t in (a, b, shells))
+    if not (a.is_contiguous() and b.is_contiguous() and a.shape == b.shape == shells.shape):
+        raise ValueError("unsupported FSC layout")
+    shells = shells.contiguous()
+    n = a.shape[1]
+    nb = n // 2 + 1
+    copies = min(gpu.SPREAD_MAX, max(1, a.numel() // (8 * nb)))
+    sums = torch.zeros((3, nb, copies), device=a.device, dtype=torch.float32)
+    _launch_1d("fsc", a.numel(),
+        torch.view_as_real(a), torch.view_as_real(b), shells, sums, a.numel(), n, full, copies, x_first)
+    return sums.sum(dim=-1).unbind()
+
+
+def pack_strips(data: torch.Tensor, offsets: torch.Tensor, lengths: torch.Tensor, stride: int) -> torch.Tensor:
+    """Align validated compressed strip payloads in device memory."""
+    out = data.new_empty((len(offsets), stride))
+    grid = (len(offsets), triton_cdiv(stride, BLOCK))
+    go = gpu.launch(_K["pack_strips"], grid, data.device)
+    go(data, offsets, lengths, out, stride, BLOCK)
+    return out
+
+
+def squared_distance(mask: torch.Tensor) -> torch.Tensor:
+    """Exact squared distance to the closest False voxel on a small cubic grid."""
+    n = len(mask)
+    rows = 16
+    tiles = triton_cdiv(n, rows)
+    width = 1 << (n - 1).bit_length()
+    src = mask.contiguous().to(torch.int32).mul_(1 << 25)
+    dst = torch.empty_like(src)
+    go = gpu.launch(_K["distance_axis"], (n * n * tiles,), mask.device)
+    for _ in range(3):
+        go(src, dst, n, tiles, width, rows)
+        src, dst = dst, src
+    return src
+
+
+def band_filter(kk: torch.Tensor, low: float, log_ratio: float, j: int, last: bool) -> torch.Tensor:
+    """Cosine-squared Fourier band with flat outer edges."""
+    out = torch.empty_like(kk)
+    _launch_1d("band_filter", kk.numel(),
+        kk, 1.0 / low, 1.0 / log_ratio, float(j), int(last), out, kk.numel(), enable_fp_fusion=False)
+    return out
+
+
+def band_product(
+    ft: torch.Tensor, k2: torch.Tensor, low: float, log_ratio: float, j: int, last: bool,
+    curve: torch.Tensor | None = None,
+) -> torch.Tensor:
+    """Filter a complex rfftn spectrum in physical order, retaining its layout."""
+    out = torch.empty_like(ft)
+    _launch_1d("band_product", ft.numel(), torch.view_as_real(ft), k2, 1.0 / low, 1.0 / log_ratio, float(j), int(last),
+        curve, 0 if curve is None else len(curve) - 1, torch.view_as_real(out), ft.numel(),
+        len(k2), j == 0, not ft.is_contiguous(), enable_fp_fusion=False)
+    return out
+
+
+def octant_product(ft: torch.Tensor, index: torch.Tensor, weights: torch.Tensor, out: torch.Tensor | None) -> None:
+    """Multiply a cubic rFFT using shell indices packed in the FFT's storage order."""
+    _launch_1d("octant_product", ft.numel(), torch.view_as_real(ft), index, weights, torch.view_as_real(out), ft.shape[0],
+        not ft.is_contiguous())
+
+
+def blend_level(
+    lr: torch.Tensor, lp: torch.Tensor, out: torch.Tensor, wsum: torch.Tensor, left: float, centre: float,
+    right: float, first: bool, last: bool,
+) -> None:
+    """Accumulate one filtered resolution level without storing the hat weights."""
+    _launch_1d("blend", lr.numel(), lr, lp, out, wsum, left, centre, right, 1.0 / max(centre - left, 1e-9),
+        1.0 / max(right - centre, 1e-9), int(first), int(last), lr.numel(), enable_fp_fusion=False)
+
+
+def shell_curve(kk: torch.Tensor, curve: torch.Tensor, *, linear: bool) -> torch.Tensor:
+    """Expand a radial curve without a volume of int64 gather indices."""
+    out = torch.empty_like(kk)
+    _launch_1d("shell_curve", kk.numel(),
+        kk, curve.contiguous(), len(curve) - 1, out, kk.numel(), linear, enable_fp_fusion=False)
+    return out
+
+
+def gaussian_inplace(ft: torch.Tensor, n: int, scale: float) -> None:
+    """Weight a fresh complex64 FFT buffer using the squared frequencies of _kk."""
+    k2 = (torch.fft.fftfreq(n, device=ft.device, dtype=torch.float32) * n).square()
+    _launch_1d("gaussian", ft.numel(),
+        torch.view_as_real(ft), k2, scale, 1.0 / n, ft.numel(), n, not ft.is_contiguous(), enable_fp_fusion=False)
+
+
+def resize_band(ft: torch.Tensor, n: int) -> torch.Tensor:
+    """Crop or zero-pad one complex64 half spectrum. Copy both FP32 lanes as raw bits."""
+    m = ft.shape[0]
+    out = (ft.new_empty((n // 2 + 1, n, n)).movedim(0, 2) if n > m
+           else ft.new_empty((n, n, n // 2 + 1)))
+    tile = 32
+    grid = (triton_cdiv(n // 2 + 1, tile), triton_cdiv(n, tile), n)
+    go = gpu.launch(_K["resize_band"], grid, ft.device)
+    go(ft.view(torch.int64), out.view(torch.int64), *ft.stride(), n, m, n > m, tile)
+    return out
+
+
+def gridding_iv(axis: torch.Tensor) -> torch.Tensor:
+    """Expand the separable gridding correction directly into inverse variance."""
+    n = axis.numel()
+    out = axis.new_empty((n, n, n))
+    _launch_1d("gridding_iv", out.numel(), axis, out, n, enable_fp_fusion=False)
+    return out
+
+
+def masked_power_inplace(
+    band: torch.Tensor, mask: torch.Tensor | None, iv: torch.Tensor | None, norm: float = 1.0,
+) -> None:
+    """Normalize and square a disposable inverse FFT, optionally applying a mask and inverse variance."""
+    _launch_1d("masked_power", band.numel(), band, mask, iv, norm, band.numel(), enable_fp_fusion=False)
+
+
+def local_gain(
+    power: torch.Tensor, noise: float, bias: float, rho: float, k: float, resolution: torch.Tensor | None,
+    *, synthesis: tuple[torch.Tensor, torch.Tensor] | None = None, keep_gain: bool = True, scale: float = 1.0,
+    power_norm: float = 1.0, band_norm: float = 1.0,
+) -> torch.Tensor | None:
+    """Update the finest supported band. Synthesis consumes the power scratch
+    buffer and adds the weighted band to the running map, without FMA."""
+    if synthesis is None:
+        band = result = None
+        out = torch.empty_like(power)
+    else:
+        band, result = synthesis
+        out = power
+    # Use scalar arguments for scale and keep so cropped bands and both
+    # halves can share one compiled synthesis kernel.
+    keep = synthesis is None or keep_gain
+    _launch_1d("local_gain", power.numel(),
+        power, power_norm, band_norm, scale, 1.0 / noise, float(bias), float(rho), out, float(k), resolution, band, result,
+        keep, power.numel(), enable_fp_fusion=False)
+    return out if keep else None
+
+
+def motion_sum(
+    ft: torch.Tensor, shifts: torch.Tensor, weights: torch.Tensor, ky: torch.Tensor, kx: torch.Tensor,
+) -> torch.Tensor:
+    """Shift each frame in registers and return plain, weighted, even and odd sums."""
+    tiles, frames, h, w = ft.shape
+    if frames % 8 or shifts.shape != (tiles, frames, 2) or weights.shape != (frames, h, w):
+        raise ValueError("Expected full groups of eight frames, one shift and dose weight grid per frame")
+    out = ft.new_empty((tiles, 4, h, w))
+    grid = (triton_cdiv(h * w, 128), tiles)
+    go = gpu.launch(_K["motion_sum"], grid, ft.device)
+    go(torch.view_as_real(ft), shifts, weights, ky, kx, torch.view_as_real(out),
+       frames, ft.stride(0), ft.stride(1), h, w, 128, enable_fp_fusion=False)
+    return out
+
+
+def cut_frames(
+    movie: torch.Tensor, centres: torch.Tensor, bi: int, px: torch.Tensor, py: torch.Tensor, out: torch.Tensor,
+) -> None:
+    """Gather one frame of boxes at a time. Apply both phases while storing its FFT."""
+    batch, frames, h, w = out.shape
+    _, ny, nx = movie.shape
+    dev = movie.device
+    boxes = movie.new_empty((batch, bi, bi))
+    gather = _K["cut_frame"][(triton_cdiv(bi * bi, 256), batch)]
+    store = _K["cut_phase"][(triton_cdiv(h * w, 256), batch)]
+    cols, rows, dst = map(torch.view_as_real, (px, py, out))
+    with gpu.use(dev):
+        for i in range(frames):
+            gather(movie, centres, boxes, ny, nx, frames, i, bi, 256)
+            ft = torch.fft.rfft2(boxes, norm="forward")
+            if not ft.is_contiguous():
+                raise ValueError("unexpected rfft2 layout")
+            store(torch.view_as_real(ft), cols, rows, dst, frames, i, h, w, bi, 256, enable_fp_fusion=False)
+            del ft
+
+
+def add_moment(
+    mom: torch.Tensor, flat: torch.Tensor, neg: torch.Tensor, weight: torch.Tensor, out: torch.Tensor,
+) -> None:
+    """Accumulate one complex64 magnification moment into a private spectrum."""
+    if not all(t.is_contiguous() for t in (mom, flat, neg, weight, out)):
+        raise ValueError("Magnification moment requires contiguous tensors")
+    size = flat.numel()
+    go = gpu.launch(_K["add_moment"], (triton_cdiv(size, 256), len(mom)), mom.device)
+    go(torch.view_as_real(mom), flat, neg, torch.view_as_real(weight), torch.view_as_real(out),
+       size, 256, enable_fp_fusion=False)
+
+
+def polish_sum(x: torch.Tensor, weights: torch.Tensor, px: torch.Tensor, py: torch.Tensor) -> torch.Tensor:
+    """Weighted complex frame sum. The caller supplies whole groups of four frames."""
+    b, n, h, w = x.shape
+    out = x.new_empty((b, h, w))
+    _launch_1d("polish_sum", out.numel(), torch.view_as_real(x), weights, torch.view_as_real(px), torch.view_as_real(py),
+        torch.view_as_real(out), out.numel(), n, h, w, enable_fp_fusion=False, block=128)
+    return out
+
+
+def defocus_terms(
+    phase: torch.Tensor, env: torch.Tensor, radius2: torch.Tensor, offsets: torch.Tensor, q: torch.Tensor,
+    r: torch.Tensor, tile: int,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Flat CTF correlation terms. Keep Torch's FP32 sum order on contiguous rows."""
+    n, f = phase.shape
+    width = min(tile, offsets.shape[1])
+    num, den = (phase.new_empty((n * width, f)) for _ in range(2))
+    go = gpu.launch(_K["defocus_terms"], (n, triton_cdiv(f, BLOCK)), phase.device)
+    cross, power = [], []
+    for delta in offsets.split(width, 1):
+        count = delta.shape[1]
+        go(phase, env, radius2, delta.contiguous(), q, r, num, den, f, count, BLOCK,
+           enable_fp_fusion=False)
+        cross.append(num[:n * count].view(n, count, f).sum(-1))
+        power.append(den[:n * count].view(n, count, f).sum(-1))
+    return torch.cat(cross, 1), torch.cat(power, 1)
+
+
+def shift_pack(x: torch.Tensor, phases: torch.Tensor) -> torch.Tensor:
+    """Shift m spectra by each offset, packed as real rows for global search."""
+    m, f = x.shape
+    out = torch.empty((len(phases) * m, 2 * f), device=x.device, dtype=torch.float32)
+    grid = (len(out), triton_cdiv(f, BLOCK))
+    go = gpu.launch(_K["shift_pack"], grid, x.device)
+    go(torch.view_as_real(x), torch.view_as_real(phases), out, m, f, BLOCK)
+    return out
+
+
+def inverse_crop(src: torch.Tensor, dst: torch.Tensor, weights: torch.Tensor, start: int, pre: bool) -> None:
+    """Finish a pad-two inverse transform in the destination slab."""
+    rows, b, G = src.shape
+    if (G != 2*b or not 256 <= b <= 1024 or src.numel() >= 2**30
+            or src.dtype != torch.complex64 or dst.shape != (rows, b, b)
+            or weights.shape != (b,) or start < 0 or start + rows > b
+            or dst.dtype != torch.float32 or weights.dtype != torch.float32
+            or not _raw_inputs(src, dst, weights)):
+        raise ValueError("invalid inverse crop slab")
+    go = gpu.launch(_K["inverse_crop"], (rows * b,), src.device)
+    go(torch.view_as_real(src), dst, weights, start, 1.0 / (8*b), b, G, pre,
+       1 << (b - 1).bit_length(), enable_fp_fusion=False)
+
+
+def corrected_slab(src: torch.Tensor, weights: torch.Tensor, out: torch.Tensor, start: int) -> None:
+    """Prepare contiguous real input for the padded last-axis transform."""
+    rows, b, G = out.shape
+    block = 512
+    go = gpu.launch(_K["corrected_slab"], (rows * b, triton_cdiv(G, block)), src.device)
+    go(src, weights, torch.view_as_real(out), start, b, G, block, enable_fp_fusion=False)
+
+
+def lowpass(ft: torch.Tensor, weights: torch.Tensor) -> None:
+    """Apply the three separable factors in order, with one read and write per component."""
+    G = len(weights)
+    channels = 2 if ft.stride(0) == 1 else 1
+    block = 512
+    grid = (2 * G * G // channels, triton_cdiv(G * channels, block))
+    go = gpu.launch(_K["lowpass"], grid, ft.device)
+    go(ft, weights, G, channels, block, enable_fp_fusion=False)
+
+
+def filter_slab(ft: torch.Tensor, weights: torch.Tensor, cube: torch.Tensor, start: int, scale: float) -> None:
+    """Scale a normalized complex64 FFT slab in place, retaining its central frequencies."""
+    _launch_1d("filter_slab", 2 * ft.numel(),
+        torch.view_as_real(ft), weights, torch.view_as_real(cube), len(weights), len(cube) // 2,
+        start, ft.shape[2], float(scale), enable_fp_fusion=False)
+
+
+def projection_pack(p: torch.Tensor, *, transpose: bool = False) -> tuple[torch.Tensor, torch.Tensor]:
+    """Build both real GEMM operands from one read of a complex projection tile."""
+    h, f = p.shape
+    rows = torch.empty((2 * f, h) if transpose else (h, 2 * f), device=p.device, dtype=torch.float32)
+    power = torch.empty((f, h), device=p.device, dtype=torch.float32)
+    tile = 32
+    grid = (triton_cdiv(h, tile), triton_cdiv(f, tile))
+    go = gpu.launch(_K["projection_pack"], grid, p.device)
+    # Match separate FP32 squares and addition in the eager path.
+    go(torch.view_as_real(p), rows, power, h, f, tile, transpose, enable_fp_fusion=False)
+    return (rows if transpose else rows.T), power
+
+
+def orientation_max(cross: torch.Tensor, power: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """Profile and reduce a single-shift orientation tile in one pass."""
+    rows, width = cross.shape
+    scores = cross.new_empty(rows)
+    indices = torch.empty(rows, dtype=torch.long, device=cross.device)
+    block = 1 << (width - 1).bit_length()
+    go = gpu.launch(_K["orientation_max"], (rows,), power.device)
+    go(cross, power, scores, indices, width, block, num_warps=8 if block >= 4096 else 4)
+    return scores, indices
+
+
 def read_spectra(
     values: torch.Tensor, scales: torch.Tensor, shells: torch.Tensor, rows: torch.Tensor,
     packed: torch.Tensor, count: int, b: int,
@@ -1166,6 +1818,72 @@ def read_spectra(
     go(values, scales, shells, indices, packed, torch.view_as_real(out),
        values.size(1), scales.size(1), count, len(packed), block)
     return out
+
+
+def cubic_samples(vol: torch.Tensor, points: torch.Tensor) -> torch.Tensor | None:
+    """Catmull-Rom interpolation for contiguous cubic FP32 maps on NVIDIA."""
+    n = vol.shape[0]
+    if (vol.shape != (n, n, n) or vol.numel() >= 2**31 or not n or vol.dtype != torch.float32
+            or points.shape[-1] != 3 or not 0 < points.numel() < 2**31
+            or points.dtype not in (torch.float32, torch.float64) or not _raw_inputs(vol, points)
+            or not enabled(vol)):
+        return None
+    if not gpu.sm80_or_newer(vol.device):
+        return None
+    out = vol.new_empty(points.shape[:-1])
+    _launch_1d("cubic", out.numel(), vol, points, out, out.numel(), n, enable_fp_fusion=False, block=128)
+    return out
+
+
+def half_turn_max(
+    real: torch.Tensor, imag: torch.Tensor, power: torch.Tensor, shifts: int,
+    *, offsets: bool = True,
+) -> tuple[torch.Tensor, torch.Tensor | None]:
+    """Two shift searches from the same real and imaginary dot products.
+
+    The panel width and particle count change the alignment of the
+    imaginary and power slices. Share the kernel across those layouts.
+    """
+    m, width = power.shape
+    if (shifts not in (21, 25) or not m or not width or real.numel() >= 2**31
+            or real.shape != (m * shifts, width) or imag.shape != real.shape
+            or any(t.dtype != torch.float32 or t.device != power.device or not t.is_contiguous()
+                   or t.requires_grad for t in (real, imag, power)) or not enabled(power)):
+        raise ValueError("invalid half-turn score panels")
+    scores = power.new_empty((m, 2 * width))
+    indices = torch.empty_like(scores, dtype=torch.uint8) if offsets else None
+    _launch_1d("half_turn", power.numel(), real, imag, power, scores, indices, power.numel(), width, shifts, block=128)
+    return scores, indices
+
+
+def axial_warp(xy: torch.Tensor, values: torch.Tensor, shape: tuple[int, ...], apix: float) -> torch.Tensor:
+    """Displace a contiguous grid of XY pairs using four FP64 control points."""
+    h, w = shape
+    if (xy.dtype != torch.float32 or xy.shape[-1] != 2 or not xy.is_contiguous() or xy.requires_grad
+            or not 0 < xy.numel() < 2**31 or values.shape != (4, 2) or values.dtype != torch.float64
+            or values.device != xy.device or not values.is_contiguous() or min(h, w) <= 1):
+        raise ValueError("unsupported axial warp buffers")
+    dst = torch.empty_like(xy)
+    n = xy.numel() // 2
+    _launch_1d("axial_warp", n, xy, values, dst, n, int(w), int(h), float(apix), enable_fp_fusion=False)
+    return dst
+
+
+def holdout_update(
+    img: torch.Tensor, centers: torch.Tensor, offsets: torch.Tensor, dst: torch.Tensor, apix: float,
+    subtract: bool,
+) -> None:
+    """Add or remove one tilt without writing the feature × voxel grid to HBM."""
+    h, w = img.shape
+    m, n = len(centers), len(offsets)
+    if (not 0 < m <= 65535 or min(h, w, n) <= 1 or max(img.numel(), m * n, 2 * n) >= 2**31
+            or centers.shape != (m, 2) or offsets.shape != (n, 2) or dst.shape != (m, n)
+            or any(t.dtype != torch.float32 or not t.is_contiguous() or t.requires_grad or t.device != dst.device
+                   for t in (img, centers, offsets, dst))):
+        raise ValueError("unsupported holdout buffers")
+    go = gpu.launch(_K["holdout"], (triton_cdiv(n, 256), m), dst.device)
+    go(img, centers, offsets, dst, 1. / float(apix), 1. / (w - 1), 1. / (h - 1), w, h, n,
+       subtract, 256, enable_fp_fusion=False)
 
 
 def class_shift(
@@ -1208,3 +1926,41 @@ def class_pose_max(
     go = gpu.launch(_K["class_pose"], (n, rows // rotations), power.device)
     go(cross, power, prior, scores, poses, rows, n, rotations, power.stride(0), shifts,
        1 << (rotations * shifts * shifts - 1).bit_length(), enable_fp_fusion=False)
+
+
+def shift_chunks(
+    rows: torch.Tensor, panel: torch.Tensor, power: torch.Tensor, shifts: int, chunk: int,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Bound the fixed-scale scan workspace while retaining the first winning offset."""
+    m, width = power.shape
+    if (not 0 < chunk <= shifts <= 256 or rows.shape != (shifts * m, panel.shape[0])
+            or panel.shape[1] != width or not power.is_contiguous() or power.numel() >= 2**31
+            or any(t.dtype != torch.float32 or t.device != power.device or t.requires_grad
+                   for t in (rows, panel, power))):
+        raise ValueError("invalid chunked shift inputs")
+    scores = torch.empty_like(power)
+    indices = torch.empty_like(power, dtype=torch.uint8)
+    go = gpu.launch(_K["shift_max"], (triton_cdiv(power.numel(), BLOCK),), power.device)
+    for start in range(0, shifts, chunk):
+        end = min(shifts, start + chunk)
+        cross = torch.mm(rows[start * m:end * m], panel)
+        go(cross, power, scores, indices, power.numel(), 0.5, end - start, start or None, False, BLOCK,
+           enable_fp_fusion=False)
+        del cross
+    return scores, indices
+
+
+def shift_max(
+    cross: torch.Tensor, power: torch.Tensor,
+    *, consume_raw_power: bool = False, scaled: bool = True,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Best score and shift per particle and orientation. The scan supplies
+    disposable GEMM output before scaling by 1/2. Each lane can replace
+    its own power with the winning score and store a byte-sized offset."""
+    scores = power if consume_raw_power else torch.empty_like(power)
+    compact = consume_raw_power and len(cross) <= 256
+    indices = torch.empty_like(power, dtype=torch.uint8 if compact else torch.long)
+    _launch_1d("shift_max", power.numel(),
+        cross, power, scores, indices, power.numel(), 0.5 if consume_raw_power else 1., len(cross), None, scaled,
+        enable_fp_fusion=False)
+    return scores, indices

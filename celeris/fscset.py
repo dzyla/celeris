@@ -106,6 +106,33 @@ REGULARISED_NOTE = ("secondary number, not the resolution: FSC 0.143 of the two 
                     "non-uniform refinement)")
 
 
+def _distance_grid(mask: torch.Tensor) -> torch.Tensor | None:
+    """Exact integer distances squared, or None for the SciPy fallback."""
+    from . import splat
+    n = len(mask)
+    if (not gpu.sm80_or_newer(mask.device) or not 32 <= n <= 384 or mask.shape != (n, n, n)
+            or not splat.enabled(mask) or bool(mask.all())):
+        return None
+    try:
+        return splat.squared_distance(mask)
+    except Exception as exc:
+        gpu.kernel_fallback("mask squared distances", exc)
+        return None
+
+
+def _cosine_edge(d: np.ndarray, start: float, width: float, sign: float) -> np.ndarray:
+    x = np.clip((d - start) / max(width, 1e-6), 0, 1)
+    return (0.5 * (1 + sign * np.cos(np.pi * x))).astype(np.float32)
+
+
+def _edge_from_grid(d2: torch.Tensor, vox: float, start: float, width: float, sign: float) -> torch.Tensor:
+    # Integer distances have few distinct values. Keep the SciPy path's
+    # double-precision NumPy sqrt/cos, transferring only a 1D lookup table.
+    distances = np.sqrt(np.arange(3 * (len(d2) - 1)**2 + 1, dtype=np.float64)) * vox
+    table = _cosine_edge(distances, start, width, sign)
+    return torch.as_tensor(table, device=d2.device)[d2]
+
+
 def loose_mask(tight: torch.Tensor, apix: float, extend_a: float = LOOSE_EXTEND_A,
                soft_a: float = LOOSE_SOFT_A) -> torch.Tensor:
     """The loose mask of a tight mask (n^3, values 0..1): its region > 0.5, 1 within extend_a (A) of it, a cosine
@@ -118,12 +145,16 @@ def loose_mask(tight: torch.Tensor, apix: float, extend_a: float = LOOSE_EXTEND_
     vox = n * apix / nb
     small = F.interpolate(t[None, None], size=(nb, nb, nb), mode="trilinear", align_corners=False)[0, 0] \
         if nb != n else t
-    core = (small > 0.5).cpu().numpy()
-    if not core.any():
+    core = small > 0.5
+    if not bool(core.any()):
         return t.clone()
-    d = ndimage.distance_transform_edt(~core) * vox
-    x = np.clip((d - extend_a) / max(soft_a, 1e-6), 0, 1)
-    m = torch.as_tensor((0.5 * (1 + np.cos(np.pi * x))).astype(np.float32), device=t.device)
+    d2 = _distance_grid(~core)
+    if d2 is None:
+        d = ndimage.distance_transform_edt(~core.cpu().numpy()) * vox
+        m = torch.as_tensor(_cosine_edge(d, extend_a, soft_a, 1), device=t.device)
+    else:
+        m = _edge_from_grid(d2, vox, extend_a, soft_a, 1)
+        del d2
     if nb != n:
         m = F.interpolate(m[None, None], size=(n, n, n), mode="trilinear", align_corners=False)[0, 0]
     return torch.maximum(m.clamp(0, 1), t.clamp(0, 1))     # never tighter than the tight mask
@@ -347,16 +378,27 @@ def regularised_device(n: int, dev) -> str:
     return "cpu"
 
 
+def _diagnostic_inputs(
+    h1: np.ndarray | torch.Tensor, h2: np.ndarray | torch.Tensor, tight: np.ndarray | torch.Tensor,
+    dev: torch.device | str, finite_halves: bool,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """FSC reports already validated the halves in fsc_set. Standalone
+    checks still sanitize them, and the mask always needs its own check."""
+    def on(x: np.ndarray | torch.Tensor, validated: bool = False) -> torch.Tensor:
+        t = torch.as_tensor(np.asarray(x) if not torch.is_tensor(x) else x).float().to(dev)
+        return t if validated else t.nan_to_num(0)
+
+    return on(h1, finite_halves), on(h2, finite_halves), on(tight).clamp_(0, 1)
+
+
 def regularised_fsc(h1, h2, tight, apix: float, fsc, device=None, k_end: int | None = None,
-                    fsc_info: dict | None = None, **opts):
+                    fsc_info: dict | None = None, *, _finite_halves=False, **opts):
     """FSC curve (numpy, per shell) of the two half maps each regularised alone (regularised_halves), corrected in the
     tight mask as the raw curve is (abinitio.corrected_masked_fsc); NaN past k_end (the last shell with data)."""
     from .abinitio import corrected_masked_fsc
     dev = torch.device(device) if device is not None else (h1.device if torch.is_tensor(h1) else torch.device("cpu"))
 
-    def on(x):
-        return torch.as_tensor(np.asarray(x) if not torch.is_tensor(x) else x).float().to(dev).nan_to_num(0)
-    a, b, m = on(h1), on(h2), on(tight).clamp(0, 1)
+    a, b, m = _diagnostic_inputs(h1, h2, tight, dev, _finite_halves)
     r1, r2 = regularised_halves(a, b, m, apix, fsc, fsc_info=fsc_info, **opts)
     del a, b
     f = corrected_masked_fsc(r1, r2, m)
@@ -817,13 +859,17 @@ def report_halves(out, prefix: str, h1, h2, tight, apix: float, title: str = "",
         rep["fsc_dip_spherical"] = fs_
         rep["fsc_set"]["fsc_dip_spherical"] = fs_
         warnings.append(dip_note(fs_, label="the spherical-mask curve"))
+    # Keep the GPU busy while the report worker renders map views.
+    # Directional plotting needs the same matplotlib lock as those views.
+    be = _band_edge_entry(h1, h2, tight, apix, box_a, res.get("resolution_corrected_a"), dev, prefix, log) \
+        if band_edge else None
     if directional:
         try:
-            def arr(x):
-                return np.asarray(x.detach().float().cpu() if torch.is_tensor(x) else x, np.float32)
+            # directional_fsc_3d accepts tensors and arrays and moves them
+            # to the selected device, including on a CPU retry.
             dv = directional_device(n, dev)
             def directional_on(d):
-                return dg.write_directional_fsc(path, arr(h1), arr(h2), apix, arr(tight), title_=title,
+                return dg.write_directional_fsc(path, h1, h2, apix, tight, title_=title,
                                                 name=prefix + "fsc_directional", device=d,
                                                 axis=(0.0, 0.0, 1.0) if helical else None, log=log)
             d, _ = _report_device(directional_on, dv, prefix, log, "the directional FSC", "3dfsc")
@@ -831,8 +877,6 @@ def report_halves(out, prefix: str, h1, h2, tight, apix: float, title: str = "",
             warnings += d.get("warnings", [])
         except Exception as e:                       # a diagnostic: never fails the job
             log(f"[3dfsc] {prefix or 'map'}: skipped ({e!r})")
-    be = _band_edge_entry(h1, h2, tight, apix, box_a, res.get("resolution_corrected_a"), dev, prefix, log) \
-        if band_edge else None
     if be is not None:
         rep["band_edge"] = be
         kc = be["reported_shell"]
@@ -976,24 +1020,35 @@ def core_shell_masks(tight, apix: float, depth_a: float, soft_a: float = MASK_ED
     vox = n * apix / nb
     small = F.interpolate(t[None, None], size=(nb, nb, nb), mode="trilinear", align_corners=False)[0, 0] \
         if nb != n else t
-    s = small.cpu().numpy()
-    inside = s > 0.5
+    inside = small > 0.5
     info = dict(edge_in_a=0.0, depth_a=None, deepest_a=0.0, core_share=0.0, core_box_share=0.0)
-    if not inside.any():
+    if not bool(inside.any()):
         z = torch.zeros_like(t)
         return z, t.clone(), info
-    d = ndimage.distance_transform_edt(inside) * vox
-    ramp = inside & (s < 0.99)
-    edge_in = 2.0 * float(np.median(d[ramp])) if ramp.any() else 0.0
+    d2 = _distance_grid(inside)
+    ramp = inside & (small < 0.99)
+    if d2 is None:
+        d = ndimage.distance_transform_edt(inside.cpu().numpy()) * vox
+        samples = d[ramp.cpu().numpy()]
+        deepest = float(d.max())
+    else:
+        samples = np.sqrt(d2[ramp].cpu().numpy().astype(np.float64)) * vox
+        deepest = math.sqrt(int(d2.max())) * vox
+    edge_in = 2.0 * float(np.median(samples)) if samples.size else 0.0
     at = edge_in + float(depth_a)
-    x = np.clip((d - (at - soft_a / 2)) / max(soft_a, 1e-6), 0, 1)
-    c = torch.as_tensor((0.5 * (1 - np.cos(np.pi * x))).astype(np.float32), device=t.device)
+    start = at - soft_a / 2
+    if d2 is None:
+        c = torch.as_tensor(_cosine_edge(d, start, soft_a, -1), device=t.device)
+    else:
+        c = _edge_from_grid(d2, vox, start, soft_a, -1)
+        del d2
     if nb != n:
         c = F.interpolate(c[None, None], size=(n, n, n), mode="trilinear", align_corners=False)[0, 0]
-    core = torch.minimum(c.clamp(0, 1), t)
-    shell = (t - core).clamp_min(0)
+    core = torch.minimum(c.clamp_(0, 1), t)
+    del c
+    shell = (t - core).clamp_min_(0)
     tw = float(t.sum())
-    info.update(edge_in_a=round(edge_in, 2), depth_a=round(at, 2), deepest_a=round(float(d.max()), 2),
+    info.update(edge_in_a=round(edge_in, 2), depth_a=round(at, 2), deepest_a=round(deepest, 2),
                 core_share=round(float(core.sum()) / max(tw, 1e-9), 4),
                 core_box_share=round(float((core > 0.5).float().mean()), 5))
     return core, shell, info
@@ -1074,14 +1129,14 @@ def white_null(masks: list, n: int, dev, seed: int = 0, pairs: int = MASK_EDGE_W
     over their _local_spread (the estimator null_rms applies to the data), both squared and averaged over +-2 halfwidth
     shells (it changes slowly with |k|; over +-halfwidth it varied 1.35 - 2.12 between neighbouring shells), never
     below 1: the share of the noise a local mean over +-halfwidth shells takes away, which depends on the mask alone."""
-    from .abinitio import _fsc_shells, _fsc_spectra, phase_noise
+    from .abinitio import _fsc_shells, _fsc_spectra, _noise_on, _fsc_noise
     sh, m_, _ = _fsc_shells(n, dev)
-    noise = phase_noise((n, n, n), seed, 2 * pairs)
+    noise = _fsc_noise((n, n, n), seed, 2 * pairs, dev)
     out = []
     for mk in masks:
         sq, sp = 0.0, 0.0
         for p in range(pairs):
-            a, b = (noise[2 * p + j].to(dev) * mk for j in (0, 1))
+            a, b = (_noise_on(noise[2 * p + j], dev) * mk for j in (0, 1))
             f = _fsc_spectra(torch.fft.rfftn(a), torch.fft.rfftn(b), sh, m_).cpu().double().numpy()
             sq = sq + f ** 2
             sp = sp + _local_spread(f, halfwidth) ** 2
@@ -1100,7 +1155,7 @@ def masked_noise_rms(masks: list, n: int, dev, seed: int = 0, pairs: int = 2, ha
 
 
 def mask_edge_check(h1, h2, tight, apix: float, res_a: float | None = None, k_end: int | None = None, device=None,
-                    depth_a: float | None = None) -> dict:
+                    depth_a: float | None = None, *, _finite_halves=False) -> dict:
     """The corrected FSC (abinitio.corrected_masked_fscs: corrected_masked_fsc's draws and leakage correction, bridge
     rule 1, never the unmasked fallback of rule 2) in the core of the tight mask and in its edge shell
     (core_shell_masks; depth max(MASK_EDGE_MIN_A, MASK_EDGE_RES x res_a) unless depth_a), and their reading.
@@ -1120,14 +1175,13 @@ def mask_edge_check(h1, h2, tight, apix: float, res_a: float | None = None, k_en
     t0 = time.perf_counter()
     dev = torch.device(device) if device is not None else (h1.device if torch.is_tensor(h1) else torch.device("cpu"))
 
-    def on(x):
-        return torch.as_tensor(np.asarray(x) if not torch.is_tensor(x) else x).float().to(dev).nan_to_num(0)
-    a, b, m = on(h1), on(h2), on(tight).clamp(0, 1)
+    a, b, m = _diagnostic_inputs(h1, h2, tight, dev, _finite_halves)
     n = int(a.shape[0])
     box_a = n * apix
     k_end = content_shell(a, b) if k_end is None else int(k_end)
     depth = mask_edge_depth(res_a) if depth_a is None else float(depth_a)
     core, shell, info = core_shell_masks(m, apix, depth)
+    del m
     rec = dict(info, core_from_a=round(depth, 2), soft_a=MASK_EDGE_SOFT_A, measured=False, warn=False)
     curves = {}
     if info["core_share"] < MASK_EDGE_MIN_SHARE or info["core_box_share"] <= 0:
@@ -1136,7 +1190,7 @@ def mask_edge_check(h1, h2, tight, apix: float, res_a: float | None = None, k_en
                          f"(core weight {info['core_share']:.1%} of the mask's, at least {MASK_EDGE_MIN_SHARE:.0%} "
                          f"needed)")
         rec["seconds"] = round(time.perf_counter() - t0, 2)
-        del a, b, m, core, shell
+        del a, b, core, shell
         return dict(curves=curves, record=rec)
     infos, nulls = [], []
     fc, fs = corrected_masked_fscs(a, b, [core, shell], infos=infos, leakage=MASK_EDGE_LEAKAGE, nulls=nulls)
@@ -1199,7 +1253,7 @@ def mask_edge_check(h1, h2, tight, apix: float, res_a: float | None = None, k_en
         rec["warn"] = bool(rc >= MASK_EDGE_RATIO * rs and ks - kc >= MASK_EDGE_SHELLS
                            and rec.get("band_z", 0) >= MASK_EDGE_Z and rc >= MASK_EDGE_RATIO * rep_a)
     rec["seconds"] = round(time.perf_counter() - t0, 2)
-    del m, core, shell
+    del core, shell
     return dict(curves=curves, record=rec)
 
 

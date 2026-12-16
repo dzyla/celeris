@@ -8,6 +8,7 @@
 # with the file, as every refinement change does)
 --deselect tests/test_fscadd_isolation.py::test_half_one_never_sees_half_two_under_every_option
 tests/test_wpa_likelihood.py
+tests/test_phase_draws.py
 tests/test_wpa_reconstruction.py
 tests/test_review_algorithms.py
 tests/test_engine_scores.py
