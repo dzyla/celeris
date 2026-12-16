@@ -11,6 +11,7 @@ a MotionCtf chain and Polish's movie reader give the same results either way. CP
 
     CELERIS_DEVICE=cpu pytest -q tests/test_movieio.py
 """
+from pathlib import Path
 import io
 import os
 import threading
@@ -454,3 +455,45 @@ def test_disk_kind_without_linux_block_devices(tmp_path, monkeypatch):
     assert movieio.disk_kind(str(f)) in ("unknown", "network")
     monkeypatch.delenv("CELERIS_MOVIE_READ", raising=False)
     assert movieio.mode(str(f)) == "parallel"
+
+
+def _verified_movie(path: Path, high: float) -> np.ndarray:
+    rng = np.random.default_rng(560)
+    x = rng.integers(0, high, size=(4, 192, 130), dtype=np.uint16)
+    tifffile.imwrite(path, x, metadata=None, photometric="minisblack", compression=8, rowsperstrip=1)
+    return x
+
+
+@pytest.mark.parametrize("high", [256, 65536])
+def test_verified_tiff_exact_values(tmp_path: Path, high: int) -> None:
+    from celeris import gpu, nvcomp_tiff as nv
+    from importlib.metadata import PackageNotFoundError, version
+    dev = gpu.default()
+    arch = gpu.nvidia_arch(dev)
+    if not arch or arch[1] < (8, 0):
+        pytest.skip("requires SM80 or newer")
+    try:
+        version("nvidia-libnvcomp-cu12")
+    except PackageNotFoundError:
+        pytest.skip("requires nvCOMP")
+    file = tmp_path / "test.tiff"
+    x = _verified_movie(file, high)
+    got = nv._decode(nv._prepare(file, {nv.verify(file)}), dev).cpu().numpy()
+    np.testing.assert_array_equal(got, x)
+    assert got.dtype == (np.uint8 if high <= 256 else np.uint16)
+
+
+def test_verified_reader_falls_back_when_file_changes(tmp_path: Path) -> None:
+    from celeris import nvcomp_tiff as nv
+    file = tmp_path / "movie.tiff"
+    _verified_movie(file, 200)
+    manifest = tmp_path / "hashes"
+    manifest.write_text(nv.verify(file) + "\n")
+    changed = _verified_movie(file, 251)
+    log = []
+    reader = nv.Reader(lambda _: file, [1], manifest, "cpu", lambda _: changed, log.append)
+    try:
+        block, result = reader.get(1)
+        assert block is None and result is changed and "not verified" in log[0]
+    finally:
+        reader.close()

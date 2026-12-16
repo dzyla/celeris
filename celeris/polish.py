@@ -32,14 +32,13 @@ import os
 import threading
 import time
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import Any, ClassVar, TYPE_CHECKING
 
 import numpy as np
 import torch
 
-from . import gpu
+from . import gpu, splat
 from .clock import since
-from .maputil import kgrid3
 from . import particleimage as pim
 from . import picking as pk
 from . import preprocess as pp
@@ -48,6 +47,9 @@ from .engine import ctf_2d, freqs, has_bfactor
 from .optics import correct_images
 from .jobspec import params_of
 from .project import Job, PARTICLE_JOBS, Project, logged
+
+if TYPE_CHECKING:
+    from .optics import OpticsFit
 
 
 CENTRES = "refined"   # params centres: the recorded box centres are the refined centres (module docstring)
@@ -435,10 +437,14 @@ class _BandVolume:
     def __init__(self, vol, bi: int, scale_box: int | None = None):
         self.vol, self.bi, self.scale_box = vol, bi, scale_box or bi
 
-    def project(self, A: torch.Tensor, kz: torch.Tensor | None = None) -> torch.Tensor:
+    def project(self, A: torch.Tensor, kz: torch.Tensor | None = None, *, keep=None) -> torch.Tensor:
         """kz (bi, bi//2+1), cycles / box of the frame: each frequency sampled kz off the central plane (an Ewald
-        sphere cap: optics.Particles with ewald)."""
+        sphere cap: optics.Particles with ewald). With keep on the small reference grid, kz is already selected
+        and the compact projection needs only the same amplitude scaling as a padded one."""
         b, bi = self.vol.b, self.bi
+        if keep is not None:
+            p = self.vol.project(A, keep=keep, kz=kz)
+            return p if self.scale_box == b else p * (self.scale_box / b)
         if kz is not None and b != bi:      # (the frame's grid cropped to the small box's; cycles / box are the same
             h = b // 2                      # number on both: the box in A is shared, only the pixels differ)
             kz = torch.cat([kz[:h, :b // 2 + 1], kz[bi - h:, :b // 2 + 1]])
@@ -643,6 +649,23 @@ def surface_bytes(n_part: int, n_fr: int, warp_range_a: float, max_res: float, j
     return int(n_part * per)
 
 
+def _half_filter(
+    n: int, apix: float, max_res: float, box_a: float, fsc: np.ndarray, dev: torch.device | str,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Shared FSC weights in one octant and the FFT indices that unfold it on each axis.
+
+    Preserve fftfreq rounding (arange would change some shells), the original order of
+    operations and NumPy's double precision interpolation. Signs disappear on squaring.
+    """
+    k = (torch.fft.fftfreq(n, device=dev) * n)[:n // 2 + 1].square()
+    kr = torch.sqrt(k[:, None, None] + k[None, :, None] + k[None, None, :]) / (n * apix)
+    kk = (kr * box_a).cpu().numpy()
+    f = np.interp(kk, np.arange(len(fsc)), np.clip(fsc, 0, 1), right=0.0)
+    w = torch.as_tensor(np.sqrt(2 * f / (1 + f)), device=dev, dtype=torch.float32)
+    i = torch.arange(n, device=dev)
+    return w * (kr <= 1 / max_res), torch.minimum(i, n - i)
+
+
 def _half_maps(project: Project, rj: Job, bi: int, apix: float, max_res: float, dev, cls: int = 0, pad: float = 2,
                scale_box: int | None = None, frame=None) -> list:
     """The refinement's two half maps (class cls of a job with classes), masked, FSC-weighted and low-passed to
@@ -661,20 +684,17 @@ def _half_maps(project: Project, rj: Job, bi: int, apix: float, max_res: float, 
     out = []
     h1, h2, mask, ap, fsc, box_a_r, _ = _refinement_halves(project, rj, cls)
     fsc = np.nan_to_num(np.asarray(fsc, np.float64))
-    for v in (h1, h2):
+    octant, idx = _half_filter(bi, apix, max_res, box_a_r, fsc, dev)
+    for half, v in enumerate((h1, h2)):
         # frame (CtfRefine on a re-centring Subtract's images: a subtract.RecentredFrame on this band grid): the maps
         # about the region's centre, as the caller's shifts
         if frame is not None and (frame.b != bi or abs(frame.apix - apix) > 1e-6 * apix):
             raise ValueError("_half_maps: the frame is not on the band grid")
         v = (map_to_box(v * mask, ap, bi, apix) if frame is None else frame.map(v * mask, ap)).to(dev)
-        kr = kgrid3(bi, dev, half=False) / (bi * apix)                               # 1/A
-        kk = (kr * box_a_r).cpu().numpy()                                          # shell of the refinement box
-        f_ = np.interp(kk, np.arange(len(fsc)), np.clip(fsc, 0, 1), right=0.0)
-        del kk
-        w = torch.as_tensor(np.sqrt(2 * f_ / (1 + f_)), device=dev, dtype=torch.float32)
-        del f_
-        w = w * (kr <= 1 / max_res)
-        del kr
+        # Broadcast advanced indexing would expand three full int64 grids on the GPU.
+        w = octant.index_select(2, idx).index_select(1, idx).index_select(0, idx)
+        if half == 1:
+            del octant  # release before the second padded volume sets the peak
         F = torch.fft.fftn(v)
         del v
         F *= w
@@ -703,20 +723,37 @@ def _cut(R: torch.Tensor, pos_px: torch.Tensor, bi: int, sign: float = 1.0, crop
     h = bi // 2
     bw = crop or bi
     i0 = torch.round(pos_px).long()
-    r = torch.arange(bi, device=dev) - h
     X = torch.empty((B, n, bw, bw // 2 + 1), dtype=torch.complex64, device=dev)
+    ky, kx = pp._grid(bi, bi, 1.0, dev)
+    if bw != bi:                                                 # (the cut's frequencies the crop keeps)
+        ky, kx = torch.cat([ky[:(bw + 1) // 2], ky[bi - bw // 2:]]), kx[:, :bw // 2 + 1]
+    d = pos_px - i0.float()                                                         # (B, n, 2)
+    px = torch.exp((2j * math.pi) * (kx[0] * d[..., 0, None])) * sign
+    py = torch.exp((2j * math.pi) * (ky[:, 0] * d[..., 1, None]))
+    if (R.is_cuda and R.dtype == torch.float32 and R.is_contiguous() and not R.requires_grad and not R.is_neg()
+            and ny > 0 and nx > 0 and i0.shape == (B, n, 2) and i0.device == dev
+            and px.shape == (B, n, bw // 2 + 1) and py.shape == (B, n, bw)
+            and 0 < B <= 65535 and 0 < bw <= bi and B * bi * (bi // 2 + 1) < 2**30
+            and 2**20 <= X.numel() < 2**30 and not torch.are_deterministic_algorithms_enabled()
+            and os.environ.get("CELERIS_POLISH_FUSED", "1") != "0"
+            and all(t.dtype == torch.complex64 and not t.requires_grad for t in (px, py))):
+        if gpu.sm80_or_newer(dev) and splat.enabled(R):
+            try:
+                splat.cut_frames(R, i0.contiguous(), bi, px.contiguous(), py.contiguous(), X)
+                return X
+            except Exception as exc:
+                if isinstance(exc, gpu.OutOfMemoryError) or _cuda_fault(exc):
+                    raise
+                gpu.kernel_fallback("polish cut", exc)
+    r = torch.arange(bi, device=dev) - h
     for i in range(n):
         ys = (i0[:, i, 1, None] + r[None]).clamp(0, ny - 1)                       # (B, bi)
         xs = (i0[:, i, 0, None] + r[None]).clamp(0, nx - 1)
         f = torch.fft.rfft2(R[i][ys[:, :, None], xs[:, None, :]], norm="forward")
         X[:, i] = f if bw == bi else pp.crop_half(f, bw, bw)
         del f
-    ky, kx = pp._grid(bi, bi, 1.0, dev)
-    if bw != bi:                                                 # (the cut's frequencies the crop keeps)
-        ky, kx = torch.cat([ky[:(bw + 1) // 2], ky[bi - bw // 2:]]), kx[:, :bw // 2 + 1]
-    d = pos_px - i0.float()                                                         # (B, n, 2)
-    X *= (torch.exp((2j * math.pi) * (kx[0] * d[..., 0, None])) * sign)[..., None, :]      # (B, n, 1, bw//2+1)
-    X *= torch.exp((2j * math.pi) * (ky[:, 0] * d[..., 1, None]))[..., None]                # (B, n, bw, 1)
+    X *= px[..., None, :]
+    X *= py[..., None]
     return X
 
 
@@ -863,11 +900,13 @@ class _TrackBand:
         self.lo_rows, self.lo_cols = box(lo)            # (indices into the box's rows)
         self.lo_mask = lo[self.lo_rows][:, :self.lo_cols]
 
-    def terms(self, X, ref):
+    def terms(self, X, ref, out=None):
         """G (B, n, rows, cols) = X conj(C P) wl on the box (zero outside the band)."""
         rb = ref.index_select(1, self.rows)[..., :self.cols]
-        G = X.index_select(2, self.rows)[..., :self.cols] * rb.conj()[:, None]       # (contiguous: _fit_tracks_box
-        G *= self.wl[None]                                                          # reshapes it without a copy)
+        # Gather only the columns we need. The box buffer is private to the fitter.
+        G = torch.index_select(X[..., :self.cols], 2, self.rows, out=out)
+        G *= rb.conj()[:, None]
+        G *= self.wl[None]
         return G
 
 
@@ -895,7 +934,6 @@ def _ramp_grad(M, cf, basis, ky, kx):
 def _ramp_grad_fused(g, cf, basis, ky, kx):
     """_ramp_grad by splat.ramp_grad (one fused kernel per step: G read once, nothing else in memory); g (B*n, rows,
     cols) complex."""
-    from . import splat
     B, n = cf.shape[0], basis.shape[0]
     d = torch.einsum("nk,bkx->bnx", basis, cf).reshape(B * n, 2)
     return torch.einsum("nk,bnx->bkx", basis, splat.ramp_grad(g, d, ky, kx).reshape(B, n, 2))
@@ -916,7 +954,6 @@ def _fused_ok(g, cf, basis, ky, kx) -> bool:
     constants). Not available (no Triton, CELERIS_POLISH_FUSED=0, a build or launch error): the matrix products, logged
     once; out of memory and device faults are raised (they are not the kernel's absence, and a fault poisons the
     context for every later kernel)."""
-    from . import splat
     if os.environ.get("CELERIS_POLISH_FUSED", "1") == "0" or not splat.enabled(g):
         return False
     key = (str(g.device), g.shape[1], g.shape[2])
@@ -967,6 +1004,50 @@ def _fit_tracks_box(G, tb: _TrackBand, basis, prior):
             opt.step()
         grad = M = None
     return cf
+
+
+class _TrackFitter:
+    """One worker, one set of immutable weights. Warm both gradient kernels on the first
+    full batch, then record all 120 steps once. Reuse the graph for the final partial batch.
+    """
+
+    def __init__(self, tb: _TrackBand, basis: torch.Tensor, prior: torch.Tensor, batch: int, spare: float) -> None:
+        self.args = tb, basis, prior
+        self.batch = batch
+        self.buffer = self.replay = None
+        self.enabled = bool(gpu.sm80_or_newer(basis.device) and os.getenv("CELERIS_POLISH_GRAPH", "1") != "0"
+                            and spare > 4 * batch * tb.wl.numel() * 8 + 256 * 2**20)
+
+    def __call__(self, X: torch.Tensor, ref: torch.Tensor) -> torch.Tensor:
+        full = self.enabled and len(X) == self.batch
+        with PROF("track_terms", X.device):
+            out = self.buffer[:len(X)] if self.buffer is not None and len(X) <= self.batch else None
+            G = self.args[0].terms(X, ref, out=out)
+        with PROF("fit_tracks", X.device):
+            # The graph starts from zero and each particle has its own fit.
+            # terms() filled the prefix of the captured buffer. The remaining
+            # rows are independent and their coefficients are discarded.
+            if (self.replay is not None and 0 < len(X) < self.batch <= 32
+                    and not torch.are_deterministic_algorithms_enabled()):
+                return self.replay()[:len(X)]
+            if not full:
+                return _fit_tracks_box(G, *self.args)
+            if self.buffer is None:
+                result = _fit_tracks_box(G, *self.args)
+                self.buffer = G
+                return result
+            if self.replay is None:
+                try:
+                    self.replay = gpu.capture_tensor(X.device, lambda: _fit_tracks_box(G, *self.args))
+                except gpu.OutOfMemoryError:
+                    raise
+                except RuntimeError as e:
+                    if _cuda_fault(e):
+                        raise
+                    self.enabled, self.buffer = False, None
+                    print(f"[polish] track graph unavailable ({e}), using eager steps", flush=True)
+                    return _fit_tracks_box(G, *self.args)
+            return self.replay()
 
 
 # --------------------------------------------------------------------------------------------- the job
@@ -1267,16 +1348,23 @@ def _movie_frames(project: Project, mc: Job, movie_id: int, frames=None, job: Jo
     fr = frames[None] if frames.ndim == 2 else frames
     a, b = pp.frame_window(mc.params, len(fr))      # the MotionCtf job's first_frame / last_frame (_motion: the same)
     fr = fr[a:b]
-    fr = np.ascontiguousarray(fr[:, ::-1]) if s.flip_y else fr
+    stored = st is not None and frames.ndim == 3 and len(st["shifts"]) == len(fr)
+    uploaded = stored and on_device is not None and tuple(on_device.shape) == tuple(fr.shape)
     orient = None
     use_gain = bool(s.gain) and not ge.gain_off(s.gain)     # ("none": the MotionCtf job applied no gain, nor does this)
+    if s.flip_y and not torch.is_tensor(fr):
+        # A pre-uploaded window is flipped on device below. A recorded gain
+        # orientation only needs the shape, so keep a host view in that case.
+        fr = fr[:, ::-1]
+        if not uploaded or (use_gain and (s.gain == ge.ESTIMATE or not mc.params.get("gain_orientation"))):
+            fr = np.ascontiguousarray(fr)
     if use_gain:
         orient = gain_orientation(project, job, mc, fr, log) if job is not None else mc.params.get("gain_orientation")
         if orient is None:
             raise ValueError(f"{mc.name} recorded no gain orientation: pass the job reading its movies")
-    if st is not None and frames.ndim == 3 and len(st["shifts"]) == len(fr):
+    if stored:
         src = None
-        if on_device is not None and tuple(on_device.shape) == tuple(fr.shape):
+        if uploaded:
             src = on_device
             if s.flip_y:                            # (torch.flip has no uint16 kernel: the same bits as int16)
                 src = (src.view(torch.int16).flip(1).view(src.dtype) if src.dtype == torch.uint16
@@ -1444,6 +1532,11 @@ def _decoders(devs, paths, eer: dict | None = None) -> int:
     decoded sizes); at least 2. paths: some of the job's movies."""
     from .engine import _host_available
     want = DECODERS if len(devs) == 1 else min(2 * len(devs), 8)
+    # With fast parallel TIFF strip decoding, a smaller lookahead can
+    # keep the GPU busy while holding fewer decoded movies in shared RAM.
+    cap = os.environ.get("CELERIS_POLISH_READERS", "")
+    if cap.isdecimal():
+        want = min(want, max(2, int(cap)))
     n = min(want, _cpus() // 2)
     size = max([_movie_bytes(p, eer) for p in paths] or [0])
     if size:
@@ -1555,6 +1648,15 @@ def _decoded_bytes(low: str, src, eer: dict | None) -> int:
     return 0
 
 
+def _tiff_page_allowance(count: int, available: float) -> int:
+    """Per-movie share of reclaimable OS file cache for two-pass polishing.
+    Leave large acquisitions on the streaming path, especially under cgroup limits.
+    """
+    if not count or not math.isfinite(available) or os.getenv("CELERIS_POLISH_PAGES", "1") == "0":
+        return 0
+    return int(min(4 * 2**30, available / 32) // count)
+
+
 class _MovieReader:
     """Decoded movies for the workers of one pass (multigpu.map_devices hands the movies out in the order of ids): from
     the one a worker asks for, `ahead` of them decode in the worker processes, and each worker waits for its own. The
@@ -1618,6 +1720,9 @@ class _Upload:
 
     def __init__(self, reader: _MovieReader, ids, dev, window=None, log=print, limit: int | None = None):
         import queue
+        from concurrent.futures import ThreadPoolExecutor
+        self._cleanup = ThreadPoolExecutor(max_workers=1, thread_name_prefix="polish-unmap")
+        self._pending = None
         self.limit = limit                              # bytes the memory plan left for a movie ahead (None: no plan)
         self.reader, self.ids, self.dev, self.window, self.log = reader, [int(m) for m in ids], dev, window, log
         self.q, self.slot, self.stop = queue.Queue(), threading.Semaphore(1), threading.Event()
@@ -1641,6 +1746,7 @@ class _Upload:
             except BaseException:                       # noqa: BLE001 - never leave the worker waiting on this movie
                 t = None
             self.q.put((m, blk, fr, t, None))
+            del blk, fr, t  # the queue owns the upload while we wait for a slot
 
     def _upload(self, m: int, fr: np.ndarray):
         """The frames of movie m that _movie_frames uses, on the GPU (None: on the host)."""
@@ -1693,9 +1799,22 @@ class _Upload:
             self._ev[b].record(self.stream)
         return out.view(torch.from_numpy(fr[:0]).dtype).view(fr.shape)
 
+    def release(self, blk: Any) -> None:
+        """Unmap the consumed movie while kernels for that movie are submitted."""
+        from .pipeline import _release
+        if blk is not None:
+            self._pending = self._cleanup.submit(_release, blk)
+
+    def _drain(self) -> None:
+        if self._pending is not None:
+            pending, self._pending = self._pending, None
+            pending.result()
+
     def get(self, m: int):
         """(shared block, frames on the host, frames on the GPU or None) of movie m (the next in the order)."""
         from .pipeline import _release
+        # Finish the previous unmap before opening another decode slot.
+        self._drain()
         k, blk, fr, t, err = self.q.get()
         self.slot.release()
         if k != int(m) or err is not None:
@@ -1720,6 +1839,8 @@ class _Upload:
             self.slot.release()
             if blk is not None:
                 _release(blk)
+        self._cleanup.shutdown()
+        self._drain()
 
 
 class _Writer:
@@ -1742,6 +1863,7 @@ class _Writer:
                     self.done(*x)
                 except BaseException as e:              # noqa: BLE001 - raised on the worker's thread
                     self.err = e
+            del x  # release the images before waiting for the next movie
 
     def put(self, m, r):
         if self.err is not None:
@@ -1758,6 +1880,74 @@ class _Writer:
                 print(f"[polish] writing the particles failed too: {type(self.err).__name__}: {self.err}", flush=True)
 
 
+def _polish_sum(x: torch.Tensor, weights: torch.Tensor | None, px: torch.Tensor, py: torch.Tensor) -> torch.Tensor:
+    """Move frames along fitted tracks and sum. Defocus-corrected inputs are already weighted."""
+    b, n, h, w = x.shape
+    if (weights is not None and x.is_cuda and 4 <= n <= 48 and n % 4 == 0
+            and 4_000_000 <= x.numel() < 2**30 and weights.shape == (n, h, w)
+            and px.shape == (b, n, w) and py.shape == (b, n, h)
+            and weights.dtype == torch.float32 and x.dtype == px.dtype == py.dtype == torch.complex64
+            and all(t.device == x.device and t.is_contiguous() and not t.requires_grad
+                    and not t.is_conj() and not t.is_neg() for t in (x, weights, px, py))
+            and os.environ.get("CELERIS_POLISH_FUSED", "1") != "0"
+            and not torch.are_deterministic_algorithms_enabled()):
+        if gpu.sm80_or_newer(x.device) and splat.enabled(x):
+            with gpu.optional_kernel("polished frame sum", fallback_on_oom=True):
+                return splat.polish_sum(x, weights, px, py)
+    if weights is not None:
+        x.mul_(weights[None])
+    x *= px[..., None, :]
+    x *= py[..., None]
+    return x.sum(1)
+
+
+class _OpticalCorrection:
+    """One immutable fit per worker. Only full batches share graph storage."""
+
+    def __init__(self, fit: OpticsFit, box_a: float, batch: int, spare: float) -> None:
+        self.fit, self.box_a, self.batch = fit, box_a, batch
+        self.spare = spare
+        self.apply = self.replay = self.images = self.groups = None
+        self.enabled = os.getenv("CELERIS_POLISH_GRAPH", "1") != "0"
+
+    def __call__(self, img: torch.Tensor, group: torch.Tensor | np.ndarray) -> torch.Tensor:
+        from .optics import _image_correction
+
+        n, b, _ = img.shape
+        # Allow for 44 complex Taylor grids, group phases, static input
+        # and output batches, FFT work areas and the track graph.
+        budget = b * b * (256 + 4 * len(self.fit.odd) + 40 * self.batch) + (512 << 20)
+        if (self.enabled and img.is_cuda and img.dtype == torch.float32 and not img.requires_grad
+                and 0 < n <= self.batch <= 64 and 64 <= b <= 512 and self.spare > budget
+                and not torch.is_autocast_enabled() and not torch.are_deterministic_algorithms_enabled()
+                and gpu.sm80_or_newer(img.device) and splat.enabled(img)):
+            try:
+                if self.apply is None:
+                    self.apply = _image_correction(self.fit, self.box_a, b, img.device, reuse=True)
+                if n != self.batch:
+                    return self.apply(img, group)
+                if self.images is None:
+                    # Warm the FFT plans and the fused kernel before capture.
+                    result = self.apply(img, group)
+                    self.images = torch.empty_like(img)
+                    self.groups = torch.empty(n, dtype=torch.long, device=img.device)
+                    return result
+                self.images.copy_(img)
+                self.groups.copy_(torch.as_tensor(group))
+                if self.replay is None:
+                    self.replay = gpu.capture_tensor(img.device, lambda: self.apply(self.images, self.groups))
+                return self.replay()
+            except gpu.OutOfMemoryError:
+                raise
+            except Exception as exc:
+                if _cuda_fault(exc):
+                    raise
+                self.apply = self.replay = self.images = self.groups = None
+                self.enabled = False
+                gpu.kernel_fallback("polish optical correction", exc)
+        return correct_images(img, self.fit, self.box_a, group)
+
+
 class _Worker:
     """One device's share of a Polish job, one per worker thread (multigpu.map_devices): the half maps built on its device,
     the frequency grids, the references (Volume.mag is set while projecting: never shared between threads) and, for the
@@ -1770,6 +1960,7 @@ class _Worker:
         bi, box_a = c.bw, c.box_a           # (the spectra's working grid: the cuts cropped to it, _cut crop)
         plans = getattr(c, "plans", None) or {}
         plan = plans.get(str(dev)) or (next(iter(plans.values())) if plans else None)
+        self.spare = plan.free - plan.planned if plan is not None else 0
         self.batch = plan.batch if plan is not None else c.s.batch
         apix_w = c.mic_apix if bi == c.bi else c.box_a / bi
         self.vols = _half_maps(c.project, c.rj, bi, apix_w, c.max_res, dev, c.s.cls,
@@ -1856,10 +2047,18 @@ class _Worker:
         out.append((self.reference(j, dz=50.0) - self.reference(j, dz=-50.0)))
         return torch.stack(out, 1)
 
-    def batches(self, mic, sel, cached=None, other: bool = False, ctf: bool = True):
+    def batches(self, mic, sel, cached=None, other: bool = False, ctf: bool = True, *, need_ref=True):
         """Per batch of the movie's particles: (indices, frame spectra X (B, n, bi, bh), reference C*P (B, bi, bh)).
         cached: the batches' spectra kept from the first pass, [(indices, float16 view_as_real spectra)]; other: the
-        references from the other half map (the bayesian search's held-out score); ctf False: P without the CTF."""
+        references from the other half map (the bayesian search's held-out score); ctf False: P without the CTF.
+        With tracks already fitted, need_ref=False skips the projection and returns None in its place."""
+
+        def projection(j: torch.Tensor | np.ndarray) -> torch.Tensor | None:
+            if not need_ref:
+                return None
+            with PROF("reference", dev):
+                return self.reference(j, other=other, ctf=ctf)
+
         dev = self.dev
         if cached is not None:              # (cut as pass 1's device did: this device's plan may allow fewer)
             for jc, Xc in cached:
@@ -1867,8 +2066,7 @@ class _Worker:
                     j, Xh = jc[i:i + self.batch], Xc[i:i + self.batch]
                     with PROF("cache_to_gpu", dev):
                         X = torch.view_as_complex(Xh.to(dev).float())
-                    with PROF("reference", dev):
-                        ref = self.reference(j, other=other, ctf=ctf)
+                    ref = projection(j)
                     yield j, X, ref
                     X = ref = None          # (not held while the next batch is made: BATCH_BYTES)
             return
@@ -1880,8 +2078,7 @@ class _Worker:
             with PROF("cut", dev):
                 pos = _frame_positions(mic, c.P["centre"][j], dev)
                 X = _cut(R, pos, c.bi, c.sgn, crop=c.bw if c.bw != c.bi else None)
-            with PROF("reference", dev):
-                ref = self.reference(j, other=other, ctf=ctf)
+            ref = projection(j)
             yield j, X, ref
             X = ref = None                  # (not held while the next batch is cut: BATCH_BYTES)
         del R
@@ -1925,9 +2122,12 @@ class _Worker:
         self.prior = torch.tensor([s.sigma_c0_a, s.sigma_c1_a, s.sigma_c2_a], device=dev) ** -2
         self.ky_1, self.kx_1 = fy / box_a, fx / box_a                                  # 1/A
         self.tband = _TrackBand(self.wl_full, band, box_a / max(10.0, 2 * c.max_res), fy, fx, box_a)
+        self.fit_tracks = _TrackFitter(self.tband, self.basis, self.prior, self.batch, self.spare)
         self.wsum = w[:, shell]                                                        # (n, bi, bh)
         from .particleimage import background_ring
         self.bg = background_ring(box, c.out_apix, c.particle_a, dev)      # (the stored-image path: particleimage.py)
+        fit = c.P["optics_fit"]
+        self.correction = None if fit is None else _OpticalCorrection(fit, box * c.out_apix, self.batch, self.spare)
         self.weighted = True
         return self
 
@@ -1939,8 +2139,8 @@ class _Worker:
         bi, box, box_a, max_res = c.bw, c.box, c.box_a, c.max_res
         band = self.band
         sel = np.flatnonzero(P["movie"] == m)
-        ofit = P["optics_fit"]
-        imgs, new_c, trk, mvd, coef = [], [], [], [], []
+        imgs, written = None, 0
+        new_c, trk, mvd, coef = [], [], [], []
         field_rms, warp = None, None
 
         def polished(j, X, d, cf, dz=None):
@@ -1950,17 +2150,22 @@ class _Worker:
         def _polished(j, X, d, cf, dz=None):
             """The polished images of batch j: frames moved back along d (B, n, 2) A (by -d), weighted, summed; dz (B, n)
             A, host: each frame's defocus offset (defocus_frames), its CTF taken to the particle's before the sum."""
+            nonlocal imgs, written
             trk.append((d - d.mean(1, keepdim=True)).pow(2).sum(-1).mean(1).sqrt().cpu().numpy())
             mvd.append(d.mean(1).norm(dim=-1).cpu().numpy())
             coef.append(cf.reshape(len(j), 6).cpu().numpy())
             # the frames moved by -d: exp(2 pi i k.d) as its column and row factors (_cut), weighted and summed
-            Y = X * self.wsum[None]
+            # batches() yields fresh spectra, including when unpacking the host cache.
+            # This is their last use, so avoid another full particle-by-frame allocation.
+            weights = self.wsum
             moved = None if dz is None else np.flatnonzero(np.any(dz != 0, axis=1))
             if moved is not None and len(moved):        # (particles whose frames all keep its defocus: not touched)
                 from .framedefocus import correction
+                X.mul_(weights[None])
+                weights = None
                 # the oscillation alone: a B-factor envelope / scale in the rows would put C C_n and sum rho C_m^2
                 # far under beta at high resolution (E^2 ~ 0.002 at 2 A for B 150), r -> 1 where it should act
-                rows_all, n_ = self.ctf_rows(j).clone(), Y.shape[1]
+                rows_all, n_ = self.ctf_rows(j).clone(), X.shape[1]
                 rows_all[:, 4], rows_all[:, 5] = 0.0, 1.0
                 for q in range(0, len(moved), 2):       # (two particles at a time: n frames' CTFs on the whole grid)
                     b = torch.as_tensor(moved[q:q + 2], device=dev)
@@ -1971,22 +2176,30 @@ class _Worker:
                     rn[..., 1] += z
                     Cn = ctf_2d(rn.reshape(-1, rows.shape[1]), P["optics"], self.fy, self.fx, box_a, bfactor=False)
                     Cn = Cn.reshape(len(b), n_, *Cn.shape[1:])
-                    Y[b] *= correction(ctf_2d(rows, P["optics"], self.fy, self.fx, box_a, bfactor=False), Cn,
+                    X[b] *= correction(ctf_2d(rows, P["optics"], self.fy, self.fx, box_a, bfactor=False), Cn,
                                        self.rho)
                     del Cn
-            Y *= torch.exp((2j * math.pi) * (d[..., 0, None] * self.kx_1))[..., None, :]
-            Y *= torch.exp((2j * math.pi) * (d[..., 1, None] * self.ky_1))[..., None]
-            S = Y.sum(1)
-            del Y
+            # The track fit can return a frame-major view. Pack two offsets per
+            # frame here so both much larger phase arrays are particle-major.
+            d = d.contiguous()
+            px = torch.exp((2j * math.pi) * (d[..., 0, None] * self.kx_1))
+            py = torch.exp((2j * math.pi) * (d[..., 1, None] * self.ky_1))
+            S = _polish_sum(X, weights, px, py)
+            del px, py
             if bi != box:
                 S = pp.crop_half(S, box, box)
             im = torch.fft.irfft2(S, s=(box, box), norm="forward")
-            if ofit is not None:
-                im = correct_images(im, ofit, box * c.out_apix, P["optics_group"][j])
+            if self.correction is not None:
+                im = self.correction(im, P["optics_group"][j])
             im = pim.normalise(im, self.bg)
             if c.box_keep != box:           # refocus: x its plain CTF in the window, the compact box kept
                 im = pim.refocus_cut(im, pim.refocus_rows(P["ctf"][j], dev), P["optics"], c.out_apix, c.box_keep)
-            imgs.append(im.cpu().numpy())
+            # Each batch is already in output order. Copy once, preserving
+            # the result dtype even when a larger refocus window was used.
+            if imgs is None:
+                imgs = pim.host_stack(len(sel), im.shape[-1], im.device, im.dtype)
+            imgs[written:written + len(j)].copy_(im)
+            written += len(j)
             new_c.append(P["centre"][j])                    # the particle is there: the frames moved back by all of d
 
         bt = self.batches(mic, sel, kept)
@@ -2035,7 +2248,7 @@ class _Worker:
                 with PROF("defocus_frames", dev):
                     dz_all, dome = self.defocus_frames(mic, sel, kept, d_f + d_tr, xy_px, half_, s.seed + int(m))
             at = 0
-            for j, X, _ in self.batches(mic, sel, kept):
+            for j, X, _ in self.batches(mic, sel, kept, need_ref=False):
                 with torch.no_grad():
                     k = slice(at, at + len(j))
                     polished(j, X, torch.as_tensor(d_f[k] + d_tr[k], device=dev, dtype=torch.float32),
@@ -2043,18 +2256,16 @@ class _Worker:
                 at += len(j)
                 X = None
             bt = ()
-        basis, prior = self.basis, self.prior
+        basis = self.basis
         for j, X, ref in bt:
-            with PROF("track_terms", dev):
-                G = self.tband.terms(X, ref)                                        # (B, n, rows, cols)
-            with PROF("fit_tracks", dev):
-                cf = _fit_tracks_box(G, self.tband, basis, prior)
-            del G
+            cf = self.fit_tracks(X, ref)
             with torch.no_grad():
                 polished(j, X, torch.einsum("nk,bkx->bnx", basis, cf), cf)
             X = ref = cf = None
         if len(sel):
-            imgs, new_c = np.concatenate(imgs), np.concatenate(new_c)
+            if written != len(sel):
+                raise RuntimeError(f"polished {written} of {len(sel)} selected particles")
+            imgs, new_c = imgs.numpy(), np.concatenate(new_c)
             trk, mvd = np.concatenate(trk).astype(np.float32), np.concatenate(mvd).astype(np.float32)
             coef = np.concatenate(coef).astype(np.float32)
         else:
@@ -2289,19 +2500,31 @@ def run_polish(project: Project, job, log=print) -> dict:
         made[slot] = _Worker(d, c, slot)
         return made[slot]
 
+    def host_movie(m: int) -> np.ndarray:
+        return pp.read_movie(path_of(m), **eer)
+
     def frames(reader, m, d):
         with PROF("decode_wait"):
             if isinstance(reader, _Upload):
                 blk, fr, on_dev = reader.get(m)
             else:
                 (blk, fr), on_dev = reader.get(m), None
+                if torch.is_tensor(fr):
+                    window = upload_window(m, fr)
+                    if window is None:
+                        fr = host_movie(m)
+                    else:
+                        on_dev = fr[slice(*window)]
         n_raw[int(m)] = int(fr.shape[0]) if fr.ndim == 3 else 1
         try:
             with PROF("movie_frames", d):
                 return _movie_frames(project, mc, m, fr, job=job, log=log, on_device=on_dev)
         finally:
             fr = on_dev = None
-            _release(blk)                               # (on the GPU by now: the shared block goes)
+            if isinstance(reader, _Upload):
+                reader.release(blk)
+            else:
+                _release(blk)
 
     def upload_window(m, fr):
         """The frames _movie_frames will use of movie m (the frame window), or None: no stored motion (the motion
@@ -2312,9 +2535,21 @@ def run_polish(project: Project, job, log=print) -> dict:
         a, b = pp.frame_window(mc.params, len(fr))
         return (a, b) if st is not None and len(st["shifts"]) == b - a else None
 
-    def feed(ids):
+    def feed(ids, retain_tiff_bytes=0):
         """The movies of a pass: decoded ahead (_MovieReader) and, on one GPU, uploaded ahead (_Upload)."""
-        r = _MovieReader(pool, path_of, ids, n_dec, eer)
+        manifest = os.environ.get("CELERIS_VERIFIED_TIFF")
+        if manifest and not multi and mc.params.get("gain") != ge.ESTIMATE:
+            if gpu.sm80_or_newer(dev) and (not mc.params.get("gain") or mc.params.get("gain_orientation")):
+                from .nvcomp_tiff import Reader
+                try:
+                    r = Reader(path_of, ids, manifest, dev, host_movie, log)
+                except OSError as exc:
+                    log(f"[polish] cannot open TIFF verification list ({exc}), using host decoder")
+                else:
+                    log(f"[polish] nvCOMP enabled for verified TIFFs ({len(ids)} movies)")
+                    return r, r
+        options = dict(eer, retain_tiff_bytes=retain_tiff_bytes) if retain_tiff_bytes else eer
+        r = _MovieReader(pool, path_of, ids, n_dec, options)
         try:
             up = plans[str(dev)].upload
             return r, (_Upload(r, ids, dev, window=upload_window, log=log, limit=up if up > 0 else None)
@@ -2381,7 +2616,9 @@ def run_polish(project: Project, job, log=print) -> dict:
             if kept is not None:
                 cache[m] = kept
 
-        movie_reader, reader = feed(stat_ids)
+        # With cached cuts the second pass can skip movies. Only retain pages for a guaranteed reread.
+        allowance = _tiff_page_allowance(len(stat_ids), _host_available()) if budget == 0 else 0
+        movie_reader, reader = feed(stat_ids, allowance)
         try:
             multigpu.map_devices(devs, [int(m) for m in stat_ids], first, first_done, init=worker)
         except BaseException as e:
@@ -2984,8 +3221,8 @@ def _warp_summary(job: Job, rows: dict) -> dict:
 
 
 def _figure(path, B_rel, scale, w, box_a, track_rms, title_, **extra):
-    from .plotstyle import themed
-    themed(_draw)(path, B_rel, scale, w, box_a, track_rms, title_, **extra)
+    from .plotstyle import themed_report
+    themed_report(_draw, path, B_rel, scale, w, box_a, track_rms, title_, **extra)
 
 
 def _draw(path, B_rel, scale, w, box_a, track_rms, title_, a_raw=None, a_mod=None, gain=None, moved=None,
@@ -3097,8 +3334,8 @@ def tracks_figure(project: Project, job, n_frames: int, title_: str = "", n_mic:
                              apix=apix * f_, centre=xy if refined else xy - tr.mean(1), tracks=tr))
     if not examples:
         return None
-    from .plotstyle import themed
-    themed(_draw_tracks)(job.out("tracks.png"), examples, title_ or job.name)
+    from .plotstyle import themed_report
+    themed_report(_draw_tracks, job.out("tracks.png"), examples, title_ or job.name)
     return job.out("tracks.png")
 
 

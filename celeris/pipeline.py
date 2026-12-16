@@ -27,7 +27,6 @@ import math
 import queue
 import re
 import socket
-import sys
 import threading
 import time
 import zlib
@@ -42,6 +41,8 @@ import pandas as pd
 import torch
 
 from . import gpu
+from .movieio import _release
+from .movie_worker import _decode_shm, _init_decoder, _noop, _unreadable, _WIN_HANDLES, _WORKER_SHM  # noqa: F401
 from . import curate
 from . import gainest as ge
 from . import picking as pk
@@ -71,7 +72,7 @@ from .pipeline_movie import (  # noqa: F401
     save_regions, regions_for, _ThreadDict, _gain_cache, _mem, _mem_picks, _mem_regions, _mem_ctf, _mem_write, _n_live,
     _pick_writes, _n_seen, kept_figure, drop_kept_figures, figure_run, end_figure_run,
     figure_is_current, render_current, _fig_token, _fig_error,
-    _SAMPLE, _live_figure, _live_figure_, _sel_cache, _rc_cache, _Writer, _release, _release_name, _io,
+    _SAMPLE, _live_figure, _live_figure_, _sel_cache, _rc_cache, _Writer, _release_name, _io,
     _load_mic, read_ahead, drop_ahead, extract_reads, picks_pending, current_picks, _jk, HALVES_APIX_A, _halves_n, halves_path, keep_halves_of, _keep_halves, _halves_binned, _cpu, gain_for,
     _gain_for, movie_gain, _flush_check, fixed_pattern_path, _fixed_pattern_writer, window_verdict,
     fixed_pattern_summary, gain_line, GAIN_REPORT, _gain_reported, gain_report, gain_defects_summary, no_ctf_fit,
@@ -773,138 +774,6 @@ def overview(project: Project, job) -> str:
     return path
 
 
-_WORKER_SHM: list = []      # Windows: (block, offset of its ack byte) a worker keeps open until the parent opened it
-_WIN_HANDLES = sys.platform == "win32"      # a named mapping lives only while some process has a handle open (Windows)
-
-
-def _drop_acked():
-    """Close the worker's handles of blocks the parent has opened (it set their ack byte, _open_decoded)."""
-    keep = []
-    for shm, at in _WORKER_SHM:
-        try:
-            acked = shm.buf[at] != 0
-        except (TypeError, ValueError, IndexError):     # (closed already)
-            acked = True
-        if acked:
-            try:
-                shm.close()
-            except Exception:                            # noqa: BLE001 - the handle goes with the worker anyway
-                pass
-        else:
-            keep.append((shm, at))
-    _WORKER_SHM[:] = keep
-
-
-# modules whose exceptions mean "this file could not be decoded" (a damaged or cut movie), not a bug in the reading code
-_DECODER_MODULES = ("imagecodecs", "tifffile", "zlib", "lzma", "bz2", "gzip", "zstandard", "mrcfile", "lzw")
-
-
-def _unreadable(e: BaseException) -> OSError | None:
-    """A movie-reading worker's error as an OSError the parent skips the movie on, or None: raise e as it is.
-
-    Converted: an error the parent could not receive (it does not pickle back: imagecodecs.ImcdError, a corrupt LZW
-    strip of a TIFF - 'attribute lookup ImcdError on imagecodecs failed' made the pool report a PicklingError and one
-    damaged movie failed the whole MotionCtf job, "reading movies failed"), and a decoder's own error class (a module
-    of _DECODER_MODULES), and an IndexError / KeyError / struct.error raised inside such a module. Left as they are: OSError / ValueError / EOFError that pickle (the parent skips them already),
-    builtin programming errors (TypeError, KeyError, AttributeError, ...: a bug must fail the job, not skip every
-    movie), MemoryError and interrupts."""
-    import pickle
-    if not isinstance(e, Exception) or isinstance(e, MemoryError):
-        return None
-    try:
-        pickle.loads(pickle.dumps(e))
-    except Exception:                                # noqa: BLE001 - it cannot reach the parent as it is
-        return OSError(f"cannot decode it ({type(e).__name__}: {e})")
-    mod = (type(e).__module__ or "").split(".")[0].lstrip("_")
-    if mod in _DECODER_MODULES and not isinstance(e, (OSError, ValueError, EOFError)):
-        return OSError(f"cannot decode it ({type(e).__name__}: {e})")
-    import struct
-    if isinstance(e, (LookupError, struct.error)):    # an index / offset error raised inside a decoder on a damaged
-        tb = e.__traceback__                         # file (tifffile on a TIFF whose page table was cut: IndexError
-        while tb is not None and tb.tb_next is not None:     # 'list index out of range', E2 panel); the
-            tb = tb.tb_next                          # same error class raised by our own code still propagates
-        where = (tb.tb_frame.f_globals.get("__name__") or "") if tb is not None else ""
-        if where.split(".")[0].lstrip("_") in _DECODER_MODULES:
-            return OSError(f"cannot decode it ({type(e).__name__} in {where}: {e})")
-    return None
-
-
-def _decode_shm(path: str, eer_grouping: int = 40, eer_upsampling: int = 1, raw=None, movie_read=None):
-    """Decode a movie in a worker process straight into shared memory: (name, shape, dtype). TIFF decoding is
-    Python-heavy (tifffile iterates over strips; threads per movie: pp.tiff_workers); in another process it does not
-    compete with the GPU loop. EER: the MotionCtf job's fractions (pp.eer_args). raw = (name, size): the file's bytes,
-    read by the caller's disk reader into that shared block (movieio: a spinning disk read one file at a time) -
-    decoded from there, the same frames; without it this process reads the file itself (movie_read: decided by the
-    caller)."""
-    from multiprocessing import shared_memory
-    from . import pathmap
-    if raw is None:                                  # (a project made on WSL opened on Windows, or the reverse)
-        path = pathmap.located(path, "movie")
-    extra = 1 if _WIN_HANDLES else 0                 # (Windows: one byte after the frames, the parent's ack)
-    if _WIN_HANDLES:
-        _drop_acked()
-    shm = out = None
-    from . import movieio
-
-    def alloc(shape, dt):
-        nonlocal shm, out
-        if shm is not None:                      # (a compact decode met a count above 255: movieio.tiff_into)
-            out = None
-            _release(shm)
-        shm = movieio.new_shared(int(np.prod(shape)) * dt.itemsize + extra, owner=os.getppid())
-        out = np.ndarray(shape, dt, buffer=shm.buf)
-        return out
-    try:
-        if raw is not None:
-            blk = shared_memory.SharedMemory(name=raw[0])
-            try:
-                view = blk.buf[:int(raw[1])]
-                try:
-                    a = movieio.decode(path, view, eer_grouping, eer_upsampling, alloc=alloc)
-                finally:
-                    view.release()
-                if out is None:                      # (EER / MRC: decoded to an array of their own)
-                    alloc(a.shape, a.dtype)
-                    out[...] = a
-                del a
-            finally:
-                try:
-                    blk.close()                      # (the caller unlinks it)
-                except BufferError:
-                    pass
-        elif path.lower().endswith((".tif", ".tiff")):
-            import tifffile
-            with tifffile.TiffFile(path) as tf:
-                movieio.tiff_into(tf, alloc, pp.tiff_workers(tf))    # (counts that fit: uint8, half the memory)
-            pp.drop_cache(path)                      # read once: its pages out of the page cache (read_movie too)
-        else:
-            a = pp.read_movie(path, eer_grouping, eer_upsampling, movie_read="parallel")
-            alloc(a.shape, a.dtype)
-            out[...] = a
-    except BaseException as e:                   # e.g. a truncated movie: its block goes too (it stayed in /dev/shm
-        out = None                               # until the job's process ended, a movie's size each)
-        if shm is not None:
-            _release(shm)
-        unreadable = _unreadable(e)
-        if unreadable is not None:
-            raise unreadable from None
-        raise
-    res = (shm.name, out.shape, out.dtype.str)
-    nbytes = out.nbytes
-    del out
-    if _WIN_HANDLES:
-        # On Windows a named mapping is destroyed when its last handle closes, and the parent opens it some time after this
-        # returns (the reader keeps two movies decoding ahead, so this worker may finish the next one first). The handle stays
-        # open until the parent says it has its own: the ack byte after the frames (_open_decoded). Finishing another decode
-        # is no such sign. Handles the parent never acknowledges (a run that stopped) close when the worker ends.
-        shm.buf[nbytes] = 0
-        _WORKER_SHM.append((shm, nbytes))
-        _drop_acked()
-    else:
-        shm.close()
-    return res
-
-
 def _open_decoded(name: str, shape, dt: str):
     """The parent's side of _decode_shm: (block, frames). On Windows it then sets the ack byte after the frames, which tells the
     worker that its own handle may close (the mapping now lives on this process's handle)."""
@@ -922,39 +791,10 @@ def _open_decoded(name: str, shape, dt: str):
     return shm, a
 
 
-def _noop():
-    return None
-
-
 def _free_decoded(fut):
     """A done callback: the shared block of a decode nobody will take freed."""
     if not fut.cancelled() and fut.exception() is None:
         _release_name(fut.result()[0])
-
-
-def _die_with_parent():
-    """A decode worker ends when its job's process does (Linux: PR_SET_PDEATHSIG; elsewhere a thread that waits for the
-    parent): killed for memory, the job's workers lived on, holding their memory (a fault replay: three
-    orphans of 350 MB each; Windows: every worker of a job that was stopped)."""
-    import sys
-    if not sys.platform.startswith("linux"):
-        import multiprocessing as mp
-        from multiprocessing.connection import wait
-        parent = mp.parent_process()
-        if parent is not None:
-            def watch():
-                wait([parent.sentinel])              # (a process handle on Windows, a pipe's end on macOS)
-                os._exit(1)
-            threading.Thread(target=watch, name="parent-watch", daemon=True).start()
-        return
-    try:
-        import ctypes
-        import signal
-        ctypes.CDLL("libc.so.6", use_errno=True).prctl(1, int(signal.SIGKILL))     # PR_SET_PDEATHSIG
-        if os.getppid() == 1:                        # (the parent already gone)
-            os._exit(1)
-    except (OSError, AttributeError):
-        pass
 
 
 def _decode_pool(n: int):
@@ -965,13 +805,17 @@ def _decode_pool(n: int):
     import multiprocessing as mp
     import sys
     from concurrent.futures import ProcessPoolExecutor
+    from .polish import _cpus
+    # Leave CPU capacity for the job and share the rest across decoder processes.
+    row_workers = max(1, min(8, _cpus() // (2 * n)))
     main = sys.modules["__main__"]
     f = getattr(main, "__file__", None)
     hide = f is not None
     if hide:
         del main.__file__
     try:
-        pool = ProcessPoolExecutor(n, mp_context=mp.get_context("spawn"), initializer=_die_with_parent)
+        pool = ProcessPoolExecutor(n, mp_context=mp.get_context("spawn"), initializer=_init_decoder,
+                                   initargs=(row_workers,))
         for fu in [pool.submit(_noop) for _ in range(n)]:
             fu.result()
     finally:
@@ -1078,9 +922,8 @@ def _movie_bytes(project: Project, mc: Job) -> float:
                 dt = np.dtype(ser.dtype)
                 size = dt.itemsize
                 if dt.kind in "ui" and size >= 2 and len(ser.shape) == 3:
-                    n = int(ser.shape[0])                # (first, middle and last frame: one alone judged a movie
-                    look = [tf.pages[i].asarray() for i in sorted({0, n // 2, n - 1})]   # whose later counts
-                    if all(f.max() <= 255 and f.min() >= 0 for f in look):              # do not fit)
+                    from .movieio import sample_byte_counts
+                    if sample_byte_counts(tf):
                         size = 1
                 one = float(np.prod(ser.shape)) * size
         elif p and p.lower().endswith((".mrc", ".mrcs")):
@@ -1115,6 +958,17 @@ def _raw_ahead_bytes(small: str = "") -> float:
     except Exception:                                # noqa: BLE001 - unknown: the cap alone
         free = 0.0
     return min(RAW_AHEAD_GB * 1e9, RAW_AHEAD_SHARE * free) if free > 0 else 0.0
+
+
+
+def _motion_tiff_allowance(mc: Job | None, count: int, small: str | bool) -> int:
+    """For a planned Polish, let the OS keep bounded, reclaimable TIFF pages."""
+    if (not count or mc is None or small or mc.params.get("live") or mc.params.get("refit_from")
+            or os.environ.get("CELERIS_MOTION_PAGES") != "1"):
+        return 0
+    from .engine import _host_available
+    from .polish import _tiff_page_allowance
+    return _tiff_page_allowance(count, _host_available())
 
 
 def _read_depth(project: Project, jobs: list[Job]) -> tuple[int, int, str]:
@@ -2572,6 +2426,9 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
     lost: dict = {}                                  # movie -> pools that broke while reading it
     order = {m: n for n, m in enumerate(todo)}       # (the reader's order: the earliest pending one broke the pool)
 
+    allowance = _motion_tiff_allowance(mc, len(paths), small)
+    read_options = dict(retain_tiff_bytes=allowance) if allowance else {}
+
     def submit(k):
         if lost.get(k, 0) >= 2:                      # skipped as unreadable (the GPU loop logs it)
             from concurrent.futures import Future
@@ -2580,7 +2437,7 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
             return
         for attempt in range(3):
             try:
-                futs[k] = fetch.submit(paths[k], **pp.eer_args(mc.params))
+                futs[k] = fetch.submit(paths[k], **pp.eer_args(mc.params), **read_options)
                 return
             except BrokenProcessPool:
                 renew()

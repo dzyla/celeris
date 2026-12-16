@@ -41,6 +41,8 @@ they are reported only.
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator, Sequence
+from typing import TYPE_CHECKING
 import math
 import os
 import re
@@ -53,6 +55,9 @@ import torch
 from . import gpu
 from .clock import since
 from .engine import TWO_PI, Optics
+
+if TYPE_CHECKING:
+    from .abinitio import Volume
 
 ODD = ("shift_x", "shift_y", "coma_x", "coma_y", "trefoil_x", "trefoil_y")
 EVEN = ("defocus", "astig_x", "astig_y", "spherical", "astig4_x", "astig4_y", "tetrafoil_x", "tetrafoil_y")
@@ -671,7 +676,10 @@ def batch_rows(dev, per_row: float, cap: int, share: float = FIT_SHARE, reserve:
         free = max(0.0, budget - float(reserve))
     else:
         from . import abinitio as ab
-        free = max(0.0, ab._free(dev) - float(reserve))
+        # If uncached memory covers the largest allowed batch, flushing the
+        # allocator cannot change the choice. Preserve the low-memory retry.
+        limit = float(reserve) + cap * max(per_row, 1) / share if share > 0 else math.inf
+        free = max(0.0, ab._budget_for(dev, limit) - float(reserve))
     return int(max(min(cap, MIN_ROWS), min(cap, share * free // max(per_row, 1))))
 
 
@@ -711,6 +719,75 @@ def batched(n: int, rows: int, work, add=None, log=None, what: str = "", on_oom=
 
 
 # --------------------------------------------------------------------------------------------- the data
+class ProjectionBand:
+    """The same frequency selection for optics fitting and the defocus search.
+    Keep only indices here, so releasing the half maps still releases their memory.
+    """
+
+    def __init__(self, vols: Sequence[Volume], band: torch.Tensor, zeta: torch.Tensor | None = None) -> None:
+        self.band = band
+        self.indices = torch.nonzero(band.flatten()).flatten()
+        self.keep = self._reference_mask(vols)
+        self.cap = zeta[band] if zeta is not None and self.keep is not None else zeta
+
+    def _reference_mask(self, vols: Sequence[Volume]) -> torch.Tensor | None:
+        """Cropping rows and columns preserves band order. A selection including
+        padded zeros or a custom projector still needs the full projection.
+        """
+        from .abinitio import Volume
+        from .polish import _BandVolume
+        if not vols or not all(isinstance(v, (Volume, _BandVolume)) for v in vols):
+            return None
+        sizes = {getattr(v, "vol", v).b for v in vols}
+        if len(sizes) != 1:
+            return None
+        b = sizes.pop()
+        if b == len(self.band):
+            return self.band
+        if b % 2 or b > len(self.band):
+            return None
+        h = b // 2
+        band = torch.cat((self.band[:h, :h + 1], self.band[-h:, :h + 1]))
+        return band if int(band.sum()) == len(self.indices) else None
+
+    def select(self, x: torch.Tensor) -> torch.Tensor:
+        return x.flatten(1).index_select(1, self.indices)
+
+    def _project(self, v: Volume, A: torch.Tensor, kz: torch.Tensor | None = None) -> torch.Tensor:
+        if self.keep is None:
+            return self.select(v.project(A) if kz is None else v.project(A, kz=kz))
+        return v.project(A, keep=self.keep, kz=kz)
+
+    @staticmethod
+    def half_rows(half: torch.Tensor, count: int) -> tuple[torch.Tensor, ...]:
+        return tuple(torch.nonzero(half == h).squeeze(1) for h in range(count))
+
+    def fill(
+        self, out: torch.Tensor, vols: Sequence[Volume], A: torch.Tensor, half: torch.Tensor,
+        matrix: torch.Tensor | list | None, rows: tuple | None = None,
+    ) -> None:
+        """Fill the flat projection or Ewald sum and difference, grouped by half."""
+        mag = None if matrix is None else torch.as_tensor(matrix, device=A.device, dtype=torch.float32)
+        try:
+            for v in vols:
+                getattr(v, "vol", v).mag = mag
+            if rows is None:
+                rows = self.half_rows(half, len(vols))
+            for v, k in zip(vols, rows):
+                if not len(k):
+                    continue
+                if self.cap is None:
+                    out[k] = self._project(v, A[k])
+                else:
+                    pp = self._project(v, A[k], self.cap)
+                    pm = self._project(v, A[k], -self.cap)
+                    out[0, k], out[1, k] = 0.5 * (pp + pm), 0.5 * (pp - pm)
+                    del pp, pm
+        finally:
+            for v in vols:
+                getattr(v, "vol", v).mag = None
+
+
 class Particles:
     """The particles the fits read, in batches, against the projections of their half maps.
     fetch(rows) -> (n, b, b//2+1) spectra (norm="forward") of the particles at those rows; A (N, 3, 3) poses, t (N, 2)
@@ -731,6 +808,7 @@ class Particles:
         self.dev = dev
         self.A, self.t = A.to(dev).float(), t.to(dev).float()
         self.half = torch.as_tensor(half, device=dev).long()
+        self._half_batches = {}
         self.ctfp = ctfp.to(dev).float()
         self.group = torch.as_tensor(group, device=dev).long()
         self.G = int(self.group.max()) + 1 if len(self.group) else 1
@@ -755,8 +833,7 @@ class Particles:
             fx_ = torch.arange(bh, device=dev, dtype=torch.float32)
             self.zeta = self.ewald * optics.wavelength * (fy[:, None] ** 2 + fx_[None, :] ** 2) / (2.0 * box_a)
 
-    def _vol(self, v):
-        return getattr(v, "vol", v)
+        self.projector = ProjectionBand(vols, band, self.zeta)
 
     def rows(self, stage: str = "score") -> int:
         """Particles a batch of this stage (BAND_ROWS) from the free GPU memory, at most the batch given (and what an
@@ -769,35 +846,61 @@ class Particles:
         halved by an out-of-memory error stays halved for the rest of the job (self._rows, shared with subsets)."""
         n = self.N if n is None else min(n, self.N)
         k0 = self.rows(stage)
-        k = batched(n, k0, work, add, self.log, f" ({stage} stage of the optics fit)")
+        batches = self._half_batches
+        try:
+            self._half_batches = self._partition(n, k0)
+        except gpu.OutOfMemoryError:
+            self._half_batches = {}
+        try:
+            k = batched(n, k0, work, add, self.log, f" ({stage} stage of the optics fit)")
+        finally:
+            self._half_batches = batches
         if k < k0:
             self._rows[stage] = k
 
-    def projections(self, i: int, j: int, M=None) -> torch.Tensor:
+    def _partition(self, n: int, step: int) -> dict:
+        """Group a pass once to avoid two CUDA nonzero waits per projection.
+        A resized OOM retry misses the lookup and groups its rows as usual.
+        """
+        if not self.half.is_cuda or n <= step:
+            return {}
+        half = self.half[:n].cpu().numpy()
+        groups = []
+        for h in range(len(self.vols)):
+            idx = np.flatnonzero(half == h)
+            ends = idx.searchsorted(np.arange(0, n + step, step))
+            local = torch.from_numpy(idx % step).to(self.dev, non_blocking=True)
+            groups.append(local.split(np.diff(ends).tolist()))
+        return {(i, min(i + step, n)): rows for i, rows in zip(range(0, n, step), zip(*groups))}
+
+    def _shift(self, i: int, j: int) -> torch.Tensor:
+        tt = self.t[i:j]
+        return torch.exp(-1j * (TWO_PI / self.box_a) * (self.kx * tt[:, 0, None] + self.ky * tt[:, 1, None]))
+
+    def projections(self, i: int, j: int, M=None, rows=None, shift=None) -> torch.Tensor:
         """Band projections (n, F) of rows i..j with the centring shift, the projection sampled at M k; with ewald
         (2, n, F): S and D of the two caps."""
         A, hh = self.A[i:j], self.half[i:j]
-        F_ = int(self.band.sum())
-        out = torch.zeros(((2,) if self.ewald else ()) + (j - i, F_), dtype=torch.complex64, device=self.dev)
-        for v in self.vols:
-            self._vol(v).mag = None if M is None else torch.as_tensor(M, device=self.dev, dtype=torch.float32)
-        try:
-            for h in (0, 1):
-                k = torch.nonzero(hh == h).squeeze(1)
-                if not len(k):
-                    continue
-                if not self.ewald:
-                    out[k] = self.vols[h].project(A[k])[:, self.band]
-                    continue
-                pp = self.vols[h].project(A[k], kz=self.zeta)[:, self.band]
-                pm = self.vols[h].project(A[k], kz=-self.zeta)[:, self.band]
-                out[0, k], out[1, k] = 0.5 * (pp + pm), 0.5 * (pp - pm)
-                del pp, pm
-        finally:
-            for v in self.vols:
-                self._vol(v).mag = None
-        tt = self.t[i:j]
-        return out * torch.exp(-1j * (TWO_PI / self.box_a) * (self.kx * tt[:, 0, None] + self.ky * tt[:, 1, None]))
+        F_ = len(self.kx)
+        grouped = self._half_batches.get((i, j))
+        if rows is None:
+            rows = grouped
+        # A held-out fold often uses just one reference. Its projection is
+        # already in particle order, with no gather or scatter needed.
+        single = None
+        if grouped is not None and rows is grouped:
+            single = next((v for v, k in zip(self.vols, rows) if len(k) == len(A)), None)
+        if single is not None and not self.ewald and self.projector.keep is not None:
+            ref = getattr(single, "vol", single)
+            try:
+                ref.mag = None if M is None else torch.as_tensor(M, device=self.dev, dtype=torch.float32)
+                out = self.projector._project(single, A)
+            finally:
+                ref.mag = None
+        else:
+            out = torch.zeros(((2,) if self.ewald else ()) + (j - i, F_), dtype=torch.complex64, device=self.dev)
+            self.projector.fill(out, self.vols, A, hh, M, rows)
+        return out.mul_(self._shift(i, j) if shift is None else shift)
 
     def signal(self, P, chi, env):
         """The model (n, F) from predict()'s projection: env P sin chi, or on the Ewald sphere env (sin chi S - i cos
@@ -806,24 +909,36 @@ class Particles:
             return env * (P[0] * torch.sin(chi) - 1j * P[1] * torch.cos(chi))
         return env * P * torch.sin(chi)
 
-    def factor(self, i, j, fit: OpticsFit | None) -> torch.Tensor:
+    def _phases(self, fit: OpticsFit | None) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None] | None:
+        """Stage constants on device, including the matrix used by the central projection."""
+        if fit is None:
+            return None
+        u = self.s / fit.s_max
+        odd = torch.stack([fit.odd_phase(u, self.th, q, applied=False) for q in range(self.G)])
+        mag = torch.as_tensor(fit.mag, device=self.dev, dtype=torch.float32) if fit.mag is not None else None
+        return odd, fit.even_phase(u, self.th, physical=False), mag
+
+    def factor(self, i, j, fit: OpticsFit | None, phases=None) -> torch.Tensor:
         """What multiplies the projection of rows i..j besides the CTF: the map's amplitude and the odd phase."""
         if fit is None:
             return self.amp[None].to(torch.complex64)
-        odd = torch.stack([fit.odd_phase(self.s / fit.s_max, self.th, q, applied=False) for q in range(self.G)])
+        odd = (self._phases(fit) if phases is None else phases)[0]
         return self.amp * torch.exp(1j * odd[self.group[i:j]])
 
-    def predict(self, i, j, fit: OpticsFit | None, M=None):
+    def predict(self, i, j, fit: OpticsFit | None, M=None, *, phases=None, rows=None):
         """(projection times factor(), chi + even phase, envelope) of rows i..j under fit; M: instead of fit.mag."""
-        M = M if M is not None else (None if fit is None else fit.mag)
-        P = self.projections(i, j, M) * self.factor(i, j, fit)
+        if phases is None:
+            phases = self._phases(fit)
+        if M is None and fit is not None:
+            M = phases[2]
+        P = self.projections(i, j, M, rows) * self.factor(i, j, fit, phases)
         kx, ky = self.kx, self.ky
         if self.ctf_at_mag and M is not None:
             M_ = torch.as_tensor(M, device=self.dev, dtype=torch.float32)
             kx, ky = M_[0, 0] * self.kx + M_[0, 1] * self.ky, M_[1, 0] * self.kx + M_[1, 1] * self.ky
         chi, env = ctf_phase(self.ctfp[i:j], self.optics, kx, ky, self.box_a)
         if fit is not None:
-            chi = chi + fit.even_phase(self.s / fit.s_max, self.th, physical=False)
+            chi = chi + phases[1]
         return P, chi, env
 
     def uv(self, P, chi, env):
@@ -835,11 +950,11 @@ class Particles:
             return env * (P[0] * sn - 1j * P[1] * cs), env * (P[0] * cs + 1j * P[1] * sn)
         return env * P * torch.sin(chi), env * P * torch.cos(chi)
 
-    def model(self, i, j, fit: OpticsFit | None, parts: bool = False):
+    def model(self, i, j, fit: OpticsFit | None, parts: bool = False, *, phases=None, rows=None):
         """Data x (n, F) and model m (n, F) of rows i..j under fit (None: no optics). parts: (x, the projection
         times factor(), chi + even phase, envelope) instead."""
-        x = self.fetch(torch.arange(i, j))[:, self.band]
-        P, chi, env = self.predict(i, j, fit)
+        x = self.projector.select(self.fetch(torch.arange(i, j)))
+        P, chi, env = self.predict(i, j, fit, phases=phases, rows=rows)
         if parts:
             return x, P, chi, env
         return x, self.signal(P, chi, env)
@@ -851,8 +966,10 @@ class Particles:
         num, den, rp, rc = (torch.zeros(nsh, device=self.dev, dtype=gpu.wide(self.dev)) for _ in range(4))
         self.amp = torch.ones_like(self.herm)
 
+        phases = self._phases(fit)
+
         def amp_terms(i, j):
-            x, m = self.model(i, j, fit)
+            x, m = self.model(i, j, fit, phases=phases)
             return ((x.conj() * m).real * self.herm).sum(0), ((m.abs() ** 2) * self.herm).sum(0)
 
         def add_amp(r):
@@ -863,7 +980,7 @@ class Particles:
         self.amp = a[self.shell]
 
         def noise_terms(i, j):
-            x, m = self.model(i, j, fit)
+            x, m = self.model(i, j, fit, phases=phases)
             return (((x - m).abs() ** 2) * self.herm).sum(0), len(x)
 
         def add_noise(r):
@@ -876,9 +993,10 @@ class Particles:
         """Per particle (N,) float64 on the CPU: the squared noise-weighted normalised correlation of particle and
         model."""
         out = []
+        phases = self._phases(fit)
 
         def work(i, j):
-            x, m = self.model(i, j, fit)
+            x, m = self.model(i, j, fit, phases=phases)
             num = (self.w * (x.conj() * m).real).sum(1)
             return (num * num / ((self.w * m.abs() ** 2).sum(1) * (self.w * x.abs() ** 2).sum(1))
                     .clamp_min(1e-30)).cpu().double()
@@ -925,8 +1043,10 @@ def fit_odd(d: Particles, fit: OpticsFit, iters: int = 20, start=None, free=None
     z = torch.zeros((d.G, F), dtype=torch.complex128, device=sd)
     base = OpticsFit(**{**fit.to_json(), "odd": [[0.0] * n_c] * d.G})
 
+    phases = d._phases(base)
+
     def work(i, j):
-        x, m = d.model(i, j, base)
+        x, m = d.model(i, j, base, phases=phases)
         return i, j, d.w * x * m.conj()
     d.each("odd", work, lambda r: _add_rows(z, d.group[r[0]:r[1]], r[2]))
     d.stat_odd = z                                                               # (aberration_report, phase_maps)
@@ -979,8 +1099,10 @@ def fit_even(d: Particles, fit: OpticsFit, iters: int = 60, nuisance: bool = Tru
     R = torch.zeros((2, F), dtype=torch.float64, device=sd)
     base = OpticsFit(**{**fit.to_json(), "even": [0.0] * n_c})
 
+    phases = d._phases(base)
+
     def work(i, j):
-        x, P, chi, env = d.model(i, j, base, parts=True)
+        x, P, chi, env = d.model(i, j, base, parts=True, phases=phases)
         U, V = d.uv(P, chi, env)
         del P, chi, env
         return ((d.w * U.abs() ** 2).sum(0), (d.w * (U.conj() * V).real).sum(0), (d.w * V.abs() ** 2).sum(0),
@@ -1026,24 +1148,51 @@ def fit_mag(d: Particles, fit: OpticsFit, iters: int = 3, eps: float = 1e-3) -> 
     M = torch.as_tensor(fit.mag, dtype=torch.float32, device=d.dev)
     E = torch.eye(4, device=d.dev).reshape(4, 2, 2)
     sd = gpu.exact_device(d.dev)                     # (float64: on the CPU for MPS)
+    phases = d._phases(fit)
     for _ in range(iters):
         H = torch.zeros((4, 4), dtype=torch.float64, device=sd)
         gr = torch.zeros(4, dtype=torch.float64, device=sd)
-        cur = OpticsFit(**{**fit.to_json(), "mag": M.tolist()})
+        phases = (*phases[:2], M)
 
         def work(i, j):
-            x, m = d.model(i, j, cur)
+            # Each nonzero on CUDA waits for the host to learn the row count.
+            # All nine matrices use exactly the same two particle selections.
+            rows = d._half_batches.get((i, j)) or d.projector.half_rows(d.half[i:j], len(d.vols))
+            x, P, chi, env = d.model(i, j, fit, parts=True, phases=phases, rows=rows)
+            m = d.signal(P, chi, env)
+            del P
             a = ((d.w * (x.conj() * m).real).sum(1) / (d.w * m.abs() ** 2).sum(1).clamp_min(1e-30))[:, None]
             r = x - a * m
             del x, m
+
+            # In detector coordinates the eight perturbations move only the
+            # projection. Keep the phase and envelope from the central model.
+            factor = None if d.ctf_at_mag else d.factor(i, j, fit, phases)
+            shift = None if d.ctf_at_mag else d._shift(i, j)
+
+            def trial(matrix: torch.Tensor) -> torch.Tensor:
+                if d.ctf_at_mag:
+                    return d.signal(*d.predict(i, j, fit, matrix, phases=phases, rows=rows))
+                projected = d.projections(i, j, matrix, rows, shift).mul_(factor)
+                if projected.dim() == 2:
+                    return projected.mul_(env).mul_(sn)
+                return d.signal(projected, chi, env)
+
+            sn = torch.sin(chi) if not d.ctf_at_mag and not d.ewald else None
             J = []
             for q in range(4):
-                mp = [d.signal(*d.predict(i, j, cur, M + sg * eps * E[q])) for sg in (1, -1)]
-                J.append(a * (mp[0] - mp[1]) / (2 * eps))
-                del mp
-            J = torch.stack(J)                                                       # (4, n, F)
-            Jw = J.conj() * d.w
-            return torch.einsum("anf,bnf->ab", Jw, J).real, torch.einsum("anf,nf->a", Jw, r).real
+                delta = eps * E[q]
+                diff = trial(M + delta).sub_(trial(M - delta))
+                J.append(diff.mul_(a).div_(2 * eps))
+                del diff
+            factor = shift = sn = chi = env = None
+            # Pack directly in the frequency-major order of the two einsums.
+            # This avoids transposing both Jacobians again for the normal matrix.
+            J = torch.stack([column.T for column in J], dim=2)           # F, n, 4
+            Jw = torch.empty((4, *J.shape[:2]), device=J.device, dtype=J.dtype)
+            torch.mul(J.permute(2, 0, 1), d.w[:, None], out=Jw)
+            gpu.conj_(Jw)
+            return torch.einsum("afn,fnb->ab", Jw, J).real, torch.einsum("afn,fn->a", Jw, r.T).real
 
         def add(res):
             H.add_(gpu.exact(res[0]))
@@ -1417,21 +1566,31 @@ def correct_images(img: torch.Tensor, fit: OpticsFit, box_a: float, group=None, 
     box centre), |d| <= 0.5 px. While (M^-1 - I) k < 0.5 px everywhere (a 0.3 % magnification error) q0 = k and order 6
     is exact to ~1e-4 inside the particle; a larger magnification (a RELION star's, ImportParticles) uses order >= 8.
     Frequencies q beyond the box's band are 0."""
-    n, B, _ = img.shape
-    dev = img.device
+    apply = _image_correction(fit, box_a, img.shape[1], img.device, odd, mag, order)
+    return apply(img, group)
+
+
+def _image_correction(
+    fit: OpticsFit, box_a: float, B: int, dev: torch.device, odd: bool = True, mag: bool = True, order: int = 6,
+    *, reuse: bool = False,
+) -> Callable:
+    """Prepare an optical correction for one fixed fit, pixel grid and device.
+
+    A single use generates Taylor weights lazily. A polishing worker can
+    retain the weights across batches and capture the application on CUDA.
+    """
     fy = torch.fft.fftfreq(B, d=1.0 / B, device=dev)
     fx = torch.arange(B // 2 + 1, device=dev, dtype=torch.float32)
     kx, ky = fx[None, :].expand(B, -1), fy[:, None].expand(-1, B // 2 + 1)
-    X = torch.fft.rfft2(img.float(), norm="forward")
+    ph = None
     if odd:
         s = torch.sqrt(kx * kx + ky * ky) / box_a
         u, th = s / fit.s_max, torch.atan2(ky, kx)
         G = len(fit.odd)
-        g = torch.zeros(n, dtype=torch.long, device=dev) if group is None else torch.as_tensor(group, device=dev).long()
         ph = torch.stack([fit.odd_phase(u, th, q, applied=True) for q in range(G)])          # (G, B, bh)
-        X = X * torch.exp(-1j * ph[g])
     Mi = np.linalg.inv(np.asarray(fit.mag, np.float64))
-    if mag and np.abs(Mi - np.eye(2)).max() > 1e-7:
+    magnify = mag and np.abs(Mi - np.eye(2)).max() > 1e-7
+    if magnify:
         Mt = torch.as_tensor(Mi, dtype=torch.float32, device=dev)
         qx, qy = Mt[0, 0] * kx + Mt[0, 1] * ky, Mt[1, 0] * kx + Mt[1, 1] * ky                 # M^-1 k, cycles / box
         # expanded about the nearest grid frequency q0 (d = q - q0, |d| <= 0.5 px per axis), not about k: the same as
@@ -1450,38 +1609,63 @@ def correct_images(img: torch.Tensor, fit: OpticsFit, box_a: float, group=None, 
         # the spectra carry the box centre's phase (-1)^(kx + ky) of their own grid point: the output's is k's, not q0's
         sign = 1.0 - 2.0 * ((kx - q0x + ky - q0y).abs().round() % 2)
 
-        def at(S):
-            if not moved:
-                return S
-            v = S.reshape(n, -1)[:, flat].reshape(n, B, B // 2 + 1)
-            return torch.where(neg, v.conj(), v) * (inside * sign)
-        f = torch.fft.irfft2(X, s=(B, B), norm="forward")
         r = torch.arange(B, device=dev, dtype=torch.float32) - B // 2
         xs, ys = r[None, :] / B, r[:, None] / B                                              # box units
-        Y = at(X).clone()
-        # each term's weight coef dx^a dy^b (x inside x sign) made once on the (B, bh) grid, the gathered moment's
-        # conjugate taken only where q0 crossed to x < 0 (a few pixels), one multiply-add per term: the same sum as
-        # Y + coef dx^a dy^b at(mom), bit for bit, in fewer passes over the n images: box 360, order 8, RTX PRO 4000
-        # 0.26 -> 0.21 ms per image (a 3D job's load of particles with on-the-fly magnification is mostly this)
-        neg_i = torch.nonzero(neg.reshape(-1)).squeeze(1) if moved else None
-        ws = (inside * sign).to(torch.complex64) if moved else None
-        for o in range(1, order + 1):
-            for a in range(o + 1):
-                bb = o - a
-                coef = (-TWO_PI * 1j) ** o / (math.factorial(a) * math.factorial(bb))
-                mom = torch.fft.rfft2(f * (xs ** a * ys ** bb), norm="forward")
-                # the moment image's spectrum carries the box centre's phase (the origin is pixel 0): x measured from
-                # the centre in the image already, so the product below is about the centre
-                w = coef * (dx ** a) * (dy ** bb)
-                if moved:
-                    v = mom.reshape(n, -1)[:, flat]
-                    if len(neg_i):
-                        v[:, neg_i] = v[:, neg_i].conj()
-                    Y.addcmul_(v.reshape(n, B, B // 2 + 1), w * ws)
-                else:
-                    Y.addcmul_(mom, w.to(torch.complex64))
-        X = Y
-    return torch.fft.irfft2(X, s=(B, B), norm="forward")
+        neg_i = torch.nonzero(neg.reshape(-1)).squeeze(1) if moved and not reuse else None
+        sign = inside * sign
+        ws = sign.to(torch.complex64) if moved else None
+        powers = range(order + 1)
+        xp, yp = [xs ** a for a in powers], [ys ** a for a in powers]
+
+        def moments(n: int) -> Iterator[tuple[torch.Tensor, torch.Tensor, torch.Tensor]]:
+            # Keep the two power tables within one batch spectrum for a single use.
+            cache = 0 < order < n and dev.type == "cuda"
+            if cache:
+                dxp, dyp = [dx ** a for a in powers], [dy ** a for a in powers]
+            for o in range(1, order + 1):
+                for a in range(o + 1):
+                    b = o - a
+                    coef = (-TWO_PI * 1j) ** o / (math.factorial(a) * math.factorial(b))
+                    w = coef * dxp[a] * dyp[b] if cache else coef * (dx ** a) * (dy ** b)
+                    yield xp[a], yp[b], w * ws if moved else w.to(torch.complex64)
+
+        if moved and reuse:
+            from . import splat
+        prepared = tuple(moments(0)) if reuse else None
+
+    def apply(img: torch.Tensor, group: torch.Tensor | np.ndarray) -> torch.Tensor:
+        n = len(img)
+        X = torch.fft.rfft2(img.float(), norm="forward")
+        if ph is not None:
+            g = torch.zeros(n, dtype=torch.long, device=dev) if group is None else torch.as_tensor(group, device=dev).long()
+            X = X * torch.exp(-1j * ph[g])
+        if not magnify:
+            return torch.fft.irfft2(X, s=(B, B), norm="forward")
+        f = torch.fft.irfft2(X, s=(B, B), norm="forward")
+        if moved:
+            v = X.reshape(n, -1)[:, flat].reshape(n, B, B // 2 + 1)
+            Y = torch.where(neg, v.conj(), v) * sign
+            del v
+        else:
+            Y = X.clone() if X.requires_grad else X
+        del X
+        terms = prepared if reuse else moments(n)
+        for x, y, weight in terms:
+            mom = torch.fft.rfft2(f * (x * y), norm="forward")
+            if moved and reuse:
+                splat.add_moment(mom, flat, neg, weight, Y)
+            elif moved:
+                v = mom.reshape(n, -1).index_select(1, flat)
+                if len(neg_i):
+                    v[:, neg_i] = v[:, neg_i].conj()
+                Y.addcmul_(v.reshape_as(Y), weight)
+                del v
+            else:
+                Y.addcmul_(mom, weight)
+            del mom
+        return torch.fft.irfft2(Y, s=(B, B), norm="forward")
+
+    return apply
 
 
 def compose(fits: list, groups: list) -> tuple[OpticsFit, np.ndarray]:

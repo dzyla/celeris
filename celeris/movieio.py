@@ -20,15 +20,21 @@ network and unknown file systems (not measured on network storage, which usually
 MotionCtf setting movie_read (auto / sequential / parallel) chooses it for a job's movies; CELERIS_MOVIE_READ overrides
 both.
 """
+from multiprocessing.shared_memory import SharedMemory
+from typing import TYPE_CHECKING
 import io
 import os
 import sys
 import threading
 from concurrent.futures import Future
+from contextlib import suppress
 
 import numpy as np
 
 from . import pathmap
+
+if TYPE_CHECKING:
+    from tifffile import TiffFile
 
 CHUNK = 16 << 20                    # bytes per read() of a sequential read
 MODES = ("auto", "sequential", "parallel")
@@ -350,25 +356,78 @@ def is_plain(path: str) -> bool:
     return path.lower().endswith((".tif", ".tiff", ".eer", ".mrc", ".mrcs"))
 
 
+def drop_cache(path: str) -> None:
+    """Evict single-pass movie pages that would otherwise count against the job's memory limit."""
+    if hasattr(os, "posix_fadvise"):
+        with suppress(OSError), io.FileIO(path, "rb") as f:
+            _fadvise(f.fileno(), "POSIX_FADV_DONTNEED")
+
+
+def tiff_workers(tf: 'TiffFile', threads: int = 8) -> int:
+    """Many strips per frame serialize Python work. Limit contention in that case."""
+    return 2 if len(tf.pages[0].dataoffsets) > 128 else threads
+
+
 def decode(path: str, data, eer_grouping: int = 40, eer_upsampling: int = 1, alloc=None) -> np.ndarray:
     """The frames of the movie whose file's bytes are `data` (path: its name, for the format and messages), as
     preprocess.read_movie reads them from the file. alloc(shape, dtype) -> array: where a TIFF's frames are decoded
     to (default a new array)."""
-    from . import preprocess as pp
     low = path.lower()
     with MemFile(data, path) as fh:
         if low.endswith(".eer"):
+            from . import preprocess as pp
             return pp.read_eer(path, eer_grouping, eer_upsampling, fh=fh)
         if low.endswith((".tif", ".tiff")):
             import tifffile
             with tifffile.TiffFile(fh) as tf:
                 ser = tf.series[0]
                 if alloc is None:
-                    return ser.asarray(maxworkers=pp.tiff_workers(tf))
-                return tiff_into(tf, alloc, pp.tiff_workers(tf))
+                    return ser.asarray(maxworkers=tiff_workers(tf))
+                return tiff_into(tf, alloc, tiff_workers(tf))
         from mrcfile.mrcinterpreter import MrcInterpreter
         m = MrcInterpreter(iostream=fh, permissive=True)     # (read in its constructor; never closed: close() writes)
         return np.array(m.data)                              # (its own copy: the bytes are freed after this)
+
+
+def _ordinary_strips(tf: 'TiffFile', pages: list, shape: tuple[int, ...], dt: np.dtype) -> bool:
+    if dt != np.uint16 or tf.series[0].kind not in ("uniform", "generic"):
+        return False
+    if len(pages[0].dataoffsets) <= 128:
+        return False
+    for page in pages:
+        p = page.keyframe
+        if (p.shape != shape[1:] or p.dtype != dt or p.bitspersample != 16 or p.is_tiled
+                or p.compression not in (8, 32946) or p.photometric != 1 or p.predictor != 1
+                or p.tags.valueof("Orientation", 1) != 1 or not all(page.databytecounts)):
+            return False
+    return True
+
+
+def _plain_rows(tf: 'TiffFile', pages: list) -> bool:
+    """Raw row decoders need little-endian samples and one strip per row without bit reversal."""
+    if tf.byteorder != "<":
+        return False
+    for page in pages:
+        p = page.keyframe
+        if p.rowsperstrip != 1 or p.fillorder != 1 or len(page.dataoffsets) != p.imagelength:
+            return False
+    return True
+
+
+ROW_WORKERS = None  # set only in dedicated decoder processes by pipeline._init_decoder
+
+
+def sample_byte_counts(tf: 'TiffFile') -> bool:
+    """Estimate decoded width from three frames. The real decode still checks every pixel."""
+    ser = tf.series[0]
+    n = ser.shape[0]
+    pages = [tf.pages[i] for i in sorted({0, n // 2, n - 1})]
+    for page in pages:
+        frame = page.asarray(maxworkers=1)
+        if frame.max() > 255 or (frame.dtype.kind == "i" and frame.min() < 0):
+            return False
+        del frame
+    return True
 
 
 def tiff_into(tf, alloc, workers: int = 8) -> np.ndarray:
@@ -467,6 +526,18 @@ def disk_reader(path: str) -> _DiskReader:
 SHM_PREFIX = "celeris_"          # shared blocks of a job's movie reading: celeris_<job process pid>_<random> (POSIX)
 
 
+def _release(item: SharedMemory | tuple | BaseException | None) -> None:
+    """Free a shared-memory block, or the frames of a reader queue item (i, (shm, frames)): unlinked first (the
+    /dev/shm name goes now), then closed if no array still views it (else when the last view is collected)."""
+    if isinstance(item, tuple) and len(item) == 2 and isinstance(item[1], tuple):
+        item = item[1][0]
+    if item is None or isinstance(item, (BaseException, tuple)):
+        return
+    for release in (item.unlink, item.close):
+        with suppress(FileNotFoundError, BufferError):
+            release()
+
+
 def new_shared(size: int, owner: int | None = None):
     """A new shared memory block named for the job process that owns it (owner: default this process - a decode
     worker passes its parent), so the blocks a killed job left in /dev/shm can be found and removed (sweep_shared;
@@ -523,7 +594,6 @@ def sweep_shared(pids=None, log=None) -> int:
 
 def read_shared(path: str):
     """The whole file read (read_into) into a new shared memory block: (block, bytes read). The caller frees it."""
-    from multiprocessing import shared_memory
     path = pathmap.located(path, "movie")
     size = file_size(path)
     if size <= 0:
@@ -541,11 +611,7 @@ def read_shared(path: str):
 
 def free(shm):
     """Unlink and close a shared block (closed later if a view of it is still alive)."""
-    for f in (shm.unlink, shm.close):
-        try:
-            f()
-        except (FileNotFoundError, BufferError):
-            pass
+    _release(shm)
 
 
 class Fetching:

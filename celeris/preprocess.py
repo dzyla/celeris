@@ -25,6 +25,8 @@ import torch
 
 from . import gpu
 from .movieio import COMPRESSION, is_eer  # noqa: F401 - (pp.is_eer)
+
+from .movieio import drop_cache, tiff_workers
 from .engine import Optics, ctf_2d, freqs
 
 
@@ -84,35 +86,6 @@ def compressed_movie(path: str):
             raise ValueError(f"{os.path.basename(path)}: {suf[1:]}-compressed movies are not read - decompress them "
                              "first (bz2, gzip and xz are read as they are)")
     return None
-
-
-def drop_cache(path: str) -> None:
-    """Tell the kernel the file's cached pages are not needed again (POSIX_FADV_DONTNEED; Linux, no-op elsewhere or
-    on failure). A movie is read once per pass: its pages only crowd the page cache, which a cgroup memory limit
-    counts (systemd MemoryMax, Slurm / LSF jobs) - a Polish pass over 56 GB of movies inside a 28 GB service filled it
-    and the next job's 10 GB of pinned memory ran into reclaim stalls until systemd-oomd killed the service."""
-    if not hasattr(os, "posix_fadvise"):
-        return
-    try:
-        fd = os.open(path, os.O_RDONLY)
-    except OSError:
-        return
-    try:
-        os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
-    except OSError:
-        pass
-    finally:
-        os.close(fd)
-
-
-def tiff_workers(tf, threads: int = 8) -> int:
-    """Decode threads (tifffile maxworkers: frames decoded in parallel, each frame's segments one after another) for a
-    TIFF movie. Two when the frames have many segments: tifffile's per-segment Python work holds the GIL and more
-    threads queue on it (RELION's tutorial movies, deflate with one row per strip, 3838 strips per frame: 2 threads
-    1.4 s, 8 threads 2.6-6.8 s per movie; the same frames re-written with 225 LZW tiles or 240 strips: 2 threads 0.4 s,
-    8 threads 0.6-0.7 s). `threads` for few segments, where decoding runs in C (EPU's LZW K3 movies, 12 strips per
-    frame: 2 threads 0.44 s, 8 threads 0.16 s); from ~60 segments on (2 to 8 threads) it makes little difference."""
-    return 2 if len(tf.pages[0].dataoffsets) > 128 else threads
 
 
 def eer_args(params: dict) -> dict:

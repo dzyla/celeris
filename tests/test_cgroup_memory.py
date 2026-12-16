@@ -167,13 +167,13 @@ def test_worker_tiff_decode_drops_its_pages(tmp_path, monkeypatch):
     import numpy as np
     import tifffile
     from celeris import pipeline as pl
-    from celeris import preprocess as pp
+    from celeris import movieio
     a = (np.arange(2 * 16 * 16) % 7).astype(np.uint8).reshape(2, 16, 16)
     p = str(tmp_path / "m.tif")
     tifffile.imwrite(p, a)
     seen = []
-    real = pp.drop_cache
-    monkeypatch.setattr(pp, "drop_cache", lambda path: (seen.append(path), real(path)))
+    real = movieio.drop_cache
+    monkeypatch.setattr(movieio, "drop_cache", lambda path: (seen.append(path), real(path)))
     name, shape, dt = pl._decode_shm(p)
     shm, frames = pl._open_decoded(name, shape, dt)
     try:

@@ -791,27 +791,17 @@ def run_ctf_refine(project: Project, job, log=print) -> dict:
     quart = quartic_phase(q_opt, fxb / box_a, fyb / box_a)                      # (F,)
     groups_t = torch.as_tensor(groups, device=dev)
 
+    from .optics import ProjectionBand
+    projector = ProjectionBand(vols, band, zeta)
+
     def project_batch(i, j):
         """Rows i..j: the data x (nb, F) on the band and the half maps' projections Pm (nb, F), or (2, nb, F) = (S, D)
         on the Ewald sphere, shifted, at M k and with the odd phase of fitted optics."""
         idx = torch.arange(i, j)
-        x = clf._fetch(idx, dev, b)[:, band]
+        x = projector.select(clf._fetch(idx, dev, b))
         A_, hh = A[i:j], half[i:j]
         Pm = torch.empty(((2,) if zeta is not None else ()) + tuple(x.shape), dtype=x.dtype, device=x.device)
-        for v in vols:
-            v.vol.mag = M_t
-        for h in (0, 1):
-            k = torch.nonzero(hh == h).squeeze(1)
-            if not len(k):
-                continue
-            if zeta is None:
-                Pm[k] = vols[h].project(A_[k])[:, band]
-            else:
-                pp, pm_ = vols[h].project(A_[k], kz=zeta)[:, band], vols[h].project(A_[k], kz=-zeta)[:, band]
-                Pm[0, k], Pm[1, k] = 0.5 * (pp + pm_), 0.5 * (pp - pm_)
-                del pp, pm_
-        for v in vols:
-            v.vol.mag = None
+        projector.fill(Pm, vols, A_, hh, M_t)
         tt = t[i:j]
         Pm = Pm * torch.exp(-1j * ph * (fxb * tt[:, 0, None] + fyb * tt[:, 1, None]))
         if odd_ph is not None:
@@ -859,6 +849,7 @@ def run_ctf_refine(project: Project, job, log=print) -> dict:
     # CUDA atomics combine many pixels in varying order. Small noise-weight
     # changes can move particles between curvature bins in _shrink. Widen
     # just the shell sums, then keep the original FP32 normalization.
+    ordered = torch.are_deterministic_algorithms_enabled()
     accum = torch.float64 if gpu.nvidia_arch(dev) is not None else torch.float32
     rp, rc = (torch.zeros(nsh, device=dev, dtype=accum) for _ in range(2))
     counts = herm.to(accum)
@@ -895,6 +886,17 @@ def run_ctf_refine(project: Project, job, log=print) -> dict:
         wv = w if wv is None else wv
         out = []
         D = D if D.dim() == 2 else D[None].expand(len(X2), -1)
+        norm = (wv * X2).sum(1, keepdim=True).sqrt()
+        if Q.dim() == 2:
+            from . import splat
+            q, r = wv * Q, wv * R
+            if (not ordered and gpu.nvidia_arch(Q.device) is not None and Q.numel() * nd < 2**31
+                    and all(t.dtype == torch.float32 and t.is_contiguous() and not t.requires_grad
+                            for t in (q, r, chi0, env, s2))
+                    and D.dtype == torch.float32 and not D.requires_grad and splat.enabled(Q)):
+                with gpu.optional_kernel("defocus correlation"):
+                    num, den = splat.defocus_terms(chi0, env, s2, math.pi * lam * D, q, r, nd)
+                    return num / (den.sqrt() * norm).clamp_min(1e-20)
         for k in range(0, D.shape[1], nd):
             ch = chi0[:, None] + math.pi * lam * D[:, k:k + nd, None] * s2
             c = env[:, None] * torch.sin(ch)                                    # (nb, nd, F)
@@ -905,9 +907,9 @@ def run_ctf_refine(project: Project, job, log=print) -> dict:
                        + 2 * (wv * R[2])[:, None].mul(c * cq).sum(-1))
                 del cq
             else:
-                num = (wv * Q)[:, None].mul(c).sum(-1)
-                den = (wv * R)[:, None].mul(c * c).sum(-1)
-            out.append(num / (den.sqrt() * (wv * X2).sum(1, keepdim=True).sqrt()).clamp_min(1e-20))
+                num = q[:, None].mul(c).sum(-1)
+                den = r[:, None].mul(c * c).sum(-1)
+            out.append(num / (den.sqrt() * norm).clamp_min(1e-20))
         return torch.cat(out, 1)
 
     def search(Q, R, X2, chi0, env, wv=None, keep=None):
@@ -1606,8 +1608,8 @@ def _shrink(delta, plane, curv, at_edge, gap=None, n_bins: int = 10, arrays: dic
 
 
 def _aberrations_figure(path, maps, rep, title_):
-    from .plotstyle import themed
-    themed(_draw_aberrations)(path, maps, rep, title_)
+    from .plotstyle import themed_report
+    themed_report(_draw_aberrations, path, maps, rep, title_)
 
 
 def _draw_aberrations(path, maps, rep, title_):
@@ -1646,8 +1648,8 @@ def _draw_aberrations(path, maps, rep, title_):
 
 
 def _figure(path, use, delta, plane, mov, per, gain, title_):
-    from .plotstyle import themed
-    themed(_draw)(path, use, delta, plane, mov, per, gain, title_)
+    from .plotstyle import themed_report
+    themed_report(_draw, path, use, delta, plane, mov, per, gain, title_)
 
 
 def _draw(path, use, delta, plane, mov, per, gain, title_):

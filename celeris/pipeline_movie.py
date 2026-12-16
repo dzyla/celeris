@@ -199,20 +199,6 @@ class _Writer(ThreadPoolExecutor):
                 raise RuntimeError("writing results failed") from f.exception()
 
 
-def _release(item):
-    """Free a shared-memory block, or the frames of a reader queue item (i, (shm, frames)): unlinked first (the
-    /dev/shm name goes now), then closed if no array still views it (else when the last view is collected)."""
-    if isinstance(item, tuple) and len(item) == 2 and isinstance(item[1], tuple):
-        item = item[1][0]
-    if item is None or isinstance(item, (BaseException, tuple)):
-        return
-    for f in (item.unlink, item.close):
-        try:
-            f()
-        except (FileNotFoundError, BufferError):
-            pass
-
-
 def _release_name(name: str):
     from multiprocessing import shared_memory
     try:
@@ -891,7 +877,8 @@ def _gain_for(key, path, fr, orientation, log, model=1, refind=False):
             if g is None and not refind:
                 raise ValueError(f"gain reference {path} ({orientation}) does not fit the frames {fr.shape[-2:]}")
         if g is None:
-            g, name = pp.orient_gain(pp.read_gain(path), fr, log=log, return_name=True, model=model)
+            g, name = pp.orient_gain(pp.read_gain(path), np.ascontiguousarray(fr), log=log,
+                                     return_name=True, model=model)
         else:
             name = orientation
         _gain_cache[key] = (pp.keep_gain(g), name)   # (read-only: frame_defects keeps it on the device, once)
@@ -1765,15 +1752,17 @@ def process_movie_motion(project: Project, job: Job, movie_id: int, frames: np.n
     _mem_regions.clear()
     if rm is not None:
         _mem_regions[(job.id, movie_id)] = rm
-    data, shape = mic.sum_dw.cpu().numpy(), tuple(mic.sum_dw.shape)
+    in_place = _in_place(job, mv, single)
+    weighted = None if in_place else gpu.host_volume(mic.sum_dw)
+    data = None if in_place else weighted.numpy()
+    shape = tuple(mic.sum_dw.shape)
     halves = None                                    # even / odd sums for a Denoise job (keep_halves)
     if mic.halves and not single and _keep_halves(job, keep_halves_of(job.params)):
         try:
             halves = _halves_binned(mic)
         except Exception as e:                       # noqa: BLE001 - never fails the micrograph
             log(f"[{job.name}] {mv['stem']}: even / odd sums not kept ({e!r})")
-    in_place = _in_place(job, mv, single)
-    m_apix = mic.apix
+    m_apix, local = mic.apix, mic.local
     if in_place:                                     # the file itself (ImportMicrographs): its own size and pixel size
         mpath, shape, m_apix, data = mv["path"], tuple(int(v) for v in fr.shape[-2:]), float(s.apix), None
         if tuple(mic.sum_dw.shape) != shape:         # (an odd size: cropped to even for the FFTs) - the jobs after
@@ -1791,7 +1780,7 @@ def process_movie_motion(project: Project, job: Job, movie_id: int, frames: np.n
         if halves is not None:
             project.write_mrc(halves_path(job, mv), halves[0], halves[1], "float16")
         if data is not None:
-            used = project.write_mrc(mpath, data, mic.apix, s.dtype)
+            used = project.write_mrc(mpath, data, m_apix, s.dtype)
             if used != s.dtype:                      # values beyond float16 (raw-count micrographs)
                 stats["stored_dtype"] = used
             if micstore.job_format(job) == "int8":   # the internal int8 + zstd copy beside the MRC (never the only file)
@@ -1804,11 +1793,11 @@ def process_movie_motion(project: Project, job: Job, movie_id: int, frames: np.n
         st = dict(stats, movie=mv["path"], micrograph=project.rel(mpath), apix=m_apix, shape=shape,
                   defocus_u=fit.defocus_u if fitted else None, defocus_v=fit.defocus_v if fitted else None,
                   angle=fit.angle if fitted else None, fit_res_a=fit.fit_res_a, ctf=ctf_mode(job.params),
-                  shifts=sh.tolist(), local=None if not mic.local else
-                  dict(centres=mic.local["centres"].tolist(), rms_a=mic.local["rms_a"],
+                  shifts=sh.tolist(), local=None if not local else
+                  dict(centres=local["centres"].tolist(), rms_a=local["rms_a"],
                        # per patch and frame (A): measured shifts and the fitted model - the dashboard draws them
-                       measured=np.round(np.asarray(mic.local["measured"], np.float32), 2).tolist(),
-                       model=np.round(np.asarray(mic.local["model"], np.float32), 2).tolist()))
+                       measured=np.round(np.asarray(local["measured"], np.float32), 2).tolist(),
+                       model=np.round(np.asarray(local["model"], np.float32), 2).tolist()))
         stats_path = job.per_movie("Stats", mv, ".json")
         tmp = f"{stats_path}.tmp{os.getpid()}_{threading.get_ident()}"   # (the panel: a folder's mtime says a file
         with open(tmp, "w", encoding="utf-8") as fh:                                       # changed, micview._Stats; not named *.json)

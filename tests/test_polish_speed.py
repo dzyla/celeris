@@ -6,6 +6,7 @@
 """Polish's faster forms give the plain forms' numbers: the track fit on the band's box with separable phase ramps
 (_TrackBand, _fit_tracks_box) against _fit_tracks on the band's frequencies; the cut's separable sub-pixel ramp against
 one complex exponential per frequency; the real frames _stored_frames keeps against motion correction's spectra."""
+from typing import Any
 import math
 
 import numpy as np
@@ -172,7 +173,15 @@ def test_decoders(monkeypatch, tmp_path):
     monkeypatch.setattr(po, "CGROUP_CPU", ())
     monkeypatch.setattr(engine, "_host_available", lambda: 400e9)
     monkeypatch.setattr(po, "_movie_bytes", lambda path, eer=None: 2e9)
+    monkeypatch.delenv("CELERIS_POLISH_READERS", raising=False)
     assert po._decoders(["cuda:0"], ["m.tif"]) == po.DECODERS
+    with monkeypatch.context() as ctx:
+        ctx.setenv("CELERIS_POLISH_READERS", "3")
+        assert po._decoders(["cuda:0"], ["m.tif"]) == 3
+        ctx.setenv("CELERIS_POLISH_READERS", "1")
+        assert po._decoders(["cuda:0"], ["m.tif"]) == 2
+        ctx.setenv("CELERIS_POLISH_READERS", "20")
+        assert po._decoders(["cuda:0"], ["m.tif"]) == po.DECODERS
     assert po._decoders(["cuda:0", "cuda:1"], ["m.tif"]) == 4
     assert po._decoders([f"cuda:{i}" for i in range(6)], ["m.tif"]) == 8
     monkeypatch.setattr(os, "sched_getaffinity", lambda pid: set(range(6)), raising=False)
@@ -413,3 +422,68 @@ def test_recorded_grid_read_from_the_stats_without_a_catalog_row():
             raise KeyError(movie_id)
     assert po._recorded_shape(Prj(), None, 1, dict(shape=[100, 96])) == (100, 96)
     assert po._recorded_shape(Prj(), None, 1, dict()) is None and po._recorded_shape(Prj(), None, 1, None) is None
+
+
+def test_track_replay_preserves_batches_and_tails(monkeypatch: pytest.MonkeyPatch) -> None:
+    dev = gpu.default()
+    c = _case(dev)
+    tb = po._TrackBand(c["wl_full"], c["band"], c["lo_r"], c["fy"], c["fx"], c["box_a"])
+    X, ref = c["X"], c["ref"]
+    monkeypatch.setenv("CELERIS_POLISH_GRAPH", "1")
+    fit = po._TrackFitter(tb, c["basis"], c["prior"], len(X), 2**32)
+    results = []
+    eager = po._fit_tracks_box
+    calls = []
+
+    def record(g: torch.Tensor, *args: Any) -> torch.Tensor:
+        calls.append(len(g))
+        return eager(g, *args)
+
+    monkeypatch.setattr(po, "_fit_tracks_box", record)
+    for x in (X[:2], X, -X, X[:2], -X[:1], X.flip(0)):
+        r = ref[:len(x)]
+        expected = eager(tb.terms(x, r), tb, c["basis"], c["prior"])
+        results.append((expected, fit(x, r)))
+    for expected, actual in results:
+        assert torch.equal(actual, expected)
+    arch = gpu.nvidia_arch(dev)
+    assert (fit.replay is not None) == bool(arch and arch[1] >= (8, 0))
+    if fit.replay is not None and not torch.are_deterministic_algorithms_enabled():
+        assert calls == [2, len(X), len(X)]  # initial tail, warmup and capture
+    assert not po._TrackFitter(tb, c["basis"], c["prior"], len(X), 0).enabled
+    monkeypatch.setenv("CELERIS_POLISH_GRAPH", "0")
+    assert not po._TrackFitter(tb, c["basis"], c["prior"], len(X), 2**32).enabled
+
+
+@pytest.mark.parametrize("bi,bw,sign", [(192, 192, -1.), (225, 160, 1.), (224, 159, -1.)])
+def test_fused_cut_exact_and_recovers_partial_output(
+    monkeypatch: pytest.MonkeyPatch, bi: int, bw: int, sign: float,
+) -> None:
+    from celeris import splat
+    dev = gpu.default()
+    arch = gpu.nvidia_arch(dev)
+    if not arch or arch[1] < (8, 0) or not splat.enabled(torch.empty(1, device=dev)):
+        pytest.skip("requires SM80 or newer and Triton")
+    movie = torch.randn(11, 243, 285, device=dev)
+    pos = torch.rand(11, 9, 2, device=dev).transpose(0, 1) * 400 - 60
+    pos[0] = torch.tensor([0.5, 242.5], device=dev)
+    monkeypatch.setenv("CELERIS_POLISH_FUSED", "0")
+    expected = po._cut(movie, pos, bi, sign, bw)
+    monkeypatch.setenv("CELERIS_POLISH_FUSED", "1")
+    calls = []
+    original = splat.cut_frames
+
+    def run(*args: Any) -> None:
+        calls.append(True)
+        if len(calls) == 2:
+            args[-1][:, 0].fill_(float("nan"))
+            raise RuntimeError("interrupted store")
+        original(*args)
+
+    failures = []
+    monkeypatch.setattr(splat, "cut_frames", run)
+    monkeypatch.setattr(gpu, "kernel_fallback", lambda what, exc: failures.append(str(exc)))
+    assert torch.equal(expected, po._cut(movie, pos, bi, sign, bw))
+    assert calls and not failures
+    assert torch.equal(expected, po._cut(movie, pos, bi, sign, bw))
+    assert failures == ["interrupted store"]
