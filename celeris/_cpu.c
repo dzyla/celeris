@@ -118,6 +118,67 @@ static PyObject *project(PyObject *self, PyObject *args) {
     return finish(buffers, valid);
 }
 
+// Keep one tile of voxel directions and the two leading scores in L1.
+// GCC dispatches at runtime on x86. The default also works on AArch64.
+#if defined(__GNUC__) && !defined(__clang__)
+// The comparisons use finite, normalized inputs. Permit vector comparisons
+// without changing the order of the FP64 products or enabling contraction.
+__attribute__((optimize("no-trapping-math")))
+#endif
+#if defined(__x86_64__) && defined(__GNUC__) && !defined(__clang__) && defined(__GLIBC__)
+__attribute__((target_clones("avx512f", "avx2", "default")))
+#endif
+static void nearest(const double *v, const double *axes, int32_t *out, int n, int cones, int threads) {
+    enum { TILE = 128 };
+    #pragma omp parallel for schedule(static) num_threads(threads) if(n >= 2048)
+    for (int64_t start = 0; start < n; start += TILE) {
+        int count = n - start < TILE ? n - start : TILE;
+        double x[TILE] = {0}, y[TILE] = {0}, z[TILE] = {0};
+        double best[TILE] = {0}, second[TILE] = {0}, winner[TILE] = {0};
+        for (int j = 0; j < count; ++j) {
+            const double *p = v + 3*(start + j);
+            x[j] = p[0];
+            y[j] = p[1];
+            z[j] = p[2];
+        }
+        for (int i = 0; i < cones; ++i) {
+            const double *a = axes + 3LL*i;
+            #pragma omp simd
+            for (int j = 0; j < TILE; ++j) {
+                double d = fabs(x[j]*a[0] + y[j]*a[1] + z[j]*a[2]);
+                double other = d > best[j] ? best[j] : d;
+                second[j] = other > second[j] ? other : second[j];
+                winner[j] = d > best[j] ? (double)i : winner[j];
+                best[j] = d > best[j] ? d : best[j];
+            }
+        }
+        // Unit vectors, three products and two additions. Use the original
+        // NumPy block for ties and gaps within 64 double epsilons of a tie.
+        for (int j = 0; j < count; ++j)
+            out[start+j] = best[j] - second[j] > 64*DBL_EPSILON ? (int32_t)winner[j] : -1;
+    }
+}
+
+static PyObject *nearest_cones(PyObject *self, PyObject *args) {
+    Py_buffer v, axes;
+    int threads;
+    if (!PyArg_ParseTuple(args, "y*y*i", &v, &axes, &threads)) return NULL;
+    PyObject *result = NULL;
+    Py_ssize_t n = v.len / 24, cones = axes.len / 24;
+    if (threads < 1 || threads > 4 || n > INT_MAX || cones > INT_MAX || !cones || v.len % 24 || axes.len % 24 ||
+        (uintptr_t)v.buf % 8 || (uintptr_t)axes.buf % 8) {
+        PyErr_SetString(PyExc_ValueError, "expected aligned triples of doubles");
+    } else if ((result = PyBytes_FromStringAndSize(NULL, n * sizeof(int32_t)))) {
+        int32_t *out = (int32_t *)PyBytes_AS_STRING(result);
+        Py_BEGIN_ALLOW_THREADS
+        nearest(v.buf, axes.buf, out, n, cones, threads);
+        Py_END_ALLOW_THREADS
+    }
+    PyBuffer_Release(&v);
+    PyBuffer_Release(&axes);
+    return result;
+}
+
 #if defined(__x86_64__)
 // Eight adjacent output voxels per vector. Match the unfused CPU matrix
 // product and grid_sample corner order; a masked gather pads with zero.
@@ -294,6 +355,7 @@ static PyMethodDef methods[] = {
 #if defined(__x86_64__)
     {"rotate_map", rotate_map, METH_VARARGS, "Rotate a cubic FP32 density and optional envelope into a batch of maps."},
 #endif
+    {"nearest_cones", nearest_cones, METH_VARARGS, "Closest cone for unit FP64 triples, -1 for uncertain rows."},
     {"project", project, METH_VARARGS, "Project a pair of FP32 channels to interleaved complex slices."},
     {"power", power, METH_VARARGS, "Compute FP32 squared magnitudes of a complex64 spectrum."},
     {"pack", pack, METH_VARARGS, "Update per-image FP32 steps and fill compact image codes."},

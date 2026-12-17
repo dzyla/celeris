@@ -8,6 +8,7 @@ Moved from jobs.py; celeris.jobs re-exports every name.
 """
 from __future__ import annotations
 
+from concurrent.futures import Executor, Future
 import json
 import math
 import os
@@ -238,16 +239,72 @@ def refinement_report(job, tag: str, sym: str, box_a: float, apix: float, A_star
     from . import diagnostics as dg
     from . import fscset
     from . import plots3d
-    from .abinitio import matrix_to_euler
+    from .abinitio import matrix_to_euler, report_draws
+    from concurrent.futures import ThreadPoolExecutor
+    from contextlib import nullcontext
+    from . import gpu
+
+    poses = A.cpu()
+    rot, tilt, _ = (x.numpy() for x in matrix_to_euler(poses))
+    stats = dg.angular_stats(poses, sym)
+    # Symmetry-equivalent orientations count as the same pose.
+    moved = dg.orientation_change(A_start.cpu(), poses, moved_sym or sym) if A_start is not None else None
+    tt = t.cpu().numpy() if torch.is_tensor(t) else np.asarray(t)
+
+    # Keep the original mask for the device diagnostics. The plots and
+    # angular distribution share one host copy when they use the same mask.
+    radius_mask = masks[0] if masks else None
+    if torch.is_tensor(radius_mask) and gpu.is_gpu(radius_mask.device) and view_masks is None and len(masks) == 1:
+        radius_mask = gpu.host_volume(radius_mask.detach()).numpy()
+        view_masks = [radius_mask]
+
+    def render_views(pool: Executor | None = None) -> Future | None:
+        # Resolve paths and finish any device-to-host copies on the calling thread.
+        vmasks = view_masks if view_masks is not None else masks
+        vmasks = None if vmasks is None else [None if m is None else
+                                              (m.detach().cpu().numpy() if torch.is_tensor(m) else np.asarray(m))
+                                              for m in vmasks]
+        unm, known = _unmasked_views(out_, maps, cls is not None, nomask, vmasks)
+        sph = 0.5 * diameter_a / apix if diameter_a else None
+        path = out_("map_views.png")
+        views_path, particles_path = out_("views.png"), out_("particles.png")
+        progress_path = out_("progress.png") if history else None
+        scores, active = np.asarray(fit), np.asarray(used, bool)
+
+        def draw() -> None:
+            plots3d.views_figure(views_path, rot, tilt, tag, stats, limit_tilt=limit_tilt, sym=sym)
+            if progress_path:
+                plots3d.refine_history_figure(progress_path, history, tag, classes=cls is not None)
+            plots3d.particle_stats_figure(particles_path, scores, active, tt, moved, tag, carried=fit_carried)
+            if cls is None:
+                plots3d.map_views_pair(path, unm, ["map"], tag, vmasks, sphere_px=sph, known=known)
+            else:
+                populations = [int((cls == i).sum()) for i in range(len(maps))]
+                plots3d.class_summary_pair(path, unm, class_labels, populations, class_res, tag, vmasks,
+                                           sphere_px=sph, known=known)
+
+        return pool.submit(draw) if pool is not None else draw()
+
+    overlap = False
     fsc_np = {k: (v.cpu().numpy() if torch.is_tensor(v) else np.asarray(v)) for k, v in fsc.items()}
     set_out, set_warn = {}, []
     if halves is not None and cls is None and halves[0] is not None:     # one model: the whole set in fsc.json
         h1, h2 = halves[0]
         cc = corrected[0] if isinstance(corrected, (list, tuple)) else corrected
-        rep = fscset.report_halves(out_, "", h1, h2, masks[0], apix, tag, diameter_a, corrected=cc,
-                                   resolution_a=resolution_a, device=device, directional=directional,
-                                   extra_curves={k: v for k, v in fsc_np.items() if k not in _SET_KEYS},
-                                   helical=helical, log=log)
+        # The host map views and the single-model FSC use independent outputs.
+        # The themed plot lock serializes drawing with any directional FSC figure.
+        overlap = (torch.is_tensor(h1) and gpu.is_gpu(h1.device) and nomask is not None
+                   and len(nomask) > 0 and nomask[0] is not None)
+        with ThreadPoolExecutor(1, thread_name_prefix="map-views") if overlap else nullcontext() as pool:
+            if overlap:
+                views = render_views(pool)
+            with report_draws(h1):
+                rep = fscset.report_halves(out_, "", h1, h2, masks[0], apix, tag, diameter_a, corrected=cc,
+                                           resolution_a=resolution_a, device=device, directional=directional,
+                                           extra_curves={k: v for k, v in fsc_np.items() if k not in _SET_KEYS},
+                                           helical=helical, log=log)
+            if overlap:
+                views.result()
         set_warn = rep.pop("warnings", [])
         # resolution_unmasked_a / the corrected one are the caller's own summary keys (also in fsc_set)
         set_out = {k: v for k, v in rep.items() if k not in ("resolution_unmasked_a", "resolution_corrected_a")}
@@ -276,21 +333,19 @@ def refinement_report(job, tag: str, sym: str, box_a: float, apix: float, A_star
                 if rep.get("fsc_guard"):
                     guards_[i + 1] = rep["fsc_guard"]
             set_out = dict(class_fsc=per, **(dict(fsc_guard_classes=guards_) if guards_ else {}))
-    rot, tilt, _ = (x.numpy() for x in matrix_to_euler(A.cpu()))
-    stats = dg.angular_stats(A.cpu(), sym)
     dg.write_views(out_("views.json"), rot, tilt, stats)
-    radius = dg.particle_radius(masks[0] if masks else None, apix, box_a)
+    radius = dg.particle_radius(radius_mask, apix, box_a)
     dg.write_angdist_bild(out_("angdist.bild"), rot, tilt, box_a, radius)
     warnings = list(stats["warnings"]) + set_warn
-    plots3d.fsc_figure(out_("fsc.png"), curves, box_a, apix, tag, styles=styles)
-    plots3d.views_figure(out_("views.png"), rot, tilt, tag, stats, limit_tilt=limit_tilt, sym=sym)
+    from .plotstyle import report_figure
+    report_figure(plots3d.fsc_figure, out_("fsc.png"), curves, box_a, apix, tag, styles=styles)
     out = dict(scf=stats["scf"], view_coverage=dict(occupied=stats["occupied"], top10_share=stats["top10_share"]))
     if cls is not None:
         groups, per = [], []
         for i, lab in enumerate(class_labels):
             sel = cls == i
             if sel.sum() >= 10:
-                st = dg.angular_stats(A.cpu()[torch.as_tensor(sel)], sym)
+                st = dg.angular_stats(poses[torch.as_tensor(sel)], sym)
                 # (class_post (N, K): a particle counts in its class's map by its probability of that class - its pose
                 # is the one refined in that class, so it is not drawn in the others')
                 groups.append((lab, rot[sel], tilt[sel], st) if class_post is None or len(class_post) != len(cls) else
@@ -300,13 +355,7 @@ def refinement_report(job, tag: str, sym: str, box_a: float, apix: float, A_star
         plots3d.views_grid_figure(out_("views_classes.png"), groups, tag, sym=sym)
         out["class_views"] = per
     if history:
-        plots3d.refine_history_figure(out_("progress.png"), history, tag, classes=cls is not None)
         out["history"] = history
-    # (moved_sym: a group whose copies the search could take - relax_sym -, so a move to another copy is no move)
-    moved = dg.orientation_change(A_start.cpu(), A.cpu(), moved_sym or sym) if A_start is not None else None
-    tt = t.cpu().numpy() if torch.is_tensor(t) else np.asarray(t)
-    plots3d.particle_stats_figure(out_("particles.png"), np.asarray(fit), np.asarray(used, bool), tt,
-                                  moved, tag, carried=fit_carried)       # (fit_carried: the poses' own score, not measured here)
     if moved is not None:
         out["orientation_change_deg_median"] = round(float(np.median(moved)), 2)
         out["orientation_change_over_10deg"] = round(float((moved > 10).mean()), 4)
@@ -315,19 +364,8 @@ def refinement_report(job, tag: str, sym: str, box_a: float, apix: float, A_star
                             + ("starting orientation in the global search (with poses that already fit, turn it off: "
                                "global_search)" if searched else
                                "starting orientation: the start poses did not fit this map (global search may help)"))
-    vmasks = view_masks if view_masks is not None else masks
-    vmasks = None if vmasks is None else [None if m is None else
-                                          (m.detach().cpu().numpy() if torch.is_tensor(m) else np.asarray(m))
-                                          for m in vmasks]
-    unm, known = _unmasked_views(out_, maps, cls is not None, nomask, vmasks)
-    sph = 0.5 * diameter_a / apix if diameter_a else None
-    if cls is None:
-        plots3d.map_views_pair(out_("map_views.png"), unm, ["map"], tag, vmasks, sphere_px=sph, known=known)
-    else:
-        plots3d.class_summary_pair(out_("map_views.png"), unm, class_labels,
-                                   [int((cls == i).sum()) for i in range(len(maps))], class_res, tag, vmasks,
-                                   sphere_px=sph, known=known)
-    del unm
+    if not overlap:
+        render_views()
     out.update(set_out)
     if diameter_a and not helical:
         out["envelope_a"] = float(diameter_a)         # the 3D sphere used for these maps, also for the dashboard

@@ -41,7 +41,12 @@ import torch
 
 from . import gpu
 from .maputil import conditioned, fsc_crossing, write_mrc
-from .plotstyle import T, grid_y, note, res_axis, themed, title, warnings_text
+from .plotstyle import T, grid_y, note, report_figure, res_axis, themed, title, warnings_text
+
+try:
+    from ._cpu import nearest_cones as _nearest_cones
+except ImportError:
+    _nearest_cones = None
 
 
 def _fibonacci(n: int) -> np.ndarray:
@@ -161,14 +166,28 @@ def write_angdist_bild(path: str, rot, tilt, box_a: float, radius_a: float, n_bi
 def particle_radius(mask, apix: float, box_a: float) -> float:
     """Radius (A) for the angular-distribution cylinders: the farthest voxel of a (solvent) mask > 0.5 from the box
     centre, else 0.35 x the box."""
-    if mask is not None:
-        m = torch.as_tensor(np.array(mask.cpu() if torch.is_tensor(mask) else mask, dtype=np.float32)) > 0.5
-        if m.any():
-            n = m.shape[0]
-            z, y, x = torch.nonzero(m, as_tuple=True)
-            c = (n - 1) / 2
-            return float(torch.sqrt((x - c) ** 2 + (y - c) ** 2 + (z - c) ** 2).max()) * apix
-    return 0.35 * box_a
+    if mask is None:
+        return 0.35 * box_a
+    if torch.is_tensor(mask):
+        m = mask.detach().cpu()
+    else:
+        a = np.asarray(mask, dtype=np.float32)
+        m = torch.from_numpy(a.copy() if not a.flags.writeable or min(a.strides) < 0 else a)
+    if not m.numel():
+        return 0.35 * box_a
+
+    # Within a row, only the farthest occupied x can set the radius.
+    # Reduce bounded slabs instead of listing all occupied coordinates.
+    nz, ny, nx = m.shape
+    d2 = (torch.arange(max(m.shape), device="cpu") - (nz - 1) / 2).square()
+    best = d2.new_tensor(-1.)
+    depth = max(1, (4 << 20) // (ny * nx))
+    for z in range(0, nz, depth):
+        inside = m[z:z + depth].float() > 0.5
+        x2 = torch.where(inside, d2[:nx], -1.).amax(dim=2)
+        r2 = x2 + d2[:ny] + d2[z:min(nz, z + depth), None]
+        best = torch.maximum(best, torch.where(x2 >= 0, r2, -1.).max())
+    return float(best.sqrt()) * apix if best >= 0 else 0.35 * box_a
 
 
 def write_views(path: str, rot, tilt, stats: dict):
@@ -274,60 +293,75 @@ def directional_fsc_3d(half1, half2, apix: float, mask=None, n_cones: int = 300,
     kx = torch.arange(n // 2 + 1, device=dev, dtype=torch.float32)
     rr = torch.sqrt(kz[:, None, None] ** 2 + kz[None, :, None] ** 2 + kx[None, None, :] ** 2)
     nsh = n // 2 + 1
-    sel = (rr > 0.5) & (rr < nsh - 0.5)
+    # A boolean gather rebuilds the full three-coordinate index on every read.
+    # Keep one flat list in the same row-major order for all half spectra.
+    flat = torch.nonzero(((rr > 0.5) & (rr < nsh - 0.5)).flatten()).flatten()
+
+    if dev.type == "cuda" and rr.numel() < 2 ** 31:
+        flat = flat.int()
+
+    def selected(a: torch.Tensor) -> torch.Tensor:
+        return a.flatten().index_select(0, flat)
+
+    r = selected(rr)
+    sh = torch.round(r).long()
     w = torch.full((n // 2 + 1,), 2.0, device=dev)       # half space: the inner columns stand for two voxels each
     w[0] = 1.0
     if n % 2 == 0:
         w[-1] = 1.0
-    w = w[None, None, :].expand_as(rr)[sel]
+    w = w[flat % nsh]
     k_r = None
     if correct:                                          # the unmasked FSC sets where the randomisation starts
         U1, U2 = torch.fft.rfftn(h1), torch.fft.rfftn(h2)
-        shf = torch.round(rr).long().clamp_max(nsh - 1)
-        cu = torch.zeros(nsh, device=dev).index_add_(0, shf[sel], (U1 * U2.conj()).real[sel] * w)
-        pu1 = torch.zeros(nsh, device=dev).index_add_(0, shf[sel], (U1.abs() ** 2)[sel] * w)
-        pu2 = torch.zeros(nsh, device=dev).index_add_(0, shf[sel], (U2.abs() ** 2)[sel] * w)
+        cu = torch.zeros(nsh, device=dev).index_add_(0, sh, selected((U1 * U2.conj()).real) * w)
+        pu1 = torch.zeros(nsh, device=dev).index_add_(0, sh, selected(U1.abs() ** 2) * w)
+        pu2 = torch.zeros(nsh, device=dev).index_add_(0, sh, selected(U2.abs() ** 2) * w)
         f_un = (cu / (torch.sqrt(pu1) * torch.sqrt(pu2)).clamp_min(1e-30)).cpu().numpy()
         f_un[0] = 1.0
         below = np.flatnonzero(f_un < 0.8)
         k_r = int(below[0]) if len(below) else nsh - 1
-        from .abinitio import phase_noise                            # (the same phases on every device)
-        noise = phase_noise(tuple(h1.shape), seed, 2)
-        rand = torch.round(rr) >= k_r
-        rnd = []
-        for U, z in zip((U1, U2), noise):
-            ph = torch.fft.rfftn(z.to(dev))
-            ph = ph / ph.abs().clamp_min(1e-30)
-            rnd.append(torch.fft.rfftn(torch.fft.irfftn(torch.where(rand, U.abs() * ph, U), s=h1.shape) * m))
+        from .abinitio import _noise_on, _fsc_noise, _randomised_spectrum
+        noise = _fsc_noise(tuple(h1.shape), seed, 2, dev)
+        rand = rr.round_() >= k_r
+        del rr
+        # Reuse the private phase FFT and replace each unmasked spectrum
+        # with its randomized, masked counterpart before drawing the next.
+        rnd = [U1, U2]
+        del U1, U2
+        # Release a replayed draw as soon as its forward transform is queued.
+        # enumerate would retain the draw through the inverse FFT.
+        for i in range(len(noise)):
+            ph = torch.fft.rfftn(_noise_on(noise[i], dev))
+            ph = _randomised_spectrum(rnd[i], ph, rand)
+            rnd[i] = None
+            half = torch.fft.irfftn(ph, s=h1.shape)
             del ph
-        del U1, U2, rand, shf
-        cross_r = (rnd[0] * rnd[1].conj()).real[sel] * w
-        p1_r, p2_r = (rnd[0].abs() ** 2)[sel] * w, (rnd[1].abs() ** 2)[sel] * w
+            rnd[i] = torch.fft.rfftn(half.mul_(m))
+            del half
+        del noise, rand
+        cross_r = selected((rnd[0] * rnd[1].conj()).real) * w
+        p1_r, p2_r = selected(rnd[0].abs() ** 2) * w, selected(rnd[1].abs() ** 2) * w
         del rnd
+    else:
+        del rr
     # the share of the box the mask keeps, as independent Fourier samples go: a mask of volume share f convolves the
     # spectrum with its own transform, so ~1 / f neighbouring Fourier voxels carry one independent sample
     # ((sum m)^2 / (n^3 sum m^2): the volume share for a binary mask, less for a soft edge)
     mask_share = 1.0 if m is None else float((m.sum() ** 2 / (m.numel() * (m * m).sum()).clamp_min(1e-30)).item())
-    if m is not None:
-        h1, h2 = h1 * m, h2 * m
-    F1, F2 = torch.fft.rfftn(h1), torch.fft.rfftn(h2)
+    # Only one masked volume needs to coexist with the FFT workspace.
+    F1 = torch.fft.rfftn(h1 if m is None else h1 * m)
+    F2 = torch.fft.rfftn(h2 if m is None else h2 * m)
     del h1, h2, m
-    cross = (F1 * F2.conj()).real[sel] * w
-    p1, p2 = (F1.abs() ** 2)[sel] * w, (F2.abs() ** 2)[sel] * w
-    del F1, F2
-    r = rr[sel]
-    sh = torch.round(r).long()
-    ii = torch.nonzero(sel)
-    k = torch.stack([ii[:, 2].float(), kz[ii[:, 1]], kz[ii[:, 0]]], 1) / r[:, None]    # (x, y, z) unit vectors
-    del ii, sel, rr, w, r
+    cross = selected((F1 * F2.conj()).real) * w
+    p1, p2 = selected(F1.abs() ** 2) * w, selected(F2.abs() ** 2) * w
+    del F1, F2, w
+    yz = flat // nsh
+    k = torch.stack([(flat % nsh).float(), kz[yz % n], kz[yz // n]], 1) / r[:, None]
+    yz = flat = r = None
 
-    def per_shell(c=None, terms=None):
-        terms = terms or (cross, p1, p2)
-        out = [torch.zeros(nsh, device=dev).index_add_(0, sh if c is None else sh[c], a if c is None else a[c])
-               for a in terms]
-        f = (out[0] / (torch.sqrt(out[1]) * torch.sqrt(out[2])).clamp_min(1e-30)).cpu().numpy()
-        cnt = torch.bincount(sh if c is None else sh[c], minlength=nsh).cpu().numpy()
-        return f, cnt
+    def per_shell(terms):
+        out = [torch.zeros(nsh, device=dev).index_add_(0, sh, a) for a in terms]
+        return (out[0] / (torch.sqrt(out[1]) * torch.sqrt(out[2])).clamp_min(1e-30)).cpu().numpy()
 
     hi = np.arange(nsh) > (k_r if k_r is not None else nsh)
 
@@ -336,10 +370,10 @@ def directional_fsc_3d(half1, half2, apix: float, mask=None, n_cones: int = 300,
         f[hi] = (f_m[hi] - f_r[hi]) / np.maximum(1 - f_r[hi], 1e-6)
         return f
 
-    glob, _ = per_shell()
+    glob = per_shell((cross, p1, p2))
     glob_r = None
     if correct:
-        glob_r = per_shell(terms=(cross_r, p1_r, p2_r))[0]
+        glob_r = per_shell((cross_r, p1_r, p2_r))
         glob = corrected(glob, glob_r)
     glob[0] = 1.0
     u = _hemisphere(n_cones)
@@ -350,11 +384,19 @@ def directional_fsc_3d(half1, half2, apix: float, mask=None, n_cones: int = 300,
     # shell sums by index_add_ (~10 host waits and gathers of all ~8 n^3 / 2 voxels per cone: 300 cones of a 240^3
     # map took 2-7 min on a busy machine's CPU)
     terms = [cross, p1, p2] + ([cross_r, p1_r, p2_r] if correct else [])
-    order = torch.argsort(sh)
-    kv = k[order]
-    tv = torch.stack(terms + [torch.ones_like(cross)], 1)[order]                     # (V, sums + count)
-    del order
     bounds = np.concatenate([[0], np.cumsum(torch.bincount(sh, minlength=nsh).cpu().numpy())])
+    order = torch.argsort(sh)
+    sh = None
+    kv = k[order]
+    del k
+    # Gather directly into the sorted matrix without a second voxel-by-term array.
+    tv = cross.new_empty((len(order), len(terms) + 1))
+    for col, term in enumerate(terms):
+        torch.index_select(term, 0, order, out=tv[:, col])
+    tv[:, -1] = 1
+    del order, terms, term, cross, p1, p2
+    if correct:
+        del cross_r, p1_r, p2_r
     step = 32768
     if dev.type == "cpu":      # numpy: its elementwise steps are serial; torch's threaded ones were 4-5x slower on a
         kv, tv, ut = kv.numpy(), tv.numpy(), ut.numpy()          # busy machine (the pool waits for its threads)
@@ -746,27 +788,69 @@ def anisotropy_candidate(d: dict) -> bool:
     return d["sphericity"][min(d["sphericity"])] < 0.9 or d["cfar"] < 0.5
 
 
+# One display grid shared across reports. Publish only a complete tuple so
+# concurrent renders can safely use their own snapshot. No map data is kept.
+_cone_grid = (None, ())
+
+
 def directional_fsc_volume(d: dict, size: int = 128) -> np.ndarray:
     """The 3DFSC volume: every Fourier voxel (a centred grid of `size`, Nyquist at its edge) gets the FSC of its
     nearest cone direction at its shell (linear between shells), 0 beyond Nyquist. Map frame, (z, y, x)."""
     u, curves, nsh = d["directions"], d.get("fsc_used", d["fsc"]), d["shells"]
-    g = np.arange(size) - size // 2
-    z, y, x = np.meshgrid(g, g, g, indexing="ij")
-    r = np.sqrt(x ** 2 + y ** 2 + z ** 2).reshape(-1)
-    v = np.stack([x, y, z], -1).reshape(-1, 3) / np.maximum(r[:, None], 1e-9)
-    # the nearest cone of each voxel in blocks that stay in the CPU's cache (1024 x 300 products: 1.0-1.6 -> 0.2 s for
-    # 128^3 against blocks of 65,536; the same products and the same argmax)
-    near = np.empty(len(v), np.int64)
-    for i in range(0, len(v), 1024):
-        p = v[i:i + 1024] @ u.T
-        near[i:i + 1024] = np.argmax(np.abs(p, out=p), 1)
-    s = r * (nsh - 1) / (size // 2)
-    i0 = np.clip(np.floor(s).astype(int), 0, nsh - 1)
-    i1 = np.clip(i0 + 1, 0, nsh - 1)
-    f = s - i0
-    out = (1 - f) * curves[near, i0] + f * curves[near, i1]
-    out[s > nsh - 1] = 0
-    return out.reshape(size, size, size).astype(np.float32)
+    c = size // 2
+    g = np.arange(size) - c
+    out = np.zeros((size, size, size), np.float32)
+    r2 = g[:, None] ** 2 + g[None, :] ** 2
+    # Opposite points have identical radii and absolute cone products. Keep
+    # only one plane of coordinates and skip points outside the Nyquist ball.
+    threads = min(4, torch.get_num_threads())
+    use_simd = (threads > 1 and _nearest_cones is not None and isinstance(u, np.ndarray) and u.dtype == np.float64
+                and u.shape == (len(u), 3) and len(u) and u.flags.c_contiguous and u.flags.aligned
+                and np.all(np.abs(u) <= 1.01))
+    global _cone_grid
+    key = None
+    if (size <= 128 and 0 < len(u) <= 4096 and isinstance(u, np.ndarray)
+            and u.dtype == np.float64 and u.flags.c_contiguous and u.shape == (len(u), 3)):
+        key = (size, nsh, u.tobytes(), threads, use_simd)
+    previous, grid = _cone_grid
+    reuse = key is not None and key == previous
+    indices = []
+    planes = g[:c + 1] if nsh > 1 else g
+    for plane, z in enumerate(planes):
+        radius = np.sqrt(r2 + z * z)
+        s = radius * (nsh - 1) / c
+        y, x = np.nonzero(s <= nsh - 1)
+        if reuse:
+            near = grid[plane]
+        else:
+            v = np.column_stack((g[x], g[y], np.full_like(x, z)))
+            r = radius[y, x]
+            v = v / np.maximum(r[:, None], 1e-9)
+            if use_simd:
+                near = np.frombuffer(_nearest_cones(v, u, threads), np.int32).copy()
+                # Preserve BLAS rounding and first-index tie breaking on ambiguous rows.
+                blocks = np.unique(np.flatnonzero(near < 0) // 1024) * 1024
+            else:
+                near = np.empty(len(v), np.int64)
+                blocks = range(0, len(v), 1024)
+            for i in blocks:
+                p = v[i:i + 1024] @ u.T
+                near[i:i + 1024] = np.argmax(np.abs(p, out=p), 1)
+            if key is not None:
+                indices.append(near.astype(np.uint16))
+        shell = s[y, x]
+        i0 = shell.astype(int)
+        i1 = np.minimum(i0 + 1, nsh - 1)
+        f = shell - i0
+        out[plane, y, x] = (1 - f) * curves[near, i0] + f * curves[near, i1]
+
+    if key is not None and not reuse:
+        _cone_grid = key, tuple(indices)
+    # Even grids have an unpaired negative Nyquist coordinate on each
+    # axis. Its off-axis values are already zero outside the sphere.
+    first = 2 * c + 1 - size
+    out[c + 1:, first:, first:] = out[first:c, first:, first:][::-1, ::-1, ::-1]
+    return out
 
 
 def directional_summary(d: dict) -> dict:
@@ -911,11 +995,12 @@ def write_directional(out, d: dict, title_: str = "", name: str = "fsc_direction
         for row, lim in zip(per_cone, np.asarray(d["cone_limit"], int)):
             row[int(lim) + 1:] = [None] * len(row[int(lim) + 1:])
     with open(path(name + ".json"), "w", encoding="utf-8") as f:
-        json.dump(dict(s, fsc_global=np.round(d["fsc_global"], 4).tolist(), fsc_per_cone=per_cone, box_a=d["box_a"]), f)
+        data = dict(s, fsc_global=np.round(d["fsc_global"], 4).tolist(), fsc_per_cone=per_cone, box_a=d["box_a"])
+        f.write(json.dumps(data))
     if volume_size:
         v = directional_fsc_volume(d, volume_size)
         write_mrc(path(name + ".mrc"), v, 1.0 / (2 * apix) / (volume_size // 2))
-    directional_fsc_figure(path(name + ".png"), d, title_)
+    report_figure(directional_fsc_figure, path(name + ".png"), d, title_)
     t0 = str(min(d["res_a"]))
     if s["status"] == "not measured" and d.get("unmeasured_why"):
         log(f"[3dfsc] {d['unmeasured_why']}")
