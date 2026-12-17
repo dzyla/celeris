@@ -14,6 +14,24 @@ def register(kernel: Callable, multiply: Callable) -> None:
     import triton
     import triton.language as tl
 
+    @kernel(do_not_specialize=["count", "freqs", "rotations", "width"])
+    def tomo_spectrum(
+        x: 'tl.tensor', projection: 'tl.tensor', inverse: 'tl.tensor', out: 'tl.tensor', count: 'tl.tensor',
+        freqs: 'tl.tensor', rotations: 'tl.tensor', width: 'tl.tensor', FUSE_XI: tl.constexpr, BLOCK: tl.constexpr,
+    ) -> None:
+        # The inverse lookup maps each dense DFT cell to its band frequency
+        # or -1 for zero padding. Write every complex value exactly once.
+        i = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
+        row = i // width
+        k = tl.load(inverse + i % width, i < count, -1)
+        live = (i < count) & (k >= 0)
+        a = 2 * ((row // rotations) * freqs + k)
+        b = 2 * (row * freqs + k)
+        real, imag = _cmul(tl.load(x + a, live, 0.), tl.load(x + a + 1, live, 0.),
+                           tl.load(projection + b, live, 0.), tl.load(projection + b + 1, live, 0.), FUSE_XI)
+        tl.store(out + 2 * i, real, i < count)
+        tl.store(out + 2 * i + 1, imag, i < count)
+
     @kernel(do_not_specialize=["count", "rotations", "origins", "width"])
     def tomo_origins(
         grid: 'tl.tensor', index: 'tl.tensor', fraction: 'tl.tensor', out: 'tl.tensor', count: 'tl.tensor',

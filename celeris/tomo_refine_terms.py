@@ -659,13 +659,30 @@ def _shift_window(fxb, fyb, u0, bp: int):
     return dict(n_lo=n_lo, nw=nw, R=R, C=C, rc=rc, Ex=Ex, Ey=Ey)
 
 
-def _window_correlation(H: torch.Tensor, win: dict):
-    """irfft2 of the half spectra H (N, F; the band's frequencies) on the window of _shift_window only: (N, nw, nw)
-    float32, [ny, nx], with the window's first position and size."""
-    N = H.shape[0]
-    R, C, nw = win["R"], win["C"], win["nw"]
-    D = torch.zeros((N, R * C), dtype=torch.complex64, device=H.device)
+def _window_spectrum(H: torch.Tensor, win: dict, x: torch.Tensor | None = None) -> torch.Tensor:
+    """Pack a frequency band, optionally multiplying each projection by its image."""
+    width = win["R"] * win["C"]
+    if x is not None:
+        m, rotations, freqs = H.shape
+        if (H.is_cuda and H.is_contiguous() and H.dtype == x.dtype == torch.complex64
+                and x.device == H.device and x.shape == (m, freqs)
+                and 2**18 <= H.numel() and max(H.numel(), m * rotations * width) < 2**30
+                and not any(t.requires_grad or t.is_neg() or t.is_conj() for t in (H, x))
+                and not torch.are_deterministic_algorithms_enabled() and not torch.is_autocast_enabled()
+                and gpu.sm80_or_newer(H.device) and splat.enabled(H)):
+            with gpu.optional_kernel("tomography window spectrum"):
+                return splat.tomo_spectrum(x, H, win["rc"], width)
+        H = (x[:, None, :] * H).reshape(m * rotations, freqs)
+    D = torch.zeros((len(H), width), dtype=torch.complex64, device=H.device)
     D[:, win["rc"]] = H
+    return D
+
+
+def _window_correlation(H: torch.Tensor, win: dict, x: torch.Tensor | None = None) -> tuple[torch.Tensor, int, int]:
+    """Inverse DFT on the origin window. H is a band or, with x, a batch of projections."""
+    R, C, nw = win["R"], win["C"], win["nw"]
+    D = _window_spectrum(H, win, x)
+    N = len(D)
     T1 = (D.reshape(N * R, C) @ win["Ex"]).reshape(N, R, nw)            # sum over kx: (N, ky, nx)
     del D
     T1 = torch.cat([T1.real, T1.imag], 1)                               # (N, 2R, nx)
@@ -778,7 +795,7 @@ def _global_best(S: "TomoSet", ref, p0: int, p1: int, dev, b: int, band, bix, fx
         # cross term at every image shift: f(n) = sum over the whole plane of H(k) e^{2 pi i k n / bp}; the score's
         # half spectrum with half weight on kx = 0 is half of that sum
         if win is not None:      # only the shifts the origins reach: f on that window by two small DFTs (GEMMs)
-            f, n_lo, nw = _window_correlation((xe[:, None, :] * P).reshape(m * Gn, F), win)
+            f, _, nw = _window_correlation(P, win, xe)
             f = f.reshape(m, Gn, nw * nw)
             del P
         else:

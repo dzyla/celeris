@@ -2020,6 +2020,18 @@ def holdout_update(
        subtract, 256, enable_fp_fusion=False)
 
 
+def tomo_spectrum(x: torch.Tensor, projection: torch.Tensor, rc: torch.Tensor, width: int) -> torch.Tensor:
+    """Multiply particle spectra by projections directly into the padded DFT input."""
+    m, rotations, freqs = projection.shape
+    inverse = torch.full((width,), -1, dtype=torch.int32, device=x.device)
+    inverse[rc] = torch.arange(freqs, dtype=torch.int32, device=x.device)
+    out = projection.new_empty((m * rotations, width))
+    _launch_1d("tomo_spectrum", out.numel(), torch.view_as_real(x.contiguous()), torch.view_as_real(projection),
+               inverse, torch.view_as_real(out), out.numel(), freqs, rotations, width, _complex_order(x.device),
+               enable_fp_fusion=False, enable_reflect_ftz=False)
+    return out
+
+
 def tomo_origins(grid: torch.Tensor, index: torch.Tensor, fraction: torch.Tensor, width: int) -> torch.Tensor:
     """Interpolate a non-wrapping DFT window with the eager FP32 rounding order."""
     rotations, origins = grid.size(1), index.size(1)
