@@ -25,6 +25,7 @@ Movie fingerprint = SHA-256 of the file name, size and its first and last MiB.
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
 import glob
 import copy
 import functools
@@ -40,6 +41,7 @@ import sys
 import threading
 import time
 import uuid
+from collections import deque
 from contextlib import contextmanager
 from dataclasses import dataclass
 
@@ -491,12 +493,21 @@ def parse_key(key: str) -> tuple[str, float, float]:
     return stem, float(x), float(y)
 
 
-def particle_uids(fingerprint: str, xy_a: np.ndarray) -> np.ndarray:
-    """uids (int64, >= 0) of particles at positions xy_a (n, 2) in A on the movie with this fingerprint."""
+def particle_uids(fingerprint: str | np.ndarray, xy_a: np.ndarray) -> np.ndarray:
+    """Stable int64 IDs for (x, y) coordinates in Å, with one fingerprint or one per row."""
+    from itertools import repeat
+
+    if isinstance(fingerprint, np.ndarray) and fingerprint.shape != (len(xy_a),):
+        raise ValueError("expected one movie fingerprint per particle")
+    fingerprints = iter(fingerprint) if isinstance(fingerprint, np.ndarray) else repeat(fingerprint)
     out = np.empty(len(xy_a), dtype=np.int64)
-    for i, (x, y) in enumerate(np.round(np.asarray(xy_a, dtype=np.float64), 1)):
-        d = hashlib.sha256(f"{fingerprint}:{x:.1f}:{y:.1f}".encode()).digest()
-        out[i] = int.from_bytes(d[:8], "little") & 0x7FFF_FFFF_FFFF_FFFF
+    # Keep the original float64 rounding and hash text. Convert coordinates to
+    # Python floats in bounded blocks to avoid formatting NumPy scalars per row.
+    for start in range(0, len(out), 1024):
+        xy = np.round(np.asarray(xy_a[start:start + 1024], dtype=np.float64), 1)
+        for i, ((x, y), fp) in enumerate(zip(xy.tolist(), fingerprints), start):
+            d = hashlib.sha256(f"{fp}:{x:.1f}:{y:.1f}".encode()).digest()
+            out[i] = int.from_bytes(d[:8], "little") & 0x7FFF_FFFF_FFFF_FFFF
     return out
 
 
@@ -968,6 +979,23 @@ def note_active(text: str) -> bool:
         return False
 
 
+_log_gpu_cache = None
+
+
+def _log_gpu_line() -> str:
+    """Reuse static hardware details across short inline jobs. Scheduling still probes live devices."""
+    global _log_gpu_cache
+    key = (os.getpid(), os.getenv("CELERIS_DEVICE"), os.getenv("CUDA_VISIBLE_DEVICES"), os.getenv("PATH"))
+    now = time.monotonic()
+    cached = _log_gpu_cache
+    if cached and cached[0] == key and now < cached[1]:
+        return cached[2]
+    line = gpu_line()
+    if key[2] is not None and line.removeprefix("GPUs: ").split(" ", 1)[0].isdigit():
+        _log_gpu_cache = (key, now + 300, line)
+    return line
+
+
 class run_log:
     """with run_log(jobs, log) as lg: lg(...) writes each line, time-stamped, to every job's run log (j012_run.log,
     read live by the dashboard) and passes it on to log; the start, the end and an error with its traceback too."""
@@ -1003,7 +1031,7 @@ class run_log:
         if os.environ.get("CELERIS_CODE_MISMATCH"):  # (cluster.run_node: not the dashboard's code)
             self._write("WARNING: " + os.environ["CELERIS_CODE_MISMATCH"])
         try:
-            self._write(gpu_line() + (f" (cluster lane {self.jobs[0].params['lane'].get('name')})"
+            self._write(_log_gpu_line() + (f" (cluster lane {self.jobs[0].params['lane'].get('name')})"
                                       if self.jobs and isinstance(self.jobs[0].params.get("lane"), dict)
                                       and self.jobs[0].params.get("run_device") == "cluster" else ""))
         except Exception:                           # noqa: BLE001 - a log line, never a failed job
@@ -1425,6 +1453,25 @@ class Project:
         finally:
             if not outer:
                 memo.pop(self.db_path, None)
+
+    @contextmanager
+    def job_catalog(self) -> Iterator:
+        """Keep a local WAL open across a job without caching reads or grouping commits.
+
+        Otherwise each short-lived writer can be the last connection, checkpointing and
+        deleting the WAL after every movie. The idle connection holds no transaction.
+        Network catalogs must remain free to switch journals.
+        """
+        if (self.remote or getattr(self, "read_only", False) or _open_tx(self.db_path) is not None
+                or catalogdb.on_network(self.db_path) or catalogdb.journal_for(self.db_path) != "wal"
+                or catalogdb.write_refusal(self.root)):
+            yield
+            return
+        idle = catalogdb.connect(self.db_path, create=False)
+        try:
+            yield
+        finally:
+            idle.close()
 
     @contextmanager
     def batch(self, summaries: bool = True):
@@ -2496,13 +2543,25 @@ class Project:
 
     def lineage(self, ref) -> list[str]:
         """The job and every job it was made from (folder names), nearest first."""
-        out, todo = [], [self.job(ref).id]
+        with self.batch():
+            return [job.name for job in self._lineage_jobs(self.job(ref))]
+
+    def _lineage_jobs(self, start: Job) -> Iterator:
+        """Breadth first in input order. Shared inputs need only one catalog read."""
+        yield start
+        seen = {start.id}
+        todo = deque(start.inputs)
         while todo:
-            j = self.job(todo.pop(0))
-            if j.name not in out:
-                out.append(j.name)
-                todo += j.inputs
-        return out
+            number = todo.popleft()
+            if number in seen:
+                continue
+            seen.add(number)
+            job = self.job(number)
+            yield job
+            todo.extend(job.inputs)
+
+    def _nearest_input(self, start: Job, types: tuple | tuple[str, str, str, str]) -> Job | None:
+        return next((job for job in self._lineage_jobs(start) if job.type in types), None)
 
     def motion_job(self, ref) -> Job | None:
         """The MotionCtf job whose micrographs a job shows: itself, a micrograph set job's own (SET_JOBS, params
@@ -2526,17 +2585,18 @@ class Project:
         extraction, Pick, MotionCtf or Import first. Other types (a Class2D behind a reference map), movie-chain types
         not found there and jobs off any particle chain are looked for breadth-first, as before."""
         types = (type,) if isinstance(type, str) else tuple(type)
-        j, end = self._along_particles(ref, types)
-        if j is not None:
-            return j
-        if end is not None and any(t in PARTICLE_JOBS for t in types):
-            return None             # (the chain's extraction holds none: a picker's history - a DeepPick's positives -
-                                    # is no history of these images)
-        if end is not None and all(t in MOVIE_CHAIN_JOBS for t in types):
-            j = self._from_extraction(end, types)
+        with self.batch():
+            j, end = self._along_particles(ref, types)
             if j is not None:
                 return j
-        return next((self.job(n) for n in self.lineage(ref) if self.job(n).type in types), None)
+            if end is not None and any(t in PARTICLE_JOBS for t in types):
+                return None             # (the chain's extraction holds none: a picker's history - a DeepPick's positives -
+                                        # is no history of these images)
+            if end is not None and all(t in MOVIE_CHAIN_JOBS for t in types):
+                j = self._from_extraction(end, types)
+                if j is not None:
+                    return j
+            return self._nearest_input(self.job(ref), types)
 
     def _from_extraction(self, ex, types) -> Job | None:
         """The nearest job of these types in an extraction's history: its picks job's lineage, then its micrographs
@@ -2549,10 +2609,10 @@ class Project:
                 start = self.job(r)
             except (KeyError, ValueError, TypeError):
                 continue
-            j = next((self.job(n) for n in self.lineage(start) if self.job(n).type in types), None)
+            j = self._nearest_input(start, types)
             if j is not None:
                 return j
-        return next((self.job(n) for n in self.lineage(ex) if self.job(n).type in types), None)
+        return self._nearest_input(ex, types)
 
     def _along_particles(self, ref, types) -> tuple:
         """(the nearest job of these types on a job's particle chain, the Extract job the chain ended at): a Select /

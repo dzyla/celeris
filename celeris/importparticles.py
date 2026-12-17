@@ -52,8 +52,8 @@ table (uid, rot, tilt, psi, shift_x_a, shift_y_a, half, cls - the layout of a Re
 Refine3D / LocalRefine / HeteroRefine / Class3D / Subtract (with a reference map: reference_map, or a map job). 2D
 alignments are not imported."""
 from __future__ import annotations
-
 import hashlib
+
 import os
 import time
 from collections import defaultdict
@@ -66,7 +66,7 @@ import pandas as pd
 import torch
 
 from .clock import since
-from .project import Job, Project, logged
+from .project import Job, Project, logged, particle_uids
 from . import pathmap
 
 
@@ -1167,7 +1167,7 @@ def _import_particles(project: Project, path: str, particle_a: float = 0.0, part
                                      for c in range(len(mic_paths))])
         # particles: uid from the micrograph and the position; a row repeating a uid (the same particle) once
         xy = m[["x_a", "y_a"]].to_numpy(np.float64)
-        uids = _uids(mv["fingerprint"].to_numpy()[code], xy)
+        uids = particle_uids(mv["fingerprint"].to_numpy()[code], xy)
         _, first_u = np.unique(uids, return_index=True)
         keep = np.sort(first_u)
         dup = src.N - len(keep)

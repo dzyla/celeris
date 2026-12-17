@@ -20,6 +20,7 @@ import numpy as np
 
 from . import picking as pk
 from . import pickon
+from .particleindex import kept_uids_at, movie_rows, pick_columns
 from . import preprocess as pp
 from .jobrules import LIVE_BINNED, LIVE_REFINE, TEMPLATE_CLASS_JOBS
 from .jobspec import params_of
@@ -1134,13 +1135,11 @@ def recentred_positions(project: Project, picks, recenter, select=0, movies=None
     alignment job's particles (used ones) that are kept picks of the Pick job (and in the selection); centre =
     centre in the extraction they were aligned on + shift. movies: only these micrographs (the Extract form's
     sample: the tables are read for them only)."""
-    from .particleindex import kept_uids_at
     pj, rj = project.job(picks), project.job(recenter)
     uid, centre, pick, score, extra, mv, ex0 = (_aligned_centres(project, rj) if movies is None
                                                 else _centres(project, rj, movies))
     keep = np.ones(len(uid), bool)
     if int(project.job(ex0).params.get("picks") or -1) != pj.id:      # only these picks' particles
-        keep &= np.isin(uid, pick_uids(project, pj) if movies is None else kept_uids_at(project, pj, movies))
         have = set(project.table(pj, "picks").columns)
         cols = [c for c in FILAMENT_COLUMNS if c in have]  # (also when the aligned extraction has none of them)
         if cols:                                     # filament segments: their filament (number, track length, prior)
@@ -1152,37 +1151,17 @@ def recentred_positions(project: Project, picks, recenter, select=0, movies=None
                 v = np.asarray(extra[c]).copy() if c in extra else np.full(len(uid), np.nan, np.float32)
                 v[hit] = np.asarray(pv[c])[pos[hit]].astype(v.dtype)
                 extra[c] = v
+            keep &= hit
+        else:
+            keep &= np.isin(uid, pick_uids(project, pj) if movies is None else kept_uids_at(project, pj, movies))
     if select:
         keep &= np.isin(uid, project.selected_uids(select))
     i = np.flatnonzero(keep)
-    i = i[np.argsort(mv[i], kind="stable")]          # (grouped once, not a mask over every row per micrograph)
-    ids, starts = np.unique(mv[i], return_index=True)
     out = {}
-    for m, a, b in zip(ids, starts, np.append(starts[1:], len(i))):
-        k = i[a:b]
-        out[int(m)] = (uid[k], centre[k], pick[k], score[k], {c: v[k] for c, v in extra.items()})
+    for m, rows in movie_rows(mv[i]).items():
+        k = i[rows]
+        out[m] = (uid[k], centre[k], pick[k], score[k], {c: v[k] for c, v in extra.items()})
     return out
-
-
-def pick_columns(project: Project, pj, cols, movies=None) -> tuple[np.ndarray, dict]:
-    """(uids sorted, {col: values in that order}) of a pick job's kept picks (the uids their particles get:
-    particleindex.pick_uids), with these columns of its picks table. movies: only these micrographs."""
-    from .project import particle_uids
-    z = project.table(pj, "picks").read(["x_a", "y_a", "keep", *cols], movies)
-    keep = np.asarray(z["keep"], bool)
-    if not keep.any():
-        return np.zeros(0, np.int64), {c: np.zeros(0) for c in cols}
-    mv = np.asarray(z["movie"])[keep]
-    xy = np.stack([z["x_a"], z["y_a"]], 1)[keep]
-    vals = {c: np.asarray(z[c])[keep] for c in cols}
-    o = np.argsort(mv, kind="stable")
-    mv, xy, vals = mv[o], xy[o], {c: v[o] for c, v in vals.items()}
-    ids, starts = np.unique(mv, return_index=True)
-    ends = np.append(starts[1:], len(mv))
-    fp = project.movies().set_index("id")["fingerprint"]
-    u = np.concatenate([particle_uids(fp.loc[int(m)], xy[a:b]) for m, a, b in zip(ids, starts, ends)])
-    s = np.argsort(u, kind="stable")
-    return u[s], {c: v[s] for c, v in vals.items()}
 
 
 def _recentred(project: Project, job: Job) -> dict:

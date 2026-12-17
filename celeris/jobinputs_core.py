@@ -226,24 +226,13 @@ class Cached:
             self._s[j.id] = Project.summary_of(self, j) if j.status == "finished" else {}
         return self._s[j.id]
 
-    def lineage(self, ref) -> list[str]:
-        out, todo = [], [self.job(ref).id]
-        while todo:
-            j = self.job(todo.pop(0))
-            if j.name not in out:
-                out.append(j.name)
-                todo += j.inputs
-        return out
-
-    def ancestor(self, ref, type):
-        # Project's own (the particles' chain first, then breadth-first), its lookups from this read
-        return Project.ancestor(self, ref, type)
-
-    def _along_particles(self, ref, types):
-        return Project._along_particles(self, ref, types)
-
-    def _from_extraction(self, ex, types):
-        return Project._from_extraction(self, ex, types)
+    # Bind the traversal to this view so every lookup uses the cached rows.
+    lineage = Project.lineage
+    ancestor = Project.ancestor
+    _lineage_jobs = Project._lineage_jobs
+    _nearest_input = Project._nearest_input
+    _along_particles = Project._along_particles
+    _from_extraction = Project._from_extraction
 
     def aligned_particles(self, ref) -> Job:
         # Project's own, its job / ancestor lookups from this read (forwarded to the project it was one catalog query

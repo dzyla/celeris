@@ -29,12 +29,18 @@ columns, and the kept picks hashed for the alignments of another pick job), 2.6 
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
+from typing import Any, TYPE_CHECKING
 import hashlib
 import json
 import os
 import threading
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from .project import Job
+    from .project import Project
 
 from .jobrules import PICK2D_JOB_TYPES
 
@@ -46,6 +52,16 @@ MEM_KEEP = 32                    # indices kept in memory where they cannot be w
 _mem: dict = {}                  # index file -> its content, where it could not be written (another user's project)
 _lock = threading.Lock()         # _mem
 _wlock = threading.RLock()       # read-modify-write of an align.json (cover) in this process
+
+
+def movie_rows(movie: np.ndarray) -> dict[int, np.ndarray]:
+    """Row indices in ascending movie order, preserving the input order within each movie."""
+    if not len(movie):
+        return {}
+    order = np.argsort(movie, kind="stable")
+    ids = movie[order]
+    starts = np.flatnonzero(ids[1:] != ids[:-1]) + 1
+    return dict(zip(ids[np.r_[0, starts]].tolist(), np.split(order, starts)))
 
 
 def index_path(job, name: str) -> str:
@@ -223,8 +239,8 @@ def cover(project, rj, meta: dict, picks) -> dict | None:
         u = z["uid"][np.asarray(z["used"], bool)] if "used" in z else z["uid"]
         # a miss: a particle cut from a pick on this micrograph (its uid in the extraction's rows of it) that is no
         # kept pick of these picks there - nor anywhere else (a uid hashes its own micrograph's fingerprint)
-        miss += int((np.isin(u, _rows_at(project, ex0, take, ex_memo))
-                     & ~np.isin(u, _kept_at(project, pj, take, fp, memo))).sum())
+        miss += int((np.isin(u, _uids_at(project, ex0, take, ex_memo))
+                     & ~np.isin(u, _uids_at(project, pj, take, memo, fp))).sum())
         if miss > 0.1 * n:                          # (proven: at most n - miss < 90 % can be inside)
             out = True
             break
@@ -266,7 +282,7 @@ def pick_uids(project, picks) -> np.ndarray:
                 return z["uids"]
     except (OSError, ValueError, KeyError):
         pass
-    u = _make_pick_uids(project, pj)
+    u = kept_uids_at(project, pj, None)
     if table_stamp(pj, "picks") != ps:               # (changed meanwhile: not kept)
         return u
 
@@ -292,61 +308,52 @@ def _pass_memo(key) -> dict:
     return kept.setdefault(("memo",) + tuple(key), {})
 
 
-def _kept_at(project, pj, movies, fp, memo: dict) -> np.ndarray:
-    """kept_uids_at, each micrograph's uids hashed once per memo."""
+def _pick_groups(project: Project, pj: Job, movies: list | None, fp: Any = None, cols: Sequence[str] = ()) -> tuple:
+    """Kept IDs by movie and optional columns in the same stable movie order."""
     from .project import particle_uids
-    want = [int(m) for m in movies if int(m) not in memo]
-    if want:
-        z = project.table(pj, "picks").read(["x_a", "y_a", "keep"], want)
-        keep = np.asarray(z["keep"], bool)
-        mv = np.asarray(z["movie"])[keep]
-        xy = np.stack([z["x_a"], z["y_a"]], 1)[keep]
-        o = np.argsort(mv, kind="stable")
-        mv, xy = mv[o], xy[o]
-        ids, starts = np.unique(mv, return_index=True)
-        for m, a, b in zip(ids, starts, np.append(starts[1:], len(mv))):
-            memo[int(m)] = particle_uids(fp.loc[int(m)], xy[a:b])
-        for m in want:
-            memo.setdefault(m, np.zeros(0, np.int64))
-    return np.concatenate([memo[int(m)] for m in movies] or [np.zeros(0, np.int64)])
+    z = project.table(pj, "picks").read(["x_a", "y_a", "keep", *cols], movies)
+    keep = np.asarray(z["keep"], bool)
+    if not keep.any():
+        return {}, {c: np.empty(0) for c in cols}
+    if fp is None:
+        fp = project.movies().set_index("id")["fingerprint"]
+    groups = movie_rows(np.asarray(z["movie"])[keep])
+    xy = np.column_stack((z["x_a"][keep], z["y_a"][keep]))
+    uids = {m: particle_uids(fp.at[m], xy[rows]) for m, rows in groups.items()}
+    if not cols:
+        return uids, {}
+    order = np.flatnonzero(keep)[np.concatenate(list(groups.values()))]
+    return uids, {c: np.asarray(z[c])[order] for c in cols}
 
 
-def _rows_at(project, ex0, movies, memo: dict) -> np.ndarray:
-    """The uids of an extraction's particles on these micrographs, each micrograph's read once per memo."""
+def _uids_at(project: Project, job: Job, movies: np.ndarray | Sequence[int], memo: dict, fp: Any = None) -> np.ndarray:
+    """Cache each movie once. Picks need fingerprint hashes, extractions already store IDs."""
     want = [int(m) for m in movies if int(m) not in memo]
     if want:
-        z = project.table(ex0, "particles").read(["uid"], want)
-        mv = np.asarray(z["movie"])
-        o = np.argsort(mv, kind="stable")
-        ids, starts = np.unique(mv[o], return_index=True)
-        for m, a, b in zip(ids, starts, np.append(starts[1:], len(o))):
-            memo[int(m)] = z["uid"][o[a:b]]
+        if fp is None:
+            z = project.table(job, "particles").read(["uid"], want)
+            memo.update({m: z["uid"][r] for m, r in movie_rows(z["movie"]).items()})
+        else:
+            memo.update(_pick_groups(project, job, want, fp)[0])
         for m in want:
-            memo.setdefault(m, np.zeros(0, np.int64))
-    return np.concatenate([memo[int(m)] for m in movies] or [np.zeros(0, np.int64)])
+            memo.setdefault(m, np.empty(0, np.int64))
+    return np.concatenate([memo[int(m)] for m in movies] or [np.empty(0, np.int64)])
 
 
 def kept_uids_at(project, picks, movies, fp=None) -> np.ndarray:
-    """The uids (sorted) of a pick job's kept picks on these micrographs only (hashed here, no index). fp: the movies'
-    fingerprints by id (project.movies), when the caller has them."""
-    return _make_pick_uids(project, project.job(picks), movies, fp)
+    """Sorted kept IDs for the requested movies, or all movies when movies is None."""
+    groups, _ = _pick_groups(project, picks, movies, fp)
+    uid = np.concatenate(list(groups.values())) if groups else np.empty(0, np.int64)
+    uid.sort()
+    return uid
 
 
-def _make_pick_uids(project, pj, movies=None, fp=None) -> np.ndarray:
-    from .project import particle_uids
-    z = project.table(pj, "picks").read(["x_a", "y_a", "keep"], movies)
-    keep = np.asarray(z["keep"], bool)
-    if not keep.any():
-        return np.zeros(0, np.int64)
-    mv = np.asarray(z["movie"])[keep]
-    xy = np.stack([z["x_a"], z["y_a"]], 1)[keep]
-    o = np.argsort(mv, kind="stable")                 # (grouped once: a mask per micrograph was 5,604 x 1.4 M)
-    mv, xy = mv[o], xy[o]
-    ids, starts = np.unique(mv, return_index=True)
-    ends = np.append(starts[1:], len(mv))
-    fp = project.movies().set_index("id")["fingerprint"] if fp is None else fp
-    out = [particle_uids(fp.loc[int(m)], xy[a:b]) for m, a, b in zip(ids, starts, ends)]
-    return np.sort(np.concatenate(out))
+def pick_columns(project: Project, pj: Job, cols: list, movies: list | None = None) -> tuple:
+    """Sort kept picks by ID, breaking ties by movie and then by original row order."""
+    groups, values = _pick_groups(project, pj, movies, cols=cols)
+    uid = np.concatenate(list(groups.values())) if groups else np.empty(0, np.int64)
+    order = np.argsort(uid, kind="stable")
+    return uid[order], {c: v[order] for c, v in values.items()}
 
 
 # ------------------------------------------------------------------------------------------------ job end
