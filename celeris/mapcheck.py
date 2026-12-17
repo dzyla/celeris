@@ -46,7 +46,7 @@ then the classes' shapes are what the map lacks.
 """
 from __future__ import annotations
 
-
+from pathlib import Path
 import math
 
 import numpy as np
@@ -90,13 +90,78 @@ OUTSIDE_NOTE = 0.3        # the warning names the crowded classes and says the c
 
 def spherical_average(v: torch.Tensor) -> torch.Tensor:
     """The map averaged over rotations about its centre (voxel n // 2): a function of the radius only."""
+    profile, bins = _radial_profile(v)
+    return profile[bins].reshape(v.shape)
+
+
+def _radial_profile(v: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """Mean density in each rounded shell and the shell index of each voxel."""
     b = v.shape[0]
     c = torch.arange(b, device=v.device, dtype=torch.float32) - b // 2
     r = torch.sqrt(c[:, None, None] ** 2 + c[None, :, None] ** 2 + c[None, None, :] ** 2)
     ri = r.round().long().reshape(-1)
+    del r
     s = torch.zeros(int(ri.max()) + 1, device=v.device).index_add_(0, ri, v.reshape(-1).float())
     n = torch.zeros_like(s).index_add_(0, ri, torch.ones_like(v.reshape(-1), dtype=torch.float32))
-    return (s / n.clamp_min(1))[ri].reshape(v.shape)
+    return s / n.clamp_min(1), ri
+
+
+def _mapped_map(path: str | Path) -> tuple | None:
+    """Borrow a finished job's native FP32 map. Private pages keep the file immutable."""
+    import mrcfile
+    from . import pathmap
+    from .maputil import mrc_axes
+
+    try:
+        name = pathmap.native(path)
+        with mrcfile.mmap(name, permissive=True) as f:
+            v = f.data
+            if (isinstance(v, np.memmap) and v.dtype == np.float32 and v.ndim == 3
+                    and mrc_axes(f.header) == (1, 2, 3) and v.flags.c_contiguous):
+                # PyTorch needs a writable buffer. Only pages written by the
+                # caller would be copied. The Fourier crop just reads them.
+                return np.memmap(name, mode="c", dtype=v.dtype, offset=v.offset, shape=v.shape), float(f.voxel_size.x)
+    except (OSError, ValueError, OverflowError):
+        pass
+    return None
+
+
+def _crop_grid(vol: np.ndarray, b: int, dev: torch.device | str) -> torch.Tensor:
+    """Centre-preserving Fourier crop. Only the b by b low band survives each XY transform."""
+    from .voltools import _resize_axis
+    n = len(vol)
+    planes = torch.empty((n, b, b), dtype=torch.complex64, device=dev)
+    depth = max(1, min(32, (8 << 20) // (n * n)))
+    for i in range(0, n, depth):
+        slab = torch.as_tensor(vol[i:i + depth], device=dev)
+        xy = torch.fft.fft2(torch.fft.ifftshift(slab, dim=(-2, -1)))
+        planes[i:i + depth] = _resize_axis(_resize_axis(xy, b, 1), b, 2)
+        del xy, slab
+    z = torch.fft.fft(torch.fft.ifftshift(planes, dim=0), dim=0)
+    del planes
+    spectrum = _resize_axis(z, b, 0)
+    return torch.fft.fftshift(torch.fft.ifftn(spectrum).real) * (b / n) ** 3
+
+
+def _report_grid(vol: np.ndarray, apix: float, b: int, capix: float, dev: torch.device | str) -> tuple | None:
+    """Use cuFFT for the final diagnostic only, never for initial-model selection."""
+    from . import gpu
+    from .engine import gpu_free
+    n = len(vol)
+    # Match voltools.resample's first, unpadded candidate. Other pixel
+    # ratios can require padding with the edge density or re-windowing.
+    if (isinstance(vol, np.ndarray) and vol.shape == (n,) * 3 and vol.dtype == np.float32
+            and vol.flags.c_contiguous and vol.flags.writeable and 2 <= b <= MAX_BOX and n >= 2 * b
+            and abs(n * apix / b / capix - 1) < 1e-4 and round(n * (apix / capix)) == b
+            and not torch.are_deterministic_algorithms_enabled()):
+        arch = gpu.nvidia_arch(dev)
+        if arch and arch[1] >= (8, 0) and gpu_free(dev) > (512 << 20) + 32 * n * b * b:
+            try:
+                return _crop_grid(vol, b, dev), float(capix)
+            except gpu.OutOfMemoryError:
+                pass
+            gpu.release_after_oom()
+    return _grid(vol, apix, b, capix, dev)
 
 
 def _grid(vol, apix: float, b: int, capix: float, dev) -> tuple[torch.Tensor, float]:
@@ -107,7 +172,8 @@ def _grid(vol, apix: float, b: int, capix: float, dev) -> tuple[torch.Tensor, fl
 
 
 def explain_classes(vol, apix: float, classes, capix: float, particles=None, kept=None, lowpass_a: float = LOWPASS_A,
-                    dev=None, step_deg: float = 5.0, psi_step_deg: float = 6.0, sym: str = "C1") -> dict:
+                    dev=None, step_deg: float = 5.0, psi_step_deg: float = 6.0, sym: str = "C1",
+                    *, _report=False) -> dict:
     """Every class average (K, bc, bc at capix) against the projections of the map (b^3 at apix) and of its spherical
     average. particles: per class (weights); kept: per class bool (the classes the job used; None: all). Returns
     cc, cc_sphere, gain, cc_nonradial (per class), and over the kept classes weighted by particles: gain, cc, cc_sphere,
@@ -123,18 +189,22 @@ def explain_classes(vol, apix: float, classes, capix: float, particles=None, kep
         C = torch.fft.irfft2(ft_resize(torch.fft.rfft2(C), nb), s=(nb, nb))
         cap, bc = cap * bc / nb, nb
     lp = max(float(lowpass_a), 2.5 * cap)
-    v, _ = _grid(vol, apix, bc, cap, dev)
-    m1 = classviews.match(v.cpu().numpy(), cap, C.numpy(), cap, step_deg=step_deg, psi_step_deg=psi_step_deg,
-                          lowpass_a=lp, dev=dev)
-    sv = spherical_average(v).cpu().numpy()
-    m0 = classviews.match(sv, cap, C.numpy(), cap, step_deg=90.0, psi_step_deg=360.0, lowpass_a=lp, dev=dev)
+    v, _ = (_report_grid if _report else _grid)(vol, apix, bc, cap, dev)
+    C = C.to(dev)
+    m1 = classviews.match(v, cap, C, cap, step_deg=step_deg, psi_step_deg=psi_step_deg,
+                          lowpass_a=lp, dev=dev, _report=_report)
+    profile, bins = _radial_profile(v)
+    sv = profile[bins].reshape(v.shape)
+    del bins
+    m0 = classviews.match(sv, cap, C, cap, step_deg=90.0, psi_step_deg=360.0, lowpass_a=lp, dev=dev)
     floor = float(np.median(classviews.angular_shares(sv, cap, lowpass_a=lp, dev=dev)))
-    m2 = classviews.match(v.cpu().numpy(), cap, C.numpy(), cap, step_deg=step_deg, psi_step_deg=psi_step_deg,
-                          lowpass_a=lp, dev=dev, nonradial=True)
+    del sv
+    m2 = classviews.match(v, cap, C, cap, step_deg=step_deg, psi_step_deg=psi_step_deg,
+                          lowpass_a=lp, dev=dev, nonradial=True, _report=_report)
     cc, cc0, ccn = m1["cc"], m0["cc"], m2["cc"]
     exp_ = expected_cc(m2["ang_proj"], m2["ang_class"])
-    r_px = particle_radius_px(v)
-    out_sh = outside_share(C.to(dev), r_px, cap, lp)
+    r_px = _profile_radius(profile, bc)
+    out_sh = outside_share(C, r_px, cap, lp)
     out = dict(cc=np.round(cc, 4).tolist(), cc_sphere=np.round(cc0, 4).tolist(), gain=np.round(cc - cc0, 4).tolist(),
                cc_nonradial=np.round(ccn, 4).tolist(), cc_expected=np.round(exp_, 4).tolist(),
                ang_class=np.round(m2["ang_class"], 5).tolist(), ang_proj=np.round(m2["ang_proj"], 5).tolist(),
@@ -164,13 +234,12 @@ def particle_radius_px(v: torch.Tensor, frac: float = 0.02) -> float:
     """The particle's radius (px, about voxel n // 2): the last radius where the map's radial mean stands above the
     box corners' level by `frac` of its peak height. (A mass radius of the positive density reads the noise of an
     unmasked map: 151 A for EMPIAR-10216's apoferritin, 65 A by this rule.)"""
-    b = v.shape[0]
-    c = torch.arange(b, device=v.device, dtype=torch.float32) - b // 2
-    r = torch.sqrt(c[:, None, None] ** 2 + c[None, :, None] ** 2 + c[None, None, :] ** 2).round().long().reshape(-1)
-    n = torch.zeros(int(r.max()) + 1, device=v.device).index_add_(0, r, torch.ones_like(r, dtype=torch.float32))
-    m = torch.zeros_like(n).index_add_(0, r, v.reshape(-1).float()) / n.clamp_min(1)
-    rr = torch.arange(len(m), device=v.device)
-    bg = float(m[rr >= int(0.45 * b)].median())
+    profile, _ = _radial_profile(v)
+    return _profile_radius(profile, v.shape[0], frac)
+
+
+def _profile_radius(m: torch.Tensor, b: int, frac: float = 0.02) -> float:
+    bg = float(m[int(0.45 * b):].median())
     h = m[: b // 2] - bg
     top = float(h.max())
     if not top > 0:
@@ -387,7 +456,7 @@ def for_job(project, job, vol, apix: float, log=print, dev=None, sym: str | None
         if km.sum() < 1:
             return None
         sym = str(project.summary_of(job).get("sym") or job.params.get("sym") or "C1") if sym is None else sym
-        out = explain_kept(vol, apix, imgs, capix, pops, km, dev=dev, sym=sym)
+        out = explain_kept(vol, apix, imgs, capix, pops, km, dev=dev, sym=sym, _report=True)
         out["class2d"] = c2.id
         out["warning"] = verdict(out, refined=refined)
         nm = not_measurable(out)

@@ -47,7 +47,7 @@ its half maps get the same weights and scale, so the composite half maps give a 
 """
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 import gzip
 import math
 import os
@@ -165,15 +165,41 @@ def _pad_spectrum_(X: torch.Tensor, m: int) -> torch.Tensor:
     return out
 
 
-def _shift_scale(v: torch.Tensor, scale: float) -> torch.Tensor:
-    """Centre a cubic real view of the inverse FFT and scale into the final allocation."""
+def _shift_blocks(n: int) -> Iterator:
+    """Source and destination corners for fftshift. Swap them for ifftshift."""
     from itertools import product
-    q = len(v) // 2
-    out = v.new_empty(v.shape)
+    q = n // 2
     for corner in product((False, True), repeat=3):
         src = tuple(slice(-q, None) if high else slice(None, -q) for high in corner)
         dst = tuple(slice(None, q) if high else slice(q, None) for high in corner)
-        torch.mul(v[src], scale, out=out[dst])
+        yield src, dst
+
+
+def _centered_fft(v: torch.Tensor) -> torch.Tensor:
+    """Shift large cubes in one pass. Keep CUDA input real for the same cuFFT plan."""
+    n = len(v)
+    # Eight copies cost more than the native shifts on small CUDA grids.
+    pack_cpu = v.device.type == "cpu" and n >= 128
+    if ((pack_cpu or (v.is_cuda and n >= 256)) and v.shape == (n,) * 3
+            and v.dtype == torch.float32 and not v.requires_grad):
+        x = v.new_empty(v.shape, dtype=torch.complex64 if pack_cpu else v.dtype)
+        for dst, src in _shift_blocks(n):
+            x[dst].copy_(v[src])
+        return torch.fft.fftn(x)
+    return torch.fft.fftn(torch.fft.ifftshift(v))
+
+
+def _center_real(v: torch.Tensor, scale: float | None = None) -> torch.Tensor:
+    """Centre a cubic real view of the inverse FFT with an optional scale."""
+    if len(v) < (192 if scale is None else 128) or v.requires_grad or v.shape != (len(v),) * 3:
+        shifted = torch.fft.fftshift(v)
+        return shifted if scale is None else shifted * scale
+    out = v.new_empty(v.shape)
+    for src, dst in _shift_blocks(len(v)):
+        if scale is None:
+            out[dst].copy_(v[src])
+        else:
+            torch.mul(v[src], scale, out=out[dst])
     return out
 
 
@@ -183,7 +209,7 @@ def fourier_resize(vol: torch.Tensor, m: int) -> torch.Tensor:
     n = vol.shape[0]
     if m == n:
         return vol.clone()
-    X = torch.fft.fftn(torch.fft.ifftshift(vol.float()))
+    X = _centered_fft(vol.float())
     if 1 < m < n and X.shape == (n, n, n) and not X.requires_grad:
         X = _crop_spectrum(X, m)
     elif 1 < n < m and X.shape == (n, n, n) and not X.requires_grad:
@@ -191,12 +217,9 @@ def fourier_resize(vol: torch.Tensor, m: int) -> torch.Tensor:
     else:
         for d in range(3):
             X = _resize_axis(X, m, d)
-    if m >= 128 and X.shape == (m, m, m) and not X.requires_grad:
-        real = torch.fft.ifftn(X).real
-        del X
-        return _shift_scale(real, (m / n) ** 3)
-    v = torch.fft.fftshift(torch.fft.ifftn(X).real) * (m / n) ** 3
-    return v
+    real = torch.fft.ifftn(X).real
+    del X
+    return _center_real(real, (m / n) ** 3)
 
 
 def window(vol: torch.Tensor, b: int, fill: float = 0.0) -> torch.Tensor:
@@ -409,11 +432,11 @@ def _alignment_resize(sizes: tuple[int, ...]) -> Callable:
         if n < 256 or v.requires_grad or side not in sizes:
             return fourier_resize(v, side)
         if v not in cache:
-            spectrum = torch.fft.fftn(torch.fft.ifftshift(v.float()))
+            spectrum = _centered_fft(v.float())
             cache[v] = {}
             for m in sizes:
                 small = torch.fft.ifftn(_crop_spectrum(spectrum, m)).real
-                cache[v][m] = torch.fft.fftshift(small) * (m / n) ** 3
+                cache[v][m] = _center_real(small, (m / n) ** 3)
         return cache[v][side]
 
     return resize
@@ -427,31 +450,46 @@ class _Level:
         self.nb, self.s = nb, n / nb                       # full-grid voxels per level voxel
         ap = apix * self.s
         lp = max(res_a, 2.2 * ap)
-        self.mov = _gauss_lowpass(resize(mov, nb), ap, lp)
+        # The inverse FFT returns a strided real view. Pack it once for the rotation kernels.
+        self.mov = _gauss_lowpass(resize(mov, nb), ap, lp).contiguous()
         self.ref = _gauss_lowpass(resize(ref, nb), ap, lp)
         dev = ref.device
+        self.c_ref = _com(self.ref) * self.s if c_ref is None else c_ref
         if mask is not None:
             self.mask = resize(mask, nb).clamp(0, 1)
         else:
-            self.mask = _sphere(nb, c_ref / self.s, 0.42 * nb, 0.06 * nb, dev)
+            self.mask = _sphere(nb, self.c_ref / self.s, 0.42 * nb, 0.06 * nb, dev)
         r = self.ref * self.mask
-        r = (r - (r.sum() / self.mask.sum()) * self.mask)
+        self.mask_sum = self.mask.sum()
+        r = r - (r.sum() / self.mask_sum) * self.mask
         self.rz = r / r.norm().clamp_min(1e-12)
 
-    def scores(self, R: torch.Tensor, u: torch.Tensor, c_ref: torch.Tensor) -> torch.Tensor:
-        """NCC with the reference (in its mask) of mov sampled at R (x - c) + u for each R (n, 3, 3); u, c in full-grid
-        voxels."""
-        s = self.s
-        # R (x - c) + u = R (x - t) with t = c - R^T u
+    def _poses(self, R: torch.Tensor, u: torch.Tensor, c_ref: torch.Tensor, batch: int) -> Iterator:
+        """Sample R (x - c) + u as R (x - t) on the level grid."""
         uu = u.expand(len(R), 3) if u.dim() == 1 else u
-        t = (c_ref / s)[None] - (R.transpose(1, 2) @ (uu / s)[:, :, None]).squeeze(-1)
+        t = (c_ref / self.s)[None] - (R.transpose(1, 2) @ (uu / self.s)[:, :, None]).squeeze(-1)
+        for i in range(0, len(R), batch):
+            yield R[i:i + batch], t[i:i + batch]
+
+    def scores(self, R: torch.Tensor, u: torch.Tensor, c_ref: torch.Tensor) -> torch.Tensor:
+        """Normalised correlation in the reference mask for each pose."""
+        mask, ref = self.mask.reshape(1, -1), self.rz.reshape(-1)
         out = []
-        for i in range(0, len(R), 48):
-            Ri = R[i:i + 48]
-            ti = t[i:i + 48]
-            y = sample(self.mov, Ri, ti).reshape(len(Ri), -1) * self.mask.reshape(1, -1)
-            y = y - (y.sum(1, keepdim=True) / self.mask.sum()) * self.mask.reshape(1, -1)
-            out.append((y @ self.rz.reshape(-1)) / y.norm(dim=1).clamp_min(1e-12))
+        for Ri, ti in self._poses(R, u, c_ref, 48):
+            y = sample(self.mov, Ri, ti).flatten(1)
+            if y.requires_grad or mask.requires_grad:
+                # Keep separate mask views and reductions for the backward accumulation order.
+                y = y * self.mask.reshape(1, -1)
+                y = y - (y.sum(1, keepdim=True) / self.mask.sum()) * self.mask.reshape(1, -1)
+            else:
+                y.mul_(mask)
+                mean = y.sum(1, keepdim=True) / self.mask_sum
+                # Limit the broadcast temporary to about 32 MiB without changing the reductions.
+                rows = max(1, (8 << 20) // mask.numel())
+                for j in range(0, len(y), rows):
+                    y[j:j + rows].sub_(mean[j:j + rows] * mask)
+            out.append((y @ ref) / y.norm(dim=1).clamp_min(1e-12))
+            del y
         return torch.cat(out)
 
     def shift(self, R: torch.Tensor, u: torch.Tensor, c_ref: torch.Tensor, max_px: float) -> torch.Tensor:
@@ -460,24 +498,44 @@ class _Level:
         s, nb = self.s, self.nb
         t = (c_ref / s) - R.T @ (u / s)
         y = sample(self.mov, R[None], t[None]).reshape(nb, nb, nb)
-        a, b = y * self.mask, self.ref * self.mask
-        cc = torch.fft.ifftn(torch.fft.fftn(b) * torch.fft.fftn(a).conj()).real
-        k = torch.fft.fftfreq(nb, d=1.0 / nb, device=cc.device)
-        kz, ky, kx = torch.meshgrid(k, k, k, indexing="ij")
-        cc = torch.where(kx ** 2 + ky ** 2 + kz ** 2 <= (max_px / s) ** 2, cc, torch.full_like(cc, -float("inf")))
-        pk = [int(i) for i in np.unravel_index(int(cc.argmax()), cc.shape)]
+        if not hasattr(self, "_shift_fft"):
+            self._shift_fft = torch.fft.fftn(self.ref * self.mask)
+        cc = torch.fft.ifftn(self._shift_fft * torch.fft.fftn(y * self.mask).conj()).real
+        return self._peak(cc, max_px / s)
+
+    def _peak(self, cc: torch.Tensor, limit: float) -> torch.Tensor:
+        """Keep FFT tie order and one neighbouring voxel for the parabolic fit on each axis."""
+        nb = self.nb
+        if getattr(self, "_shift_limit", None) != limit:
+            edge = math.ceil(limit) + 1
+            k = torch.fft.fftfreq(nb, d=1.0 / nb, device=cc.device)
+            self._shift_axis = None
+            if 2 * edge + 1 < nb:
+                axis = torch.arange(nb, device=cc.device)
+                self._shift_axis = torch.cat((axis[:edge + 1], axis[-edge:]))
+                k = k[self._shift_axis]
+            kz, ky, kx = torch.meshgrid(k, k, k, indexing="ij")
+            self._outside = kx ** 2 + ky ** 2 + kz ** 2 > limit ** 2
+            self._shift_limit = limit
+        axis = self._shift_axis
+        if axis is not None:
+            cc = cc[axis[:, None, None], axis[None, :, None], axis[None, None, :]]
+        cc = cc.masked_fill(self._outside, -float("inf"))
+        nb = len(cc)
+        if nb <= 32:
+            cc = cc.cpu()  # one transfer for small windows
+        peak = np.unravel_index(int(cc.argmax()), cc.shape)
+        # A large search transfers only the seven values needed for interpolation.
+        axes = np.eye(3, dtype=np.intp)
+        neighbours = np.vstack((peak, peak - axes, peak + axes)) % nb
+        centre, *sides = cc[tuple(neighbours.T)].tolist()
         d = []
-        for ax in range(3):
-            idx = list(pk)
-            vals = []
-            for o in (-1, 0, 1):
-                idx[ax] = (pk[ax] + o) % nb
-                vals.append(float(cc[tuple(idx)]))
-            den = vals[0] - 2 * vals[1] + vals[2]
-            frac = 0.5 * (vals[0] - vals[2]) / den if np.isfinite(den) and den < 0 else 0.0
-            i = pk[ax] + frac
-            d.append(i - nb if i > nb / 2 else i)
-        return torch.tensor([d[2], d[1], d[0]], device=cc.device) * s          # (z, y, x) peak -> x, y, z
+        for i, left, right in zip(peak, sides[:3], sides[3:]):
+            den = left - 2 * centre + right
+            frac = 0.5 * (left - right) / den if math.isfinite(den) and den < 0 else 0.0
+            x = int(i) + frac
+            d.append(x - nb if x > nb / 2 else x)
+        return torch.tensor(d[::-1], device=self.ref.device) * self.s
 
 
 def _local_rotations(step: float) -> torch.Tensor:
@@ -515,22 +573,13 @@ def _refine(lv: _Level, R, u, c_ref, steps, max_shift_px, n_rep: int = 3):
     return R, u, best
 
 
-def _global(lv: _Level, c_ref, c_mov, step_deg: float, keep: int):
+def _rotation_grid(step_deg: float, dev: torch.device | str) -> torch.Tensor:
     from .abinitio import euler_to_matrix, rotz, sphere_directions
-    dev = c_ref.device
     rot, tilt = sphere_directions(step_deg)
     Ad = euler_to_matrix(rot, tilt, torch.zeros_like(rot))
     npsi = int(round(360 / step_deg))
-    Rs = (rotz(torch.arange(npsi, dtype=torch.float32) * 360 / npsi)[:, None] @ Ad[None]).reshape(-1, 3, 3).to(dev)
-    sc = lv.scores(Rs, c_mov, c_ref)
-    v, i = torch.topk(sc, min(keep * 20, len(sc)))
-    out = []                                               # distinct candidates (> 2 steps apart)
-    for j in i.tolist():
-        if all(rotation_angle(Rs[j].T @ Rs[k]) > 2 * step_deg for k in out):
-            out.append(j)
-        if len(out) == keep:
-            break
-    return [(Rs[j], float(sc[j])) for j in out]
+    psi = torch.arange(npsi, dtype=torch.float32) * 360 / npsi
+    return (rotz(psi)[:, None] @ Ad[None]).reshape(-1, 3, 3).to(dev)
 
 
 class _Part(_Level):
@@ -600,18 +649,17 @@ class _Part(_Level):
         """The local correlation of mov at R (x - c) + u (R (n, 3, 3); u (3,) or (n, 3), full-grid voxels): the
         correlation under mov's envelope where it lies in the box, times the square root of the share of the envelope
         inside (a part pushed out of the box does not score on what is left)."""
-        s = self.s
-        uu = u.expand(len(R), 3) if u.dim() == 1 else u
-        t = (c_ref / s)[None] - (R.transpose(1, 2) @ (uu / s)[:, :, None]).squeeze(-1)
         rf = self.r.reshape(1, -1)
         out = []
-        per = self._batch(24.0 * self.nb ** 3)
-        for i in range(0, len(R), per):
-            Ri, ti = R[i:i + per], t[i:i + per]
+        for Ri, ti in self._poses(R, u, c_ref, self._batch(24.0 * self.nb ** 3)):
             a, w = self._rotated(Ri, ti)
             w, yc, dy, sw = self._stats(a, w)
-            den = self._den((w * rf).sum(1), (w * rf * rf).sum(1), sw)
+            wr = w * rf
+            second = w * rf if wr.requires_grad else wr
+            den = self._den(wr.sum(1), (second * rf).sum(1), sw)
+            del wr, second, a, w
             out.append((yc * rf).sum(1) / (dy * den) * (sw / self.sw).clamp_max(1.0).sqrt())
+            del yc
         return torch.cat(out)
 
     def _shortlist_density(self, samples: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
@@ -757,35 +805,8 @@ class _Part(_Level):
         _, yc, _, _ = self._stats(a, w)
         if not hasattr(self, "_shift_fft"):
             self._shift_fft = torch.fft.rfftn(self.r)
-            # Retain FFT index order for ties, plus a halo for the parabola.
-            edge = math.ceil(self.SHIFT_PX) + 1
-            axis = torch.arange(nb, device=self.r.device)
-            if 2 * edge + 1 < nb:
-                axis = torch.cat((axis[:edge + 1], axis[-edge:]))
-            self._shift_axis = axis
-            k = torch.fft.fftfreq(nb, d=1.0 / nb, device=self.r.device)[axis]
-            kz, ky, kx = torch.meshgrid(k, k, k, indexing="ij")
-            self._shift_r2 = kx ** 2 + ky ** 2 + kz ** 2
         cc = torch.fft.irfftn(self._shift_fft * torch.fft.rfftn(yc.reshape(nb, nb, nb)).conj(), s=(nb,) * 3)
-        axis = self._shift_axis
-        window = cc[axis[:, None, None], axis[None, :, None], axis[None, None, :]]
-        lim = min(max_px / s, self.SHIFT_PX)
-        # One small transfer instead of separate waits for the peak and neighbours.
-        cc = window.masked_fill(self._shift_r2 > lim ** 2, -float("inf")).cpu()
-        nb = len(axis)
-        pk = [int(i) for i in np.unravel_index(int(cc.argmax()), cc.shape)]
-        d = []
-        for ax in range(3):
-            idx = list(pk)
-            vals = []
-            for o in (-1, 0, 1):
-                idx[ax] = (pk[ax] + o) % nb
-                vals.append(float(cc[tuple(idx)]))
-            den = vals[0] - 2 * vals[1] + vals[2]
-            frac = 0.5 * (vals[0] - vals[2]) / den if np.isfinite(den) and den < 0 else 0.0
-            i = pk[ax] + frac
-            d.append(i - nb if i > nb / 2 else i)
-        return torch.tensor([d[2], d[1], d[0]], device=self.r.device) * s          # (z, y, x) peak -> x, y, z
+        return self._peak(cc, min(max_px / s, self.SHIFT_PX))
 
 
 def _distinct_rotations(cand: torch.Tensor, cos_min: float, short: int) -> torch.Tensor:
@@ -810,30 +831,28 @@ def _distinct_rotations(cand: torch.Tensor, cos_min: float, short: int) -> torch
     return kept
 
 
-def _global_part(lv: _Part, c_ref, step_deg: float, keep: int, max_px: float = 0.0, short: int = 200):
-    """Every rotation on a step_deg grid at its best position (_Part.search): a shortlist of `short` rotations (at
-    least 1.5 steps apart) by the sphere-normalised score, then the local correlation; the keep best distinct ones
-    as (R, score, u)."""
-    from .abinitio import euler_to_matrix, rotz, sphere_directions
-    dev = c_ref.device
-    rot, tilt = sphere_directions(step_deg)
-    Ad = euler_to_matrix(rot, tilt, torch.zeros_like(rot))
-    npsi = int(round(360 / step_deg))
-    Rs = (rotz(torch.arange(npsi, dtype=torch.float32) * 360 / npsi)[:, None] @ Ad[None]).reshape(-1, 3, 3).to(dev)
-    sc, _ = lv.search(Rs, c_ref, max_px, exact=False, scores_only=True)
-    order = torch.argsort(sc, descending=True)[: 20 * short]
-    cand = Rs[order]
-    cos_min = math.cos(math.radians(1.5 * step_deg))
-    kept = _distinct_rotations(cand, cos_min, short)
-    Rs = cand[kept]
-    sc, us = lv.search(Rs, c_ref, max_px, exact=True)
+def _global(lv: _Level, step_deg: float, keep: int, max_px: float, short: int = 200):
+    """Distinct starting poses. A part searches translations, a masked map starts at its centre of mass."""
+    Rs = _rotation_grid(step_deg, lv.ref.device)
+    if isinstance(lv, _Part):
+        # Shortlist rotations at least 1.5 steps apart before the padded translation search.
+        sc, _ = lv.search(Rs, lv.c_ref, max_px, exact=False, scores_only=True)
+        cand = Rs[torch.argsort(sc, descending=True)[:20 * short]]
+        Rs = cand[_distinct_rotations(cand, math.cos(math.radians(1.5 * step_deg)), short)]
+        sc, positions = lv.search(Rs, lv.c_ref, max_px, exact=True)
+        order = torch.argsort(sc, descending=True)
+    else:
+        centre = _com(lv.mov) * lv.s
+        positions = centre.expand(len(Rs), 3)
+        sc = lv.scores(Rs, centre, lv.c_ref)
+        order = torch.topk(sc, min(keep * 20, len(sc))).indices
     out = []
-    for j in torch.argsort(sc, descending=True).tolist():
+    for j in order.tolist():
         if all(rotation_angle(Rs[j].T @ Rs[k]) > 2 * step_deg for k in out):
             out.append(j)
         if len(out) == keep:
             break
-    return [(Rs[j], float(sc[j]), us[j]) for j in out]
+    return [(Rs[j], positions[j]) for j in out]
 
 
 def align_maps(mov, ref, apix: float, check_hand: bool = True, mask=None, res_a: float = 0.0, apix_mov: float = 0.0,
@@ -864,44 +883,37 @@ def align_maps(mov, ref, apix: float, check_hand: bool = True, mask=None, res_a:
     part = mk is None and not local              # the search for a part anywhere in the box (else as before)
     hands = [False, True] if (check_hand and not local) else [False]
     resize = _alignment_resize((64, 160) if local else (48, 64, 160))
+
+    def level(m: torch.Tensor, side: int, centre: torch.Tensor | None) -> _Level:
+        if part:
+            return _Part(m, r, min(n, side), apix, res_a, centre, resize)
+        return _Level(m, r, min(n, side), apix, res_a, mk, centre, resize)
+
     results = []
     for flip in hands:
         m = flip_hand(m0) if flip else m0
         if local:
             c_ref = torch.zeros(3, device=dev) if mk is None else _com(mk)
-            R, u = torch.eye(3, device=dev), c_ref.clone()
-            lv = _Level(m, r, min(n, 64), apix, res_a, mk, c_ref, resize)
             steps = [max(1.0, max_angle_deg / 4), 1.0, 0.5]
-            R, u, sc = _refine(lv, R, u, c_ref, steps, max_px)
-            cands = [(R, u, sc)]
+            best = _refine(level(m, 64, c_ref), torch.eye(3, device=dev), c_ref.clone(), c_ref, steps, max_px)
         else:
-            nb0 = min(n, 48)
-            lv0 = _Level(m, r, nb0, apix, res_a, mk, torch.zeros(3, device=dev), resize)
-            c_ref = _com(lv0.ref) * lv0.s
-            if part:
-                lv0 = _Part(m, r, nb0, apix, res_a, c_ref, resize)
-                starts = _global_part(lv0, c_ref, step_deg, keep=4, max_px=max_px if max_shift_a else 0.0)
-                lv1 = _Part(m, r, min(n, 64), apix, res_a, c_ref, resize)
-            else:
-                c_mov = _com(lv0.mov) * lv0.s
-                lv0 = _Level(m, r, nb0, apix, res_a, mk, c_ref, resize)
-                starts = [(R, sc, c_mov.clone()) for R, sc in _global(lv0, c_ref, c_mov, step_deg, keep=4)]
-                lv1 = _Level(m, r, min(n, 64), apix, res_a, mk, c_ref, resize)
+            lv0 = level(m, 48, None)
+            c_ref = lv0.c_ref
+            starts = _global(lv0, step_deg, keep=4, max_px=max_px if max_shift_a else 0.0)
+            lv1 = lv0 if n <= 48 else level(m, 64, c_ref)
             cands = []
-            for R, _, u0 in starts:
-                R2, u2, s2 = _refine(lv0, R, u0, c_ref, [step_deg / 2], max_px, n_rep=2)
-                R2, u2, s2 = _refine(lv1, R2, u2, c_ref, [step_deg / 4, step_deg / 8], max_px, n_rep=3)
-                cands.append((R2, u2, s2))
+            for R, u0 in starts:
+                R2, u2, _ = _refine(lv0, R, u0, c_ref, [step_deg / 2], max_px, n_rep=2)
+                cands.append(_refine(lv1, R2, u2, c_ref, [step_deg / 4, step_deg / 8], max_px))
+            best = max(cands, key=lambda c: c[2])
             del lv0, lv1
-        cands.sort(key=lambda c: -c[2])
-        results.append((flip, m, c_ref, cands[0]))
+        results.append((flip, m, c_ref, best))
     results.sort(key=lambda x: -x[3][2])
     flip, m, c_ref, (R, u, sc) = results[0]
     other = results[1][3][2] if len(results) > 1 else None
     # final steps on the finest copies (~2 A or the full grid)
-    nf = n if n <= 160 else 160
-    lvf = _Part(m, r, nf, apix, res_a, c_ref, resize) if part else _Level(m, r, nf, apix, res_a, mk, c_ref, resize)
-    del resize, results
+    lvf = level(m, 160, c_ref)
+    resize = results = None
     R, u, sc_f = _refine(lvf, R, u, c_ref, [0.4, 0.2, 0.1], max_px, n_rep=3)
     if part:
         sc_f = float(_Level.scores(lvf, R[None], u, c_ref)[0])          # the NCC in the mask, as reported before

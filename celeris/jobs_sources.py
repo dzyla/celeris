@@ -106,10 +106,7 @@ def template_match_uids(project: Project, t: dict, have: np.ndarray) -> np.ndarr
     mv = np.asarray(t["movie"], np.int64)[miss]
     fp = project.movies().set_index("id")["fingerprint"]
     xy = np.stack([np.asarray(t["x_a"], np.float32)[miss], np.asarray(t["y_a"], np.float32)[miss]], 1)
-    new = np.empty(len(miss), np.int64)
-    for m in np.unique(mv):
-        k = mv == m
-        new[k] = particle_uids(fp.loc[int(m)], xy[k])
+    new = particle_uids(fp.loc[mv].to_numpy(), xy)
     ok = np.isin(new, have)
     out[miss[ok]] = new[ok]
     return out
@@ -201,7 +198,7 @@ def class_check(project: Project, job: Job, summ: dict, map_file: str, dev=None,
         f = job.find(map_file)
         if f is None:
             return
-        v, apix = read_mrc(f)
+        v, apix = mapcheck._mapped_map(f) or read_mrc(f)
         out = mapcheck.for_job(project, job, v, apix, log=log, dev=dev,
                                sym=str(summ.get("sym") or job.params.get("sym") or "C1"), refined=refined)
     except Exception as e:                       # noqa: BLE001 - a check never fails the job
@@ -252,12 +249,10 @@ def _template_match_depths(project: Project, tm) -> tuple[np.ndarray, np.ndarray
         mv = np.asarray(pk["movie"], np.int64)[k]
         xy = np.stack([np.asarray(pk["x_a"], np.float32)[k], np.asarray(pk["y_a"], np.float32)[k]], 1)
         dz = np.asarray(pk["defocus_offset"], np.float64)[k]
-        tu = np.empty(len(dz), np.int64)
+        tu = np.empty(0, np.int64)
         if len(dz):
             fp = project.movies().set_index("id")["fingerprint"]
-            for m in np.unique(mv):
-                s_ = mv == m
-                tu[s_] = particle_uids(fp.loc[int(m)], xy[s_])
+            tu = particle_uids(fp.loc[mv].to_numpy(), xy)
         us, ds = [tu], [dz]
         if "uid" in qtab.columns:                    # (the two tables' rows written together: every candidate, or
             t = qtab.read(["uid", "x_a", "y_a"])     # the kept ones)
