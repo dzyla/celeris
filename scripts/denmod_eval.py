@@ -79,24 +79,35 @@ def _write(p, v, apix):
 def dock(model: modelval.Model, target: np.ndarray, apix: float, mask=None, log=print) -> modelval.Model:
     """The model moved (and scaled about the box centre) into target's frame (origin 0)."""
     from dataclasses import replace
+    from celeris.abinitio import _fsc_plan, _fsc_spectra
     n = target.shape[0]
     c = model.xyz.mean(0)
     origin = c - (n // 2) * apix
-    mm = modelval.model_map(model, n, apix, origin)
+    density = modelval.prepare_model_map(model, n, apix)
+    mm = density(model.xyz, origin)
     al = voltools.align_maps(mm, target, apix, check_hand=True, res_a=6.0, log=log)
+    del mm
     R = al["R"].double().numpy()
     t = al["t_a"].double().numpy() / apix
     y = (model.xyz - origin) / apix - n // 2                       # voxels about the centre, x y z
     if al["flipped"]:
         y = y * np.array([1.0, 1.0, -1.0])
     x = y @ R + t                                                  # out(x) = mov(R (x - t)): x = R^T y + t
+    flipped, angle = al["flipped"], al["angle_deg"]
+    del al
     tv = torch.as_tensor(target, device=gpu.default())
     msk = None if mask is None else torch.as_tensor(mask, device=gpu.default())
     box_a = n * apix
 
+    # Every scale uses the same target and shell grid.
+    target_ft = torch.fft.rfftn(tv if msk is None else tv * msk)
+    sh, selected = _fsc_plan(tv, tv)[:2]
+    del tv
+
     def score(xyz):
-        mv = modelval.model_map(replace(model, xyz=xyz), n, apix)
-        f = fsc_maps(tv * msk, mv * msk) if msk is not None else fsc_maps(tv, mv)
+        mv = density(xyz)
+        trial_ft = torch.fft.rfftn(mv if msk is None else mv * msk)
+        f = _fsc_spectra(target_ft, trial_ft, sh, selected)
         lo, hi = int(box_a / 8), int(box_a / 3.5)
         return float(f[lo:hi].mean())
 
@@ -112,7 +123,7 @@ def dock(model: modelval.Model, target: np.ndarray, apix: float, mask=None, log=
         v = score(xyz)
         if v > best[0]:
             best = (v, sc, xyz)
-    log(f"[dock] flipped {al['flipped']}, rotation {al['angle_deg']} deg, scale {best[1]:.3f}, mean FSC 8-3.5 A "
+    log(f"[dock] flipped {flipped}, rotation {angle} deg, scale {best[1]:.3f}, mean FSC 8-3.5 A "
         f"{best[0]:.3f}")
     return replace(model, xyz=best[2])
 

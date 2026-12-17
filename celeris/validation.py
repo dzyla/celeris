@@ -590,8 +590,8 @@ def filament_checks(src, img, half) -> dict:
         return out
     step = float(np.median(steps))
     par, cross = np.zeros(len(img), bool), np.zeros(len(img), bool)
-    for m in np.unique(mov):
-        i = np.flatnonzero(mov == m)
+    from .particleindex import movie_rows
+    for i in movie_rows(mov).values():
         if len(np.unique(fil[i])) < 2:
             continue
         pr = cKDTree(xy[i]).query_pairs(step, output_type="ndarray")

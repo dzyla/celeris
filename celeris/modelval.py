@@ -36,6 +36,7 @@ map): mean 0.709 vs 0.700 (6CVM / EMD-7770, 1.9 A), 0.796 vs 0.792 (6SAE / EMD-1
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable, Iterator
 import csv
 import json
 import math
@@ -49,7 +50,7 @@ import torch
 import torch.nn.functional as F
 
 from . import netssl
-from . import gpu
+from . import gpu, splat
 from .jobspec import params_of, settings_of, warn_mark
 from .maputil import resolution_from_fsc, write_mrc
 from .project import Job, Project, logged
@@ -1996,25 +1997,83 @@ def _coeffs(elements: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return a, b
 
 
+def _add_density(
+    vol: torch.Tensor, xyz: torch.Tensor, hs: torch.Tensor, A: torch.Tensor, K: torch.Tensor, apix: float, n: int,
+    h: float,
+) -> bool:
+    """Use a shared offset table for ordinary radii. Large outliers use the grouped path."""
+    if (not vol.is_cuda or vol.dtype != torch.float32 or n**3 >= 2**31
+            or torch.are_deterministic_algorithms_enabled() or not splat.enabled(vol, scatter=True)):
+        return False
+    if h > 12:
+        return False
+    o = torch.arange(-h, h + 1, dtype=torch.float32, device=vol.device)
+    # Bound temporary per-axis factors even for large assemblies.
+    chunk = 16384
+    for start in range(0, len(xyz), chunk):
+        sl = slice(start, start + chunk)
+        p = xyz[sl]
+        base = torch.round(p)
+        d2 = ((o[None, :, None] + (base - p)[:, None, :]) * apix) ** 2
+        e = torch.exp(-K[sl, :, None, None] * d2[:, None])
+        splat.add_density(vol, base.long().contiguous(), hs[sl], e.contiguous(), A[sl].contiguous(), n)
+        del e
+    return True
+
+
 def model_map(m: Model, n: int, apix: float, origin_a=(0.0, 0.0, 0.0), b_add: float | None = None,
               hydrogens: bool = True, dev=None) -> torch.Tensor:
     """The model's electron scattering density on an n^3 grid at apix (arrays z, y, x; voxel = (x - origin) / apix).
     b_add: uniform blur (A^2; None: 10 apix^2 so the narrowest Gaussians are sampled)."""
+    return prepare_model_map(m, n, apix, b_add, hydrogens, dev)(m.xyz, origin_a)
+
+
+def prepare_model_map(
+    m: Model, n: int, apix: float, b_add: float | None = None, hydrogens: bool = True,
+    dev: torch.device | str | None = None,
+) -> Callable:
+    """Return a density function of coordinates and origin for repeated rigid fits.
+    Coordinates must follow the original atom order. Rebuild after changing elements, B factors or occupancy.
+    """
     dev = dev or _dev()
-    keep = np.ones(len(m), bool) if hydrogens else ~np.isin(m.element, ("H", "D"))
-    xyz = torch.as_tensor((m.xyz[keep] - np.asarray(origin_a)[None]) / apix, dtype=torch.float32, device=dev)
+    keep = slice(None) if hydrogens else ~np.isin(m.element, ("H", "D"))
     a, bb = _coeffs(m.element[keep])
     b_add = 10.0 * apix * apix if b_add is None else b_add
     B = torch.as_tensor(np.clip(m.b[keep], 0, None)[:, None] + bb + b_add, dtype=torch.float32, device=dev)  # (n, 5)
     A = torch.as_tensor(a * m.occ[keep][:, None], dtype=torch.float32, device=dev) * (4 * math.pi / B) ** 1.5
     K = 4 * math.pi ** 2 / B                                                # exp(-K r^2), r in A
-    vol = torch.zeros(n ** 3, device=dev)
-    if not len(K):
-        return vol.reshape(n, n, n)
     # each atom's neighbourhood: where its widest term falls to 1e-3 of its peak; atoms grouped by that radius in
     # voxels, so one atom at B 500 does not widen every other atom's cube (20k atoms at B 30 + one at 500 on the CPU:
     # 4.2 s with one radius for all, 0.4 s grouped)
     hs = torch.ceil(torch.sqrt(math.log(1e3) / K.min(1).values) / apix).long().clamp_(min=1)
+    h = int(hs.max()) if len(hs) and hs.is_cuda else 0
+    count = len(m)
+
+    def density(
+        coordinates: np.ndarray, origin_a: tuple[float, float, float] | np.ndarray = (0.0, 0.0, 0.0),
+    ) -> torch.Tensor:
+        if coordinates.shape != (count, 3):
+            raise ValueError("expected one xyz coordinate per input atom")
+        p = (coordinates[keep] - np.asarray(origin_a)[None]) / apix
+        xyz = torch.as_tensor(p, dtype=torch.float32, device=dev)
+        return _scatter_density(xyz, hs, A, K, apix, n, h)
+
+    return density
+
+
+def _scatter_density(
+    xyz: torch.Tensor, hs: torch.Tensor, A: torch.Tensor, K: torch.Tensor, apix: float, n: int, max_radius: float,
+) -> torch.Tensor:
+    dev = xyz.device
+    vol = torch.zeros(n ** 3, device=dev)
+    if not len(K):
+        return vol.reshape(n, n, n)
+    try:
+        if _add_density(vol, xyz, hs, A, K, apix, n, max_radius):
+            return vol.reshape(n, n, n)
+    except Exception as exc:
+        gpu.kernel_fallback("model density", exc)
+        vol.zero_()  # discard any completed chunks before retrying
     for h in torch.unique(hs).tolist():
         sel = torch.nonzero(hs == h).flatten()
         o = torch.arange(-h, h + 1, device=dev)
@@ -2107,6 +2166,11 @@ def model_mask(m: Model, n: int, apix: float, origin_a=(0.0, 0.0, 0.0), radius_a
 def _cubic(vol: torch.Tensor, p: torch.Tensor) -> torch.Tensor:
     """vol (n^3, z y x) at voxel coordinates p (..., 3: x, y, z) by separable Catmull-Rom tricubic interpolation
     (4^3 neighbours; 0 outside the box, as grid_sample's zeros)."""
+    if vol.is_cuda and not torch.are_deterministic_algorithms_enabled():
+        with gpu.optional_kernel("cubic interpolation"):
+            samples = splat.cubic_samples(vol, p)
+            if samples is not None:
+                return samples
     n = vol.shape[0]
     shape = p.shape[:-1]
     p = p.reshape(-1, 3).to(vol.dtype)
@@ -2206,10 +2270,10 @@ def q_scores(vol: torch.Tensor, m: Model, apix: float, origin_a=(0.0, 0.0, 0.0),
         own = (e.amin(-1) >= lim32[None]) | centre[None]
         del rel, e
         p = X[a][:, None] + off_t[None]                                    # (k, P, 3) A
-        g = ((p / apix + 0.5) / n * 2 - 1).float().reshape(1, 1, 1, -1, 3)   # voxel centres at index + 0.5
         if interp == "cubic":
             u = _cubic(vol.float(), p / apix).to(wd)
         else:
+            g = ((p / apix + 0.5) / n * 2 - 1).float().reshape(1, 1, 1, -1, 3)   # voxel centres at index + 0.5
             u = F.grid_sample(v5, g, align_corners=False).reshape(len(a), P).to(wd)
         o = own.to(wd)
         sh = o[:, 1:].reshape(len(a), n_r - 1, n_dir)
@@ -2240,9 +2304,13 @@ def _cc_in(x: torch.Tensor, y: torch.Tensor, w: torch.Tensor) -> float:
     """Pearson correlation of x and y weighted by w (the soft model mask), about the weighted means: the correlation
     inside the mask - not over the whole box of masked maps, whose zeros outside inflate it, and not Phenix's
     CC_mask (report(): the model's structure factors cut at the resolution, voxels in its molecular mask)."""
-    x, y, w = gpu.exact(x).reshape(-1), gpu.exact(y).reshape(-1), gpu.exact(w).reshape(-1)
-    k = w > 0
-    x, y, w = x[k], y[k], w[k]
+    # Select in storage precision before promoting. The mask is usually
+    # sparse and the weighted reductions still see the same FP64 values.
+    if w.device.type == "mps":
+        x, y, w = x.cpu(), y.cpu(), w.cpu()
+    selected = torch.nonzero(w.reshape(-1) > 0).flatten()
+    x, y, w = (gpu.exact(t.reshape(-1).index_select(0, selected)) for t in (x, y, w))
+    del selected
     sw = w.sum()
     x = x - (w * x).sum() / sw
     y = y - (w * y).sum() / sw
@@ -2266,12 +2334,15 @@ def _require_cube(v, what: str) -> None:
 
 
 def validate(vol, m: Model, apix: float, half1=None, half2=None, origin_a=(0.0, 0.0, 0.0), mask_radius_a: float = 3.0,
-             work_half: int = 0, q: bool = True, log=print, q_interp: str = "linear") -> dict:
+             work_half: int = 0, q: bool = True, log=print, q_interp: str = "linear", *,
+             overwrite_halves: bool = False) -> dict:
     """Map (and half maps) vs model: FSC curves and crossings, FSC_work / FSC_free, Q-scores per atom and residue.
     work_half: the half map (1 / 2) the model was refined against, alone; 0: it was not (refined against the full map,
     or not known) - then FSC_work - FSC_free tests nothing (a model fitted to the full map's noise reads the same on
     both halves, checked with a model refined into the full map) and the summary says work_free_test "not tested"; the half maps
-    are still compared with the model (curves half1_masked / half2_masked)."""
+    are still compared with the model (curves half1_masked / half2_masked).
+    Set overwrite_halves only for disposable tensor inputs. Validation can then
+    subtract solvent levels in place. The full map is always preserved."""
     from .abinitio import fsc_maps
     t0 = time.perf_counter()
     n_alt = alternate_residues(m)
@@ -2288,13 +2359,26 @@ def validate(vol, m: Model, apix: float, half1=None, half2=None, origin_a=(0.0, 
     solvent = _solvent_level(v, mask)
     vs = v - solvent                              # masked FSCs from the solvent level 0 (as the model map's)
     curves = dict(map_model=fsc_maps(v, mm).cpu().numpy(), map_model_masked=fsc_maps(vs * mask, mm * mask).cpu().numpy())
+    del vs
     if half1 is not None and half2 is not None:
         hs = [_on(h, dev) for h in (half1, half2)]
-        hs = [h - _solvent_level(h, mask) for h in hs]
+        if overwrite_halves:
+            # Separate tensors wrapping slices of one NumPy array can have
+            # different storage pointers but still cover overlapping bytes.
+            storage = [t.untyped_storage() for t in (v, *hs)]
+            spans = sorted((s.data_ptr(), s.data_ptr() + s.nbytes()) for s in storage)
+            if (not all(torch.is_tensor(h) and not h.requires_grad and h.is_contiguous() for h in (half1, half2))
+                    or any(a[1] > b[0] for a, b in zip(spans, spans[1:]))):
+                raise ValueError("overwrite_halves requires distinct, contiguous scratch tensors without gradients")
+            for h in hs:
+                h.sub_(_solvent_level(h, mask))
+        else:
+            hs = [h - _solvent_level(h, mask) for h in hs]
         if work_half in (1, 2):
             w, f_ = (hs[0], hs[1]) if work_half == 1 else (hs[1], hs[0])
             curves["work_masked"] = fsc_maps(w * mask, mm * mask).cpu().numpy()
             curves["free_masked"] = fsc_maps(f_ * mask, mm * mask).cpu().numpy()
+            del w, f_
         else:
             curves["half1_masked"] = fsc_maps(hs[0] * mask, mm * mask).cpu().numpy()
             curves["half2_masked"] = fsc_maps(hs[1] * mask, mm * mask).cpu().numpy()
