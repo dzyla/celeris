@@ -1464,24 +1464,48 @@ def normalize_segments(imgs: np.ndarray, psi_deg, width_px: float, info: dict | 
     psi = np.broadcast_to(np.atleast_1d(np.asarray(psi_deg, np.float64)), (n,))
     c = np.arange(b) - b // 2
     disk = (np.sqrt(c[:, None] ** 2 + c[None, :] ** 2) < 0.48 * b).astype(np.float32)
-    yy, xx = np.meshgrid(c.astype(np.float32), c.astype(np.float32), indexing="ij")
+    axis = c.astype(np.float32)
     out = np.empty_like(x)
     min_bg = max(32.0, NORM_MIN_BG * float(disk.sum()))
-    kept = 0
-    ch = max(1, int(2e7 // (b * b)))              # masks and products of a chunk at once (~80 MB at a time)
-    for i in range(0, n, ch):
-        d = direction_from_psi(psi[i:i + ch]).astype(np.float32)
-        # beside the tube: distance across the axis > 0.6 width (tube_mask(1.2 width, soft 0) < 0.5), in the disk
-        bg = (np.abs(xx[None] * d[:, 1, None, None] - yy[None] * d[:, 0, None, None]) > 0.6 * width_px) * disk[None]
-        xi = x[i:i + ch]
+    directions = direction_from_psi(psi).astype(np.float32)
+    # Bound each worker's temporary mask to 2 MiB or one image. NumPy
+    # vectorizes the pixel operations and releases the GIL for large arrays.
+    chunk = max(1, (1 << 19) // (b * b))
+
+    def normalize(i: int) -> int:
+        rows = slice(i, i + chunk)
+        xi, dst = x[rows], out[rows]
+        d = directions[rows]
+        # Multiply each coordinate just once, then broadcast across the box.
+        dx = d[:, 1, None] * axis
+        dy = d[:, 0, None] * axis
+        bg = dx[:, None, :] - dy[:, :, None]
+        np.abs(bg, out=bg)
+        np.greater(bg, 0.6 * width_px, out=bg)
+        bg *= disk
         cnt = bg.sum((1, 2), dtype=np.float64)
-        m1 = np.einsum("nij,nij->n", xi, bg, dtype=np.float64) / np.maximum(cnt, 1)
-        m2 = np.einsum("nij,nij->n", xi * xi, bg, dtype=np.float64) / np.maximum(cnt, 1)
+        denom = np.maximum(cnt, 1)
+        m1 = np.einsum("nij,nij->n", xi, bg, dtype=np.float64) / denom
+        # Reuse the destination for the squared image. Keep the original
+        # float32 square and float64 moment reductions in the same order.
+        np.square(xi, out=dst)
+        m2 = np.einsum("nij,nij->n", dst, bg, dtype=np.float64) / denom
         sd = np.sqrt(np.maximum(m2 - m1 * m1, 0.0))
         ok = (cnt >= min_bg) & (sd > 1e-6)
-        out[i:i + ch] = np.where(ok[:, None, None], (xi - m1[:, None, None].astype(np.float32))
-                                 / np.where(ok, sd, 1.0)[:, None, None].astype(np.float32), xi)
-        kept += int((~ok).sum())
+        np.subtract(xi, m1.astype(np.float32)[:, None, None], out=dst)
+        dst /= np.where(ok, sd, 1.0).astype(np.float32)[:, None, None]
+        if not ok.all():
+            np.copyto(dst, xi, where=~ok[:, None, None])
+        return int((~ok).sum())
+
+    starts = range(0, n, chunk)
+    workers = min(4, torch.get_num_threads(), len(starts))
+    if workers > 1 and x.size >= 4 << 20:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            kept = sum(pool.map(normalize, starts))
+    else:
+        kept = sum(map(normalize, starts))
     if info is not None:
         info["no_background"] = kept
     return out

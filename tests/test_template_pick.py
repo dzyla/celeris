@@ -5,6 +5,7 @@
 
 """Template picking: an asymmetric object projected in random orientations into a noisy micrograph is found (recall),
 the blob picker's peaks are unchanged by the refactor, and map projections cover the sphere."""
+from typing import Any
 import numpy as np
 import pytest
 import torch
@@ -358,24 +359,29 @@ def test_extract_output_never_held_on_the_device_whole(monkeypatch):
     """picking.extract cut the windows in chunks but kept every particle in one tensor on the micrograph's device until
     the end (8,000 particles of 512 px: 8.4 GB on an 8 GB card, whatever the chunk). The particles go to host memory
     chunk by chunk: no device allocation holds them all."""
-    import torch
     from celeris import particleimage as pim
-    from celeris import picking as pk
     g = np.random.default_rng(0)
-    mic = torch.as_tensor(g.normal(size=(256, 256)).astype(np.float32))
-    xy = np.stack([g.uniform(40, 200, 40), g.uniform(40, 200, 40)], 1) * 1.0
-    big, real_empty = [], torch.empty
+    mic = torch.as_tensor(g.normal(size=(256, 256)).astype(np.float32), device=gpu.default())
+    n = pim.CHUNK + 5
+    xy = g.uniform(40, 200, (n, 2))
+    batches = []
+    real_empty, real_normalise = torch.empty, pim.normalise
 
-    def empty(*shape, **k):
-        s = tuple(shape[0]) if len(shape) == 1 and isinstance(shape[0], (tuple, list)) else shape
-        if s and s[0] == len(xy):
-            big.append(s)
-        return real_empty(*shape, **k)
+    def empty(*shape, **kwargs):
+        out = real_empty(*shape, **kwargs)
+        if out.ndim and out.shape[0] == n:
+            assert out.device.type == "cpu"
+        return out
+
+    def normalise(p: Any, *args: Any) -> torch.Tensor:
+        batches.append(len(p))
+        return real_normalise(p, *args)
+
     monkeypatch.setattr(torch, "empty", empty)
-    monkeypatch.setattr(pim, "CHUNK", 7)
+    monkeypatch.setattr(pim, "normalise", normalise)
     out = pk.extract(mic, 1.0, xy, 32)
-    assert isinstance(out, np.ndarray) and out.shape == (40, 32, 32) and np.isfinite(out).all()
-    assert not big, big
+    assert isinstance(out, np.ndarray) and out.shape == (n, 32, 32) and np.isfinite(out).all()
+    assert batches == [pim.CHUNK, 5]
 
 
 def test_extract_refuses_an_odd_box():

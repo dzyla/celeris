@@ -68,6 +68,8 @@ not replace it.
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
+from typing import Any
 import math
 import re
 import time
@@ -77,7 +79,8 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from . import gpu
+from . import gpu, splat
+from .mapfilter import cosine_lowpass as _lowpass
 from .plotstyle import T, note, plt, themed, title, top
 
 
@@ -326,6 +329,140 @@ def z_percentage_refusal(z, name: str = "helical_z_percentage") -> None:
                          f"(0.3 = 30 %)")
 
 
+
+def _screw_operator(
+    shape: tuple[int, ...], dev: torch.device | str, apix: float, rise_a: float, twist_deg: float, sym: str,
+    z_percentage: float, outer_a: float | None, inner_a: float | None = 0.0, soft_a: float = 5.0,
+    log: Callable | None = None, dihedral_axis: Any = None, edge_px: float | None = None,
+    oversample: tuple[int, int] | None = None, rows: tuple[int, int] | None = None,
+    *, reuse: bool = False,
+) -> Callable:
+    """Prepare the slab weights, Fourier offsets and rotations for maps on one grid."""
+    bz, by, bx = shape
+    n, dihedral = parse_point_group(sym)
+    if dihedral:
+        rows = None                                            # (the 2-fold reads the mirrored rows too)
+    rise_px = rise_a / apix
+    w = SLAB_EDGE_PX if edge_px is None else float(edge_px)   # soft edge of the central slab (px)
+    h = max(0.5 * z_percentage * bz, 0.5 * rise_px + w)        # half thickness: every output z gets >= 1 copy
+    if 2 * h + w > bz:
+        raise ValueError(f"helical rise {rise_a} A does not fit the box ({bz} px of {apix} A)")
+    up = SLAB_UP if oversample is None else int(oversample)
+    zc = torch.arange(bz, device=dev, dtype=torch.float32) - bz // 2
+    zlo, zhi = max(0, int(math.floor(bz // 2 - h - w))), min(bz, int(math.ceil(bz // 2 + h + w)) + 1)
+    pad = 4
+    extra = int((zhi - zlo) % 2 == 0)                          # an odd FFT length: no Nyquist bin to shift
+    Lp = zhi - zlo + 2 * pad + extra
+    weights = _cosine_edge(zc[zlo:zhi].abs(), h - w / 2, h + w / 2)
+    nu = torch.fft.rfftfreq(Lp, device=dev)
+    # the weights shifted as the data are (the same Fourier phase, ringing included): the analytic slab_w(z - s) was up
+    # to 0.7 % off the numerator's shifted weights (a constant map came out modulated along z)
+    wS = torch.zeros(Lp, device=dev)
+    wS[pad:pad + zhi - zlo] = weights
+    FW = torch.fft.rfft(wS)
+    den = torch.zeros(bz, device=dev)
+    kmin = int(math.floor((zc[0] - h - w - 1) / rise_px))
+    kmax = int(math.ceil((zc[-1] + h + w + 1) / rise_px))
+    steps = []                                                 # (k, sub-voxel shift, output index of slab row 0, rows)
+    for k in range(kmin, kmax + 1):
+        s = k * rise_px
+        i0 = int(math.floor(s))
+        o0 = zlo - pad + i0
+        ja, jb = max(0, -o0), min(Lp, bz - o0)
+        if rows is not None:
+            ja, jb = max(ja, int(rows[0]) - o0), min(jb, int(rows[1]) - o0)
+        if ja < jb:
+            steps.append((k, s - i0, o0, ja, jb))
+    # screw steps in batches: one FFT for their sub-voxel z shifts, one bicubic rotation per point-group copy with the
+    # slab's rows as channels (one grid per step). The same map to 1e-6; 1.0x (amyloid, box 384: big kernels already)
+    # to 3.2x (TMV, rise 0.8 px, box 180: ~250 small steps) faster
+    # C2 / C4 (square in-plane box): the screw copies summed once, then turned by 90 / 180 deg exactly (index moves
+    # commute with the screw): n times fewer interpolations, no extra damping
+    exact = n in (2, 4) and by == bx
+    nm = 1 if exact else n
+    # Preserve the FFT batch sizes and the order of additions across point-group copies.
+    nb = max(1, min(16, int(1e8 // (Lp * by * bx * up * up))))
+
+    # Upload the scalar geometry once. Constructing a CUDA tensor for each
+    # batch would synchronize the stream with the preceding FFT and rotation.
+    fractions = torch.tensor([step[1] for step in steps], dtype=torch.float32, device=dev)
+    angles = torch.tensor([[step[0] * twist_deg + 360.0 * m / n for step in steps]
+                           for m in range(nm)], device=dev)
+
+    # Shift the normalization weights with the exact phases used for the data.
+    # Keep individual inverse plans: batching can change cuFFT rounding.
+    batches = []
+    for i in range(0, len(steps), nb):
+        bt = steps[i:i + nb]
+        phase = torch.exp(-2j * math.pi * nu * fractions[i:i + nb, None])
+        for (_, _, o0, ja, jb), spectrum in zip(bt, FW * phase):
+            ws = torch.fft.irfft(spectrum, n=Lp)
+            den[o0 + ja:o0 + jb] += n * ws[ja:jb]
+        # z rows are independent channels, so sample only their requested union.
+        lo, hi = min(step[3] for step in bt), max(step[4] for step in bt)
+        batches.append((bt, phase[:, :, None, None], lo, hi))
+
+    def grids(i: int) -> Iterator:
+        for a in angles[:, i:i + nb]:
+            yield _rotation_grid(by, bx, a, dev, up)
+
+    # Only retain rotation grids across repeated axis searches on small boxes.
+    cached = None
+    if reuse and len(steps) * (nm * by * bx + len(nu)) * 8 <= (32 << 20):
+        cached = [list(grids(i)) for i in range(0, len(steps), nb)]
+
+    norm = den.clamp_min(1e-3)[:, None, None]
+    mask = cylinder_mask(shape, apix, outer_a, inner_a, soft_a, dev) if outer_a else None
+
+    def apply(v: torch.Tensor) -> torch.Tensor:
+        t0 = time.time()
+        num = torch.zeros_like(v)
+        S = torch.zeros(Lp, by, bx, device=dev)
+        S[pad:pad + zhi - zlo] = v[zlo:zhi] * weights[:, None, None]
+        S = _upsample_xy(S, up)
+        FS = torch.fft.rfft(S, dim=0)                              # (real data: half the spectrum, the same shifts)
+        del S
+        pack = (gpu.sm80_or_newer(dev) and FS.dtype == torch.complex64 and not FS.requires_grad
+                and Lp * by * bx * up * up >= 1 << 20 and splat.enabled(FS))
+        for j, (bt, phase, lo, hi) in enumerate(batches):
+            # Combine cuFFT normalization with the transpose into spatial planes.
+            sub = torch.fft.irfft(FS[None] * phase, n=Lp, dim=1, norm="forward" if pack else "backward")[:, lo:hi]
+            if pack:
+                pack = False
+                with gpu.optional_kernel("helical slab transpose"):
+                    sub = splat.slab_planes(sub, Lp)
+                    pack = True
+                if not pack:
+                    sub = sub.mul(1.0 / Lp).contiguous()
+            elif sub.is_cuda:
+                sub = sub.contiguous()
+            for g in cached[j] if cached is not None else grids(j * nb):
+                rot = F.grid_sample(sub, g, mode="bicubic", padding_mode="zeros", align_corners=False)
+                for (_, _, o0, ja, jb), r in zip(bt, rot):
+                    num[o0 + ja:o0 + jb] += r[ja - lo:jb - lo]
+            del sub, rot, r, g
+        if exact:
+            num = sum(_rot90(num, q * 4 // n) for q in range(n))
+        out = num / norm
+        symmetrize_helical.last_dihedral_axis = None
+        if dihedral:
+            ax = dihedral_axis
+            if isinstance(ax, str):
+                fd = find_dihedral_axis(out, apix, rise_a, twist_deg, n, outer_a)
+                ax = (fd["phi0_deg"], fd["z0_a"])
+            out = dihedral_average(out, apix, *(ax or (0.0, 0.0)))
+            symmetrize_helical.last_dihedral_axis = tuple(float(x) for x in (ax or (0.0, 0.0)))
+        if mask is not None:
+            out = out * mask
+        if log:
+            n_copies = len(steps) * n
+            log(f"[helical] rise {rise_a:.4g} A, twist {twist_deg:.4g} deg, {sym}: {n_copies} copies from the central "
+                f"{2 * h * apix:.0f} A, {time.time() - t0:.2f} s")
+        return out
+
+    return apply
+
+
 def symmetrize_helical(vol, apix: float, rise_a: float, twist_deg: float, sym: str = "C1", z_percentage: float = 0.3,
                        outer_a: float | None = None, inner_a: float = 0.0, soft_a: float = 5.0, log=None,
                        dihedral_axis=None, edge_px: float | None = None, oversample: int | None = None,
@@ -528,19 +665,6 @@ class HelicalCandidate:
     def as_dict(self) -> dict:
         return dict(rise_a=round(self.rise_a, 4), twist_deg=round(self.twist_deg, 4), score=round(self.score, 4),
                     k_max=self.k_max, score_k1=round(self.score_k1, 4), note=self.note)
-
-
-def _lowpass(v: torch.Tensor, apix: float, res_a: float) -> torch.Tensor:
-    """Smooth low-pass of a real map to res_a (masking._lowpass's cosine edge over 10 % of the frequency), any box
-    shape: the frequencies per axis (a box cut along z - (bz, b, b) - is filtered as a cube would be)."""
-    bz, by, bx = v.shape
-    kz = torch.fft.fftfreq(bz, device=v.device) / apix
-    ky = torch.fft.fftfreq(by, device=v.device) / apix
-    kx = torch.fft.rfftfreq(bx, device=v.device) / apix
-    kk = torch.sqrt(kz[:, None, None] ** 2 + ky[None, :, None] ** 2 + kx[None, None, :] ** 2)
-    k0 = 1.0 / res_a
-    f = 0.5 * (1 + torch.cos(math.pi * torch.clamp((kk - 0.9 * k0) / (0.2 * k0), 0, 1)))
-    return torch.fft.irfftn(torch.fft.rfftn(v) * f, s=v.shape)
 
 
 def _nice(n: int) -> int:
@@ -813,13 +937,33 @@ def symmetry_cc(vol, apix: float, rise_a: float, twist_deg: float, sym: str = "C
     given symmetry; a wrong one averages density away)."""
     v = torch.as_tensor(np.asarray(vol) if not torch.is_tensor(vol) else vol, dtype=torch.float32)
     v = v.to(gpu.default() if not torch.is_tensor(vol) else vol.device)
-    bz = v.shape[0]
-    h = max(1, int(0.5 * z_percentage * bz))
-    s = symmetrize_helical(v, apix, rise_a, twist_deg, sym, z_percentage, outer_a, rows=(bz // 2 - h, bz // 2 + h))
-    a, b = v[bz // 2 - h:bz // 2 + h], s[bz // 2 - h:bz // 2 + h]
-    if outer_a:
-        m = cylinder_mask(a.shape, apix, outer_a, dev=a.device)
-        a, b = a * m, b * m
+    return _symmetry_scorer(v, apix, rise_a, twist_deg, sym, z_percentage, outer_a, reuse=False)(v)
+
+
+def _symmetry_scorer(
+    v: torch.Tensor, apix: float, rise_a: float, twist_deg: float, sym: str, z_percentage: float,
+    outer_a: float | None,
+    *, reuse: bool = True,
+) -> Callable:
+    """Score maps in the same frame, retaining only geometry between calls."""
+    h = max(1, int(0.5 * z_percentage * len(v)))
+    rows = (len(v) // 2 - h, len(v) // 2 + h)
+    slab = slice(*rows)
+    apply = _screw_operator(v.shape, v.device, apix, rise_a, twist_deg, sym, z_percentage, None,
+                            rows=rows, reuse=reuse)
+    mask = cylinder_mask(v[slab].shape, apix, outer_a, dev=v.device) if outer_a else None
+
+    def score(moved: torch.Tensor) -> float:
+        a, b = moved[slab], apply(moved)[slab]
+        if mask is not None:
+            # The cylinder masks the symmetrized map, then both correlation inputs.
+            a, b = a * mask, (b * mask) * mask
+        return _slab_cc(a, b)
+
+    return score
+
+
+def _slab_cc(a: torch.Tensor, b: torch.Tensor) -> float:
     # in float64: torch's float32 norm on the CPU was 4.6e-5 high on a 64 px map (the GPU's and float64's agree to 1e-9),
     # which lowered the correlation by 1e-4 and made in_frame's 1e-5 comparisons a matter of rounding (a 0.25 deg tilt
     # of an untouched map read as better)
@@ -1699,7 +1843,8 @@ def in_frame(v: torch.Tensor, apix: float, rise_a: float, twist_deg: float, sym:
     if px > 1.2 * apix:
         vs, px = resample(vs, apix, px, dev=v.device)
     dev = vs.device
-    cc = symmetry_cc(vs, px, rise_a, twist_deg, sym, z_percentage, outer_a)
+    score = _symmetry_scorer(vs, px, rise_a, twist_deg, sym, z_percentage, outer_a)
+    cc = score(vs)
     other = symmetry_cc(vs, px, rise_a, -twist_deg, sym, z_percentage, outer_a)
     in_frame.last = (cc, other)
     if cc < IN_FRAME_CC or other >= cc:
@@ -1709,14 +1854,12 @@ def in_frame(v: torch.Tensor, apix: float, rise_a: float, twist_deg: float, sym:
         for sgn in (1.0, -1.0):
             for a in IN_FRAME_TILT:
                 R = _rxy(sgn * a if i == 0 else 0.0, sgn * a if i == 1 else 0.0, dev)
-                if symmetry_cc(moved_map(vs, R, zero, upsample=1), px, rise_a, twist_deg, sym, z_percentage,
-                               outer_a) > cc + 1e-5:
+                if score(moved_map(vs, R, zero, upsample=1)) > cc + 1e-5:
                     return False
             for d in IN_FRAME_OFF_A:
                 c = torch.zeros(3, device=dev)
                 c[i] = sgn * d / px
-                if symmetry_cc(moved_map(vs, eye, c, upsample=1), px, rise_a, twist_deg, sym, z_percentage,
-                               outer_a) > cc + 1e-5:
+                if score(moved_map(vs, eye, c, upsample=1)) > cc + 1e-5:
                     return False
     return True
 
@@ -1767,11 +1910,13 @@ def align_axis(vol, apix: float, rise_a: float, twist_deg: float, sym: str = "C1
         key = (tuple(round(x, 6) for x in p), tw)
         if key not in seen:
             R, c = place(p)
-            seen[key] = symmetry_cc(moved_map(vs, R, c, upsample=1), apix, rise_a, tw, sym, z_percentage, outer_a)
+            moved = moved_map(vs, R, c, upsample=1)
+            seen[key] = correlate(moved)
         return seen[key]
 
     out = {}
     for tw in (twist_deg, -twist_deg) if both_hands else (twist_deg,):
+        correlate = _symmetry_scorer(vs, apix, rise_a, tw, sym, z_percentage, outer_a)
         p = [0.0, 0.0, 0.0, 0.0]
         best = score(p, tw)
         for step in (2.0, 1.0, 0.5, 0.25):
@@ -1798,6 +1943,7 @@ def align_axis(vol, apix: float, rise_a: float, twist_deg: float, sym: str = "C1
             if -float(res.fun) > best:
                 best, p = -float(res.fun), [float(x) for x in res.x]
         out[tw] = (best, p)
+        correlate = None
     keep = twist_deg if not both_hands or out[twist_deg][0] >= out[-twist_deg][0] else -twist_deg
     flipped = keep != twist_deg
     R, c = place(out[keep][1])

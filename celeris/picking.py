@@ -903,7 +903,7 @@ def _template_match_fft(img: torch.Tensor, templates: torch.Tensor, batch: int =
         ids = torch.arange(j, min(j + patches, ny * nx), device=img.device)
         yy = (ids[:, None] // nx * step + iy) % h
         xx = (ids[:, None] % nx * step + ix) % w
-        spectra.append(torch.fft.rfft2(img[yy[:, :, None], xx[:, None, :]]))
+        spectra.append(torch.fft.rfft2(gpu.gather_patches(img, yy[:, :, None], xx[:, None, :])))
     for i in range(0, len(templates), chunk):
         ft = torch.fft.rfft2(templates[i:i + chunk], s=(tile, tile)).conj()
         for j, fi in zip(range(0, ny * nx, patches), spectra):

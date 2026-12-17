@@ -12,18 +12,20 @@ from celeris/tm2d.py (pure move); celeris.tm2d re-exports every name.
 from __future__ import annotations
 
 import dataclasses
+
+from collections.abc import Callable
 import math
 import os
 import shutil
 import time
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import Any, TYPE_CHECKING
 
 import numpy as np
 import torch
 import torch.nn.functional as F
 
-from . import cufft, gpu
+from . import cufft, gpu, splat
 from .abinitio import Volume, euler_to_matrix, local_rotations, rotz, sphere_directions, symmetry_ops
 from .engine import Optics, ctf_2d, freqs
 from .preprocess import _grid, crop_half
@@ -1097,7 +1099,7 @@ def search_planes(wh: Whitened, tm: Templates, A: torch.Tensor, ctf_p: torch.Ten
             pc[:, :b, :b] = p
             del p
             Pp = cufft.r2c(pc)                                                                    # (c, Ny, Nh)
-            inv = torch.rsqrt((torch.view_as_real(Pp).square().sum(-1).reshape(len(Pp), -1) @ W2).clamp_min(1e-30))
+            inv = torch.rsqrt((splat.complex_power(Pp).reshape(len(Pp), -1) @ W2).clamp_min(1e-30))
             Pp = gpu.conj_(Pp)
             for o in range(len(Pp)):
                 for j in range(0, g, B):
@@ -1249,15 +1251,14 @@ def orient_peaks(z: torch.Tensor, q: torch.Tensor, radius_px: float, alpha_deg: 
 def _patches(img: torch.Tensor, yx: np.ndarray, b: int, r: int, dtype) -> torch.Tensor:
     """Patches (n_sites, (2r+1)^2, b*b) of img centred at each site (y, x) + every shift in [-r, r]^2 (zeros off
     the image): row k of a site = shift (k // (2r+1) - r, k % (2r+1) - r)."""
-    c = b // 2
-    p = c + r + 1
-    mp = F.pad(img[None, None], (p, p, p, p))[0, 0]
+    p = b // 2 + r + 1
     L = b + 2 * r
-    yt = torch.as_tensor(yx, device=img.device)       # (a tensor already on the device: no copy - a host array is a
-    ys = yt[:, 0].long() - c - r + p                   # copy that waits for the GPU's queue)
-    xs = yt[:, 1].long() - c - r + p
-    ar = torch.arange(L, device=img.device)
-    big = mp[(ys[:, None, None] + ar[None, :, None]), (xs[:, None, None] + ar[None, None, :])]   # (n, L, L)
+    # The extra pixel of padding places a site's top-left corner at yx + 1.
+    # Gather windows from a strided view with just two indices per site.
+    sites = torch.as_tensor(yx, device=img.device, dtype=torch.long) + 1
+    windows = F.pad(img, (p, p, p, p)).unfold(0, L, 1).unfold(1, L, 1)
+    big = windows[sites[:, 0], sites[:, 1]]
+    del windows
     u = big.to(dtype).unfold(1, b, 1).unfold(2, b, 1)                         # (n, 2r+1, 2r+1, b, b)
     return u.reshape(len(yx), (2 * r + 1) ** 2, b * b)
 
@@ -1268,62 +1269,9 @@ def search_sites(wh: Whitened, tm: Templates, A: torch.Tensor, ctf0: torch.Tenso
     the sites (+ shifts up to r px): per row (site, shift) max, its trial (orientation x n_df + plane), mean and std
     over the trials - the full search's per-pixel statistics at those pixels - as one GEMM per chunk of templates (fp16
     on a GPU; max of the fp16 products, sums in float32 -> float64). Within the budget (work): the patches of every
-    site at once when they fit in 35 % of it, else blocks of sites cut again for every chunk of templates; the chunk
+    site at once when they fit in 50 % of it, else blocks of sites cut again for every chunk of templates; the chunk
     of templates and the GEMM's rows sized to the rest."""
-    dev = tm.vol.dev
-    work = work or budget(dev)
-    b = tm.b
-    dt = torch.float16 if gpu.is_gpu(dev) else torch.float32
-    es = 2 if dt == torch.float16 else 4
-    ns, nsh = len(yx), (2 * r + 1) ** 2
-    img = wh.image.to(dev)
-    per_site = nsh * b * b * es + (b + 2 * r) ** 2 * 4 * 2          # its patches, and the float32 cut they come from
-    blk = int(max(1, min(ns, 0.5 * work // per_site)))
-    n_df = len(ctf0)
-    # orientations per chunk (templates = chunk x n_df, at most ~chunk): the bytes estimate is per orientation with
-    # all its planes already (dividing by n_df again made chunks of 8 orientations x 13 planes: GEMMs too thin)
-    chunk = int(max(8, min(max(64, chunk // n_df), 0.25 * work // (tm.bytes_per(n_df) + n_df * b * b * es))))
-    chunk = chunk // 64 * 64 if chunk >= 64 else chunk // 8 * 8
-    yx = torch.as_tensor(yx, device=dev)
-    X = _patches(img, yx, b, r, dt).reshape(ns * nsh, b * b) if blk >= ns else None
-    R = ns * nsh
-    rows = int(max(1024, 0.25 * work // (chunk * n_df * es + 16)))
-    mxv = torch.full((R,), -1e30, device=dev)
-    arg = torch.zeros(R, dtype=torch.long, device=dev)
-    s1 = torch.zeros(R, device=dev, dtype=gpu.wide(dev))
-    s2 = torch.zeros(R, device=dev, dtype=gpu.wide(dev))
-    C = tm.ctf(ctf0)
-    t0 = time.perf_counter()
-    pace = gpu.Pace(dev)
-    for i in range(0, len(A), chunk):
-        t = tm.make(A[i:i + chunk], C, dt).reshape(-1, b * b)            # row = orientation x n_df + plane
-        for s0 in range(0, ns, blk):
-            Xb = X if X is not None else _patches(img, yx[s0:s0 + blk], b, r, dt).reshape(-1, b * b)
-            o0 = 0 if X is not None else s0 * nsh
-            for r0 in range(0, len(Xb), rows):
-                cc = Xb[r0:r0 + rows] @ t.T
-                sl = slice(o0 + r0, o0 + r0 + len(cc))
-                bm, bi = cc.max(1)
-                bm = bm.float()
-                up = bm > mxv[sl]
-                mxv[sl] = torch.where(up, bm, mxv[sl])
-                arg[sl] = torch.where(up, bi + i * n_df, arg[sl])
-                s1[sl] += cc.sum(1, dtype=torch.float32).to(s1.dtype)
-                s2[sl] += torch.linalg.vector_norm(cc, dim=1, dtype=torch.float32).to(s2.dtype) ** 2
-                del cc
-                pace.mark()
-            if X is None:
-                del Xb
-        del t
-        if log is not None and (i // chunk) % max(1, 102400 // chunk) == max(1, 102400 // chunk) - 1:
-            log(f"[tm] sites: {i + chunk:,} of {len(A):,} orientations ({time.perf_counter() - t0:.0f} s)")
-    del X
-    N = len(A) * n_df
-    mean = (s1 / N).float()
-    sd = torch.sqrt((s2 / N - (s1 / N) ** 2).clamp_min(1e-12)).float()
-    sh = lambda v: v.reshape(ns, nsh)                 # noqa: E731
-    return dict(max=sh(mxv), arg=sh(arg), mean=sh(mean), std=sh(sd), z=sh((mxv - mean) / sd), n_trials=N, nsh=nsh,
-                n_df=n_df)
+    return _search_sites(wh, tm, A, ctf0, yx, r, chunk, log, work, None)
 
 
 _SLICE = None                                       # the Triton central-slice kernel (False: unavailable)
@@ -1648,39 +1596,55 @@ def search_sites_f(wh: Whitened, tm: Templates, A: torch.Tensor, ctf0: torch.Ten
     """search_sites in Fourier space (Band): the same per-row statistics (max, its trial, mean and std over every
     orientation x plane), the templates only projected on the band and multiplied by each plane's CTF - no inverse
     transforms - and the GEMM's inner dimension the band's 2K real values (pi / 4 of b^2 at res = 2 x pixel)."""
-    dev = tm.vol.dev
+    return _search_sites(wh, tm, A, ctf0, yx, r, chunk, log, work, band or Band(tm))
+
+
+def _search_sites(
+    wh: Whitened, tm: Templates, A: torch.Tensor, ctf0: torch.Tensor, yx: np.ndarray | torch.Tensor, r: int,
+    chunk: int, log: Callable | None, work: Any, band: Band | None,
+) -> dict:
+    """Score real or Fourier patch rows with identical chunking rules and statistics."""
+    dev, b = tm.vol.dev, tm.b
     work = work or budget(dev)
-    band = band or Band(tm)
-    # (MPS: no fp16 x fp16 -> float32 product, _mm32; fp16 results there rounded the site maxima by ~1e-2 and with the
-    # batching: float32 vectors)
     dt = torch.float16 if gpu.is_gpu(dev) and torch.device(dev).type != "mps" else torch.float32
-    es = 2 if dt == torch.float16 else 4
-    K2 = 2 * band.K
-    ns, nsh = len(yx), (2 * r + 1) ** 2
+    es = dt.itemsize
+    ns, nsh, n_df = len(yx), (2 * r + 1) ** 2, len(ctf0)
     img = wh.image.to(dev)
-    n_df = len(ctf0)
-    per_site = nsh * K2 * es                  # the band vectors kept (Band.patches makes them ~1 GB at a time)
-    blk = int(max(1, min(ns, 0.4 * work // per_site)))
-    # templates per chunk: the projections (complex K), the planes' products and the fp16 vectors
-    per_t = band.K * 8 * (1 + 2 * n_df) + n_df * K2 * es
-    chunk = int(max(8, min(max(64, chunk // n_df), 0.25 * work // per_t)))      # orientations (x n_df templates)
+    if band is None:
+        per_site = nsh * b * b * es + (b + 2 * r) ** 2 * 8
+        per_t = tm.bytes_per(n_df) + n_df * b * b * es
+        fraction = 0.5
+    else:
+        per_site = nsh * 2 * band.K * es
+        per_t = band.K * 8 * (1 + 2 * n_df) + n_df * 2 * band.K * es
+        fraction = 0.4
+
+    def patches(sites: torch.Tensor) -> torch.Tensor:
+        if band is not None:
+            return band.patches(img, sites, r, dt, work=pw)
+        return _patches(img, sites, b, r, dt).reshape(-1, b * b)
+
+    blk = int(max(1, min(ns, fraction * work // per_site)))
+    # per_t already includes every defocus plane for one orientation.
+    chunk = int(max(8, min(max(64, chunk // n_df), 0.25 * work // per_t)))
     chunk = chunk // 64 * 64 if chunk >= 64 else chunk // 8 * 8
     yx = torch.as_tensor(yx, device=dev)
     pw = int(0.3 * work)                       # the patches' temporaries per pass (Band.patches; next to t and Xb)
-    X = band.patches(img, yx, r, dt, work=pw) if blk >= ns else None
+    X = patches(yx) if blk >= ns else None
     R = ns * nsh
     rows = int(max(1024, 0.25 * work // (chunk * n_df * 4 + 16)))         # (the products in float32: _mm32)
     mxv = torch.full((R,), -1e30, device=dev)
     arg = torch.zeros(R, dtype=torch.long, device=dev)
     s1 = torch.zeros(R, device=dev, dtype=gpu.wide(dev))
     s2 = torch.zeros(R, device=dev, dtype=gpu.wide(dev))
-    C = band.ctf(ctf0)
+    C = (tm if band is None else band).ctf(ctf0)
     t0 = time.perf_counter()
     pace = gpu.Pace(dev)
     for i in range(0, len(A), chunk):
-        t = band.templates(A[i:i + chunk], C, dt)                         # row = orientation x n_df + plane
+        angles = A[i:i + chunk]
+        t = tm.make(angles, C).reshape(-1, b * b).to(dt) if band is None else band.templates(angles, C, dt)
         for s0 in range(0, ns, blk):
-            Xb = X if X is not None else band.patches(img, yx[s0:s0 + blk], r, dt, work=pw)
+            Xb = X if X is not None else patches(yx[s0:s0 + blk])
             o0 = 0 if X is not None else s0 * nsh
             for r0 in range(0, len(Xb), rows):
                 cc = _mm32(Xb[r0:r0 + rows], t.T)
