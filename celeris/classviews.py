@@ -62,14 +62,17 @@ ANGULAR_FLOOR = 0.05     # _without_radial: an image whose angular part is below
                          # power) has no angular structure; its residual is not scaled up to unit norm
 
 
-def _without_radial(x: torch.Tensor) -> torch.Tensor:
+def _without_radial(x: torch.Tensor, *, return_power=False):
     """Images (n, b, b) minus their rotational average about the centre (b // 2; radii binned linearly between
     neighbouring integers, so a radial image leaves almost nothing), unit norm again: what is left is the part an
     in-plane rotation changes - a ball of the right size has none of it (mapcheck)."""
     y = radial_residual(x)
     # (an image with no angular structure stays ~0 instead of normalised float noise)
     floor = ANGULAR_FLOOR * x.norm(dim=(-1, -2), keepdim=True) + 1e-12
-    return y / torch.maximum(y.norm(dim=(-1, -2), keepdim=True), floor)
+    if return_power:
+        power = (y * y).sum((-1, -2))
+    normalized = y / torch.maximum(y.norm(dim=(-1, -2), keepdim=True), floor)
+    return (normalized, power) if return_power else normalized
 
 
 def radial_residual(x: torch.Tensor) -> torch.Tensor:
@@ -81,12 +84,39 @@ def radial_residual(x: torch.Tensor) -> torch.Tensor:
     r = torch.sqrt(c[:, None] ** 2 + c[None] ** 2).reshape(-1)
     r0 = r.floor().long()
     f = r - r0
-    nb = int(r0.max()) + 2
+    nb = math.ceil(math.sqrt(2) * (b // 2)) + 2  # bound the corner radius without a device sync
     flat = x.reshape(len(x), -1).float()
     n = torch.zeros(nb, device=dev).index_add_(0, r0, 1 - f).index_add_(0, r0 + 1, f)
     s = torch.zeros(len(x), nb, device=dev).index_add_(1, r0, flat * (1 - f)).index_add_(1, r0 + 1, flat * f)
     prof = s / n.clamp_min(1e-6)
-    return (flat - (prof[:, r0] * (1 - f) + prof[:, r0 + 1] * f)).reshape(x.shape)
+    # Advanced indexing owns its result. Reuse it for interpolation without touching the input.
+    mean = prof[:, r0].mul_(1 - f)
+    mean.add_(prof[:, r0 + 1].mul_(f))
+    return (flat - mean).reshape(x.shape)
+
+
+def _image_tensor(data: np.ndarray | torch.Tensor, dev: torch.device | str) -> torch.Tensor:
+    """Keep report inputs on the device, including between successive matches."""
+    if torch.is_tensor(data):
+        return data.to(device=dev, dtype=torch.float32)
+    return torch.as_tensor(np.asarray(data, np.float32), device=dev)
+
+
+def _projections(
+    vol: np.ndarray | torch.Tensor, step_deg: float, dev: torch.device | str | None,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Project a map on the shared viewing grid and return the corresponding angles."""
+    from . import abinitio as ab
+    from . import gpu
+    dev = torch.device(dev or gpu.default())
+    v = _image_tensor(vol, dev)
+    b = v.shape[0]
+    V = ab.Volume(b, dev)
+    V.set_real(v)
+    rot, tilt = ab.sphere_directions(step_deg)
+    A = ab.euler_to_matrix(rot, tilt, torch.zeros_like(rot)).to(dev).float()
+    P = torch.cat([torch.fft.irfft2(V.project(A[i:i + 512]), s=(b, b), norm="forward") for i in range(0, len(A), 512)])
+    return P, rot, tilt
 
 
 def angular_shares(vol, apix: float, lowpass_a: float = 18.0, step_deg: float = 30.0, radius: float = 0.45,
@@ -94,17 +124,8 @@ def angular_shares(vol, apix: float, lowpass_a: float = 18.0, step_deg: float = 
     """The share of each projection's power (prepared as match prepares it) that is angular structure, for directions
     step_deg apart. On a map's spherical average it is the floor the grid and the projector leave in images of a
     perfectly radial map (mapcheck: 0.8 % on 32-voxel synthetic maps at 5 A/px), not structure of the particle."""
-    from . import abinitio as ab
-    from . import gpu
-    dev = torch.device(dev or gpu.default())
-    v = torch.as_tensor(np.asarray(vol, np.float32), device=dev)
-    b = v.shape[0]
-    V = ab.Volume(b, dev)
-    V.set_real(v)
-    rot, tilt = ab.sphere_directions(step_deg)
-    A = ab.euler_to_matrix(rot, tilt, torch.zeros_like(rot)).to(dev).float()
-    P = torch.cat([torch.fft.irfft2(V.project(A[i:i + 512]), s=(b, b), norm="forward") for i in range(0, len(A), 512)])
-    del V
+    P, _, _ = _projections(vol, step_deg, dev)
+    b = P.shape[-1]
     y = radial_residual(_prepare(P, b, apix, lowpass_a, radius))
     return (y * y).sum((-1, -2)).cpu().numpy().astype(np.float64)
 
@@ -181,28 +202,18 @@ def match(vol, apix: float, classes, capix: float, step_deg: float = 4.0, psi_st
     the images' rotational averages are taken out first (the cc of what a ball of the particle's size cannot match),
     and the result also holds the share of each image's power that is angular structure (radial_residual's squared
     norm): ang_class per class, ang_proj of the projection each class matched, ang_proj_median over all projections."""
-    from . import abinitio as ab
     from . import gpu
-    dev = torch.device(dev or gpu.default())
-    v = torch.as_tensor(np.asarray(vol, np.float32), device=dev)
-    b = v.shape[0]
-    V = ab.Volume(b, dev)
-    V.set_real(v)
-    rot, tilt = ab.sphere_directions(step_deg)
-    A = ab.euler_to_matrix(rot, tilt, torch.zeros_like(rot)).to(dev).float()
-    P = torch.cat([torch.fft.irfft2(V.project(A[i:i + 512]), s=(b, b), norm="forward") for i in range(0, len(A), 512)])
-    del V
-    C = _to_grid(torch.as_tensor(np.asarray(classes, np.float32), device=dev), capix, b, apix)
+    P, rot, tilt = _projections(vol, step_deg, dev)
+    b, dev = P.shape[-1], P.device
+    C = _to_grid(_image_tensor(classes, dev), capix, b, apix)
     P, C = _prepare(P, b, apix, lowpass_a, radius), _prepare(C, b, apix, lowpass_a, radius)
     ang = {}
     if nonradial:
-        yP, yC = radial_residual(P), radial_residual(C)
-        ang = dict(ang_proj_all=(yP * yP).sum((-1, -2)), ang_class=(yC * yC).sum((-1, -2)))
-        del yP, yC
-        P, C = _without_radial(P), _without_radial(C)
+        P, ang["ang_proj_all"] = _without_radial(P, return_power=True)
+        C, ang["ang_class"] = _without_radial(C, return_power=True)
     screen = _shift_screen(P, C, max_shift_px) if _report else None
     PF = torch.fft.rfft2(P)
-    del P, A
+    del P
     K = len(C)
     best = torch.full((K,), -2.0, device=dev)
     bj = torch.zeros(K, dtype=torch.long, device=dev)

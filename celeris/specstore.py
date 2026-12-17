@@ -23,6 +23,7 @@ noise (tests/test_specstore.py measures it).
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 import errno
 import math
 import mmap
@@ -95,6 +96,39 @@ def spill_discard(path: str, fd: int):
     """A spill_file that is not used after all: closed and gone."""
     os.close(fd)
     spill_unlink(path)
+
+
+def reserve_spill(
+    folders: Sequence[str], nb: int, prefix: str, suffix: str,
+    *, mapped: bool = False,
+) -> tuple[int, str]:
+    """Reserve the whole file before mapping it. Only positional I/O may use a network folder."""
+    from .engine import spill_room
+    from .fsinfo import on_network
+    tried = []
+    for folder in folders:
+        if mapped and on_network(folder):
+            tried.append(f"{folder} (a network file system: this whole-array store is memory-mapped)")
+            continue
+        if not spill_room(folder, nb):
+            tried.append(f"{folder} (less than {nb / 1e9:.0f} GB free beyond its reserve)")
+            continue
+        fd = None
+        try:
+            fd, path = spill_file(folder, prefix, suffix)
+            if hasattr(os, "posix_fallocate"):
+                os.posix_fallocate(fd, 0, nb)
+            else:  # macOS can size the file but cannot reserve its blocks this way.
+                os.ftruncate(fd, nb)
+            return fd, path
+        except OSError as e:
+            if fd is not None:
+                spill_discard(path, fd)
+            tried.append(f"{folder} ({e.strerror or e})")
+    raise RuntimeError(f"no room for {nb / 1e9:.0f} GB of disk-backed spectra: tried "
+                       + (", ".join(tried) or "no folder on a disk") + "; set a scratch folder (Project > "
+                       "Compute & storage) or Params.spill_dir (CLI: --param spill_dir=DIR) to a larger "
+                       "local disk, or a coarser max_res_a (smaller working box)")
 
 
 _POS_LOCK = threading.Lock()
@@ -202,33 +236,25 @@ class _BandFile:
             a0 = start - start % DIRECT_ALIGN
             a1 = -(-(start + n) // DIRECT_ALIGN) * DIRECT_ALIGN
             raw = _aligned(a1 - a0)
-            mv, got = memoryview(raw), 0
             try:
-                while got < start - a0 + n:               # (the file's last block may end before a1: a short read)
-                    k = _preadv(dfd, [mv[got:]], a0 + got)
-                    if k <= 0:
-                        raise OSError(f"short read from the disk tier ({got} of {a1 - a0} bytes)")
-                    got += k
+                # The last aligned block may extend beyond EOF. Only the requested bytes are required.
+                _preadv_full(dfd, [memoryview(raw)], a0, required=start - a0 + n)
                 return raw[start - a0:start - a0 + n].view(self.dtype).reshape(r1 - r0, w, 2)
             except OSError as e:                          # a file system that opens O_DIRECT but refuses its reads
                 if e.errno != errno.EINVAL:               # (alignment): buffered reads from here on
                     raise
                 self.dfd = None
         buf = np.empty((r1 - r0, w, 2), self.dtype)
-        mv, got = memoryview(buf.reshape(-1).view(np.uint8)), 0
-        while got < len(mv):                              # (a positional read may return less than asked)
-            k = _preadv(self.fd, [mv[got:]], start + got)
-            if k <= 0:
-                raise OSError(f"short read from the disk tier ({got} of {len(mv)} bytes)")
-            got += k
+        _preadv_full(self.fd, [memoryview(buf.reshape(-1).view(np.uint8))], start)
         if self.drop:
-            _dontneed(self.fd, start, len(mv))
+            _dontneed(self.fd, start, buf.nbytes)
         return buf
 
-    def read(self, run, idx: np.ndarray | None, nd: int) -> np.ndarray:
+    def read(self, run, idx: np.ndarray | None, nd: int, out=None) -> np.ndarray:
         """(n, nd, 2): frequencies F_mem .. F_mem + nd of the rows run (first, last + 1) or idx."""
         n = run[1] - run[0] if run is not None else len(idx)
-        out = np.empty((n, nd, 2), self.dtype)
+        if out is None:
+            out = np.empty((n, nd, 2), self.dtype)
         top = self.f0 + nd
         spans = None
         if run is None and not self.mapped:               # (not mapped: idx's distinct rows read in spans, once
@@ -242,12 +268,12 @@ class _BandFile:
             if run is not None:
                 buf = self._pread(j, run[0], run[1])
             elif spans is None:
-                buf = self.maps[j][idx]
+                buf = self.maps[j][idx, :top - a]
             else:
                 ubuf = np.empty((len(u), w, 2), self.dtype)
                 for r0, r1, k0, k1 in spans:
                     ubuf[k0:k1] = self._pread(j, r0, r1)[u[k0:k1] - r0]
-                buf = ubuf[inv]
+                buf = ubuf[inv, :top - a]
             out[:, a - self.f0:min(z, top) - self.f0] = buf[:, :min(z, top) - a]
         return out
 
@@ -494,21 +520,23 @@ except (AttributeError, ValueError, OSError):
     _IOV_MAX = 16
 
 
-def _preadv_full(fd: int, bufs: list, off: int):
-    """os.preadv until every buffer is filled (a positional read may return less than asked)."""
-    total, got = sum(len(x) for x in bufs), 0
+def _preadv_full(fd: int, bufs: list, off: int, *, required=None):
+    """Read through the requested bytes, allowing extra alignment padding on the final buffer."""
+    total = sum(map(len, bufs)) if required is None else required
+    got = 0
     while got < total:
         k = _preadv(fd, bufs, off + got)
         if k <= 0:
             raise OSError(f"short read from the disk-backed spectra ({got} of {total} bytes)")
         got += k
-        while k and bufs:                                # (the buffers filled so far dropped)
-            if k >= len(bufs[0]):
-                k -= len(bufs[0])
-                bufs = bufs[1:]
-            else:
-                bufs = [bufs[0][k:]] + bufs[1:]
-                k = 0
+        if got >= total:
+            return
+        # Only a short read needs a new vector. Skip complete buffers in one pass.
+        i = 0
+        while k >= len(bufs[i]):
+            k -= len(bufs[i])
+            i += 1
+        bufs = [bufs[i][k:], *bufs[i + 1:]]
 
 
 def _read_pool():
@@ -545,12 +573,14 @@ def _spans(u: np.ndarray, gap: int, max_rows: int | None = None) -> list:
     return out
 
 
-def _runs(rows) -> list:
+def _runs(rows, limit=None) -> list:
     """(i0, i1) slices of rows over which the values go up by one (rows[i0] .. rows[i1 - 1] consecutive)."""
     r = np.asarray(rows, np.int64)
     if not len(r):
         return []
     cut = np.nonzero(np.diff(r) != 1)[0] + 1
+    if limit is not None and len(cut) >= limit:
+        return [(0, len(r))]  # too fragmented for separate transfers, gather once
     b = np.concatenate([[0], cut, [len(r)]])
     return list(zip(b[:-1].tolist(), b[1:].tolist()))
 
@@ -669,32 +699,7 @@ class PackedSpectra:
         nd = self.F - self.F_mem
         if nd:
             nb = N * nd * 2 * (1 if bits == 8 else 2)
-            tried, fd = [], None
-            from .engine import spill_room
-            for d in spill_dirs:
-                if not spill_room(d, nb):
-                    tried.append(f"{d} (less than {nb / 1e9:.0f} GB free beyond its reserve)")
-                    continue
-                try:
-                    fd, self.disk_path = spill_file(d, "celeris_spec_", ".bin")
-                except OSError as e:
-                    tried.append(f"{d} ({e.strerror or e})")
-                    continue
-                try:
-                    if hasattr(os, "posix_fallocate"):
-                        os.posix_fallocate(fd, 0, nb)
-                    else:
-                        os.ftruncate(fd, nb)
-                    break
-                except OSError as e:
-                    spill_discard(self.disk_path, fd)
-                    fd = None
-                    tried.append(f"{d} ({e.strerror or e})")
-            if fd is None:
-                raise RuntimeError(f"no room for {nb / 1e9:.0f} GB of disk-backed spectra: tried "
-                                   + (", ".join(tried) or "no folder on a disk") + "; set a scratch folder (Project > "
-                                   "Compute & storage) or Params.spill_dir (CLI: --param spill_dir=DIR) to a larger "
-                                   "local disk, or a coarser max_res_a (smaller working box)")
+            fd, self.disk_path = reserve_spill(spill_dirs, nb, "celeris_spec_", ".bin")
             # bands of BAND_SHELLS shells from the memory tier's edge; "r+" maps of the file as reserved above ("w+"
             # truncates it and gives the reserved blocks back: a full disk later is a SIGBUS in the middle of a pass)
             sh0 = int(self.sh[self.F_mem]) if self.F_mem < self.F else 0
@@ -860,13 +865,24 @@ class PackedSpectra:
             direct = self._resident_read(idx, dev, b, n_k)
             if direct is not None:
                 return direct
-        if n > 2 and self._run(idx) is None:
-            # a few ascending runs (a block of an active set: chunks of consecutive rows): each read as a run - a
-            # contiguous, pinned copy - instead of a row-by-row gather on the host
-            cut = (torch.nonzero(idx[1:] != idx[:-1] + 1).squeeze(1) + 1).tolist()
-            if len(cut) <= 16:
-                ends = [0] + cut + [n]
-                return torch.cat([self.get(idx[i:j], dev, b, kmax) for i, j in zip(ends[:-1], ends[1:])])
+        sel, flat = self._posb(dev, b, n_k)
+        # Decode a few contiguous runs straight into the final box. Scattered rows use one gather.
+        runs = _runs(idx.numpy(), limit=17) if n > 2 else [(0, n)]
+        # Release the largest decode workspace before allocating the output, even for a long final run.
+        if len(runs) > 1:
+            runs.sort(key=lambda span: span[1] - span[0], reverse=True)
+        out = None
+        for i, j in runs:
+            values = self._read_rows(idx[i:j], dev, n_k)
+            if out is None:
+                out = torch.zeros((n, b * (b // 2 + 1)), dtype=torch.complex64, device=dev)
+            out[i:j, flat] = values if sel is None else values[:, sel]
+            del values
+        return out.view(n, b, b // 2 + 1)
+
+    def _read_rows(self, idx: torch.Tensor, dev: torch.device | str, n_k: int) -> torch.Tensor:
+        """Join memory and disk bands, then undo the stored scale once in FP32."""
+        n = len(idx)
         n1 = min(n_k, self.F_mem)
         q = torch.empty((n, n_k, 2), dtype=self.dt, device=dev)
         sc = torch.empty((n, self.nsh), device=dev) if self.bits == 8 else None
@@ -897,18 +913,17 @@ class PackedSpectra:
                     sc[sd] = st[loc].to(dev, non_blocking=True)
         if n_k > self.F_mem:
             nd = n_k - self.F_mem
-            part = self.disk.read(run, None if run is not None else idx.numpy(), nd)
-            q[:, self.F_mem:] = torch.from_numpy(part).to(dev, non_blocking=True)
-        c = self._consts(dev)
-        if self.bits == 8:
-            v = q.float() * sc[:, c["sh"][:n_k], None]
+            dst = q[:, self.F_mem:]
+            part = self.disk.read(run, None if run is not None else idx.numpy(), nd,
+                                  out=dst.numpy() if dst.device.type == "cpu" else None)
+            if dst.device.type != "cpu":
+                dst.copy_(torch.from_numpy(part), non_blocking=True)
+        values = q.float()
+        if sc is None:
+            values.div_(self.scale_)
         else:
-            v = q.float() / self.scale_
-        v = torch.view_as_complex(v)
-        sel, flat = self._posb(dev, b, n_k)
-        out = torch.zeros((n, b * (b // 2 + 1)), dtype=torch.complex64, device=dev)
-        out[:, flat] = v if sel is None else v[:, sel]
-        return out.view(n, b, b // 2 + 1)
+            values.mul_(sc[:, self._consts(dev)["sh"][:n_k], None])
+        return torch.view_as_complex(values)
 
     def local_reader(self, dev: torch.device | str, budget: float) -> PackedSpectra:
         """For repeated reads after loading, copy a small single-device store once to a peer."""

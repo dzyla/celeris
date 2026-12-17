@@ -537,12 +537,11 @@ def test_fine_reference_table_only_when_it_is_small_and_pays(monkeypatch):
 
 
 @pytest.mark.parametrize("b,rotations,n", [(34, 37, 3), (40, 47, 109), (64, 64, 128)])
-def test_fused_coarse_scores(monkeypatch: pytest.MonkeyPatch, b: int, rotations: int, n: int) -> None:
+def test_fused_coarse_scores(
+    monkeypatch: pytest.MonkeyPatch, b: int, rotations: int, n: int, triton_device: str, no_kernel_fallback: None,
+) -> None:
     from celeris import splat
-    dev = gpu.default()
-    arch = gpu.nvidia_arch(dev)
-    if not arch or arch[1] < (8, 0) or not splat.enabled(torch.empty(1, device=dev)):
-        pytest.skip("requires SM80 or newer and Triton")
+    dev = triton_device
     g = torch.Generator().manual_seed(206)
     classes, shifts = 5, 5
     rows = rotations * classes
@@ -570,7 +569,6 @@ def test_fused_coarse_scores(monkeypatch: pytest.MonkeyPatch, b: int, rotations:
         kernel(*args)
 
     monkeypatch.setattr(splat, "class_pose_max", record)
-    monkeypatch.setattr(gpu, "kernel_fallback", lambda what, exc: pytest.fail(str(exc)))
     monkeypatch.setenv("CELERIS_CLASS_SHIFT", "1")
     actual = clf._coarse_scores(c, refs, z, power)
     assert calls == [2 * rotations, 2 * rotations, rotations]
@@ -600,3 +598,30 @@ def test_class_numerator_matches_dense_products(active: int) -> None:
     torch.testing.assert_close(actual, expected, rtol=0, atol=0)
 
 
+@pytest.mark.parametrize("tie", [False, True])
+def test_class_top_poses_match_dense_order(tie: bool) -> None:
+    dev = gpu.default()
+    # A tie between two groups must use the original full-row topk tie break.
+    m, n = (4010, 168) if gpu.sm80_or_newer(dev) else (13, 4)
+    ll = torch.randn(5, m, n, 5, generator=torch.Generator().manual_seed(314)).to(dev)
+    ll[3, m - 1, 1, 2] = 100
+    if tie:
+        ll[0, 0, 1, 0] = 100
+    flat = ll.permute(2, 1, 0, 3).reshape(n, -1)
+    values, indices = flat.topk(256)
+    got, best = engine._class_top_poses(ll)
+    assert torch.equal(got, values)
+    assert torch.equal(best, indices[:, 0])
+
+
+def test_class_posterior_in_place_matches_torch(monkeypatch: pytest.MonkeyPatch) -> None:
+    from celeris import splat
+
+    dev = gpu.default()
+    ll = torch.randn(7, 705, 127, 7, generator=torch.Generator().manual_seed(711)).to(dev) * 21
+    ll[0, 0, :, 0] = -torch.inf
+    lse = ll.logsumexp((0, 1, 3))
+    expected = (ll - lse[None, None, :, None]).exp()
+    monkeypatch.setattr(gpu, "kernel_fallback", lambda name, exc: pytest.fail(f"{name}: {exc}"))
+    assert splat.class_posterior_(ll, lse) is ll
+    assert torch.equal(ll, expected)

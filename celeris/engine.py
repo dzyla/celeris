@@ -486,18 +486,24 @@ def freqs(b: int, device) -> tuple[torch.Tensor, torch.Tensor]:
     return fy, fx
 
 
+def _ft_bands(src: int, dst: int) -> tuple[tuple[slice, slice], ...]:
+    """Matching source and destination rows, with the even Nyquist row on the negative side."""
+    if src == dst:
+        return ((slice(None), slice(None)),)
+    n = min(src, dst)
+    p, q = (n + 1) // 2, n // 2
+    return ((slice(0, p), slice(0, p)), (slice(src - q, src), slice(dst - q, dst)))
+
+
 def ft_resize(ft: torch.Tensor, b_new: int) -> torch.Tensor:
     """Crop or zero-pad half spectra (..., b, b//2+1) -> (..., b_new, b_new//2+1)."""
     b = ft.shape[-2]
     if b == b_new:
         return ft
-    # rows: frequencies 0 .. (n + 1) // 2 - 1 first, then the n // 2 negative ones (an even box's Nyquist among them);
-    # counted apart, so an odd box keeps its last positive row (min(b, b_new) // 2 rows each side dropped it)
-    p, q, c = min((b + 1) // 2, (b_new + 1) // 2), min(b // 2, b_new // 2), min(b, b_new) // 2 + 1
+    c = min(b, b_new) // 2 + 1
     out = ft.new_zeros(ft.shape[:-2] + (b_new, b_new // 2 + 1))
-    out[..., :p, :c] = ft[..., :p, :c]
-    if q:
-        out[..., b_new - q:, :c] = ft[..., b - q:, :c]
+    for src, dst in _ft_bands(b, b_new):
+        out[..., dst, :c] = ft[..., src, :c]
     return out
 
 
@@ -558,9 +564,25 @@ def upsample2(ft: torch.Tensor, b: int) -> torch.Tensor:
     return torch.fft.irfft2(ft_resize(ft, 2 * b), s=(2 * b, 2 * b), norm="forward")
 
 
-def half_to_full_centered(h: torch.Tensor, b: int) -> torch.Tensor:
+def _centered_half_indices(b: int, device: torch.device | str) -> torch.Tensor:
+    """Map centered pixels to flat half-plane offsets, keeping the even Nyquist column as stored."""
+    k = (torch.arange(b, device=device) - b // 2) % b
+    # Negative x outside the stored half also reverses y.
+    rows = torch.where(k > b // 2, (-k % b)[:, None], k[:, None])
+    return rows * (b // 2 + 1) + torch.minimum(k, b - k)
+
+
+def half_to_full_centered(h: torch.Tensor, b: int, *, indices=None) -> torch.Tensor:
     """Real, centro-symmetric half-plane maps (..., b, b//2+1) -> centred full plane (..., b, b); b even or odd."""
-    full = h.new_zeros(h.shape[:-2] + (b, b))
+    # Amortize the index grid across planes. For a single plane keep only row indices.
+    if indices is None and h.numel() >= 8 * b * (b // 2 + 1):
+        indices = _centered_half_indices(b, h.device)
+    if indices is not None:
+        flat = h.flatten(-2)
+        if h.is_cuda:
+            return flat.index_select(-1, indices.flatten()).unflatten(-1, (b, b))
+        return flat[..., indices]
+    full = h.new_empty(h.shape[:-2] + (b, b))
     full[..., : b // 2 + 1] = h
     rows = (-torch.arange(b, device=h.device)) % b
     full[..., b // 2 + 1 :] = h[..., rows, :][..., 1 : b - b // 2].flip(-1)   # (b // 2 - 1 columns even, b // 2 odd)
@@ -954,21 +976,21 @@ def ctf_2d(p: torch.Tensor, optics: Optics, fy: torch.Tensor, fx: torch.Tensor, 
     k3 = math.atan(optics.q0 / math.sqrt(1 - optics.q0 ** 2))
     sy = (fy / box_a)[:, None]
     sx = (fx / box_a)[None, :]
+    # Keep atan2 in the original plane layout. SIMD and scalar tails can differ by one ULP.
     s2 = sx * sx + sy * sy
-    if at is not None:
-        # The unbatched plane is small; keep its arithmetic identical to the full-grid
-        # path. Gather before the much larger (particles x frequencies) intermediates.
-        s2 = s2.flatten()[at]
-        flat = at.remainder(len(fy) * len(fx))
-        sy, sx = sy[:, 0][flat // len(fx)], sx[0][flat % len(fx)]
     ang = torch.atan2(sy.expand_as(s2), sx.expand_as(s2))
+    aberrations = bool(optics.even_u4 or optics.ctf_mag)
+    if at is not None:
+        s2, ang = s2.flatten()[at], ang.flatten()[at]
+        if aberrations:
+            flat = at.remainder(len(fy) * len(fx))
+            sy, sx = sy[:, 0][flat // len(fx)], sx[0][flat % len(fx)]
     row_shape = (len(p),) + (1,) * s2.ndim
     du, dv, da, ph, bf, sc = (p[:, i].reshape(row_shape) for i in range(6))
     da = torch.deg2rad(da if ang_offset_deg is None else da - ang_offset_deg.reshape(row_shape))
     # Keep shared geometry and per-image scalars in torch. Fuse the large
     # particle-by-frequency arrays when every row shares a quartic phase.
-    aberrations = bool(optics.even_u4 or optics.ctf_mag)
-    if (gpu.uses_cuda(p.device) and bfactor is False and 1 << 20 <= len(p) * s2.numel() < 1 << 31
+    if (gpu.uses_cuda(p.device) and 1 << 20 <= len(p) * s2.numel() < 1 << 31
             and s2.numel() <= 65535 * 256 and not (aberrations and ang_offset_deg is not None)
             and not (optics.refocus or optics.phase_flip or optics.premultiplied)
             and p.dtype == da.dtype == ang.dtype == s2.dtype == torch.float32 and p.device == s2.device
@@ -978,31 +1000,35 @@ def ctf_2d(p: torch.Tensor, optics: Optics, fy: torch.Tensor, fx: torch.Tensor, 
             with gpu.optional_kernel("CTF plane"):
                 quartic = quartic_phase(optics, sx, sy) if aberrations else -0.5 * math.pi * cs * lam ** 3 * s2 * s2
                 return splat.ctf_plane(s2, ang, quartic, du, dv, da, torch.deg2rad(ph), sc,
-                                       math.pi * lam, k3, intact_first_peak)
-    df = 0.5 * (du + dv) + 0.5 * (du - dv) * torch.cos(2 * (ang - da))
-    if optics.even_u4 or optics.ctf_mag:    # (a frame turned by ang_offset as the astigmatism: the CTF at ang + offset)
+                                       math.pi * lam, k3, intact_first_peak, bf if bfactor is None or bfactor else None)
+    # Reuse the defocus buffer for phase unless refocusing needs both.
+    # Keep each multiplication and addition separately rounded.
+    df = (ang - da).mul_(2).cos_()
+    df.mul_(0.5 * (du - dv)).add_(0.5 * (du + dv))
+    chi = math.pi * lam * df if optics.refocus else df.mul_(math.pi * lam)
+    chi.mul_(s2)
+    if aberrations:
         off = None if ang_offset_deg is None else torch.deg2rad(ang_offset_deg).reshape(row_shape)
-        chi = math.pi * lam * df * s2 + quartic_phase(optics, sx, sy, off) + k3 + torch.deg2rad(ph)
+        chi.add_(quartic_phase(optics, sx, sy, off))
     else:
-        chi = math.pi * lam * df * s2 - 0.5 * math.pi * cs * lam ** 3 * s2 * s2 + k3 + torch.deg2rad(ph)
-    if optics.refocus:                      # (Params.refocus_a: images CTF-multiplied before the compact cut)
-        m, v = refocus_mv(torch.sin(chi), df, torch.sqrt(s2), optics)
+        chi.sub_(0.5 * math.pi * cs * lam ** 3 * s2 * s2)
+    chi.add_(k3).add_(torch.deg2rad(ph))
+    if optics.refocus:
+        m, v = refocus_mv(chi.sin_(), df, torch.sqrt(s2), optics)
         out = sc * m * torch.rsqrt(v)
-        if bool(torch.any(bf != 0)) if bfactor is None else bfactor:
-            out = out * torch.exp(-bf * s2 / 4)
-        return out
-    if optics.phase_flip:                   # defocus 0: a micrograph whose CTF fit failed (pipeline._distrust) - not flipped
-        return sc * torch.where(du + dv > 0, torch.sign(torch.sin(chi)), torch.ones_like(chi))
-    if optics.premultiplied:                # (tomo_class2d: images already multiplied by their CTF x dose weight)
-        out = sc * torch.sin(chi) ** 2
-        if bool(torch.any(bf != 0)) if bfactor is None else bfactor:
-            out = out * torch.exp(-bf * s2 / 4)
-        return out
-    out = sc * torch.sin(chi)
-    if intact_first_peak:
-        out = torch.where(chi.abs() < 0.5 * math.pi, sc.expand_as(out), out)   # |chi|: overfocused rows too
+    elif optics.phase_flip:
+        # No flip for a failed defocus fit.
+        return sc * torch.where(du + dv > 0, chi.sin_().sign_(), torch.ones_like(chi))
+    elif optics.premultiplied:
+        out = chi.sin_().square_().mul_(sc)
+    else:
+        intact = chi.abs() < 0.5 * math.pi if intact_first_peak else None
+        out = chi.sin_().mul_(sc)
+        if intact is not None:
+            # Explicit expansion keeps the scale gradient reduction in its original dtype.
+            out = torch.where(intact, sc.expand_as(out), out)
     if bool(torch.any(bf != 0)) if bfactor is None else bfactor:
-        out = out * torch.exp(-bf * s2 / 4)
+        out.mul_((-bf * s2).div_(4).exp_())
     return out
 
 
@@ -1777,16 +1803,72 @@ ALIGN_CIRCLE = 1.5  # Classifier2D._fetch_align: the alignment circle's radius /
                     # Classifier2D.align_circle; 0 = no circle: InitialModel band high, sgd3d.HIGH_ALIGN_CIRCLE)
 
 
+def _class_top_poses(ll: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """Top 256 scores and winning pose per particle, in (rotation, y, x) order."""
+    ty, m, n, tx = ll.shape
+    if (ll.is_cuda and ll.is_contiguous() and ll.numel() >= 2**24 and ty * m * tx >= 50_000
+            and not ll.requires_grad and not torch.are_deterministic_algorithms_enabled()):
+        # The best 256 group maxima already supply 256 scores at least as
+        # large as every omitted score. Only these groups need transposing.
+        widths = (10, 5, 2, 1) if ty * m * tx >= 100_000 else (5, 2, 1)
+        width = next(g for g in widths if (ty * m) % g == 0)
+        groups = ll.view(-1, width, n, tx)
+        chosen = groups.amax((1, 3)).T.topk(256, sorted=False).indices
+        rows = torch.arange(n, device=ll.device)
+        candidates = groups.permute(2, 0, 1, 3)[rows[:, None], chosen]
+        top, ids = candidates.reshape(n, -1).topk(256)
+        # Preserve torch.topk's original choice of index for a tied winner.
+        if bool((top[:, 0] > top[:, 1]).all()):
+            slot = ids[:, 0]
+            ym = chosen[rows, slot // (width * tx)] * width + (slot // tx) % width
+            return top, ((ym % m) * ty + ym // m) * tx + slot % tx
+        del candidates
+    flat = ll.permute(2, 1, 0, 3).reshape(n, -1)
+    top, ids = flat.topk(min(256, flat.shape[1]))
+    return top, ids[:, 0]
+
+
+def _class_rows(y: torch.Tensor, phase: torch.Tensor, dtype: torch.dtype) -> tuple[torch.Tensor, torch.Tensor]:
+    """Pack y * conj(phase) as [real, imag] and [-imag, real] for the M-step."""
+    n, b, f = y.shape
+    t = phase.size(1)
+    if (y.is_cuda and 2**18 <= y.numel() * t < 2**30 and dtype in (torch.float16, torch.float32)
+            and y.dtype == phase.dtype == torch.complex64 and y.device == phase.device
+            and all(x.is_contiguous() and not (x.requires_grad or x.is_conj() or x.is_neg()) for x in (y, phase))
+            and not torch.are_deterministic_algorithms_enabled() and gpu.sm80_or_newer(y.device)):
+        if splat.enabled(y):
+            with gpu.optional_kernel("Class2D rows"):
+                return splat.class_rows(y, phase, dtype)
+
+    # Pack before flattening to avoid another copy of the strided complex product.
+    g = y.permute(1, 0, 2)[:, :, None, :] * phase.conj().T[None, None]
+    g1 = torch.empty((b, n, t, 2 * f), dtype=dtype, device=y.device)
+    g1[..., :f].copy_(g.real)
+    g1[..., f:].copy_(g.imag)
+    del g
+    g1 = g1.view(b, n * t, 2 * f)
+    g2 = torch.empty_like(g1)
+    g2[..., :f].copy_(g1[..., f:]).neg_()
+    g2[..., f:].copy_(g1[..., :f])
+    return g1, g2
+
+
+def _add_class_rows(dst: torch.Tensor, dim: int, rows: torch.Tensor, update: torch.Tensor) -> None:
+    """Gather only after the product finishes. Packed row indices are unique."""
+    dst.index_copy_(dim, rows, dst.index_select(dim, rows).add_(update))
+
+
 def _class_numerator(
     numer: torch.Tensor, wts: torch.Tensor, marginal: torch.Tensor, phase: torch.Tensor, g1: torch.Tensor,
     g2: torch.Tensor, tile: int, scale: float,
     *, compact: bool,
-) -> None:
+) -> torch.Tensor | None:
     """Accumulate class spectra, optionally packing nonzero posterior rows.
 
     Each row is an independent (class, rotation) pair. Posterior weights
     are nonnegative, so a zero marginal for every particle removes the row.
     Keep the GEMM sizes, particle order and dense tail exactly as before.
+    Return active rows from complete tiles for reuse in the denominator.
     """
     shifts, m, n, _ = wts.shape
     b = g1.shape[0]
@@ -1794,9 +1876,14 @@ def _class_numerator(
     def product(weights: torch.Tensor) -> torch.Tensor:
         width = weights.shape[1]
         h = (phase @ weights.reshape(shifts, -1).to(g1.dtype)).view(2, b, width, n * shifts)
-        return (torch.bmm(h[0], g1) + torch.bmm(h[1], g2)).float() / scale
+        del weights  # free the packed tile before allocating both products
+        result = torch.bmm(h[0], g1)
+        result.add_(torch.bmm(h[1], g2))
+        del h
+        return result.float().div_(scale)
 
     start = 0
+    rows = None
     if compact and m >= 2 * tile:
         stop = m // tile * tile
         # Each nonnegative weight is bounded by its particle marginal.
@@ -1813,9 +1900,36 @@ def _class_numerator(
                     continue
                 # Discard padded results before scattering unique destinations.
                 packed = F.pad(ids, (0, tile - len(ids))) if len(ids) < tile else ids
-                numer[:, ids] += product(wts.index_select(1, packed))[:, :len(ids)]
+                _add_class_rows(numer, 1, ids, product(wts.index_select(1, packed))[:, :len(ids)])
     for i in range(start, m, tile):
         numer[:, i:i + tile] += product(wts[:, i:i + tile])
+    return rows if start else None
+
+
+def _class_denominator(
+    dm2: torch.Tensor, marginal: torch.Tensor, ctf2: torch.Tensor, rows: torch.Tensor | None, tile: int,
+) -> None:
+    """Reuse the numerator's active rows, retaining its untested tail."""
+    m, n = marginal.shape
+    tail = m % tile
+    # Very short or narrow products can select a different cuBLAS reduction.
+    # Keep large output panels and short particle sums, with enough skipped
+    # rows to pay for the gather and scatter. Never pad the reduction axis.
+    # Even FP16 widths can also switch reduction order with the row count.
+    stable_width = marginal.dtype == torch.float32 or n % 2 == 1
+    if rows is not None and stable_width and 32 <= n <= 160 and ctf2.size(1) >= 16384:
+        count = len(rows) + tail
+        padded = (count + 1023) // 1024 * 1024
+        if not count:
+            return
+        if 4 * padded <= m:
+            if tail:
+                rows = torch.cat((rows, torch.arange(m - tail, m, device=rows.device)))
+            ids = F.pad(rows, (0, padded - count))
+            update = marginal.index_select(0, ids) @ ctf2
+            _add_class_rows(dm2, 0, rows, update[:count])
+            return
+    dm2.add_(marginal @ ctf2)
 
 
 class Classifier2D:
@@ -2071,38 +2185,10 @@ class Classifier2D:
             # too big for RAM as well: a disk-backed array (the OS keeps what fits in its page cache). Under a memory
             # limit (specstore._drop_pages) a specstore.SquareFile instead: not mapped, no page cache kept (the mapped
             # array's cache counted against the limit and stayed resident while the job's own memory was swapped)
-            from .specstore import SquareFile, _drop_pages, spill_discard, spill_file, spill_map, spill_unlink
+            from .specstore import SquareFile, _drop_pages, reserve_spill, spill_discard, spill_map, spill_unlink
             drop = _drop_pages()
-            fd = None
-            from .fsinfo import on_network
             dirs = spill_dirs(self.p.spill_dir, self.log)
-            tried = [] if drop else [f"{d} (a network file system: this whole-array store is memory-mapped)"
-                                     for d in dirs if on_network(d)]
-            for d in [d for d in dirs if drop or not on_network(d)]:   # (mapped: never over a network; the
-                # SquareFile reads and writes by position, a network folder too, last in spill_dirs' order)
-                if not spill_room(d, nb):
-                    tried.append(f"{d} (less than {nb / 1e9:.0f} GB free beyond its reserve)")
-                    continue
-                try:
-                    fd, self._spill = spill_file(d, "celeris_", ".f16" if self.half else ".c64")
-                except OSError as e:
-                    tried.append(f"{d} ({e.strerror or e})")
-                    continue
-                try:  # reserved now: a full disk is an error here, not a SIGBUS in the middle of the loader
-                    if hasattr(os, "posix_fallocate"):
-                        os.posix_fallocate(fd, 0, nb)
-                    else:                  # (macOS has none: sized, not reserved)
-                        os.ftruncate(fd, nb)
-                    break
-                except OSError as e:
-                    spill_discard(self._spill, fd)
-                    fd = None
-                    tried.append(f"{d} ({e.strerror or e})")
-            if fd is None:
-                raise RuntimeError(f"no room for {nb / 1e9:.0f} GB of disk-backed spectra: tried "
-                                   + (", ".join(tried) or "no folder on a disk") + "; set a scratch folder (Project > "
-                                   "Compute & storage) or Params.spill_dir (CLI: --param spill_dir=DIR) to a larger "
-                                   "local disk, or a coarser max_res_a (smaller working box)")
+            fd, self._spill = reserve_spill(dirs, nb, "celeris_", ".f16" if self.half else ".c64", mapped=not drop)
             self.log(f"[load] {self.N} particles' spectra ({nb / 1e9:.0f} GB) do not fit in GPU or host memory: kept "
                      f"in a disk-backed file in {os.path.dirname(self._spill)} "
                      + ("(under a memory limit: read past the page cache)" if drop else "(read through the page cache)"))
@@ -3635,12 +3721,17 @@ class Classifier2D:
             ll.zero_()
             ll[ty_, kk * R + r_, nn, tx_] = cpost
             wts = ll
+            wnm = wts.sum((0, 3))
             sw, kord = torch.sort(cpost.T, dim=1, descending=True)                     # (n, K)
             kb = kord[:, 0]
             ar = torch.arange(n, device=dev)
             best = ((kb * R + r_[kb, ar]) * T1 + ty_[kb, ar]) * T1 + tx_[kb, ar]
         else:
-            lse = torch.logsumexp(ll, dim=(0, 1, 3))                                  # (n,)
+            if c.get("likelihood_only"):
+                lse = torch.logsumexp(ll, dim=(0, 1, 3))
+            else:
+                top, best = _class_top_poses(ll)
+                lse = splat.class_logsumexp(ll, top[:, 0])
             badn = ~torch.isfinite(lse)
             if badn.any():                                                            # drop broken particles
                 self._report_bad(idx, badn, x)
@@ -3648,17 +3739,17 @@ class Classifier2D:
                 ll[:, :, badn, :] = float("-inf")
                 ll[0, 0, badn, 0] = 0.0
                 lse = torch.where(badn, torch.zeros_like(lse), lse)
-            flat = ll.permute(2, 1, 0, 3).reshape(n, -1)                              # (n, M*Ty*Tx)
-            top, best = torch.topk(flat, min(256, flat.shape[1]), dim=1)
-            del flat
-            wts = ll.sub_(lse[None, None, :, None]).exp_()                            # posterior, in place
-            best = best[:, 0]
+            if badn.any():
+                top, best = _class_top_poses(ll)
+            wnm = splat.class_posterior_(ll, lse, marginal=True)
+            wts = ll
             sw = torch.exp(top - lse[:, None])
 
         if badn.any():  # a broken image must not reach the class sums
             x = torch.nan_to_num(x, nan=0.0, posinf=0.0, neginf=0.0)
             wts[:, :, badn, :] = 0.0    # (soft pose parked it at weight 1 in class 0: dm2, pop, cpost; hard: 0 already)
             sw[badn] = 0.0
+            wnm[:, badn] = 0.0
         # ---- per-particle bookkeeping (best hypothesis), written back to host state
         bm_, bt = best // (T1 * T1), best % (T1 * T1)
         x2 = x_a.abs() ** 2
@@ -3677,16 +3768,14 @@ class Classifier2D:
         acc["enc"] += (1.0 / (cp * cp).sum(0).clamp_min(1e-12)).sum()                 # effective no. of classes
         c2all = self._ctf(ctfp, fy2, fx2, 2 * self.box_a) ** 2              # (n, 2b, b+1), 2x oversampled
         # batches hold one odd/even half-set only (FRC regulariser); _run_pass keeps the halves apart
-        g = (y.permute(1, 0, 2)[:, :, None, :] * torch.conj(c["Exr"]).T[None, None]).reshape(b, n * T1, bh)
-        g1 = torch.cat([g.real, g.imag], -1).to(self._mdt)                            # (b, nT, 2bh)
-        g2 = torch.cat([-g.imag, g.real], -1).to(self._mdt)
-        del g
+        g1, g2 = _class_rows(y, c["Exr"], self._mdt)
+        del y
         compact = (gpu.nvidia_arch(dev) is not None and not wts.requires_grad
                    and not torch.are_deterministic_algorithms_enabled()
                    and os.getenv("CELERIS_CLASS_COMPACT", "1") != "0")
-        _class_numerator(acc["numer"], wts, wnm, E2, g1, g2, mc, self.store_scale, compact=compact)
+        rows = _class_numerator(acc["numer"], wts, wnm, E2, g1, g2, mc, self.store_scale, compact=compact)
         del wts, g1, g2
-        add_matmul(acc["dm2"], wnm.to(self._mdt), c2all.reshape(n, -1).to(self._mdt))
+        _class_denominator(acc["dm2"], wnm.to(self._mdt), c2all.reshape(n, -1).to(self._mdt), rows, mc)
         acc["sumx2"] += x2.sum(0)
         acc["pop"] += wnm.view(K, R, n).sum((1, 2)).to(acc["pop"].dtype)
 
