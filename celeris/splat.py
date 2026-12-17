@@ -34,6 +34,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from typing import Any
+import functools
+import math
 import os
 import math
 
@@ -109,7 +111,7 @@ _K = {}
 
 def _build():
     # Triton's CPU interpreter resolves helper calls in module globals.
-    global _trilinear, _slice_values
+    global _load_pair, _rotate_plane, _cell, _half_cell, _corner, _trilinear, _slice_values
     if _K:
         return
     import triton
@@ -125,6 +127,59 @@ def _build():
         kernels[fn.__name__] = compiled
         return compiled
 
+    @triton.jit
+    def _rotate_plane(
+        a: 'tl.tensor', kx_ptr: 'tl.tensor', ky_ptr: 'tl.tensor', p: 'tl.tensor', m: 'tl.tensor',
+    ) -> 'tuple[tl.tensor, tl.tensor, tl.tensor]':
+        kx = tl.load(kx_ptr + p, mask=m, other=0.0)
+        ky = tl.load(ky_ptr + p, mask=m, other=0.0)
+        qx = kx * tl.load(a + 0, mask=m, other=0.0) + ky * tl.load(a + 3, mask=m, other=0.0)
+        qy = kx * tl.load(a + 1, mask=m, other=0.0) + ky * tl.load(a + 4, mask=m, other=0.0)
+        qz = kx * tl.load(a + 2, mask=m, other=0.0) + ky * tl.load(a + 5, mask=m, other=0.0)
+        return qx, qy, qz
+
+    @triton.jit
+    def _cell(
+        x: 'tl.tensor', y: 'tl.tensor', z: 'tl.tensor', origin: 'tl.tensor', AXIAL: tl.constexpr,
+    ) -> 'tuple[tl.tensor, tl.tensor, tl.tensor, tl.tensor, tl.tensor, tl.tensor]':
+        # Shift only the integer addresses into the reference window.
+        x0, y0 = tl.floor(x), tl.floor(y)
+        z0 = z if AXIAL else tl.floor(z)
+        return (x0.to(tl.int64) - origin, y0.to(tl.int64) - origin, z0.to(tl.int64) - origin,
+                x - x0, y - y0, z - z0)
+
+    @triton.jit
+    def _half_cell(
+        qx: 'tl.tensor', qy: 'tl.tensor', qz: 'tl.tensor', half_g: 'tl.tensor',
+    ) -> 'tuple[tl.tensor, tuple[tl.tensor, ...]]':
+        # Fold negative x into the stored half. The caller conjugates the value.
+        neg = qx < 0
+        x = tl.where(neg, -qx, qx)
+        y = tl.where(neg, -qy, qy) + half_g
+        z = tl.where(neg, -qz, qz) + half_g
+        return neg, _cell(x, y, z, 0, False)
+
+    @triton.jit
+    def _corner(
+        cell: 'tl.tensor', m: 'tl.tensor', G: 'tl.tensor', H: 'tl.tensor', corner: tl.constexpr,
+        AXIAL: tl.constexpr = False,
+    ) -> 'tuple[tl.tensor, tl.tensor, tl.tensor, tl.tensor, tl.tensor]':
+        # Keep x fastest and multiply weights in z, y, x order for FP32 parity.
+        x0, y0, z0, fx, fy, fz = cell
+        dx = tl.constexpr(corner & 1)
+        dy = tl.constexpr((corner >> 1) & 1)
+        dz = tl.constexpr(corner >> 2)
+        x, y, z = x0 + dx, y0 + dy, z0 + dz
+        wx = fx if dx else 1.0 - fx
+        wy = fy if dy else 1.0 - fy
+        valid = (z >= 0) & (z < G) & (y >= 0) & (y < G)
+        if AXIAL:
+            weight = wy * wx
+        else:
+            wz = fz if dz else 1.0 - fz
+            weight = wz * wy * wx
+        return z, y, x, weight, m & valid & (x < H)
+
     @kernel
     def insert(
         acc_ptr: 'tl.tensor', v_ptr: 'tl.tensor', w_ptr: 'tl.tensor', a_ptr: 'tl.tensor', kx_ptr: 'tl.tensor',
@@ -138,13 +193,9 @@ def _build():
         m = offs < n_pts
         i = offs // P
         p = offs - i * P
-        kx = tl.load(kx_ptr + p, mask=m, other=0.0)
-        ky = tl.load(ky_ptr + p, mask=m, other=0.0)
-        a = a_ptr + i * 9
-        qx = kx * tl.load(a + 0, mask=m, other=0.0) + ky * tl.load(a + 3, mask=m, other=0.0)
-        qy = kx * tl.load(a + 1, mask=m, other=0.0) + ky * tl.load(a + 4, mask=m, other=0.0)
-        qz = kx * tl.load(a + 2, mask=m, other=0.0) + ky * tl.load(a + 5, mask=m, other=0.0)
+        qx, qy, qz = _rotate_plane(a_ptr + i * 9, kx_ptr, ky_ptr, p, m)
         if HAS_KZ:
+            a = a_ptr + i * 9
             kz = tl.load(kz_ptr + p, mask=m, other=0.0)
             qx += kz * tl.load(a + 6, mask=m, other=0.0)
             qy += kz * tl.load(a + 7, mask=m, other=0.0)
@@ -191,10 +242,17 @@ def _build():
     # Projection, scoring and moments use the full grid centre for FP32
     # interpolation. Only integer addresses shift into a reference window.
     @triton.jit
+    def _load_pair(ptr: 'tl.tensor', offset: 'tl.tensor', mask: 'tl.tensor') -> 'tuple[tl.tensor, tl.tensor]':
+        # Offsets count complex samples. Read one aligned complex64 word, preserving both bit patterns.
+        word = tl.load(ptr.to(tl.pointer_type(tl.uint64)) + offset, mask=mask, other=0)
+        return (word.to(tl.uint32).to(tl.float32, bitcast=True),
+                (word >> 32).to(tl.uint32).to(tl.float32, bitcast=True))
+
+    @triton.jit
     def _trilinear(
         ft_ptr: 'tl.tensor', qx: 'tl.tensor', qy: 'tl.tensor', qz: 'tl.tensor', m: 'tl.tensor', G: 'tl.tensor',
         origin: 'tl.tensor', sc: 'tl.tensor', sz: 'tl.tensor', sy: 'tl.tensor', sx: 'tl.tensor',
-        HALF: tl.constexpr = False, AXIAL: tl.constexpr = False,
+        HALF: tl.constexpr = False, AXIAL: tl.constexpr = False, PACKED: tl.constexpr = False,
     ) -> 'tuple[tl.tensor, ...]':
         # Full spectra have two strided channels. Half-grid accumulators also
         # interpolate the denominator and conjugate negative x frequencies.
@@ -203,37 +261,24 @@ def _build():
             qx = tl.abs(qx)
             qy = tl.where(mate, -qy, qy) + G // 2
             qz = tl.where(mate, -qz, qz) + G // 2
-        x0f = tl.floor(qx)
-        y0f = tl.floor(qy)
-        z0f = qz if AXIAL else tl.floor(qz)
-        fx = qx - x0f
-        fy = qy - y0f
-        fz = qz - z0f
-        x0 = x0f.to(tl.int64) - origin
-        y0 = y0f.to(tl.int64) - origin
-        z0 = z0f.to(tl.int64) - origin
+        cell = _cell(qx, qy, qz, origin, AXIAL)
         re = tl.zeros(qx.shape, dtype=tl.float32)
         im = tl.zeros(qx.shape, dtype=tl.float32)
         den = tl.zeros(qx.shape, dtype=tl.float32)
         # An axial rotation selects one integer plane and four neighbours.
-        for dz in tl.static_range(1 if AXIAL else 2):
-            wz = fz if dz == 1 else 1.0 - fz
-            zz = z0 + dz
-            okz = (zz >= 0) & (zz < G)
-            for dy in tl.static_range(2):
-                wy = fy if dy == 1 else 1.0 - fy
-                yy = y0 + dy
-                okzy = okz & (yy >= 0) & (yy < G)
-                for dx in tl.static_range(2):
-                    wx = fx if dx == 1 else 1.0 - fx
-                    xx = x0 + dx
-                    ok = m & okzy & (xx >= 0) & (xx < (G // 2 if HALF else G))
-                    o = zz * sz + yy * sy + xx * sx
-                    wt = wy * wx if AXIAL else wz * wy * wx
-                    re += wt * tl.load(ft_ptr + o, mask=ok, other=0.0)
-                    im += wt * tl.load(ft_ptr + o + sc, mask=ok, other=0.0)
-                    if HALF:
-                        den += wt * tl.load(ft_ptr + o + 2, mask=ok, other=0.0)
+        for corner in tl.static_range(4 if AXIAL else 8):
+            z, y, x, wt, ok = _corner(cell, m, G, G // 2 if HALF else G, corner, AXIAL)
+            ok = ok & (x >= 0)  # Full grids and cropped windows can have negative x indices.
+            o = z * sz + y * sy + x * sx
+            if PACKED:
+                real, imag = _load_pair(ft_ptr, o, ok)
+            else:
+                real = tl.load(ft_ptr + o, mask=ok, other=0.0)
+                imag = tl.load(ft_ptr + o + sc, mask=ok, other=0.0)
+            re += wt * real
+            im += wt * imag
+            if HALF:
+                den += wt * tl.load(ft_ptr + o + 2, mask=ok, other=0.0)
         if HALF:
             return re, tl.where(mate, -im, im), den
         else:
@@ -243,16 +288,11 @@ def _build():
     def _slice_values(
         ft_ptr: 'tl.tensor', a_ptr: 'tl.tensor', kx_ptr: 'tl.tensor', ky_ptr: 'tl.tensor', chk_ptr: 'tl.tensor',
         i: 'tl.tensor', p: 'tl.tensor', m: 'tl.tensor', G: 'tl.tensor', half_g: 'tl.tensor', origin: 'tl.tensor',
-        sc: 'tl.tensor', sz: 'tl.tensor', sy: 'tl.tensor', sx: 'tl.tensor',
+        sc: 'tl.tensor', sz: 'tl.tensor', sy: 'tl.tensor', sx: 'tl.tensor', PACKED: tl.constexpr = False,
     ) -> 'tuple[tl.tensor, tl.tensor]':
-        kx = tl.load(kx_ptr + p, mask=m, other=0.0)
-        ky = tl.load(ky_ptr + p, mask=m, other=0.0)
+        qx, qy, qz = _rotate_plane(a_ptr + i * 9, kx_ptr, ky_ptr, p, m)
         c = tl.load(chk_ptr + p, mask=m, other=0.0)
-        a = a_ptr + i * 9
-        qx = kx * tl.load(a + 0, mask=m, other=0.0) + ky * tl.load(a + 3, mask=m, other=0.0) + half_g
-        qy = kx * tl.load(a + 1, mask=m, other=0.0) + ky * tl.load(a + 4, mask=m, other=0.0) + half_g
-        qz = kx * tl.load(a + 2, mask=m, other=0.0) + ky * tl.load(a + 5, mask=m, other=0.0) + half_g
-        re, im = _trilinear(ft_ptr, qx, qy, qz, m, G, origin, sc, sz, sy, sx)
+        re, im = _trilinear(ft_ptr, qx + half_g, qy + half_g, qz + half_g, m, G, origin, sc, sz, sy, sx, PACKED=PACKED)
         return re * c, im * c
 
     @kernel
@@ -260,16 +300,23 @@ def _build():
         out_ptr: 'tl.tensor', ft_ptr: 'tl.tensor', a_ptr: 'tl.tensor', kx_ptr: 'tl.tensor', ky_ptr: 'tl.tensor',
         chk_ptr: 'tl.tensor', n_pts: 'tl.tensor', P: 'tl.tensor', G: 'tl.tensor', half_g: 'tl.tensor',
         origin: 'tl.tensor', sc: 'tl.tensor', sz: 'tl.tensor', sy: 'tl.tensor', sx: 'tl.tensor',
-        BLOCK: tl.constexpr,
+        BLOCK: tl.constexpr, TILED: tl.constexpr, PACKED: tl.constexpr,
     ) -> None:
         # trilinear sample of the (2, G, G, G) spectrum (strides sc, sz, sy, sx) at A^T (kx, ky, 0) + G/2, zero outside
         # the grid (grid_sample's padding "zeros", align_corners False: voxel centres at integer coordinates)
-        offs = tl.program_id(0).to(tl.int64) * BLOCK + tl.arange(0, BLOCK)
-        m = offs < n_pts
-        i = offs // P
-        p = offs - i * P
+        if TILED:
+            # Consecutive programs reuse the same frequency tile across orientations.
+            i = tl.full((BLOCK,), tl.program_id(0), tl.int32)
+            p = tl.program_id(1) * BLOCK + tl.arange(0, BLOCK)
+            m = p < P
+            offs = tl.program_id(0).to(tl.int64) * P + p
+        else:
+            offs = tl.program_id(0).to(tl.int64) * BLOCK + tl.arange(0, BLOCK)
+            m = offs < n_pts
+            i = offs // P
+            p = offs - i * P
         re, im = _slice_values(ft_ptr, a_ptr, kx_ptr, ky_ptr, chk_ptr, i, p, m, G, half_g, origin,
-                               sc, sz, sy, sx)
+                               sc, sz, sy, sx, PACKED)
         tl.store(out_ptr + 2 * offs, re, mask=m)
         tl.store(out_ptr + 2 * offs + 1, im, mask=m)
 
@@ -360,12 +407,7 @@ def _build():
         wd = tl.load(wd_ptr + ik, mask=m, other=0.0)
         m = m & (wd != 0.0)
         wv = tl.load(wv_ptr + ik, mask=m, other=0.0)
-        kx = tl.load(kx_ptr + p, mask=m, other=0.0)
-        ky = tl.load(ky_ptr + p, mask=m, other=0.0)
-        a = a_ptr + ik * 9
-        qx = kx * tl.load(a + 0, mask=m, other=0.0) + ky * tl.load(a + 3, mask=m, other=0.0)
-        qy = kx * tl.load(a + 1, mask=m, other=0.0) + ky * tl.load(a + 4, mask=m, other=0.0)
-        qz = kx * tl.load(a + 2, mask=m, other=0.0) + ky * tl.load(a + 5, mask=m, other=0.0)
+        qx, qy, qz = _rotate_plane(a_ptr + ik * 9, kx_ptr, ky_ptr, p, m)
         ip = i * P + p
         xr = tl.load(x_ptr + 2 * ip, mask=m, other=0.0)
         xi = tl.load(x_ptr + 2 * ip + 1, mask=m, other=0.0)
@@ -427,10 +469,9 @@ def _build():
     def score(
         cross_ptr: 'tl.tensor', pw_ptr: 'tl.tensor', ft_ptr: 'tl.tensor', a_ptr: 'tl.tensor',
         rows_ptr: 'tl.tensor', q_ptr: 'tl.tensor', c2_ptr: 'tl.tensor', kx_ptr: 'tl.tensor', ky_ptr: 'tl.tensor',
-        chk_ptr: 'tl.tensor', exr_ptr: 'tl.tensor', exi_ptr: 'tl.tensor', eyr_ptr: 'tl.tensor',
-        eyi_ptr: 'tl.tensor', order_ptr: 'tl.tensor', J: 'tl.tensor', P: 'tl.tensor', G: 'tl.tensor',
-        half_g: 'tl.tensor', origin: 'tl.tensor', sc: 'tl.tensor', sz: 'tl.tensor', sy: 'tl.tensor',
-        sx: 'tl.tensor', BLOCK: tl.constexpr,
+        chk_ptr: 'tl.tensor', ex_ptr: 'tl.tensor', ey_ptr: 'tl.tensor', order_ptr: 'tl.tensor', J: 'tl.tensor',
+        P: 'tl.tensor', G: 'tl.tensor', half_g: 'tl.tensor', origin: 'tl.tensor', sc: 'tl.tensor', sz: 'tl.tensor',
+        sy: 'tl.tensor', sx: 'tl.tensor', BLOCK: tl.constexpr,
     ) -> None:
         # one program per (row r, orientation j): the slice P at A (r, j) over the band, never stored -
         # power sum_p |P|^2 c2 and the 9 cross terms Re sum_p P q ex^ax ey^ay (ax, ay in -1, 0, 1: the 3 x 3 shift
@@ -477,10 +518,10 @@ def _build():
             pw += (pr * pr + pi * pi) * tl.load(c2_ptr + ip, mask=m, other=0.0)
             zr = pr * qr - pi * qi                      # z = P q
             zi = pr * qi + pi * qr
-            er = tl.load(exr_ptr + p, mask=m, other=0.0)
-            ei = tl.load(exi_ptr + p, mask=m, other=0.0)
-            gr = tl.load(eyr_ptr + p, mask=m, other=0.0)
-            gi = tl.load(eyi_ptr + p, mask=m, other=0.0)
+            er = tl.load(ex_ptr + 2 * p, mask=m, other=0.0)
+            ei = tl.load(ex_ptr + 2 * p + 1, mask=m, other=0.0)
+            gr = tl.load(ey_ptr + 2 * p, mask=m, other=0.0)
+            gi = tl.load(ey_ptr + 2 * p + 1, mask=m, other=0.0)
             # w = z ey^ay: ay -1 (conj ey), 0, +1
             w0r = zr * gr + zi * gi
             w0i = zi * gr - zr * gi
@@ -685,25 +726,8 @@ def _build():
         m = offs < n_pts
         i = offs // P
         p = offs - i * P
-        kx = tl.load(kx_ptr + p, mask=m, other=0.0)
-        ky = tl.load(ky_ptr + p, mask=m, other=0.0)
-        a = a_ptr + i * 9
-        qx = kx * tl.load(a + 0, mask=m, other=0.0) + ky * tl.load(a + 3, mask=m, other=0.0)
-        qy = kx * tl.load(a + 1, mask=m, other=0.0) + ky * tl.load(a + 4, mask=m, other=0.0)
-        qz = kx * tl.load(a + 2, mask=m, other=0.0) + ky * tl.load(a + 5, mask=m, other=0.0)
-        neg = qx < 0
-        qx = tl.where(neg, -qx, qx)
-        qy = tl.where(neg, -qy, qy) + half_g
-        qz = tl.where(neg, -qz, qz) + half_g
-        x0f = tl.floor(qx)
-        y0f = tl.floor(qy)
-        z0f = tl.floor(qz)
-        fx = qx - x0f
-        fy = qy - y0f
-        fz = qz - z0f
-        x0 = x0f.to(tl.int64)
-        y0 = y0f.to(tl.int64)
-        z0 = z0f.to(tl.int64)
+        qx, qy, qz = _rotate_plane(a_ptr + i * 9, kx_ptr, ky_ptr, p, m)
+        neg, cell = _half_cell(qx, qy, qz, half_g)
         ch = tl.arange(0, CB)
         chm = ch < C2
         odd = (ch % 2) == 1
@@ -715,26 +739,15 @@ def _build():
             g = tl.load(out_ptr + o2, mask=mo, other=0.0) * sgn * ww[:, None]
         else:
             acc = tl.zeros((BLOCK, CB), dtype=tl.float32)
-        for dz in tl.static_range(2):
-            wz = fz if dz == 1 else 1.0 - fz
-            zz = z0 + dz
-            okz = (zz >= 0) & (zz < G)
-            for dy in tl.static_range(2):
-                wy = fy if dy == 1 else 1.0 - fy
-                yy = y0 + dy
-                okzy = okz & (yy >= 0) & (yy < G)
-                for dx in tl.static_range(2):
-                    wx = fx if dx == 1 else 1.0 - fx
-                    xx = x0 + dx
-                    ok = m & okzy & (xx < H)
-                    wt = wz * wy * wx
-                    o = ((zz * G + yy) * H + xx) * C2
-                    pt = ft_ptr + o[:, None] + ch[None, :]
-                    mk = ok[:, None] & chm[None, :]
-                    if BACK:
-                        tl.atomic_add(pt, g * wt[:, None], mask=mk, sem="relaxed")
-                    else:
-                        acc += wt[:, None] * tl.load(pt, mask=mk, other=0.0)
+        for corner in tl.static_range(8):
+            z, y, x, wt, ok = _corner(cell, m, G, H, corner)
+            voxel = (z * G + y) * H + x
+            pt = ft_ptr + (voxel * C2)[:, None] + ch[None, :]
+            mk = ok[:, None] & chm[None, :]
+            if BACK:
+                tl.atomic_add(pt, g * wt[:, None], mask=mk, sem="relaxed")
+            else:
+                acc += wt[:, None] * tl.load(pt, mask=mk, other=0.0)
         if not BACK:
             tl.store(out_ptr + o2, acc * sgn * ww[:, None], mask=mo)
 
@@ -769,11 +782,7 @@ def _build():
             o = ((b * R + rows[:, None]) * C + cols[None, :]) * 2
             m = mr[:, None] & mc[None, :]
             if PACKED:
-                # o counts FP32 lanes. Read each aligned complex64 pair together.
-                # Keep the lane index above to preserve the tested reduction layout.
-                word = tl.load(g_ptr.to(tl.pointer_type(tl.uint64)) + o // 2, mask=m, other=0)
-                gr = word.to(tl.uint32).to(tl.float32, bitcast=True)
-                gi = (word >> 32).to(tl.uint32).to(tl.float32, bitcast=True)
+                gr, gi = _load_pair(g_ptr, o // 2, m)
             else:
                 gr = tl.load(g_ptr + o, mask=m, other=0.0)
                 gi = tl.load(g_ptr + o + 1, mask=m, other=0.0)
@@ -785,10 +794,15 @@ def _build():
 
     from . import _kernels_movie, _kernels_filter, _kernels_volume, _kernels_search
 
-    _kernels_volume.register(kernel, _trilinear)
-    for module in (_kernels_movie, _kernels_filter, _kernels_search):
-        module.register(kernel)
+    @triton.jit
+    def complex_product(
+        a: 'tl.tensor', b: 'tl.tensor', c: 'tl.tensor', d: 'tl.tensor', FUSE_XI: tl.constexpr,
+    ) -> 'tuple[tl.tensor, tl.tensor]':
+        # Match the installed PyTorch's complex64 multiplication order.
+        imag = tl.fma(b, c, a * d) if FUSE_XI else tl.fma(a, d, b * c)
+        return tl.fma(a, c, -b * d), imag
 
+    _kernels_volume.register(kernel, _trilinear)
     @kernel
     def symmetrize(
         out_ptr: 'tl.tensor', src_ptr: 'tl.tensor', ops_ptr: 'tl.tensor', n_rot: 'tl.tensor', P: 'tl.tensor',
@@ -920,6 +934,9 @@ def _build():
         tl.store(out_ptr + o + 6 * P + 1, qi, mask=m)
 
     kernels.update(tile_sums=_tile_sums_kernel, score_tile=_score_tile_kernel)
+    _kernels_filter.register(kernel)
+    _kernels_movie.register(kernel, complex_product)
+    _kernels_search.register(kernel, complex_product)
     _K.update(kernels)
 
 
@@ -956,13 +973,17 @@ def slab_planes(src: torch.Tensor, depth: int) -> torch.Tensor:
 def ctf_plane(
     s2: torch.Tensor, angle: torch.Tensor, quartic: torch.Tensor, du: torch.Tensor, dv: torch.Tensor,
     da: torch.Tensor, phase: torch.Tensor, scale: torch.Tensor, pi_lam: float, k3: float, intact: bool,
+    bf: torch.Tensor | None = None,
+    *, dtype: torch.dtype | None = None,
 ) -> torch.Tensor:
-    """Ordinary FP32 CTF, retaining eager rounding between operations on the phase."""
-    out = s2.new_empty((len(du), *s2.shape))
+    """Evaluate the FP32 CTF, or its square for a search band."""
+    out = s2.new_empty((len(du), *s2.shape), dtype=dtype)
     grid = (len(du), triton_cdiv(s2.numel(), BLOCK))
     go = gpu.launch(_K["ctf"], grid, out.device)
     go(out, s2.contiguous(), angle.contiguous(), quartic.contiguous(), du.contiguous(), dv.contiguous(),
-       da.contiguous(), phase.contiguous(), scale.contiguous(), pi_lam, k3, s2.numel(),
+       da.contiguous(), None if phase is None else phase.contiguous(),
+       None if scale is None else scale.contiguous(), None if bf is None else bf.contiguous(),
+       pi_lam, k3, s2.numel(),
        INTACT=intact, BLOCK=BLOCK, enable_fp_fusion=False)
     return out
 
@@ -1067,10 +1088,18 @@ def project(ft: torch.Tensor, A: torch.Tensor, kx: torch.Tensor, ky: torch.Tenso
         return out
     A = A.float().contiguous()
     sc, sz, sy, sx = ft.stride()
-    grid = (triton_cdiv(n * P, BLOCK),)
+    # Keep flat launches for small slices, and respect grid.y and the int32 matrix index.
+    tiles = triton_cdiv(P, BLOCK)
+    tiled = (P >= 4096 and n * P >= 2**23 and tiles <= 65535 and 9 * n < 2**31
+             and gpu.sm80_or_newer(ft.device))
+    packed = (tiled and sc == 1 and (sz | sy | sx) % 2 == 0 and ft.data_ptr() % 8 == 0)
+    if packed:
+        sz, sy, sx = sz // 2, sy // 2, sx // 2
+    grid = (n, tiles) if tiled else (triton_cdiv(n * P, BLOCK),)
     go = gpu.launch(_K["project"], grid, out.device)
     go(torch.view_as_real(out), ft, A, kx.float().contiguous(), ky.float().contiguous(),
-       chk.float().contiguous(), n * P, P, G, float(G // 2 + origin), origin, sc, sz, sy, sx, BLOCK=BLOCK)
+       chk.float().contiguous(), n * P, P, G, float(G // 2 + origin), origin, sc, sz, sy, sx,
+       BLOCK=BLOCK, TILED=tiled, PACKED=packed)
     return out
 
 
@@ -1143,7 +1172,7 @@ def score(ft: torch.Tensor, A: torch.Tensor, rows: torch.Tensor, q: torch.Tensor
     go(cross, pw, ft, A.float().contiguous(), rows.contiguous(),
        torch.view_as_real(q.resolve_conj().contiguous()), c2.float().contiguous(),
        kx.float().contiguous(), ky.float().contiguous(), chk.float().contiguous(),
-       exr[:, 0].contiguous(), exr[:, 1].contiguous(), eyr[:, 0].contiguous(), eyr[:, 1].contiguous(),
+       exr, eyr,
        order, J, P, ft.shape[-1], float(ft.shape[-1] // 2 + origin), origin, sc, sz, sy, sx, BLOCK=SCORE_BLOCK,
        num_warps=score_warps(ft))
     return cross, pw
@@ -1191,20 +1220,31 @@ def _slice_blocks(C2: int):
     return max(16, 4096 // cb), cb
 
 
+def _apply_slices(
+    volume: torch.Tensor, planes: torch.Tensor, A: torch.Tensor, kx: torch.Tensor, ky: torch.Tensor,
+    w: torch.Tensor,
+    *, back: bool,
+) -> None:
+    count = len(A) * len(kx)
+    if not count:
+        return
+    if back:
+        planes = planes.float().contiguous()
+    else:
+        volume = volume.contiguous()
+    G, _, H, channels = volume.shape
+    block, cb = _slice_blocks(channels)
+    _launch_1d("slices", count, planes, volume, A.float().contiguous(), kx.float().contiguous(),
+               ky.float().contiguous(), w.float().contiguous(), count, len(kx), G, H, channels,
+               float(G // 2), BACK=back, block=block, CB=cb)
+
+
 def slices(fth: torch.Tensor, A: torch.Tensor, kx: torch.Tensor, ky: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
     """Central slices of C maps' Hermitian half-grid spectra fth (G, G, H, 2C) (float32, channels last: re / im of each
     map; x >= 0, y / z centred) at orientations A (n, 3, 3) for the frequencies kx / ky (P,) times the padding, times
     w (n, P): (n, C, 2P) float32 (re / im interleaved per frequency)."""
-    G, H, C2 = fth.shape[0], fth.shape[2], fth.shape[3]
-    n, P = len(A), len(kx)
-    out = torch.empty((n, C2 // 2, 2 * P), dtype=torch.float32, device=fth.device)
-    if n * P == 0:
-        return out
-    blk, cb = _slice_blocks(C2)
-    go = gpu.launch(_K["slices"], (triton_cdiv(n * P, blk),), out.device)
-    go(out, fth.contiguous(), A.float().contiguous(), kx.float().contiguous(),
-       ky.float().contiguous(), w.float().contiguous(), n * P, P, G, H, C2,
-       float(G // 2), BACK=False, BLOCK=blk, CB=cb)
+    out = fth.new_empty((len(A), fth.shape[3] // 2, 2 * len(kx)), dtype=torch.float32)
+    _apply_slices(fth, out, A, kx, ky, w, back=False)
     return out
 
 
@@ -1212,15 +1252,7 @@ def slices_adjoint(grad: torch.Tensor, gout: torch.Tensor, A: torch.Tensor, kx: 
                    w: torch.Tensor):
     """The adjoint of slices: gout (n, C, 2P) (the gradient of the slices) added into grad (G, G, H, 2C) (float32,
     contiguous, in place)."""
-    G, H, C2 = grad.shape[0], grad.shape[2], grad.shape[3]
-    n, P = len(A), len(kx)
-    if n * P == 0:
-        return grad
-    blk, cb = _slice_blocks(C2)
-    go = gpu.launch(_K["slices"], (triton_cdiv(n * P, blk),), grad.device)
-    go(gout.float().contiguous(), grad, A.float().contiguous(),
-       kx.float().contiguous(), ky.float().contiguous(), w.float().contiguous(),
-       n * P, P, G, H, C2, float(G // 2), BACK=True, BLOCK=blk, CB=cb)
+    _apply_slices(grad, gout, A, kx, ky, w, back=True)
     return grad
 
 
@@ -1344,14 +1376,16 @@ def merge_slab(
     width: int | None,
     *, rows: tuple[torch.Tensor | None, torch.Tensor | None] | None = None,
 ) -> torch.Tensor:
-    """Shift, average and optionally filter a slab from two centred spectra."""
+    """Pack one spectrum or a filtered mean. No width requests a full centred grid."""
     ra, rb = rows or (None, None)
     G = a.shape[1] if ra is None else math.isqrt(ra.numel() - 1)
-    out = torch.empty((G, G, width), dtype=torch.complex64, device=a.device)
-    _launch_1d("merge", out.numel(),
-        a, b, ra, rb, a.numel() // 2, b.numel() // 2, factors, torch.view_as_real(out), start, width,
-        len(factors) if factors is not None else 0, G=G, PAD=int(pad), HALF=ra is not None or a.shape[-1] == G // 2)
-    return out
+    shift = width is not None
+    width = width if shift else G
+    out = a.new_empty((G, G, width, 2) if shift else (2, G, G, G))
+    _launch_1d("merge", G * G * width, a, b, ra, rb, a.numel() // 2, 0 if b is None else b.numel() // 2,
+               factors, out, start, width, len(factors) if factors is not None else 0, G=G, PAD=int(pad),
+               HALF=ra is not None or a.shape[-1] == G // 2, SHIFT=shift)
+    return torch.view_as_complex(out) if shift else out
 
 
 def rotate_channels(vol: torch.Tensor, rotations: torch.Tensor, shifts: torch.Tensor) -> torch.Tensor:
@@ -1399,18 +1433,14 @@ def cross_spectrum(ref: torch.Tensor, batch: torch.Tensor) -> torch.Tensor:
             and batch.shape[1:] == ref.shape and 0 < batch.numel() < 2**30
             and _raw_inputs(ref, batch)
             and not torch.is_autocast_enabled() and not torch.are_deterministic_algorithms_enabled()
-            and gpu.nvidia_arch(batch.device) is not None and enabled(batch)):
-        out = torch.empty_like(batch)
-        try:
-            _launch_1d("cross_spectrum", batch.numel(),
-                torch.view_as_real(ref), torch.view_as_real(batch), torch.view_as_real(out),
-                batch.numel(), ref.numel(), enable_fp_fusion=False)
+            and not gpu.is_rocm() and enabled(batch)):
+        with gpu.optional_kernel("cross spectrum"):
+            order = _complex_order(batch.device)
+            out = torch.empty_like(batch)
+            _launch_1d("cross_spectrum", batch.numel(), torch.view_as_real(ref), torch.view_as_real(batch),
+                       torch.view_as_real(out), batch.numel(), ref.numel(), order, enable_fp_fusion=False)
             return out
-        except gpu.OutOfMemoryError:
-            raise
-        except Exception as exc:
-            del out
-            gpu.kernel_fallback("cross spectrum", exc)
+        out = None  # release a failed launch's buffer before the eager retry
     return ref[None] * batch.conj()
 
 
@@ -1427,6 +1457,17 @@ def translation_peak(
        BLOCK=block, enable_fp_fusion=False)
     score, tile = values.max(1)
     return score, indices.gather(1, tile[:, None])[:, 0].long()
+
+
+def add_density(
+    vol: torch.Tensor, centres: torch.Tensor, radii: torch.Tensor, factors: torch.Tensor, amplitude: torch.Tensor,
+    n: int,
+) -> None:
+    """Accumulate five separable FP32 electron scattering terms per atom."""
+    size = factors.shape[2]
+    block = 256
+    go = gpu.launch(_K["density"], (len(centres), triton_cdiv(size**3, block)), vol.device)
+    go(vol, centres, radii, factors, amplitude, n, H=size // 2, BLOCK=block)
 
 
 def solve_rows(acc: torch.Tensor, reg: torch.Tensor, G: int) -> tuple | None:
@@ -1474,15 +1515,7 @@ def friedel(
     *, rows: torch.Tensor | None = None,
 ) -> torch.Tensor:
     """Recreate the full centred grid or an inverse FFT input slab."""
-    G = half.shape[1] if rows is None else math.isqrt(rows.numel() - 1)
-    shift = width is not None
-    if shift:
-        out = half.new_empty((G, G, width, 2))
-    else:
-        width = G
-        out = half.new_empty((2, G, G, G))
-    _launch_1d("friedel", G * G * width, half, rows, half.numel() // 2, out, start, width, G=G, SHIFT=shift)
-    return torch.view_as_complex(out) if shift else out
+    return merge_slab(half, None, None, 1, start, width, rows=(rows, None))
 
 
 def phase_product(ft: torch.Tensor, ph: torch.Tensor, replace: torch.Tensor) -> None:
@@ -1492,9 +1525,14 @@ def phase_product(ft: torch.Tensor, ph: torch.Tensor, replace: torch.Tensor) -> 
         ft.size(2), ft.stride() != replace.stride(), enable_fp_fusion=False, enable_reflect_ftz=False)
 
 
+def squared_axis(n: int, dev: torch.device | str) -> torch.Tensor:
+    """Squared FFT frequencies in cycles per box, preserving fftfreq rounding."""
+    return (torch.fft.fftfreq(n, device=dev, dtype=torch.float32) * n).square()
+
+
 def fsc_grid(n: int, dev: torch.device | str, dtype: torch.dtype, transposed: bool) -> torch.Tensor:
     """Round kgrid3 directly into the requested storage order, with one squared axis table."""
-    k2 = (torch.fft.fftfreq(n, device=dev, dtype=torch.float32) * n).square()
+    k2 = squared_axis(n, dev)
     shape = (n // 2 + 1, n, n) if transposed else (n, n, n // 2 + 1)
     out = torch.empty(shape, device=dev, dtype=dtype)
     _launch_1d("fsc_grid", out.numel(), k2, out, out.numel(), n, transposed, enable_fp_fusion=False)
@@ -1587,9 +1625,10 @@ def shell_curve(kk: torch.Tensor, curve: torch.Tensor, *, linear: bool) -> torch
     return out
 
 
-def gaussian_inplace(ft: torch.Tensor, n: int, scale: float) -> None:
+def gaussian_inplace(ft: torch.Tensor, n: int, scale: float, k2: torch.Tensor | None = None) -> None:
     """Weight a fresh complex64 FFT buffer using the squared frequencies of _kk."""
-    k2 = (torch.fft.fftfreq(n, device=ft.device, dtype=torch.float32) * n).square()
+    if k2 is None:
+        k2 = squared_axis(n, ft.device)
     _launch_1d("gaussian", ft.numel(),
         torch.view_as_real(ft), k2, scale, 1.0 / n, ft.numel(), n, not ft.is_contiguous(), enable_fp_fusion=False)
 
@@ -1654,7 +1693,7 @@ def motion_sum(
     grid = (triton_cdiv(h * w, 128), tiles)
     go = gpu.launch(_K["motion_sum"], grid, ft.device)
     go(torch.view_as_real(ft), shifts, weights, ky, kx, torch.view_as_real(out),
-       frames, ft.stride(0), ft.stride(1), h, w, 128, enable_fp_fusion=False)
+       frames, ft.stride(0), ft.stride(1), h, w, _complex_order(ft.device), 128, enable_fp_fusion=False)
     return out
 
 
@@ -1665,6 +1704,7 @@ def cut_frames(
     batch, frames, h, w = out.shape
     _, ny, nx = movie.shape
     dev = movie.device
+    fuse_xi = _complex_order(dev)
     boxes = movie.new_empty((batch, bi, bi))
     gather = gpu.launch(_K["cut_frame"], (triton_cdiv(bi * bi, 256), batch), dev)
     store = gpu.launch(_K["cut_phase"], (triton_cdiv(h * w, 256), batch), dev)
@@ -1675,7 +1715,7 @@ def cut_frames(
             ft = torch.fft.rfft2(boxes, norm="forward")
             if not ft.is_contiguous():
                 raise ValueError("unexpected rfft2 layout")
-            store(torch.view_as_real(ft), cols, rows, dst, frames, i, h, w, bi, 256, enable_fp_fusion=False)
+            store(torch.view_as_real(ft), cols, rows, dst, frames, i, h, w, bi, fuse_xi, 256, enable_fp_fusion=False)
             del ft
 
 
@@ -1696,7 +1736,14 @@ def polish_sum(x: torch.Tensor, weights: torch.Tensor, px: torch.Tensor, py: tor
     b, n, h, w = x.shape
     out = x.new_empty((b, h, w))
     _launch_1d("polish_sum", out.numel(), torch.view_as_real(x), weights, torch.view_as_real(px), torch.view_as_real(py),
-        torch.view_as_real(out), out.numel(), n, h, w, enable_fp_fusion=False, block=128)
+        torch.view_as_real(out), out.numel(), n, h, w, _complex_order(x.device), enable_fp_fusion=False, block=128)
+    return out
+
+
+def pack_pixels(x: torch.Tensor, hot: torch.Tensor, prefix: torch.Tensor, count: int, block: int) -> torch.Tensor:
+    """Preserve flattened order so torch.mean uses the same reduction tree."""
+    out = x.new_empty(count)
+    _launch_1d("pack_pixels", x.numel(), x, hot, prefix, out, x.numel(), block=block)
     return out
 
 
@@ -1719,13 +1766,101 @@ def defocus_terms(
     return torch.cat(cross, 1), torch.cat(power, 1)
 
 
-def shift_pack(x: torch.Tensor, phases: torch.Tensor) -> torch.Tensor:
+@functools.cache
+def _shift_config(device: torch.device | str) -> tuple | None:
+    """Return capability and imaginary FMA order, or defer to torch for unknown rounding."""
+    # (1+e)(1-e) rounds to 1 in FP32. Only a fused multiply-add retains
+    # the residual after subtracting 1. Test both orders once per device.
+    arch = gpu.nvidia_arch(device)
+    if arch is None:
+        return None
+    with gpu.use(device):
+        if gpu.stream_capturing():
+            # Do not synchronize during capture or cache a missing result.
+            raise RuntimeError("complex64 probe needs a warmup outside graph capture")
+    e = 2.0 ** -13
+    x = torch.tensor([complex(1 + e, 1), complex(1 + e, -1), complex(-1, 1 + e)],
+                     device=device, dtype=torch.complex64)
+    p = torch.tensor([complex(1 - e, 1), complex(1, 1 - e), complex(1 - e, 1)],
+                     device=device, dtype=torch.complex64)
+    real, first, second = (x * p).tolist()
+    if real.real != -e * e:  # The real part requires fma(xr, pr, -xi * pi).
+        return None
+    residual = [first.imag, second.imag]
+    if residual == [-e * e, 0.]:
+        return arch[1], False
+    if residual == [0., -e * e]:
+        return arch[1], True
+    return None
+
+
+def _complex_order(device: torch.device | str) -> bool:
+    config = _shift_config(device)
+    if config is None:
+        # The caller's optional kernel guard retries the eager operation.
+        raise RuntimeError("unrecognized complex64 rounding order")
+    return config[1]
+
+
+def complex_power(x: torch.Tensor) -> torch.Tensor:
+    """Squared magnitude with separately rounded products, as in view_as_real(x).square().sum(-1)."""
+    n = x.numel()
+    if (x.is_cuda and x.dtype == torch.complex64 and 2**23 <= n < 2**30 and x.is_contiguous()
+            and not (x.requires_grad or x.is_conj() or x.is_neg()) and gpu.sm80_or_newer(x.device) and enabled(x)):
+        with gpu.optional_kernel("complex power"):
+            out = torch.empty(x.shape, dtype=torch.float32, device=x.device)
+            go = gpu.launch(_K["complex_power"], (triton_cdiv(n, BLOCK),), x.device)
+            go(torch.view_as_real(x), out, n, BLOCK, enable_fp_fusion=False)
+            return out
+    return x.real.square().add_(x.imag.square())
+
+
+def score_inputs(
+    x: torch.Tensor, phase: torch.Tensor, ctf: torch.Tensor, inv: torch.Tensor,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Build the particle side of the local score without materializing weighted CTFs or conjugates."""
+    n = x.numel()
+    if (x.is_cuda and 2**23 <= n < 2**30 and x.ndim == 2 and x.shape == phase.shape == ctf.shape
+            and inv.shape in (x.shape, x.shape[1:]) and x.dtype == phase.dtype == torch.complex64
+            and ctf.dtype == inv.dtype == torch.float32 and gpu.sm80_or_newer(x.device)
+            and _raw_inputs(x, phase, ctf, inv) and enabled(x, score=True)):
+        with gpu.optional_kernel("local score inputs"):
+            order = _complex_order(x.device)
+            q, power = torch.empty_like(x), torch.empty_like(ctf)
+            go = gpu.launch(_K["score_inputs"], (triton_cdiv(n, BLOCK),), x.device)
+            go(torch.view_as_real(x), torch.view_as_real(phase), ctf, inv, torch.view_as_real(q), power,
+               n, x.shape[1], inv.ndim == 1, BLOCK, order, enable_fp_fusion=False)
+            return q, power
+    weight = ctf * inv
+    return x.conj() * phase * weight, ctf * weight
+
+
+def shifted_spectra(q: torch.Tensor, fx: torch.Tensor, fy: torch.Tensor, d: torch.Tensor, ph: float) -> torch.Tensor:
+    """(images, frequencies) complex spectra shifted by (images, 2, candidates) displacements."""
+    m, f = q.shape
+    n = d.size(-1)
+    order = _complex_order(q.device)
+    out = q.new_empty((m, f, n))
+    go = gpu.launch(_K["shifted_spectra"], (triton_cdiv(out.numel(), BLOCK),), q.device)
+    go(torch.view_as_real(q), fx, fy, d, torch.view_as_real(out), ph, f, n, out.numel(), BLOCK, order,
+       enable_fp_fusion=False)
+    return out
+
+
+def shift_pack(x: torch.Tensor, phases: torch.Tensor) -> torch.Tensor | None:
     """Shift m spectra by each offset, packed as real rows for global search."""
+    config = _shift_config(x.device)
+    if config is None:
+        return None
+    capability, fuse_xi = config
+    paired = capability == (10, 3) and os.environ.get("CELERIS_GB300_SHIFT_PACK") == "1"
     m, f = x.shape
     out = torch.empty((len(phases) * m, 2 * f), device=x.device, dtype=torch.float32)
-    grid = (len(out), triton_cdiv(f, BLOCK))
+    block = 512 if paired else BLOCK
+    grid = (len(out), triton_cdiv(f, block))
     go = gpu.launch(_K["shift_pack"], grid, x.device)
-    go(torch.view_as_real(x), torch.view_as_real(phases), out, m, f, BLOCK)
+    go(torch.view_as_real(x), torch.view_as_real(phases), out, m, f, block, paired, fuse_xi,
+       enable_fp_fusion=False)
     return out
 
 
@@ -1781,6 +1916,17 @@ def projection_pack(p: torch.Tensor, *, transpose: bool = False) -> tuple[torch.
     return (rows if transpose else rows.T), power
 
 
+def tilt_cross(
+    g: torch.Tensor, d: torch.Tensor, kx: torch.Tensor, ky: torch.Tensor, grad: torch.Tensor | None = None,
+) -> torch.Tensor:
+    """Shifted real correlations or their displacement gradient, reduced in PyTorch."""
+    out = kx.new_empty((len(d), kx.numel()))
+    dy = None if grad is None else torch.empty_like(out)
+    _launch_1d("tilt_cross", out.numel(), torch.view_as_real(g), d, kx, ky, grad, out, dy,
+               out.numel(), kx.numel(), g.ndim == 1, block=1024, enable_fp_fusion=False)
+    return out.sum(1) if dy is None else torch.stack((out.sum(1), dy.sum(1)), 1)
+
+
 def orientation_max(cross: torch.Tensor, power: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
     """Profile and reduce a single-shift orientation tile in one pass."""
     rows, width = cross.shape
@@ -1806,6 +1952,21 @@ def read_spectra(
     indices = rows.contiguous().to(device, non_blocking=not rows.is_pinned())
     go(values, scales, shells, indices, packed, torch.view_as_real(out),
        values.size(1), scales.size(1), count, len(packed), block)
+    return out
+
+
+def cubic_samples(vol: torch.Tensor, points: torch.Tensor) -> torch.Tensor | None:
+    """Catmull-Rom interpolation for contiguous cubic FP32 maps on NVIDIA."""
+    n = vol.shape[0]
+    if (vol.shape != (n, n, n) or vol.numel() >= 2**31 or not n or vol.dtype != torch.float32
+            or points.shape[-1] != 3 or not 0 < points.numel() < 2**31
+            or points.dtype not in (torch.float32, torch.float64) or not _raw_inputs(vol, points)
+            or not enabled(vol)):
+        return None
+    if not gpu.sm80_or_newer(vol.device):
+        return None
+    out = vol.new_empty(points.shape[:-1])
+    _launch_1d("cubic", out.numel(), vol, points, out, out.numel(), n, enable_fp_fusion=False, block=128)
     return out
 
 
@@ -1843,16 +2004,108 @@ def axial_warp(xy: torch.Tensor, values: torch.Tensor, shape: tuple[int, ...], a
     return dst
 
 
+def holdout_update(
+    img: torch.Tensor, centers: torch.Tensor, offsets: torch.Tensor, dst: torch.Tensor, apix: float,
+    subtract: bool,
+) -> None:
+    """Add or remove one tilt without writing the feature × voxel grid to HBM."""
+    h, w = img.shape
+    m, n = len(centers), len(offsets)
+    if (not 0 < m <= 65535 or min(h, w, n) <= 1 or max(img.numel(), m * n, 2 * n) >= 2**31
+            or centers.shape != (m, 2) or offsets.shape != (n, 2) or dst.shape != (m, n)
+            or any(t.dtype != torch.float32 or not t.is_contiguous() or t.requires_grad or t.device != dst.device
+                   for t in (img, centers, offsets, dst))):
+        raise ValueError("unsupported holdout buffers")
+    go = gpu.launch(_K["holdout"], (triton_cdiv(n, 256), m), dst.device)
+    go(img, centers, offsets, dst, 1. / float(apix), 1. / (w - 1), 1. / (h - 1), w, h, n,
+       subtract, 256, enable_fp_fusion=False)
+
+
+CLASS_MARGINAL_BLOCK = {5: 32, 7: 64, 9: 16}
+
+
+def _class_marginal(ll: torch.Tensor, lse: torch.Tensor) -> torch.Tensor:
+    t, m, n, _ = ll.shape
+    out = ll.new_empty((m, n))
+    # Round even subnormal expf outputs before adding them to the marginal.
+    _launch_1d("class_marginal", m * n, ll, lse, out, m * n, n, t,
+               block=CLASS_MARGINAL_BLOCK[t], enable_fp_fusion=False)
+    return out
+
+
+@functools.lru_cache(None)
+def _class_sum_matches(device: torch.device | str, t: int) -> bool:
+    """Check the installed CUDA reduction order before changing any scores."""
+    scores = torch.arange(t * 513 * t, device=device, dtype=torch.float32).reshape(t, 3, 171, t).sin() * 11
+    norm = scores.logsumexp((0, 1, 3))
+    weights = (scores - norm[None, None, :, None]).exp()
+    sums = _class_marginal(scores, norm)
+    return torch.equal(scores, weights) and torch.equal(sums, weights.sum((0, 3)))
+
+
+def _class_exp_enabled(ll: torch.Tensor, lse: torch.Tensor) -> bool:
+    size = ll.numel()
+    return (ll.is_cuda and 2**22 <= size < 2**31 and ll.dtype == lse.dtype == torch.float32
+            and lse.shape == (ll.size(2),) and ll.device == lse.device and ll.is_contiguous() and lse.is_contiguous()
+            and not (ll.requires_grad or lse.requires_grad or ll.is_neg() or lse.is_neg())
+            and not torch.are_deterministic_algorithms_enabled() and gpu.sm80_or_newer(ll.device) and enabled(ll))
+
+
+def class_logsumexp(ll: torch.Tensor, peak: torch.Tensor) -> torch.Tensor:
+    """Reuse the best pose score and retain torch.logsumexp's sum order."""
+    peak = peak.contiguous()
+    if _class_exp_enabled(ll, peak):
+        with gpu.optional_kernel("Class2D logsumexp"):
+            # Like torch.logsumexp, leave infinite maxima unshifted.
+            offset = peak.masked_fill(peak.isinf(), 0.)
+            weights = torch.empty_like(ll)
+            _launch_1d("class_posterior", ll.numel(), ll, offset, weights, ll.numel(), ll.size(2), ll.size(3), block=1024)
+            return weights.sum((0, 1, 3)).log_().add_(offset)
+    return ll.logsumexp((0, 1, 3))
+
+
+def class_posterior_(ll: torch.Tensor, lse: torch.Tensor, *, marginal: bool = False) -> torch.Tensor:
+    """Normalize in place. Optionally return the sums over both shifts."""
+    size = ll.numel()
+    normalized = False
+    if _class_exp_enabled(ll, lse):
+        with gpu.optional_kernel("Class2D posterior"):
+            t = ll.size(3)
+            if (marginal and ll.size(0) == t and t in CLASS_MARGINAL_BLOCK
+                    and not gpu.stream_capturing()
+                    and _class_sum_matches(ll.device, t)):
+                return _class_marginal(ll, lse)
+            _launch_1d("class_posterior", size, ll, lse, ll, size, ll.size(2), t, block=1024)
+            normalized = True
+    if not normalized:
+        ll.sub_(lse[None, None, :, None]).exp_()
+    return ll.sum((0, 3)) if marginal else ll
+
+
+def class_rows(y: torch.Tensor, phase: torch.Tensor, dtype: torch.dtype) -> tuple[torch.Tensor, torch.Tensor]:
+    n, b, f = y.shape
+    t = phase.size(1)
+    g1 = torch.empty((b, n * t, 2 * f), device=y.device, dtype=dtype)
+    g2 = torch.empty_like(g1)
+    go = gpu.launch(_K["class_rows"], (n * b, triton_cdiv(t * f, BLOCK)), y.device)
+    go(torch.view_as_real(y), torch.view_as_real(phase), g1, g2, n, b, f, t, _complex_order(y.device),
+       BLOCK, enable_fp_fusion=False)
+    return g1, g2
+
+
+CLASS_SHIFT_BLOCK = {5: 256, 7: 512, 9: 512}
+
+
 def class_shift(
     phase: torch.Tensor, spectra: torch.Tensor, dst: torch.Tensor, power: torch.Tensor | None = None,
     prior: torch.Tensor | None = None,
 ) -> None:
     """Write the real shift product or its fixed-scale score, 2 * product - power + prior."""
-    # Only the shift grid fixes the loop unroll and tile. Sharing one binary
+    # Only the shift grid fixes the tile width. Sharing one binary
     # across alignment classes avoids recompiling as iteration sizes change.
     shifts, height = phase.shape
     rows = dst.view(shifts, -1)
-    if (shifts not in (5, 7, 9) or height <= 0 or spectra.shape[0] != height
+    if (shifts not in CLASS_SHIFT_BLOCK or height <= 0 or spectra.shape[0] != height
             or spectra.dtype != torch.complex64 or phase.dtype != torch.complex64 or dst.dtype != torch.float32
             or dst.shape[0] != shifts or rows.shape[1] * height != spectra.numel()
             or rows.stride(1) != 1 or not spectra.is_contiguous() or not phase.is_contiguous()
@@ -1868,7 +2121,7 @@ def class_shift(
             raise ValueError("invalid Class2D power or prior slice")
     _launch_1d("class_shift", n, torch.view_as_real(phase), torch.view_as_real(spectra), dst, power, prior,
         dst.shape[2], 0 if power is None else power.stride(0), n, height, dst.stride(0),
-        shifts, 1 << (shifts - 1).bit_length(), block=128)
+        shifts, block=CLASS_SHIFT_BLOCK[shifts])
 
 
 def class_pose_max(
@@ -1901,7 +2154,7 @@ def shift_chunks(
     for start in range(0, shifts, chunk):
         end = min(shifts, start + chunk)
         cross = torch.mm(rows[start * m:end * m], panel)
-        go(cross, power, scores, indices, power.numel(), 0.5, end - start, start or None, False, BLOCK,
+        go(cross, power, None, scores, indices, power.numel(), width, 0.5, end - start, start or None, False, BLOCK,
            enable_fp_fusion=False)
         del cross
     return scores, indices
@@ -1909,7 +2162,7 @@ def shift_chunks(
 
 def shift_max(
     cross: torch.Tensor, power: torch.Tensor,
-    *, consume_raw_power: bool = False, scaled: bool = True,
+    *, consume_raw_power: bool = False, scaled: bool = True, prior: torch.Tensor | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Best score and shift per particle and orientation. The scan supplies
     disposable GEMM output before scaling by 1/2. Each lane can replace
@@ -1918,6 +2171,7 @@ def shift_max(
     compact = consume_raw_power and len(cross) <= 256
     indices = torch.empty_like(power, dtype=torch.uint8 if compact else torch.long)
     _launch_1d("shift_max", power.numel(),
-        cross, power, scores, indices, power.numel(), 0.5 if consume_raw_power else 1., len(cross), None, scaled,
+        cross, power, prior, scores, indices, power.numel(), power.shape[1],
+        0.5 if consume_raw_power else 1., len(cross), None, scaled,
         enable_fp_fusion=False)
     return scores, indices

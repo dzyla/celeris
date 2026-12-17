@@ -8,15 +8,21 @@
 from collections.abc import Callable
 
 
-def register(kernel: Callable) -> None:
+def register(kernel: Callable, multiply: Callable) -> None:
+    global _cmul, _shift, _apply_phases, _add_four, _store_four
+    _cmul = multiply
     import triton
     import triton.language as tl
+    try:
+        from triton.language.extra.cuda import libdevice
+    except ImportError:
+        libdevice = None
 
     @kernel
     def ctf(
         out: 'tl.tensor', s2: 'tl.tensor', angle: 'tl.tensor', quartic: 'tl.tensor', du: 'tl.tensor',
-        dv: 'tl.tensor', da: 'tl.tensor', phase: 'tl.tensor', scale: 'tl.tensor', pi_lam: 'tl.tensor',
-        k3: 'tl.tensor', F: 'tl.tensor', INTACT: tl.constexpr, BLOCK: tl.constexpr,
+        dv: 'tl.tensor', da: 'tl.tensor', phase: 'tl.tensor', scale: 'tl.tensor', bf: 'tl.tensor',
+        pi_lam: 'tl.tensor', k3: 'tl.tensor', F: 'tl.tensor', INTACT: tl.constexpr, BLOCK: tl.constexpr,
     ) -> None:
         row = tl.program_id(0)
         i = tl.program_id(1) * BLOCK + tl.arange(0, BLOCK)
@@ -24,12 +30,24 @@ def register(kernel: Callable) -> None:
         u, v = tl.load(du + row), tl.load(dv + row)
         theta = tl.load(angle + i, live, 0.0) - tl.load(da + row)
         df = 0.5 * (u + v) + 0.5 * (u - v) * tl.cos(2.0 * theta)
-        chi = pi_lam * df * tl.load(s2 + i, live, 0.0) + tl.load(quartic + i, live, 0.0)
-        chi = chi + k3 + tl.load(phase + row)
-        sc = tl.load(scale + row)
-        value = sc * tl.sin(chi)
-        if INTACT:
-            value = tl.where(tl.abs(chi) < 1.5707963267948966, sc, value)
+        radius2 = tl.load(s2 + i, live, 0.0)
+        chi = pi_lam * df * radius2
+        q = tl.load(quartic + i, live, 0.0)
+        if scale is None:
+            # Defocus search supplies the unsigned quartic and needs squared CTF.
+            chi = chi - q + k3
+            if phase is not None:
+                chi += tl.load(phase + row)
+            c = tl.sin(chi)
+            value = c * c
+        else:
+            chi = chi + q + k3 + tl.load(phase + row)
+            sc = tl.load(scale + row)
+            value = sc * tl.sin(chi)
+            if INTACT:
+                value = tl.where(tl.abs(chi) < 1.5707963267948966, sc, value)
+            if bf is not None:
+                value *= libdevice.exp(-tl.load(bf + row) * radius2 * 0.25)
         tl.store(out + row * F + i, value, live)
 
     @kernel
@@ -45,14 +63,36 @@ def register(kernel: Callable) -> None:
         tl.store(out + row * stride + i, x, valid)
 
     @triton.jit
-    def _add_four(sums: 'tl.tuple', x: 'tl.tensor') -> 'tuple[tl.tensor, tl.tensor, tl.tensor, tl.tensor]':
-        return (sums[1], sums[2], sums[3], sums[0] + x)
+    def _shift(
+        src: 'tl.tensor', x: 'tl.tensor', y: 'tl.tensor', shift: 'tl.tensor', live: 'tl.tensor',
+        FUSE_XI: tl.constexpr,
+    ) -> 'tuple[tl.tensor, tl.tensor]':
+        angle = (y * tl.load(shift + 1) + x * tl.load(shift)) * (-6.283185307179586)
+        return _cmul(tl.load(src, live, 0.), tl.load(src + 1, live, 0.), tl.cos(angle), tl.sin(angle), FUSE_XI)
+
+    @triton.jit
+    def _apply_phases(
+        a: 'tl.tensor', b: 'tl.tensor', px: 'tl.tensor', py: 'tl.tensor', live: 'tl.tensor', FUSE_XI: tl.constexpr,
+    ) -> 'tuple[tl.tensor, tl.tensor]':
+        # Apply horizontal then vertical phase, rounding after each product.
+        r, i = _cmul(a, b, tl.load(px, live, 0.), tl.load(px + 1, live, 0.), FUSE_XI)
+        return _cmul(r, i, tl.load(py, live, 0.), tl.load(py + 1, live, 0.), FUSE_XI)
+
+    @triton.jit
+    def _add_four(sums: 'tl.tuple', re: 'tl.tensor', im: 'tl.tensor') -> 'tuple[tuple[tl.tensor, tl.tensor], ...]':
+        # Rotate the four independent complex accumulators in PyTorch sum order.
+        return sums[1], sums[2], sums[3], (sums[0][0] + re, sums[0][1] + im)
+
+    @triton.jit
+    def _store_four(dst: 'tl.tensor', sums: 'tl.tuple', live: 'tl.tensor') -> None:
+        for j in tl.static_range(2):
+            tl.store(dst + j, sums[0][j] + sums[1][j] + sums[2][j] + sums[3][j], live)
 
     @kernel
     def motion_sum(
         ft: 'tl.tensor', shifts: 'tl.tensor', weights: 'tl.tensor', ky: 'tl.tensor', kx: 'tl.tensor',
         out: 'tl.tensor', frames: 'tl.tensor', tile_stride: 'tl.tensor', frame_stride: 'tl.tensor',
-        H: tl.constexpr, W: tl.constexpr, BLOCK: tl.constexpr,
+        H: tl.constexpr, W: tl.constexpr, FUSE_XI: tl.constexpr, BLOCK: tl.constexpr,
     ) -> None:
         # One lane per Fourier sample. Match the four interleaved partial
         # sums of each complex reduction, including the two half movies.
@@ -62,43 +102,24 @@ def register(kernel: Callable) -> None:
         y = tl.load(ky + p // W, live, 0.)
         x = tl.load(kx + p % W)
         zero = tl.full((BLOCK,), 0., tl.float32)
-        plain_r = (zero, zero, zero, zero)
-        plain_i = (zero, zero, zero, zero)
-        total_r = (zero, zero, zero, zero)
-        total_i = (zero, zero, zero, zero)
-        even_r = (zero, zero, zero, zero)
-        even_i = (zero, zero, zero, zero)
-        odd_r = (zero, zero, zero, zero)
-        odd_i = (zero, zero, zero, zero)
+        empty = ((zero, zero),) * 4
+        plain, total, even, odd = empty, empty, empty, empty
         for start in range(0, frames, 8):
             for j in tl.static_range(8):
                 f = start + j
                 shift = shifts + 2 * (tile * frames + f)
-                angle = (y * tl.load(shift + 1) + x * tl.load(shift)) * (-6.283185307179586)
-                c = tl.cos(angle)
-                s = tl.sin(angle)
                 src = ft + 2 * (tile * tile_stride + f * frame_stride + p)
-                a = tl.load(src, live, 0.)
-                b = tl.load(src + 1, live, 0.)
-                re = tl.fma(a, c, -b * s)
-                im = tl.fma(a, s, b * c)
-                plain_r = _add_four(plain_r, re)
-                plain_i = _add_four(plain_i, im)
+                re, im = _shift(src, x, y, shift, live, FUSE_XI)
+                plain = _add_four(plain, re, im)
                 w = tl.load(weights + f * H * W + p, live, 0.)
-                total_r = _add_four(total_r, re * w)
-                total_i = _add_four(total_i, im * w)
+                total = _add_four(total, re * w, im * w)
                 if j % 2 == 0:
-                    even_r = _add_four(even_r, re * w)
-                    even_i = _add_four(even_i, im * w)
+                    even = _add_four(even, re * w, im * w)
                 else:
-                    odd_r = _add_four(odd_r, re * w)
-                    odd_i = _add_four(odd_i, im * w)
+                    odd = _add_four(odd, re * w, im * w)
         for channel in tl.static_range(4):
             dst = out + 2 * ((tile * 4 + channel) * H * W + p)
-            r = (plain_r, total_r, even_r, odd_r)[channel]
-            z = (plain_i, total_i, even_i, odd_i)[channel]
-            tl.store(dst, r[0] + r[1] + r[2] + r[3], live)
-            tl.store(dst + 1, z[0] + z[1] + z[2] + z[3], live)
+            _store_four(dst, (plain, total, even, odd)[channel], live)
 
     @kernel(do_not_specialize=["index"])
     def cut_frame(
@@ -117,7 +138,8 @@ def register(kernel: Callable) -> None:
     @kernel(do_not_specialize=["index"])
     def cut_phase(
         src: 'tl.tensor', px: 'tl.tensor', py: 'tl.tensor', dst: 'tl.tensor', frames: 'tl.tensor',
-        index: 'tl.tensor', H: tl.constexpr, W: tl.constexpr, FULL: tl.constexpr, BLOCK: tl.constexpr,
+        index: 'tl.tensor', H: tl.constexpr, W: tl.constexpr, FULL: tl.constexpr, FUSE_XI: tl.constexpr,
+        BLOCK: tl.constexpr,
     ) -> None:
         # Read only retained frequencies, including the negative rows of the crop.
         particle = tl.program_id(1)
@@ -132,15 +154,10 @@ def register(kernel: Callable) -> None:
         offset = particle * frames + index
         xphase = px + 2 * (offset * W + col)
         yphase = py + 2 * (offset * H + row)
-        r = tl.load(xphase, live, 0.)
-        s = tl.load(xphase + 1, live, 0.)
-        u = tl.load(yphase, live, 0.)
-        v = tl.load(yphase + 1, live, 0.)
-        ar = tl.fma(a, r, -b * s)
-        ai = tl.fma(a, s, b * r)
+        re, im = _apply_phases(a, b, xphase, yphase, live, FUSE_XI)
         out = dst + 2 * (offset * H * W + i)
-        tl.store(out, tl.fma(ar, u, -ai * v), live)
-        tl.store(out + 1, tl.fma(ar, v, ai * u), live)
+        tl.store(out, re, live)
+        tl.store(out + 1, im, live)
 
     @kernel
     def add_moment(
@@ -169,7 +186,8 @@ def register(kernel: Callable) -> None:
     @kernel
     def polish_sum(
         x: 'tl.tensor', weights: 'tl.tensor', px: 'tl.tensor', py: 'tl.tensor', out: 'tl.tensor',
-        size: 'tl.tensor', frames: 'tl.tensor', H: tl.constexpr, W: tl.constexpr, BLOCK: tl.constexpr,
+        size: 'tl.tensor', frames: 'tl.tensor', H: tl.constexpr, W: tl.constexpr, FUSE_XI: tl.constexpr,
+        BLOCK: tl.constexpr,
     ) -> None:
         # Each lane owns one output frequency for one particle. Apply the
         # two phase factors in order, then reduce four interleaved streams.
@@ -178,8 +196,7 @@ def register(kernel: Callable) -> None:
         p = i % (H * W)
         particle = i // (H * W)
         zero = tl.full((BLOCK,), 0., tl.float32)
-        re = (zero, zero, zero, zero)
-        im = (zero, zero, zero, zero)
+        sums = ((zero, zero),) * 4
         for start in range(0, frames, 4):
             for lane in tl.static_range(4):
                 f = start + lane
@@ -190,16 +207,26 @@ def register(kernel: Callable) -> None:
                 b = tl.load(src + 1, live, 0.) * weight
                 col_phase = px + 2 * (row * W + p % W)
                 row_phase = py + 2 * (row * H + p // W)
-                r = tl.load(col_phase, live, 0.)
-                s = tl.load(col_phase + 1, live, 0.)
-                u = tl.load(row_phase, live, 0.)
-                v = tl.load(row_phase + 1, live, 0.)
-                ar = tl.fma(a, r, -b * s)
-                ai = tl.fma(a, s, b * r)
-                re = (re[1], re[2], re[3], re[0] + tl.fma(ar, u, -ai * v))
-                im = (im[1], im[2], im[3], im[0] + tl.fma(ar, v, ai * u))
-        tl.store(out + 2 * i, re[0] + re[1] + re[2] + re[3], live)
-        tl.store(out + 2 * i + 1, im[0] + im[1] + im[2] + im[3], live)
+                r, z = _apply_phases(a, b, col_phase, row_phase, live, FUSE_XI)
+                sums = _add_four(sums, r, z)
+        _store_four(out + 2 * i, sums, live)
+
+    @kernel
+    def pack_pixels(
+        x: 'tl.tensor', hot: 'tl.tensor', prefix: 'tl.tensor', out: 'tl.tensor', n: 'tl.tensor',
+        BLOCK: tl.constexpr,
+    ) -> None:
+        tile = tl.program_id(0)
+        i = tile * BLOCK + tl.arange(0, BLOCK)
+        before = tl.load(prefix + tile)
+        after = tl.load(prefix + tile + 1)
+        value = tl.load(x + i, i < n, 0.)
+        if before == after:
+            tl.store(out + i - before, value, i < n)
+        else:
+            bad = tl.load(hot + i, i < n, 0).to(tl.int32)
+            dest = i - before - tl.cumsum(bad, 0)
+            tl.store(out + dest, value, (i < n) & (bad == 0))
 
     @kernel
     def defocus_terms(
@@ -227,7 +254,7 @@ def register(kernel: Callable) -> None:
     @kernel
     def cross_spectrum(
         ref: 'tl.tensor', batch: 'tl.tensor', out: 'tl.tensor', count: 'tl.tensor', width: 'tl.tensor',
-        BLOCK: tl.constexpr,
+        FUSE_XI: tl.constexpr, BLOCK: tl.constexpr,
     ) -> None:
         i = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
         valid = i < count
@@ -236,6 +263,6 @@ def register(kernel: Callable) -> None:
         b = tl.load(ref + 2*j + 1, valid, 0.)
         c = tl.load(batch + 2*i, valid, 0.)
         d = tl.load(batch + 2*i + 1, valid, 0.)
-        # (a + ib)(c - id), with the FP32 FMA order of torch CUDA.
-        tl.store(out + 2*i, tl.fma(a, c, b*d), valid)
-        tl.store(out + 2*i + 1, tl.fma(-a, d, b*c), valid)
+        re, im = _cmul(a, b, c, -d, FUSE_XI)
+        tl.store(out + 2*i, re, valid)
+        tl.store(out + 2*i + 1, im, valid)

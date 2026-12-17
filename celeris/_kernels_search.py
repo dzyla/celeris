@@ -8,29 +8,114 @@
 from collections.abc import Callable
 
 
-def register(kernel: Callable) -> None:
+def register(kernel: Callable, multiply: Callable) -> None:
+    global _cmul, _store_max, _pose_score, _first_max
+    _cmul = multiply
     import triton
     import triton.language as tl
+
+    @kernel(do_not_specialize=["count", "width"])
+    def tilt_cross(
+        g: 'tl.tensor', d: 'tl.tensor', kx: 'tl.tensor', ky: 'tl.tensor', grad: 'tl.tensor', out: 'tl.tensor',
+        dy: 'tl.tensor', count: 'tl.tensor', width: 'tl.tensor', SHARED: tl.constexpr, BLOCK: tl.constexpr,
+    ) -> None:
+        # One coefficient per lane. Keep PyTorch's row sums and the exact
+        # order of its FP32 products, including the incoming gradient.
+        j = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
+        ok = j < count
+        row, k = j // width, j % width
+        x, y = tl.load(kx + k, ok, 0.), tl.load(ky + k, ok, 0.)
+        u, v = tl.load(d + 2 * row, ok, 0.), tl.load(d + 2 * row + 1, ok, 0.)
+        src = k if SHARED else j
+        re, im = tl.load(g + 2 * src, ok, 0.), tl.load(g + 2 * src + 1, ok, 0.)
+        angle = (u * x + v * y) * -6.283185307179586
+        c, s = tl.cos(angle), tl.sin(angle)
+        if grad is None:
+            tl.store(out + j, re * c - im * s, ok)
+        else:
+            w = tl.load(grad + row, ok, 0.)
+            slope = ((-w * im) * c + (w * re) * (-s)) * -6.283185307179586
+            tl.store(out + j, slope * x, ok)
+            tl.store(dy + j, slope * y, ok)
+
+    @kernel
+    def complex_power(x: 'tl.tensor', out: 'tl.tensor', N: 'tl.tensor', BLOCK: tl.constexpr) -> None:
+        i = tl.program_id(0) * BLOCK
+        k = 2 * i + tl.arange(0, 2 * BLOCK)
+        values = tl.load(x + k, k < 2 * N, 0.)
+        re, im = tl.split(tl.reshape(values, (BLOCK, 2)))
+        j = i + tl.arange(0, BLOCK)
+        tl.store(out + j, re * re + im * im, j < N)
+
+    @kernel
+    def score_inputs(
+        x: 'tl.tensor', phase: 'tl.tensor', ctf: 'tl.tensor', inv: 'tl.tensor', q: 'tl.tensor', power: 'tl.tensor',
+        n: 'tl.tensor', width: 'tl.tensor', SHARED: tl.constexpr, BLOCK: tl.constexpr, FUSE_XI: tl.constexpr,
+    ) -> None:
+        i = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
+        ok = i < n
+        c = tl.load(ctf + i, ok, 0.)
+        weight = c * tl.load(inv + (i % width if SHARED else i), ok, 0.)
+        tl.store(power + i, c * weight, ok)
+        a = tl.load(x + 2 * i, ok, 0.)
+        b = tl.load(x + 2 * i + 1, ok, 0.)
+        r = tl.load(phase + 2 * i, ok, 0.)
+        s = tl.load(phase + 2 * i + 1, ok, 0.)
+        re, im = _cmul(a, -b, r, s, FUSE_XI)
+        tl.store(q + 2 * i, re * weight, ok)
+        tl.store(q + 2 * i + 1, im * weight, ok)
+
+    @kernel
+    def shifted_spectra(
+        q: 'tl.tensor', fx: 'tl.tensor', fy: 'tl.tensor', d: 'tl.tensor', out: 'tl.tensor', ph: 'tl.tensor',
+        F: 'tl.tensor', S: tl.constexpr, N: 'tl.tensor', BLOCK: tl.constexpr, FUSE_XI: tl.constexpr,
+    ) -> None:
+        # Each image has a separate set of candidate translations. Keep the
+        # phase in registers and write directly into the batched GEMM input.
+        i = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
+        ok = i < N
+        row = i // S
+        k = row % F
+        j = (row // F) * (2 * S) + i % S
+        dx = tl.load(d + j, ok, 0.)
+        dy = tl.load(d + j + S, ok, 0.)
+        angle = -ph * (tl.load(fx + k, ok, 0.) * dx + tl.load(fy + k, ok, 0.) * dy)
+        a = tl.load(q + 2 * row, ok, 0.)
+        b = tl.load(q + 2 * row + 1, ok, 0.)
+        re, im = _cmul(a, b, tl.cos(angle), tl.sin(angle), FUSE_XI)
+        tl.store(out + 2 * i, re, ok)
+        tl.store(out + 2 * i + 1, im, ok)
 
     @kernel
     def shift_pack(
         x: 'tl.tensor', phases: 'tl.tensor', out: 'tl.tensor', m: 'tl.tensor', f: 'tl.tensor', BLOCK: tl.constexpr,
+        PAIRED: tl.constexpr, FUSE_XI: tl.constexpr,
     ) -> None:
         # Each row is one (offset, particle) pair. Read both complex
         # operands once and write [real, -imag] directly into the GEMM input.
         row = tl.program_id(0).to(tl.int64)
-        j = tl.program_id(1) * BLOCK + tl.arange(0, BLOCK)
+        start = tl.program_id(1) * BLOCK
+        j = start + tl.arange(0, BLOCK)
         ok = j < f
-        a = x + 2 * ((row % m) * f + j)
-        b = phases + 2 * ((row // m) * f + j)
-        xr = tl.load(a, ok, 0.)
-        xi = tl.load(a + 1, ok, 0.)
-        pr = tl.load(b, ok, 0.)
-        pi = tl.load(b + 1, ok, 0.)
+        a = x + 2 * ((row % m) * f)
+        b = phases + 2 * ((row // m) * f)
+        if PAIRED:
+            # Read contiguous complex pairs before separating the two FP32 lanes.
+            t = 2 * start + tl.arange(0, 2 * BLOCK)
+            u = tl.load(a + t, t < 2 * f, 0.)
+            v = tl.load(b + t, t < 2 * f, 0.)
+            xr, xi = tl.split(tl.reshape(u, (BLOCK, 2)))
+            pr, pi = tl.split(tl.reshape(v, (BLOCK, 2)))
+        else:
+            xr = tl.load(a + 2 * j, ok, 0.)
+            xi = tl.load(a + 2 * j + 1, ok, 0.)
+            pr = tl.load(b + 2 * j, ok, 0.)
+            pi = tl.load(b + 2 * j + 1, ok, 0.)
         # Match the order of rounding in the torch complex product.
         dst = out + row * (2 * f) + j
-        tl.store(dst, tl.fma(xr, pr, -xi * pi), ok)
-        tl.store(dst + f, -tl.fma(xr, pi, xi * pr), ok)
+        real, imag = _cmul(xr, xi, pr, pi, FUSE_XI)
+        tl.store(dst, real, ok)
+        tl.store(dst + f, -imag, ok)
 
     @kernel
     def projection_pack(
@@ -65,6 +150,21 @@ def register(kernel: Callable) -> None:
         tl.store(scores, tl.where(nan < BLOCK, float("nan"), best))
         tl.store(indices, tl.where(nan < BLOCK, nan, first))
 
+    @triton.jit
+    def _pose_score(x: 'tl.tensor', p: 'tl.tensor', PROFILE: tl.constexpr) -> tl.tensor:
+        if PROFILE:
+            x = tl.maximum(x, 0., propagate_nan=tl.PropagateNan.ALL)
+            return tl.div_rn(x * x, 4. * tl.maximum(p, 1.e-30, propagate_nan=tl.PropagateNan.ALL))
+        return x - p
+
+    @triton.jit
+    def _first_max(
+        best: 'tl.tensor', winner: 'tl.tensor', value: 'tl.tensor', index: 'tl.tensor',
+    ) -> 'tuple[tl.tensor, tl.tensor]':
+        # Like torch.max, keep the first tie or the first NaN.
+        take = (value > best) | ((value != value) & (best == best))
+        return tl.where(take, value, best), tl.where(take, index, winner)
+
     @kernel
     def orientation_max(
         cross: 'tl.tensor', power: 'tl.tensor', scores: 'tl.tensor', indices: 'tl.tensor', width: 'tl.tensor',
@@ -75,10 +175,7 @@ def register(kernel: Callable) -> None:
         i = row.to(tl.int64) * width + col
         x = tl.load(cross + i, col < width, 0.)
         p = tl.load(power + i, col < width, 1.)
-        x = tl.maximum(x, 0., propagate_nan=tl.PropagateNan.ALL)
-        den = 4. * tl.maximum(p, 1.e-30, propagate_nan=tl.PropagateNan.ALL)
-        value = tl.div_rn(x * x, den)
-        _store_max(value, col, scores + row, indices + row, BLOCK)
+        _store_max(_pose_score(x, p, True), col, scores + row, indices + row, BLOCK)
 
     @kernel
     def read_spectra(
@@ -111,62 +208,115 @@ def register(kernel: Callable) -> None:
         i = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
         valid = i < n
         p = tl.load(power + i, valid, 1.) * 0.5
-        den = 4. * tl.maximum(p, 1.e-30, propagate_nan=tl.PropagateNan.ALL)
         j = i + (i // width) * width
-        if indices is None:
-            # The shortlist needs only scores. For a fixed denominator the
-            # rounded score is monotone in the nonnegative cross term.
-            # Rescoring later determines the first shift among rounded ties.
-            a = tl.full((BLOCK,), 0., tl.float32)
-            b = tl.full((BLOCK,), 0., tl.float32)
-            for s in tl.static_range(S):
-                u = tl.load(real + i + s * n, valid, 0.)
-                v = tl.load(imag + i + s * n, valid, 0.)
+        a = tl.full((BLOCK,), -float("inf"), tl.float32)
+        b = a
+        ia = tl.full((BLOCK,), 0, tl.int32)
+        ib = ia
+        for s in tl.static_range(S):
+            u = tl.load(real + i + s * n, valid, 0.)
+            v = tl.load(imag + i + s * n, valid, 0.)
+            if indices is None:
+                # Shortlist scores are monotone in the cross term. Exact
+                # rescoring later determines the first shift among rounded ties.
                 a = tl.maximum(a, u + v, propagate_nan=tl.PropagateNan.ALL)
                 b = tl.maximum(b, u - v, propagate_nan=tl.PropagateNan.ALL)
-            tl.store(scores + j, tl.div_rn(a * a, den), valid)
-            tl.store(scores + j + width, tl.div_rn(b * b, den), valid)
+            else:
+                a, ia = _first_max(a, ia, _pose_score(u + v, p, True), s)
+                b, ib = _first_max(b, ib, _pose_score(u - v, p, True), s)
+        if indices is None:
+            a, b = _pose_score(a, p, True), _pose_score(b, p, True)
         else:
-            a = tl.full((BLOCK,), -float("inf"), tl.float32)
-            b = tl.full((BLOCK,), -float("inf"), tl.float32)
-            ia = tl.full((BLOCK,), 0, tl.int32)
-            ib = tl.full((BLOCK,), 0, tl.int32)
-            for s in tl.static_range(S):
-                u = tl.load(real + i + s * n, valid, 0.)
-                v = tl.load(imag + i + s * n, valid, 0.)
-                x = tl.maximum(u + v, 0., propagate_nan=tl.PropagateNan.ALL)
-                y = tl.maximum(u - v, 0., propagate_nan=tl.PropagateNan.ALL)
-                x = tl.div_rn(x * x, den)
-                y = tl.div_rn(y * y, den)
-                use_x = (x > a) | ((x != x) & (a == a))
-                use_y = (y > b) | ((y != y) & (b == b))
-                a, ia = tl.where(use_x, x, a), tl.where(use_x, s, ia)
-                b, ib = tl.where(use_y, y, b), tl.where(use_y, s, ib)
-            tl.store(scores + j, a, valid)
-            tl.store(scores + j + width, b, valid)
             tl.store(indices + j, ia, valid)
             tl.store(indices + j + width, ib, valid)
+        tl.store(scores + j, a, valid)
+        tl.store(scores + j + width, b, valid)
+
+    try:
+        from triton.language.extra.cuda import libdevice
+    except ImportError:
+        libdevice = None
+
+    @kernel(do_not_specialize=["size", "n", "t"])
+    def class_posterior(
+        ll: 'tl.tensor', lse: 'tl.tensor', dst: 'tl.tensor', size: 'tl.tensor', n: 'tl.tensor', t: 'tl.tensor',
+        BLOCK: tl.constexpr,
+    ) -> None:
+        # [y shift, class-angle, particle, x shift]. Use CUDA expf to
+        # retain torch.exp rounding, including the low-probability tail.
+        i = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
+        x = tl.load(ll + i, i < size, 0.)
+        offset = tl.load(lse + (i // t) % n)
+        tl.store(dst + i, libdevice.exp(x - offset), i < size)
+
+    @kernel(do_not_specialize=["rows", "n"])
+    def class_marginal(
+        ll: 'tl.tensor', lse: 'tl.tensor', out: 'tl.tensor', rows: 'tl.tensor', n: 'tl.tensor', T: tl.constexpr,
+        BLOCK: tl.constexpr,
+    ) -> None:
+        # Sum shifts while the posterior is in registers. Match the CUDA
+        # sum over (y,x): strided lane totals then descending shuffle offsets.
+        W: tl.constexpr = 16 if T == 5 else 32
+        row = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
+        norm = tl.load(lse + row % n)
+        total = tl.full((BLOCK, W), 0., tl.float32)
+        for start in tl.static_range(0, T * T, W):
+            k = start + tl.arange(0, W)
+            addr = ((k // T)[None, :] * rows + row[:, None]) * T + (k % T)[None, :]
+            valid = (row[:, None] < rows) & (k[None, :] < T * T)
+            score = tl.load(ll + addr, valid, -float("inf"))
+            weight = libdevice.exp(score - norm[:, None])
+            tl.store(ll + addr, weight, valid)
+            total += weight
+        # tl.sum can change the addition order with the launch layout.
+        for level in tl.static_range(4 if W == 16 else 5):
+            pairs = tl.reshape(total, (BLOCK, 2, (W >> level) // 2))
+            left, right = tl.split(tl.permute(pairs, (0, 2, 1)))
+            total = left + right
+        tl.store(out + row, tl.reshape(total, (BLOCK,)), row < rows)
+
+    @kernel(do_not_specialize=["n", "b", "F", "T"])
+    def class_rows(
+        y: 'tl.tensor', phase: 'tl.tensor', g1: 'tl.tensor', g2: 'tl.tensor', n: 'tl.tensor', b: 'tl.tensor',
+        F: 'tl.tensor', T: 'tl.tensor', FUSE_XI: tl.constexpr, BLOCK: tl.constexpr,
+    ) -> None:
+        # One spectrum row per particle and vertical frequency. Each lane
+        # writes the same complex product into both real GEMM layouts.
+        row = tl.program_id(0)
+        i = tl.program_id(1) * BLOCK + tl.arange(0, BLOCK)
+        ok = i < T * F
+        src = ((row % n) * b + row // n) * F + i % F
+        ph = (i % F) * T + i // F
+        re, im = _cmul(tl.load(y + 2 * src, ok, 0.), tl.load(y + 2 * src + 1, ok, 0.),
+                       tl.load(phase + 2 * ph, ok, 0.), -tl.load(phase + 2 * ph + 1, ok, 0.), FUSE_XI)
+        dst = row * (2 * T * F) + i + (i // F) * F
+        tl.store(g1 + dst, re, ok)
+        tl.store(g1 + dst + F, im, ok)
+        tl.store(g2 + dst, -im, ok)
+        tl.store(g2 + dst + F, re, ok)
 
     @kernel(do_not_specialize=["particles", "pitch", "n", "height", "stride"])
     def class_shift(
         phase: 'tl.tensor', spectra: 'tl.tensor', dst: 'tl.tensor', power: 'tl.tensor', prior: 'tl.tensor',
         particles: 'tl.tensor', pitch: 'tl.tensor', n: 'tl.tensor', height: 'tl.tensor', stride: 'tl.tensor',
-        T: tl.constexpr, Q: tl.constexpr, BLOCK: tl.constexpr,
+        T: tl.constexpr, BLOCK: tl.constexpr,
     ) -> None:
-        # Each column holds a reference, a particle and an x shift.
-        # Reuse the spectrum across y shifts and keep only the real dot
-        # product. Match complex GEMM's real then imaginary FMA order.
+        # A column holds one reference, particle and x shift. Keep exactly
+        # T accumulators per column, avoiding a padded 16 for nine shifts.
         j = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
-        t = tl.arange(0, Q)
-        cc = tl.full((Q, BLOCK), 0., tl.float32)
-        for k in tl.range(0, height, loop_unroll_factor=8 if T == 9 else 4):
-            p = phase + 2 * (t * height + k)
-            a = spectra + 2 * (k * n + j)
-            r = tl.load(p, t < T, 0.)[:, None]
-            i = tl.load(p + 1, t < T, 0.)[:, None]
-            x = tl.load(a, j < n, 0.)[None, :]
-            y = tl.load(a + 1, j < n, 0.)[None, :]
-            cc = tl.fma(-i, y, tl.fma(r, x, cc))
+        pair = tl.program_id(0) * (2 * BLOCK) + tl.arange(0, 2 * BLOCK)
+        cc = ()
+        for t in tl.static_range(T):
+            cc += (tl.full((BLOCK,), 0., tl.float32),)
+        for k in tl.range(0, height, loop_unroll_factor=2):
+            xy = tl.load(spectra + 2 * k * n + pair, pair < 2 * n, 0.)
+            x, y = tl.split(tl.reshape(xy, (BLOCK, 2)))
+            # Preserve complex GEMM's real then imaginary FMA order.
+            updated = ()
+            for t in tl.static_range(T):
+                p = phase + 2 * (t * height + k)
+                updated += (tl.fma(-tl.load(p + 1), y, tl.fma(tl.load(p), x, cc[t])),)
+            cc = updated
         if power is not None:
             # j flattens reference, particle and x. The score correction
             # is the same for every y shift in this column.
@@ -174,8 +324,11 @@ def register(kernel: Callable) -> None:
             particle = (j // T) % particles
             d = tl.load(power + particle * pitch + ref, j < n, 0.)
             lp = tl.load(prior + ref, j < n, 0.)
-            cc = (cc + cc) - d[None, :] + lp[None, :]
-        tl.store(dst + t[:, None] * stride + j[None, :], cc, (t[:, None] < T) & (j[None, :] < n))
+        for t in tl.static_range(T):
+            score = cc[t]
+            if power is not None:
+                score = (score + score) - d + lp
+            tl.store(dst + t * stride + j, score, j < n)
 
     @kernel
     def class_pose(
@@ -202,15 +355,17 @@ def register(kernel: Callable) -> None:
 
     @kernel
     def shift_max(
-        cross: 'tl.tensor', power: 'tl.tensor', scores: 'tl.tensor', indices: 'tl.tensor', n: 'tl.tensor',
-        scale: 'tl.tensor', S: 'tl.tensor', start: 'tl.tensor', PROFILE: tl.constexpr, BLOCK: tl.constexpr,
+        cross: 'tl.tensor', power: 'tl.tensor', prior: 'tl.tensor', scores: 'tl.tensor', indices: 'tl.tensor',
+        n: 'tl.tensor', width: 'tl.tensor', scale: 'tl.tensor', S: 'tl.tensor', start: 'tl.tensor',
+        PROFILE: tl.constexpr, BLOCK: tl.constexpr,
     ) -> None:
         # Compare after rounding each score. Equal scores, including
         # nonpositive profiled contrasts, select the first shift, just like torch.max.
         i = tl.program_id(0).to(tl.int64) * BLOCK + tl.arange(0, BLOCK)
         valid = i < n
         p = tl.load(power + i, valid, 1.) * scale
-        den = 4. * tl.maximum(p, 1.e-30, propagate_nan=tl.PropagateNan.ALL)
+        if prior is not None:
+            bias = tl.load(prior + i % width, valid, 0.)
         # None specializes the ordinary one-pass scan without any reads
         # of the uninitialized output buffers.
         if start is None:
@@ -225,15 +380,10 @@ def register(kernel: Callable) -> None:
         # grids increases register pressure and compilation time.
         for s in tl.range(S, loop_unroll_factor=4):
             x = tl.load(cross + i + s * n.to(tl.int64), valid, 0.)
-            if PROFILE:
-                x = tl.maximum(x, 0., propagate_nan=tl.PropagateNan.ALL)
-                value = tl.div_rn(x * x, den)
-            else:
-                # Fixed particle scales. Rounding the difference can turn
-                # distinct cross terms into a tie, so subtract before max.
-                value = x - p
-            take = (value > best) | ((value != value) & (best == best))
-            best = tl.where(take, value, best)
-            winner = tl.where(take, first + s, winner)
+            value = _pose_score(x, p, PROFILE)
+            # Adding the prior can create a rounded tie. Compare only afterwards.
+            if prior is not None:
+                value += bias
+            best, winner = _first_max(best, winner, value, first + s)
         tl.store(scores + i, best, valid)
         tl.store(indices + i, winner, valid)

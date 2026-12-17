@@ -22,9 +22,11 @@ def _scan_rows(x: torch.Tensor, phases: torch.Tensor | None) -> torch.Tensor:
     if phases is not None:
         if (x.dtype == phases.dtype == torch.complex64 and x.is_contiguous() and phases.is_contiguous()
                 and not (x.requires_grad or phases.requires_grad or x.is_conj() or phases.is_conj())
-                and gpu.nvidia_arch(x.device) is not None and splat.enabled(x)):
+                and x.is_cuda and not gpu.is_rocm() and splat.enabled(x)):
             with gpu.optional_kernel("global shift packing", fallback_on_oom=True):
-                return splat.shift_pack(x, phases)
+                rows = splat.shift_pack(x, phases)
+                if rows is not None:
+                    return rows
         x = (x[None] * phases[:, None]).flatten(0, 1)
     return torch.cat([x.real, -x.imag], 1)
 
@@ -342,20 +344,55 @@ def _paired_scan(
         del work, P, power
 
 
+def _scan_tile(
+    current: tuple[torch.Tensor, ...], rows: torch.Tensor, projections: torch.Tensor, power: torch.Tensor,
+    shifts: int, scaled: bool, prior: torch.Tensor | None, start: int, tf32: bool = False,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Score one particle batch against one orientation tile in either scan layout."""
+    from .abinitio import _mm
+
+    width = projections.shape[1]
+    # Smaller cross products can change the cuBLAS algorithm. Keep them opt-in.
+    if (shifts == 49 and width == 8192 and len(power) >= 256 and current[0].ndim == 2
+            and not scaled and prior is None and not tf32 and os.environ.get("CELERIS_SHIFT_CHUNKS") == "1"
+            and all(t.dtype == torch.float32 and not t.requires_grad for t in (rows, projections, power))
+            and not torch.is_autocast_enabled() and not torch.are_deterministic_algorithms_enabled()
+            and torch.get_float32_matmul_precision() == "highest" and gpu.is_gpu(rows.device) and splat.enabled(rows)):
+        with gpu.optional_kernel("chunked fixed-scale shifts"):
+            ll, sb = splat.shift_chunks(rows, projections, power, shifts, 17)
+            return _merge_top_poses(*current, ll, sb, start)
+    cross = _mm(rows, projections, tf32)
+    bias = None if prior is None else prior[start:start + width]
+    return _reduce_tile(current, cross, power, shifts, scaled, bias, start, packed=True)
+
+
 def _scan_panels(
     batches: Sequence[tuple[torch.Tensor, torch.Tensor, torch.Tensor]], ref: 'Volume', angles: torch.Tensor,
     band: torch.Tensor | None, tile: int, shifts: int, scaled: bool, prior: torch.Tensor | None,
     results: tuple[torch.Tensor, ...],
     *, phases: torch.Tensor | None = None,
 ) -> None:
-    """Project once per orientation tile and reuse it across every particle batch."""
+    """Keep each disjoint batch's winners local until the last orientation tile."""
+    winners = [tuple(t[sel] for t in results) for _, _, sel in batches]
+    particles = sum(len(sel) for _, _, sel in batches)
     for start in range(0, len(angles), tile):
-        orientations = angles[start:start + tile]
-        projections, power = _panel(ref, orientations, band, shifts == 1)
-        for rows, c2, sel in batches:
-            _global_scan_kept(rows, c2, projections, power, tile, shifts, sel, scaled, prior,
-                              results, packed=phases is None, phases=phases, start=start)
-        del projections, power
+        projections, power = _panel(ref, angles[start:start + tile], band, shifts == 1)
+        # When all batch products together are smaller than the frequency
+        # panel, release it before expanding shifts and allocating cross terms.
+        # Preserve the individual GEMM shapes and their FP32 reduction order.
+        products = None
+        if particles < len(power):
+            products = [torch.mm(c2, power) for _, c2, _ in batches]
+            power = None
+        for i, (rows, c2, _) in enumerate(batches):
+            pw = products[i] if products is not None else torch.mm(c2, power)
+            x = rows if phases is None else _scan_rows(rows, phases)
+            winners[i] = _scan_tile(winners[i], x, projections, pw, shifts, scaled, prior, start)
+            del x, pw
+        del projections, power, products
+    for (_, _, sel), current in zip(batches, winners):
+        for dst, value in zip(results, current):
+            dst[sel] = value
 
 
 def _global_scan_kept(
@@ -364,44 +401,14 @@ def _global_scan_kept(
     phases: torch.Tensor | None = None,
     *, packed: bool = False, start: int = 0,
 ) -> None:
-    """Scan packed projections [Re P, Im P] and their powers in tiles of hc columns.
-
-    Xs holds either complex spectra or packed [Re X, -Im X] rows in shift-major order.
-    The result tensors have one row per particle and an optional top-k dimension.
-    Streaming callers supply a single tile and its global orientation offset (start).
-    Only the cross term may use TF32 when explicitly requested.
-    """
+    """Scan retained projection matrices with complex or prepacked particle rows."""
     from .abinitio import _mm
-
-    m = len(sel)
-    H = Pk.shape[1]
-    Xc = Xs if packed else _scan_rows(Xs, phases)  # (S m, 2F)
-    dev = Xc.device
-    # Keep only this particle batch's winners until the final tile. Boolean
-    # indexing of every update forces the host to wait for the number changed.
+    rows = Xs if packed else _scan_rows(Xs, phases)
     current = tuple(t[sel] for t in results)
-    # Keep the original power GEMM and the orientation merge order.
-    # Smaller cross products may select different cuBLAS algorithms.
-    split = (S == 49 and results[0].ndim == 2 and not scaled and lp_Ah is None and not tf32 and m >= 256
-             and hc == 8192 and H >= hc and os.environ.get("CELERIS_SHIFT_CHUNKS") == "1"
-             and Xc.dtype == Pk.dtype == C2.dtype == P2k.dtype == torch.float32
-             and not (Xc.requires_grad or Pk.requires_grad or C2.requires_grad or P2k.requires_grad)
-             and not torch.is_autocast_enabled() and not torch.are_deterministic_algorithms_enabled()
-             and torch.get_float32_matmul_precision() == "highest" and gpu.is_gpu(dev) and splat.enabled(Xc))
-    for c in range(0, H, hc):
-        c1 = min(H, c + hc)
-        pw = _mm(C2, P2k[:, c:c1], False)                                                # (m, Hc)
-        if split and c1 - c == hc:
-            with gpu.optional_kernel("chunked fixed-scale shifts"):
-                ll, sb = splat.shift_chunks(Xc, Pk[:, c:c1], pw, S, 17)
-                current = _merge_top_poses(*current, ll, sb, c + start)
-                del ll, pw, sb
-                continue
-            split = False
-        ll = _mm(Xc, Pk[:, c:c1], tf32)                                              # (S m, Hc)
-        prior = None if lp_Ah is None else lp_Ah[start + c:start + c1]
-        current = _reduce_tile(current, ll, pw, S, scaled, prior, start + c, fused=True)
-        del ll, pw
+    for c in range(0, Pk.shape[1], hc):
+        power = _mm(C2, P2k[:, c:c + hc], False)
+        current = _scan_tile(current, rows, Pk[:, c:c + hc], power, S, scaled, lp_Ah, start + c, tf32)
+        del power
     for dst, value in zip(results, current):
         dst[sel] = value
 
@@ -409,40 +416,39 @@ def _global_scan_kept(
 def _reduce_tile(
     current: tuple[torch.Tensor, ...], cross: torch.Tensor, power: torch.Tensor, shifts: int, scaled: bool,
     prior: torch.Tensor | None, start: int,
-    *, fused: bool = False,
+    *, packed: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-    """Select one offset per orientation, then merge this tile with the previous winners.
-
-    Both search layouts supply raw power. Only the packed layout opts into fused
-    arithmetic. The low-memory path keeps its two independent real GEMMs.
-    """
+    """Reduce disposable GEMM results in either search layout, preserving rounded ties."""
     scores, orientations, offsets = current
     single_best = scores.ndim == 1
-    if shifts > 1:
-        cross = cross.view(shifts, len(scores), -1)
+    width = power.shape[1]
+    sb = winner = None
+    # Keep the two-GEMM path on PyTorch for small panels. The two cross
+    # terms together can occupy the device cache on larger panels.
+    fuse = packed or cross.nbytes >= 24 << 20
     if shifts == 1:
         power.mul_(0.5)
-    sb = winner = None
-    single = scaled and shifts == 1 and single_best and cross.shape[1] <= 8192
-    if (fused and prior is None and (single or shifts in (9, 21, 25, 49, 57, 61))
-            and cross.dtype == power.dtype == torch.float32
-            and cross.is_contiguous() and power.is_contiguous() and not (cross.requires_grad or power.requires_grad)
-            and gpu.is_gpu(cross.device) and splat.enabled(cross)):
+        fuse = packed and scaled and single_best and prior is None and width <= 8192
+    else:
+        cross = cross.view(shifts, len(scores), width)
+    if (fuse and gpu.is_gpu(cross.device)
+            and (prior is None or (torch.is_tensor(prior) and prior.shape == (width,) and prior.device == cross.device))
+            and all(t.dtype == torch.float32 and t.is_contiguous() and not t.requires_grad and not t.is_neg()
+                    for t in (cross, power, prior) if t is not None) and splat.enabled(cross)):
         with gpu.optional_kernel("global score maximum", fallback_on_oom=True):
-            if single:
+            if shifts == 1:
                 winner = splat.orientation_max(cross, power)
             else:
-                cross, sb = splat.shift_max(cross, power, consume_raw_power=True, scaled=scaled)
+                cross, sb = splat.shift_max(cross, power, consume_raw_power=True, scaled=scaled, prior=prior)
     if sb is None and winner is None:
         if shifts > 1:
             power.mul_(0.5)
         if scaled:
             # Cross terms dominate memory. Reuse the temporary unless autograd needs it.
-            denominator = 4 * power.clamp_min(1e-30)
             if cross.requires_grad or power.requires_grad or cross.dtype != power.dtype:
-                cross = cross.clamp_min(0).square() / denominator
+                cross = cross.clamp_min(0).square() / (4 * power.clamp_min(1e-30))
             else:
-                cross.clamp_min_(0).square_().div_(denominator)
+                cross.clamp_min_(0).square_().div_(power.clamp_min_(1e-30).mul_(4))
         else:
             cross.sub_(power)
         if prior is not None:
