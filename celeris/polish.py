@@ -26,26 +26,31 @@ centres.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+from types import TracebackType
 import json
 import math
 import os
 import threading
 import time
+from contextlib import ExitStack, closing, nullcontext
 from dataclasses import dataclass
 from typing import Any, ClassVar, TYPE_CHECKING
 
 import numpy as np
 import torch
 
-from . import gpu, splat
+from . import gpu, hostcpu, splat
 from .clock import since
 from . import particleimage as pim
+from .particleindex import movie_rows
 from . import picking as pk
 from . import preprocess as pp
 from . import gainest as ge
 from .engine import ctf_2d, freqs, has_bfactor
 from .optics import correct_images
 from .jobspec import params_of
+from .movieio import decoded_bytes as _movie_bytes, page_allowance
 from .project import Job, PARTICLE_JOBS, Project, logged
 
 if TYPE_CHECKING:
@@ -666,6 +671,19 @@ def _half_filter(
     return w * (kr <= 1 / max_res), torch.minimum(i, n - i)
 
 
+def _apply_half_filter(v: torch.Tensor, weights: tuple[torch.Tensor, torch.Tensor]) -> torch.Tensor:
+    """Apply the same FSC curve to each map, unfolding only a slab of real weights at a time."""
+    octant, idx = weights
+    ft = torch.fft.fftn(v.to(octant.device))
+    del v
+    planes = octant.index_select(2, idx).index_select(1, idx)
+    for start in range(0, len(idx), 32):
+        rows = slice(start, start + 32)
+        ft[rows].mul_(planes.index_select(0, idx[rows]))
+    del planes
+    return torch.fft.ifftn(ft).real.contiguous()
+
+
 def _half_maps(project: Project, rj: Job, bi: int, apix: float, max_res: float, dev, cls: int = 0, pad: float = 2,
                scale_box: int | None = None, frame=None) -> list:
     """The refinement's two half maps (class cls of a job with classes), masked, FSC-weighted and low-passed to
@@ -676,7 +694,7 @@ def _half_maps(project: Project, rj: Job, bi: int, apix: float, max_res: float, 
     weighted with its grids freed before its volume is built (the first volume, a full complex spectrum and the
     frequency grids together set the peak at pad 1)."""
     from .abinitio import Volume
-    from .jobs import map_to_box
+    from .jobs_refine3d import _start_box
     from .subtract import _refinement_halves
     bi_full, apix_full = bi, apix
     bi = band_box(bi_full, apix_full, max_res)
@@ -684,23 +702,23 @@ def _half_maps(project: Project, rj: Job, bi: int, apix: float, max_res: float, 
     out = []
     h1, h2, mask, ap, fsc, box_a_r, _ = _refinement_halves(project, rj, cls)
     fsc = np.nan_to_num(np.asarray(fsc, np.float64))
-    octant, idx = _half_filter(bi, apix, max_res, box_a_r, fsc, dev)
-    for half, v in enumerate((h1, h2)):
-        # frame (CtfRefine on a re-centring Subtract's images: a subtract.RecentredFrame on this band grid): the maps
-        # about the region's centre, as the caller's shifts
-        if frame is not None and (frame.b != bi or abs(frame.apix - apix) > 1e-6 * apix):
-            raise ValueError("_half_maps: the frame is not on the band grid")
-        v = (map_to_box(v * mask, ap, bi, apix) if frame is None else frame.map(v * mask, ap)).to(dev)
-        # Broadcast advanced indexing would expand three full int64 grids on the GPU.
-        w = octant.index_select(2, idx).index_select(1, idx).index_select(0, idx)
-        if half == 1:
-            del octant  # release before the second padded volume sets the peak
-        F = torch.fft.fftn(v)
-        del v
-        F *= w
-        del w
-        v = torch.fft.ifftn(F).real.contiguous()
-        del F
+    if frame is not None and (frame.b != bi or abs(frame.apix - apix) > 1e-6 * apix):
+        raise ValueError("_half_maps: the frame is not on the band grid")
+    # Replace each host map in turn. Release the unmasked maps and the mask
+    # before the FFT workspace is needed, without modifying any input array.
+    halves = [h1, h2]
+    del h1, h2
+    mask = torch.as_tensor(mask)
+    for i in range(2):
+        halves[i] = torch.as_tensor(halves[i]) * mask
+    del mask
+    weights = _half_filter(bi, apix, max_res, box_a_r, fsc, dev)
+    while halves:
+        # A recentred subtraction uses the same frame as the particle shifts.
+        v = halves.pop(0)
+        v = _apply_half_filter(_start_box(v, ap, bi, apix) if frame is None else frame.map(v, ap), weights)
+        if not halves:
+            del weights  # release before the second padded volume sets the peak
         vol = Volume(bi, dev, pad=pad, spectrum=False, grid_correct=pad < 2)     # (POLISH_PADS: corrected below 2)
         vol.set_real(v)
         del v
@@ -749,7 +767,7 @@ def _cut(R: torch.Tensor, pos_px: torch.Tensor, bi: int, sign: float = 1.0, crop
     for i in range(n):
         ys = (i0[:, i, 1, None] + r[None]).clamp(0, ny - 1)                       # (B, bi)
         xs = (i0[:, i, 0, None] + r[None]).clamp(0, nx - 1)
-        f = torch.fft.rfft2(R[i][ys[:, :, None], xs[:, None, :]], norm="forward")
+        f = torch.fft.rfft2(gpu.gather_patches(R[i], ys[:, :, None], xs[:, None, :]), norm="forward")
         X[:, i] = f if bw == bi else pp.crop_half(f, bw, bw)
         del f
     X *= px[..., None, :]
@@ -1537,124 +1555,11 @@ def _decoders(devs, paths, eer: dict | None = None) -> int:
     cap = os.environ.get("CELERIS_POLISH_READERS", "")
     if cap.isdecimal():
         want = min(want, max(2, int(cap)))
-    n = min(want, _cpus() // 2)
+    n = min(want, hostcpu.available() // 2)
     size = max([_movie_bytes(p, eer) for p in paths] or [0])
     if size:
         n = min(n, int(_host_available() / 4 // size) - max(2, len(devs)))
     return max(2, n)
-
-
-CGROUP_CPU = None       # (path, 2 | 1) files to read instead of this process's own cgroups (tests)
-
-
-def _cgroup_cpu_files(proc: str = "/proc/self/cgroup", sysroot: str = "/sys/fs/cgroup") -> list:
-    """This process's cgroup CPU quota files, its own cgroup and every parent (the tightest counts): from
-    /proc/self/cgroup - v2 "0::/path" -> /sys/fs/cgroup/path/cpu.max, v1 "N:cpu,...:/path" -> cfs_quota_us under the
-    cpu controller's mount - then the mount roots (a container's namespace)."""
-    out = []
-    try:
-        with open(proc, encoding="utf-8") as fh:
-            lines = fh.read().splitlines()
-    except OSError:
-        lines = []
-    for ln in lines:
-        parts = ln.split(":", 2)
-        if len(parts) != 3:
-            continue
-        rel = parts[2].strip("/")
-        if parts[0] == "0" and parts[1] == "":
-            roots = [(sysroot, "cpu.max", 2)]
-        elif "cpu" in parts[1].split(","):
-            roots = [(os.path.join(sysroot, parts[1]), "cpu.cfs_quota_us", 1),
-                     (os.path.join(sysroot, "cpu"), "cpu.cfs_quota_us", 1)]
-        else:
-            continue
-        for root, name, kind in roots:
-            seg = rel.split("/") if rel else []
-            for k in range(len(seg), -1, -1):
-                out.append((os.path.join(root, *seg[:k], name), kind))
-    out += [(os.path.join(sysroot, "cpu.max"), 2), (os.path.join(sysroot, "cpu", "cpu.cfs_quota_us"), 1)]
-    return list(dict.fromkeys(out))
-
-
-def _cpus() -> int:
-    """CPUs this process may use: its affinity, and the tightest cgroup CPU quota over its cgroup and the parents
-    (cgroup v2 cpu.max, v1 cfs_quota_us: limits a scheduler or container sets that affinity does not show)."""
-    try:
-        n = len(os.sched_getaffinity(0))
-    except (AttributeError, OSError):
-        n = os.cpu_count() or 4
-    for path, kind in (CGROUP_CPU if CGROUP_CPU is not None else _cgroup_cpu_files()):
-        try:
-            with open(path, encoding="utf-8") as fh:
-                txt = fh.read().split()
-            if kind == 2:
-                quota, period = txt[0], float(txt[1]) if len(txt) > 1 else 100000.0
-            else:
-                quota = txt[0]
-                with open(os.path.join(os.path.dirname(path), "cpu.cfs_period_us"), encoding="utf-8") as fh:
-                    period = float(fh.read().split()[0])
-            if quota not in ("max", "-1") and float(quota) > 0 and period > 0:
-                n = min(n, max(1, int(math.ceil(float(quota) / period))))
-        except (OSError, ValueError, IndexError):
-            continue
-    return n
-
-
-def _movie_bytes(path: str, eer: dict | None = None) -> int:
-    """A movie's decoded size from its header (TIFF, EER - the job's fractions and upsampling, as read_eer makes them -,
-    MRC), 0 when unknown (unreadable). A compressed movie (x.eer.bz2) is decompressed in memory and decoded from there
-    (preprocess.read_movie): the decompressed bytes and the frames, both held at once - before, 0 (no bound on the
-    decoders by memory)."""
-    from . import pathmap
-    path = pathmap.native(path)                         # (a project made on WSL opened on Windows, or the reverse)
-    try:
-        packed = pp.compressed_movie(path)
-        if packed is not None:
-            import io
-            raw = packed[1](path)
-            return _decoded_bytes(path[: -len(packed[0])].lower(), io.BytesIO(raw), eer) + len(raw)
-        return _decoded_bytes(path.lower(), path, eer)
-    except Exception:                                   # noqa: BLE001 - only a bound on the count
-        return 0
-
-
-def _decoded_bytes(low: str, src, eer: dict | None) -> int:
-    """_movie_bytes of the movie named low (lower case, compression suffix removed) read from src (a path or a file)."""
-    if low.endswith(".eer"):
-        import tifffile
-        eer = eer or {}
-        up = int(eer.get("eer_upsampling", 1) or 1)
-        grouping = int(eer.get("eer_grouping", 40) or 40)
-        with tifffile.TiffFile(src) as tf:
-            ser = tf.series[0]
-            n = ser.shape[0] if len(ser.shape) == 3 else 1
-            ny, nx = (int(v) * up for v in ser.shape[-2:])
-        edges = pp.eer_fractions(n, grouping)
-        item = 1 if int(np.diff(edges).max()) <= 255 else 2
-        return (len(edges) - 1) * ny * nx * item
-    if low.endswith((".tif", ".tiff")):
-        import tifffile
-        with tifffile.TiffFile(src) as tf:
-            ser = tf.series[0]
-            return int(np.prod(ser.shape)) * np.dtype(ser.dtype).itemsize
-    if low.endswith((".mrc", ".mrcs")):
-        import mrcfile
-        if isinstance(src, str):
-            with mrcfile.mmap(src, permissive=True) as m:
-                return int(m.data.nbytes)
-        from mrcfile.mrcinterpreter import MrcInterpreter
-        return int(MrcInterpreter(iostream=src, permissive=True).data.nbytes)
-    return 0
-
-
-def _tiff_page_allowance(count: int, available: float) -> int:
-    """Per-movie share of reclaimable OS file cache for two-pass polishing.
-    Leave large acquisitions on the streaming path, especially under cgroup limits.
-    """
-    if not count or not math.isfinite(available) or os.getenv("CELERIS_POLISH_PAGES", "1") == "0":
-        return 0
-    return int(min(4 * 2**30, available / 32) // count)
 
 
 class _MovieReader:
@@ -1692,17 +1597,13 @@ class _MovieReader:
 
     def close(self):
         """The movies decoded but not asked for: their blocks freed."""
-        from .pipeline import _release_name
+        from .pipeline import _free_decoded
         self.fetch.close()                              # (files not read yet: not read)
         with self.lock:
             futs, self.futs = list(self.futs.values()), {}
         for f in futs:
-            if f.cancel():
-                continue
-            try:
-                _release_name(f.result()[0])
-            except Exception:                           # noqa: BLE001 - a movie that could not be read: nothing to free
-                pass
+            if not f.cancel():
+                _free_decoded(f)
 
 
 UPLOAD_AHEAD = True   # one GPU: the next movie put on the GPU while the worker is on this one (_Upload)
@@ -1719,34 +1620,24 @@ class _Upload:
     Decoding errors are raised when the worker asks for that movie."""
 
     def __init__(self, reader: _MovieReader, ids, dev, window=None, log=print, limit: int | None = None):
-        import queue
         from concurrent.futures import ThreadPoolExecutor
-        self._cleanup = ThreadPoolExecutor(max_workers=1, thread_name_prefix="polish-unmap")
-        self._pending = None
-        self.limit = limit                              # bytes the memory plan left for a movie ahead (None: no plan)
-        self.reader, self.ids, self.dev, self.window, self.log = reader, [int(m) for m in ids], dev, window, log
-        self.q, self.slot, self.stop = queue.Queue(), threading.Semaphore(1), threading.Event()
+        self.reader, self.dev, self.window, self.log, self.limit = reader, dev, window, log, limit
         self.stream = gpu.stream(dev)
-        self.off = None                                 # (why the uploads stopped)
-        self.t = threading.Thread(target=self._run, daemon=True, name="polish-upload")
-        self.t.start()
+        self.off = self._pending = None
+        self._pool = ThreadPoolExecutor(1, thread_name_prefix="polish-upload")
+        self._ids = map(int, ids)
+        self._advance()
 
-    def _run(self):
-        for m in self.ids:
-            self.slot.acquire()
-            if self.stop.is_set():
-                return
-            try:
-                blk, fr = self.reader.get(m)
-            except BaseException as e:                  # noqa: BLE001 - raised when the worker asks for this movie
-                self.q.put((m, None, None, None, e))
-                continue
-            try:
-                t = self._upload(m, fr)
-            except BaseException:                       # noqa: BLE001 - never leave the worker waiting on this movie
-                t = None
-            self.q.put((m, blk, fr, t, None))
-            del blk, fr, t  # the queue owns the upload while we wait for a slot
+    def _advance(self) -> None:
+        self._movie = next(self._ids, None)
+        self._next = self._pool.submit(self._prepare, self._movie) if self._movie is not None else None
+
+    def _prepare(self, m: int) -> tuple:
+        blk, fr = self.reader.get(m)  # the future reports decode failures to get() for this movie
+        try:
+            return blk, fr, self._upload(m, fr)
+        except BaseException:  # upload is optional, the host frames remain usable
+            return blk, fr, None
 
     def _upload(self, m: int, fr: np.ndarray):
         """The frames of movie m that _movie_frames uses, on the GPU (None: on the host)."""
@@ -1779,23 +1670,21 @@ class _Upload:
         self.stream.synchronize()
         return t
 
-    STAGE = 64 << 20                                    # bytes per pinned staging buffer (two)
+    STAGE = 4 << 20                                    # bytes per pinned staging buffer (two)
 
     def _staged(self, fr: np.ndarray) -> torch.Tensor:
         """fr on the GPU through two pinned staging buffers (copied into one while the other's DMA runs): a copy from
         pageable memory holds the driver, so the worker's kernels waited for it - the upload overlapped nothing."""
         if not hasattr(self, "_pin"):
-            self._pin = [torch.empty(self.STAGE, dtype=torch.uint8).pin_memory() for _ in range(2)]
-            self._ev = [None, None]
+            self._ev = [gpu.event(), gpu.event()]
+            self._pin = torch.empty((2, self.STAGE), dtype=torch.uint8, pin_memory=True)
         flat = torch.from_numpy(fr.reshape(-1).view(np.uint8))
         out = torch.empty(flat.numel(), dtype=torch.uint8, device=self.dev)
         for k, i in enumerate(range(0, flat.numel(), self.STAGE)):
             j, b = min(i + self.STAGE, flat.numel()), k % 2
-            if self._ev[b] is not None:
-                self._ev[b].synchronize()               # (that buffer's last DMA done)
+            self._ev[b].synchronize()  # no-op until first recorded, then wait for the last DMA
             self._pin[b][:j - i].copy_(flat[i:j])
             out[i:j].copy_(self._pin[b][:j - i], non_blocking=True)
-            self._ev[b] = gpu.event()
             self._ev[b].record(self.stream)
         return out.view(torch.from_numpy(fr[:0]).dtype).view(fr.shape)
 
@@ -1803,7 +1692,7 @@ class _Upload:
         """Unmap the consumed movie while kernels for that movie are submitted."""
         from .pipeline import _release
         if blk is not None:
-            self._pending = self._cleanup.submit(_release, blk)
+            self._pending = self._pool.submit(_release, blk)
 
     def _drain(self) -> None:
         if self._pending is not None:
@@ -1813,33 +1702,27 @@ class _Upload:
     def get(self, m: int):
         """(shared block, frames on the host, frames on the GPU or None) of movie m (the next in the order)."""
         from .pipeline import _release
-        # Finish the previous unmap before opening another decode slot.
         self._drain()
-        k, blk, fr, t, err = self.q.get()
-        self.slot.release()
-        if k != int(m) or err is not None:
-            if blk is not None:
-                _release(blk)
-            if k != int(m):
-                raise RuntimeError(f"polish upload: movie {m} asked for, {k} next")
-            raise err
+        k = self._movie
+        try:
+            blk, fr, t = self._next.result()
+        finally:
+            self._advance()
+        if k != int(m):
+            _release(blk)
+            raise RuntimeError(f"polish upload: movie {m} asked for, {k} next")
         if t is not None and self.stream is not None and gpu.is_gpu(t.device):
             t.record_stream(gpu._mod(self.dev).current_stream(self.dev))   # (freed after the worker's own use)
         return blk, fr, t
 
     def close(self):
         from .pipeline import _release
-        self.stop.set()
-        self.slot.release()
-        while self.t.is_alive() or not self.q.empty():
-            try:
-                k, blk, fr, t, err = self.q.get(timeout=0.2)
-            except Exception:                           # noqa: BLE001 - queue.Empty
-                continue
-            self.slot.release()
-            if blk is not None:
-                _release(blk)
-        self._cleanup.shutdown()
+        future, self._next = self._next, None
+        if future is not None:
+            future.cancel()  # only the unused upload may be skipped, never a queued unmap
+        self._pool.shutdown()
+        if future is not None and not future.cancelled() and future.exception() is None:
+            _release(future.result()[0])
         self._drain()
 
 
@@ -1869,6 +1752,14 @@ class _Writer:
         if self.err is not None:
             raise self.err
         self.q.put((m, r))
+
+    def __enter__(self) -> Callable:
+        return self.put
+
+    def __exit__(
+        self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None,
+    ) -> None:
+        self.close(raise_error=exc is None, failing=exc)
 
     def close(self, raise_error: bool = True, failing: BaseException | None = None):
         self.q.put(None)
@@ -2138,7 +2029,7 @@ class _Worker:
         c, dev, s, P = self.c, self.dev, self.c.s, self.c.P
         bi, box, box_a, max_res = c.bw, c.box, c.box_a, c.max_res
         band = self.band
-        sel = np.flatnonzero(P["movie"] == m)
+        sel = c.rows[m]
         imgs, written = None, 0
         new_c, trk, mvd, coef = [], [], [], []
         field_rms, warp = None, None
@@ -2375,10 +2266,11 @@ def run_polish(project: Project, job, log=print) -> dict:
                          "images)")
     if p.get("centres") != CENTRES:
         project.update_params(job, centres=CENTRES)
-    movies = np.unique(P["movie"])
+    rows = movie_rows(P["movie"])
+    movies = np.fromiter(rows, dtype=np.int64)
     movies, odd = same_frame_count(project, mc, movies)
     if odd:
-        n_odd = int(np.isin(P["movie"], list(odd)).sum())
+        n_odd = sum(len(rows[m]) for m in odd)
         shown = ", ".join(f"{project.movie(int(m))['stem']}: {f}" for m, f in list(odd.items())[:5])
         log(f"[polish] {len(odd)} micrograph(s) left out, their movies have another number of frames than the "
             f"{len(movies)} others ({shown}): "
@@ -2423,18 +2315,15 @@ def run_polish(project: Project, job, log=print) -> dict:
     upload_ok = not multi and dev.type == "cuda" and UPLOAD_AHEAD
     plans = {}
     reserve = per_extra = 0
+    n_most = max(map(len, rows.values()), default=0)
     if dims is not None and (s.warp or s.joint_rounds):     # a micrograph's correlation surfaces (framewarp)
-        n_most = int(np.bincount(np.unique(np.asarray(P["movie"]), return_inverse=True)[1]).max()) \
-            if len(P["movie"]) else 0
         reserve = surface_bytes(n_most, dims["frames"], s.warp_range_a, max_res, joint=bool(s.joint_rounds))
         if s.joint_rounds:                                   # (ref_derivative: 3 derivative references per particle)
             per_extra = 3 * 8 * bw * (bw // 2 + 1)
     if dims is not None and s.defocus_frames != "off":       # per-frame defocus: the correction (2 particles x n frames,
-        from .framedefocus import curve_bytes            # ~12 arrays), the curves' CTF work and the curves of the largest
-        n_most_ = int(np.bincount(np.unique(np.asarray(P["movie"]), return_inverse=True)[1]).max()) \
-            if len(P["movie"]) else 0                    # micrograph (framedefocus.curve_bytes)
+        from .framedefocus import curve_bytes            # ~12 arrays), the curves' CTF work and the largest movie's curves
         reserve += 12 * 2 * 8 * dims["frames"] * bw * (bw // 2 + 1) + curve_bytes(
-            n_most_, dims["frames"], bw, box_a, max_res, s.defocus_frames_range_a, P["optics"].wavelength)
+            n_most, dims["frames"], bw, box_a, max_res, s.defocus_frames_range_a, P["optics"].wavelength)
     # (_bayes_search sizes its own blocks from what is free when it runs: half of gpu_free)
     hb = band_box(bw, box_a / bw, max_res)
     pads = POLISH_PADS
@@ -2478,7 +2367,7 @@ def run_polish(project: Project, job, log=print) -> dict:
         log(f"[polish] the particles are corrected for optics ({' then '.join(P['optics_jobs'])}): frames modelled "
             f"with them, sums corrected")
     c = SimpleNamespace(project=project, job=job, rj=rj, s=s, P=P, bi=bi, bw=bw, plans=plans, box=box, box_a=box_a,
-                        mic_apix=mic_apix,
+                        mic_apix=mic_apix, rows=rows,
                         out_apix=out_apix, max_res=max_res, sgn=sgn, particle_a=p["particle_a"], frame_shape=None,
                         box_keep=box_keep, hyper=None, dpf=1.0,
                         log=log)
@@ -2535,7 +2424,7 @@ def run_polish(project: Project, job, log=print) -> dict:
         a, b = pp.frame_window(mc.params, len(fr))
         return (a, b) if st is not None and len(st["shifts"]) == b - a else None
 
-    def feed(ids, retain_tiff_bytes=0):
+    def feed(stack, ids, retain_bytes=0):
         """The movies of a pass: decoded ahead (_MovieReader) and, on one GPU, uploaded ahead (_Upload)."""
         manifest = os.environ.get("CELERIS_VERIFIED_TIFF")
         if manifest and not multi and mc.params.get("gain") != ge.ESTIMATE:
@@ -2547,29 +2436,15 @@ def run_polish(project: Project, job, log=print) -> dict:
                     log(f"[polish] cannot open TIFF verification list ({exc}), using host decoder")
                 else:
                     log(f"[polish] nvCOMP enabled for verified TIFFs ({len(ids)} movies)")
-                    return r, r
-        options = dict(eer, retain_tiff_bytes=retain_tiff_bytes) if retain_tiff_bytes else eer
-        r = _MovieReader(pool, path_of, ids, n_dec, options)
-        try:
-            up = plans[str(dev)].upload
-            return r, (_Upload(r, ids, dev, window=upload_window, log=log, limit=up if up > 0 else None)
-                       if upload_ok and up != 0 else r)
-        except BaseException:
-            r.close()
-            raise
-
-    def close(movie_reader, reader, writer=None, failing: BaseException | None = None):
-        """A pass's writer, uploader and reader closed, whatever fails. failing: the error already on its way out - the
-        writer's own error is then logged, not raised over it (it would name the wrong cause)."""
-        try:
-            if writer is not None:
-                writer.close(raise_error=failing is None, failing=failing)
-        finally:
-            try:
-                if reader is not movie_reader:
-                    reader.close()
-            finally:
-                movie_reader.close()
+                    return stack.enter_context(closing(r))
+        options = dict(eer, retain_bytes=retain_bytes) if retain_bytes else eer
+        # Register in acquisition order so the last upload drains before the decoder closes.
+        r = stack.enter_context(closing(_MovieReader(pool, path_of, ids, n_dec, options)))
+        up = plans[str(dev)].upload
+        if upload_ok and up != 0:
+            return stack.enter_context(closing(_Upload(r, ids, dev, window=upload_window, log=log,
+                                                       limit=up if up > 0 else None)))
+        return r
 
     pool = _decode_pool(n_dec)
     try:
@@ -2579,7 +2454,6 @@ def run_polish(project: Project, job, log=print) -> dict:
         t0 = time.time()
         from .engine import _host_available
         budget = min(_host_available() / 3 if s.cache_gb < 0 else s.cache_gb * 1e9, 1e15)
-        n_part = {int(m): int((P["movie"] == m).sum()) for m in stat_ids}
         plan: dict = {}
 
         def keep_cuts(m: int, n_fr: int) -> bool:
@@ -2590,7 +2464,7 @@ def run_polish(project: Project, job, log=print) -> dict:
                 if n_fr not in plan:
                     left, keep = budget, set()
                     for k in stat_ids:
-                        size = n_part[int(k)] * n_fr * bw * (bw // 2 + 1) * 4         # float16 complex spectra
+                        size = len(rows[k]) * n_fr * bw * (bw // 2 + 1) * 4         # float16 complex spectra
                         if size <= left:
                             keep.add(int(k))
                             left -= size
@@ -2605,7 +2479,7 @@ def run_polish(project: Project, job, log=print) -> dict:
                                  f"frames to track particles in")
             n_fr = mic.shape[0]
             shape = tuple(mic.shape[1:])
-            return n_fr, shape, w_.first(mic, np.flatnonzero(P["movie"] == m), keep_cuts(m, n_fr))
+            return n_fr, shape, w_.first(mic, rows[m], keep_cuts(m, n_fr))
 
         sums, cache = {}, {}
 
@@ -2617,14 +2491,10 @@ def run_polish(project: Project, job, log=print) -> dict:
                 cache[m] = kept
 
         # With cached cuts the second pass can skip movies. Only retain pages for a guaranteed reread.
-        allowance = _tiff_page_allowance(len(stat_ids), _host_available()) if budget == 0 else 0
-        movie_reader, reader = feed(stat_ids, allowance)
-        try:
+        allowance = page_allowance(len(stat_ids), _host_available()) if budget == 0 else 0
+        with ExitStack() as stack:
+            reader = feed(stack, stat_ids, allowance)
             multigpu.map_devices(devs, [int(m) for m in stat_ids], first, first_done, init=worker)
-        except BaseException as e:
-            close(movie_reader, reader, failing=e)
-            raise
-        close(movie_reader, reader)
         free[:] = [w_ for w_ in made if w_ is not None]
         frame_counts = sorted({v[0] for v in sums.values()})
         if len(frame_counts) > 1:
@@ -2641,7 +2511,7 @@ def run_polish(project: Project, job, log=print) -> dict:
         herm = torch.where(fx[None, :].expand_as(kr) > 0, 2.0, 1.0)
         cnt = torch.zeros(NS, device=dev).index_add_(0, shell.reshape(-1), herm.reshape(-1))
         a_raw = (num / den.clamp_min(1e-30)).float()                                     # (n, NS)
-        nparts = float(np.isin(P["movie"], stat_ids).sum())
+        nparts = float(sum(len(rows[m]) for m in stat_ids))
         sig2 = (pw / (nparts * cnt.to(pw.dtype).clamp_min(1))).float()                       # noise power per coefficient
         # parametric fit a_i(k) = c(k) s_i exp(-B_i k^2 / 4) on shells from 1/30 A to max_res: c(k), common to all frames,
         # is the data's amplitude relative to the FSC-weighted reference (rising toward max_res, 6x from 8 to 3 A on
@@ -2697,16 +2567,10 @@ def run_polish(project: Project, job, log=print) -> dict:
                     rest_ = [m for m in ids if m not in cache]
                     if not rest_:
                         return
-                    mr, rd = feed(rest_)
-                    try:
+                    with ExitStack() as stack:
+                        rd = feed(stack, rest_, allowance)  # A subset of stat_ids, still needed in pass two.
                         for m in rest_:
-                            mic = frames(rd, m, dev)
-                            fn(m, mic, None)
-                            mic = None
-                    except BaseException as e:
-                        close(mr, rd, failing=e)
-                        raise
-                    close(mr, rd)
+                            fn(m, frames(rd, m, dev), None)
                 try:
                     out_b = _bayes_search(c, w0, each_movie, stat_ids, cache, n_fr, a_mod, sig2, a_raw, den, k_a,
                                           fit_sh, dpf, hyper, dev, log)
@@ -2768,15 +2632,10 @@ def run_polish(project: Project, job, log=print) -> dict:
             if done % 10 == 0 or done == len(todo):
                 log(f"[polish] {done}/{len(todo)} micrographs, {(time.time() - t0) / done:.1f} s each")
 
-        movie_reader, reader = feed(rest)                             # decoding starts now
-        writer = _Writer(second_done) if not multi else None          # (several GPUs: written by this thread anyway)
-        try:
-            multigpu.map_devices(devs, order, second, second_done if writer is None else writer.put,
-                                 init=lambda d: worker(d).weights(*model))
-        except BaseException as e:
-            close(movie_reader, reader, writer, failing=e)
-            raise
-        close(movie_reader, reader, writer)
+        with ExitStack() as stack:
+            reader = feed(stack, rest)
+            write = stack.enter_context(nullcontext(second_done) if multi else _Writer(second_done))
+            multigpu.map_devices(devs, order, second, write, init=lambda d: worker(d).weights(*model))
         t_tracks = time.time() - t0
     finally:
         pool.shutdown(cancel_futures=True)
@@ -2808,7 +2667,7 @@ def run_polish(project: Project, job, log=print) -> dict:
     tracks_figure(project, job, n_fr, title_)
     k_gain = {f"{r_:g}": round(float(gain[int(round(box_a / r_))]), 3) for r_ in (20, 8, 5, 4, 3)
               if int(round(box_a / r_)) < len(gain) and r_ >= max_res}
-    summ = dict(particles=int(np.isin(P["movie"], movies).sum()), micrographs=int(len(movies)), box=box_keep,
+    summ = dict(particles=sum(len(rows[m]) for m in movies), micrographs=int(len(movies)), box=box_keep,
                 apix=out_apix,
                 **(dict(left_out_frames={project.movie(int(m))["stem"]: int(f) for m, f in odd.items()},
                         left_out_particles=n_odd) if odd else {}),
@@ -2869,13 +2728,13 @@ def run_polish(project: Project, job, log=print) -> dict:
 BAYES_GAP = 2           # shells left out between the search's fit band and its score band (windowed images leak)
 
 
-def _search_movies(s, P, cache, stat_ids, budget):
+def _search_movies(s, rows, cache, stat_ids, budget):
     """The hyperparameter search's movies: the first pass's movies (random order), kept ones first, whole movies until
     bayes_particles particles or the GPU budget for their surfaces (budget = (bytes, bytes per particle))."""
     order = [int(m) for m in stat_ids if int(m) in cache] + [int(m) for m in stat_ids if int(m) not in cache]
     out, n = [], 0
     for m in order:
-        k = int(np.count_nonzero(P["movie"] == m))
+        k = len(rows.get(m, ()))
         if not k:
             continue
         if out and (n + k > s.bayes_particles or (n + k) * budget[1] > budget[0]):
@@ -2921,7 +2780,7 @@ def _bayes_search(c, w0, each_movie, stat_ids, cache, n_fr, a_mod, sig2, a_raw, 
     per_particle = n_fr * 4 * 4 * (side(res_fit) ** 2 + side(max(10.0, 2 * res_fit)) ** 2 + side(max_res) ** 2 * 2
                                    + side(max(10.0, 2 * max_res)) ** 2)
     budget = 0.5 * (gpu_free(dev) if gpu.is_gpu(dev) else 8e9)
-    smov, n_p = _search_movies(s, P, cache, stat_ids, (budget, per_particle))
+    smov, n_p = _search_movies(s, c.rows, cache, stat_ids, (budget, per_particle))
     lo_fit, lo_full = max(10.0, 2 * res_fit), max(10.0, 2 * max_res)
 
     def halves(sel):
@@ -2934,7 +2793,7 @@ def _bayes_search(c, w0, each_movie, stat_ids, cache, n_fr, a_mod, sig2, a_raw, 
     def terms(m, mic, kept):
         """The three sets of surfaces of movie m: fit band (own half map), score band (the other half map), full band
         (own half map: the left-out-frame check)."""
-        sel = np.flatnonzero(P["movie"] == m)
+        sel = c.rows[m]
         xy_px, half = P["centre"][sel] / c.mic_apix, np.asarray(P["half"][sel])
         with PROF("bayes_surfaces", dev):
             tf = fw.build_terms(w0.batches(mic, sel, kept), bi, box_a, band_fit, wl_full, a_full, xy_px, c.frame_shape,
@@ -3011,7 +2870,7 @@ def _bayes_search(c, w0, each_movie, stat_ids, cache, n_fr, a_mod, sig2, a_raw, 
 
         def along(m, mic, kept):
             """Movie m's per-frame signal sums with its frames moved back along the search's trajectories."""
-            sel = np.flatnonzero(P["movie"] == m)
+            sel = c.rows[m]
             d_m = torch.as_tensor(d_of[m], device=dev)
             at = 0
             for j, X, ref in w0.batches(mic, sel, kept):

@@ -20,9 +20,13 @@ network and unknown file systems (not measured on network storage, which usually
 MotionCtf setting movie_read (auto / sequential / parallel) chooses it for a job's movies; CELERIS_MOVIE_READ overrides
 both.
 """
+from collections.abc import Callable
 from multiprocessing.shared_memory import SharedMemory
+from pathlib import Path
 from typing import TYPE_CHECKING
 import io
+import math
+import mmap
 import os
 import sys
 import threading
@@ -31,9 +35,10 @@ from contextlib import suppress
 
 import numpy as np
 
-from . import pathmap
+from . import hostcpu, pathmap
 
 if TYPE_CHECKING:
+    from mrcfile.mrcobject import MrcObject
     from tifffile import TiffFile
 
 CHUNK = 16 << 20                    # bytes per read() of a sequential read
@@ -209,10 +214,10 @@ def mode(path: str, setting: str | None = None) -> str:
 
 
 # ------------------------------------------------------------------------------------------------- reading
-def _fadvise(fd: int, advice: str):
+def _fadvise(fd: int, advice: str, start=0):
     if hasattr(os, "posix_fadvise"):
         try:
-            os.posix_fadvise(fd, 0, 0, getattr(os, advice))
+            os.posix_fadvise(fd, start, 0, getattr(os, advice))
         except OSError:
             pass
 
@@ -275,7 +280,6 @@ def read_bytes(path: str, chunk: int | None = None, direct: bool | None = None):
     size = file_size(path)
     direct = direct_wanted() if direct is None else direct
     if direct:
-        import mmap
         buf = mmap.mmap(-1, max(ALIGN, padded(size)))
     else:
         buf = bytearray(size)
@@ -356,11 +360,19 @@ def is_plain(path: str) -> bool:
     return path.lower().endswith((".tif", ".tiff", ".eer", ".mrc", ".mrcs"))
 
 
-def drop_cache(path: str) -> None:
-    """Evict single-pass movie pages that would otherwise count against the job's memory limit."""
+def page_allowance(count: int, available: float) -> int:
+    """Per-movie share of reclaimable file cache for a planned second pass."""
+    if count <= 0 or not math.isfinite(available) or available <= 0 or os.getenv("CELERIS_POLISH_PAGES", "1") == "0":
+        return 0
+    return int(min(4 << 30, available / 32) // count)
+
+
+def drop_cache(path: str, retain_bytes: int = 0) -> None:
+    """Evict single-pass data. For rereads leave only whole pages within the allowance."""
     if hasattr(os, "posix_fadvise"):
+        start = max(0, retain_bytes) // mmap.PAGESIZE * mmap.PAGESIZE
         with suppress(OSError), io.FileIO(path, "rb") as f:
-            _fadvise(f.fileno(), "POSIX_FADV_DONTNEED")
+            _fadvise(f.fileno(), "POSIX_FADV_DONTNEED", start)
 
 
 def tiff_workers(tf: 'TiffFile', threads: int = 8) -> int:
@@ -368,9 +380,68 @@ def tiff_workers(tf: 'TiffFile', threads: int = 8) -> int:
     return 2 if len(tf.pages[0].dataoffsets) > 128 else threads
 
 
+def decoded_bytes(path: str, eer: dict | None = None, *, compact_tiff: bool = False) -> int:
+    """Estimate one decoded movie for the host memory budget. Return zero for unknown inputs."""
+    path = pathmap.native(path)
+    low = path.lower()
+    try:
+        if low.endswith((".mrc", ".mrcs")):
+            import mrcfile
+            with mrcfile.open(path, permissive=True, header_only=True) as m:
+                h = m.header
+                shape = mrcfile.utils.data_shape_from_header(h)
+                return int(np.prod(shape)) * mrcfile.utils.data_dtype_from_header(h).itemsize if min(shape) > 0 else 0
+        if low.endswith((".tif", ".tiff", ".eer")):
+            import tifffile
+            with tifffile.TiffFile(path) as tf:
+                ser = tf.series[0]
+                if low.endswith(".eer"):
+                    from .preprocess import eer_args, eer_fractions
+                    args = eer_args(eer or {})
+                    n = ser.shape[0] if len(ser.shape) == 3 else 1
+                    edges = eer_fractions(n, args["eer_grouping"])
+                    item = 1 if int(np.diff(edges).max()) <= 255 else 2
+                    return (len(edges) - 1) * int(np.prod(ser.shape[-2:])) * args["eer_upsampling"] ** 2 * item
+                dtype = np.dtype(ser.dtype)
+                size = dtype.itemsize
+                if compact_tiff and dtype.kind in "ui" and size >= 2 and len(ser.shape) == 3 and sample_byte_counts(tf):
+                    size = 1
+                return int(np.prod(ser.shape)) * size
+    except Exception:  # The decoder reports unreadable inputs. Scheduling uses a fallback estimate.
+        pass
+    return 0
+
+
+def reader_threads(readers: int) -> int:
+    """Leave half the available CPU capacity for the job and split the rest among readers."""
+    return max(1, min(8, hostcpu.available() // (2 * readers)))
+
+
+def read_mrc_movie(path: str | Path, alloc: Callable = np.empty) -> np.ndarray:
+    """Read frames in file order and keep their stored dtype."""
+    import mrcfile
+    with mrcfile.open(path, permissive=True, header_only=True) as m:
+        return _mrc_frames(m, alloc)
+
+
+def _mrc_frames(m: 'MrcObject', alloc: Callable, buffer_size: int | None = None) -> np.ndarray:
+    """Fill the movie buffer directly when the header describes the whole payload."""
+    from .maputil import _read_pixels
+    # Outside the decoder pool, allow for a pair of concurrent movie reads.
+    # In-memory input already has a sequential reader and only needs one copy.
+    workers = 1 if buffer_size is not None else ROW_WORKERS or reader_threads(2)
+    data = _read_pixels(m, alloc=alloc, workers=workers, buffer_size=buffer_size)
+    if data is not None:
+        return data
+    m._read_data()
+    if m.data is None:
+        raise ValueError("unreadable MRC movie data")
+    return np.asarray(m.data)
+
+
 def decode(path: str, data, eer_grouping: int = 40, eer_upsampling: int = 1, alloc=None) -> np.ndarray:
     """The frames of the movie whose file's bytes are `data` (path: its name, for the format and messages), as
-    preprocess.read_movie reads them from the file. alloc(shape, dtype) -> array: where a TIFF's frames are decoded
+    preprocess.read_movie reads them from the file. alloc(shape, dtype) -> array: where TIFF or MRC frames are decoded
     to (default a new array)."""
     low = path.lower()
     with MemFile(data, path) as fh:
@@ -385,8 +456,8 @@ def decode(path: str, data, eer_grouping: int = 40, eer_upsampling: int = 1, all
                     return ser.asarray(maxworkers=tiff_workers(tf))
                 return tiff_into(tf, alloc, tiff_workers(tf))
         from mrcfile.mrcinterpreter import MrcInterpreter
-        m = MrcInterpreter(iostream=fh, permissive=True)     # (read in its constructor; never closed: close() writes)
-        return np.array(m.data)                              # (its own copy: the bytes are freed after this)
+        m = MrcInterpreter(iostream=fh, permissive=True, header_only=True)
+        return _mrc_frames(m, alloc or np.empty, memoryview(data).nbytes)
 
 
 def _ordinary_strips(tf: 'TiffFile', pages: list, shape: tuple[int, ...], dt: np.dtype) -> bool:

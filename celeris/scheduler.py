@@ -2808,7 +2808,9 @@ def _run_job(project: Project, job, log, auto_select, chain, keys):
     tok = getattr(hold, "token", None)
     try:                                          # from here on the lease goes back however the run ends (setup too)
         with job_chain(tok) if tok is not None else contextlib.nullcontext():
-            return _run_job_held(project, j, chain, log, auto_select, hold)
+            live = any(c.params.get("live") for c in chain)
+            with contextlib.nullcontext() if live else project.job_catalog():
+                return _run_job_held(project, j, chain, log, auto_select, hold)
     finally:
         if hold is not None:
             release_process_holds(hold)

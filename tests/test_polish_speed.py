@@ -8,12 +8,13 @@
 one complex exponential per frequency; the real frames _stored_frames keeps against motion correction's spectra."""
 from typing import Any
 import math
+import threading
 
 import numpy as np
 import pytest
 import torch
 
-from celeris import gpu
+from celeris import gpu, hostcpu
 from celeris import polish as po
 from celeris import preprocess as pp
 from celeris.engine import freqs
@@ -126,8 +127,11 @@ def test_upload_hands_the_movies_over_in_order_and_closes():
     """_Upload (one GPU: the next movie put on the device while the worker is on this one): movies in the pass's order,
     a decoding error raised for its own movie, and close() with movies still waiting (on the CPU: frames stay on
     the host)."""
+    readers = set()
+
     class Reader:
         def get(self, m):
+            readers.add(threading.current_thread())
             if m == 3:
                 raise ValueError("cut short")
             return None, np.full((2, 4, 4), m, np.uint8)
@@ -142,7 +146,7 @@ def test_upload_hands_the_movies_over_in_order_and_closes():
         pass
     assert int(up.get(4)[1][0, 0, 0]) == 4
     up.close()
-    assert not up.t.is_alive()
+    assert len(readers) == 1 and not next(iter(readers)).is_alive()
 
 
 def test_writer_keeps_the_order_and_raises_its_error():
@@ -170,7 +174,7 @@ def test_decoders(monkeypatch, tmp_path):
     import os
     from celeris import engine
     monkeypatch.setattr(os, "sched_getaffinity", lambda pid: set(range(64)), raising=False)
-    monkeypatch.setattr(po, "CGROUP_CPU", ())
+    monkeypatch.setattr(hostcpu, "CGROUP_CPU", ())
     monkeypatch.setattr(engine, "_host_available", lambda: 400e9)
     monkeypatch.setattr(po, "_movie_bytes", lambda path, eer=None: 2e9)
     monkeypatch.delenv("CELERIS_POLISH_READERS", raising=False)
@@ -189,11 +193,11 @@ def test_decoders(monkeypatch, tmp_path):
     monkeypatch.setattr(os, "sched_getaffinity", lambda pid: set(range(64)), raising=False)
     q = tmp_path / "cpu.max"                                    # a cgroup v2 quota of 4 CPUs on a 64-CPU node
     q.write_text("400000 100000\n", encoding="utf-8")
-    monkeypatch.setattr(po, "CGROUP_CPU", ((str(q), 2),))
-    assert po._cpus() == 4 and po._decoders(["cuda:0"], ["m.tif"]) == 2
+    monkeypatch.setattr(hostcpu, "CGROUP_CPU", ((str(q), 2),))
+    assert hostcpu.available() == 4 and po._decoders(["cuda:0"], ["m.tif"]) == 2
     q.write_text("max 100000\n", encoding="utf-8")
-    assert po._cpus() == 64
-    monkeypatch.setattr(po, "CGROUP_CPU", ())
+    assert hostcpu.available() == 64
+    monkeypatch.setattr(hostcpu, "CGROUP_CPU", ())
     monkeypatch.setattr(engine, "_host_available", lambda: 40e9)            # 4 GB movies in 40 GB: 10 / 4 - 2 = 0 -> 2
     monkeypatch.setattr(po, "_movie_bytes", lambda path, eer=None: 4e9)
     assert po._decoders(["cuda:0"], ["m.tif"]) == 2
@@ -213,16 +217,16 @@ def test_cgroup_quota_of_the_process_and_its_parents(tmp_path, monkeypatch):
     for rel, txt in (("batch", "800000 100000"), ("batch/job7", "300000 100000"), ("batch/job7/task", "max 100000")):
         (tmp_path / rel).mkdir(parents=True, exist_ok=True)
         (tmp_path / rel / "cpu.max").write_text(txt + "\n", encoding="utf-8")
-    files = po._cgroup_cpu_files(str(proc), str(tmp_path))
-    monkeypatch.setattr(po, "CGROUP_CPU", files)
-    assert po._cpus() == 3                                                    # job7's quota, not the task's "max"
+    files = hostcpu._cgroup_cpu_files(str(proc), str(tmp_path))
+    monkeypatch.setattr(hostcpu, "CGROUP_CPU", files)
+    assert hostcpu.available() == 3                                                    # job7's quota, not the task's "max"
     proc.write_text("4:cpu,cpuacct:/lsf/job9\n", encoding="utf-8")                              # cgroup v1
     d = tmp_path / "cpu,cpuacct" / "lsf" / "job9"
     d.mkdir(parents=True)
     (d / "cpu.cfs_quota_us").write_text("250000\n", encoding="utf-8")
     (d / "cpu.cfs_period_us").write_text("100000\n", encoding="utf-8")
-    monkeypatch.setattr(po, "CGROUP_CPU", po._cgroup_cpu_files(str(proc), str(tmp_path)))
-    assert po._cpus() == 3                                                    # 2.5 CPUs -> 3
+    monkeypatch.setattr(hostcpu, "CGROUP_CPU", hostcpu._cgroup_cpu_files(str(proc), str(tmp_path)))
+    assert hostcpu.available() == 3                                                    # 2.5 CPUs -> 3
 
 
 def test_device_faults_are_told_from_missing_kernels():
@@ -378,8 +382,11 @@ def test_staged_upload_on_the_gpu():
                                                                                               dtype=np.uint8),
               3: rng.integers(0, 65535, (5, 3001, 3007), dtype=np.uint16)}
 
+    readers = set()
+
     class Reader:
         def get(self, m):
+            readers.add(threading.current_thread())
             return None, movies[m]
     dev = torch.device("cuda")
     up = po._Upload(Reader(), list(movies), dev)
@@ -393,7 +400,7 @@ def test_staged_upload_on_the_gpu():
             del t, busy
     finally:
         up.close()
-    assert not up.t.is_alive()
+    assert len(readers) == 1 and not next(iter(readers)).is_alive()
 
 
 def test_stored_motion_replays_odd_movies_on_motion_corrections_grid():
@@ -457,13 +464,10 @@ def test_track_replay_preserves_batches_and_tails(monkeypatch: pytest.MonkeyPatc
 
 @pytest.mark.parametrize("bi,bw,sign", [(192, 192, -1.), (225, 160, 1.), (224, 159, -1.)])
 def test_fused_cut_exact_and_recovers_partial_output(
-    monkeypatch: pytest.MonkeyPatch, bi: int, bw: int, sign: float,
+    monkeypatch: pytest.MonkeyPatch, bi: int, bw: int, sign: float, triton_device: str,
 ) -> None:
     from celeris import splat
-    dev = gpu.default()
-    arch = gpu.nvidia_arch(dev)
-    if not arch or arch[1] < (8, 0) or not splat.enabled(torch.empty(1, device=dev)):
-        pytest.skip("requires SM80 or newer and Triton")
+    dev = triton_device
     movie = torch.randn(11, 243, 285, device=dev)
     pos = torch.rand(11, 9, 2, device=dev).transpose(0, 1) * 400 - 60
     pos[0] = torch.tensor([0.5, 242.5], device=dev)

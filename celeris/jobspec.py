@@ -289,9 +289,24 @@ def _field_lines(src: list) -> set | None:
             if isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name)}
 
 
+def _settings_source(cls) -> list:
+    """Locate a unique top-level settings class without parsing its entire job module."""
+    if cls.__qualname__ == cls.__name__ and (module := inspect.getmodule(cls)) is not None:
+        # Require the live module binding. Dynamic, nested or repeated definitions
+        # go through inspect's full class lookup. Decorators contain no fields.
+        if vars(module).get(cls.__name__) is cls:
+            source = inspect.getsource(module)
+            pattern = rf"^class[ \t]+{re.escape(cls.__name__)}\b"
+            matches = list(re.finditer(pattern, source, re.MULTILINE))
+            if len(matches) == 1:
+                lines = source[matches[0].start():].splitlines(keepends=True)
+                return "".join(inspect.getblock(lines)).splitlines()
+    return inspect.getsource(cls).splitlines()
+
+
 def _read_own_help(cls) -> dict:
     try:
-        src = inspect.getsource(cls).splitlines()
+        src = _settings_source(cls)
     except (OSError, TypeError):
         return {}
     out, last = {}, None

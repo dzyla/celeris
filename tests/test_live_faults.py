@@ -1035,7 +1035,7 @@ def test_the_chain_reads_one_movie_ahead_in_a_small_memory_limit(tmp_path, monke
     from celeris import gpu
     from celeris import pipeline as pl
     p, imp, mc, pk, ex, folder = _session(tmp_path)
-    pl._movie_size[mc.id] = 0.57e9
+    monkeypatch.setitem(pl._movie_size, mc.path, 570_000_000)
     monkeypatch.setattr(gpu, "_ram", lambda cgroup=True: (60e9, 122e9))
     assert pl._read_depth(p, [p.job(mc.id)])[:2] == (2, 2)
     assert pl.chain_peak_bytes(p, [p.job(mc.id)]) == pytest.approx((pl.CHAIN_BASE_GB + 2 * pl.CHAIN_WORKER_GB) * 1e9
@@ -1421,11 +1421,11 @@ def test_a_movie_whose_later_frames_do_not_fit_a_byte_is_estimated_wide(tmp_path
     a[0] = 7
     a[-1, 3, 3] = 300
     tifffile.imwrite(path, a)
-    pl._movie_size.pop(mc.id, None)
+    pl._movie_size.pop(mc.path, None)
     assert pl._movie_bytes(p, p.job(mc.id)) == a.nbytes
     a[-1, 3, 3] = 200
     tifffile.imwrite(path, a)
-    pl._movie_size.pop(mc.id, None)
+    pl._movie_size.pop(mc.path, None)
     assert pl._movie_bytes(p, p.job(mc.id)) == a.size
 
 

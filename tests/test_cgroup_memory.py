@@ -173,11 +173,11 @@ def test_worker_tiff_decode_drops_its_pages(tmp_path, monkeypatch):
     tifffile.imwrite(p, a)
     seen = []
     real = movieio.drop_cache
-    monkeypatch.setattr(movieio, "drop_cache", lambda path: (seen.append(path), real(path)))
+    monkeypatch.setattr(movieio, "drop_cache", lambda path, keep=0: (seen.append((path, keep)), real(path, keep)))
     name, shape, dt = pl._decode_shm(p)
     shm, frames = pl._open_decoded(name, shape, dt)
     try:
-        assert np.array_equal(frames, a) and seen == [p]
+        assert np.array_equal(frames, a) and seen == [(p, 0)]
     finally:
         del frames
         pl._release(shm)

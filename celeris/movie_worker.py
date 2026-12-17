@@ -3,7 +3,7 @@
 # Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
 # terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
-"""Spawn entry points for movie decoding. Ordinary TIFF workers need no compute runtime."""
+"""Spawn entry points for movie decoding. Ordinary TIFF and MRC workers need no compute runtime."""
 from __future__ import annotations
 
 import os
@@ -68,12 +68,12 @@ def _unreadable(e: BaseException) -> OSError | None:
 
 def _decode_shm(
     path: str, eer_grouping: int = 40, eer_upsampling: int = 1, raw: tuple[str, int] | None = None,
-    movie_read: str | None = None, retain_tiff_bytes: int = 0,
+    movie_read: str | None = None, retain_bytes: int = 0,
 ) -> tuple:
     """Decode into shared memory and return its name, shape and dtype.
 
     Sequential readers supply a shared (name, size) pair. A parallel
-    worker opens the path itself. Only non-TIFF files need preprocess.
+    worker opens the path itself. TIFF and MRC workers need no compute runtime.
     """
     from multiprocessing import shared_memory
     if raw is None:                                  # (a project made on WSL opened on Windows, or the reverse)
@@ -100,17 +100,20 @@ def _decode_shm(
             finally:
                 with suppress(BufferError):
                     blk.close()  # The parent owns the input and unlinks it.
-        elif path.lower().endswith((".tif", ".tiff")):
-            import tifffile
-            with tifffile.TiffFile(path) as tf:
-                frames = movieio.tiff_into(tf, alloc, movieio.tiff_workers(tf))
-                reuse = tf.filehandle.size <= retain_tiff_bytes
-            if not reuse:                            # Polish can read the same TIFF again in its second pass
-                movieio.drop_cache(path)
+        elif path.lower().endswith((".tif", ".tiff", ".mrc", ".mrcs")):
+            try:
+                if path.lower().endswith((".mrc", ".mrcs")):
+                    frames = movieio.read_mrc_movie(path, alloc)
+                else:
+                    import tifffile
+                    with tifffile.TiffFile(path) as tf:
+                        frames = movieio.tiff_into(tf, alloc, movieio.tiff_workers(tf))
+            finally:
+                movieio.drop_cache(path, retain_bytes)
         else:
             from . import preprocess as pp
             frames = pp.read_movie(path, eer_grouping, eer_upsampling, movie_read="parallel")
-        if out is None:  # EER and MRC return arrays of their own.
+        if out is None:  # EER and library fallbacks return their own arrays.
             alloc(frames.shape, frames.dtype)
             out[...] = frames
         del frames

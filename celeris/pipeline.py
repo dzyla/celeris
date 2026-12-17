@@ -30,7 +30,7 @@ import socket
 import threading
 import time
 import zlib
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 import os
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
@@ -806,9 +806,8 @@ def _decode_pool(n: int):
     import multiprocessing as mp
     import sys
     from concurrent.futures import ProcessPoolExecutor
-    from .polish import _cpus
-    # Leave CPU capacity for the job and share the rest across decoder processes.
-    row_workers = max(1, min(8, _cpus() // (2 * n)))
+    from .movieio import reader_threads
+    row_workers = reader_threads(n)
     main = sys.modules["__main__"]
     f = getattr(main, "__file__", None)
     hide = f is not None
@@ -903,43 +902,24 @@ CHAIN_WORKER_GB = 0.4       # each decode worker process (measured 0.35 - 0.47 G
 CHAIN_TIGHT_SHARE = 0.35    # a chain whose usual read-ahead would hold more than this share of the host memory (its
                             # limit) decodes one movie ahead with one worker (_read_depth): replay 10,
                             # a 10 GB limit, five K2 movies decoded at once (5.7 GB) beside the chain's own 2.8 GB
-_movie_size: dict = {}      # MotionCtf job id -> bytes of one decoded movie (_movie_bytes)
+_movie_size: dict[str, int] = {}  # Job paths include the project. Numeric ids alone collide across projects.
 
 
-def _movie_bytes(project: Project, mc: Job) -> float:
-    """Bytes of one decoded movie of the MotionCtf job, from its first movie's header (a TIFF of counts that fit
-    0 - 255, judged on its first, middle and last frame: one byte a pixel, movieio.tiff_into); 0 when it cannot be
-    told."""
-    if mc.id in _movie_size:
-        return _movie_size[mc.id]
-    one = 0.0
-    try:
-        mv = project.movies(project.ancestor(mc, "Import"))
-        p = str(mv["path"].iloc[0]) if len(mv) else None
-        if p and p.lower().endswith((".tif", ".tiff")):
-            import tifffile
-            with tifffile.TiffFile(p) as tf:
-                ser = tf.series[0]
-                dt = np.dtype(ser.dtype)
-                size = dt.itemsize
-                if dt.kind in "ui" and size >= 2 and len(ser.shape) == 3:
-                    from .movieio import sample_byte_counts
-                    if sample_byte_counts(tf):
-                        size = 1
-                one = float(np.prod(ser.shape)) * size
-        elif p and p.lower().endswith((".mrc", ".mrcs")):
-            import mrcfile
-            with mrcfile.open(p, header_only=True, permissive=True) as m:
-                h = m.header
-                one = float(int(h.nx) * int(h.ny) * int(h.nz)) * 2
-        elif p and p.lower().endswith(".eer"):    # the job's fractions (polish._decoded_bytes): a
-            from .polish import _movie_bytes as decoded         # 414-frame Falcon 4i movie in 10 fractions is 0.17 GB,
-            one = float(decoded(p, pp.eer_args(mc.params)))      # not the 1.2 GB assumed when unknown (a 24 GB limit
-                                                                 # fell to one worker and nothing read ahead)
-    except Exception:                                # noqa: BLE001 - an estimate only
-        one = 0.0
+def _movie_bytes(project: Project, mc: Job) -> int:
+    """Estimate the decoded size from the first movie without loading the entire catalog."""
+    from .movieio import decoded_bytes
+
+    if mc.path in _movie_size:
+        return _movie_size[mc.path]
+    imp = project.ancestor(mc, "Import")
+    with project._db() as c:
+        if imp is None:
+            row = c.execute("SELECT path FROM movies ORDER BY id LIMIT 1").fetchone()
+        else:
+            row = c.execute("SELECT path FROM movies WHERE import_job=? ORDER BY id LIMIT 1", (imp.id,)).fetchone()
+    one = decoded_bytes(row[0], mc.params, compact_tiff=True) if row else 0
     if one:
-        _movie_size[mc.id] = one
+        _movie_size[mc.path] = one
     return one
 
 
@@ -962,14 +942,14 @@ def _raw_ahead_bytes(small: str = "") -> float:
 
 
 
-def _motion_tiff_allowance(mc: Job | None, count: int, small: str | bool) -> int:
-    """For a planned Polish, let the OS keep bounded, reclaimable TIFF pages."""
+def _motion_page_allowance(mc: Job | None, count: int, small: str | bool) -> int:
+    """For a planned Polish, let the OS keep bounded, reclaimable movie pages."""
     if (not count or mc is None or small or mc.params.get("live") or mc.params.get("refit_from")
             or os.environ.get("CELERIS_MOTION_PAGES") != "1"):
         return 0
     from .engine import _host_available
-    from .polish import _tiff_page_allowance
-    return _tiff_page_allowance(count, _host_available())
+    from .movieio import page_allowance
+    return page_allowance(count, _host_available())
 
 
 def _read_depth(project: Project, jobs: list[Job]) -> tuple[int, int, str]:
@@ -1171,7 +1151,7 @@ def _follow(project: Project, jobs: list[Job], up: Job, log=print, stop: threadi
     from .project import PER_MOVIE
     t0 = time.time()
     imp = project.ancestor(jobs[0], "Import")
-    n_all = len(project.movies(imp)) if imp is not None else 0
+    n_all = project.movie_count(imp) if imp is not None else 0
     tried: set = set()
     processed, passes, dead_since, st = 0, 0, None, "running"
     log(f"beside {up.name} (running): its {'micrographs' if up.type == 'MotionCtf' else 'picks'} as they come; "
@@ -1249,6 +1229,15 @@ def _input_id(j: Job) -> int:
         return 0
 
 
+
+def _import_ids(project: Project, imp: Job | None) -> list[int]:
+    """Read just the ordered ids for the chain, without building a movie table."""
+    with project._db() as c:
+        if imp is None:
+            return [i for i, in c.execute("SELECT id FROM movies ORDER BY id")]
+        return [i for i, in c.execute("SELECT id FROM movies WHERE import_job=? ORDER BY id", (imp.id,))]
+
+
 def _live_input(project: Project, j: Job) -> tuple[list[int], Job | None]:
     """The movie ids a live movie job may take now, in order, and the job they come from (None: the Import job's
     movies, which the session adds as they land): a MotionCtf the movies of its Import job, a Pick the micrographs its
@@ -1256,7 +1245,7 @@ def _live_input(project: Project, j: Job) -> tuple[list[int], Job | None]:
     files: any process may be writing them)."""
     if j.type == "MotionCtf":
         imp = project.ancestor(j, "Import")
-        return ([int(i) for i in project.movies(imp)["id"]] if imp is not None else []), None
+        return (_import_ids(project, imp) if imp is not None else []), None
     up = project.job(int(j.params[_FOLLOW_KEY[j.type]]))
     return _ids_of(project, up), up
 
@@ -1399,9 +1388,7 @@ _said_limits: dict = {}     # (project, Extract job id) -> the limits_picks_warn
 
 
 def _done_ids(project: Project, j: Job) -> set:
-    from .project import PER_MOVIE
-    with project._db() as c:
-        out = {int(r[0]) for r in c.execute(f"SELECT movie_id FROM {PER_MOVIE[j.type]} WHERE job_id=?", (j.id,))}
+    out = _job_movies(project, j)
     if j.type == "MotionCtf":                        # freed micrographs whose rebuild was asked for: to do again
         from .micfree import rebuild_ids
         out -= rebuild_ids(project, j)
@@ -1434,6 +1421,24 @@ def redo_ids(project: Project, j: Job) -> set:
 
 
 ITEM_KEY = dict(MotionCtf="motion_ctf", Pick="pick", TemplateMatch="pick", Extract="extract")   # (_run's timers)
+
+
+
+def _unfinished_movies(project: Project, jobs: list, movie_ids: list, *, subset: bool) -> list:
+    """Keep the input order. A movie is complete only when every stage has its output."""
+    if not movie_ids:
+        return []
+    with project.batch():
+        # Live passes may request only one movie from a very large project.
+        # Purged outputs require individual checks that their files are back.
+        if subset or any(j.params.get("purged") for j in jobs):
+            return [i for i in movie_ids if not all(project.done(j, i) for j in jobs)]
+        done = _done_ids(project, jobs[0])
+        for j in jobs[1:]:
+            if not done:
+                break
+            done.intersection_update(_done_ids(project, j))
+        return [i for i in movie_ids if i not in done]
 
 
 def _live_note(project: Project, j: Job, state: str, info: dict, force: bool = False):
@@ -2344,8 +2349,9 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
             log(f"[{pj.name}] {pickon.describe(project, den)}")
     if movie_ids is None and ej is not None and ej.params.get("live_snapshot"):
         movie_ids = _ids_of(project, project.job(ej.params["picks"]))
-    if movie_ids is None:                            # the movies of the Import job the chain descends from
-        movie_ids = project.movies(project.ancestor(jobs[0], "Import"))["id"].tolist()
+    subset = movie_ids is not None
+    if not subset:
+        movie_ids = _import_ids(project, project.ancestor(jobs[0], "Import"))
     tk = _takes(project, jobs, movie_ids, log)       # (the micrograph gate, the panel's limits, purged micrographs)
     movie_ids, cj, lgate = tk["ids"], tk["cj"], tk["lgate"]
     if mc is not None:                               # decoded movies a killed job left in /dev/shm (gone processes')
@@ -2369,8 +2375,11 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
         from .ctfrefit import source_paths           # where they are, instead of the movies
         src_paths = source_paths(project, mc)
         movie_ids = [i for i in movie_ids if int(i) in src_paths]
-    todo = [i for i in movie_ids if not all(project.done(j, i) for j in jobs)]
-    paths = pd.Series(src_paths, dtype=object) if refit else project.movies().set_index("id")["path"]
+    todo = _unfinished_movies(project, jobs, movie_ids, subset=subset)
+    paths = src_paths if refit else {}
+    if mc is not None and not refit and todo:
+        with project._db() as c:
+            paths = dict(c.execute("SELECT id, path FROM movies"))
     if mc is not None and not refit and mc.params.get("gain") == ge.ESTIMATE and any(not project.done(mc, i) for i in todo):
         from . import progress as _prog              # the run strip: Gain estimate, then the micrographs (not a
         if _prog.active():                           # silent wait before the first micrograph)
@@ -2427,8 +2436,8 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
     lost: dict = {}                                  # movie -> pools that broke while reading it
     order = {m: n for n, m in enumerate(todo)}       # (the reader's order: the earliest pending one broke the pool)
 
-    allowance = _motion_tiff_allowance(mc, len(paths), small)
-    read_options = dict(retain_tiff_bytes=allowance) if allowance else {}
+    allowance = _motion_page_allowance(mc, len(paths), small)
+    read_options = dict(retain_bytes=allowance) if allowance else {}
 
     def submit(k):
         if lost.get(k, 0) >= 2:                      # skipped as unreadable (the GPU loop logs it)
@@ -2587,9 +2596,44 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
         if fail:                                     # nothing went through: a setting, not a bad file
             raise NoMoviesProcessed(none_read_message(len(skipped), len(todo), why_first))
 
+    # Opt in when reproducing separate jobs that pick from the saved
+    # micrographs. Ordinary chains keep using the live full-precision sum.
+    stored_chain = (not multi and mc is not None and pj is not None and not refit
+                    and not mc.params.get("live") and os.environ.get("CELERIS_CHAIN_STORED") == "1")
+
     def gpu_loop(k, dev, figs, io):                  # one GPU's worker: movies from the reader until it ends
         if multi:
             multigpu.start_device(dev)
+
+        def downstream(i: int, w: Future | None, t: float) -> None:
+            if w is not None and i not in _mem:
+                w.result()                   # (a micrograph not kept in memory is read from its file and row;
+                                             # Curate / the panel's limits judge a row not written yet from
+                                             # the values noted in memory: curate.note_pending)
+            if cj is not None and not curate.accepted(project, cj, i):
+                with lk:
+                    cnt["rejected"] += 1     # left out by the Curate job: no picks, no particles
+                return
+            if lgate is not None and not lgate.accepted(i):
+                return                       # outside the micrograph panel's limits
+            if stored_chain and ej is not None and not project.done(ej, i):
+                # Pick and Extract can share one upload of the saved pixels.
+                _mem[i] = _load_mic(project, mc, i)
+            if pj is not None and int(i) in reuse_picks and project.done(pj, i):
+                pass                         # (kept: its particles keep their uids - remake_forget)
+            elif pj is not None:
+                if gate is not None:
+                    gate.wait(i, halt)
+                process_movie_pick(project, pj, i, log=log, figures=figs, io=io if multi else None)
+                if gate is not None and gate.open and not _shape_open(project, pj):
+                    gate.chosen()
+                t = lap("pick", t)
+            if ej is not None:
+                process_movie_extract(project, ej, i, io=io)
+                t = lap("extract", t)
+            counted(k, figs)
+
+        pending = None
         cur = None
         try:
             while not halt.is_set():
@@ -2603,6 +2647,9 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
                 if item is None:
                     if multi:
                         q.put(None)                  # (the other workers end too)
+                    if pending is not None:
+                        _mem.clear()
+                        downstream(*pending, t)
                     break
                 if isinstance(item, BaseException):
                     raise RuntimeError("reading movies failed") from item
@@ -2631,29 +2678,15 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
                     _release(cur)
                     cur = None
                     w = _mem_write.pop((mc.id, i), None) if mc is not None else None
-                    if w is not None and i not in _mem:
-                        w.result()                   # (a micrograph not kept in memory is read from its file and row;
-                                                     # Curate / the panel's limits judge a row not written yet from
-                                                     # the values noted in memory: curate.note_pending)
-                    if cj is not None and not curate.accepted(project, cj, i):
-                        with lk:
-                            cnt["rejected"] += 1     # left out by the Curate job: no picks, no particles
-                        continue
-                    if lgate is not None and not lgate.accepted(i):
-                        continue                     # outside the micrograph panel's limits: not carried forward
-                    if pj is not None and int(i) in reuse_picks and project.done(pj, i):
-                        pass                         # (kept: its particles keep their uids - remake_forget)
-                    elif pj is not None:
-                        if gate is not None:
-                            gate.wait(i, halt)
-                        process_movie_pick(project, pj, i, log=log, figures=figs, io=io if multi else None)
-                        if gate is not None and gate.open and not _shape_open(project, pj):
-                            gate.chosen()
-                        t = lap("pick", t)
-                    if ej is not None:
-                        process_movie_extract(project, ej, i, io=io)
-                        t = lap("extract", t)
-                    counted(k, figs)
+                    if stored_chain:
+                        # Wait one movie so writing the previous micrograph
+                        # overlaps motion correction of the next one.
+                        _mem.clear()
+                        previous, pending = pending, (i, w)
+                        if previous is None:
+                            continue
+                        i, w = previous
+                    downstream(i, w, t)
                 finally:
                     sf = item = None
                     _release(cur)
@@ -2683,7 +2716,10 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
         pp.low_memory(True)                                                 # livesession _retry)
         log("[memory] low-memory mode: the previous run ran out of GPU memory")
     try:
-        with ThreadPoolExecutor(1) as figs, _Writer() as io:     # one writer: catalog order kept
+        # Standalone extraction can outpace the stack encoder. Overlap one
+        # write with the next cut without queuing whole micrographs of boxes.
+        writer = _Writer(max_pending=1) if set(by) == {"Extract"} and not multi else _Writer()
+        with ThreadPoolExecutor(1) as figs, writer as io:     # one writer: catalog order kept
             if multi:
                 multigpu.warm_up(devs)               # (lazily loaded backend parts, on this thread first)
                 threads = [bgthreads.start(gpu_loop, args=(k, d, figs, io), name=f"movies-gpu{k}", stop=halt.set)
@@ -3001,10 +3037,10 @@ def rebuild(project: Project, job, log=print) -> dict:
     return run(project, [job], log=log)
 
 
-def _job_movies(project: Project, job: Job) -> list[int]:
+def _job_movies(project: Project, job: Job) -> set[int]:
     from .project import PER_MOVIE
     with project._db() as c:
-        return [r[0] for r in c.execute(f"SELECT movie_id FROM {PER_MOVIE[job.type]} WHERE job_id=?", (job.id,))]
+        return {int(r[0]) for r in c.execute(f"SELECT movie_id FROM {PER_MOVIE[job.type]} WHERE job_id=?", (job.id,))}
 
 
 def check_rebuild(project: Project, job) -> Job:
