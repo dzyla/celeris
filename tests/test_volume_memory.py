@@ -69,11 +69,10 @@ def test_real_same_numbers(b, pad, gc, pre):
 
 
 def test_real_same_numbers_in_several_slabs():
-    # a grid larger than one slab of real()'s 16M voxels: G 288 -> slabs of 192 columns
-    dev = _devices()[-1]
-    v = _volume(144, 2, dev, 2)
-    assert int(16e6 // (v.G * v.G)) < v.G
-    assert torch.equal(v.real(), _real_axis0_first(v))
+    for dev in _devices():
+        v = _volume(144, 2, dev, 2, gc=True, pre=True)
+        assert v._fft_slab() < v.G
+        assert torch.equal(v.real(), _real_axis0_first(v))
 
 
 @pytest.mark.parametrize("filt", [False, True])
@@ -239,11 +238,10 @@ def test_refine_pad_own_estimate(monkeypatch):
     assert ab.refine_peak(320, 1, 1, own=True) < ab.refine_peak(320, 1, 2, own=True)
 
 
-def test_packed_solve(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_packed_solve(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, no_kernel_fallback: None) -> None:
     dev = gpu.default()
     if not gpu.nvidia_arch(dev) or not ab.splat.enabled(torch.empty(1, device=dev)):
         pytest.skip("requires NVIDIA Triton")
-    monkeypatch.setattr(gpu, "kernel_fallback", lambda what, e: pytest.fail(str(e)))
     # Nonuniform row ends, empty rows, a signed zero, and a partial final slab.
     a, b = (ab.Volume(256, dev, pad=2, spectrum=False) for _ in range(2))
     a._acc()

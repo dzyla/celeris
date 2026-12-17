@@ -20,6 +20,7 @@ Volumes are (z, y, x) arrays; spectra are rfft2/fftn with norm="forward", as in 
 """
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
 import copy
 import math
 import os
@@ -46,6 +47,9 @@ from .maputil import write_mrc as _save_mrc
 from .fscset import rise_guard
 from .validation import align_shell
 from .validation import ref_shared_shells as vl_shared_shells
+
+if TYPE_CHECKING:
+    from .engine import Classifier2D
 
 try:
     from . import _cpu
@@ -557,6 +561,8 @@ class Volume:
     pad 1. At pad 1.5 those copies fold half a box away (to the image's edges, outside the particle), at 1 and 2 onto
     it."""
 
+    _CHUNK_POINTS = 4_000_000
+
     def __init__(self, b: int, dev, pad: int = 2, ft: torch.Tensor | None = None, pre: bool = False,
                  grid_correct: bool = False, spectrum: bool = True):
         """spectrum=False (and no ft): no spectrum yet - a volume that only receives insertions (another GPU's share
@@ -666,6 +672,15 @@ class Volume:
         x = (torch.arange(self.b, device=self.dev, dtype=torch.float32) - self.b // 2) / self.G
         return torch.special.sinc(x) ** 2
 
+    def _fft_slab(self) -> int:
+        # Bound two complex work buffers to about 32 MiB on CPU to improve cache reuse.
+        elements = 2 << 20 if torch.device(self.dev).type == "cpu" else 16_000_000
+        return max(1, elements // (self.G * self.G))
+
+    @staticmethod
+    def _grid_weights(k: torch.Tensor, start: int, count: int) -> torch.Tensor:
+        return k[start:start + count, None, None] * k[None, :, None] * k[None, None, :]
+
     def set_real(self, vol: torch.Tensor):
         """vol: (b, b, b) real map, centre at b/2. The forward transform axis by axis into the padded grid, in slabs
         (at once it held ~4 G^3 complex arrays). The two intermediate transforms are kept inside the spectrum's own
@@ -676,6 +691,7 @@ class Volume:
         spectrum."""
         b, G, dev = self.b, self.G, self.dev
         vol = vol.to(dev).float()
+        fuse = True
         factors = None
         if self.grid_correct:
             k = self._kernel()
@@ -685,14 +701,12 @@ class Volume:
                 factors = k
             else:
                 vol = vol / (k[:, None, None] * k[None, :, None] * k[None, None, :])
-        s = gpu.limit_batch(dev, max(1, int(16e6 // (G * G))), G * G * 24)
+        s = gpu.limit_batch(dev, self._fft_slab(), G * G * 24)
         self.ft = None
         ft = torch.empty((1, 2, G, G, G), device=dev, memory_format=torch.channels_last_3d)[0] if self.cl else \
             torch.empty((2, G, G, G), device=dev)
         # Both layouts expose the same two float components on the last axis.
         dst = ft.movedim(0, -1)
-
-        fuse = factors is not None
 
         def prepare(src: torch.Tensor, tmp: torch.Tensor, dim: int, start: int) -> None:
             nonlocal fuse
@@ -706,8 +720,7 @@ class Volume:
                     except Exception as e:
                         gpu.kernel_fallback("grid-corrected FFT input", e)
                         fuse = False
-                z = factors[start:start + len(src)]
-                src = src / (z[:, None, None] * factors[None, :, None] * factors[None, None, :])
+                src = src / self._grid_weights(factors, start, len(src))
             buf = tmp if dim == 2 else torch.view_as_real(tmp)
             mid = b // 2
             buf.narrow(dim, 0, b - mid).copy_(src.narrow(dim, mid, b - mid))
@@ -751,7 +764,7 @@ class Volume:
         self.ft = ft
         self.pre = self.grid_correct
 
-    def real(self, slab=None, *, shifted_slab=None) -> torch.Tensor:
+    def real(self, slab=None, *, shifted_slab=None, _workspace=None) -> torch.Tensor:
         """The real-space map (b^3): the inverse transform done axis by axis, keeping only the central b of each
         axis after its transform, in slabs (the whole padded grid at once held ~4 complex G^3 arrays: 4 GB at box 256,
         out of memory beside a refinement). Axes 0 and 1 are transformed together in slabs of axis 2 (they do not mix
@@ -766,26 +779,26 @@ class Volume:
                 and self._window.checked_map is not None):
             return self._window.checked_map.clone()
         support = None
-        if slab is None and self._half is not None:
-            support = self._row_width
-
-            def shifted_slab(start: int, width: int) -> torch.Tensor:
-                return splat.friedel(self._half, start, width, rows=self._row_offsets)
-
-            def slab(kk):  # kernel fallback materializes the full spectrum once
-                return torch.complex(self.ft[0, :, :, kk], self.ft[1, :, :, kk])
-        pack = (slab is None and shifted_slab is None and G >= 256 and G % 2 == 0 and gpu.is_gpu(dev)
-                and self.ft.dtype == torch.float32 and not self.ft.requires_grad)
+        pack = False
         if slab is None and shifted_slab is None:
-            ft = self.ft
-
             def slab(kk):
-                return torch.complex(ft[0][:, :, kk], ft[1][:, :, kk])
+                ft = self.ft  # A failed compact kernel expands the spectrum only once.
+                return torch.complex(ft[0, :, :, kk], ft[1, :, :, kk])
+
+            if self._half is not None:
+                support = self._row_width
+
+                def shifted_slab(start: int, width: int) -> torch.Tensor:
+                    return splat.friedel(self._half, start, width, rows=self._row_offsets)
+            else:
+                ft = self.ft
+                pack = (G % 2 == 0 and ft.dtype == torch.float32 and not ft.requires_grad
+                        and (G >= 64 if ft.device.type == "cpu" else G >= 256 and gpu.is_gpu(dev)))
         idx = (torch.arange(G, device=dev) + G // 2) % G             # ifftshift as an index
         pack_rows = b >= 256 and gpu.nvidia_arch(dev) is not None
         if not pack_rows:
             c = (torch.arange(b, device=dev) - b // 2) % G
-        s = gpu.limit_batch(dev, max(1, int(16e6 // (G * G))), G * G * 24)
+        s = gpu.limit_batch(dev, self._fft_slab(), G * G * 24)
         rows = s
         if shifted_slab is not None and G == 2 * b and b >= 320 and gpu.nvidia_arch(dev):
             # At pad 2 the final axis needs a real b³ output plus a complex
@@ -801,7 +814,9 @@ class Volume:
             s = min(32, (b + 4 * rows) // 128 * 8)
             rows = min(rows, 12)
         mid = b // 2
-        out2 = torch.empty((b, b, G), dtype=torch.complex64, device=dev)
+        out2 = _workspace
+        if out2 is None:
+            out2 = torch.empty((b, b, G), dtype=torch.complex64, device=dev)
         for k in range(0, G, s):                                     # axes 0 and 1, slabs of axis 2
             # After ifftshift both signs of these columns are exactly zero.
             # The first two axes never mix columns.
@@ -869,11 +884,11 @@ class Volume:
         v /= (b * self.pad ** 3)
         if self.grid_correct:
             k = self._kernel()
-            K = k[:, None, None] * k[None, :, None] * k[None, None, :]
-            if self.pre:                                             # undo set_real's pre-correction
-                v *= K
-            else:                                                    # a reconstruction: the splatting's factor
-                v /= K
+            # Undo set_real's pre-correction, or divide out the splatting factor.
+            step = rows if v.device.type == "cpu" else b
+            correct = torch.Tensor.mul_ if self.pre else torch.Tensor.div_
+            for start in range(0, b, step):
+                correct(v[start:start + step], self._grid_weights(k, start, step))
         return v
 
     def shell_index(self) -> torch.Tensor:
@@ -933,7 +948,8 @@ class Volume:
         return q * self.pad
 
     def _stream_reference(
-        self, source: torch.Tensor, k_max: float | None, res_a: float, box_a: float,
+        self, source: torch.Tensor, k_max: float | None = None, res_a: float | None = None,
+        box_a: float | None = None,
     ) -> torch.Tensor | None:
         """Make a projection window and the full low-pass validation map together.
 
@@ -941,9 +957,12 @@ class Volume:
         keep the central cube and immediately invert all frequencies.
         The full G³ spectrum is never resident. A later wider request
         still uses the original source and filter via the ft property.
+        With k_max=None only the filtered real map is needed. A zero
+        radius masks all projection stores in filter_slab. With res_a=None
+        only the unfiltered projection window is needed after masking.
         """
         b, G, dev = self.b, self.G, self.dev
-        radius = math.ceil(k_max * self.pad) + 3
+        radius = 0 if k_max is None else math.ceil(k_max * self.pad) + 3
         if (self.pad != 2 or b % 2 or not 384 <= b <= 512 or 2 * radius > G * 0.8
                 or not self.cl or source.requires_grad or source.is_neg()
                 or source.dtype != torch.float32 or not source.is_contiguous() or source.shape != (b, b, b)
@@ -967,7 +986,7 @@ class Volume:
                 tmp[:, :, G - mid:].copy_(src[:, :, :mid])
             torch.mul(torch.fft.fft(tmp, dim=2), 1. / G, out=rows[i:i + step])
             del tmp
-        weights = _lowpass_weights(self, res_a, box_a).roll(G // 2)
+        weights = source.new_ones(G) if res_a is None else _lowpass_weights(self, res_a, box_a).roll(G // 2)
 
         def filtered(start: int, width: int) -> torch.Tensor:
             # Keep x in inverse FFT order. Centre the spatial inputs on
@@ -989,8 +1008,21 @@ class Volume:
             return ft
 
         self.pre = self.grid_correct
-        checked = self.real(shifted_slab=filtered)
-        self._window = _ReferenceWindow(torch.view_as_real(cube).movedim(-1, 0), source, (res_a, box_a), None)
+        if res_a is None:
+            # Only x columns in [-radius, radius) can contribute to the cube.
+            # Use narrower slabs when the retained cube already exceeds
+            # the (b,b,G) complex workspace. Otherwise cap slabs at 192 MiB.
+            width = 8 if cube.numel() > rows.numel() else 24
+            for start, end in ((0, radius), (G - radius, G)):
+                for k in range(start, end, width):
+                    filtered(k, min(width, end - k))
+            checked = args = None
+        else:
+            # Each forward slab is consumed before real writes that same range.
+            checked = self.real(shifted_slab=filtered, _workspace=rows)
+            args = (res_a, box_a)
+        if radius:
+            self._window = _ReferenceWindow(torch.view_as_real(cube).movedim(-1, 0), source, args, None)
         return checked
 
     def _window_reference(
@@ -1046,10 +1078,7 @@ class Volume:
         if (len(kx) >= 4096 and len(rows) * A.shape[1] >= 1024 and self._projection_storage().dtype == torch.float32
                 and not torch.are_deterministic_algorithms_enabled() and gpu.nvidia_arch(self.dev) is not None):
             flat = self._masked(keep)[0]
-            cached = getattr(self, "_score_order", None)
-            if cached is None or cached[0] is not flat:
-                cached = self._score_order = (flat, self._tile_order(flat, keep.shape[1]).int())
-            order = cached[1]
+            order = self._tile_order(flat, keep.shape[1])
         A = A.to(self.dev)
         ft, origin = checked or self._projection_grid(A, kx, ky)
         return splat.score(ft, A, rows.to(self.dev).long(), q, c2, kx, ky, chk, ex, ey,
@@ -1102,18 +1131,20 @@ class Volume:
         result = torch.view_as_complex(out)
         return result if keep is not None else result.reshape(len(A), self.b, self.b // 2 + 1)
 
-    def project(self, A: torch.Tensor, keep: torch.Tensor | None = None, kz: torch.Tensor | None = None) -> torch.Tensor:
+    def project(self, A: torch.Tensor, keep: torch.Tensor | None = None, kz: torch.Tensor | None = None,
+                *, _checked=None) -> torch.Tensor:
         """Projection spectra at orientations A (n, 3, 3): (n, b, b//2+1), or (n, P) for the frequencies in keep.
         Chunked so that a few million points are sampled at a time (the fused kernel of splat.py: all at once). kz
         ((b, bh), or (P,) with keep; cycles / box): each frequency sampled off the central plane by kz along the beam -
-        a cap of the Ewald sphere (_coords; the torch path)."""
+        a cap of the Ewald sphere (_coords; the torch path). Only pass _checked for a subset of the same
+        angles and frequencies already bounded by _local_window_grid."""
         ft = self._projection_storage()
         if (kz is None and ft is not None and ft.dtype == torch.float32
                 and not (ft.requires_grad or A.requires_grad) and splat.enabled(ft)):
             try:
                 kx, ky, chk = self._kxy(keep)
                 A = A.to(self.dev)
-                ft, origin = self._projection_grid(A, kx, ky)
+                ft, origin = _checked or self._projection_grid(A, kx, ky)
                 out = splat.project(ft, A, kx, ky, chk, origin=origin)
                 if self.cres is not None:
                     out = out * (self.cres.reshape(-1) if keep is None else self._masked(keep)[6])
@@ -1136,7 +1167,7 @@ class Volume:
         else:
             _, _, _, chk, _, P, cr = self._masked(keep)
             chk = chk if cr is None else chk * cr
-        chunk = max(1, 4_000_000 // max(P, 1))
+        chunk = max(1, self._CHUNK_POINTS // max(P, 1))
         for i in range(0, len(A), chunk):
             q = self._coords(A[i:i + chunk], keep, kz)
             g = ((q + G // 2 + 0.5) / G * 2 - 1).reshape(1, len(q), -1, 1, 3)
@@ -1248,11 +1279,16 @@ class Volume:
             self._kcache[kmax] = keep
         return keep
 
-    @staticmethod
-    def _tile_order(flat: torch.Tensor, width: int) -> torch.Tensor:
-        """Pack 8x8 frequency tiles so nearby lanes scatter to nearby voxels."""
-        tile = (flat // (8 * width)) * width + (flat % width) // 8
-        return torch.argsort(tile, stable=True)
+    def _tile_order(self, flat: torch.Tensor, width: int) -> torch.Tensor:
+        """Reuse one 8x8 frequency permutation across batches of the same band."""
+        cached = getattr(self, "_frequency_order", None)
+        if cached is None or cached[0] is not flat or cached[2] != width:
+            tile = (flat // (8 * width)) * width + (flat % width) // 8
+            order = torch.argsort(tile, stable=True)
+            if flat.numel() <= 2**31 - 1:
+                order = order.int()
+            cached = self._frequency_order = (flat, order, width)
+        return cached[1]
 
     def _support_data(self, x, ctf, kmax, *, spatial=False):
         """Band-limited, centred particle spectra shared by the support insertion kernels."""
@@ -1266,7 +1302,7 @@ class Volume:
         if spatial and len(flat) >= 8192:
             # Permute the small index arrays before gathering any particle data.
             order = self._tile_order(flat, keep.shape[1])
-            flat, fxk, fyk, chk, hwk, kx, ky = (v[order] for v in (flat, fxk, fyk, chk, hwk, kx, ky))
+            flat, fxk, fyk, chk, hwk, kx, ky = (v.index_select(0, order) for v in (flat, fxk, fyk, chk, hwk, kx, ky))
         if (cr is None and gpu.uses_cuda(x.device) and x.dtype == torch.complex64 and ctf.dtype == torch.float32
                 and x.shape == ctf.shape and x.shape[1:] == keep.shape and n * flat.numel() >= (1 << 22)
                 and x.device == ctf.device == flat.device and x.is_contiguous() and ctf.is_contiguous()
@@ -1329,9 +1365,9 @@ class Volume:
         kzp = None if kz is None else kz * self.pad
         if P >= 8192 and len(A) >= 32:
             order = self._tile_order(flat, keep.shape[1])
-            flat, kx, ky, chk, hwk = (v[order] for v in (flat, kx, ky, chk, hwk))
+            flat, kx, ky, chk, hwk = (v.index_select(0, order) for v in (flat, kx, ky, chk, hwk))
             if kzp is not None:
-                kzp = kzp[order]
+                kzp = kzp.index_select(0, order)
         chunk = max(1, 16_000_000 // max(P, 1))
         added = False          # a failure after any launch added to acc: the torch path would insert those points again
         try:
@@ -1447,7 +1483,7 @@ class Volume:
         eye = torch.eye(3, device=dev)
         rot = [S for S in ops if not bool((S == eye).all())]
         n_id = len(ops) - len(rot)
-        fused = (src.is_contiguous() and src.dtype == torch.float32 and not src.requires_grad
+        fused = (src.shape[1] == 3 and src.is_contiguous() and src.dtype == torch.float32 and not src.requires_grad
                  and not ops.requires_grad and splat.enabled(src))
         if fused and splat.axial_symmetry(src, rot, G, n_id):
             return
@@ -1718,13 +1754,10 @@ def fsc_weight_mode(weight: str | None = None) -> str:
     return w
 
 
-def _full_weights(n: int, m: torch.Tensor, dev) -> torch.Tensor:
-    """The "full" weights of the rfftn coefficients of an n^3 map selected by m (flat): 2, 1 on kx = 0 (and n / 2)."""
-    wx = torch.full((n // 2 + 1,), 2.0, device=dev)
-    wx[0] = 1.0
-    if n % 2 == 0:
-        wx[-1] = 1.0
-    return wx.expand(n, n, n // 2 + 1).reshape(-1)[m]
+def _full_weights(n: int, offsets: torch.Tensor) -> torch.Tensor:
+    """Count both Friedel mates except at zero and the Nyquist plane."""
+    kx = offsets % (n // 2 + 1)
+    return torch.where((kx == 0) | (2 * kx == n), 1., 2.)
 
 
 def fsc_maps(a: torch.Tensor, b: torch.Tensor, weight: str | None = None) -> torch.Tensor:
@@ -1732,7 +1765,7 @@ def fsc_maps(a: torch.Tensor, b: torch.Tensor, weight: str | None = None) -> tor
     if gpu.large_mps_volume(a.device, a.shape[0]):
         return fsc_maps(a.cpu(), b.cpu(), weight).to(a.device)
     fa, fb = torch.fft.rfftn(a), torch.fft.rfftn(b)
-    return _fsc_spectra(fa, fb, *_fsc_shells(a.shape[0], a.device)[:2], weight=weight)
+    return _fsc_spectra(fa, fb, *_fsc_plan(a, b)[:2], weight=weight)
 
 
 def _rounded_shells(n: int, dev: torch.device | str, dtype: torch.dtype, *,
@@ -1746,17 +1779,21 @@ def _rounded_shells(n: int, dev: torch.device | str, dtype: torch.dtype, *,
     return full.movedim(2, 0).contiguous().movedim(0, 2) if transposed else full
 
 
-def _fsc_shells(n: int, dev: torch.device | str) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-    """(shell of every rfftn voxel of an n^3 map (n, n, n // 2 + 1), long; shells of those inside n // 2 + 1;
-    the mask selecting them, flat): fsc_maps' bookkeeping, made once for several FSCs on one grid."""
-    full = _rounded_shells(n, dev, torch.long)
-    sh = full.reshape(-1)
-    m = sh < n // 2 + 1
-    return sh[m], m, full
+def _fsc_shells(
+    n: int, dev: torch.device | str, full: torch.Tensor | None = None,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Selected shell IDs, flat offsets in logical FFT order and the dense grid."""
+    if full is None:
+        full = _rounded_shells(n, dev, torch.int32 if torch.device(dev).type == "cpu" else torch.long)
+    flat = full.flatten()
+    offsets = torch.nonzero(flat < n // 2 + 1).flatten()
+    if flat.device.type == "cpu" and flat.numel() < 2**31:
+        offsets = offsets.int()
+    return flat.index_select(0, offsets), offsets, full
 
 
 def _fsc_plan(a: torch.Tensor, b: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor | None, torch.Tensor]:
-    """Dense shell IDs for fused sums, otherwise the original selected shells and mask."""
+    """Use dense shell IDs for fused sums or reusable offsets for indexed sums."""
     n = len(a)
     if (n >= 64 and n < 32768 and a.dtype == b.dtype == torch.float32 and not (a.requires_grad or b.requires_grad)
             and gpu.is_gpu(a.device) and not torch.are_deterministic_algorithms_enabled()
@@ -1771,29 +1808,35 @@ def _fsc_spectra(fa: torch.Tensor, fb: torch.Tensor, sh: torch.Tensor, m: torch.
                  weight: str | None = None) -> torch.Tensor:
     """fsc_maps from the two maps' rfftn spectra and _fsc_shells; weight: fsc_weight_mode."""
     n = fa.shape[0]
+    full = fsc_weight_mode(weight) == "full"
     if m is None:
         if (fa.shape == fb.shape == sh.shape and fa.device == fb.device == sh.device
                 and fa.dtype == fb.dtype == torch.complex64 and fa.stride() == fb.stride()
                 and (fa.is_contiguous() or fa.stride() == (n, 1, n*n))
                 and not (fa.is_conj() or fb.is_conj() or fa.requires_grad or fb.requires_grad)):
-            try:
-                sums = splat.fsc_sums(fa, fb, sh, fsc_weight_mode(weight) == "full")
-            except Exception as e:
-                gpu.kernel_fallback("FSC shell sums", e)
-            else:
-                return _fsc_ratio(*sums)
-        m = sh.flatten() < n // 2 + 1
-        sh = sh.flatten()[m].long()
-    fa, fb = fa.reshape(-1)[m], fb.reshape(-1)[m]
-    nb = n // 2 + 1
-    cr, a2, b2 = (fa * fb.conj()).real, fa.abs() ** 2, fb.abs() ** 2
-    if fsc_weight_mode(weight) == "full":
-        w = _full_weights(n, m, fa.device)
-        cr, a2, b2 = cr * w, a2 * w, b2 * w
-    # (spread: ROCm's float atomics on few bins serialise; the sums in the terms' dtype: float64 maps stay float64)
-    cross = gpu.bin_add(torch.zeros(nb, dtype=cr.dtype, device=fa.device), 0, sh, cr)
-    pa = gpu.bin_add(torch.zeros(nb, dtype=a2.dtype, device=fa.device), 0, sh, a2)
-    pb = gpu.bin_add(torch.zeros(nb, dtype=b2.dtype, device=fa.device), 0, sh, b2)
+            with gpu.optional_kernel("FSC shell sums", fallback_on_oom=True):
+                return _fsc_ratio(*splat.fsc_sums(fa, fb, sh, full))
+        sh, m, _ = _fsc_shells(n, fa.device, sh)
+        sh = sh.long()
+
+    # Stream CPU gathers through a bounded working set. Keep accelerator
+    # reductions in one pass so the spread over atomic bins never changes.
+    tile = 1 << 17 if fa.device.type == "cpu" else len(m)
+
+    def add(total: torch.Tensor | None, values: torch.Tensor) -> torch.Tensor:
+        if w is not None:
+            values = values * w
+        if total is None:
+            total = values.new_zeros(n // 2 + 1)
+        return gpu.bin_add(total, 0, ids, values)
+
+    cross = pa = pb = None
+    for ids, offsets in zip(sh.split(tile), m.split(tile)):
+        x, y = (ft.flatten().index_select(0, offsets) for ft in (fa, fb))
+        w = _full_weights(n, offsets) if full else None
+        cross = add(cross, (x * y.conj()).real)
+        pa = add(pa, x.abs().square())
+        pb = add(pb, y.abs().square())
     return _fsc_ratio(cross, pa, pb)
 
 
@@ -2219,6 +2262,12 @@ def relion_corrected_from(k_r: int) -> int:
     return int(k_r) + 2
 
 
+def _fsc_workspace(dev: torch.device | str, voxels: int, buffers: int) -> bool:
+    """Reserve FP32 volumes below the prior peak with four more free for FFT scratch."""
+    return (gpu.max_memory_allocated(dev) - gpu.memory_allocated(dev) >= 4 * buffers * voxels
+            and gpu_free(dev) >= 4 * (buffers + 4) * voxels)
+
+
 def _noise_fft_reader(dev: torch.device, mask: torch.Tensor, count: int) -> Callable[[torch.Tensor], torch.Tensor] | None:
     """Overlap a host draw with the previous draw's phase and mask operations.
 
@@ -2233,8 +2282,7 @@ def _noise_fft_reader(dev: torch.device, mask: torch.Tensor, count: int) -> Call
     # The two input spectra and shell IDs are already live. Allow nine
     # more real volumes for staging, masked spectra and FFT workspace.
     # Keep the driver budget conservative even when blocks are cached.
-    voxels = mask.numel()
-    if gpu.max_memory_allocated(dev) - gpu.memory_allocated(dev) < 36 * voxels or gpu_free(dev) < 52 * voxels:
+    if not _fsc_workspace(dev, mask.numel(), 9):
         return None
     main, side = gpu.current_stream(dev), gpu.stream(dev)
     if side is None:
@@ -2338,6 +2386,8 @@ def _randomised_curves(
                     first[k] = None
                 del masked
     return [total.div_(pairs) for total in totals]
+
+
 
 
 def corrected_masked_fsc(h1: torch.Tensor, h2: torch.Tensor, mask: torch.Tensor, seed: int = 0, parts: bool = False,
@@ -2683,9 +2733,9 @@ def _shell_sum_matrix(n: int, weight: str | None):
     with _NOISE_LOCK:
         if key in _SHELL_SUMS:
             return _SHELL_SUMS[key]
-    sh, m, full = _fsc_shells(n, torch.device("cpu"))
-    cols = torch.nonzero(m).reshape(-1)
-    w = _full_weights(n, m, "cpu") if key[1] == "full" else torch.ones(len(cols))
+    sh, cols, full = _fsc_shells(n, torch.device("cpu"))
+    cols = cols.long()
+    w = _full_weights(n, cols) if key[1] == "full" else torch.ones(len(cols))
     order = torch.argsort(sh, stable=True)
     nb = n // 2 + 1
     crow = torch.zeros(nb + 1, dtype=torch.long)
@@ -2710,11 +2760,10 @@ def more_randomised(fts: list, k0: int, masks: list, shells: tuple, weight, seed
     (_shell_sum_matrix; the float sums of _fsc_spectra in another order: within 1e-7), on a GPU _fsc_spectra."""
     dev = fts[0].device
     have, total = int(have), int(total)
-    full = _fsc_shells(shape[0], dev)[2]
-    hi = full >= k0
+    hi = _rounded_shells(shape[0], dev, torch.int32) >= k0
     amp = [torch.where(hi, ft.abs(), 0) for ft in fts]
     low = [torch.fft.irfftn(torch.where(hi, 0, ft), s=shape) for ft in fts]
-    del full, hi
+    del hi
     S = None if gpu.is_gpu(dev) else _shell_sum_matrix(shape[0], weight)
     ang = iter(extra_phases(tuple(shape), seed, 2 * have, 2 * total))
 
@@ -2768,7 +2817,7 @@ def _mask_key(mask: torch.Tensor) -> tuple:
     first moments alone were not unique: a centred 9 x 9 x 9 cube and a 3 x 9 x 27 slab of ones matched and the slab got
     the cube's floor, 15 % off."""
     import hashlib
-    b = mask.detach().to("cpu", torch.float32).contiguous().numpy().tobytes()
+    b = mask.detach().to("cpu", torch.float32).contiguous().numpy()
     return tuple(mask.shape), hashlib.blake2b(b, digest_size=16).hexdigest()
 
 
@@ -2794,11 +2843,12 @@ def white_fsc_sd(mask: torch.Tensor, ks) -> dict:
         m2 = mask.detach().cpu().double() ** 2
         R = torch.fft.irfftn(torch.fft.rfftn(m2).abs() ** 2, s=m2.shape)
         w0 = float(m2.sum())
-        full = _fsc_shells(n, torch.device("cpu"))[2]
+        del m2
+        full = _rounded_shells(n, "cpu", torch.int32)
         for k in need:
-            h = torch.fft.irfftn((full == k).double(), s=m2.shape) * float(n) ** 3
+            h = torch.fft.irfftn((full == k).double(), s=mask.shape).mul_(float(n) ** 3)
             cnt = float(h.reshape(-1)[0])
-            have[k] = float(torch.sqrt((R * h * h).sum().clamp_min(0))) / max(cnt * w0, 1e-30)
+            have[k] = float(torch.sqrt((R * h).mul_(h).sum().clamp_min(0))) / max(cnt * w0, 1e-30)
             del h
         del R
         _WHITE_SD.clear()
@@ -3710,6 +3760,8 @@ def _class_means(vols, live_, z, half, M, dev):
     return rl_, mean_
 
 
+
+
 def _real_space_constraints(vol: Volume, mask: torch.Tensor, positive: bool, center: bool):
     v = vol.real() * mask
     if positive:
@@ -4125,10 +4177,8 @@ class _IterState:
             self.clf.envelope_a = self.envelope
         torch.set_rng_state(self.rng[0])
         gpu.set_rng_state(self.rng[1], self.dev)
-        out = {k: self._back(v) for k, v in self.s.items()}
-        for k in self.LISTS:
-            out[k] = list(out[k])
-        return out
+        # _back already rebuilds each list, including nested starting maps.
+        return {k: self._back(v) for k, v in self.s.items()}
 
 
 def mask_at_box(mask: torch.Tensor, b: int, dev) -> torch.Tensor:
@@ -4146,14 +4196,24 @@ def _to_box(init, b: int, dev) -> torch.Tensor:
     b1 = r.shape[0]
     if b1 == b:
         return r
-    spectrum = torch.fft.fftn(torch.fft.ifftshift(r))
+    from .voltools import _centered_fft, _center_real
+    spectrum = _centered_fft(r)
     del r
+    resized = _box_spectrum(spectrum, b)
+    del spectrum
+    real = torch.fft.ifftn(resized).real
+    del resized
+    return _center_real(real)
+
+
+def _box_spectrum(spectrum: torch.Tensor, b: int) -> torch.Tensor:
+    """Resize a full complex grid without folding either Nyquist plane."""
+    b1 = len(spectrum)
     if max(b, b1) < 160:
         # On small maps a single centred crop/pad costs fewer launches.
         left = b // 2 - b1 // 2
         centred = F.pad(torch.fft.fftshift(spectrum), (left, b - b1 - left) * 3)
         resized = torch.fft.ifftshift(centred)
-        del centred
     else:
         # Keep frequencies from -floor(n/2) to ceil(n/2)-1. Only the
         # negative Nyquist plane survives for even n. In FFT order these
@@ -4167,8 +4227,7 @@ def _to_box(init, b: int, dev) -> torch.Tensor:
             resized.zero_()
         for block in product(sides, repeat=3):
             resized[block].copy_(spectrum[block])
-    del spectrum
-    return torch.fft.fftshift(torch.fft.ifftn(resized).real)
+    return resized
 
 
 def _start_at(init, b: int, dev) -> torch.Tensor:
@@ -4264,6 +4323,12 @@ def working_box(clf, n_acc: int, n_ft: int, log=print, max_box: int = 0, hint: s
     except AttributeError:                           # (a stand-in that takes no attributes)
         pass
     return b
+
+
+def _batch_ctf(clf: Classifier2D, indices: torch.Tensor, dev: torch.device | str) -> torch.Tensor:
+    """Queue uploads of gathered rows on the consumer stream. Keep downloads synchronous."""
+    rows = clf.ctf_p[indices]
+    return rows.to(dev, non_blocking=rows.device.type == "cpu")
 
 
 def _kband(clf, kmax: float) -> dict:
@@ -5632,7 +5697,7 @@ def particle_sgd(clf, idx: torch.Tensor, t: torch.Tensor, init: Volume, sym: str
         for i in range(0, len(j), 1024):
             jj = j[i:i + 1024]
             x = clf._fetch(jj, dev, bs)
-            ctf = ctf_2d(clf.ctf_p[jj].to(dev), clf.optics, fy, fx, box_a, bfactor=has_bfactor(clf.ctf_p))
+            ctf = ctf_2d(_batch_ctf(clf, jj, dev), clf.optics, fy, fx, box_a, bfactor=has_bfactor(clf.ctf_p))
             tt = t[sel[i:i + 1024].to(dev)]
             xs = x * torch.exp(1j * ph * (fx[None, None, :] * tt[:, 0, None, None] + fy[None, :, None] * tt[:, 1, None, None]))
             for q in range(Ab.shape[1]):
@@ -5741,7 +5806,7 @@ def cross_fit(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, halves, 
         s = sub[i:i + 1024]
         j = idx[s.cpu()]
         x = clf._fetch_align(j, dev, b, **_kband(clf, box_a / res_a))[:, band]
-        ctf = ctf_2d(clf.ctf_p[j].to(dev), clf.optics, fy, fx, box_a, bfactor=has_bfactor(clf.ctf_p))[:, band]
+        ctf = ctf_2d(_batch_ctf(clf, j, dev), clf.optics, fy, fx, box_a, bfactor=has_bfactor(clf.ctf_p))[:, band]
         e_t = torch.exp(-1j * ph * (fxb * t[s, 0, None] + fyb * t[s, 1, None]))
         mdl = torch.empty_like(x)
         for h in (0, 1):
@@ -6164,9 +6229,9 @@ LOCAL_SHIFT_MIN_PX = 0.25  # local translation grid follows angular sampling dow
 
 
 def _subpixel_pose_terms(x, projection, ctf, phase, delta, fx, fy, ph, weights):
-    """Phase and weighted cross term at the interpolated shift, for noise and contrast estimation."""
+    """Interpolate the shift. Posterior scale estimates omit the single-pose cross term."""
     phase = phase * torch.exp(-1j * ph * (fx * delta[:, 0, None] + fy * delta[:, 1, None]))
-    cross = (x.conj() * projection * ctf * phase * weights).real.sum(1)
+    cross = None if weights is None else (x.conj() * projection * ctf * phase * weights).real.sum(1)
     return phase, cross
 
 

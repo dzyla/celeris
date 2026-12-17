@@ -550,7 +550,7 @@ def _build():
 
     @triton.jit
     def _score_tile_kernel(cross_ptr, pw_ptr, ft_ptr, a_ptr, rows_ptr, q_ptr, c2_ptr, kx_ptr, ky_ptr, chk_ptr,
-                           exr_ptr, exi_ptr, eyr_ptr, eyi_ptr, J, NT, P, G, half_g, sc, sz, sy, sx,
+                           exr_ptr, exi_ptr, eyr_ptr, eyi_ptr, J, NT, P, G, half_g, origin, sc, sz, sy, sx,
                            JT: tl.constexpr, BLOCK: tl.constexpr):
         # _score_kernel's sums with JT orientations of one row per program: the row's frequencies, q, c2 and the
         # shift phases are read once per block of frequencies for all JT slices (one program per orientation read
@@ -592,9 +592,9 @@ def _build():
             fx = qx - x0f
             fy = qy - y0f
             fz = qz - z0f
-            x0 = x0f.to(tl.int64)
-            y0 = y0f.to(tl.int64)
-            z0 = z0f.to(tl.int64)
+            x0 = x0f.to(tl.int64) - origin
+            y0 = y0f.to(tl.int64) - origin
+            z0 = z0f.to(tl.int64) - origin
             pr = tl.zeros((JT, BLOCK), dtype=tl.float32)
             pi = tl.zeros((JT, BLOCK), dtype=tl.float32)
             for dz in tl.static_range(2):
@@ -1165,7 +1165,7 @@ def score(ft: torch.Tensor, A: torch.Tensor, rows: torch.Tensor, q: torch.Tensor
            torch.view_as_real(q.resolve_conj().contiguous()), c2.float().contiguous(),
            kx.float().contiguous(), ky.float().contiguous(), chk.float().contiguous(),
            exr[:, 0].contiguous(), exr[:, 1].contiguous(), eyr[:, 0].contiguous(), eyr[:, 1].contiguous(),
-           J, nt, P, ft.shape[-1], float(ft.shape[-1] // 2), sc, sz, sy, sx, JT=jt, BLOCK=blk, num_warps=nw)
+           J, nt, P, ft.shape[-1], float(ft.shape[-1] // 2 + origin), origin, sc, sz, sy, sx, JT=jt, BLOCK=blk, num_warps=nw)
         return cross, pw
     go = gpu.launch(_K["score"], (R * J,), cross.device)
     go(cross, pw, ft, A.float().contiguous(), rows.contiguous(),

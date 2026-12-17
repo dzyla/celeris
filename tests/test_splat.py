@@ -740,6 +740,13 @@ def test_projection_window_preserves_coordinates_and_fallback(
             ordinary = fn(angles[:, 0], keep, *args_)
             cached = fn(angles[:, 0], keep, *args_, grid)
             assert all(torch.equal(a, b) for a, b in zip(ordinary, cached))
+    # Re-projecting winners (or multiple marginal poses) must not repeat
+    # the GPU-to-host bounds check already done for the full angle table.
+    for subset in (angles[:, 0, 0], angles[:, 0, :2].flatten(0, 1)):
+        expected_subset = v.project(subset, keep)
+        with monkeypatch.context() as patch:
+            patch.setattr(v, "_window_grid", lambda *args: pytest.fail("rechecked a validated subset"))
+            assert torch.equal(v.project(subset, keep, _checked=grids[0]), expected_subset)
     assert ab._local_window_grid(refs, keep, 2 * poses, rotations, 2) == (None, (None, None))
     assert ab._local_window_grid(refs, keep, poses, rotations, n) == (None, (None, None))
     assert v._window is not None
@@ -806,3 +813,46 @@ def test_chunked_shift_ties_and_tail(kernels: str) -> None:
     assert torch.equal(power, saved)
     torch.testing.assert_close(scores, expected.values, rtol=0, atol=0, equal_nan=True)
     assert torch.equal(offsets.long(), expected.indices)
+
+
+@pytest.mark.parametrize("dtype", [torch.complex64, torch.complex128])
+def test_complex_power_preserves_separate_rounding(dtype: torch.dtype, monkeypatch: pytest.MonkeyPatch) -> None:
+    dev = gpu.default()
+    x = torch.randn(3, 5, 257, dtype=dtype, generator=torch.Generator().manual_seed(121)).to(dev)
+    if gpu.sm80_or_newer(x.device) and splat.enabled(x):
+        monkeypatch.setattr(gpu, "kernel_fallback", lambda name, exc: pytest.fail(str(exc)))
+    for view in (x, x.transpose(0, 1), x[:, :, :0], x.detach().requires_grad_()):
+        expected = torch.view_as_real(view).square().sum(-1)
+        got = splat.complex_power(view)
+        assert torch.equal(got, expected)
+        if view.requires_grad:
+            assert torch.equal(torch.autograd.grad(got.sum(), view)[0], 2 * view)
+    if dtype == torch.complex64 and gpu.sm80_or_newer(x.device) and splat.enabled(x):
+        # Exercise the fused path above its launch threshold with a partial final block.
+        large = x.repeat(2177, 1, 1)
+        assert torch.equal(splat.complex_power(large), torch.view_as_real(large).square().sum(-1))
+
+
+@pytest.mark.parametrize("shared", [True, False])
+def test_score_inputs(shared: bool, no_kernel_fallback: None) -> None:
+    dev = gpu.default()
+    gen = torch.Generator(device=dev).manual_seed(28)
+    def rand(shape: tuple[int, ...], dtype: torch.dtype = torch.float32) -> torch.Tensor:
+        return torch.randn(shape, device=dev, generator=gen, dtype=dtype)
+
+    shape = (7, 513)
+    x, phase = rand(shape, torch.complex64), rand(shape, torch.complex64)
+    ctf, inv = rand(shape), rand(shape[1:] if shared else shape)
+    weight = ctf * inv
+    for view in (x, x.conj(), x.detach().requires_grad_()):
+        q, power = splat.score_inputs(view, phase, ctf, inv)
+        assert torch.equal(q, view.conj() * phase * weight)
+        assert torch.equal(power, ctf * weight)
+        assert q.requires_grad == view.requires_grad
+    if gpu.sm80_or_newer(x.device) and splat.enabled(x, score=True):
+        # Cross the fusion threshold with a partial block and both weight layouts.
+        x, phase, ctf = (v.repeat(1, 2337) for v in (x, phase, ctf))
+        inv = inv.repeat(2337) if shared else inv.repeat(1, 2337)
+        q, power = splat.score_inputs(x, phase, ctf, inv)
+        assert torch.equal(q, x.conj() * phase * (ctf * inv))
+        assert torch.equal(power, ctf * (ctf * inv))
