@@ -30,17 +30,7 @@ import torch
 import torch.nn.functional as F
 from scipy import ndimage
 
-
-def _lowpass(v: torch.Tensor, apix: float, res_a: float) -> torch.Tensor:
-    """Smooth low-pass (cosine edge over 10 % of the frequency) of a real map to res_a."""
-    n = v.shape[0]
-    k = torch.fft.fftfreq(n, device=v.device) / apix
-    kz = torch.fft.rfftfreq(n, device=v.device) / apix
-    kk = torch.sqrt(k[:, None, None] ** 2 + k[None, :, None] ** 2 + kz[None, None, :] ** 2)
-    k0 = 1.0 / res_a
-    w = torch.clamp((kk - 0.9 * k0) / (0.2 * k0), 0, 1)
-    f = 0.5 * (1 + torch.cos(math.pi * w))
-    return torch.fft.irfftn(torch.fft.rfftn(v) * f, s=v.shape)
+from .mapfilter import cosine_lowpass as _lowpass
 
 
 def _resize(v: torch.Tensor, n: int) -> torch.Tensor:

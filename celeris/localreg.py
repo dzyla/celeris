@@ -60,6 +60,7 @@ from functools import cache, partial
 import torch
 
 from . import gpu, splat
+from .mapfilter import rfft_radius as _kk
 
 LO_A = 25.0          # bands coarser than this (A): the global weight, no local decision (every region has signal there)
 BAND_RATIO = 2 ** 0.25    # centre frequency ratio of neighbouring bands (a quarter octave)
@@ -73,13 +74,6 @@ CHI2_MEDIAN = 0.45494   # median of chi^2 with 1 degree of freedom
 # volume in a beta-gal box-450 Refine3D); CELERIS_LOCALREG_CROP=0: off
 CROP_BANDS = os.environ.get("CELERIS_LOCALREG_CROP", "1").strip().lower() not in ("0", "off", "no", "false")
 MIN_NOISE_VOXELS = 2000
-
-
-def _kk(n: int, dev) -> torch.Tensor:
-    """|k| (cycles per box) on the rfftn grid of an n^3 map."""
-    k = torch.fft.fftfreq(n, device=dev) * n
-    kz = torch.fft.rfftfreq(n, device=dev) * n
-    return torch.sqrt(k[:, None, None] ** 2 + k[None, :, None] ** 2 + kz[None, None, :] ** 2)
 
 
 def band_centres(n: int, apix: float, k_top: float, lo_a: float = LO_A, ratio: float = BAND_RATIO) -> list:
@@ -117,23 +111,27 @@ def band_filter(kk: torch.Tensor, ks: list, j: int, u: torch.Tensor | None = Non
 
 def _gauss_spec(kk: torch.Tensor, n: int, sigma_px: float) -> torch.Tensor:
     """The spectrum of a normalised Gaussian of sigma voxels (periodic box)."""
-    return torch.exp(-2 * (math.pi * sigma_px * kk / n) ** 2)
+    return (math.pi * sigma_px * kk).div_(n).square_().mul_(-2).exp_()
 
 
 def _masked_power(
     yn: torch.Tensor, mask: torch.Tensor | None, iv: torch.Tensor | None, mask_squared: torch.Tensor | None,
     norm: float = 1.0,
+    *, fused: bool = True,
 ) -> torch.Tensor:
     """Consume a disposable band. An omitted mask square requests fused weighting."""
-    if (mask_squared is None and yn.dtype == torch.float32 and yn.numel() < 2**31
-            and all(t is None or (t.shape == yn.shape and t.is_contiguous() and not t.requires_grad)
+    if (fused and mask_squared is None and yn.dtype == torch.float32 and yn.numel() < 2**31
+            and all(t is None or (t.dtype == yn.dtype and t.shape == yn.shape
+                                  and t.is_contiguous() and not t.requires_grad)
                     for t in (yn, mask, iv))):
         with gpu.optional_kernel("masked noise power", fallback_on_oom=True):
             splat.masked_power_inplace(yn, mask, iv, norm)
             return yn
     if norm != 1.0:
-        yn = yn * norm
-    power = yn * yn if iv is None else yn * yn * iv
+        yn = yn * norm if yn.requires_grad else yn.mul_(norm)
+    power = yn.square_() if mask_squared is None and not yn.requires_grad else yn.square()
+    if iv is not None:
+        power = power * iv
     if mask is None:
         return power
     return power * (mask * mask if mask_squared is None else mask_squared)
@@ -145,15 +143,19 @@ def _band_layout(ft: torch.Tensor, n: int, limit: int = 2 ** 30) -> bool:
             and ft.shape == (n, n, n // 2 + 1) and (ft.is_contiguous() or ft.stride() == (n, 1, n * n)))
 
 
-def _smooth_spectrum(ft: torch.Tensor, kk: torch.Tensor | None, n: int, sigma_px: float, fused: bool) -> torch.Tensor:
+def _smooth_spectrum(
+    ft: torch.Tensor, kk: torch.Tensor | None, n: int, sigma_px: float, fused: bool,
+    k2: torch.Tensor | None = None,
+) -> torch.Tensor:
     """Consume a fresh rfftn result. No other reader needs its unfiltered values."""
     if fused and (kk is None or kk.dtype == torch.float32) and _band_layout(ft, n):
         with gpu.optional_kernel("local Gaussian smoothing", fallback_on_oom=True):
-            splat.gaussian_inplace(ft, n, math.pi * sigma_px)
+            splat.gaussian_inplace(ft, n, math.pi * sigma_px, k2)
             return ft
     if kk is None:
         kk = _kk(n, ft.device)
-    return ft * _gauss_spec(kk, n, sigma_px)
+    weight = _gauss_spec(kk, n, sigma_px)
+    return ft.mul_(weight) if weight.dtype == ft.real.dtype and not ft.requires_grad else ft * weight
 
 
 def effective_samples(phi: torch.Tensor, n: int, sigma_px: float, kk: torch.Tensor) -> float:
@@ -176,14 +178,9 @@ BAND_K_MAX = 512
 
 def band_samples(phi: torch.Tensor | None, kk: torch.Tensor | None, ks: list, j: int, n: int, sigma_px: float,
                  *, make_filter=None, device=None, make_grid=None) -> float:
-    """effective_samples of band j of ks (phi = band_filter(kk, ks, j)) with a window of sigma_px, computed once per
-    process: it depends only on the grid and the band (not on the map), and local_regularise needs it for every band
-    of both halves in every iteration (two n^3 inverse FFTs and a sum each: ~20 ms at box 450, 220 calls in a
-    7-iteration beta-gal Refine3D). band_filter's band j is set by k_0, the ratio, j and whether it is the last band,
-    so a lower k_top shares the rest; the grid's and the band's dtypes are part of the key (float64 differs in the 7th
-    digit). Threads that miss the same key at once compute it once (the others wait); the memo holds BAND_K_MAX.
-    With phi=None, make_filter builds a grid-dtype band only on a cache miss. With kk=None the
-    fused path also builds its FP32 frequency grid only on a miss."""
+    """Cache effective sample counts across halves and iterations, building missing grids and filters lazily.
+    A band's shape depends on the first centre, ratio, index and last-band flag, so different cutoffs can
+    share interior bands. Both dtypes affect rounding. Concurrent misses share one computation per key."""
     ratio = ks[1] / ks[0] if len(ks) > 1 else 2.0
     device = kk.device if kk is not None else device
     grid_dtype = kk.dtype if kk is not None else torch.float32
@@ -252,39 +249,35 @@ def _resize_band(ft: torch.Tensor, n: int) -> torch.Tensor | None:
     return None
 
 
+def _copy_band(src: torch.Tensor, dst: torch.Tensor, h: int) -> torch.Tensor:
+    """Copy the four wrapped quadrants and the nonnegative last axis without index grids."""
+    for a in (slice(h), slice(-h, None)):
+        for b in (slice(h), slice(-h, None)):
+            dst[a, b, :h + 1].copy_(src[a, b, :h + 1])
+    return dst
+
+
 def _crop(F: torch.Tensor, m: int) -> torch.Tensor:
-    """An rfftn spectrum of an n^3 map cut to the frequencies of an m^3 grid (m even, m <= n), its Nyquist planes
-    (+-m / 2 on any axis) zero: a symmetric low-pass of a map that is not band-limited (one of +-m / 2 alone broke the
-    spectrum's Hermitian symmetry); a band-limited map is unchanged."""
-    n = F.shape[0]
-    if m >= n:
+    """Cut to an even grid. Zero all three Nyquist planes to preserve Hermitian symmetry."""
+    if m >= len(F):
         return F
     resized = _resize_band(F, m)
     if resized is not None:
         return resized
     h = m // 2
-    idx = torch.cat([torch.arange(h, device=F.device), torch.arange(n - h, n, device=F.device)])
-    # Select both axes together. Avoid the two intermediate full-width slabs.
-    out = F[idx[:, None], idx[None, :], :h + 1]
-    out[h] = 0
-    out[:, h] = 0
-    out[:, :, h] = 0
+    out = _copy_band(F, F.new_empty((2 * h, 2 * h, h + 1)), h)
+    out[h] = out[:, h] = out[:, :, h] = 0
     return out
 
 
 def _pad(F: torch.Tensor, n: int) -> torch.Tensor:
-    """_crop's inverse: an m^3 grid's rfftn spectrum placed in an n^3 grid's (zeros beyond)."""
-    m = F.shape[0]
-    if m >= n:
+    """Embed the spectrum in zeros, keeping the negative Nyquist planes of the wrapped axes."""
+    if len(F) >= n:
         return F
     resized = _resize_band(F, n)
     if resized is not None:
         return resized
-    h = m // 2
-    idx = torch.cat([torch.arange(h, device=F.device), torch.arange(n - h, n, device=F.device)])
-    out = F.new_zeros((n, n, n // 2 + 1))
-    out[idx[:, None], idx[None, :], :h + 1] = F
-    return out
+    return _copy_band(F, F.new_zeros((n, n, n // 2 + 1)), len(F) // 2)
 
 
 # cuFFT can choose a different reduction order for a shorter batch.
@@ -299,10 +292,7 @@ def _pruned_inverse(ft: torch.Tensor, n: int, lib: Any) -> torch.Tensor:
     # Fill only the h+1 occupied planes. As in _pad, the wrapped axes
     # retain their negative Nyquist samples.
     planes = ft.new_zeros((h + 1, n, n))
-    src = ft.movedim(2, 0)
-    for a in (slice(h), slice(-h, None)):
-        for b in (slice(h), slice(-h, None)):
-            planes[:, a, b] = src[:, a, b]
+    _copy_band(ft, planes.movedim(0, 2), h)
     xy = torch.fft.ifft2(planes, norm="forward")
     del planes
     rows = ft.new_empty((n, n, n // 2 + 1))
@@ -344,7 +334,7 @@ def _try_pruned_inverse(ft: torch.Tensor, n: int) -> torch.Tensor | None:
 
 def _resample(F: torch.Tensor, n: int, m: int) -> torch.Tensor:
     """The real map of spectrum F (rfftn of an n^3 map, or already cut) on the m^3 grid: Fourier-cropped, values kept."""
-    return torch.fft.irfftn(_crop(F, m), s=(m, m, m)) * (m / n) ** 3
+    return torch.fft.irfftn(_crop(F, m), s=(m, m, m)).mul_((m / n) ** 3)
 
 
 def noise_region(n: int, dev, mask: torch.Tensor | None = None, diameter_px: float = 0.0,
@@ -353,13 +343,11 @@ def noise_region(n: int, dev, mask: torch.Tensor | None = None, diameter_px: flo
     outside the particle's sphere - and inside a sphere of `cover` x the box (the images' window covers it; the box
     corners and edges are left out)."""
     r = torch.arange(n, device=dev, dtype=torch.float32) - n // 2
-    rr = torch.sqrt(r[:, None, None] ** 2 + r[None, :, None] ** 2 + r[None, None, :] ** 2)
+    rr = (r[:, None, None] ** 2 + r[None, :, None] ** 2 + r[None, None, :] ** 2).sqrt_()
     inside = rr < cover * n
     if mask is not None:
         return inside & (mask.to(dev).float() < 1e-3)
-    if diameter_px > 0:
-        return inside & (rr > 0.5 * diameter_px + 3.0)
-    return inside & (rr > 0.35 * n)
+    return inside & (rr > (0.5 * diameter_px + 3.0 if diameter_px > 0 else 0.35 * n))
 
 
 def _snr_ratio(weights, fsc, k: float, rho_max: float = 20.0) -> float:
@@ -396,18 +384,22 @@ def _shell_weight(kk: torch.Tensor, f, fused=False) -> torch.Tensor:
     i0 = kk.floor().long().clamp(max=len(w) - 1)
     a = kk - i0
     out = w[i0] * (1 - a) + w[(i0 + 1).clamp(max=len(w) - 1)] * a
-    return torch.where(kk < len(w) - 1, out, torch.zeros_like(out))
+    return out.masked_fill_(~(kk < len(w) - 1), 0)
 
 
-def _gain_indices(mask: torch.Tensor | None, x: torch.Tensor) -> torch.Tensor | None:
+def _gain_indices(mask: torch.Tensor | None, x: torch.Tensor, *, empty_is_all: bool = True) -> torch.Tensor | None:
     """Flat offsets in boolean selection order. None averages the whole volume."""
     if mask is None:
         return None
-    indices = (mask.flatten() > 0.5).nonzero().flatten()
-    if not len(indices) or len(indices) == mask.numel():
+    indices = _offsets(mask > 0.5, x)
+    if (empty_is_all and not len(indices)) or len(indices) == mask.numel():
         return None
+    return indices
+
+
+def _offsets(mask: torch.Tensor, x: torch.Tensor) -> torch.Tensor:
     dtype = torch.int32 if gpu.uses_cuda(x.device) and mask.numel() < 2**31 else torch.long
-    return indices.to(device=x.device, dtype=dtype)
+    return mask.flatten().nonzero().flatten().to(device=x.device, dtype=dtype)
 
 
 def _band_resolution(indices: torch.Tensor | None, ks: list, box_a: float) -> torch.Tensor:
@@ -485,7 +477,7 @@ def local_regularise(x: torch.Tensor, apix: float, res_a: float, h: torch.Tensor
 
     # Compute cache misses with one shared grid, before allocating any spectra.
     samples = None
-    if fused and noise == "fsc":
+    if fused:
         sample_grid = cache(partial(_kk, n, dev))
         samples = {j: band_samples(None, None, ks, j, n, window * n / ks[j],
                                    make_filter=filter_at, device=dev, make_grid=sample_grid)
@@ -512,9 +504,10 @@ def local_regularise(x: torch.Tensor, apix: float, res_a: float, h: torch.Tensor
         if info is not None:
             info["noise_from"] = "solvent: the FSC is the unmasked fallback of a mask too tight for the mask correction"
     if noise == "solvent" or full_report:
-        region = noise_region(n, dev, mask, diameter_a / apix if diameter_a else 0.0)
-        if int(region.sum()) < MIN_NOISE_VOXELS:          # a mask filling the box: the outer shell of the covered sphere
-            region = noise_region(n, dev, None, 0.0)
+        # Every band samples the same voxels in row-major order.
+        region = _offsets(noise_region(n, dev, mask, diameter_a / apix if diameter_a else 0.0), x)
+        if region.numel() < MIN_NOISE_VOXELS:
+            region = _offsets(noise_region(n, dev), x)
     if noise == "fsc":
         mk = mask.to(dev).float()
         m2 = mk * mk
@@ -547,37 +540,46 @@ def local_regularise(x: torch.Tensor, apix: float, res_a: float, h: torch.Tensor
         # full-size noise bands instead of keeping another volume live.
         m2 = None
 
-    products = (fused and noise == "fsc" and len(ks) > 1 and all(_band_layout(ft, n) for ft in (Fh, Fx, Fm))
-                and noise_curve.ndim == 1 and len(noise_curve) > 0 and not noise_curve.requires_grad)
+    products = fused and len(ks) > 1 and _band_layout(Fh, n) and _band_layout(Fx, n)
+    if products and noise == "fsc":
+        products = (_band_layout(Fm, n) and noise_curve.ndim == 1
+                    and len(noise_curve) > 0 and not noise_curve.requires_grad)
+        noise_curve = noise_curve.contiguous()
     # Fused products and Gaussian smoothing derive radii from one-dimensional
     # coordinates. Only the torch path needs a persistent dense grid.
     kk = None if products else _kk(n, dev)
-    if products:
-        k2 = (torch.fft.fftfreq(n, device=dev, dtype=torch.float32) * n).square()
-        noise_curve = noise_curve.contiguous()
+    k2 = splat.squared_axis(n, dev) if products else None
 
-    def product(ft: torch.Tensor, phi: torch.Tensor | None, j: int, with_noise: bool = False) -> torch.Tensor:
-        """Apply the low-band weight, a noise share, or just the band."""
+    def product(
+        ft: torch.Tensor, phi: torch.Tensor | None, j: int, with_noise: bool = False,
+        *, grid: torch.Tensor | None = None, axis: torch.Tensor | None = k2,
+    ) -> torch.Tensor:
+        """Use the same radial band and noise weights on cropped and full grids."""
         nonlocal nshare, products, kk
         if products:
             curve = noise_curve if with_noise else None
-            if j == 0:
+            if j == 0 and low_curve is not None:
                 curve = _weight_curve(low_curve, dev).contiguous()
                 if curve.ndim != 1 or not len(curve) or curve.requires_grad:
                     grid = _kk(n, dev)
                     return ft * filter_at(grid, j) * _shell_weight(grid, low_curve, fused)
             try:
-                return splat.band_product(ft, k2, ks[0], math.log(ks[1] / ks[0]), j, j == len(ks) - 1, curve)
+                return splat.band_product(ft, axis, ks[0], math.log(ks[1] / ks[0]), j,
+                                          j == len(ks) - 1, curve)
             except Exception as exc:
                 gpu.kernel_fallback("local band product", exc)
                 products = False
                 kk = _kk(n, dev)
-        result = ft * (filter_at(kk, j) if phi is None else phi)
+        if grid is None:
+            grid = kk if len(ft) == n else _kk(len(ft), dev)
+        result = ft * (filter_at(grid, j) if phi is None else phi)
         if j == 0 and low_curve is not None:
-            return result * _shell_weight(kk, low_curve, fused)
+            return result * _shell_weight(grid, low_curve, fused)
         if with_noise:
+            if len(ft) != n:
+                return result * _nshare(grid)
             if nshare is None:
-                nshare = _nshare(kk)
+                nshare = _nshare(grid)
             result = result * nshare
         return result
 
@@ -596,6 +598,7 @@ def local_regularise(x: torch.Tensor, apix: float, res_a: float, h: torch.Tensor
         curves = tuple(torch.as_tensor(c).float().cpu() for c in curves)
     gain_indices = _gain_indices(mask, x) if need_gain else None
 
+    reuse = build_map and Fx is Fh
     bands = []
     for j in range(1, len(ks)):
         phi = None if products else filter_at(kk, j)
@@ -603,27 +606,34 @@ def local_regularise(x: torch.Tensor, apix: float, res_a: float, h: torch.Tensor
         K = samples[j] if samples is not None else band_samples(phi, kk, ks, j, n, sig_px)
         # Let the gain kernel normalize disposable inverse FFTs while
         # reading them. Keep FFT and crop scales separately rounded.
-        defer = (fused and products and gain == "wiener" and power == 1
+        defer = (noise == "fsc" and fused and products and gain == "wiener" and power == 1
                  and (iv is None or (iv.dtype == torch.float32 and not iv.requires_grad)))
         norm = "forward" if defer else "backward"
         power_norm = 1.0 / n**3 if defer else 1.0
         band_norm = 1.0
         mj = grids.get(j, n)
         yx = None
+        axis = k2
         if mj < n:
             # The cropped band is below half the grid Nyquist frequency, so
             # its square fits too. Estimate noise with the cropped mask power.
             c_ = (mj / n) ** 3
-            kc = _kk(mj, dev)
-            phic = filter_at(kc, j)
+            # Share one frequency axis between both products and smoothing.
+            axis = splat.squared_axis(mj, dev) if products else None
+            kc = None if products else _kk(mj, dev)
+            phic = None if products else filter_at(kc, j)
             ivc = None if Fi_c is None else _resample(Fi_c, n, mj)
-            yh = torch.fft.irfftn(_crop(Fh, mj) * phic, s=(mj,) * 3) * c_
-            e = yh * yh if ivc is None else yh * yh * ivc
-            del yh
-            yn = torch.fft.irfftn(_crop(Fm, mj) * phic * _nshare(kc), s=(mj,) * 3) * c_
-            yn2 = yn * yn if ivc is None else yn * yn * ivc
+
+            def cropped_power(ft: torch.Tensor, with_noise: bool) -> torch.Tensor:
+                band = product(_crop(ft, mj), phic, j, with_noise, grid=kc, axis=axis)
+                y = torch.fft.irfftn(band, s=(mj,) * 3)
+                del band
+                return _masked_power(y, None, ivc, None, c_, fused=fused)
+
+            e = cropped_power(Fh, False)
+            yn2 = cropped_power(Fm, True)
             N = float((yn2 * _resample(F2_c, n, mj)).mean()) / max(m2_mean, 1e-12)
-            del yn, yn2, ivc, phic
+            del yn2, ivc, phic
             if j == last_crop:
                 del F2_c, Fi_c
         else:
@@ -631,30 +641,29 @@ def local_regularise(x: torch.Tensor, apix: float, res_a: float, h: torch.Tensor
                 yn = torch.fft.irfftn(product(Fm, phi, j, with_noise=True), s=x.shape, norm=norm)
                 N = float(_masked_power(yn, mk, iv, m2, power_norm).sum() / m2sum)
                 del yn
-            reuse = build_map and Fx is Fh and noise == "fsc"
             yh = torch.fft.irfftn(product(Fh, phi, j), s=x.shape, norm="backward" if reuse else norm)
             if defer and not reuse:
                 e = _masked_power(yh, None, iv, None, power_norm)
             else:
                 e = yh * yh if iv is None else yh * yh * iv
-                if reuse:
-                    yx = yh
+            yx = yh if reuse else None
             del yh
-            if yx is not None or not build_map:
+            if reuse or not build_map:
                 phi = None
             if noise != "fsc":
-                N = float(torch.median(e[region])) / CHI2_MEDIAN
+                N = float(torch.median(_selected(e, region))) / CHI2_MEDIAN
             kc = kk  # product() can create the grid on a kernel fallback.
 
         if not N > 0:
-            del e, phi, yx, kc
+            del e, phi, yx
+            kc = axis = None
             continue
         # Smooth on the working grid. Reconstruct on the original grid,
         # skipping the zero planes only for a verified unnormalised plan.
         Fe = torch.fft.rfftn(e)
         del e
-        Fe = _smooth_spectrum(Fe, kc, mj, sig_px * mj / n if mj < n else sig_px, fused)
-        del kc
+        Fe = _smooth_spectrum(Fe, kc, mj, sig_px * mj / n if mj < n else sig_px, fused, axis)
+        kc = axis = None
         P = _try_pruned_inverse(Fe, n) if mj < n and defer else None
         if P is None:
             Fe = _pad(Fe, n)  # No-op for the full grid.
@@ -666,14 +675,16 @@ def local_regularise(x: torch.Tensor, apix: float, res_a: float, h: torch.Tensor
         g = None
         accumulated = False
         level = j if compact else ks[j]
-        if (fused and gain == "wiener" and power == 1 and not P.requires_grad
-                and P.dtype == torch.float32 and P.is_contiguous() and P.numel() < 2**31):
-            if build_map and yx is None:
-                filtered = product(Fx, phi, j)
-                phi = None
-                yx = torch.fft.irfftn(filtered, s=x.shape, norm=norm)
-                band_norm = power_norm
-                del filtered
+        fuse_gain = (fused and gain == "wiener" and power == 1 and not P.requires_grad
+                     and P.dtype == torch.float32 and P.is_contiguous() and P.numel() < 2**31)
+        if build_map and yx is None:
+            filtered = product(Fx, phi, j)
+            phi = None
+            yx = torch.fft.irfftn(filtered, s=x.shape, norm=norm if fuse_gain else "backward")
+            band_norm = power_norm if fuse_gain else 1.0
+            del filtered
+        del phi
+        if fuse_gain:
             # P is a disposable inverse FFT. Once its gain is computed, only
             # diagnostics need to read that gain outside the synthesis kernel.
             combine = build_map and all(t.is_contiguous() and not t.requires_grad
@@ -688,43 +699,45 @@ def local_regularise(x: torch.Tensor, apix: float, res_a: float, h: torch.Tensor
                 gpu.kernel_fallback("local Wiener gain", exc)
                 fused = False
         if g is None and not accumulated:
+            # The inverse belongs to this band. Keep each scaling and subtraction separately rounded.
             if defer:
-                P = P * power_norm
+                P.mul_(power_norm)
             if mj < n:
-                P = P / c_
-            s = (P / N - 1.0 - bias).clamp_min(0) * rho
-            del P
-            q = 2 * s / (1 + 2 * s)
-            if gain == "hard":
-                g = ((q - 0.143) / (0.5 - 0.143)).clamp(0, 1)
+                P.div_(c_)
+            P.div_(N).sub_(1.0).sub_(bias).clamp_min_(0).mul_(rho)
+            if P.requires_grad:
+                g = 2 * P / (1 + 2 * P)
             else:
-                g = q ** power
-            del s, q
+                P.mul_(2)
+                g = P.div_(1 + P)
+            if gain == "hard":
+                g.sub_(0.143).div_(0.5 - 0.143).clamp_(0, 1)
+            elif power != 1:
+                g.pow_(power)
             if k_res is not None:
                 k_res.masked_fill_(g >= 0.5, level)
-        else:
-            del P
+        del P
         if track_fraction:
             sfrac = g.clone() if sfrac is None else sfrac.add_(g)
             sw += 1.0
-        if build_map and yx is None:
-            filtered = product(Fx, phi, j)
-            phi = None
-            yx = torch.fft.irfftn(filtered, s=x.shape)
-            del filtered
-        del phi
         if build_map and not accumulated:
             if band_norm != 1.0:
-                yx = yx * band_norm
-            out += g * yx
+                yx.mul_(band_norm)
+            reuse_band = not (yx.requires_grad or g.requires_grad) and g.dtype == yx.dtype
+            out += yx.mul_(g) if reuse_band else g * yx
         if need_gain:
-            gm = float(g.flatten().index_select(0, gain_indices).mean() if gain_indices is not None else g.mean())
+            gm = float(_selected(g, gain_indices).mean())
             band = dict(res_a=round(box_a / ks[j], 2), gain_mask=round(gm, 3))
             if full_report:
                 band.update(noise=N, samples=round(K, 1), rho=round(rho, 3),
-                            gain_noise=round(float(g[region].mean()), 4))
+                            gain_noise=round(float(_selected(g, region).mean()), 4))
             bands.append(band)
         del g, yx
+    if full_report:
+        # Sample offsets before gathering the masked map.
+        sample = gpu.sample(x.numel() if gain_indices is None else len(gain_indices), 1_000_000, 0, dev)
+        if gain_indices is not None:
+            sample = gain_indices[sample]
     del gain_indices
     # Signal smoothing needs FFT workspace, but no longer reads the input spectra.
     del Fx, Fh, iv
@@ -743,15 +756,13 @@ def local_regularise(x: torch.Tensor, apix: float, res_a: float, h: torch.Tensor
         if sfrac is not None:
             spectrum = torch.fft.rfftn(sfrac.div_(sw))
             del sfrac
-            smoothed = _smooth_spectrum(spectrum, kk, n, res_a / apix, fused)
+            smoothed = _smooth_spectrum(spectrum, kk, n, res_a / apix, fused, k2)
             info["signal_fraction"] = torch.fft.irfftn(smoothed, s=x.shape).clamp(0, 1)
             del spectrum, smoothed
         if full_report:
-            sel = res_map[mask > 0.5] if mask is not None and bool((mask > 0.5).any()) else res_map.reshape(-1)
-            sel = sel[gpu.sample(len(sel), 1_000_000, 0, dev)]
-            q = torch.quantile(sel, torch.tensor([0.05, 0.5, 0.95], device=dev))
+            q = _percentiles(res_map.flatten().index_select(0, sample))
             info.update(res_p05_a=float(q[0]), res_median_a=float(q[1]), res_p95_a=float(q[2]),
-                        noise_voxels=int(region.sum()), window=window, power=power, kappa=kappa,
+                        noise_voxels=region.numel(), window=window, power=power, kappa=kappa,
                         lo_a=lo_a, ratio=ratio)
     return out
 
@@ -780,6 +791,22 @@ def host_resolution(report: tuple[torch.Tensor, None] | tuple[torch.Tensor, torc
     return values if table is None else gpu.host_volume(_lookup_bands(values, table))
 
 
+def _percentiles(values: torch.Tensor) -> torch.Tensor:
+    return torch.quantile(values, torch.tensor([0.05, 0.5, 0.95], device=values.device))
+
+
+def _selected(x: torch.Tensor, indices: torch.Tensor | None) -> torch.Tensor:
+    flat = x.flatten()
+    return flat if indices is None else flat.index_select(0, indices)
+
+
+def _resolution(info: dict, indices: torch.Tensor | None) -> torch.Tensor | None:
+    if "band_ids" in info:
+        return _lookup_bands(_selected(info["band_ids"], indices), info["band_table"])
+    if info.get("res_map_a") is not None:
+        return _selected(info["res_map_a"], indices).float()
+
+
 def stats(infos: list, mask: torch.Tensor, res_a: float) -> dict:
     """One iteration's summary from the two halves' infos: percentiles of the mean local resolution map in the mask
     (> 0.5), the share at the global resolution or finer and at twice it or coarser, and the halves' agreement (Pearson
@@ -787,18 +814,10 @@ def stats(infos: list, mask: torch.Tensor, res_a: float) -> dict:
     first = infos[0]
     indices = _gain_indices(mask, first.get("band_ids", first.get("res_map_a")))
 
-    def selected(info: dict) -> torch.Tensor:
-        def gather(x: torch.Tensor) -> torch.Tensor | None:
-            return x.flatten() if indices is None else x.flatten().index_select(0, indices)
-
-        if "band_ids" in info:
-            return _lookup_bands(gather(info["band_ids"]), info["band_table"])
-        return gather(info["res_map_a"]).float()
-
-    c0, c1 = map(selected, infos)
+    c0, c1 = (_resolution(info, indices) for info in infos)
     c = 0.5 * (c0 + c1)
     sub = gpu.sample(len(c), 1_000_000, 0, c.device)
-    q = torch.quantile(c[sub], torch.tensor([0.05, 0.5, 0.95], device=c.device))
+    q = _percentiles(c[sub])
     a, b_ = c0 - c0.mean(), c1 - c1.mean()
     r = float((a * b_).sum() / ((a * a).sum().sqrt() * (b_ * b_).sum().sqrt()).clamp_min(1e-12))
     return dict(p05_a=round(float(q[0]), 2), median_a=round(float(q[1]), 2), p95_a=round(float(q[2]), 2),

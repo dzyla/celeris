@@ -77,6 +77,8 @@ per class / body.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Any
 import math
 import os
 
@@ -277,8 +279,9 @@ def fsc_set(h1, h2, tight, apix: float, diameter_a: float | None = None, correct
         del f_c, f_m, f_r
     if corrected is not None:
         out.update(corrected=torch.as_tensor(np.asarray(corrected.cpu() if torch.is_tensor(corrected) else corrected,
-                                                        np.float32)), tight=fsc_maps(a * m, b * m),
-                   unmasked=fsc_maps(a, b))
+                                                        np.float32)), tight=fsc_maps(a * m, b * m))
+        if not helical:
+            out["unmasked"] = fsc_maps(a, b)
     lk = relion_curve(a, b, m, binfo if corrected is None else given_info)
     if lk is not None:
         out["corrected_relion"] = lk
@@ -363,19 +366,43 @@ def regularised_halves(h1, h2, tight, apix: float, fsc, fsc_info: dict | None = 
                                   **opts) for h in (h1, h2)]
 
 
+def _diagnostic_device(n: int, dev: torch.device | str | None, bytes_per_voxel: int) -> str:
+    """Account for reusable allocator blocks without releasing them between checks."""
+    if dev is None:
+        return "cpu"
+    try:
+        d = torch.device(dev)
+        if gpu.is_gpu(d):
+            from .engine import gpu_free
+            cached = max(0, gpu.memory_reserved(d) - gpu.memory_allocated(d))
+            if gpu_free(d) + cached > bytes_per_voxel * n ** 3:
+                return str(dev)
+    except Exception:
+        pass  # An unavailable memory estimate must not prevent CPU diagnostics.
+    return "cpu"
+
+
+def _with_cpu_retry(
+    run: Callable, device: torch.device | str, log: Callable, prefix: str, check: str = '',
+) -> tuple[Any, torch.device | str]:
+    """Retry once after releasing the failed call's traceback and device allocations."""
+    try:
+        result = run(device)
+        if result is not None:
+            return result, device
+    except gpu.OutOfMemoryError:
+        if str(device) == "cpu":
+            raise
+    reason = f" for the {check}" if check else ""
+    log(f"{prefix}: no room on {device}{reason}, on the CPU")
+    gpu.release_after_oom()
+    return run("cpu"), "cpu"
+
+
 def regularised_device(n: int, dev) -> str:
     """Where regularised_fsc runs: dev when it is a GPU with room for REGULARISED_BYTES n^3 (counting this process's
     cached, unallocated memory, as directional_device), else the CPU."""
-    try:
-        if dev is not None and gpu.is_gpu(torch.device(dev)):
-            from .engine import gpu_free
-            d = torch.device(dev)
-            cached = max(0, gpu.memory_reserved(d) - gpu.memory_allocated(d))
-            if gpu_free(d) + cached > REGULARISED_BYTES * n ** 3:
-                return str(dev)
-    except Exception:
-        pass
-    return "cpu"
+    return _diagnostic_device(n, dev, REGULARISED_BYTES)
 
 
 def _diagnostic_inputs(
@@ -498,7 +525,7 @@ def band_edge_curve(h1, h2, tight, apix: float, k_cross: int, window: int = EDGE
     crossing_shell None and censored "left" (below thr from shell 2 on: the crossing is coarser than bound_shell),
     "right" (above thr to Nyquist: finer than bound_shell) or "empty" (no finite value). device: where to compute
     (default h1's)."""
-    from .abinitio import _fsc_shells, _fsc_spectra
+    from .abinitio import _fsc_plan, _fsc_shells, _fsc_spectra, _rounded_shells
     dev = torch.device(device) if device is not None else h1.device
     n = int(h1.shape[0])
     mk = tight.float().to(dev)
@@ -516,60 +543,61 @@ def band_edge_curve(h1, h2, tight, apix: float, k_cross: int, window: int = EDGE
     m2 = float(m2)
     frac = m2 * m2 / max(mk.numel() * float(m4), 1e-30)       # independent share under the mask
 
-    sh, m, full = _fsc_shells(n, dev)
-    F1, F2 = torch.fft.rfftn(h1.float().to(dev)), torch.fft.rfftn(h2.float().to(dev))
+    # Keep the CPU's single-shell gather. The fused GPU plan reuses one
+    # dense shell grid for filtering and correlation across the window.
+    if dev.type == "cpu":
+        full = _rounded_shells(n, dev, torch.int32)
+    elif h1.device == h2.device == mk.device:
+        sh, offsets, full = _fsc_plan(h1, h2)
+    else:
+        sh, offsets, full = _fsc_shells(n, dev)
+    counts = torch.bincount(full.flatten()).cpu().numpy() * 2.0
+    spectra = [torch.fft.rfftn(h.float().to(dev)) for h in (h1, h2)]
     top = n // 2 - 1
-    vals: dict = {}
-    counts = torch.bincount(sh, minlength=n // 2 + 1).cpu().double().numpy() * 2.0     # (rfftn: half the sphere)
+    vals = {}
 
-    def at(k):
-        if k not in vals:
-            keep = full >= k - gap + 1
-            a = torch.fft.irfftn(torch.where(keep, F1, torch.zeros_like(F1)), s=h1.shape) * mk
-            b = torch.fft.irfftn(torch.where(keep, F2, torch.zeros_like(F2)), s=h2.shape) * mk
-            vals[k] = float(_fsc_spectra(torch.fft.rfftn(a), torch.fft.rfftn(b), sh, m)[k])
-        return vals[k]
+    def measure(k: int) -> None:
+        keep = full >= k - gap + 1
+
+        def masked(ft: torch.Tensor) -> torch.Tensor:
+            half = torch.fft.irfftn(torch.where(keep, ft, 0), s=h1.shape)
+            return torch.fft.rfftn(half.mul_(mk))
+
+        if dev.type == "cpu":
+            at = torch.nonzero(full.flatten() == k).flatten()
+            selected = torch.full_like(at, k), at
+        else:
+            selected = sh, offsets
+        vals[k] = float(_fsc_spectra(masked(spectra[0]), masked(spectra[1]), *selected)[k])
+
     lo, hi = max(2, int(k_cross) - int(window)), min(top, int(k_cross) + int(window))
     lo = min(lo, hi)
-    for k in range(lo, hi + 1):
-        at(k)
-
-    def finite():
-        return [k for k in sorted(vals) if np.isfinite(vals[k])]
-
-    def crossing():
-        """The last shell of the initial above-threshold run, bracketed by the first finite shell below it; None when
-        the first finite shell is already below (no initial run) or nothing falls below."""
-        fin = finite()
-        if not fin or vals[fin[0]] < thr:
-            return None
-        for prev, k in zip(fin, fin[1:]):
-            if vals[k] < thr:
-                return prev
-        return None
-    # down first, whenever the first sampled shell is below: a later peak must not stand in for the crossing
-    while finite() and vals[finite()[0]] < thr and lo > 2:
-        lo2 = max(2, lo - int(window))
-        for k in range(lo2, lo):
-            at(k)
-        lo = lo2
-    kc = crossing()
-    while kc is None and finite() and all(vals[k] >= thr for k in finite()) and hi < top:     # never below: finer
-        hi2 = min(top, hi + int(window))
-        for k in range(hi + 1, hi2 + 1):
-            at(k)
-        hi = hi2
-        kc = crossing()
-    ks = sorted(vals)
-    fin = [k for k in ks if np.isfinite(vals[k])]
-    censored, bound = None, None
-    if kc is None:
+    step = max(1, int(window))
+    kc = censored = bound = None
+    while True:
+        ks = list(range(lo, hi + 1))
+        for k in ks:
+            if k not in vals:
+                measure(k)
+        fin = [k for k in ks if np.isfinite(vals[k])]
         if not fin:
             censored = "empty"
-        elif vals[fin[0]] < thr:
-            censored, bound = "left", fin[0]
+            break
+        # Extend down first so a later peak never hides a coarser crossing.
+        below = next((i for i, k in enumerate(fin) if vals[k] < thr), len(fin))
+        if below == 0:
+            if lo <= 2:
+                censored, bound = "left", fin[0]
+                break
+            lo = max(2, lo - step)
+        elif below == len(fin):
+            if hi >= top:
+                censored, bound = "right", fin[-1]
+                break
+            hi = min(top, hi + step)
         else:
-            censored, bound = "right", fin[-1]
+            kc = fin[below - 1]
+            break
     box_a = n * float(apix)
     se = {k: shell_error(vals[k], counts[k], frac) for k in fin}
     kr, bridged = robust_crossing(fin, vals, se, thr) if kc is not None else (None, [])
@@ -694,17 +722,7 @@ def directional_device(n: int, dev) -> str:
     256^3; on a loaded workstation much more: TMV 360^3 at load 110 on 32 cores took 9 min). The room counts this
     process's own cached, unallocated memory too (the allocator reuses it; a refinement ends holding several GB of
     cache). report_halves runs it again on the CPU if the GPU still runs out."""
-    from . import gpu
-    try:
-        if dev is not None and gpu.is_gpu(torch.device(dev)):
-            from .engine import gpu_free
-            d = torch.device(dev)
-            cached = max(0, gpu.memory_reserved(d) - gpu.memory_allocated(d))
-            if gpu_free(d) + cached > DIRECTIONAL_BYTES * n ** 3:
-                return str(dev)
-    except Exception:
-        pass
-    return "cpu"
+    return _diagnostic_device(n, dev, DIRECTIONAL_BYTES)
 
 
 RESOLUTION_FROM_UNMASKED = "unmasked FSC (the mask is too tight for the mask correction: fsc_dip)"
@@ -907,11 +925,12 @@ def _band_edge_entry(h1, h2, tight, apix: float, box_a: float, res_a, dev, prefi
 
     def tt(x, d):
         return torch.as_tensor(np.asarray(x) if not torch.is_tensor(x) else x).float().to(d)
-    dv = dev if dev is not None else "cpu"
+
+    def measure(d: torch.device | str) -> dict:
+        return band_edge_curve(tt(h1, d), tt(h2, d), tt(tight, d), apix, kc, device=d)
+
     try:
-        def band_on(d):
-            return band_edge_curve(tt(h1, d), tt(h2, d), tt(tight, d), apix, kc, device=d)
-        be, dv = _report_device(band_on, dv, prefix, log, "the band-edge check")
+        be, dv = _with_cpu_retry(measure, dev, log, f"[fsc] {prefix or 'map'}", "band_on")
     except Exception as e:
         log(f"[fsc] {prefix or 'map'}: band-edge check skipped ({e!r})")
         return None
@@ -936,10 +955,13 @@ def _regularised_entry(h1, h2, tight, apix: float, corrected, dev, k_last: int, 
     box_a = n * apix
     t0 = time.perf_counter()
     dv = regularised_device(n, dev)
+
+    def measure(d: torch.device | str) -> np.ndarray:
+        return regularised_fsc(h1, h2, tight, apix, corrected, device=d, k_end=k_last,
+                               fsc_info=fsc_info, _finite_halves=True)
+
     try:
-        def regularised_on_device(d):
-            return regularised_fsc(h1, h2, tight, apix, corrected, device=d, k_end=k_last, fsc_info=fsc_info)
-        cur, dv = _report_device(regularised_on_device, dv, prefix, log, "the regularised halves")
+        cur, dv = _with_cpu_retry(measure, dv, log, f"[fsc] {prefix or 'map'}", "regularised_on_device")
     except Exception as e:
         log(f"[fsc] {prefix or 'map'}: regularised-halves FSC skipped ({e!r})")
         return None
@@ -1057,16 +1079,7 @@ def core_shell_masks(tight, apix: float, depth_a: float, soft_a: float = MASK_ED
 def mask_edge_device(n: int, dev) -> str:
     """Where mask_edge_check runs, decided before anything is put on a device: dev when it is a GPU with room for
     MASK_EDGE_BYTES n^3 (counting this process's cached, unallocated memory, as regularised_device), else the CPU."""
-    try:
-        if dev is not None and gpu.is_gpu(torch.device(dev)):
-            from .engine import gpu_free
-            d = torch.device(dev)
-            cached = max(0, gpu.memory_reserved(d) - gpu.memory_allocated(d))
-            if gpu_free(d) + cached > MASK_EDGE_BYTES * n ** 3:
-                return str(dev)
-    except Exception:
-        pass
-    return "cpu"
+    return _diagnostic_device(n, dev, MASK_EDGE_BYTES)
 
 
 def _local_spread(g: np.ndarray, halfwidth: int) -> np.ndarray:
@@ -1129,15 +1142,17 @@ def white_null(masks: list, n: int, dev, seed: int = 0, pairs: int = MASK_EDGE_W
     over their _local_spread (the estimator null_rms applies to the data), both squared and averaged over +-2 halfwidth
     shells (it changes slowly with |k|; over +-halfwidth it varied 1.35 - 2.12 between neighbouring shells), never
     below 1: the share of the noise a local mean over +-halfwidth shells takes away, which depends on the mask alone."""
-    from .abinitio import _fsc_shells, _fsc_spectra, _noise_on, _fsc_noise
-    sh, m_, _ = _fsc_shells(n, dev)
+    from .abinitio import _fsc_plan, _fsc_spectra, _noise_on, _fsc_noise
+    shells = None
     noise = _fsc_noise((n, n, n), seed, 2 * pairs, dev)
     out = []
     for mk in masks:
         sq, sp = 0.0, 0.0
         for p in range(pairs):
             a, b = (_noise_on(noise[2 * p + j], dev) * mk for j in (0, 1))
-            f = _fsc_spectra(torch.fft.rfftn(a), torch.fft.rfftn(b), sh, m_).cpu().double().numpy()
+            if shells is None:
+                shells = _fsc_plan(a, b)[:2]
+            f = _fsc_spectra(torch.fft.rfftn(a), torch.fft.rfftn(b), *shells).cpu().double().numpy()
             sq = sq + f ** 2
             sp = sp + _local_spread(f, halfwidth) ** 2
             del a, b
@@ -1274,10 +1289,12 @@ def _mask_edge_entry(h1, h2, tight, apix: float, res_a, dev, k_last: int, prefix
     before anything is allocated; again on the CPU after an out-of-memory error), None when it fails (a diagnostic: never fails
     the job)."""
     dv = mask_edge_device(int(h1.shape[0]), dev)
+
+    def measure(d: torch.device | str) -> dict:
+        return mask_edge_check(h1, h2, tight, apix, res_a=res_a, k_end=k_last, device=d, _finite_halves=True)
+
     try:
-        def edge_on(d):
-            return mask_edge_check(h1, h2, tight, apix, res_a=res_a, k_end=k_last, device=d)
-        out, _ = _report_device(edge_on, dv, prefix, log, "the mask-edge check")
+        out, _ = _with_cpu_retry(measure, dv, log, f"[fsc] {prefix or 'map'}", "edge_on")
     except Exception as e:
         log(f"[fsc] {prefix or 'map'}: mask-edge check skipped ({e!r})")
         return None
