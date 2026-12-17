@@ -32,6 +32,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
+from . import _lbfgs
 from .tomo_warp import field_weights, node_px, spline_weights
 
 
@@ -174,7 +175,7 @@ def fit_grid(tt: FrameTerms, n: int, T: int, sel: np.ndarray, start: np.ndarray 
             f = f + (mean ** 2).sum() / (2 * sigma_mean_a ** 2)
             f.backward()
             return f
-        opt.step(closure)
+        _lbfgs.minimize(opt, closure)
     return V.detach().cpu().numpy().astype(np.float64)
 
 

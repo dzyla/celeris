@@ -139,7 +139,12 @@ def test_decoded_from_memory_is_the_file_mrc(tmp_path):
             m.set_data(a)
         with mrcfile.open(p, permissive=True) as m:
             ref = np.asarray(m.data).copy()
-        assert _same(ref, movieio.decode(p, movieio.read_bytes(p)))
+        assert _same(ref, pp.read_movie(p, movie_read="parallel"))
+        data = movieio.read_bytes(p)
+        assert _same(ref, movieio.decode(p, data))
+        target = np.empty_like(ref)
+        assert movieio.decode(p, data, alloc=lambda *_: target) is target
+        assert _same(ref, target)
 
 
 def test_decoded_from_memory_is_the_file_eer(tmp_path, parallel):
@@ -465,13 +470,10 @@ def _verified_movie(path: Path, high: float) -> np.ndarray:
 
 
 @pytest.mark.parametrize("high", [256, 65536])
-def test_verified_tiff_exact_values(tmp_path: Path, high: int) -> None:
-    from celeris import gpu, nvcomp_tiff as nv
+def test_verified_tiff_exact_values(tmp_path: Path, high: int, sm80_device: str) -> None:
+    from celeris import nvcomp_tiff as nv
     from importlib.metadata import PackageNotFoundError, version
-    dev = gpu.default()
-    arch = gpu.nvidia_arch(dev)
-    if not arch or arch[1] < (8, 0):
-        pytest.skip("requires SM80 or newer")
+    dev = sm80_device
     try:
         version("nvidia-libnvcomp-cu12")
     except PackageNotFoundError:

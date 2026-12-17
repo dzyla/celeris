@@ -55,9 +55,7 @@ def read_movie(path: str, eer_grouping: int = 40, eer_upsampling: int = 1, movie
                 if new is not None:
                     return movieio.tiff_into(tf, new, tiff_workers(tf))
                 return tf.series[0].asarray(maxworkers=tiff_workers(tf))
-        import mrcfile
-        with mrcfile.open(path, permissive=True) as m:
-            return np.asarray(m.data)                   # read into memory (not memory-mapped)
+        return movieio.read_mrc_movie(path)
     finally:
         drop_cache(path)
 
@@ -1181,33 +1179,48 @@ def patch_size(ny: int, nx: int, apix: float, grid: int = 5, align_apix: float =
     return py, px, na, ma
 
 
+def _patch_spectra(frame: torch.Tensor, grid: int, py: int, px: int, na: int, ma: int) -> torch.Tensor:
+    """Pack complete patches in row-major order, ignoring the even-size rounding fringe."""
+    tiles = frame.unfold(0, py, py).unfold(1, px, px)[:grid, :grid]
+    # Own the buffer even for a single patch. Keep the original contiguous reduction order.
+    patches = tiles.clone(memory_format=torch.contiguous_format).view(grid * grid, py, px)
+    patches.sub_(patches.mean((1, 2), keepdim=True))
+    return crop_half(torch.fft.rfft2(patches, norm="forward"), na, ma)
+
+
 def patch_shifts(R, apix: float, grid: int = 5, align_apix: float = 2.6, bfactor: float = 500.0, shape=None,
-                 bfactor_final: float = 1.0, group: int | None = None, store=None):
+                 bfactor_final: float = 1.0, group: int | None = None, store=None, *, global_shifts=None):
     """Residual shifts of globally aligned real-space frames on a grid x grid set of patches: (centres (P, 2) in
     -1..1 as (x, y), shifts (P, n, 2) in A). All patches are aligned in one batch. R: the frames (n, ny, nx), or a
     function i -> frame i (ny, nx) with shape = (n, ny, nx): frames made one at a time, so the aligned stack never
     has to be held (only the patches' cropped spectra are kept). group: patches aligned together (align_frames);
     store: where the patches' spectra are kept (default the frames' device; "cpu" when they do not fit on the GPU,
-    each group then goes up once per iteration)."""
+    each group then goes up once per iteration). For real-space binning, apply global_shifts in A to each
+    patch spectrum before alignment."""
     n, ny, nx = R.shape if shape is None else shape
     frame = (lambda i: R[i]) if shape is None else R
     py, px, na, ma = patch_size(ny, nx, apix, grid, align_apix)
     cen = [((gx * px + px / 2) / nx * 2 - 1, (gy * py + py / 2) / ny * 2 - 1) for gy in range(grid) for gx in range(grid)]
-    Fs = dev = None
+    ap_y = apix * py / na
+    # The axes round independently. Alignment reports both shifts in units of the cropped y pixel.
+    x_scale = (px / ma) / (py / na)
+    if global_shifts is not None:
+        ap_x = apix * px / ma
+        x_scale = ap_x / ap_y  # preserve the real-bin path's order of operations
+        ky = torch.fft.fftfreq(na, d=ap_y, device=global_shifts.device)[:, None]
+        kx = torch.fft.rfftfreq(ma, d=ap_x, device=global_shifts.device)[None, :]
     for i in range(n):
-        r = frame(i)
-        P = torch.stack([r[gy * py:(gy + 1) * py, gx * px:(gx + 1) * px] for gy in range(grid) for gx in range(grid)])
-        f = crop_half(torch.fft.rfft2(P - P.mean((1, 2), keepdim=True), norm="forward"), na, ma)    # (P, na, ma/2+1)
-        if Fs is None:
+        f = _patch_spectra(frame(i), grid, py, px, na, ma)
+        if i == 0:
             dev = f.device
-            Fs = torch.empty((len(P), n) + f.shape[1:], dtype=f.dtype, device=dev if store is None else store)
+            Fs = torch.empty((len(f), n) + f.shape[1:], dtype=f.dtype, device=dev if store is None else store)
+        if global_shifts is not None:
+            f = f * _shift_phase(ky, kx, global_shifts[i:i + 1, 1], global_shifts[i:i + 1, 0])
         Fs[:, i] = f
-    del r, P, f                                      # (the last frame's patches: not held through the alignment)
-    out = align_frames(Fs, apix * py / na, bfactor=bfactor, max_shift_a=40.0, bfactor_final=bfactor_final,
+        del f
+    out = align_frames(Fs, ap_y, bfactor=bfactor, max_shift_a=40.0, bfactor_final=bfactor_final,
                        group=group, device=dev)
-    # each axis its own pixel size (as motion_correct's real_bin branch): align_frames measured x in y's (apix py / na),
-    # x's is apix px / ma - they differ by the two roundings (K3 0.83 A: 0.3 %; a 320 x 500 frame: x 0.64 of the truth)
-    out = torch.cat([out[..., :1] * ((px / ma) / (py / na)), out[..., 1:]], -1)
+    out = torch.cat([out[..., :1] * x_scale, out[..., 1:]], -1)
     return torch.tensor(cen, device=dev), out
 
 
@@ -1744,17 +1757,53 @@ def _stack_on(frames, dev, reserve: int = 0):
         return torch.as_tensor(frames, device=dev)
 
 
+@dataclass
+class _PixelTiles:
+    prefix: torch.Tensor
+    count: int
+    block = 1024
+
+
 def _correct_frame(frame, hot, gain, good=None):
-    """The same detector correction in MotionCtf and Polish (one raw frame on the device at a time). good: the good
-    pixels' flat indices (int32, _good_pixels) made once per movie: the same mean as x[~hot], without a boolean index's
-    int64 indices and host wait per frame."""
+    """The same detector correction in MotionCtf and Polish (one raw frame on the device at a time). good holds
+    either flat indices or cumulative defect counts, reused across frames for the same mean as x[~hot]."""
     x = torch.as_tensor(frame, dtype=torch.float32, device=hot.device)
     if gain is not None:
         x = x * gain
+    if isinstance(good, _PixelTiles):
+        if x.numel() == good.count and x.is_contiguous():
+            return x
+        if good.count and x.is_contiguous() and x.dtype == torch.float32 and not x.requires_grad and not x.is_neg():
+            from . import splat
+            with gpu.optional_kernel("pack detector pixels"):
+                pixels = splat.pack_pixels(x, hot, good.prefix, good.count, good.block)
+                mean = pixels.mean()
+                # Gain multiplication or integer conversion gives us a private buffer.
+                if gain is not None or (torch.is_tensor(frame) and frame.dtype != torch.float32):
+                    return x.masked_fill_(hot, mean)
+                return torch.where(hot, mean, x)
+        good = None
     return torch.where(hot, x[~hot].mean() if good is None else x.view(-1).index_select(0, good).mean(), x)
 
 
+def _frame_kernels(dev: torch.device | str) -> bool:
+    from . import splat
+    return (gpu.sm80_or_newer(dev) and not torch.are_deterministic_algorithms_enabled()
+            and os.environ.get("CELERIS_MOTION_FUSED", "1") != "0" and splat.enabled(torch.empty(0, device=dev)))
+
+
 def _good_pixels(hot):
+    # Store one cumulative defect count per tile instead of an index per good pixel.
+    if hot.is_cuda and hot.is_contiguous() and 2**20 <= hot.numel() < 2**31 and _frame_kernels(hot.device):
+        block = _PixelTiles.block
+        full, tail = divmod(hot.numel(), block)
+        flat = hot.view(-1)
+        counts = hot.new_zeros(1 + full + bool(tail), dtype=torch.int32)
+        counts[1:full + 1] = flat[:full * block].view(full, block).sum(1, dtype=torch.int32)
+        if tail:
+            counts[-1] = flat[full * block:].sum(dtype=torch.int32)
+        prefix = counts.cumsum(0, dtype=torch.int32)
+        return _PixelTiles(prefix, hot.numel() - int(prefix[-1]))
     return (~hot).view(-1).nonzero().squeeze(1).to(torch.int32)
 
 
@@ -1935,26 +1984,9 @@ def motion_correct(frames: np.ndarray, gain: np.ndarray | None, apix: float, dos
             Fa[i] = crop_half(torch.fft.rfft2(R[i], norm="forward"), na, ma)
         sh = align_frames(Fa, p * ny / na, bfactor_final=bfactor_final)
 
+        del Fa
         if patches:
-            py, px = (ny // patches) // 2 * 2, (nx // patches) // 2 * 2
-            na_p = min(py, max(64, int(round(py * p / 2.6 / 2)) * 2))
-            ma_p = min(px, max(64, int(round(px * p / 2.6 / 2)) * 2))
-            cen = torch.tensor([((gx * px + px / 2) / nx * 2 - 1, (gy * py + py / 2) / ny * 2 - 1)
-                                for gy in range(patches) for gx in range(patches)], device=dev)
-            # each axis its own pixel size (py / na_p and px / ma_p differ by their roundings: ~0.3 % on K3 bin 2 -
-            # the global shifts' phases and the measured x shifts used y's)
-            ap_y, ap_x = p * py / na_p, p * px / ma_p
-            ky_p = torch.fft.fftfreq(na_p, d=ap_y, device=dev)[:, None]
-            kx_p = torch.fft.rfftfreq(ma_p, d=ap_x, device=dev)[None, :]
-            Fs = torch.empty((patches * patches, n, na_p, ma_p // 2 + 1), dtype=torch.complex64, device=dev)
-            for i in range(n):
-                P = torch.stack([R[i, gy * py:(gy + 1) * py, gx * px:(gx + 1) * px]
-                                 for gy in range(patches) for gx in range(patches)])
-                f = crop_half(torch.fft.rfft2(P - P.mean((1, 2), keepdim=True), norm="forward"), na_p, ma_p)
-                ph = _shift_phase(ky_p, kx_p, sh[i:i + 1, 1], sh[i:i + 1, 0])
-                Fs[:, i] = f * ph
-            rs = align_frames(Fs, ap_y, bfactor=500.0, max_shift_a=40.0, bfactor_final=bfactor_final)
-            rs = torch.cat([rs[..., :1] * (ap_x / ap_y), rs[..., 1:]], -1)     # x shifts measured in y's pixel size
+            cen, rs = patch_shifts(R, p, grid=patches, bfactor_final=bfactor_final, global_shifts=sh)
             model = MotionModel(cen, torch.linspace(0, 1, n, device=dev), rs)
             out = _local_sums(R, sh, model, dose_per_frame, p, tile=tile, pre_dose=pre_dose, kv=kv, dose_model=dose_model)
             F_ret = torch.fft.rfft2(R, norm="forward") if keep_frames else None

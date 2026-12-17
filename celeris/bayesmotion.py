@@ -41,6 +41,8 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
+from . import _lbfgs
+
 DEFAULT_VEL, DEFAULT_DIV, DEFAULT_ACC = 0.5, 5000.0, 2.0      # RELION 3.0's defaults (s_vel, s_div, s_acc)
 BOUNDS = dict(sigma_vel=(0.01, 20.0), sigma_div=(50.0, 1e5), sigma_acc=(0.01, 100.0))
 
@@ -187,7 +189,7 @@ def solve(grp: Groups, h: Hyper, dose_per_frame: float, sigma_c0: float = 1.0, d
                 f = f + 0.5 * (acc_w * (C[:, 1:] - C[:, :-1]) ** 2).sum()
             f.backward()
             return f
-        opt.step(closure)
+        _lbfgs.minimize(opt, closure)
     with torch.no_grad():
         return displacements(grp, m, C, B, s_v).cpu().numpy()
 
@@ -367,7 +369,7 @@ def solve_tilts(ccw: torch.Tensor, window_a: float, pid: np.ndarray, slot: np.nd
             f = f + 0.5 * (acc_w * (C[:, 1:] - C[:, :-1]) ** 2).sum()
         f.backward()
         return f
-    opt.step(closure)
+    _lbfgs.minimize(opt, closure)
     out = ishift.clone().float()
     with torch.no_grad():
         u = predicted().clamp(-float(window_a), float(window_a)).cpu()
