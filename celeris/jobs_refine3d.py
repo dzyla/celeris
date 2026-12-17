@@ -1199,11 +1199,13 @@ def map_to_box(vol: np.ndarray, apix: float, b: int, apix_new: float) -> torch.T
 
 
 def _start_box(v: np.ndarray | torch.Tensor, apix: float, b: int, apix_new: float) -> torch.Tensor:
-    """Consume a private map read for this round, sharing its pixels on an unchanged grid."""
-    if (isinstance(v, np.ndarray) and v.dtype == np.float32 and v.shape == (b,) * 3
-            and v.flags.c_contiguous and v.flags.writeable and abs(apix / apix_new - 1) < 1e-6
+    """Borrow a private map on an unchanged grid. Public map_to_box always owns its output."""
+    if (getattr(v, "shape", None) == (b,) * 3 and abs(apix / apix_new - 1) < 1e-6
             and torch.get_default_dtype() == torch.float32):
-        return torch.from_numpy(v)
+        if isinstance(v, np.ndarray) and v.dtype == np.float32 and v.flags.c_contiguous and v.flags.writeable:
+            return torch.from_numpy(v)
+        if torch.is_tensor(v) and v.device.type == "cpu" and v.dtype == torch.float32 and v.is_contiguous():
+            return v
     return map_to_box(v, apix, b, apix_new)
 
 

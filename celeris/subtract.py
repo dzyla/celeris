@@ -60,7 +60,7 @@ import math
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import Any, ClassVar
 
 import numpy as np
 import torch
@@ -842,17 +842,6 @@ def _refinement_halves(project: Project, rj: Job, cls: int = 0):
     return out[0], out[1], out[2], apix, fsc, box_a, float(res)
 
 
-def _fsc_weighted(v: np.ndarray, apix: float, b: int, apix_b: float, fsc: np.ndarray, fsc_box_a: float,
-                  res_a: float, dev) -> torch.Tensor:
-    """A map resampled to b^3 at apix_b, weighted by sqrt(2 FSC / (1 + FSC)) and cut at res_a (real, on dev)."""
-    from .jobs import map_to_box
-    v = map_to_box(v, apix, b, apix_b).to(dev)
-    kr = kgrid3(b, dev, half=False) / (b * apix_b)                                     # 1/A
-    f_ = np.interp((kr * fsc_box_a).cpu().numpy(), np.arange(len(fsc)), np.clip(fsc, 0, 1), right=0.0)
-    w = torch.as_tensor(np.sqrt(2 * f_ / (1 + f_)), device=dev, dtype=torch.float32) * (kr <= 1 / res_a)
-    return torch.fft.ifftn(torch.fft.fftn(v) * w).real
-
-
 # --------------------------------------------------------------------------------------------- Subtract
 MASK_MARKS = ("keep", "remove")
 REVERT_COPIES = ("best", "all")
@@ -1313,28 +1302,34 @@ def _band_volumes(project: Project, rj: Job, cls_list, keep_mask_ref, b: int, ap
     the refinement's grid. removed_ref: a mask of density the images no longer hold, left out of both."""
     from .abinitio import Volume, auto_pad
     from .jobs import load_mask
-    from .polish import _BandVolume
+    from .jobs_refine3d import _start_box
+    from .polish import _BandVolume, _apply_half_filter, _half_filter, band_box
     vols, used_res, info = {}, {}, {}
     for k in cls_list:
         h1, h2, smask, ap_r, fsc, fsc_box_a, res_r = _refinement_halves(project, rj, k)
         res = float(res_a or res_r)
-        bb = min(b, int(math.ceil(2 * b * apix / res / 2)) * 2 + 8)
+        bb = band_box(b, apix, res)
         apb = b * apix / bb
         keep = load_mask(project, keep_mask_ref, h1.shape[0], ap_r, frame=frame_of(project, rj), like=rj)
         if removed_ref not in (None, "", 0):        # (already gone from the images: not in the whole map either)
             smask = smask * (1 - load_mask(project, removed_ref, h1.shape[0], ap_r, frame=frame_of(project, rj),
                                            like=rj))
         pad = auto_pad(bb, 2 * len(cls_list), dev)        # 4 spectra per class (no accumulators)
-        out = []
+        weights = _half_filter(bb, apb, res, fsc_box_a, fsc, dev)
+        remove = keep if inside else 1 - keep
+        del keep
+
+        def build(part: int) -> Any:
+            vol = Volume(bb, dev, pad=pad, spectrum=False, grid_correct=pad == 1)
+            vol.set_real(_apply_half_filter(_start_box(part, ap_r, bb, apb), weights))
+            return _BandVolume(vol, b)
+
+        vols[k] = []
         for h in (h1, h2):
-            pair = []
-            for part in (h * smask, h * smask * (keep if inside else 1 - keep)):
-                v = _fsc_weighted(part, ap_r, bb, apb, fsc, fsc_box_a, res, dev)
-                vol = Volume(bb, dev, pad=pad, grid_correct=pad == 1)
-                vol.set_real(v)
-                pair.append(_BandVolume(vol, b))
-            out.append(pair)
-        vols[k] = out
+            whole = h * smask
+            vols[k].append([build(whole), build(whole * remove)])
+            del whole
+        weights = h = h1 = h2 = smask = remove = None
         used_res[k] = res
         info[k] = dict(band_box=bb, pad=pad, refinement_res_a=round(res_r, 2))
         log(f"[subtract] map{'' if k == 0 else f' class {k}'}: half maps at {res:.2f} A, band box {bb} (pad {pad})")
@@ -1676,7 +1671,7 @@ def run_subtract(project: Project, job, log=print) -> dict:
     a_s, v_s = torch.cat(a_s), torch.cat(v_s)
     a_mean = float(a_s.median())
     tau2 = scale_spread(a_s, v_s)
-    del cache, fitset
+    cache = fitset = None
     log(f"[subtract] per-shell scale from {taken:,} images: {float(g[k_lo]):.3f} at {s.res_lo_a:.0f} A, "
         f"{float(g[(k_lo + k_hi) // 2]):.3f} at {box_a / max((k_lo + k_hi) // 2, 1):.1f} A, {float(g[k_hi]):.3f} at "
         f"{box_a / max(k_hi, 1):.1f} A; per-particle scale {a_mean:.3f}, spread {math.sqrt(tau2):.3f} (sd), "
