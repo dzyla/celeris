@@ -2400,10 +2400,13 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
     elif small and _said_small.get(jobs[0].id) != small:
         _said_small[jobs[0].id] = small              # (once per run of the job: a live job calls this each pass)
         log(f"{small}: one movie worker and one movie decoded ahead")
+    # Closing a multi-GB shared movie can take hundreds of milliseconds.
+    # Trade one reader slot for one block being reclaimed during GPU work.
+    overlap_release = mc is not None and not multi and workers > 1 and not small
     n_read, depth = _extract_read_ahead(project, jobs, todo, len(devs))    # an Extract alone: its micrographs
     rpool = ThreadPoolExecutor(n_read, thread_name_prefix="mic-read") if n_read else None   # read ahead, several at
     rmic = project.job(ej.params["micrographs"]) if rpool is not None else None              # once
-    q: queue.Queue = queue.Queue(maxsize=depth or max(len(devs) if multi else workers, 1))   # (read ahead: the
+    q: queue.Queue = queue.Queue(maxsize=depth or max(len(devs) if multi else workers - int(overlap_release), 1))   # (read ahead: the
                                                  # depth exactly, its memory counted for it)
     kept = getattr(_kept, "pool", None) if mc is not None and not small else None   # (a live chain's passes)
     pool = (kept.take(workers) if kept is not None else _decode_pool(workers)) if mc is not None else None
@@ -2634,6 +2637,7 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
             counted(k, figs)
 
         pending = None
+        releasing = None
         cur = None
         try:
             while not halt.is_set():
@@ -2675,7 +2679,12 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
                             continue
                         t = lap("motion_ctf", t)
                     sf = item = None                 # frames are on the GPU by now: free the shared block
-                    _release(cur)
+                    if overlap_release and cur is not None:
+                        if releasing is not None:
+                            releasing.result()
+                        releasing = reclaim.submit(_release, cur)
+                    else:
+                        _release(cur)
                     cur = None
                     w = _mem_write.pop((mc.id, i), None) if mc is not None else None
                     if stored_chain:
@@ -2703,6 +2712,8 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
             halt.set()
         finally:
             _release(cur)
+            if releasing is not None:
+                releasing.result()
             if multi:
                 _mem.clear()                         # (this worker's micrograph and picks off its GPU)
                 _mem_picks.clear()
@@ -2719,7 +2730,7 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
         # Standalone extraction can outpace the stack encoder. Overlap one
         # write with the next cut without queuing whole micrographs of boxes.
         writer = _Writer(max_pending=1) if set(by) == {"Extract"} and not multi else _Writer()
-        with ThreadPoolExecutor(1) as figs, writer as io:     # one writer: catalog order kept
+        with ThreadPoolExecutor(1) as figs, writer as io, ThreadPoolExecutor(1) as reclaim:     # one writer: catalog order kept
             if multi:
                 multigpu.warm_up(devs)               # (lazily loaded backend parts, on this thread first)
                 threads = [bgthreads.start(gpu_loop, args=(k, d, figs, io), name=f"movies-gpu{k}", stop=halt.set)
