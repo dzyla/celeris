@@ -396,10 +396,11 @@ def plan_series(ts_set, ts: int, X: np.ndarray, apix: float, shape: tuple, g: Ex
 
 
 def extract_series(images: dict, plan: SeriesPlan, optics: Optics, g: ExtractGeometry, dev, chunk: int = 0,
-                   sink=None, log=None, *, store_half: bool = False) -> None:
+                   sink=None, log=None, *, store_half: bool = False, destination: np.ndarray | None = None) -> None:
     """All kept particles of a series: images {row index in plan.rows: tensor (ny, nx) on dev} (the tilts some
     particle sees); sink(first, stacks) gets consecutive particles' stacks (list of (n_visible, crop, crop) float32
-    arrays, frames in row order). For a fixed mode-12 series file, store_half packs each finished crop into
+    arrays, frames in row order). With a series destination, scatter directly into its memory-mapped frames
+    instead of copying a second time via the sink. For a fixed mode-12 series file, store_half packs each crop into
     the file dtype before transfer. Per-particle files keep FP32 until Project.write_mrc checks their range."""
     P = plan.vis.shape[1]
     oc = g.out_box
@@ -415,7 +416,8 @@ def extract_series(images: dict, plan: SeriesPlan, optics: Optics, g: ExtractGeo
         visible = plan.vis[:, a:b]
         ends = np.count_nonzero(visible, axis=0).cumsum()
         next_frame = np.r_[0, ends[:-1]]
-        buf = np.empty((ends[-1], oc, oc), np.float16 if store_half else np.float32)
+        buf = (torch.from_numpy(destination[:ends[-1]]) if destination is not None else
+               torch.empty((ends[-1], oc, oc), device="cpu", dtype=torch.float16 if store_half else torch.float32))
         for t, seen in enumerate(visible):
             k = np.flatnonzero(seen)
             if not len(k):
@@ -423,10 +425,14 @@ def extract_series(images: dict, plan: SeriesPlan, optics: Optics, g: ExtractGeo
             ims = extract_tilt(images[t], plan.xy[t, a + k], plan.apix, g,
                                plan.ctf[t, a + k] if g.premultiply else None, optics, float(plan.pre[t]), _grid=grid,
                                _storage_dtype=torch.float16 if store_half else torch.float32)
-            buf[next_frame[k]] = ims.cpu().numpy()
+            # Indices are unique within a tilt. CPU workers can copy rows concurrently.
+            buf.index_copy_(0, torch.from_numpy(next_frame[k]), ims.cpu())
             next_frame[k] += 1
             del ims
-        sink(a, np.split(buf, ends[:-1]))
+        if destination is None:
+            sink(a, np.split(buf.numpy(), ends[:-1]))
+        else:
+            destination = destination[ends[-1]:]
         del buf
         if log is not None and P > chunk:
             from .multigpu import unit_progress
@@ -1006,15 +1012,13 @@ def _extract_one(project, job, s, g, src, pick_set, by_name, regroup, pts: int, 
 
         def sink(a, stacks):
             for i, st in enumerate(stacks):
-                if series_stack is not None:
-                    series_stack.data[first[a + i]:first[a + i] + len(st)] = st
-                else:
-                    p = os.path.join(job.data_path, stack_name("relion", name, int(kept[a + i]) + 1, gen))
-                    os.makedirs(os.path.dirname(p), exist_ok=True)
-                    project.write_mrc(p, st, apix * g.bin, s.dtype)
+                p = os.path.join(job.data_path, stack_name("relion", name, int(kept[a + i]) + 1, gen))
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                project.write_mrc(p, st, apix * g.bin, s.dtype)
         try:
             extract_series(images, plan, optics, g, dev, sink=sink, log=log,
-                           store_half=series_stack is not None and s.dtype == "float16")
+                           store_half=series_stack is not None and s.dtype == "float16",
+                           destination=series_stack.data if series_stack is not None else None)
         finally:
             if series_stack is not None:
                 series_stack.close()
