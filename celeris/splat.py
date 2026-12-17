@@ -1025,22 +1025,34 @@ def pack_support(
 
 def insert_support(acc: torch.Tensor, x: torch.Tensor, c2: torch.Tensor, rows: torch.Tensor, A: torch.Tensor,
                    t: torch.Tensor, wv: torch.Tensor, wd: torch.Tensor, kx: torch.Tensor, ky: torch.Tensor,
-                   fx: torch.Tensor, fy: torch.Tensor, ph: float, G: int, H: int):
+                   fx: torch.Tensor, fy: torch.Tensor, ph: float, G: int, H: int, *, weights=None, phases=None):
     """Add particles rows (R,) of x (n, P) complex (CTF-weighted, at the band's frequencies) and their weights c2 (n, P)
     at every point k of their support - rotation A (n, K, 3, 3), shift t (n, K, 2) A (the phase exp(i ph (fx tx + fy
     ty)) on the image frequencies fx / fy), value weight wv (n, K), weight wd (n, K) on c2 (0: skipped) - into the
-    half-grid accumulators acc (G G H, 3); kx / ky (P,) are the frequencies times the padding (and magnification)."""
-    R, K, P = len(rows), A.shape[1], x.shape[1]
+    half-grid accumulators acc (G G H, 3); kx / ky (P,) are the frequencies times the padding (and magnification).
+    With shift posteriors, each row has one rotation and the kernel sums the shifts (see insert_soft)."""
+    grouped = weights is not None
+    R, K, P = len(rows), 1 if grouped else A.shape[1], x.shape[1]
     if R * K * P == 0:
         return
-    xr = torch.view_as_real(x.resolve_conj().contiguous()).reshape(-1)
-    grid = (triton_cdiv(R * K * P, BLOCK),)
+    xr = torch.view_as_real(x.resolve_conj().contiguous())
+    if grouped:
+        block = 512 if P >= 512 else BLOCK
+        tile = _soft_rows(acc.device, len(x), R, P)
+        grid = (triton_cdiv(R, tile), triton_cdiv(P, block // tile))
+        shifts = weights.shape[1]
+        weights = weights.float().contiguous()
+        phases = torch.view_as_real(phases.resolve_conj().contiguous())
+    else:
+        block, tile, shifts = BLOCK, 1, 1
+        grid = (triton_cdiv(R * K * P, block),)
+        weights, phases = wd, xr  # unused by the single-shift specialization
     go = gpu.launch(_K["support"], grid, acc.device)
     go(acc, xr, c2.float().contiguous(), rows.contiguous(), A.float().contiguous(),
        t.float().contiguous(), wv.float().contiguous(), wd.float().contiguous(),
-       kx.float().contiguous(), ky.float().contiguous(), fx.float().contiguous(),
-       fy.float().contiguous(), wd, xr, R * K * P, K, P, G, H, float(G // 2), float(ph),
-       SH=1, GROUPED=False, ROWS=1, NCH=int(acc.shape[1]), BLOCK=BLOCK)
+       kx.float().contiguous(), ky.float().contiguous(), fx.float().contiguous(), fy.float().contiguous(),
+       weights, phases, R * K * P, K, P, G, H, float(G // 2), float(ph),
+       SH=shifts, GROUPED=grouped, ROWS=tile, NCH=int(acc.shape[1]), BLOCK=block)
 
 
 def _soft_rows(dev: torch.device | str, n: int, rotations: int, frequencies: int) -> int:
@@ -1058,20 +1070,8 @@ def insert_soft(acc: torch.Tensor, x: torch.Tensor, c2: torch.Tensor, rows: torc
     """Insert one packed row per (particle, rotation), with the shifts summed inside the kernel. rows (R,) indexes
     the original x / c2 (n, P); A (R, 3, 3), t (R, 2), wv / wd (R,) include particle weights and scales; weights
     (R, Sh) are posterior weights, phases (Sh, P) the shift ramps. wd includes weights.sum(1)."""
-    R, P = len(rows), x.shape[1]
-    if R * P == 0:
-        return
-    xr = torch.view_as_real(x.resolve_conj().contiguous())
-    block = 512 if P >= 512 else BLOCK
-    tile = _soft_rows(acc.device, len(x), R, P)
-    grid = (triton_cdiv(R, tile), triton_cdiv(P, block // tile))
-    go = gpu.launch(_K["support"], grid, acc.device)
-    go(
-        acc, xr, c2.float().contiguous(), rows.long().contiguous(), A.float().contiguous(),
-        t.float().contiguous(), wv.float().contiguous(), wd.float().contiguous(),
-        kx.float().contiguous(), ky.float().contiguous(), fx.float().contiguous(), fy.float().contiguous(),
-        weights.float().contiguous(), torch.view_as_real(phases.resolve_conj().contiguous()),
-        R * P, 1, P, G, H, float(G // 2), float(ph), SH=weights.shape[1], GROUPED=True, ROWS=tile, NCH=int(acc.shape[1]), BLOCK=block)
+    insert_support(acc, x, c2, rows.long(), A, t, wv, wd, kx, ky, fx, fy, ph, G, H,
+                   weights=weights, phases=phases)
 
 
 def project(ft: torch.Tensor, A: torch.Tensor, kx: torch.Tensor, ky: torch.Tensor, chk: torch.Tensor,

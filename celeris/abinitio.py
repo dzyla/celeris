@@ -25,7 +25,7 @@ import copy
 import math
 import os
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from concurrent.futures import Executor
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -1245,28 +1245,7 @@ class Volume:
         (n, K, 2) A, weight ctf^2 wd_k (wd 0: left out) - K insert() calls of the shifted, weighted images, made by
         splat.py's kernel without them (no image copies, shifts or half-set selections in memory). ops: every point
         also at A_k @ S. False: the kernel is not available here (the caller inserts with insert())."""
-        if not splat.enabled(x, scatter=True):
-            return False
-        if self._masked(self._band(kmax))[5] == 0:     # (a ring without frequencies: nothing to insert)
-            return True
-        xb, c2, kx, ky, fxk, fyk = self._support_data(x, ctf, kmax)
-        G, H = self.G, self.G // 2
-        added = False          # once a launch has added to acc, the torch path would insert those operators again
-        try:
-            for S in ([None] if ops is None or len(ops) < 2 else list(ops.to(self.dev).float())):
-                splat.insert_support(self.acc, xb, c2, rows.to(self.dev).long(), A if S is None else A @ S, t, wv, wd,
-                                     kx, ky, fxk, fyk, ph, G, H)
-                added = True
-        except Exception as e:
-            # out of memory (gpu.is_oom: the allocator's error, or the RuntimeError the kernel's launcher and cuBLAS
-            # raise) is not a kernel failure - A @ S, the launch: the torch path needs more
-            if added or gpu.is_oom(e):
-                raise
-            splat.disable(e)
-            print(f"[3d] fused insertion kernel unavailable ({e}): torch path", flush=True)
-            return False
-        self._open = True
-        return True
+        return self._insert_packed(x, ctf, rows, A, t, wv, wd, kmax, ph, ops)
 
     def _band(self, kmax):
         """The frequencies insert() takes: |k| <= kmax (cycles / box), or lo < |k| <= hi for kmax = (lo, hi) - a ring
@@ -1328,15 +1307,32 @@ class Volume:
         """Insert packed (particle, rotation) rows, summing their posterior-weighted shifts in the kernel.
         x / ctf are the original batch; rows maps each packed row to its particle. A / t / wv / wd are packed;
         weights (R, Sh) contains the shift posterior, wd includes its sum. False: use the torch path."""
+        return self._insert_packed(x, ctf, rows, A, t, wv, wd, kmax, ph, ops, weights, sg)
+
+    def _insert_packed(
+        self, x: torch.Tensor, ctf: torch.Tensor, rows: torch.Tensor, A: torch.Tensor, t: torch.Tensor,
+        wv: torch.Tensor, wd: torch.Tensor, kmax: float | tuple[float, float], ph: float, ops: torch.Tensor | None,
+        weights: torch.Tensor | None = None, sg: torch.Tensor | None = None,
+    ) -> bool:
+        """Pack the frequency band and pose data once for all symmetry operators."""
         if not splat.enabled(x, scatter=True):
             return False
-        xb, c2, kx, ky, fxk, fyk = self._support_data(x, ctf, kmax, spatial=True)
-        phases = torch.exp(1j * ph * (sg[:, 0, None] * fxk + sg[:, 1, None] * fyk))
+        soft = weights is not None
+        if not soft and self._masked(self._band(kmax))[5] == 0:
+            return True
+        xb, c2, kx, ky, fx, fy = self._support_data(x, ctf, kmax, spatial=soft)
+        band = (kx, ky, fx, fy, ph, self.G, self.G // 2)
+        kernel = splat.insert_support
+        if soft:
+            phases = torch.exp(1j * ph * (sg[:, 0, None] * fx + sg[:, 1, None] * fy))
+            band = (weights, phases, *band)
+            kernel = splat.insert_soft
         added = False
         try:
-            for S in ([None] if ops is None or len(ops) < 2 else list(ops.to(self.dev).float())):
-                splat.insert_soft(self.acc, xb, c2, rows, A if S is None else A @ S, t, wv, wd,
-                                  weights, phases, kx, ky, fxk, fyk, ph, self.G, self.G // 2)
+            rows = rows.to(device=self.dev, dtype=torch.long).contiguous()
+            operators = (None,) if ops is None or len(ops) < 2 else ops.to(self.dev).float()
+            for op in operators:
+                kernel(self.acc, xb, c2, rows, A if op is None else A @ op, t, wv, wd, *band)
                 added = True
         except Exception as e:
             # (out of memory - gpu.is_oom: the allocator's error or the RuntimeError a kernel's launcher raises - is
@@ -1344,7 +1340,7 @@ class Volume:
             if added or gpu.is_oom(e):
                 raise
             splat.disable(e)
-            print(f"[3d] fused soft insertion kernel unavailable ({e}): torch path", flush=True)
+            print(f"[3d] fused insertion kernel unavailable ({e}): torch path", flush=True)
             return False
         self._open = True
         return True
