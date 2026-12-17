@@ -495,6 +495,36 @@ def zyx_angles(M: np.ndarray) -> tuple[float, float, float]:
     return math.degrees(math.atan2(M[2, 1], M[2, 2])), math.degrees(b), math.degrees(math.atan2(M[1, 0], M[0, 0]))
 
 
+def _cross(g: torch.Tensor, d: torch.Tensor, kx: torch.Tensor, ky: torch.Tensor) -> torch.Tensor:
+    ph = -2 * math.pi * (d[:, 0, None] * kx[None] + d[:, 1, None] * ky[None])
+    return (g.real * torch.cos(ph) - g.imag * torch.sin(ph)).sum(1)
+
+
+class _ShiftCorrelation(torch.autograd.Function):
+    """Recompute phases in backward instead of saving two particle-by-frequency arrays."""
+
+    @staticmethod
+    def forward(
+        ctx: torch.autograd.function.FunctionCtx, g: torch.Tensor, d: torch.Tensor, kx: torch.Tensor,
+        ky: torch.Tensor,
+    ) -> torch.Tensor:
+        from . import splat
+        ctx.save_for_backward(g, d, kx, ky)
+        return splat.tilt_cross(g, d, kx, ky)
+
+    @staticmethod
+    def backward(ctx: torch.autograd.function.FunctionCtx, grad: torch.Tensor) -> tuple:
+        from . import gpu, splat
+        g, d, kx, ky = ctx.saved_tensors
+        higher = torch.is_grad_enabled()
+        if not higher and not grad.is_neg():
+            with gpu.optional_kernel("tilt correlation gradient"):
+                return None, splat.tilt_cross(g, d, kx, ky, grad.contiguous()), None, None
+        with torch.enable_grad():
+            result = torch.autograd.grad(_cross(g, d, kx, ky), d, grad, create_graph=higher)
+        return None, result[0], None, None
+
+
 class TiltTerms:
     """One tilt's particles on the band: G (n, F) complex = hw conj(x) w m / s2, P (n,) = sum hw |w m|^2 / s2,
     frequencies kx, ky (F,) 1/Å, positions xy (n, 2) tilt-image px, image shape; Y (n, 3) Å the particles in the
@@ -526,8 +556,22 @@ class TiltTerms:
                 Gq = self.Gq if sel is None else self.Gq[sel]
             a = self.c_s2 * dz
             G = G * torch.cos(a)[None] + Gq * torch.sin(a)[None]
-        ph = -2 * math.pi * (d[:, 0, None] * self.kx[None] + d[:, 1, None] * self.ky[None])
-        return (G.real * torch.cos(ph) - G.imag * torch.sin(ph)).sum(1)
+        if (G.is_cuda and 2**16 <= G.numel() < 2**30 and G.ndim == 2 and d.shape == (len(G), 2)
+                and d.dtype == torch.float32 and d.is_contiguous() and not d.is_neg() and d.device == G.device
+                and self._can_fuse(G)):
+            from . import gpu
+            with gpu.optional_kernel("tilt correlation"):
+                return _ShiftCorrelation.apply(G, d, self.kx, self.ky)
+        return _cross(G, d, self.kx, self.ky)
+
+    def _can_fuse(self, g: torch.Tensor) -> bool:
+        from . import gpu, splat
+        return (g.dtype == torch.complex64 and not g.is_conj() and self.kx.shape == self.ky.shape == (g.size(-1),)
+                and self.kx.dtype == self.ky.dtype == torch.float32
+                and all(t.device == g.device and t.is_contiguous() and not t.requires_grad and not t.is_neg()
+                        for t in (g, self.kx, self.ky))
+                and not torch.are_deterministic_algorithms_enabled() and not torch.is_autocast_enabled()
+                and gpu.sm80_or_newer(g.device) and splat.enabled(g, score=True))
 
     def power(self, sel: torch.Tensor | None = None, dz: torch.Tensor | None = None) -> torch.Tensor:
         """sum_p P_p of the particles sel (all: None) at a defocus change dz (Å; None: 0)."""
@@ -547,6 +591,22 @@ class TiltTerms:
         Gs = (self.G if sel is None else self.G[torch.as_tensor(np.flatnonzero(sel), device=dev)]).sum(0)
         best, arg = -np.inf, (0.0, 0.0)
         gx = torch.as_tensor(g, dtype=torch.float32, device=dev)
+        if (Gs.is_cuda and 2 <= len(g) <= 513 and Gs.ndim == 1 and 0 < len(g) * Gs.numel() < 2**27
+                and self._can_fuse(Gs)):
+            from . import gpu, splat
+            with gpu.optional_kernel("tilt peak"):
+                # Three rows reuse the same spectrum with at most three real
+                # panels live. Transfer the small score grid just once.
+                grid = torch.cartesian_prod(gx, gx).flip(1).contiguous()
+                scores = torch.cat([splat.tilt_cross(Gs, d, self.kx, self.ky)
+                                    for d in grid.split(3 * len(g))]).view(len(g), len(g))
+                y2 = torch.as_tensor(g ** 2, device=dev, dtype=gx.dtype)
+                scores.masked_fill_(gx.square()[None] + y2[:, None] > max_shift_a ** 2 + 1e-6, -torch.inf)
+                # A NaN row never beats the previous winner. Ties keep the first y, then x.
+                values = scores.cpu().numpy()
+                values[np.isnan(values).any(1)] = -np.inf
+                i, j = np.unravel_index(values.argmax(), values.shape)
+                return np.array((g[j], g[i]) if values[i, j] > -np.inf else arg)
         for dy in g:
             ph = -2 * math.pi * (gx[:, None] * self.kx[None] + float(dy) * self.ky[None])
             c = (Gs.real[None] * torch.cos(ph) - Gs.imag[None] * torch.sin(ph)).sum(1)
@@ -620,7 +680,7 @@ def fit_grid(tt: TiltTerms, n: int, sel: np.ndarray, start: np.ndarray, sigma_a:
     with torch.no_grad():
         C, Pz = terms()
         a = float(C / Pz.clamp_min(1e-30))
-    del Gs, Gqs
+    Gs = Gqs = None
     V = V.detach().cpu().numpy().astype(np.float64)
     w_ = w.detach().cpu().numpy().astype(np.float64) * 1e-3 if rot else None
     if dfz:

@@ -582,6 +582,60 @@ def half_correlation(h1: np.ndarray, h2: np.ndarray, apix: float, lo_a: float = 
     return float((a * b).sum() / (np.sqrt((a * a).sum()) * np.sqrt((b * b).sum())))
 
 
+def _spectral_half_correlation(
+    a: np.ndarray, b: np.ndarray, apix: float, dev: torch.device | str, lo_a: float = 60.0, hi_a: float = 20.0,
+) -> float:
+    """Parseval correlation of two cropped real volumes. Count omitted conjugates twice."""
+    d, h, w = a.shape
+
+    def spectrum(x: np.ndarray) -> torch.Tensor:
+        return torch.fft.rfftn(torch.as_tensor(x, device=dev, dtype=torch.float64))
+
+    fa, fb = spectrum(a), spectrum(b)
+    # Use NumPy frequency bins as in half_correlation, including both band edges.
+    kz, ky, kx = (torch.as_tensor(freq ** 2, device=dev) for freq in
+                  (np.fft.fftfreq(d, apix), np.fft.fftfreq(h, apix), np.fft.rfftfreq(w, apix)))
+    weights = torch.full_like(kx, 2.)
+    weights[0] = 1.
+    if w % 2 == 0:
+        weights[-1] = 1.
+    sums = torch.zeros(5, dtype=torch.float64, device=dev)
+    # Bound the scratch arrays independently of volume depth.
+    step = max(1, (1 << 20) // (h * len(kx)))
+    for start in range(0, d, step):
+        z = slice(start, start + step)
+        k = (kz[z, None, None] + ky[None, :, None] + kx).sqrt_()
+        scale = ((k >= 1 / lo_a) & (k <= 1 / hi_a)) * weights
+        for j, (x, y) in enumerate(((fa, fb), (fa, fa), (fb, fb))):
+            product = (x[z].conj() * y[z]).real
+            sums[j] += (product * scale).sum()
+            if j:
+                sums[j + 2] += (product * weights).sum()
+    # Near-empty bands are sensitive to leakage from stronger frequencies.
+    # Signal the caller to use the original transform in this case.
+    cross, aa, bb, total_a, total_b = sums.tolist()
+    if aa <= 1e-6 * total_a or bb <= 1e-6 * total_b:
+        return float("nan")
+    return cross / math.sqrt(aa * bb)
+
+
+def _reported_half_correlation(h1: np.ndarray, h2: np.ndarray, apix: float, dev: torch.device | str) -> float:
+    """Only the job's three-decimal summary uses the spectral shortcut."""
+    center = tuple(slice(int(.15 * n), n - int(.15 * n)) for n in h1.shape)
+    a, b = h1[center], h2[center]
+    if (str(dev).split(":")[0] == "cuda" and not gpu.is_rocm() and a.size >= 1 << 20
+            and a.size * 64 <= gpu_free(dev)):
+        try:
+            score = _spectral_half_correlation(a, b, apix, dev)
+            # FFT and reduction order can change the last digits. Recheck
+            # near a rounding boundary or for a degenerate band.
+            if math.isfinite(score) and abs(score - round(score, 3)) < 0.000498:
+                return round(score, 3)
+        except gpu.OutOfMemoryError:
+            pass
+    return round(half_correlation(h1, h2, apix), 3)
+
+
 # tilt series that correct another one from a subtomogram refinement (TomoCtfRefine, TomoPolish: tomo_ctfrefine). Their
 # tilt series holds the corrected values in the same columns and files as any other - per-tilt shifts (x / y_shift_a,
 # warp mean included), image warp (warp_n, warp_x0.. / warp_y0..: tomo_warp, applied in backproject as TomoExtract
@@ -782,7 +836,7 @@ def _reconstruct_kinds(project, job, s, src, i, ser, rows, A, sh, apix_img, shp,
         log(f"[{job.name}] {ser['name']}{suf}: {shape[2]} x {shape[1]} x {shape[0]} at {s.apix:g} Å "
             f"({time.time() - t0:.1f} s)")
     vol = out["micrograph"][1]
-    hc = half_correlation(out["even"][1], out["odd"][1], s.apix) if "even" in out else None
+    hc = _reported_half_correlation(out["even"][1], out["odd"][1], s.apix, dev) if "even" in out else None
     info = dict(path=out["micrograph"][0], half1=out.get("even", (None,))[0], half2=out.get("odd", (None,))[0],
                 apix=s.apix, shape=list(shape), binning=s.apix / apix_img,
                 size_px=[int(round(shape[2] * s.apix / apix_img)), int(round(shape[1] * s.apix / apix_img)),
@@ -791,7 +845,7 @@ def _reconstruct_kinds(project, job, s, src, i, ser, rows, A, sh, apix_img, shp,
                 half1=project.abs(info["half1"]) if info["half1"] else "",
                 half2=project.abs(info["half2"]) if info["half2"] else "")
     per = dict(name=ser["name"], shape=list(shape), seconds=round(time.time() - t0, 1),
-               half_cc_20_60=None if hc is None else round(hc, 3))
+               half_cc_20_60=hc)
     if ser.get("gold"):
         per["gold_beads"] = ser["gold"]["beads"] if ser["gold"]["erase"] else 0
     if gpu.is_gpu(dev):

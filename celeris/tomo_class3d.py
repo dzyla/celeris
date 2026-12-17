@@ -56,12 +56,13 @@ import numpy as np
 import torch
 
 from . import abinitio as ab
-from . import gpu
+from . import gpu, splat
 from .clock import since
 from .engine import TWO_PI, freqs, gpu_free, release_cache
 from .jobspec import params_of, settings_of
 from .project import logged
 from . import tomo_refine as tf
+from .tomo_refine_terms import LocalProjections
 
 
 @dataclass
@@ -277,6 +278,7 @@ def classify(S, n_classes: int, n_iter: int, res_a: float, sym: str = "C1", diam
                 ab._regularise_solve(v, 0.02)
                 v.free_acc()
                 ab.lowpass(v, res_a, box_a)
+                v.cl = gpu.sm80_or_newer(dev)
                 ab._real_space_constraints(v, cmask, positive=False, center=False)
             return vs
         refs = class_refs(q0, q1)
@@ -311,7 +313,7 @@ def classify(S, n_classes: int, n_iter: int, res_a: float, sym: str = "C1", diam
             if searching:
                 mdls = []
                 for k in range(K):
-                    ll_k, Mb, ob, mdl_k = _local_best(S, refs_s[k], poses[k], p0, p1, i0, i1, lp, x, w, w2i, isig, Rc,
+                    ll_k, Mb, ob, mdl_k = _local_best(S, refs_s[k], poses[k], p0, p1, i0, i1, lp, x, w2i, isig, Rc,
                                                       sg, off_in, lim, band, fxb, fyb, ph, dev)
                     llb[:, k] = ll_k
                     poses[k][0][p0:p1], poses[k][1][p0:p1] = Mb.cpu(), ob.cpu()
@@ -327,7 +329,7 @@ def classify(S, n_classes: int, n_iter: int, res_a: float, sym: str = "C1", diam
                 xe = (x.conj() * e) * isig
                 P = [r.project(C, band) for r in refs]                       # K x (m, F)
                 for k in range(K):
-                    s_k = (xe * P[k]).real.sum(1) - 0.5 * (torch.view_as_real(P[k]).pow(2).sum(-1) * w2i).sum(1)
+                    s_k = (xe * P[k]).real.sum(1) - 0.5 * (splat.complex_power(P[k]) * w2i).sum(1)
                     llb[:, k].index_add_(0, lp, s_k)
                 best = llb.argmax(1)
                 mdl = torch.stack(P, 1)[torch.arange(i1 - i0, device=dev), best[lp]] * (w * w) * e
@@ -388,7 +390,7 @@ def classify(S, n_classes: int, n_iter: int, res_a: float, sym: str = "C1", diam
     return out
 
 
-def _local_best(S, ref, pose, p0, p1, i0, i1, lp, x, w, w2i, isig, Rc, sg, off_in, lim, band, fxb, fyb, ph, dev):
+def _local_best(S, ref, pose, p0, p1, i0, i1, lp, x, w2i, isig, Rc, sg, off_in, lim, band, fxb, fyb, ph, dev):
     """One class's local search (TomoRefine3D's grid, its score) for particles p0..p1: the best candidate's summed
     log-likelihood (nb,), its pose (Mp (nb, 3, 3), off (nb, 3)) and each image's projection at it times its shift
     phase (m, F), the model before w^2."""
@@ -398,28 +400,16 @@ def _local_best(S, ref, pose, p0, p1, i0, i1, lp, x, w, w2i, isig, Rc, sg, off_i
     Ms_b = S.Ms[p0:p1].to(dev)
     Mp_b = Mp0[p0:p1].to(dev)
     o_b = off0[p0:p1].to(dev)
-    B = Ms_b[:, None] @ Rc[None] @ Mp_b[:, None]                               # (nb, J, 3, 3)
-    At = S.At[i0:i1].to(dev)
-    C = At[:, None] @ B[lp]                                                    # (m, J, 3, 3)
-    P = ref.project(C.reshape(-1, 3, 3), band).reshape(i1 - i0, J, -1)
-    del C
-    t = S.shifts(i0, i1, dev, off=off0)
-    e = torch.exp(-1j * ph * (fxb[None] * t[:, 0, None] + fyb[None] * t[:, 1, None]))
-    D = -(At @ Ms_b[lp])[:, :2, :]                                             # origin -> image shift
-    d = D @ sg.T                                                               # (m, 2, Sn)
-    E = torch.exp(-1j * ph * (fxb[None, :, None] * d[:, 0, None, :] + fyb[None, :, None] * d[:, 1, None, :]))
-    Q = (x.conj() * e * isig)[:, :, None] * E                                  # (m, F, Sn)
-    cross = torch.matmul(P, Q).real                                            # (m, J, Sn)
-    del Q
-    pw = (torch.view_as_real(P).pow(2).sum(-1) @ w2i[:, :, None])[..., 0]      # (m, J)
-    ll = torch.zeros((nb, J, Sn), device=dev).index_add_(0, lp, cross - 0.5 * pw[..., None])
-    del cross, pw
+    proj = LocalProjections(ref, Ms_b, Mp_b, S.At[i0:i1].to(dev), lp, Rc, sg, band,
+                            S.shifts(i0, i1, dev, off=off0), fxb, fyb, ph)
+    term = proj.score(x.conj() * proj.phase * isig, w2i)
+    ll = torch.zeros((nb, J, Sn), device=dev).index_add_(0, lp, term)
+    del term
     far = (o_b[:, None] + sg[None] - off_in[p0:p1].to(dev)[:, None]).norm(dim=-1) > lim + 1e-3
     ll = ll.masked_fill(far[:, None, :], -float("inf"))    # (the current origin is never far: it was a candidate)
     best = ll.reshape(nb, -1).argmax(1)
     bj, bs = best // Sn, best % Sn
-    ai = torch.arange(i1 - i0, device=dev)
-    mdl = P[ai, bj[lp]] * e * E[ai, :, bs[lp]]
+    mdl = proj.model(bj[lp], bs[lp])
     return ll.reshape(nb, -1).max(1).values, Rc[bj] @ Mp_b, o_b + sg[bs], mdl
 
 

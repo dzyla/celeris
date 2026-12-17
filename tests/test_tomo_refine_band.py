@@ -112,10 +112,13 @@ def test_half_maps_past_the_band(draws):
 def test_live_view_gets_each_iterations_fsc(draws, monkeypatch):
     # the job page's FSC history (live.py fsc_history, as Refine3D's) needs every iteration's curve: refine() sent none
     seen = []
-    monkeypatch.setattr(ab, "LIVE", lambda stage, it, n_iter, maps, res, apix, **kw: seen.append((stage, it, kw)))
+    monkeypatch.setattr(ab, "LIVE", lambda stage, it, n_iter, maps, res, apix, **kw: seen.append((stage, maps, kw)))
     P, j3, vmap = draws[0]
-    _refine(P, j3, vmap, True)
-    steps = [kw for st, _, kw in seen if st == "refine"]
-    assert steps and all("fsc" in kw for kw in steps), seen
-    f = steps[-1]["fsc"]
+    out = _refine(P, j3, vmap, True)
+    steps = [(maps, kw) for st, maps, kw in seen if st == "refine"]
+    assert steps and all("fsc" in kw for _, kw in steps)
+    maps, kw = steps[-1]
+    h1, h2 = out["halves"]
+    assert torch.equal(maps[0], (h1 + h2) * 0.5)
+    f = kw["fsc"]
     assert f["box_a"] > 0 and len(f["curves"]) == 1 and len(f["curves"][0]) > 10 and max(f["curves"][0][2:6]) > 0.5

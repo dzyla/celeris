@@ -1208,10 +1208,13 @@ def run_engines(images, apix_img: float, tilt_deg: np.ndarray, psi0: float, s, d
             if log:
                 log("[tomo align] gold beads found: progressive is not a candidate")
 
+    landmark_cache = {}
+
     def classic(fid):
         s2 = replace(s, engine="classic", fiducial_nm=s.fiducial_nm if fid else 0.0, patch_method="landmarks",
                      tracker="contours", reproject_rounds=0)
-        return ta.align_tilt_series(images, apix_img, tilt_deg, psi0, s2, device=dev, log=log, slopes=slopes, hand=hand)
+        return ta.align_tilt_series(images, apix_img, tilt_deg, psi0, s2, device=dev, log=log, slopes=slopes, hand=hand,
+                                    _landmark_cache=landmark_cache)
     if ("gold" in want or "progressive" in want) and s.fiducial_nm > 0:   # progressive starts from gold where found
         try:
             r = classic(True)
@@ -1241,6 +1244,8 @@ def run_engines(images, apix_img: float, tilt_deg: np.ndarray, psi0: float, s, d
             base = base or r
         except ValueError as e:
             errors["contours"] = str(e)[:300]
+    landmark_cache.clear()
+
     ims = None
     axis_cl = None
     gold_seen = "gold" in results or bool(beads and beads.get("found"))

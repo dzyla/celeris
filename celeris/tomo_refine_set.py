@@ -10,6 +10,8 @@ tomo_duplicate_distance), back-projection into the two half maps and their FSC. 
 """
 from __future__ import annotations
 
+from pathlib import Path
+from typing import TYPE_CHECKING
 import math
 import os
 import time
@@ -22,6 +24,10 @@ from . import abinitio as ab, scratch
 from . import gpu
 from .engine import TWO_PI, Optics, ctf_2d, freqs, gpu_free
 from .jobrules import TOMO_POSE_TABLE_JOBS
+
+if TYPE_CHECKING:
+    from mrcfile.mrcobject import MrcObject
+    from .tomo_extract import TomoParticles
 
 
 POSE_JOBS = TOMO_POSE_TABLE_JOBS     # jobs with a poses/ table (and their extraction's images)
@@ -246,11 +252,7 @@ class TomoSet:
         else:
             buf = np.empty((S.m, S.c, S.c), np.float16)
 
-            def read(j):
-                a = int(S.start[j])
-                buf[a:int(S.start[j + 1])] = tp.images(int(sel[j]))
-            with ThreadPoolExecutor(max(1, threads)) as ex:
-                list(ex.map(read, range(S.n)))
+            _read_stacks(tp, sel, S.start, buf, threads)
             if on_gpu:
                 S.img = torch.as_tensor(buf).to(dev)
             else:
@@ -495,6 +497,59 @@ def _mem_available() -> float:
     return 64e9
 
 
+def _copy_frames(stack: MrcObject, first: int, dst: np.ndarray) -> None:
+    """Copy one consecutive frame range, including a possible one-frame MRC image."""
+    data = stack.data if stack.data.ndim == 3 else stack.data[None]
+    stop = first + len(dst)
+    if first < 0 or stop > len(data) or data.shape[1:] != dst.shape[1:]:
+        raise ValueError("tilt stack does not contain the requested frames at the expected crop size")
+    # For native mode 12 the file bytes are already the working representation.
+    # A positional read avoids faulting a second stack into the process's mapped pages.
+    stream = getattr(stack, "_iostream", None)
+    if (hasattr(os, "preadv") and stream is not None and data.dtype == dst.dtype
+            and data.flags.c_contiguous and hasattr(data, "offset")):
+        try:
+            offset = data.offset + int(first) * data.strides[0]
+            if os.preadv(stream.fileno(), [dst], offset) == dst.nbytes:
+                return
+        except OSError:
+            pass
+    dst[:] = data[first:stop]  # format conversion, unsupported positional I/O or a short read
+
+
+def _read_stacks(tp: TomoParticles, sel: np.ndarray, start: np.ndarray, buf: np.ndarray, threads: int) -> None:
+    """Read in file order into disjoint slices in half-set order."""
+    import mrcfile
+
+    def read_particle(j: int) -> None:
+        buf[start[j]:start[j + 1]] = tp.images(int(sel[j]), dtype=buf.dtype)
+
+    def read_series(path: str | Path, entries: list) -> None:
+        with mrcfile.mmap(path, mode="r", permissive=True) as stack:
+            for first, j in entries:
+                _copy_frames(stack, first, buf[start[j]:start[j + 1]])
+
+    workers = max(1, threads)
+    with ThreadPoolExecutor(workers) as pool:
+        if tp.layout != "series":
+            list(pool.map(read_particle, range(len(sel))))
+            return
+        groups = {}
+        for j, i in enumerate(sel):
+            groups.setdefault(tp.stack_path(int(i)), []).append((int(tp.particles["first"][i]), j))
+        jobs = []
+        for path, entries in groups.items():
+            local = scratch.local_path(path)
+            entries.sort()
+            # Bound the lifetime of mapped pages when the file requires conversion.
+            per_particle = max(1, int(buf.nbytes / len(sel)))
+            batch = min(math.ceil(len(entries) / workers), max(1, (32 << 20) // per_particle))
+            for a in range(0, len(entries), batch):
+                jobs.append(pool.submit(read_series, local, entries[a:a + batch]))
+        for job in jobs:
+            job.result()
+
+
 class _MappedImages:
     """The images of a TomoExtract job read from its stacks on demand: img[a:b] -> float16 tensor (b - a, crop, crop)
     in TomoSet's image order. Either layout: "series" (one stack per tilt series) or "relion" (one <n>_stack2d.mrcs
@@ -539,11 +594,12 @@ class _MappedImages:
     def __getitem__(self, sl):
         f, k = self.fidx[sl], self.slot[sl]
         out = np.empty((len(k),) + self.shape[1:], np.float16)
+        # Keep requested order, including repeated or nonmonotone frame indices.
+        cuts = np.flatnonzero((f[1:] != f[:-1]) | (k[1:] != k[:-1] + 1)) + 1
         with self._lock:
-            for q in np.unique(f):
-                m = f == q
-                d = self._map(int(q)).data
-                out[m] = (d if d.ndim == 3 else d[None])[k[m]]
+            for a, b in zip(np.r_[0, cuts], np.r_[cuts, len(k)]):
+                if b > a:
+                    _copy_frames(self._map(int(f[a])), k[a], out[a:b])
         return torch.as_tensor(out)
 
     def __len__(self):

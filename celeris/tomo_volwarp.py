@@ -56,6 +56,7 @@ import time
 import numpy as np
 import torch
 
+from . import _lbfgs
 from . import tomo_warp as tw
 
 LADDER = ((2, 2, 1, 2), (2, 2, 2, 2), (3, 3, 2, 2), (3, 3, 2, 3), (3, 3, 2, 4), (3, 3, 3, 4), (4, 4, 3, 5),
@@ -305,7 +306,7 @@ def fit(md, grids, fit_p: np.ndarray | None = None, sigma_a: float = SIGMA_A, it
             f = objective()
             f.backward()
             return f
-        opt.step(closure)
+        _lbfgs.minimize(opt, closure)
         with torch.no_grad():
             loss += float(objective()) / scale
         n_img += len(img)

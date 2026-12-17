@@ -10,15 +10,19 @@ from each half's own map. Moved from celeris/tomo_refine.py (pure move); celeris
 """
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
 import math
 
 import numpy as np
 import torch
 
 from . import abinitio as ab
-from . import gpu
+from . import gpu, splat
 from .engine import TWO_PI, freqs, gpu_free
 from .tomo_refine_set import POSE_JOBS, TomoSet
+
+if TYPE_CHECKING:
+    from .abinitio import Volume
 
 
 # ------------------------------------------------------------------------------------------------ refinement
@@ -48,7 +52,7 @@ def local_shifts(S: TomoSet, ccw: torch.Tensor, radius_a: float, apix: float) ->
     """Per-image shift corrections (m, 2) Å: per tilt and half set, each image's window of cross-correlation (ccw
     (m, 2W+1, 2W+1), [dy, dx] from -W) summed with its neighbours' (particles within radius_a in that tilt's image,
     Gaussian weights of sigma radius / 2), peak refined by a parabola; 0 where the peak is at the window's edge."""
-    from scipy.spatial import cKDTree
+    from concurrent.futures import ThreadPoolExecutor
     W = (ccw.shape[1] - 1) // 2
     X = refined_positions(S)
     pid = S.pid.numpy()
@@ -56,25 +60,54 @@ def local_shifts(S: TomoSet, ccw: torch.Tensor, radius_a: float, apix: float) ->
     half = S.half.numpy()[pid]
     out = np.zeros((S.m, 2))
     c = ccw.numpy().reshape(S.m, -1)
-    for r in np.unique(S.tilt_row):
-        for h in (0, 1):
-            k = np.flatnonzero((S.tilt_row == r) & (half == h))
-            if not len(k):
-                continue
-            tree = cKDTree(xy[k])
-            pairs = tree.query_ball_point(xy[k], radius_a)
-            for a, nb in enumerate(pairs):
-                nb = np.asarray(nb)
-                d2 = ((xy[k[nb]] - xy[k[a]]) ** 2).sum(1)
-                wgt = np.exp(-0.5 * d2 / (0.5 * radius_a) ** 2)
-                m_ = (wgt[:, None] * c[k[nb]]).sum(0).reshape(2 * W + 1, 2 * W + 1)
-                iy, ix = np.unravel_index(int(np.argmax(m_)), m_.shape)
-                if iy in (0, 2 * W) or ix in (0, 2 * W):
-                    continue
-                dy = _parabola(m_[:, ix], iy)
-                dx = _parabola(m_[iy, :], ix)
-                out[k[a]] = [(ix - W + dx) * apix, (iy - W + dy) * apix]
+
+    def solve(k: np.ndarray) -> None:
+        if len(k):
+            out[k] = _neighbour_peaks(xy[k], c[k], radius_a, W, apix)
+
+    groups = (np.flatnonzero((S.tilt_row == r) & (half == h)) for r in np.unique(S.tilt_row) for h in (0, 1))
+    workers = min(8, torch.get_num_threads(), max(1, S.m // 4096))
+    if workers == 1:
+        for group in groups:
+            solve(group)
+    else:
+        with ThreadPoolExecutor(workers) as pool:
+            list(pool.map(solve, groups))
     return torch.as_tensor(out, dtype=torch.float32)
+
+
+def _neighbour_peaks(pos: np.ndarray, windows: np.ndarray, radius: float, W: int, apix: float) -> np.ndarray:
+    """Each CSR row stores one tilt image's neighbours in detector input order."""
+    from scipy.spatial import cKDTree
+    from scipy.spatial.distance import cdist
+    from scipy.sparse import csr_matrix
+
+    n = len(pos)
+    # Short rows are faster to scan in compiled distance blocks. For large
+    # groups use the tree to avoid scanning the entire tilt for each image.
+    tree = cKDTree(pos) if n > 4096 else None
+    windows = windows.astype(np.float64, copy=False)
+    out = np.empty((n, 2))
+    batch = max(1, (1 << 18) // n)  # at most 2 MiB of FP64 distances per worker, or one row
+    for start in range(0, n, batch):
+        rows = slice(start, start + batch)
+        if tree is None:
+            dist = cdist(pos[rows], pos, "sqeuclidean")
+            mask = dist <= radius ** 2
+            counts = mask.sum(1)
+            flat = np.flatnonzero(mask)
+            indices = flat % n
+            d2 = dist.ravel()[flat]
+        else:
+            pairs = tree.query_ball_point(pos[rows], radius, return_sorted=True)
+            counts = np.fromiter(map(len, pairs), dtype=np.intp, count=len(pairs))
+            indices = np.concatenate(pairs)
+            delta = pos[indices] - np.repeat(pos[rows], counts, axis=0)
+            d2 = (delta ** 2).sum(1)
+        weights = np.exp(-0.5 * d2 / (0.5 * radius) ** 2)
+        matrix = csr_matrix((weights, indices, np.r_[0, counts.cumsum()]), shape=(len(counts), n))
+        out[rows] = _window_peaks(matrix @ windows, W, apix)
+    return out
 
 
 def tilt_slots(S: TomoSet) -> tuple:
@@ -166,9 +199,27 @@ def absorb_local_shifts(S: TomoSet, off0: torch.Tensor | None = None, max_offset
     return (o_old - o_new).norm(dim=1).float()
 
 
-def _parabola(y: np.ndarray, j: int) -> float:
-    c = y[j - 1] - 2 * y[j] + y[j + 1]
-    return float(np.clip(0.5 * (y[j - 1] - y[j + 1]) / c, -0.5, 0.5)) if c < 0 else 0.0
+def _parabola(y, j):
+    """Subpixel offset at a peak, for one line or a batch of lines."""
+    left, centre, right = y[j - 1], y[j], y[j + 1]
+    curvature = left - 2 * centre + right
+    step = np.divide(0.5 * (left - right), curvature, out=np.zeros_like(centre, dtype=np.float64), where=curvature < 0)
+    return step.clip(-0.5, 0.5)
+
+
+def _window_peaks(windows: np.ndarray, W: int, apix: float) -> np.ndarray:
+    """Refine interior maxima along x and y. Edge peaks have zero correction."""
+    side = 2 * W + 1
+    peak = windows.argmax(1)
+    y, x = np.divmod(peak, side)
+    rows = np.flatnonzero((x > 0) & (x < 2 * W) & (y > 0) & (y < 2 * W))
+    j = peak[rows]
+    centre = windows[rows, j]
+    out = np.zeros((len(peak), 2))
+    for axis, (coord, stride) in enumerate(((x, 1), (y, side))):
+        left, right = windows[rows, j - stride], windows[rows, j + stride]
+        out[rows, axis] = (coord[rows] - W + _parabola((left, centre, right), 1)) * apix
+    return out
 
 
 def _tilt_deg(M: torch.Tensor) -> torch.Tensor:
@@ -326,6 +377,94 @@ def exp_rotvec_deg(v: torch.Tensor) -> torch.Tensor:
                      torch.stack([-k[..., 1], k[..., 0], z], -1)], -2)
     s, c = torch.sin(a)[..., None, None], (1 - torch.cos(a))[..., None, None]
     return (torch.eye(3, dtype=torch.float64, device=v.device) + s * K + c * (K @ K)).float().to(dev)
+
+
+def _shifted_spectra(
+    q: torch.Tensor, fx: torch.Tensor, fy: torch.Tensor, d: torch.Tensor | None, ph: float,
+    phases: torch.Tensor | None = None,
+) -> tuple[torch.Tensor, torch.Tensor | None]:
+    """Return translated spectra and, on the eager path, the phase grid for reuse."""
+    if phases is not None:
+        return q[:, :, None] * phases, phases
+    # Small grids cost less to keep than to regenerate for the winning model.
+    if (q.is_cuda and q.dtype == torch.complex64 and not q.is_conj() and d.ndim == 3
+            and d.shape[:2] == (len(q), 2) and fx.shape == fy.shape == (q.size(1),)
+            and 2**20 <= q.numel() * d.size(2) < 2**30 and all(t.dtype == torch.float32 for t in (d, fx, fy))
+            and all(t.device == q.device and t.is_contiguous() and not t.is_neg() and not t.requires_grad
+                    for t in (q, fx, fy, d))):
+        if gpu.sm80_or_newer(q.device) and splat.enabled(q):
+            with gpu.optional_kernel("local shift grid"):
+                return splat.shifted_spectra(q, fx, fy, d, ph), None
+    phase = fx[None, :, None] * d[:, 0, None, :] + fy[None, :, None] * d[:, 1, None, :]
+    phases = -1j * ph * phase
+    del phase
+    phases.exp_()
+    return q[:, :, None] * phases, phases
+
+
+class LocalProjections:
+    """One image batch of a local rotation and translation search, shared by refinement and classification."""
+
+    _SCORE_BYTES = 2 << 30
+
+    def __init__(
+        self, ref: Volume, Ms: torch.Tensor, Mp: torch.Tensor, At: torch.Tensor, lp: torch.Tensor,
+        rotations: torch.Tensor, shifts: torch.Tensor, band: torch.Tensor | None, origins: torch.Tensor, fx: torch.Tensor,
+        fy: torch.Tensor, ph: float,
+    ) -> None:
+        # Compose in this order to preserve the original FP32 rounding.
+        poses = Ms[:, None] @ rotations[None] @ Mp[:, None]
+        views = At[:, None] @ poses[lp]
+        self.P = ref.project(views.reshape(-1, 3, 3), band).reshape(len(At), len(rotations), len(fx))
+        del views, poses
+        self.origin_to_image = -(At @ Ms[lp])[:, :2, :]
+        self.d = self.origin_to_image @ shifts.T                 # (images, 2, shifts)
+        self.fx, self.fy, self.ph = fx, fy, ph
+        self.phase = self._phase(origins)
+        self.grid = None
+
+    def _phase(self, xy: torch.Tensor) -> torch.Tensor:
+        return torch.exp(-1j * self.ph * (self.fx * xy[:, :1] + self.fy * xy[:, 1:2]))
+
+    def score(self, q: torch.Tensor, w2i: torch.Tensor, scale: torch.Tensor | None = None) -> torch.Tensor:
+        """Image log likelihoods for every rotation and shift, optionally scaled by particle amplitude."""
+        # Split only the image axis so each dot product sees all its frequencies.
+        # The shifted spectra and projection powers are live at different times.
+        m, rotations, frequencies = self.P.shape
+        size = m * frequencies * max(8 * self.d.shape[-1], 4 * rotations)
+        if size <= self._SCORE_BYTES or not gpu.sm80_or_newer(q.device):
+            return self._score(self.P, self.d, q, w2i, scale, cache=True)
+
+        # Balance the slices to avoid a tiny final matrix multiply.
+        batch = math.ceil(m / math.ceil(size / self._SCORE_BYTES))
+        scores = []
+        for i in range(0, m, batch):
+            rows = slice(i, i + batch)
+            amplitude = None if scale is None else scale[rows]
+            scores.append(self._score(self.P[rows], self.d[rows], q[rows], w2i[rows], amplitude))
+        return torch.cat(scores)
+
+    def _score(
+        self, P: torch.Tensor, d: torch.Tensor | None, q: torch.Tensor, w2i: torch.Tensor,
+        scale: torch.Tensor | None,
+        *, cache: bool = False,
+    ) -> torch.Tensor:
+        spectra, grid = _shifted_spectra(q, self.fx, self.fy, d, self.ph, self.grid if cache else None)
+        if cache:
+            self.grid = grid
+        del grid
+        cross = (P @ spectra).real
+        del spectra
+        power = (splat.complex_power(P) @ w2i[:, :, None])[..., 0]
+        if scale is None:
+            return cross - 0.5 * power[..., None]
+        return cross * scale[:, None, None] - 0.5 * (scale * scale)[:, None, None] * power[..., None]
+
+    def model(self, rotation: torch.Tensor, shift: torch.Tensor) -> torch.Tensor:
+        """Gather the selected projections. The fused path only materializes the winning phases."""
+        rows = torch.arange(len(self.P), device=self.P.device)
+        phase = self._phase(self.d[rows, :, shift]) if self.grid is None else self.grid[rows, :, shift]
+        return self.P[rows, rotation] * self.phase * phase
 
 
 def local_posterior(ll: torch.Tensor, rv: torch.Tensor, sg: torch.Tensor, keep: int, tf: float = 1.0) -> dict:
@@ -902,7 +1041,8 @@ def references_from_halves(h1: torch.Tensor, h2: torch.Tensor, mask: torch.Tenso
     wf = torch.sqrt((2 * f / (1 + f)).clamp(0, 1).nan_to_num(0))
     refs = []
     for h in (h1, h2):
-        V = ab.Volume(b, dev, pad=pad, grid_correct=True)
+        V = ab.Volume(b, dev, pad=pad, grid_correct=True, spectrum=False)
+        V.cl = gpu.sm80_or_newer(dev)
         V.set_real(h * mask)
         V.filter_shells(wf)
         refs.append(V)

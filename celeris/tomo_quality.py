@@ -36,14 +36,16 @@ volume (shifts s_t - [A_t d]_xy) changes nothing.
 """
 from __future__ import annotations
 
+from functools import lru_cache
 import math
+import os
 import time
 
 import numpy as np
 import torch
 import torch.nn.functional as Fn
 
-from . import gpu
+from . import gpu, splat
 
 HOLDOUT_APIX = 10.0                      # feature_holdout: voxel / pixel (Å) of images and boxes
 HOLDOUT_BOX = 32                         # box (voxels) around each feature; the mask is a sphere of 0.4 box
@@ -121,6 +123,19 @@ def prepared(images, apix_img: float, apix: float, dev, highpass_a: float = 1000
 
 
 # --------------------------------------------------------------------------------------------- features
+def _box_max(volume: torch.Tensor, radius: int) -> torch.Tensor:
+    """Cube maximum via three line maxima, preserving the padded neighbourhood."""
+    width = 2 * radius + 1
+    x = volume[None, None]
+    for axis in range(3):
+        kernel = [1, 1, 1]
+        kernel[axis] = width
+        pad = [0, 0, 0]
+        pad[axis] = radius
+        x = Fn.max_pool3d(x, kernel, stride=1, padding=pad)
+    return x[0, 0]
+
+
 def find_features(ims: list[torch.Tensor], apix: float, A: np.ndarray, shifts: np.ndarray, thickness_a: float,
                   n: int, box_a: float, warps=None, warp_shape=None, apix_img: float = 1.0) -> np.ndarray:
     """Positions (n, 3) Å of dense compact features: the tomogram (weighted back-projection at apix of the images ims,
@@ -138,6 +153,7 @@ def find_features(ims: list[torch.Tensor], apix: float, A: np.ndarray, shifts: n
         vol += backproject_one(_ramp_filter(ims[t], apix, zr[t], thickness_a), apix, A[t], shifts[t], shape)
     # band-pass in 3D: features of 60 - 300 Å
     f = torch.fft.rfftn(vol)
+    del vol
     k2 = (torch.fft.fftfreq(nz, apix, device=dev)[:, None, None] ** 2 + torch.fft.fftfreq(h, apix, device=dev)[None, :, None] ** 2
           + torch.fft.rfftfreq(w, apix, device=dev)[None, None, :] ** 2) * 2 * math.pi ** 2
     f *= torch.exp(-k2 * (0.1874 * 60.0) ** 2) * (1 - torch.exp(-k2 * (0.1874 * 300.0) ** 2))
@@ -147,7 +163,8 @@ def find_features(ims: list[torch.Tensor], apix: float, A: np.ndarray, shifts: n
     k = max(3, int(round(0.25 * box_a / apix)) | 1)
     e = Fn.avg_pool3d((v * v)[None, None], k, stride=1, padding=k // 2)[0, 0] * slab[:, None, None]
     sep = max(1, int(round(0.5 * box_a / apix)))
-    mx = Fn.max_pool3d(e[None, None], 2 * sep + 1, stride=1, padding=sep)[0, 0]
+    del v
+    mx = _box_max(e, sep)
     keep = (e == mx) & (e > 0)
     m = int(math.ceil(0.75 * box_a / apix)) + 1
     keep[:, :m], keep[:, -m:], keep[:, :, :m], keep[:, :, -m:] = False, False, False, False
@@ -172,6 +189,20 @@ def _sample_at(img: torch.Tensor, xy_a: torch.Tensor, apix: float) -> torch.Tens
     shp = g.shape[:-1]
     out = Fn.grid_sample(img[None, None], g.reshape(1, -1, 1, 2), align_corners=True, padding_mode="zeros")
     return out.reshape(shp)
+
+
+@lru_cache(maxsize=None)
+def _holdout_matches_grid_sample(device: torch.device | str) -> bool:
+    """Check the installed CUDA grid sampler's rounding once per device."""
+
+    # Mixed signs and fractional coordinates expose differences in FMA order.
+    img = torch.arange(17 * 19, device=device, dtype=torch.float32).sin().reshape(17, 19)
+    centers = torch.zeros((1, 2), device=device, dtype=img.dtype)
+    offsets = torch.arange(514, device=device, dtype=img.dtype).cos().reshape(-1, 2) * 23
+    expected = _sample_at(img, offsets[None], 2.7)
+    actual = torch.zeros_like(expected)
+    splat.holdout_update(img, centers, offsets, actual, 2.7, False)
+    return torch.equal(actual, expected)
 
 
 def feature_holdout(images, apix_img: float, A: np.ndarray, shifts: np.ndarray, tilt_deg: np.ndarray,
@@ -232,12 +263,33 @@ def feature_holdout(images, apix_img: float, A: np.ndarray, shifts: np.ndarray, 
     At = torch.as_tensor(A, dtype=torch.float32, device=dev)
     ut = torch.as_tensor(u, dtype=torch.float32, device=dev)
 
-    def bp(t):                                                                # (N, B, B, B) back-projection of tilt t
-        g = ut[t][:, None, :] + (dlt @ At[t, :2].T)[None]                     # (N, B^3, 2)
-        return _sample_at(fil[t], g, apix).reshape(N, box, box, box)
+    fused = False
+    if (os.environ.get("CELERIS_TOMO_HOLDOUT", "1") == "1" and ut.is_cuda
+            and not torch.are_deterministic_algorithms_enabled()):
+        if gpu.sm80_or_newer(ut.device) and splat.enabled(ut):
+            with gpu.optional_kernel("tilt holdout probe"):
+                fused = _holdout_matches_grid_sample(ut.device)
+
+    def update(dst: torch.Tensor, t: int, indices: torch.Tensor | None = None) -> None:
+        nonlocal fused
+        offsets = dlt @ At[t, :2].T
+        centers = ut[t] if indices is None else ut[t][indices]
+        if fused:
+            try:
+                splat.holdout_update(fil[t], centers, offsets, dst.view(len(dst), -1), apix, indices is not None)
+                return
+            except Exception as exc:
+                gpu.kernel_fallback("tilt holdout", exc)
+                fused = False
+        samples = _sample_at(fil[t], centers[:, None, :] + offsets[None], apix).reshape_as(dst)
+        if indices is None:
+            dst.add_(samples)
+        else:
+            dst.sub_(samples)
+
     V = torch.zeros((N, box, box, box), device=dev)
     for t in range(T):
-        V += bp(t)
+        update(V, t)
     # projection rays through the masked box for tilt k: camera frame q = (a, b, c) about the feature's image position,
     # box frame A_k^T q
     p = box
@@ -265,15 +317,21 @@ def feature_holdout(images, apix_img: float, A: np.ndarray, shifts: np.ndarray, 
     per_f = np.full((T, N), np.nan)                                           # each feature's correlation (primary band)
     obs = []
     from .tomo_align import _peak2d
-    for k in held:
-        sel = np.flatnonzero(inside[k])
-        if len(sel) < 4:
-            continue
-        si = torch.as_tensor(sel, device=dev)
-        Vk = V[si] - bp(k)[si]
+    # Pack the ragged selections into one transfer. Keep only the small
+    # peak windows and band scores across tilts, never the feature volumes.
+    selected = [(k, np.flatnonzero(inside[k])) for k in held]
+    selected = [(k, sel) for k, sel in selected if len(sel) >= 4]
+    if not selected:
+        return dict(score=None, why="no tilt with features inside")
+    sizes = [len(sel) for _, sel in selected]
+    indices = torch.as_tensor(np.concatenate([sel for _, sel in selected]), device=dev).split(sizes)
+    scores, peaks, windows = [], [], []
+    for (k, sel), si in zip(selected, indices):
+        Vk = V[si]
+        update(Vk, k, si)
         for t in np.flatnonzero((np.abs(tilt_deg - tilt_deg[k]) < wedge_deg) & (np.arange(T) != k)):
-            Vk -= bp(int(t))[si]                                               # the neighbours left out too
-        Vk = Vk * mask3
+            update(Vk, int(t), si)                                               # the neighbours left out too
+        Vk.mul_(mask3)
         X3 = q @ At[k]                                                         # A^T q: (p, p, nw, 3) box frame, Å
         g = (X3 / apix + box // 2) / ((box - 1) / 2) - 1                       # normalised (x, y, z)
         pred = Fn.grid_sample(Vk[:, None], g[None].expand(len(sel), -1, -1, -1, -1), align_corners=True,
@@ -283,15 +341,10 @@ def feature_holdout(images, apix_img: float, A: np.ndarray, shifts: np.ndarray, 
         If = torch.fft.rfft2(img * disc)
         cr = (Pf * If.conj()).real
         pp, ii = Pf.abs() ** 2, If.abs() ** 2
-        cc_b = []
-        for b, bm in enumerate(bmask):
+        for bm in bmask:
             num = (cr * bm).sum((1, 2))
             den = (torch.sqrt((pp * bm).sum((1, 2))) * torch.sqrt((ii * bm).sum((1, 2)))).clamp_min(1e-20)
-            v = (num / den).cpu().numpy()
-            cc_b.append(float(v.mean()))
-            if b == HOLDOUT_PRIMARY:
-                per_f[k, sel] = v
-        per_cc[k] = cc_b
+            scores.append(num / den)
         # the tilt's offset: the features' band-limited cross-correlations summed (each feature at unit energy)
         # normalised: irfft2 sums the full plane / (p p); the norms are the full plane's (hw: the half plane's weights)
         nrm = (torch.sqrt((pp * xband * hw).sum((1, 2))) * torch.sqrt((ii * xband * hw).sum((1, 2)))).clamp_min(1e-20) / (p * p)
@@ -299,18 +352,33 @@ def feature_holdout(images, apix_img: float, A: np.ndarray, shifts: np.ndarray, 
         cm = cmf.sum(0)
         c0 = p // 2
         part = cm[c0 - lim:c0 + lim + 1, c0 - lim:c0 + lim + 1]
-        dy, dx, _ = _peak2d(part[None])
-        if observe > 0:                                                      # each feature's own peak
+        peaks.append(part.clone())
+        if observe > 0:
             ol = int(observe)
-            dyn, dxn, vn = _peak2d(cmf[:, c0 - ol:c0 + ol + 1, c0 - ol:c0 + ol + 1].contiguous())
-            on = torch.stack([dxn, dyn], -1).cpu().numpy() * apix
-            obs.append(np.c_[sel, np.full(len(sel), k), u[k, sel] + on, vn.cpu().numpy()])
-        per_off[k] = [float(dx[0]) * apix, float(dy[0]) * apix]
-        per_n[k] = len(sel)
+            windows.append(cmf[:, c0 - ol:c0 + ol + 1, c0 - ol:c0 + ol + 1].contiguous())
         del Vk, pred, img, Pf, If, cm, cmf
+
+    dy, dx, _ = _peak2d(torch.stack(peaks))
+    if observe > 0:
+        dyn, dxn, vn = _peak2d(torch.cat(windows))
+        measured = torch.stack([dxn, dyn, vn], -1).cpu().numpy()
+    offsets = torch.stack([dx, dy], -1).cpu().numpy()
+    correlations = torch.cat(scores).cpu().numpy()
+    start = 0
+    for (k, sel), offset in zip(selected, offsets):
+        end = start + len(sel)
+        # Preserve the original contiguous NumPy mean per band and the
+        # double-precision scaling of the aggregate tilt offset.
+        rows = correlations[start * len(bands):end * len(bands)].reshape(len(bands), len(sel))
+        per_cc[k] = [float(row.mean()) for row in rows]
+        per_f[k, sel] = rows[HOLDOUT_PRIMARY]
+        per_off[k] = offset.astype(np.float64) * apix
+        per_n[k] = len(sel)
+        if observe > 0:
+            block = measured[start:end]
+            obs.append(np.c_[sel, np.full(len(sel), k), u[k, sel] + block[:, :2] * apix, block[:, 2]])
+        start = end
     ok = per_n > 0
-    if not ok.any():
-        return dict(score=None, why="no tilt with features inside")
     band_cc = [round(float(np.nanmean(per_cc[ok, b])), 4) for b in range(len(bands))]
     # the score's error: the features split in two (alternate ones), the halves' scores differ by about twice it
     halves = [float(np.nanmean(np.nanmean(per_f[ok][:, j::2], 1))) for j in (0, 1)]
@@ -355,6 +423,23 @@ AXIAL_BAND_A = (400.0, 30.0)
 AXIAL_STRIPS = 3
 
 
+def _axial_warp(
+    xy: torch.Tensor, field: tuple[int, np.ndarray], shape: tuple[int, ...], apix_img: float,
+) -> torch.Tensor:
+    """Apply a 2 × 2 displacement grid on the device, or evaluate a general spline on CPU."""
+    from .tomo_warp import evaluate, grid_dims
+
+    if (xy.is_cuda and xy.dtype == torch.float32 and grid_dims(field[0]) == (2, 2)
+            and np.result_type(np.float32, apix_img) == np.float32 and not torch.are_deterministic_algorithms_enabled()):
+        if not gpu.is_rocm() and splat.enabled(xy):
+            with gpu.optional_kernel("axial displacement", fallback_on_oom=True):
+                values = torch.as_tensor(field[1], dtype=torch.float64, device=xy.device).contiguous()
+                return splat.axial_warp(xy, values, shape, apix_img)
+    cpx = np.array([shape[1] // 2, shape[0] // 2])
+    d = evaluate(field, xy.reshape(-1, 2).cpu().numpy() / apix_img + cpx, shape)
+    return xy + torch.as_tensor(d, dtype=torch.float32, device=xy.device).reshape(xy.shape)
+
+
 def axial_profiles(ims: list[torch.Tensor], apix: float, A: np.ndarray, shifts: np.ndarray, warps=None, warp_shape=None,
                    apix_img: float = 1.0, strips: int = AXIAL_STRIPS, z0_a: float = 0.0) -> torch.Tensor:
     """Per tilt the profiles (T, strips, L) along the tilt axis of the aligned images: image rows across the axis
@@ -371,11 +456,12 @@ def axial_profiles(ims: list[torch.Tensor], apix: float, A: np.ndarray, shifts: 
     out = torch.zeros((T, strips, L), device=dev)
     c = (np.arange(strips) - (strips - 1) / 2) * (0.6 * ext) / max(1, strips - 1) * 2 if strips > 1 else np.zeros(1)
     sw = (0.6 * ext) / max(1, strips) * 1.2                                    # each strip's half width in x (Å)
+    U = (torch.arange(Wx, device=dev, dtype=torch.float32) - Wx // 2) * apix
+    V = v[:, None]
+    centers = torch.as_tensor(c, dtype=torch.float32, device=dev)[:, None]
     for t in range(T):
-        th = math.atan2(-A[t][2, 0], A[t][2, 2])                               # Ry(theta): A[2, 0] = -sin, A[2, 2] = cos
+        th = math.atan2(-A[t][2, 0], A[t][2, 2])
         ct = max(0.2, math.cos(th))
-        uu = (torch.arange(Wx, device=dev, dtype=torch.float32) - Wx // 2) * apix   # across the axis, Å (aligned frame)
-        V, U = torch.meshgrid(v, uu, indexing="ij")
         # aligned frame (u across, v along the axis) -> image: [A (x, v, z0)]_xy + s, x = (u - z0 sin) / cos: the image
         # row sampled uniformly, the window over the specimen's x at the specimen's height
         X = (U - z0_a * math.sin(th)) / ct
@@ -383,14 +469,11 @@ def axial_profiles(ims: list[torch.Tensor], apix: float, A: np.ndarray, shifts: 
         py = float(A[t][1, 0]) * X + float(A[t][1, 1]) * V + float(A[t][1, 2]) * z0_a + float(shifts[t][1])
         xy = torch.stack([px, py], -1)
         if warps is not None and warp_shape is not None and warps[t] is not None:
-            from .tomo_warp import evaluate
-            cpx = np.array([warp_shape[1] // 2, warp_shape[0] // 2])
-            d = evaluate(warps[t], xy.reshape(-1, 2).cpu().numpy() / apix_img + cpx, warp_shape)
-            xy = xy + torch.as_tensor(d, dtype=torch.float32, device=dev).reshape(xy.shape)
+            xy = _axial_warp(xy, warps[t], warp_shape, apix_img)
         im = _sample_at(ims[t], xy, apix)                                      # (L, Wx)
-        for j in range(strips):
-            g = torch.clamp(1 - ((X - float(c[j])) / sw).abs(), 0, 1) ** 2   # the strip's window in specimen x
-            out[t, j] = (im * g).sum(1) / ct
+        # The window is constant along each column.
+        g = torch.clamp(1 - ((X - centers) / sw).abs(), 0, 1) ** 2
+        out[t] = (im[None] * g[:, None, :]).sum(-1) / ct
     return out
 
 
@@ -414,21 +497,18 @@ def axial_consistency(images, apix_img: float, A: np.ndarray, shifts: np.ndarray
     F = torch.fft.rfft(prof * win, dim=-1) * flt
     tot = F.sum(0)
     lim = max(2, int(60.0 / apix))
-    cc = np.zeros((T, S))
-    off = np.zeros((T, S))
-    for t in range(T):
-        o = (tot - F[t]) / (T - 1)
-        num = (F[t] * o.conj()).real.sum(-1)
-        den = (torch.sqrt((F[t].abs() ** 2).sum(-1)) * torch.sqrt((o.abs() ** 2).sum(-1))).clamp_min(1e-20)
-        cc[t] = (num / den).cpu().numpy()
-        x = torch.fft.fftshift(torch.fft.irfft(F[t] * o.conj(), n=L, dim=-1), dim=-1)
-        part = x[:, L // 2 - lim:L // 2 + lim + 1]
-        i = part.argmax(-1)
-        ii = i.clamp(1, part.shape[-1] - 2)
-        a, b0, c_ = part.gather(1, (ii - 1)[:, None])[:, 0], part.gather(1, ii[:, None])[:, 0], part.gather(1, (ii + 1)[:, None])[:, 0]
-        d = a - 2 * b0 + c_
-        frac = torch.where(d.abs() > 1e-12, 0.5 * (a - c_) / d, torch.zeros_like(d)).clamp(-1, 1)
-        off[t] = ((ii.float() + frac - lim) * apix).cpu().numpy()
+    other = (tot - F) / (T - 1)
+    cross = F * other.conj()
+    num = cross.real.sum(-1)
+    den = torch.sqrt((F.abs() ** 2).sum(-1) * (other.abs() ** 2).sum(-1)).clamp_min(1e-20)
+    x = torch.fft.fftshift(torch.fft.irfft(cross, n=L, dim=-1), dim=-1)
+    part = x[..., L // 2 - lim:L // 2 + lim + 1]
+    ii = part.argmax(-1).clamp(1, part.shape[-1] - 2)
+    a, b0, c_ = (part.gather(-1, (ii + shift)[..., None])[..., 0] for shift in (-1, 0, 1))
+    d = a - 2 * b0 + c_
+    frac = torch.where(d.abs() > 1e-12, 0.5 * (a - c_) / d, torch.zeros_like(d)).clamp(-1, 1)
+    offsets = (ii.float() + frac - lim) * apix
+    cc, off = torch.stack([num / den, offsets]).cpu().numpy().astype(np.float64)
     ext = 0.5 * min(ims[0].shape) * apix
     xs = (np.arange(S) - (S - 1) / 2) * (0.6 * ext) / max(1, S - 1) * 2
     turn = np.degrees(np.polyfit(xs, off.T, 1)[0]) if S > 1 else np.zeros(T)
