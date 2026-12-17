@@ -679,6 +679,32 @@ def global_limit_a(grid_a: float, max_offset_a: float) -> float:
     return min(grid_a, max_offset_a) if max_offset_a > 0 else grid_a
 
 
+def _sample_origins(f: torch.Tensor, u0: torch.Tensor, fr: torch.Tensor, bp: int, win: dict | None) -> torch.Tensor:
+    """Read candidate shifts from a bounded window or a periodic FFT grid."""
+    shape = (*f.shape[:2], fr.size(2))
+    x, y = u0.unbind(1)
+    if win is not None:
+        nw, n_lo = win["nw"], win["n_lo"]
+        # _shift_window includes the upper corner of every bilinear cell.
+        if (f.is_cuda and f.is_contiguous() and f.dtype == fr.dtype == torch.float32
+                and not (f.requires_grad or fr.requires_grad or f.is_neg() or fr.is_neg())
+                and 2**18 <= math.prod(shape) < 2**31 and max(f.numel(), fr.numel()) < 2**31
+                and not torch.are_deterministic_algorithms_enabled() and gpu.sm80_or_newer(f.device) and splat.enabled(f)):
+            with gpu.optional_kernel("tomography origin samples"):
+                index = ((y - n_lo) * nw + x - n_lo).int().contiguous()
+                return splat.tomo_origins(f, index, fr.contiguous(), nw)
+    cross = torch.zeros(shape, device=f.device)
+    for dy in (0, 1):
+        for dx in (0, 1):
+            wt = (fr[:, 0] if dx else 1 - fr[:, 0]) * (fr[:, 1] if dy else 1 - fr[:, 1])     # (m, Ng)
+            if win is None:
+                idx = ((y + dy) % bp) * bp + (x + dx) % bp
+            else:
+                idx = (y + dy - n_lo) * nw + (x + dx - n_lo)
+            cross += torch.gather(f, 2, idx[:, None].expand(shape)) * wt[:, None, :]
+    return cross
+
+
 def _global_best(S: "TomoSet", ref, p0: int, p1: int, dev, b: int, band, bix, fxb, fyb, isig_full, hw, Gm, og,
                  bp: int, sigma_tilt: float, ph: float, off0=None, limit_a: float = 0.0, chunk: int = 0,
                  sigma_psi: float = 0.0, psi_flip: bool = True, split: int = 0, groups: dict | None = None,
@@ -761,17 +787,7 @@ def _global_best(S: "TomoSet", ref, p0: int, p1: int, dev, b: int, band, bix, fx
             del P
             f = torch.fft.irfft2(grid.reshape(m * Gn, bp, bp // 2 + 1), s=(bp, bp), norm="forward").reshape(m, Gn, bp * bp)
             del grid
-        cross = torch.zeros((m, Gn, Ng), device=dev)
-        for dy in (0, 1):
-            for dx in (0, 1):
-                wt = (fr[:, 0] if dx else 1 - fr[:, 0]) * (fr[:, 1] if dy else 1 - fr[:, 1])     # (m, Ng)
-                if win is not None:
-                    idx = ((u0[:, 1] + dy - n_lo) * nw + (u0[:, 0] + dx - n_lo))[:, None, :].expand(m, Gn, Ng)
-                else:
-                    iy = (u0[:, 1] + dy) % bp
-                    ix = (u0[:, 0] + dx) % bp
-                    idx = (iy * bp + ix)[:, None, :].expand(m, Gn, Ng)
-                cross += torch.gather(f, 2, idx) * wt[:, None, :]
+        cross = _sample_origins(f, u0, fr, bp, win)
         del f
         if ai_ is not None:
             ll = torch.zeros((nb, Gn, Ng), device=dev).index_add_(

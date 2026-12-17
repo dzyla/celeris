@@ -2020,6 +2020,15 @@ def holdout_update(
        subtract, 256, enable_fp_fusion=False)
 
 
+def tomo_origins(grid: torch.Tensor, index: torch.Tensor, fraction: torch.Tensor, width: int) -> torch.Tensor:
+    """Interpolate a non-wrapping DFT window with the eager FP32 rounding order."""
+    rotations, origins = grid.size(1), index.size(1)
+    out = grid.new_empty((*grid.shape[:2], origins))
+    _launch_1d("tomo_origins", out.numel(), grid, index, fraction, out, out.numel(),
+               rotations, origins, width, enable_fp_fusion=False, enable_reflect_ftz=False)
+    return out
+
+
 def class_add_rows(dst: torch.Tensor, rows: torch.Tensor, update: torch.Tensor) -> bool:
     """Add packed denominator rows to unique destinations."""
     if not (dst.ndim == 2 and rows.ndim == 1 and update.shape == (len(rows), dst.size(1))

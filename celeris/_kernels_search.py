@@ -14,6 +14,28 @@ def register(kernel: Callable, multiply: Callable) -> None:
     import triton
     import triton.language as tl
 
+    @kernel(do_not_specialize=["count", "rotations", "origins", "width"])
+    def tomo_origins(
+        grid: 'tl.tensor', index: 'tl.tensor', fraction: 'tl.tensor', out: 'tl.tensor', count: 'tl.tensor',
+        rotations: 'tl.tensor', origins: 'tl.tensor', width: 'tl.tensor', BLOCK: tl.constexpr,
+    ) -> None:
+        # One bilinear sample per (tilt image, rotation, candidate origin).
+        i = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
+        valid = i < count
+        row, origin = i // origins, i % origins
+        image = row // rotations
+        start = tl.load(index + image * origins + origin, valid, 0)
+        xy = fraction + 2 * image * origins + origin
+        x = tl.load(xy, valid, 0.)
+        y = tl.load(xy + origins, valid, 0.)
+        src = grid + row * width * width + start
+        total = tl.full((BLOCK,), 0., tl.float32)
+        for dy in tl.static_range(2):
+            for dx in tl.static_range(2):
+                weight = (x if dx else 1. - x) * (y if dy else 1. - y)
+                total += tl.load(src + dy * width + dx, valid, 0.) * weight
+        tl.store(out + i, total, valid)
+
     @kernel(do_not_specialize=["count", "width"])
     def tilt_cross(
         g: 'tl.tensor', d: 'tl.tensor', kx: 'tl.tensor', ky: 'tl.tensor', grad: 'tl.tensor', out: 'tl.tensor',
