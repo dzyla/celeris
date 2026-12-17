@@ -632,7 +632,8 @@ def _patches(v: torch.Tensor, centres: np.ndarray, size: int, lo: int) -> torch.
     x = c[:, 2, None] + r
     ok = ((z >= 0) & (z < nz))[:, :, None, None] & ((y >= 0) & (y < ny))[:, None, :, None] & \
          ((x >= 0) & (x < nx))[:, None, None, :]
-    g = v[z.clamp(0, nz - 1)[:, :, None, None], y.clamp(0, ny - 1)[:, None, :, None], x.clamp(0, nx - 1)[:, None, None, :]]
+    g = gpu.gather_patches(v, z.clamp(0, nz - 1)[:, :, None, None], y.clamp(0, ny - 1)[:, None, :, None],
+                           x.clamp(0, nx - 1)[:, None, None, :])
     return g * ok
 
 

@@ -10,6 +10,8 @@ from . import modparts
 modparts.part(__name__, "tomo_align")          # (this file's code runs in tomo_align's namespace: modparts.include)
 
 import math
+import os
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -244,6 +246,46 @@ def _robust_sigma(r: np.ndarray, t: np.ndarray, T: int) -> float:
     return 1.4826 * float(np.median(r[n >= MIN_TILT_OBS] if (n >= MIN_TILT_OBS).any() else r)) + 1e-6
 
 
+def _search_axis(cost: Callable, psi: float, radius: float, use_curve: bool, *, bounds: tuple[float, float] | None = None) -> float:
+    """Minimize weighted squared residuals for fixed observations and weights."""
+    lo, hi = bounds if bounds is not None else (psi - radius, psi + radius)
+    g = (math.sqrt(5) - 1) / 2
+    a, b = hi - g * (hi - lo), lo + g * (hi - lo)
+    evaluate = cost
+    if use_curve:
+        # Moving Rz(psi) to the observed coordinates rotates every image
+        # point and shift by -psi. Isotropic weights and ridge are unchanged.
+        # The linear fit's residual is then a linear combination of cos and
+        # sin, so its squared norm has only the constant and second harmonic.
+        f0, f45, f90 = cost(0.), cost(45.), cost(90.)
+        mean = 0.5 * (f0 + f90)
+        cosine, sine = 0.5 * (f0 - f90), f45 - mean
+
+        def curve(angle: float) -> float:
+            t = math.radians(2. * angle)
+            return mean + cosine * math.cos(t) + sine * math.sin(t)
+
+        evaluate = curve
+    fa, fb = evaluate(a), evaluate(b)
+    for _ in range(28):
+        # Close calls can depend on rounding in the Schur solve. Switch
+        # back for both candidates and all remaining steps, keeping the
+        # same bracket, tie rule and iteration count.
+        gap = abs(fa - fb)
+        if evaluate is not cost and (not math.isfinite(gap) or gap <= 1e-12 * max(1., mean)):
+            evaluate = cost
+            fa, fb = cost(a), cost(b)
+        if fa < fb:
+            hi, b, fb = b, a, fa
+            a = hi - g * (hi - lo)
+            fa = evaluate(a)
+        else:
+            lo, a, fa = a, b, fb
+            b = lo + g * (hi - lo)
+            fb = evaluate(b)
+    return 0.5 * (lo + hi)
+
+
 def bundle_adjust(obs: np.ndarray, tilt_deg: np.ndarray, psi0: float, M: int, ref: int, psi_range: float = 4.0,
                   fit_psi: bool = True, n_irls: int = 6, outlier_sigma: float = 4.0, huber: float = 1.5,
                   angle_sigma_deg: float = 0.0, psi_bounds: tuple | None = None, guide: np.ndarray | None = None
@@ -275,19 +317,8 @@ def bundle_adjust(obs: np.ndarray, tilt_deg: np.ndarray, psi0: float, M: int, re
             lo, hi = max(lo, b_lo), min(hi, b_hi)        # (re-centred rounds never leave the bounds)
             if hi <= lo:
                 lo = hi = min(max(psi, b_lo), b_hi)
-            g = (math.sqrt(5) - 1) / 2
-            a, b = hi - g * (hi - lo), lo + g * (hi - lo)
-            fa, fb = cost(a, w, used)[0], cost(b, w, used)[0]
-            for _ in range(28):
-                if fa < fb:
-                    hi, b, fb = b, a, fa
-                    a = hi - g * (hi - lo)
-                    fa = cost(a, w, used)[0]
-                else:
-                    lo, a, fa = a, b, fb
-                    b = lo + g * (hi - lo)
-                    fb = cost(b, w, used)[0]
-            psi = 0.5 * (lo + hi)
+            use_curve = os.environ.get("CELERIS_TOMO_AXIS_CURVE", "1") == "1"
+            psi = _search_axis(lambda angle: cost(angle, w, used)[0], psi, psi_range, use_curve, bounds=(lo, hi))
         for _ in range(n_irls):
             c, (A2, P, s, r) = cost(psi, w, used)
             sig = _robust_sigma(r, obs[used, 1].astype(int), T)

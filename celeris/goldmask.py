@@ -699,10 +699,9 @@ def read_tilt(project, src, ts: int, kind: str, row: int, device=None, gold: boo
     """One tilt image (kind micrograph / even / odd; float32) with its gold beads erased when the series carries a
     record that says so (gold: False reads it raw). The noise is seeded by the tilt and kind (_seed), so every
     reader gets the same pixels and the even / odd images independent fills."""
-    import mrcfile
     from .tomo_align import mic_apix
-    with mrcfile.open(src.file(project, ts, kind, row), permissive=True) as m:
-        img = np.asarray(m.data, np.float32)
+    from .tomo_io import read_tilt_image
+    img = read_tilt_image(src.file(project, ts, kind, row))
     mk = tilt_marks(project, src, ts, row) if gold else None
     if mk is None:
         return img

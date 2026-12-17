@@ -5,6 +5,7 @@
 
 """Tilt-series alignment on a simulated tilt series of known tilt axis and shifts: the coarse stretch correlation, the
 fiducial tracker and the patch tracker must recover them (shifts compared up to the gauge: a 3D move of the volume)."""
+from typing import Any
 from dataclasses import replace
 
 import numpy as np
@@ -36,7 +37,9 @@ def _shift_rms(A, s, truth):
     return float(np.sqrt((diff ** 2).sum(1).mean()))
 
 
-def test_bundle_adjustment_exact():
+@pytest.mark.parametrize("sparse", [False, True])
+def test_bundle_adjustment_exact(monkeypatch, sparse):
+    monkeypatch.setenv("CELERIS_TOMO_AXIS_CURVE", "0")
     rng = np.random.default_rng(0)
     T = len(TILTS)
     P = rng.uniform(-500, 500, (20, 3)) * [1, 1, 0.3]
@@ -44,12 +47,35 @@ def test_bundle_adjustment_exact():
     A = tilt_matrices(np.zeros(T), TILTS, np.full(T, TRUE_PSI))
     u = np.einsum("tij,mj->tmi", A[:, :2], P) + sh[:, None] + rng.normal(0, 1.0, (T, 20, 2))
     obs = np.array([[m, t, *u[t, m]] for t in range(T) for m in range(20)])
+    if sparse:
+        obs = obs[rng.random(len(obs)) < 0.7]
     obs[::37, 2] += 300.0                                   # outliers: dropped
     sol = ta.bundle_adjust(obs, TILTS, 85.0, 20, int(np.argmin(np.abs(TILTS))))
     assert abs(sol.psi - TRUE_PSI) < 0.15
     assert _shift_rms(A, sol.shifts, sh) < 1.0
     assert (~sol.used[::37]).all()
     assert abs(sol.points[:, 2].mean()) < 1e-6 and np.allclose(sol.shifts[np.argmin(np.abs(TILTS))], 0, atol=1e-6)
+
+    monkeypatch.delenv("CELERIS_TOMO_AXIS_CURVE", raising=False)
+    fast = ta.bundle_adjust(obs, TILTS, 85.0, 20, int(np.argmin(np.abs(TILTS))))
+    assert fast.history == sol.history and fast.psi == sol.psi
+    for key in ("points", "shifts", "resid", "used"):
+        np.testing.assert_array_equal(getattr(fast, key), getattr(sol, key))
+
+
+def test_axis_search_reuses_fit_and_preserves_flat_ties() -> None:
+    calls = []
+
+    def objective(psi: float) -> Any:
+        calls.append(psi)
+        return 5 + np.sin(np.deg2rad(psi - 47.)) ** 2
+
+    expected = ta._search_axis(objective, 45., 5., False)
+    calls.clear()
+    assert ta._search_axis(objective, 45., 5., True) == expected
+    assert len(calls) < 30
+    flat = lambda psi: 1.
+    assert ta._search_axis(flat, 45., 5., True) == ta._search_axis(flat, 45., 5., False)
 
 
 def test_align_fiducials(series):

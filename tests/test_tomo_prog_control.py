@@ -88,7 +88,7 @@ def _stubbed(monkeypatch, sh, gold, gold_tracks=True):
     monkeypatch.setattr(ta, "bead_evidence", lambda *a, **k: dict(n_strong=59 if gold else 1, ncc=0.96 if gold else 0.6,
                                                                    z=20.0, blobs=60))
 
-    def fake_align(images, apix, tilt, psi0, s, device=None, log=None, slopes=None, hand=-1.0):
+    def fake_align(images, apix, tilt, psi0, s, device=None, log=None, slopes=None, hand=-1.0, _landmark_cache=None):
         if gold and s.fiducial_nm > 0 and not gold_tracks:
             raise ValueError("tilt-series alignment failed: 1 landmarks left after tracking")
         return _result("fiducials" if (gold and s.fiducial_nm > 0) else "patches", sh)

@@ -28,6 +28,7 @@ Steps (align_tilt_series):
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 import math
 import os
 import time
@@ -41,7 +42,7 @@ import torch.nn.functional as Fn
 from . import gpu
 from .jobspec import params_of, settings_of
 from .project import logged
-from .tomo_io import rot, series_left_out, tilt_matrices
+from .tomo_io import read_tilt_image, rot, series_left_out, tilt_matrices
 from .tomo_reconstruct import bin_image, taper
 from . import modparts
 
@@ -56,7 +57,7 @@ from .tomo_align_coarse import (
     COARSE_K, COARSE_MIN_Z, COARSE_WEAK_Z, COARSE_MIN_OVERLAP, COARSE_TOL_A, COARSE_TOL_FRAC, DARK_FRAC, dark_mask,
     prepare_masked, masked_ncc, _pair_link, coarse_shifts, _coarse_note)
 from .tomo_align_solve import (
-    Solution, _sum_at, solve_linear, regauge, _drot, refine_tilt_angles, MIN_TILT_OBS, _robust_sigma, bundle_adjust,
+    _search_axis, Solution, _sum_at, solve_linear, regauge, _drot, refine_tilt_angles, MIN_TILT_OBS, _robust_sigma, bundle_adjust,
     _thin_tilts, _drop_sparse, adjustment_quality, fill_missing_tilts, halves_check, HALVES_WARN_A, WARP_SIGMA_A,
     WARP_GAIN, WARP_HOLDOUT, WARP_MEAN_LAM, solve_warp, _warp_weights, _fit_points, local_warp, gauge_difference)
 from .tomo_align_track import (
@@ -554,7 +555,7 @@ def _align_by_projection(images, apix_img, tilt_deg, psi0, s: TomoAlignSettings,
 
 def align_tilt_series(images: list, apix_img: float, tilt_deg: np.ndarray, psi0: float, s: TomoAlignSettings | None = None,
                       device=None, log=None, angle_sigma_deg: float = ANGLE_SIGMA_DEG, coarse=None,
-                      slopes: np.ndarray | None = None, hand: float = -1.0) -> AlignResult:
+                      slopes: np.ndarray | None = None, hand: float = -1.0, *, _landmark_cache=None) -> AlignResult:
     """Align one tilt series: images (T arrays / tensors / callables returning one) at apix_img Å, nominal tilt
     angles and tilt-axis angle. Returns psi, per-tilt z_rot / y_tilt (angle_sigma_deg > 0: refine_tilt_angles in the
     last adjustment), shifts (RELION convention) and the landmark model. coarse: starting shifts (T, 2) Å instead of the
@@ -576,6 +577,7 @@ def align_tilt_series(images: list, apix_img: float, tilt_deg: np.ndarray, psi0:
             axis["used"] = True
             axis["used_why"] = take[1]
     beads = None
+    cache_args = {} if _landmark_cache is None else {"cache": _landmark_cache}
     if s.fiducial_nm > 0 and s.find_beads and coarse is None:
         # the same check as the engines' (tomo_engines.beads_on_series: the tilts nearest 0 deg, a blank or noisy one
         # neither hides beads nor makes them); the evidence of the first tilt it looked at is kept for the messages
@@ -598,7 +600,7 @@ def align_tilt_series(images: list, apix_img: float, tilt_deg: np.ndarray, psi0:
     elif method == "patches" and coarse is None:
         try:
             try:
-                r = _align_by_landmarks(images, apix_img, tilt_deg, psi0, s, dev, t0, log, angle_sigma_deg, coarse)
+                r = _align_by_landmarks(images, apix_img, tilt_deg, psi0, s, dev, t0, log, angle_sigma_deg, coarse, **cache_args)
             except ValueError as e0:               # low-contrast series: weaker matches, still checked both ways
                 if not (0 < s.min_ncc_retry < s.min_ncc):
                     raise
@@ -606,7 +608,7 @@ def align_tilt_series(images: list, apix_img: float, tilt_deg: np.ndarray, psi0:
                     log(f"[tomo align] patches: {str(e0).split('. ')[0]}; tracked again with matches down to ncc "
                         f"{s.min_ncc_retry:g}")
                 r = _align_by_landmarks(images, apix_img, tilt_deg, psi0, replace(s, min_ncc=s.min_ncc_retry), dev,
-                                        time.time(), log, angle_sigma_deg, coarse)
+                                        time.time(), log, angle_sigma_deg, coarse, **cache_args)
                 r.info["min_ncc"] = s.min_ncc_retry
         except ValueError as e:                    # too few patches followed: each tilt against the others' reprojection
             if log:
@@ -627,7 +629,7 @@ def align_tilt_series(images: list, apix_img: float, tilt_deg: np.ndarray, psi0:
                                   device, log, angle_sigma_deg, coarse, slopes, hand)
             method = r.info.get("method", method)
     else:
-        r = _align_by_landmarks(images, apix_img, tilt_deg, psi0, s, dev, t0, log, angle_sigma_deg, coarse)
+        r = _align_by_landmarks(images, apix_img, tilt_deg, psi0, s, dev, t0, log, angle_sigma_deg, coarse, **cache_args)
     r.info.update(axis=axis, beads=beads, method=method)
     return r
 
@@ -670,31 +672,46 @@ def _remeasure_beads(ims, obs, sol, info, rigid, tilt_deg, s, M, angle_sigma_deg
     return obs2, sol2
 
 
-def _align_by_landmarks(images, apix_img, tilt_deg, psi0, s: TomoAlignSettings, dev, t0, log, angle_sigma_deg, coarse):
-    """Fiducials or texture patches tracked, then bundle adjustment (align_tilt_series)."""
+def _landmark_inputs(
+    images: Sequence[np.ndarray | Callable], apix_img: float, tilt_deg: np.ndarray, psi0: float, apix: float,
+    dev: torch.device | str, coarse: np.ndarray | None, cache: dict | None,
+) -> tuple:
+    """Share only within one series. Both trackers start from the same masked images and shifts."""
+    key = (psi0, apix)
+    if cache is not None and coarse is None and key in cache:
+        return cache[key]
     ims, dark = [], []
     shape_img = None
     for im in images:
         im = im() if callable(im) else im
         shape_img = shape_img or tuple(int(x) for x in np.shape(im))
-        x, m = prepare_masked(im, apix_img, s.apix, dev)
+        x, m = prepare_masked(im, apix_img, apix, dev)
         ims.append(x)
         dark.append(m)
+    cinfo = {}
+    if coarse is None:
+        coarse_in = [bandpass(x, apix, 500.0, 1.5 * apix) for x in ims]
+        coarse = coarse_shifts(coarse_in, tilt_deg, psi0, apix, masks=dark, info=cinfo)
+        if cache is not None:
+            cache.clear()
+            cache[key] = ims, shape_img, coarse, cinfo
+    return ims, shape_img, coarse, cinfo
+
+
+def _align_by_landmarks(images, apix_img, tilt_deg, psi0, s: TomoAlignSettings, dev, t0, log, angle_sigma_deg, coarse,
+                        cache=None):
+    """Fiducials or texture patches tracked, then bundle adjustment (align_tilt_series)."""
+    t1 = time.time()
+    ims, shape_img, coarse, cinfo = _landmark_inputs(images, apix_img, tilt_deg, psi0, s.apix, dev, coarse, cache)
+    if log:
+        log(f"[tomo align] coarse shifts: max {np.abs(coarse).max():.0f} Å" + _coarse_note(cinfo, tilt_deg)
+            + f" ({time.time() - t1:.1f} s including preparation)")
     fid_a = s.fiducial_nm * 10.0
     patch_a = s.patch_a or (2.5 * fid_a if fid_a > 0 else 640.0)
     if fid_a > 0:                                      # beads kept sharp, the background flattened
         bp = [bandpass(x, s.apix, 1.5 * fid_a, max(0.6 * s.apix, 0.1 * fid_a)) for x in ims]
     else:
         bp = [bandpass(x, s.apix, patch_a / 4, 0.6 * s.apix) for x in ims]
-    coarse_in = [bandpass(x, s.apix, 500.0, 1.5 * s.apix) for x in ims]
-    t1 = time.time()
-    cinfo = {}
-    if coarse is None:
-        coarse = coarse_shifts(coarse_in, tilt_deg, psi0, s.apix, masks=dark, info=cinfo)
-    del coarse_in
-    if log:
-        log(f"[tomo align] coarse shifts: max {np.abs(coarse).max():.0f} Å" + _coarse_note(cinfo, tilt_deg)
-            + f" ({time.time() - t1:.1f} s)")
     T = len(ims)
     contours = fid_a <= 0 and s.tracker == "contours"
     rigid = None
@@ -849,9 +866,7 @@ def _align_by_landmarks(images, apix_img, tilt_deg, psi0, s: TomoAlignSettings, 
 # --------------------------------------------------------------------------------------------- TomoAlign job
 def _mic_loader(path: str):
     def load():
-        import mrcfile
-        with mrcfile.open(path, permissive=True) as m:
-            return np.asarray(m.data, np.float32)
+        return read_tilt_image(path)
     return load
 
 

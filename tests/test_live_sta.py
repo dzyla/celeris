@@ -456,7 +456,8 @@ def test_reference_contrast_from_the_conventions():
     assert tf.reference_sign(dark, NS(invert_reference=True), [m, m]) == 1     # own half maps: as they are
 
 
-def test_tilts_done_as_they_arrive(tmp_path, monkeypatch):
+@pytest.mark.parametrize("partial", [False, True])
+def test_tilts_done_as_they_arrive(tmp_path, monkeypatch, partial):
     """A live TomoMotionCtf corrects the tilts of a series whose .mdoc is still growing while it waits
     (tomo_preprocess.arriving_tilts): a movie still being written waits; when the import takes the series the pass
     reads every tilt back (no frame alignment again: same tilt images, same drift) and only joins the series; a movie
@@ -495,8 +496,14 @@ def test_tilts_done_as_they_arrive(tmp_path, monkeypatch):
         recs[f.stem] = json.loads(f.read_text(encoding="utf-8"))
     assert len(recs) == n_b
     assert tomo_stream.import_new(P, imp, 60.0, log=lambda m: None)["added"] == ["TS_b"]
-    tp._motion_pass(P, P.job(jm.id), log=lambda m: None)
-    assert len(calls) == n_a + n_b                       # TS_b's tilts read back, none corrected again
+    # A missing first record must not trigger speculative reads of its cached neighbours.
+    if partial:
+        sorted((tmp_path / "proj").rglob("TiltCache/TS_b/*.json"))[0].unlink()
+    from unittest.mock import patch
+    with patch.object(tp.pp, "read_movie", wraps=tp.pp.read_movie) as read:
+        tp._motion_pass(P, P.job(jm.id), log=lambda m: None)
+        assert read.call_count == int(partial)
+    assert len(calls) == n_a + n_b + int(partial)
     out = TiltSeriesSet.load(P, jm)
     i = [s["name"] for s in out.series].index("TS_b")
     mics = out.series[i]["files"]["micrograph"]

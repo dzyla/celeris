@@ -45,6 +45,9 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
+from . import _lbfgs
+from .tomo_io import TiltMovies
+
 MODELS = ("none", "shifts", "grid")
 MAX_GROUPS = 12                       # frames summed into at most this many groups (EER fractions): one fit each
 WALL = 100.0                          # nats / Å^2 beyond 0.9 x the surfaces' range
@@ -178,36 +181,18 @@ def _motion_up(project, job):
     return None
 
 
-class Movies:
+class Movies(TiltMovies):
     """A tilt movie read, gain-corrected, binned and aligned as its TomoMotionCtf job did (whole-frame shifts:
     patches 0), with the frames' spectra kept: load(path, apix, dose, pre_dose, kv) -> dict(F (n, ny, nh)
     complex, sh (n, 2) Å, p (Å/px), n, dpf, sum_dw). The next movie is read on a thread while this one is fitted."""
 
     def __init__(self, project, mc, dev, log=print):
-        from concurrent.futures import ThreadPoolExecutor
         self.project, self.mc, self.dev, self.log = project, mc, dev, log
         self.bin = float(mc.params.get("bin", 1.0) or 1.0)
-        self.flip = bool(mc.params.get("frames_flipped", mc.params.get("flip_y") in (True, "yes")))
+        super().__init__(bool(mc.params.get("frames_flipped", mc.params.get("flip_y") in (True, "yes"))))
         self.gain_path = mc.params.get("gain") or ""
         self.orient = mc.params.get("gain_orientation")
         self._gain = {}
-        self.pool = ThreadPoolExecutor(1)
-        self.futs = {}
-
-    def _read(self, path):
-        from . import preprocess as pp
-        fr = pp.read_movie(path)
-        if fr.ndim == 2:
-            fr = fr[None]
-        return np.ascontiguousarray(fr[:, ::-1]) if self.flip else fr
-
-    def prefetch(self, path):
-        if path and path not in self.futs and len(self.futs) < 2:
-            self.futs[path] = self.pool.submit(self._read, path)
-
-    def frames(self, path) -> np.ndarray:
-        f = self.futs.pop(path, None)
-        return f.result() if f is not None else self._read(path)
 
     def gain(self, fr):
         from . import preprocess as pp
@@ -236,9 +221,6 @@ class Movies:
         del fr
         return dict(F=m.frames_ft, sh=torch.as_tensor(m.shifts, dtype=torch.float32, device=self.dev), p=m.apix,
                     n=int(m.frames_ft.shape[0]), dpf=dpf, sum_dw=m.sum_dw)
-
-    def close(self):
-        self.pool.shutdown(wait=False, cancel_futures=True)
 
 
 def groups_of(n: int, max_groups: int = MAX_GROUPS) -> list:
@@ -349,7 +331,7 @@ def fit_model(tt: FrameTerms, fld: FrameField, model: int, sel: np.ndarray, sigm
             f = f + (V ** 2).sum() / (2 * sigma_v ** 2)
         f.backward()
         return f
-    opt.step(closure)
+    _lbfgs.minimize(opt, closure)
     U_ = U.detach().cpu().numpy().astype(np.float64)
     V_ = None if V is None else V.detach().cpu().numpy().astype(np.float64)
     return U_, V_

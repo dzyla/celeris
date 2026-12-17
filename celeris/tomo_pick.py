@@ -48,6 +48,7 @@ import torch
 
 from . import pathmap
 from . import gpu
+from .splat import correlation_reference, cross_spectrum
 from .engine import Optics, ctf_2d, gpu_free
 from .jobspec import params_of, settings_of
 from .clock import since
@@ -491,6 +492,7 @@ def match(tomo: Tomogram, templates: torch.Tensor, mask: torch.Tensor, rotations
         if bt <= 0:
             per = np.prod(sh) * 4 * 6
             bt = max(1, min(16, int(0.4 * gpu_free(dev) / per))) if gpu.is_gpu(dev) else 2
+        vf = correlation_reference(vf)
         for i0 in range(0, len(items), bt):
             chunk = items[i0:i0 + bt]
             ts = []
@@ -504,7 +506,8 @@ def match(tomo: Tomogram, templates: torch.Tensor, mask: torch.Tensor, rotations
                 t = torch.fft.irfftn(torch.fft.rfftn(t, dim=(-3, -2, -1)) * transfer, s=(b, b, b), dim=(-3, -2, -1))
             t = normalise_in_mask(t, mask)
             tf = torch.fft.rfftn(pad_centred(t, sh), dim=(-3, -2, -1))
-            cc = torch.fft.irfftn(vf[None] * tf.conj(), s=sh, dim=(-3, -2, -1))
+            tf = cross_spectrum(vf, tf)
+            cc = torch.fft.irfftn(tf, s=sh, dim=(-3, -2, -1))
             del tf
             for j in range(len(chunk)):
                 sc = cc[j] / (n * std)

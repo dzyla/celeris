@@ -241,12 +241,24 @@ def tp_ctf_mode(tp) -> str:
     return getattr(tp, "ctf_mode", "fitted") or "fitted"
 
 
+def _tilt_grid(g: ExtractGeometry, dev: torch.device | str) -> tuple:
+    """Frequency axes, source offsets and optional background pixels shared by all tilts."""
+    fy, fx = freqs(g.box, dev)
+    disc = rim = None
+    if g.circle_crop:
+        disc, rim = soft_circle(g.box, g.out_box / 2.0, EDGE_FALLOFF, dev)
+        rim = rim.flatten().nonzero().flatten()
+    return fy, fx, torch.arange(g.big, device=dev), disc, rim
+
+
 def extract_tilt(img: torch.Tensor, xy_px: np.ndarray, apix: float, g: ExtractGeometry, ctf: np.ndarray | None = None,
-                 optics: Optics | None = None, dose: float = 0.0, chunk: int = 0) -> torch.Tensor:
-    """Particle images (P, crop, crop) float32 on img's device cut from one tilt image (ny, nx) at positions xy_px
+                 optics: Optics | None = None, dose: float = 0.0, chunk: int = 0, *, _grid=None,
+                 _storage_dtype=torch.float32) -> torch.Tensor:
+    """Particle images (P, crop, crop) on img's device cut from one tilt image (ny, nx) at positions xy_px
     (P, 2) (tilt-image pixels, x = column). ctf (P, 4): defocus U, V (Å), angle (deg), scale per particle (None or
     premultiply off: no CTF; a fifth column: a B-factor, Å^2); dose: the tilt's pre-exposure (e/Å^2) for the dose
-    weight; chunk: particles per batch (0: from the free memory)."""
+    weight; chunk: particles per batch (0: from the free memory).
+    Only the final crop is converted to the requested storage dtype. All calculations use the same FP32 buffers."""
     dev = img.device
     C, B, S = g.out_box, int(g.box), g.big
     if S < 1:
@@ -254,7 +266,7 @@ def extract_tilt(img: torch.Tensor, xy_px: np.ndarray, apix: float, g: ExtractGe
     pos = np.asarray(xy_px, np.float64).reshape(-1, 2)
     P = len(pos)
     if P == 0:
-        return torch.zeros((0, C, C), dtype=torch.float32, device=dev)
+        return torch.zeros((0, C, C), dtype=_storage_dtype, device=dev)
     plane = img.float()
     ny, nx = plane.shape
     # the tilt-image pixel nearest each position (halves away from zero) sits at index S // 2 of the square
@@ -264,7 +276,7 @@ def extract_tilt(img: torch.Tensor, xy_px: np.ndarray, apix: float, g: ExtractGe
     lands = (S // 2 + (pos - near)) * (B / S)
     move = (B // 2) - lands                                                   # (P, 2): x, y
     sgn = -1.0 if g.invert else 1.0
-    fy, fx = freqs(B, dev)
+    fy, fx, ar, disc, rim = _grid or _tilt_grid(g, dev)
     pix_b = float(apix) * float(g.bin)                                        # Å per binned pixel
     box_a = B * pix_b
     if g.premultiply and ctf is not None and optics is not None:
@@ -281,22 +293,19 @@ def extract_tilt(img: torch.Tensor, xy_px: np.ndarray, apix: float, g: ExtractGe
         common = sgn * dw                                                     # sign x dose weight (B, B//2+1)
     else:
         par_t = common = None                                                 # the sign alone
-    out = torch.empty((P, C, C), dtype=torch.float32, device=dev)
+    out = torch.empty((P, C, C), dtype=_storage_dtype, device=dev)
     if chunk <= 0:
         per = S * S * 4 * 8 + B * B * 4 * 8                                  # bytes per particle, with room
         chunk = max(1, int(gpu_free(dev) // (2 * per))) if gpu.is_gpu(dev) else 64
-    if g.circle_crop:
-        disc, rim = soft_circle(B, C / 2.0, EDGE_FALLOFF, dev)
-        rim = rim if bool(rim.any()) else None                                # (a box with no pixel past the radius)
     lo = B // 2 - C // 2
-    ar = torch.arange(S, device=dev)
     for a in range(0, P, chunk):
         b = min(P, a + chunk)
         n0 = torch.as_tensor(near[a:b] - S // 2, dtype=torch.long, device=dev)            # first column / row
         cols = (n0[:, 0:1] + ar[None, :]).clamp_(0, nx - 1)                    # edge pixels repeated past the border
         rows = (n0[:, 1:2] + ar[None, :]).clamp_(0, ny - 1)
-        sq = plane[rows[:, :, None], cols[:, None, :]]                         # (n, S, S)
+        sq = gpu.gather_patches(plane, rows[:, :, None], cols[:, None, :])
         spec = torch.fft.rfft2(sq, norm="forward")
+        del sq
         if S > B:
             spec = crop_half(spec, B, B)
         elif S < B:                                                           # bin < 1: zero-padded spectrum
@@ -304,17 +313,19 @@ def extract_tilt(img: torch.Tensor, xy_px: np.ndarray, apix: float, g: ExtractGe
         d = torch.as_tensor(move[a:b], dtype=torch.float32, device=dev)
         ph = -2.0 * math.pi * (fx[None, None, :] * d[:, 0, None, None] + fy[None, :, None] * d[:, 1, None, None]) / B
         spec = spec * torch.polar(torch.ones_like(ph), ph)
+        del ph
         if par_t is not None:
-            c = ctf_2d(par_t[a:b], opt_w, fy, fx, box_a, bfactor=has_bf)
-            spec = spec * (c * common)
+            spec = spec * (ctf_2d(par_t[a:b], opt_w, fy, fx, box_a, bfactor=has_bf) * common)
         else:
             spec = spec * sgn
-        x = torch.fft.irfft2(spec, s=(B, B), norm="forward") / float(g.bin)
+        x = torch.fft.irfft2(spec, s=(B, B), norm="forward").div_(float(g.bin))
+        del spec
         if g.circle_crop:
-            if rim is not None:
-                x = x - x[:, rim].mean(1)[:, None, None]
-            x = x * disc
+            if len(rim):
+                x.sub_(x.flatten(1).index_select(1, rim).mean(1)[:, None, None])
+            x.mul_(disc)
         out[a:b] = x[:, lo:lo + C, lo:lo + C]
+        del x
     return out
 
 
@@ -385,28 +396,38 @@ def plan_series(ts_set, ts: int, X: np.ndarray, apix: float, shape: tuple, g: Ex
 
 
 def extract_series(images: dict, plan: SeriesPlan, optics: Optics, g: ExtractGeometry, dev, chunk: int = 0,
-                   sink=None, log=None) -> None:
+                   sink=None, log=None, *, store_half: bool = False) -> None:
     """All kept particles of a series: images {row index in plan.rows: tensor (ny, nx) on dev} (the tilts some
     particle sees); sink(first, stacks) gets consecutive particles' stacks (list of (n_visible, crop, crop) float32
-    arrays, frames in row order)."""
+    arrays, frames in row order). For a fixed mode-12 series file, store_half packs each finished crop into
+    the file dtype before transfer. Per-particle files keep FP32 until Project.write_mrc checks their range."""
     P = plan.vis.shape[1]
     oc = g.out_box
     if chunk <= 0:
         per = plan.vis.shape[0] * oc * oc * 4 * 2
         chunk = max(1, min(P, int(2e9 // max(per, 1))))
     t0 = time.time()
+    grid = _tilt_grid(g, dev) if P else None
     for a in range(0, P, chunk):
         b = min(P, a + chunk)
-        buf = np.zeros((plan.vis.shape[0], b - a, oc, oc), np.float32)
-        for t in range(plan.vis.shape[0]):
-            k = np.flatnonzero(plan.vis[t, a:b])
+        # Write each tilt straight into its final slot in particle order.
+        # The sink receives disjoint views and never needs a dense tilt stack.
+        visible = plan.vis[:, a:b]
+        ends = np.count_nonzero(visible, axis=0).cumsum()
+        next_frame = np.r_[0, ends[:-1]]
+        buf = np.empty((ends[-1], oc, oc), np.float16 if store_half else np.float32)
+        for t, seen in enumerate(visible):
+            k = np.flatnonzero(seen)
             if not len(k):
                 continue
             ims = extract_tilt(images[t], plan.xy[t, a + k], plan.apix, g,
-                               plan.ctf[t, a + k] if g.premultiply else None, optics, float(plan.pre[t]))
-            buf[t, k] = ims.cpu().numpy()
-        stacks = [buf[plan.vis[:, a + i], i] for i in range(b - a)]
-        sink(a, stacks)
+                               plan.ctf[t, a + k] if g.premultiply else None, optics, float(plan.pre[t]), _grid=grid,
+                               _storage_dtype=torch.float16 if store_half else torch.float32)
+            buf[next_frame[k]] = ims.cpu().numpy()
+            next_frame[k] += 1
+            del ims
+        sink(a, np.split(buf, ends[:-1]))
+        del buf
         if log is not None and P > chunk:
             from .multigpu import unit_progress
             if not unit_progress(log, b / P, f"{P} particles", "[tomo extract]"):
@@ -986,13 +1007,14 @@ def _extract_one(project, job, s, g, src, pick_set, by_name, regroup, pts: int, 
         def sink(a, stacks):
             for i, st in enumerate(stacks):
                 if series_stack is not None:
-                    series_stack.data[first[a + i]:first[a + i] + len(st)] = st.astype(series_stack.data.dtype)
+                    series_stack.data[first[a + i]:first[a + i] + len(st)] = st
                 else:
                     p = os.path.join(job.data_path, stack_name("relion", name, int(kept[a + i]) + 1, gen))
                     os.makedirs(os.path.dirname(p), exist_ok=True)
                     project.write_mrc(p, st, apix * g.bin, s.dtype)
         try:
-            extract_series(images, plan, optics, g, dev, sink=sink, log=log)
+            extract_series(images, plan, optics, g, dev, sink=sink, log=log,
+                           store_half=series_stack is not None and s.dtype == "float16")
         finally:
             if series_stack is not None:
                 series_stack.close()

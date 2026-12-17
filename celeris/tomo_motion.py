@@ -47,6 +47,8 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
+from . import _lbfgs
+
 VEL_GRID = (0.025, 0.05, 0.1, 0.2, 0.4)     # s_vel tried (Å per e/Å^2)
 DIV_GRID = (300.0, 1000.0, 3000.0, 10000.0)  # s_div tried (Å)
 ACC_RATIOS = (1.0, 0.3, 0.1)                 # s_acc / s_vel tried after the best (s_vel, s_div) without it
@@ -181,6 +183,9 @@ class MotionData:
         a = self.a if sel is None else self.a[sel]
         if self.base is not None:
             d = d + (self.base if sel is None else self.base[sel])
+        return self._sample(S, a, d)
+
+    def _sample(self, S: torch.Tensor, a: torch.Tensor, d: torch.Tensor) -> torch.Tensor:
         q = (d / self.range_a).reshape(-1, 1, 1, 2).to(S.dtype)
         v = F.grid_sample(S[:, None], q, mode="bicubic", padding_mode="border", align_corners=True).reshape(-1)
         return 2 * a * v.float()
@@ -298,9 +303,13 @@ def _fit_set(md: MotionData, blocks: list, sel_np: np.ndarray | None, s_vel: flo
     idx_t = [torch.as_tensor(idx, device=dev) for (_, _, idx) in blocks]
     p_img = md.p if sel is None else md.p[sel]
     f_img = md.f if sel is None else md.f[sel]
-    t_img = md.t if sel is None else md.t[sel]
     B_img = md.B if sel is None else md.B[sel]
-    W_img = md.Wf if sel is None else md.Wf[sel]
+    if fields:
+        t_img = md.t if sel is None else md.t[sel]
+        W_img = md.Wf if sel is None else md.Wf[sel]
+    # L-BFGS revisits the same images on every line-search evaluation.
+    surfaces = md.S if sel is None else md.S[sel]
+    weights = md.a if sel is None else md.a[sel]
 
     def displacements():
         """D (n, F, 3) and the velocities' prior terms."""
@@ -345,7 +354,7 @@ def _fit_set(md: MotionData, blocks: list, sel_np: np.ndarray | None, s_vel: flo
         D, prior = displacements()
         d = image_d(D)
         dr = d if base is None else d + base                       # (where the surfaces are read)
-        f = -md.ll(d, sel).to(wd).sum() + prior.to(wd) + WALL * (torch.relu(dr.abs() - R) ** 2).to(wd).sum()
+        f = -md._sample(surfaces, weights, dr).to(wd).sum() + prior.to(wd) + WALL * (torch.relu(dr.abs() - R) ** 2).to(wd).sum()
         if V is not None:
             Vn = V * node[:, :, None]
             f = f + 1e-6 * (Vn ** 2).sum().to(wd)
@@ -355,14 +364,30 @@ def _fit_set(md: MotionData, blocks: list, sel_np: np.ndarray | None, s_vel: flo
                 f = f + ((spread * multi).sum() / (2 * sigma_field ** 2)).to(wd)
         return f * scale
 
-    def closure():
-        opt.zero_grad()
+    def evaluate() -> torch.Tensor:
+        opt.zero_grad(set_to_none=True)
         f = objective()
         f.backward()
-        return f
+        # L-BFGS retains its first loss. Release its autograd graph before
+        # capturing a later backward pass on a different stream.
+        return f.detach()
+
+    # Capture only the loss and gradient. The line search and stopping test
+    # still run in L-BFGS, which updates the same parameter buffers in place.
+    replay = None
+    calls = 0
+
+    def closure():
+        nonlocal calls, replay
+        calls += 1
+        if calls == 4 and iters >= 12 and gpu.sm80_or_newer(dev) and not gpu.stream_capturing():
+            with gpu.optional_kernel("motion objective graph", fallback_on_oom=True):
+                replay = gpu.capture_tensor(dev, evaluate)
+        return evaluate() if replay is None else replay()
+
     t0 = time.time()
     if params:
-        opt.step(closure)
+        _lbfgs.minimize(opt, closure)
     with torch.no_grad():
         loss = float(objective()) / scale
         D, _ = displacements()

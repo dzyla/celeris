@@ -36,7 +36,7 @@ import re
 import threading
 import time
 from dataclasses import dataclass, replace
-from typing import ClassVar
+from typing import Any, ClassVar, TYPE_CHECKING
 
 import numpy as np
 import torch
@@ -47,7 +47,10 @@ from . import preprocess as pp
 from .engine import Optics
 from .jobspec import params_of, settings_of
 from .project import Job, Project, logged
-from .tomo_io import CTF_ANGLE_MODEL, CTF_AT_IMAGE, CTF_AT_MODEL, TiltSeriesSet, strip_fitted
+from .tomo_io import CTF_ANGLE_MODEL, CTF_AT_IMAGE, CTF_AT_MODEL, TiltSeriesSet, strip_fitted, TiltMovies, read_tilt_movie
+
+if TYPE_CHECKING:
+    from .preprocess import Micrograph
 
 
 @dataclass
@@ -731,9 +734,8 @@ def _mic_shape(path: str):
 
 
 def _read_mic(path: str, dev) -> torch.Tensor:
-    import mrcfile
-    with mrcfile.open(path, permissive=True) as m:
-        return torch.as_tensor(np.asarray(m.data, np.float32), device=dev)
+    from .tomo_io import read_tilt_image
+    return read_tilt_image(path, dev)
 
 
 AXIS_OFF_DEG = 5.0                       # a nominal tilt axis further from the one the images show is replaced
@@ -1048,14 +1050,11 @@ def _consistency(project, job, src, ser, todo_ctf, mics, cols, s, mic_apix, opti
             cols["ctf_failed"][r] = 0.0
 
 
-READ_AHEAD = 2                           # tilt movies read ahead on a thread while one is processed
-
-
 class _Writer:
     """Tilt images written on a thread while the next tilt is processed (on a network file system the three
     float16 files of a super-resolution tilt took 0.85 s of its 2.2 s: RELION 5 tutorial movies, BeeGFS).
     done() waits for every write the calling thread queued and raises the first error. Each thread that writes (one
-    worker per GPU: _run_motion) has a write thread of its own."""
+    worker per GPU: _run_motion) has its own bounded queue and up to two writers."""
 
     def __init__(self, project):
         import threading
@@ -1070,12 +1069,22 @@ class _Writer:
         k = threading.get_ident()
         with self._lock:
             if k not in self.pools:
-                self.pools[k], self.futs[k] = ThreadPoolExecutor(1), []
+                self.pools[k], self.futs[k] = ThreadPoolExecutor(2), []
             return self.pools[k], self.futs[k]
 
     def put(self, path, arr, apix, dtype):
         pool, futs = self._mine()
-        futs.append(pool.submit(self._write, path, arr, apix, dtype))
+        # Bound retained input images even when storage lags the GPU.
+        # Preserve submission order for repeated paths and leave failures
+        # for done() to report. Each list has just one producer.
+        for prev, future in futs[-4:]:
+            if prev == path:
+                future.exception()
+        if len(futs) >= 4:
+            futs[-4][1].exception()
+        future = pool.submit(self._write, path, arr, apix, dtype)
+        with self._lock:
+            futs.append((path, future))
 
     def _write(self, path, arr, apix, dtype):
         """One tilt image written after the disk check (scratch.promise: the job's other writes held too), so a full
@@ -1091,7 +1100,7 @@ class _Writer:
         file, tomo_live: a tilt it names is there; done() never waits for it - 25 writes took 13.7 s of a 203 s job on
         a busy NFS mount when they shared the image thread)."""
         with self._lock:
-            before = [f for v in self.futs.values() for f in v]
+            before = [f for v in self.futs.values() for _, f in v]
 
         def after():
             for f in before:
@@ -1104,9 +1113,13 @@ class _Writer:
 
     def done(self):
         _, futs = self._mine()
+        # Keep the writes visible to live-page snapshots until all have
+        # finished, including when an earlier write has failed.
+        for _, f in futs:
+            f.exception()
         with self._lock:
             todo, futs[:] = list(futs), []
-        for f in todo:
+        for _, f in todo:
             f.result()
 
     def close(self):
@@ -1115,35 +1128,12 @@ class _Writer:
                 todo = [f for v in self.futs.values() for f in v]
                 for v in self.futs.values():
                     v.clear()
-            for f in todo:
+            for _, f in todo:
                 f.result()
         finally:
             for pool in self.pools.values():
                 pool.shutdown(wait=True)
             self.side.shutdown(wait=False, cancel_futures=True)
-
-
-def _reader(paths: list, flip_y: bool):
-    """Movies read ahead (READ_AHEAD at a time, in order) on a thread: get(j) returns movie j's frames (or the
-    exception reading it raised)."""
-    from concurrent.futures import ThreadPoolExecutor
-    pool = ThreadPoolExecutor(1)
-    futs = {}
-
-    def read(p):
-        fr = pp.read_movie(p)
-        if fr.ndim not in (2, 3) or not fr.size or fr.dtype == object:   # mrcfile reads a damaged file as None
-            raise ValueError("no image data")
-        if fr.ndim == 2:
-            fr = fr[None]
-        return np.ascontiguousarray(fr[:, ::-1]) if flip_y else fr
-
-    def get(j):
-        for k in range(j, min(len(paths), j + 1 + READ_AHEAD)):
-            if k not in futs and paths[k]:
-                futs[k] = pool.submit(read, paths[k])
-        return futs.pop(j).result()
-    return get, pool
 
 
 @logged
@@ -1336,24 +1326,20 @@ def _unreadable(job, series: str, movie: str, mark: bool = False):
         return None
 
 
-def _arrived_tilt(project, job, s, ser, one, r, movie, flip, axis, optics, writer, dev, log) -> bool:
-    """One arrived tilt (arriving_tilts): its frames as _motion_series corrects them, the tilt images and the unweighted
-    sum written, the CTF fitted along the nominal axis, the record last (after the files)."""
-    t0 = time.time()
-    fr = pp.read_movie(movie)
-    if fr.ndim not in (2, 3) or not fr.size or fr.dtype == object:
-        raise ValueError("no image data")
-    if fr.ndim == 2:
-        fr = fr[None]
-    if flip:
-        fr = np.ascontiguousarray(fr[:, ::-1])
-    gain = _job_gain(project, job, s, fr, log) if s.gain else None
-    frames = max(1, len(fr))
-    tilt = float(one.tilts["tilt_deg"][r])
-    mic = tilt_motion_correct(fr, gain, ser["apix"], float(one.tilts["dose"][r]) / frames, bin=s.bin,
-                              pre_dose=float(one.tilts["pre_exposure"][r]), patches=s.patches, kv=ser["kv"], device=dev,
-                              gain_model=pp.gain_defect_model(job.params))
-    del fr
+def _correct_tilt(
+    fr: np.ndarray, gain: np.ndarray | None, ser: dict, src: Any, r: int, job: Job, s: TomoMotionCtfSettings,
+    dev: torch.device | str,
+) -> Micrograph:
+    dose = float(src.tilts["dose"][r]) / len(fr)
+    return tilt_motion_correct(fr, gain, ser["apix"], dose, bin=s.bin, patches=s.patches, kv=ser["kv"],
+                               pre_dose=float(src.tilts["pre_exposure"][r]), device=dev,
+                               gain_model=pp.gain_defect_model(job.params))
+
+
+def _write_tilt(
+    project: Project, job: Job, ser: dict, movie: str, mic: Micrograph, writer: Any, dtype: np.dtype | type | str,
+) -> tuple:
+    """Queue the weighted image and available halves for live and batch processing."""
     stem = os.path.splitext(os.path.basename(movie))[0].replace(".", "_")
     base = os.path.join(job.data_path, "Tilts", ser["name"], stem)
     os.makedirs(os.path.dirname(base), exist_ok=True)
@@ -1361,17 +1347,31 @@ def _arrived_tilt(project, job, s, ser, one, r, movie, flip, axis, optics, write
     for kind, img, suf in (("micrograph", mic.sum_dw, ""), ("even", mic.halves[0] if mic.halves else None, "_EVN"),
                            ("odd", mic.halves[1] if mic.halves else None, "_ODD")):
         if img is not None:
-            writer.put(base + suf + ".mrc", img.cpu().numpy(), mic.apix, s.dtype)
+            writer.put(base + suf + ".mrc", img.cpu().numpy(), mic.apix, dtype)
             out[kind] = project.rel(base + suf + ".mrc")
+    sh = mic.shifts
+    drift = float(np.linalg.norm(np.diff(sh, axis=0), axis=1).sum()) if len(sh) > 1 else 0.0
+    return out, drift
+
+
+def _arrived_tilt(project, job, s, ser, one, r, movie, flip, axis, optics, writer, dev, log) -> bool:
+    """One arrived tilt (arriving_tilts): its frames as _motion_series corrects them, the tilt images and the unweighted
+    sum written, the CTF fitted along the nominal axis, the record last (after the files)."""
+    t0 = time.time()
+    fr = read_tilt_movie(movie, flip)
+    gain = _job_gain(project, job, s, fr, log) if s.gain else None
+    tilt = float(one.tilts["tilt_deg"][r])
+    mic = _correct_tilt(fr, gain, ser, one, r, job, s, dev)
+    del fr
+    out, drift = _write_tilt(project, job, ser, movie, mic, writer, s.dtype)
     cpath = _cache_path(job, ser["name"], movie)
     os.makedirs(os.path.dirname(cpath), exist_ok=True)
     sum_path = cpath[:-5] + "_sum.mrc"
     writer.put(sum_path, mic.sum.cpu().numpy(), mic.apix, "float16")
-    sh = mic.shifts
     rec = dict(key=_tilt_key(movie, s, ser, float(one.tilts["dose"][r]), float(one.tilts["pre_exposure"][r]), flip,
                              project.job(job.id).params.get("gain_orientation")),
                out=out, sum=project.rel(sum_path), mic_apix=float(mic.apix),
-               drift_a=float(np.linalg.norm(np.diff(sh, axis=0), axis=1).sum()) if len(sh) > 1 else 0.0)
+               drift_a=drift)
     if s.ctf == "fit":
         rng = _df_range(s, float(one.tilts["defocus_nominal_um"][r]))
         f = fit_tilt(mic.sum, mic.apix, optics, tilt, axis, s, rng, log)
@@ -1528,13 +1528,9 @@ def _first_gain(project, job, s, src, log):
             if not (m and os.path.isfile(m)):
                 continue
             try:
-                fr = pp.read_movie(m)
+                fr = read_tilt_movie(m, s.flip_y)
             except Exception:                          # noqa: BLE001 - as the series' own read: the next movie
                 continue
-            if fr.ndim not in (2, 3) or not fr.size or fr.dtype == object:
-                continue
-            fr = fr[None] if fr.ndim == 2 else fr
-            fr = np.ascontiguousarray(fr[:, ::-1]) if s.flip_y else fr
             return _job_gain(project, job, s, fr, log)
     return None
 
@@ -1561,7 +1557,11 @@ def _motion_series(project, job, s, src, i, nominal, fit_psi, ctf_only, cols, sh
               for m in src.tilt_files(project, i, "movie") or [""] * len(rows)]    # (Project.abs: path_map on a node)
     movies += [""] * (len(rows) - len(movies))   # (a series listing fewer movies than tilts: the rest as imported)
     stack = src.series_file(project, i, "stack")
-    get_movie, pool = _reader(movies, s.flip_y)
+    # A record may be stale. Skip its speculative read, then validate it at use time.
+    ahead = movies
+    if os.path.isdir(os.path.join(job.data_path, TILT_CACHE, ser["name"])):
+        ahead = [m if m and not os.path.isfile(_cache_path(job, ser["name"], m)) else "" for m in movies]
+    reader = TiltMovies(s.flip_y)
     live.start(i, out)
     try:
         for j, r in enumerate(rows):
@@ -1575,10 +1575,11 @@ def _motion_series(project, job, s, src, i, nominal, fit_psi, ctf_only, cols, sh
             fr = None
             hit = _cached_tilt(project, job, s, ser, src, r, movie, s.flip_y) if movie else None
             if hit is not None:                      # done as it arrived (arriving_tilts): read back
+                reader.discard(movie)
                 movie = ""
             if movie:
                 try:
-                    fr = get_movie(j)
+                    fr = reader.frames(movie, ahead[j + 1:j + 3])
                 except Exception as e:               # a damaged movie (LZW_CORRUPT in an EMPIAR-10988 TIFF) loses its
                     src.tilts["enabled"][r] = False  # tilt, not the job
                     warnings.append(f"{ser['name']} tilt {int(src.tilts['z_value'][r])} ({tilt:+.1f}°): the movie "
@@ -1591,25 +1592,15 @@ def _motion_series(project, job, s, src, i, nominal, fit_psi, ctf_only, cols, sh
                         if shared["gain"] is None and not shared["gain_tried"]:     # (None after: no orientation
                             shared["gain"] = pp.keep_gain(_job_gain(project, job, s, fr, log))   # (read-only: on
                             shared["gain_tried"] = True                               # matched - not applied)
-                frames = max(1, len(fr))
-                mic = tilt_motion_correct(fr, shared["gain"], ser["apix"], float(src.tilts["dose"][r]) / frames,
-                                          bin=s.bin, pre_dose=float(src.tilts["pre_exposure"][r]), patches=s.patches,
-                                          kv=ser["kv"], device=dev, gain_model=pp.gain_defect_model(job.params))
+                mic = _correct_tilt(fr, shared["gain"], ser, src, r, job, s, dev)
                 del fr
                 mic_apix = mic.apix
-                stem = os.path.splitext(os.path.basename(movie))[0].replace(".", "_")
-                base = os.path.join(job.data_path, "Tilts", ser["name"], stem)
-                os.makedirs(os.path.dirname(base), exist_ok=True)
-                for kind, img, suf in (("micrograph", mic.sum_dw, ""), ("even", mic.halves[0] if mic.halves else None, "_EVN"),
-                                       ("odd", mic.halves[1] if mic.halves else None, "_ODD")):
-                    if img is None:
-                        continue
-                    p = base + suf + ".mrc"
-                    writer.put(p, img.cpu().numpy(), mic.apix, s.dtype)
-                    out[kind][j] = project.rel(p)
-                sh = mic.shifts
-                cols["drift_a"][r] = float(np.linalg.norm(np.diff(sh, axis=0), axis=1).sum()) if len(sh) > 1 else 0.0
+                paths, drift = _write_tilt(project, job, ser, movie, mic, writer, s.dtype)
+                cols["drift_a"][r] = drift
+                for kind, path in paths.items():
+                    out[kind][j] = path
                 img_ctf = mic.sum
+                del mic
             elif hit is not None:
                 for k, v in hit["out"].items():
                     out[k][j] = v
@@ -1663,7 +1654,7 @@ def _motion_series(project, job, s, src, i, nominal, fit_psi, ctf_only, cols, sh
             log(f"[{job.name}] {ser['name']} {tilt:+5.1f}°: " + (f"defocus {df:.0f} Å, fit {cols['ctf_fit_res_a'][r]:.1f} Å, "
                                                                  if np.isfinite(df) else "") + f"{time.time() - t0:.1f} s")
     finally:
-        pool.shutdown(wait=False, cancel_futures=True)
+        reader.close()
     live.tilt(i, len(rows), force=True)          # (every tilt made: the page shows them during the checks below)
     writer.done()                                # the axis check and the second pass read the tilt images
     mic_apix = check_tilt_sampling(ser["name"], seen_apix) or mic_apix

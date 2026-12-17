@@ -32,6 +32,8 @@ rotations. IMOD's .xf shifts relate as shift = -A^T d * pixel size (A, d: the .x
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
+from pathlib import Path
 import datetime as _dt
 import glob
 import hashlib
@@ -41,7 +43,7 @@ import os
 import re
 import time
 from dataclasses import dataclass, field
-from typing import ClassVar
+from typing import ClassVar, TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
@@ -60,6 +62,9 @@ from .tomo_io_star import (_angle_frames, _CelerisSources, _frame_turns, _in_a_p
     CTF_ANGLE_MODEL, CTF_ANGLE_READ, CTF_ANGLE_READERS, extraction_angle_warning, image_frame_angles, note_angles,
     old_import_warning, old_star_import_turns, PARENT_KEYS, ProjectFiles, read_relion_tilt_series, star_angle_frames,
     star_angle_mark, strip_fitted, strip_frame_turns, tilts_parent, write_relion_tilt_series)  # noqa: F401
+
+if TYPE_CHECKING:
+    import torch
 
 
 # --------------------------------------------------------------------------------------------- TomoImport job
@@ -233,6 +238,90 @@ def _apply_exclude(ts_set: TiltSeriesSet, exclude) -> int:
             ts_set.tilts["enabled"][hit] = False
             n += len(hit)
     return n
+
+
+def _widen_tilt(src: torch.Tensor, dev: torch.device) -> torch.Tensor:
+    """Upload native FP16 pixels once and expand them into their FP32 buffer."""
+    import torch
+
+    if dev.type != "cuda" or src.numel() <= 128 * 1024:
+        return src.to(dev).float()
+    image = torch.empty(src.shape, device=dev, dtype=torch.float32)
+    dst = image.view(-1)
+    packed = dst.view(torch.float16)[dst.numel():]
+    packed.copy_(src.view(-1))
+    # The packed pixels occupy the second half of the remaining bytes.
+    # Expanding floor(n/2) pixels writes only into the free first half,
+    # leaving that invariant true even for odd lengths. Clone just the
+    # final <= 256 KiB to finish without any overlapping copies.
+    while dst.numel() > 128 * 1024:
+        count = dst.numel() // 2
+        dst[:count].copy_(packed[:count])
+        dst, packed = dst[count:], packed[count:]
+    dst.copy_(packed.clone())
+    return image
+
+
+def read_tilt_movie(path: str | Path, flip_y: bool) -> np.ndarray:
+    """One movie as a frame stack in the tilt image convention."""
+    from . import preprocess
+    fr = preprocess.read_movie(path)
+    if fr.ndim not in (2, 3) or not fr.size or fr.dtype == object:
+        raise ValueError("no image data")
+    if fr.ndim == 2:
+        fr = fr[None]
+    return np.ascontiguousarray(fr[:, ::-1]) if flip_y else fr
+
+
+class TiltMovies:
+    """One reader per series worker, with at most two future movies retained."""
+    def __init__(self, flip_y: bool) -> None:
+        from concurrent.futures import ThreadPoolExecutor
+        self.flip = flip_y
+        self.pool = ThreadPoolExecutor(1)
+        self.futs = {}
+
+    def prefetch(self, path: str | Path) -> None:
+        if path and path not in self.futs and len(self.futs) < 2:
+            self.futs[path] = self.pool.submit(read_tilt_movie, path, self.flip)
+
+    def discard(self, path: str | Path) -> None:
+        future = self.futs.pop(path, None)
+        if future is not None:
+            future.cancel()
+
+    def frames(self, path: str | Path, ahead: Sequence[str | Path] = ()) -> np.ndarray:
+        future = self.futs.pop(path, None) or self.pool.submit(read_tilt_movie, path, self.flip)
+        for p in ahead:
+            self.prefetch(p)
+        return future.result()
+
+    def close(self) -> None:
+        self.pool.shutdown(wait=False, cancel_futures=True)
+        self.futs.clear()
+
+
+def read_tilt_image(path: str | Path, device: torch.device | str | None = None) -> np.ndarray | torch.Tensor:
+    """Read one tilt as FP32. Convert native MRC mode 12 on the destination."""
+    import mrcfile
+    import torch
+
+    dev = torch.device("cpu") if device is None else torch.device(device)
+    try:
+        with mrcfile.mmap(path, permissive=True) as m:
+            a = m.data
+            if isinstance(a, np.memmap) and a.ndim == 2 and a.dtype == np.float16 and a.flags.c_contiguous:
+                # Private pages let torch borrow a writable view without
+                # opening the source for writing. Transfer the stored bytes
+                # before widening on the GPU. CPU conversion uses torch SIMD.
+                view = np.memmap(path, mode="c", offset=a.offset, dtype=a.dtype, shape=a.shape)
+                image = _widen_tilt(torch.from_numpy(view), dev)
+                return image.numpy() if device is None else image
+    except (OSError, ValueError, OverflowError):
+        pass
+    with mrcfile.open(path, permissive=True) as m:
+        a = np.asarray(m.data, np.float32)
+        return a if device is None else torch.tensor(a, device=dev)
 
 
 def read_tilt_series(s: TomoImportSettings, project=None) -> TiltSeriesSet:
