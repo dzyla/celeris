@@ -2020,6 +2020,20 @@ def holdout_update(
        subtract, 256, enable_fp_fusion=False)
 
 
+def class_group_max(groups: torch.Tensor) -> torch.Tensor:
+    """Maxima for the Class2D shortlist, preserving group and particle order."""
+    rows, width, n, t = groups.shape
+    if (width in (5, 10) and t in (5, 7, 9) and groups.dtype == torch.float32
+            and groups.is_contiguous() and not groups.is_neg() and not groups.requires_grad
+            and 0 < groups.numel() < 2**31 and gpu.sm80_or_newer(groups.device) and enabled(groups)):
+        with gpu.optional_kernel("Class2D group maxima"):
+            out = groups.new_empty((rows, n))
+            _launch_1d("class_group_max", out.numel(), groups, out, n, out.numel(), width, t,
+                       16 if t == 9 else 8, block=32)
+            return out
+    return groups.amax((1, 3))
+
+
 CLASS_MARGINAL_BLOCK = {5: 32, 7: 64, 9: 16}
 
 

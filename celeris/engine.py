@@ -1813,16 +1813,23 @@ def _class_top_poses(ll: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         widths = (10, 5, 2, 1) if ty * m * tx >= 100_000 else (5, 2, 1)
         width = next(g for g in widths if (ty * m) % g == 0)
         groups = ll.view(-1, width, n, tx)
-        chosen = groups.amax((1, 3)).T.topk(256, sorted=False).indices
         rows = torch.arange(n, device=ll.device)
-        candidates = groups.permute(2, 0, 1, 3)[rows[:, None], chosen]
-        top, ids = candidates.reshape(n, -1).topk(256)
-        # Preserve torch.topk's original choice of index for a tied winner.
-        if bool((top[:, 0] > top[:, 1]).all()):
-            slot = ids[:, 0]
-            ym = chosen[rows, slot // (width * tx)] * width + (slot // tx) % width
-            return top, ((ym % m) * ty + ym // m) * tx + slot % tx
-        del candidates
+        for fast in (True, False):
+            maxima = splat.class_group_max(groups) if fast else groups.amax((1, 3))
+            chosen = maxima.T.topk(256, sorted=False).indices
+            candidates = groups.permute(2, 0, 1, 3)[rows[:, None], chosen]
+            top, ids = candidates.reshape(n, -1).topk(256)
+            del candidates, maxima
+            # A zero at the cutoff can make the sign of a group maximum
+            # significant. Replay the original reduction then. Tied winners
+            # still use the dense topk's choice of index.
+            unique = top[:, 0] > top[:, 1]
+            if fast:
+                unique = unique & (top[:, -1] != 0)
+            if bool(unique.all()):
+                slot = ids[:, 0]
+                ym = chosen[rows, slot // (width * tx)] * width + (slot // tx) % width
+                return top, ((ym % m) * ty + ym // m) * tx + slot % tx
     flat = ll.permute(2, 1, 0, 3).reshape(n, -1)
     top, ids = flat.topk(min(256, flat.shape[1]))
     return top, ids[:, 0]

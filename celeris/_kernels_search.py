@@ -237,6 +237,24 @@ def register(kernel: Callable, multiply: Callable) -> None:
     except ImportError:
         libdevice = None
 
+    @kernel(do_not_specialize=["n", "count"])
+    def class_group_max(
+        scores: 'tl.tensor', out: 'tl.tensor', n: 'tl.tensor', count: 'tl.tensor', G: tl.constexpr,
+        T: tl.constexpr, W: tl.constexpr, BLOCK: tl.constexpr,
+    ) -> None:
+        # Combine consecutive rotations before reducing the short x-shift axis.
+        row = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
+        x = tl.arange(0, W)
+        base = ((row // n) * G * n + row % n) * T
+        valid = (row[:, None] < count) & (x[None, :] < T)
+        best = tl.full((BLOCK, W), -float("inf"), tl.float32)
+        for g in tl.static_range(G):
+            v = tl.load(scores + base[:, None] + g * n * T + x[None, :], valid, -float("inf"))
+            best = tl.maximum(best, v, propagate_nan=tl.PropagateNan.ALL)
+        # tl.max ignores NaNs. Preserve torch.amax's bad-particle handling.
+        bad = tl.max((best != best).to(tl.int32), 1)
+        tl.store(out + row, tl.where(bad != 0, float("nan"), tl.max(best, 1)), row < count)
+
     @kernel(do_not_specialize=["size", "n", "t"])
     def class_posterior(
         ll: 'tl.tensor', lse: 'tl.tensor', dst: 'tl.tensor', size: 'tl.tensor', n: 'tl.tensor', t: 'tl.tensor',
