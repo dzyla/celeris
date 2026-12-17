@@ -46,7 +46,8 @@ def test_live_record_has_fsc_and_angles(tmp_path):
     with live_maps(p, j, every_s=0.0, size=16):
         for it in range(1, n + 1):
             f = torch.linspace(1, 0, 9) ** it
-            ab._live("refine", it, n, [vol], [8.0 / it], 2.0, fsc=[f], box_a=32.0, poses=_random_rot(500, seed=it))
+            ab._live("refine", it, n, [vol], [8.0 / it], 2.0, fsc=[f], box_a=32.0, poses=_random_rot(500, seed=it),
+                     extra=dict(envelope_a=20.0 + it))
             time.sleep(0.3)
         rec = os.path.join(live_dir(j), "live3d.json")
         for _ in range(50):
@@ -54,6 +55,7 @@ def test_live_record_has_fsc_and_angles(tmp_path):
                 break
             time.sleep(0.1)
         d = json.load(open(rec, encoding="utf-8"))
+    assert d["envelope_a"] == 24.0
     assert d["fsc"]["box_a"] == 32.0 and d["fsc"]["it"] == n and len(d["fsc"]["curves"][0]) == 9
     assert d["fsc"]["curves"][0][1] == pytest.approx(float((torch.linspace(1, 0, 9) ** n)[1]), abs=1e-3)
     # every iteration's curve, oldest first, survives in the record (a reload draws them all)

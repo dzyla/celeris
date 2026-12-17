@@ -9,10 +9,11 @@ The release installer ([installation guide](install.md)) chooses the XPU build o
 and Core Ultra graphics that the build supports (Arc A- and B-series, Data Center GPU Max, and the Core Ultra
 generations Meteor Lake, Arrow Lake-H, Lunar Lake and Panther Lake, recognised by PCI device id). An Intel GPU named
 like a recent Arc or Core Ultra graphics whose device id the installer does not know is installed with the XPU build as
-well and is marked as not validated by Celeris; the GPU test at the end of the installation (a matrix product on the
-`xpu` device) decides, and when it fails the installer says how to install the CPU build instead (`--gpu cpu`). Any other
-Intel GPU gets the CPU build. The choice is checked by unit tests; the XPU build was confirmed on one Core Ultra
-(Panther Lake, device id 0xb090) laptop under Windows. The sections below describe the manual installation.
+well and is marked as not validated by Celeris. If the automatically selected XPU build fails its GPU test,
+the installer offers to install and test CPU PyTorch. It proceeds automatically with `--yes` or an unvalidated GPU.
+Other Intel GPUs get the CPU build. The XPU build
+was confirmed on one Core Ultra (Panther Lake, device id 0xb090) laptop under Windows.
+The sections below describe the manual installation.
 
 ## 1. Hardware and driver requirements
 

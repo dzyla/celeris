@@ -2467,6 +2467,7 @@ def run_local_refine(project: Project, job, log=print) -> dict:
                                nomask=[nomask],         # (map_nomask.mrc is in the consensus box: this one's crop)
                                halves=[(h1, h2)], corrected=fsc_loc, device=dev, log=log,   # FSC set + 3DFSC
                                limit_tilt=sl_info)
+    report["envelope_a"] = ab.mask_diameter(clf)    # the map sphere, distinct from the focus mask used for the FSC
     from .plots3d import fsc_figure
     curves = [("local refinement, focus mask", fsc_loc.cpu().numpy())]
     if fsc_cons is not None:

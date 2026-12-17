@@ -63,9 +63,13 @@ install file. The installer chooses the PyTorch build for the GPU and needs no a
 <i>Open</i>.</p></div>
 <div class="code" data-tabpanel="rel:linux"><pre>cd celeris-&lt;version&gt;
 sh install.sh                                <span class="c"># on a cluster's login node: sh install.sh --cluster</span></pre></div>
-<p>The installer puts Python, PyTorch and Celeris (about 4 GB) in a folder of your own, checks the GPU with
+<p>The installer puts Python, PyTorch and Celeris (about 4 GB) in a folder of your own, checks the selected device with
 <code>celeris doctor</code> and opens the dashboard. <code>sh install.sh --help</code> lists its options
 (<a href="https://github.com/dzyla/celeris/blob/main/docs/clusters.md#install-on-the-cluster">clusters</a>).</p>
+<p>If there is no usable GPU or the automatically selected GPU fails its test, the installer installs and checks
+the CPU build. This includes Windows laptops with only AMD Radeon graphics. CPU processing is slow, so a supported
+GPU is recommended. Use <code>--gpu cpu</code> to keep using the CPU across updates. An explicit GPU choice stops
+on a failed test.</p>
 <dl class="kv">
 <dt>Updating</dt><dd>Close the dashboard before updating, then run the newer release's install file. For a custom
 installation, pass <code>--prefix</code> with the original folder when updating or uninstalling with the install file.</dd>

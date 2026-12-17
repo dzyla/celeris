@@ -3264,7 +3264,7 @@ def create(workdir, project_dir=None, password: str = "", host: str = "127.0.0.1
     def _kick():
         wake.set()
 
-    def _launch(prj, j, gpus=None, device=None, kind="queue", hold=None):
+    def _launch(prj, j, gpus=None, device=None, kind="queue", hold=None, limit=None):
         """Start a queued job in its own process (scheduler.start; it takes over the GPU slots in hold) and wait for it
         on a thread of its own."""
         from .scheduler import process_log, start
@@ -3329,7 +3329,7 @@ def create(workdir, project_dir=None, password: str = "", host: str = "127.0.0.1
             finally:
                 wake.set()                            # the next queued job
         s_ = serving.get(prj.root)
-        proc = start(prj, j, auto_select=bool(s_ and s_.auto_select), gpus=gpus, device=device, hold=hold)
+        proc = start(prj, j, auto_select=bool(s_ and s_.auto_select), gpus=gpus, device=device, hold=hold, limit=limit)
         where = "on the CPU" if device == "cpu" else f"on GPU {','.join(map(str, gpus))}" if gpus else ""
         st._log(f"[{kind}] {j.name} started {where} (process {proc.pid})")
         rec["thread"] = threading.Thread(target=work, daemon=True, name=f"job-{j.id}")
@@ -3473,7 +3473,7 @@ def create(workdir, project_dir=None, password: str = "", host: str = "127.0.0.1
                 if j is None:
                     break
                 p = placed.pop(j.id)
-                if _launch_served(prj, j, gpus=p.gpus, hold=p.hold) is None:
+                if _launch_served(prj, j, gpus=p.gpus, hold=p.hold, limit=p.limit) is None:
                     return
         running = prj.jobs()
         if not running["status"].isin(("queued", "waiting", "running")).any():
@@ -3484,7 +3484,7 @@ def create(workdir, project_dir=None, password: str = "", host: str = "127.0.0.1
                                                                           claim=claim)
             if s2 is not None:
                 p = placed.pop(s2.id)
-                _launch_served(prj, s2, kind="stream", gpus=p.gpus if p.hold is not None else None, hold=p.hold)
+                _launch_served(prj, s2, kind="stream", gpus=p.gpus if p.hold is not None else None, hold=p.hold, limit=p.limit)
         lt = s_.light if s_ is not None else None   # (nothing of this project may run: another's holds the GPUs)
         if s_ is not None and (lt is None or not lt.is_alive()):   # one quick map job at a time per project on the
             s3 = next_job(prj, light_only=True, where="local", accept=lambda x: not cpu_only(x))     # CPU (LIGHT_JOBS)
@@ -3564,7 +3564,10 @@ def create(workdir, project_dir=None, password: str = "", host: str = "127.0.0.1
                         prj = _project(root)
                         if prj is None or _catalog_note(root):      # (a damaged catalog / another machine's: no ticks)
                             continue
-                        did = livesession.tick(prj, log=st._log)
+                        # The ledger knows slot occupancy, but only the served
+                        # catalogs know which waiting jobs have work ready.
+                        also = [p for r in _served_roots() if r != root and (p := _project(r)) is not None]
+                        did = livesession.tick(prj, log=st._log, also=also, per=int(proj_state.get("jobs_per_gpu", 1)))
                         many = len(serving) > 1
                         for t in did:
                             st._log(f"[live] {os.path.basename(root) + ': ' if many else ''}{t}")
@@ -4153,21 +4156,25 @@ def _url_host(host: str) -> str:
     return url_host(host)
 
 
-def _print_login(password: str, kind: str, base: str, out=None):
+def _print_login(password: str, kind: str, base: str, out=None, *, page: str = "/project"):
     """The start-up lines about the login: a generated password and a login link (good once, LINK_START_S) only to a
     terminal (webauth.safe_to_print); to anything else - a service manager's journal, a pipe, a file - where to find
     them (a log keeps them for as long as it is kept, and is read by whoever reads the log)."""
     import sys
     from . import webauth
     out = out or sys.stdout
+    from . import startinfo
     if kind != "generated":
-        print("login required (the password given with --password-file / CELERIS_WEB_PASSWORD)", file=out, flush=True)
+        startinfo.render([("head", "  Log in"),
+                          ("text", "    with the password given by --password-file / CELERIS_WEB_PASSWORD")], out)
         return
     if webauth.safe_to_print(out):
-        print(f"password: {password}   (this account's dashboard password, kept in {webauth.password_path()})",
-              file=out, flush=True)
-        print(f"log in:   {webauth.login_url(base, password, webauth.LINK_START_S)}   (the link works once, for "
-              f"{webauth.LINK_START_S // 3600} h)", file=out, flush=True)
+        startinfo.render([("head", "  Log in"),
+                          ("key", f"    password:  {password}"),
+                          ("dim", f"               (this account's dashboard password, saved in {webauth.password_path()})"),
+                          ("text", "    or open this one-time link (valid for "
+                                   f"{webauth.LINK_START_S // 3600} h):"),
+                          ("url", f"      {webauth.login_url(base, password, webauth.LINK_START_S, page)}")], out)
     else:
         print(f"login required: this output is not a terminal, so the password is not written here. It is in "
               f"{webauth.password_path()}; `celeris web --show-password` prints it with a login link",
@@ -4208,15 +4215,19 @@ def _started_text(t) -> str:
     return "at " + time.strftime(fmt, time.localtime(t))
 
 
+def _dashboard_page(page: str) -> str:
+    return page if page.startswith("/") and not page.startswith("//") else "/project"
+
+
 def _open_in_browser(base: str, password: str, page: str = "/project", wait_s: float = 60.0, out=None) -> bool:
     """The page in the default browser (logged in by a login link, good once for LINK_OPEN_S) once the dashboard at base
     answers /api/ping - not when its port merely accepts connections (bound before the server runs). False when it did
     not answer within wait_s."""
     import sys
     import webbrowser
-    from . import dashboards, webauth
+    from . import dashboards, startinfo, webauth
     out = out or sys.stdout
-    page = page if page.startswith("/") and not page.startswith("//") else "/project"
+    page = _dashboard_page(page)
     t0 = time.monotonic()
     while dashboards.ping(base, timeout=2.0)[0] != "answers":
         if time.monotonic() - t0 > wait_s:
@@ -4224,7 +4235,21 @@ def _open_in_browser(base: str, password: str, page: str = "/project", wait_s: f
                   "once it does.", file=out, flush=True)
             return False
         time.sleep(0.3)
-    webbrowser.open(webauth.login_url(base, password, webauth.LINK_OPEN_S, page) if password else f"{base}{page}")
+    url = webauth.login_url(base, password, webauth.LINK_OPEN_S, page) if password else f"{base}{page}"
+    if launcher := startinfo.wsl_browser():
+        import subprocess
+        # Pass the URL as data. Query parameters and one-time links can contain shell metacharacters.
+        ps = os.path.basename(launcher).lower() == "powershell.exe"
+        cmd = ([launcher, "-NoProfile", "-NonInteractive", "-Command", "Start-Process -FilePath ([Console]::ReadLine())"]
+               if ps else [launcher, url])
+        try:
+            subprocess.run(cmd, input=url + "\n" if ps else None, text=True, check=True, timeout=10,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except (OSError, subprocess.SubprocessError):
+            print(f"Windows could not open the browser. Open {base}{page} manually.", file=out, flush=True)
+            return False
+    else:
+        webbrowser.open(url)
     return True
 
 
@@ -4248,7 +4273,7 @@ def _hand_over(a, password: str, project: str | None, scheme: str, prompt=None) 
     run by this account, its ping's proof or, silent, its start time) gets a login link, the offer, or is ended; one
     known only from the project's owner record is named by its address as text, and this start ends."""
     from urllib.parse import parse_qsl, urlencode, urlsplit
-    from . import catalogdb, dashboards
+    from . import catalogdb, dashboards, startinfo
     can_replace = dashboards.supports_replace()
     if not can_replace:
         prompt = None
@@ -4275,13 +4300,13 @@ def _hand_over(a, password: str, project: str | None, scheme: str, prompt=None) 
 
     def there(rec, for_project=False):
         base, pid = rec.get("base") or "", rec.get("pid")
-        print(f"Your Celeris dashboard is already running at {base}/project (process {pid}, started "
+        page = _dashboard_page(a.page)
+        print(f"Your Celeris dashboard is already running at {base}{page} (process {pid}, started "
               f"{_started_text(rec.get('time'))}).", flush=True)
-        page, link = a.page, "/project"
         if project and getattr(a, "project", "") and not getattr(a, "project_from_cwd", False):
             requested = os.path.abspath(project)
             current = rec.get("project")
-            parts = urlsplit(page if page.startswith("/") and not page.startswith("//") else "/project")
+            parts = urlsplit(page)
             roots = (rec.get("projects") or [current]) if parts.path == "/project" else [current]
             if not any(isinstance(root, str) and os.path.normcase(os.path.abspath(root)) == os.path.normcase(requested)
                        for root in roots if root):
@@ -4289,12 +4314,14 @@ def _hand_over(a, password: str, project: str | None, scheme: str, prompt=None) 
                 return 1
             if parts.path == "/project":
                 query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k != "project"]
-                page = link = parts._replace(query=urlencode([*query, ("project", requested)])).geturl()
-        if a.open_browser:
+                page = parts._replace(query=urlencode([*query, ("project", requested)])).geturl()
+        if a.open_browser and startinfo.has_screen():
             if _open_in_browser(base, password, page, wait_s=10.0):
                 print("It is open in the browser now.", flush=True)
         else:
-            print(f"Open {base}{link} in the browser.", flush=True)
+            if a.open_browser:
+                print("No screen here, so no browser was opened.", flush=True)
+            print(f"Open {base}{page} in the browser.", flush=True)
         replace_hint = ("To start a new dashboard in its place, add --replace to the command." if can_replace else
                         "Stop the running dashboard by hand before starting a replacement.")
         if for_project:                                  # (another port does not help: the project is the conflict)
@@ -4624,31 +4651,36 @@ def main(argv=None):
     except ValueError as e:
         ap.error(str(e))
     _BEHIND_PROXY[0] = bool(prefix)         # (served through the proxy only: its X-Forwarded-Host names this dashboard)
-    print(f"Celeris dashboard on {scheme}://{here}:{a.port}   (the page: {scheme}://{here}:{a.port}/project)", flush=True)
-    if prefix:
-        print(f"  served below {prefix}: reach it through the proxy that forwards {prefix}/ to this port "
-              f"(the page: {prefix}/project)", flush=True)
-    print(f"  project: {os.path.abspath(project)}" if project else "  no project open yet: open or make one on the page",
-          flush=True)
+    from . import startinfo
+    local_base = f"{scheme}://{here}:{a.port}"
+    addr = startinfo.addresses(a.host)
+    screen = startinfo.has_screen()
+    try:
+        from . import __version__ as _ver
+    except Exception:                                   # noqa: BLE001 - a version is only shown
+        _ver = ""
+    import getpass
+    try:
+        _user = getpass.getuser()
+    except Exception:                                   # noqa: BLE001
+        _user = ""
+    page = _dashboard_page(a.page)
+    startinfo.render(startinfo.banner(scheme=scheme, port=a.port, listen_host=a.host, local_base=local_base, addr=addr, page=page,
+                                      version=str(_ver or ""), project=os.path.abspath(project) if project else None,
+                                      prefix=prefix, user=_user, has_screen=screen,
+                                      open_asked=bool(a.open_browser and not restart_state), tls=bool(a.ssl_certfile)))
     if password:
-        _print_login(password, pw_kind, f"{scheme}://{here}:{a.port}")
+        startinfo.render([("text", "")])
+        _print_login(password, pw_kind, local_base, page=page)
     else:
-        print("the project's users log in" if with_users else
-              f"no password ({webauth.NO_PASSWORD_ENV}; this machine's other accounts are refused)", flush=True)
-    if not loopback_host and not a.ssl_certfile and prefix:
-        print(f"WARNING: serving on {a.host} over plain http: between the proxy and this port the password and the "
-              "session cookie cross the network readable by anyone on the way (as for other apps behind such a proxy, "
-              "e.g. Open OnDemand's); the proxy's own address should be https.", flush=True)
-    elif not loopback_host and not a.ssl_certfile:
-        print(f"WARNING: serving on {a.host} over plain http: the password and the session cookie cross the network "
-              f"readable by anyone on the way. Reach it through an ssh tunnel (ssh -L {a.port}:localhost:{a.port} "
-              f"this-machine, then http://localhost:{a.port}), or serve https (--ssl-certfile / --ssl-keyfile, or a "
-              "reverse proxy with TLS: docs/guide-shared.md)", flush=True)
-    print("Keep this window open while you use the dashboard: Ctrl+C or closing the window stops it (running jobs go on).",
-          flush=True)
+        startinfo.render([("text", ""), ("text", "  the project's users log in" if with_users else
+                          f"  no password ({webauth.NO_PASSWORD_ENV}; this machine's other accounts are refused)")])
+    startinfo.render(startinfo.closing(listen_host=a.host, tls=bool(a.ssl_certfile), prefix=prefix,
+                                       local_base=local_base))
 
-    if a.open_browser and not restart_state:   # (a restart after an update: the open pages reconnect - no new tab)
-        threading.Thread(target=_open_in_browser, args=(f"{scheme}://{here}:{a.port}", password, a.page), daemon=True,
+    if a.open_browser and not restart_state and screen:   # (a restart after an update: the open pages reconnect - no new
+        # tab; without a screen webbrowser would start a text browser in this terminal)
+        threading.Thread(target=_open_in_browser, args=(local_base, password, page), daemon=True,
                          name="open-browser").start()
 
     import uvicorn

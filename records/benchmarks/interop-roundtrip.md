@@ -1,5 +1,7 @@
 # Interoperability round trips judged by content
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 Release 1.0, Step 5: RELION and cryoSPARC import / export of poses, CTF, optics and signs, judged by rebuilding the map
 or the class averages from the exported values and comparing them with the original. Pre-registered pass rules below;
 the CPU test runs in CI (tests/test_interop_roundtrip.py, the `cpu` list), the real-data arms by hand or nightly

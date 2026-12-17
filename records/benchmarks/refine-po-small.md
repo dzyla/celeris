@@ -1,5 +1,7 @@
 # Refine3D on a small particle and on preferred orientation: why cryoSPARC NU was ahead in E1, and the change (2026-11-30)
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 > FSC note (12-04): Celeris resolutions here from jobs made since 11-25 are the leakage-corrected FSC (job params `fsc_leakage` 1 / 2, the headline); relion_postprocess reads up to 0.15 A finer in tight masks (its number: `resolution_relion_a` of jobs made since 12-04). Numbers below are as measured.
 
 In the E1 held-out benchmark (records/benchmarks/heldout-refine.md) cryoSPARC NU refinement was ahead of Celeris Refine3D (defaults) on two sets by band-1

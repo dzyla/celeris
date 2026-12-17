@@ -339,13 +339,15 @@ def postprocess(h1: np.ndarray | torch.Tensor, h2: np.ndarray | torch.Tensor, ma
     """The sharpening of two half maps (n^3, same box) with a soft mask; returns maps, curves and numbers. mtf_path:
     the detector MTF file (resolved s.mtf), the map divided by it before the fit and the sharpening.
     statistics_only: return input FSC, resolution, amplitudes and the B-factor fit without generating filtered maps
-    or output-map diagnostics. Device tensors stay on the device; only shell statistics are copied to the host.
+    or output-map diagnostics. Large MPS maps run on the CPU to bound the work in a Metal command buffer.
     helical: the mask is a helical FSC mask (z = the helical axis) - the density outside it is counted against its
     cross-section (its maximum over z), since its taper beyond the central z_percentage is by design.
     This is the shared input analysis used by density modification, including its refinement-reference hook."""
     from .abinitio import corrected_masked_fsc
     from .mapfilter import finite_map, sharpening_gain
     dev = dev or gpu.default()
+    if h1.ndim == 3 and gpu.large_mps_volume(dev, h1.shape[0]):
+        dev = "cpu"
     t1, t2, m = (finite_map(torch.as_tensor(x, device=dev, dtype=torch.float32)) for x in (h1, h2, mask))
     if t1.ndim != 3 or len(set(t1.shape)) != 1 or t1.shape != t2.shape or t1.shape != m.shape or t1.shape[0] < 8:
         raise ValueError("half maps and mask must have the same cubic shape (at least 8 voxels per side)")
@@ -761,8 +763,22 @@ def sharpen_maps(project: Project, rj: Job, s: SharpenSettings, out, log=print) 
             f"{pocs_info['before']['max_res_a']:.2f} -> {pocs_info['after']['max_res_a']:.2f} A, sphericity "
             f"{_num(pocs_info['before']['sphericity']['0.143'], 3)} -> {_num(pocs_info['after']['sphericity']['0.143'], 3)}, "
             f"cFAR {_num(pocs_info['before']['cfar'])} -> {_num(pocs_info['after']['cfar'])}")
-    r = postprocess(h1, h2, np.clip(mask, 0, 1), apix, s, mtf_path=mtf_path,
-                    helical=_is_helical(rj) and mask_arg == "refine")
+    dev = gpu.default()
+    if gpu.large_mps_volume(dev, h1.shape[0]):
+        dev = "cpu"
+    def process(d):
+        return postprocess(h1, h2, np.clip(mask, 0, 1), apix, s, dev=d, mtf_path=mtf_path,
+                           helical=_is_helical(rj) and mask_arg == "refine")
+    try:
+        r = process(dev)
+    except RuntimeError as e:
+        if not gpu.is_mps_watchdog(e, dev):
+            raise
+        r = None
+    if r is None:
+        log("[sharpen] macOS stopped the GPU, retrying sharpening on the CPU")
+        dev = "cpu"
+        r = process(dev)
     write_mrc(out.out("sharpened.mrc"), r["sharp"], apix, origin_a=org)
     write_mrc(out.out("sharpened_masked.mrc"), r["sharp"] * r["mask"], apix, origin_a=org)
     src_name = rj.name + (f" class {s.cls}" if pre else "")
@@ -791,7 +807,7 @@ def sharpen_maps(project: Project, rj: Job, s: SharpenSettings, out, log=print) 
         log(f"[sharpen] {src_name}: the corrected FSC stays above 0.143 up to Nyquist ({nyq:.2f} A): local resolution "
             f"skipped, every voxel would read Nyquist (re-extract at a finer pixel to measure it)")
     elif s.local_res:
-        lres = local_resolution(out, h1, h2, r, apix, s, tag, log, origin_a=org)
+        lres = local_resolution(out, h1, h2, r, apix, s, tag, log, dev=dev, origin_a=org)
         r["warnings"] += lres.pop("warnings", [])
     local_info = None
     if s.local == "off" and not isinstance(out, _InJob):   # (a rerun without it: no earlier run's files left)

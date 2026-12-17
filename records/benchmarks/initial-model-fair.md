@@ -1,5 +1,7 @@
 # A fair initial-model comparison: cryoSPARC's and Celeris's initial models through the same refinement (E3, 2026-11)
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 Question: we compare the two programs' initial models by refining both with the SAME downstream refinement on the
 same particles, and report which start leads to the right structure (map-model FSC, hand), the final quality, and whether
 each initial model is usable on its own. Celeris at the frozen tag `bench-2026-11-27` (348ada74). Driver:

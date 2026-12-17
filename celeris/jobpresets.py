@@ -726,6 +726,7 @@ DEFAULT_WHEN: dict[str, str] = {    # job type -> the Default card's one line (e
     "Class3D": "Four classes compared at 8 Å at the consensus poses.",
     "TomoExtract": "Bin-6 tilt stacks, box 192 cropped to 96, in RELION's layout.",
     "TomoRefine3D": "Gold-standard subtomogram refinement of the stacks; set the symmetry.",
+    "TomoClass3D": "Start from random classes and check whether each class recurs in both half sets.",
     "TomoReconstruct": "10 Å tomograms, SIRT-like weighting (30 iterations), no CTF correction: for looking and picking.",
 }
 # Refine3D's defaults (local_reg on, membrane "auto"; Refine3DSettings comments): map-model band mean on the

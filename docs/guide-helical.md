@@ -737,8 +737,15 @@ checks.
 | two twists (60° / 47°, rise 22 Å), lattice references, no poses, noise 1.2 | 100 % | FSC to the truth 0.99 / 0.99 |
 | the same at noise 4, one class per segment | 95.6 % | 0.67 / 0.76 |
 | the same at noise 4, one class per filament | 100 % | 0.74 / 0.86 |
-| one state only, **3D classification**, random start, per filament | one class (900 / 0) | r 0.03 |
-| one state only, per segment | 883 / 17 | - |
+| decorated vs bare filaments, one screw, **3D classification** at the true poses, noise 2, 320 segments on 40 filaments, default start, 5 data sets | 100 % (per segment and per filament) | halves r 0.78 - 0.81 (4 of 5) |
+| the same at noise 4, 900 segments on 60 filaments, random start (`init` random) | 4 of 5 data sets: 98.3 - 99.4 % per segment, 100 % per filament; 1 of 5 one class | per filament halves r 0.75 - 0.78 |
+| the same at noise 4, default start | 2 of 5 data sets: 98.3 - 99.1 % per segment, 100 % per filament; 3 of 5 one class | not reproduced in any |
+| one state only, **3D classification**, either start, per segment or per filament | one class (900 / 0) in 4 of 4 runs per start | - |
+
+The **3D classification** rows are of version 0.4.1 (one RTX 4500 Ada, 12 - 25 s per run). On these simulated
+filaments at noise 4, the default start (the main directions of variability of the residuals) left three of five
+decorated / bare data sets in one class, and a random start separated four of five; when the classes of a filament
+sample stay in one, run the classification again with `init` random.
 
 Measured on real filaments with two known polymorphs: tau filaments from the brain of a patient with Alzheimer's
 disease (EMPIAR-10230, patient 2). The deposited lists assign each filament to the paired helical filaments (PHF) or the
@@ -755,7 +762,14 @@ deposited lists were derived from a 2D classification, so they are a reference, 
 
 On this data set the 2D route agrees best with the deposited lists, which were themselves derived from a 2D
 classification. RELION's segment-wise classification followed by a majority vote separates them better than the
-multi-model refinement of Celeris, whose SF class takes a third of the PHF filaments. Separate polymorphs by **2D
+multi-model refinement of Celeris, whose SF class takes a third of the PHF filaments. On another segment set of the
+same sample, the deposited segments of 150 micrographs (71,311 segments on 2,501 filaments, 78 % PHF; every second
+listed segment, those within 20 Å of the other list left out), **3D classification** into two classes at the poses of
+a helical refinement from EMD-0259 (5.97 Å, PHF screw 5.253 Å / −1.1°) put 56.0 - 56.3 % of the filaments in their
+deposited class (68.1 - 68.2 % balanced over PHF and SF; SF 91.4 - 91.6 %, PHF 44.6 - 45.1 % of the filaments; three seeds), with both
+class differences reproduced by the half sets (r 0.87 - 0.88), in 2.3 min per classification and 4.3 min for the
+refinement on one RTX 4500 Ada (version 0.4.1); its SF class took 55 % of the PHF filaments. The comparison in the table above
+is on the 72,962 traced segments; this classification is not part of it. Separate polymorphs by **2D
 classification** with `filament_groups`, then refine each group separately.
 
 ## High resolution: re-extract, CTF refinement, refinement again

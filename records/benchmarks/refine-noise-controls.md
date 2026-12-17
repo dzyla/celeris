@@ -1,5 +1,7 @@
 # Refine3D on noise: what a refinement reports when the images hold no signal
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 This page holds the pure-noise part of the Refine3D FSC-inflation controls that the release notes cite (known issue
 "Resolution reported on pure noise"): the protocol of the noise conditions, the pure-noise results of every Celeris arm
 and the same images refined by RELION 5 and cryoSPARC. The full record, with the phase-randomised condition, the

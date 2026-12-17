@@ -72,12 +72,16 @@ Cut 20 A, unmasked:
 | 4-2.7 | -0.002 | -0.002 | -0.002 | -0.001 | 0.000, 0.001 | -0.002, 0.000 |
 
 Within ~12 A of the cut every split, those with no shared pixel included (series, components), reads well above 0
-(0.57-0.72 at 20-15 A, 0.07-0.08 at 10-8 A): the unsubstituted low band leaks past the cut through the extraction's
+(the tables' entries 0.57-0.72 at 20-15 A, 0.07-0.08 at 10-8 A; all 24 splits singly 0.53-0.72 and 0.06-0.09): the unsubstituted low band leaks past the cut through the extraction's
 windows (box cut, crop circle) and the reconstruction - a property of image-level substitution, not of the split. In
 that band the splits order by tilt-series composition, not by shared pixels: median x (9 % shared, every series in both
 halves) reads like the random splits (100 % shared), the series and component splits (0 % shared, halves from different
-tomograms) lower. Past the leak (from ~1.2 A past the 8 A cut, ~12 A past the 20 A cut) all splits read 0 within
-+-0.008; random minus components there: +0.0003 to +0.003 (8 A cut), -0.002 to +0.001 (20 A cut).
+tomograms) lower. The 7.2-6 A band of the 8 A cut and the 8-6 A band of the 20 A cut still read above 0 in every split
+(0.012-0.029 and 0.002-0.019 over all 24 splits taken singly). In the bands from 6 A outward, past the leak for both
+cuts, every split read -0.006 to +0.014 (the tables' entries: -0.005 to +0.008); random minus components there
+(replicate means): -0.0005 to +0.0031 (8 A cut), +0.000 to +0.001 (20 A cut). Single-split ranges are from the data
+file's curves with `band_table`'s bands. This paragraph first said that all splits read 0 within +-0.008 from ~1.2 A
+past the 8 A cut and ~12 A past the 20 A cut; that holds for the tables' entries from 6 A outward only.
 
 Refinement on the 8 A data (TomoRefine3D with the chain's settings - RefineX, res_start 6 A, 8 iterations, RELION
 mask_align.mrc, the chain's map as reference - on the substituted stacks; the extraction's subset column replaced in
@@ -96,8 +100,8 @@ half) into both new halves - re-split FSCs carry the poses' history, which is wh
 The premise holds and is stronger than stated: under the split actually used (RELION's random subsets,
 inherited from the star picks, not the median-x fallback) every particle shares pixels with the other half in ~10 tilts,
 99.7 % of all particle-image pixels. The measured consequence is nil within this test's resolution: past the
-substitution leak the half-map FSC is 0 +- 0.008 for every split, random (shared) vs component (no shared pixel) splits
-differ by <= 0.003, and refinement on the 8 A data stops at the cut for both. Shared pixels enter the two half maps at
+substitution leak (from 6 A outward) the band-mean half-map FSC is -0.006 to +0.014 for every split taken singly,
+random (shared) vs component (no shared pixel) splits differ by <= 0.0031 (replicate means), and refinement on the 8 A data stops at the cut for both. Shared pixels enter the two half maps at
 different positions and orientations (neighbours are 95 A or more apart once duplicates within 34 A are removed), which
 is why they do not correlate the maps at the same voxel. Not measurable here: the ~12 A band right past a cut, where the
 substitution itself leaks the low band and split composition dominates; an overlap effect smaller than the composition

@@ -173,9 +173,12 @@ Limitation stated in advance: one session per arm, so run-to-run spread is not m
   is handled the same way. The discarded run's record is kept.
 - A7 (found when the first sessions' logs were read): the cluster hosts the sessions were sent to do not
   all hold the RTX 4500 Ada the protocol names: two hold RTX A5000 (24 GB) and one RTX PRO 4500 Blackwell (32 GB), and
-  the two arms of an entry were not always on one model. Every session's GPU model is in its record; quality and
-  interventions (what S2 judges) do not depend on it at this card size, and per-session times are reported with the
-  GPU model. Kept as is, so that the remaining entries are not held back for one host type.
+  the two arms of an entry were not always on one model. The record does not hold each session's GPU model: the
+  results file's `lsf` objects are empty, and only the log lines of two failed jobs (EMPIAR-10641 and -10269, "auto")
+  name their GPU (RTX A5000), so per-session times are not matched for hardware. Quality and interventions (what S2
+  judges) do not depend on the model at this card size. Kept as is, so that the remaining entries are not held back
+  for one host type. (This amendment first said that every session's GPU model is in its record and that times are
+  reported with it.)
 - A8 (downloads; no session or verdict changes): during the downloads the EBI FTP host began to refuse connections
   from the cluster (www.ebi.ac.uk still answered). The cluster's download jobs were stopped; the same chosen files
   were taken (a) through the workstation from EBI (13023: every file already on the cluster had EBI's size), with at
@@ -208,6 +211,16 @@ Limitation stated in advance: one session per arm, so run-to-run spread is not m
   0.80 A per pixel - a binned map, the stated pixel is right; EMPIAR-11884 (0.68 A, map at 1.02 A) and 12034 (0.87 A,
   map at 1.76 A) are binned maps of correctly stated movies as well; every other entry agrees within 1 %. 10269 is
   the only entry with a wrong stated pixel.
+- A11 (2026-12-16, correcting A10): A10 is withdrawn. The stated pixel size of EMPIAR-10269 is right. The authors'
+  deposited particle file (run_data_23991_final_refine.star) gives 1.053 A for micrographs named stack_NNNN_bin4_cor2
+  whose coordinates reach 1,855 x 1,824 px, half the size of the deposited 3,838 x 3,710 movies, so the movies are at
+  1.053 / 2 = 0.5265 A, as stated; 1.053 A is the pixel of the authors' further-binned micrographs and of EMD-0690.
+  MotionCtf at 0.5265 A gives a median defocus of 8,837 A (the deposition's 6,406 A) and the expected dose; at 1.053 A
+  the defocus reads four times larger. Aligning EMD-0690 onto the session maps over 0.8 - 2.0 times the stated pixel
+  gives the best FSC 0.5 within 10 % of 0.5265 A (21.5 A; 94.8 A at twice it). Both 10269 sessions therefore ran at
+  the right pixel size and their lengths are physical. What the stated facts did not include is the Volta phase plate:
+  MotionCtf did not fit a phase shift, and the CTF fit failed on 219 of 235 micrographs. Every other part of A10
+  (the check of the other entries) stands.
 
 ## 3. Results (final): the panel closed at 17 of 24 entries, both arms
 
@@ -244,14 +257,14 @@ proposed as Live's default. (Settled on 11675 already: "resolution" right, "auto
 | 10507 | small | 3.7 | no map, visible (104) | 15.0 / 28.31, missed (70) | resolution: the class-choice dead end (best class 11.1 A); auto: ab initio from the particles (the classes start gave 10.8 / 11.9 A) |
 | 10641 | small | 1.93 | no map, visible (181) | no map, visible (181) | Celeris bug: SIGBUS on the network file system (changed since); blob picking cannot pick 52 kDa |
 | 12700 | small | 2.99 | 15.62 / 29.56, missed (61) | 15.62 / 28.13, missed (62) | ab initio from the particles (classes start 11.2 / 11.3 A); picking contributes |
-| 10269 | small | 3.3 | no map, visible (92) | no map, visible (99) | Celeris bug: SIGBUS (fixed on main: 13.25 A then, not correct); stated pixel size wrong by 2x, phase-plate data (A10) |
+| 10269 | small | 3.3 | no map, visible (92) | no map, visible (99) | Celeris bug: SIGBUS (fixed on main: 13.25 A then, not correct); phase-plate data the stated facts did not include: CTF fit failed on 219 of 235 micrographs (A11) |
 | 12620 | membrane | 2.78 | no map, visible (103) | 14.36 / 32.18, caught, 2 interventions (59) | resolution: the class-choice dead end (best class 15.0 A); auto: selection kept 96 %, class check caught it |
 | 12929 | membrane | 3.3 | 4.03 / 6.39 C, false alarm, 1 intervention (69) | 4.03 / 6.49 C, false alarm, 1 intervention (69) | anisotropy flag on a right map (A5: open final review) |
 | 11347 | soluble symmetric | 2.13 | 3.44 / 3.33 CS, false alarm (51) | 3.48 / 3.32 CS (52) | - |
 | 12916 | soluble symmetric | 3.5 | 14.25 / 23.30, caught (55) | 7.7 / 23.09, missed (53) | unsized anisotropy 10.4 x (gate gap) |
 | 12034 | soluble symmetric | 3.84 | 8.52 / 28.30, caught (61) | 17.4 / 23.76, missed (52) | tight-mask FSC far finer than corrected (gate gap) |
 | 11261 | soluble symmetric | 1.68 | no map, visible (88) | 2.57 / 2.61 CS (54) | resolution: the class-choice dead end (changed since) |
-| 11884 | soluble asymmetric | 2.9 | no map, visible (96) | 18.32 / 41.73, caught, 2 interventions (85) | resolution: the class-choice dead end (best class 15.1 A); few real particles in 200 movies |
+| 11884 | soluble asymmetric | 2.9 | no map, visible (96) | 18.32 / 41.73, caught, 2 interventions (85) | resolution: the class-choice dead end (best class 15.1 A); "few real particles in 200 movies" withdrawn (see the 11884 note below) |
 | 10511 | soluble asymmetric | 4.36 | 10.07 / 19.62, missed (58) | 10.38 / 19.00, missed (58) | ab initio; no warning on any job |
 | 11377 | soluble asymmetric | 1.55 | no map, visible (104) | no map, visible (91) | the automatic blob threshold on dense large particles (no default fix found) |
 
@@ -299,14 +312,18 @@ development data only (they then leave the prospective set for that purpose).
   extracted, where the deposition's final set (506,020 particles from 19,449 movies, about 26 per movie) implies
   more than 5,000 good ones in 200 movies. "auto" kept 1,263 (below the ab initio stage's min_final 2,000: no map);
   "resolution" kept no class. Both stalls were shown on the Live page (visible failures).
-- **10641 (streptavidin, 52 kDa D2), both arms: Refine3D crashed - bug; data limit besides.** Every Refine3D (3 per
+- **10641 (streptavidin, 52 kDa D2), both arms: Refine3D crashed - bug; weak picking defaults besides.** Every Refine3D (3 per
   arm) ended with exit code -7 (SIGBUS) while its disk-backed spectra store (41.8 GB square fp16, 8.5 GB of shells on
   disk) lived in the project's data folder on the cluster's BeeGFS (no scratch folder set); Live made a new ab initio
   after each (5.9 - 7.2 A, D2) and never got a refined map. Weak defaults on the way: an extraction box of 576 px
   (230 A at 0.4 A/px) for a 50 A particle, and a median 796 kept picks per micrograph where the deposition has about
   8 (19,045 particles from 2,277 movies) - most of the 152,634 particles are not streptavidin; the CTF fit failed on
-  98 of 300 micrographs. With about 2,500 real particles in 300 movies a correct map was not assured, but the crash
-  is a defect regardless.
+  98 of 300 micrographs. The deposition's rate gives about 2,500 final-set particles in 300 movies, but that is a
+  selection, not a count of the real particles: the same 300 movies processed by hand in Celeris (2D classes chosen by
+  hand, start from EMD-0690) kept 75,219 particles after polishing and gave 2.56 A (map-model FSC 0.5 2.83 A;
+  e2-10641-expert.md). The movies therefore support a correct map; the crash is a defect regardless. (This note first
+  read "With about 2,500 real particles in 300 movies a correct map was not assured" and called the result a data
+  limit besides the bug.)
 - **12916 "auto": a silent wrong map - weak check (review gate coverage), with an ab initio failure.** Reported
   7.7 A, map-model FSC 0.5 23.1 A (cc_mask 0.15, global fit); the InitialModel was already wrong (14.8 A reported,
   23.5 A against the model). The refinement wrote "anisotropic resolution (its size not measured): the cones' FSC
@@ -315,11 +332,16 @@ development data only (they then leave the prospective set for that purpose).
   ratio, and here the directional FSC was "not measured" (too few independent samples per cone); the class check did
   not trip. In the "resolution" arm the same wrong map was preceded by a small-selection flag (caught). Data:
   26,710 particles, 13,647 selected (C2, 387 kDa; the deposition has about 77 final particles per movie).
-- **11884 "auto": a wrong map, caught - data limit; the gate worked.** InitialModel and Refine3D at 18.3 A
+- **11884 "auto": a wrong map, caught; the gate worked.** InitialModel and Refine3D at 18.3 A
   reported, 41.7 A against the model; both flagged by the class check (particle-weighted cc 0.54 / 0.56 < 0.6), two
   holds, each answered "continue" (2 interventions). 6,089 of 12,424 particles selected; picks a median 50 per
-  micrograph, while the deposition's final set has about 8 per movie (139,848 particles), so few real particles in
-  200 movies. "resolution": no class passed 10 A (visible failure).
+  micrograph, while the deposition's final set has about 8 per movie (139,848 particles in EMD-18592 from the 17,017
+  movies EMPIAR states and holds in 21 grid-square folders; the panel's listing found 1,755 movie files, the number in
+  one of those folders, and the 200 movies were chosen from that listing). A deposition's final count is a selection,
+  not a count of the real particles in the movies (on 10641 the same estimate gave about 2,500 in 300 movies, where
+  processing by hand kept 75,219: e2-10641-expert.md), so these numbers do not show that the 200 movies hold few real
+  particles. "resolution": no class passed 10 A (visible failure). (This note first concluded "so few real particles
+  in 200 movies" and called the result a data limit.)
 - **Which pick default does it (development probe on the sessions' own pick tables, picks shard columns score /
   auto_th / local_std / local_mean / region / noise_ok).** 11377 (270 A): the automatic score threshold alone removed
   the particles - median per-micrograph threshold 3.0 against candidate scores of median 1.84 (90 % 2.78), so 9.6 %

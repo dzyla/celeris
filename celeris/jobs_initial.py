@@ -73,7 +73,7 @@ class InitialModelSettings:
                                     # (apoferritin). At very low SNR the classes found the fold where the particles did
                                     # not (a data set with added noise): use start "classes" for such data.
                                     # Preset "Small or membrane particle" starts from the particles. The particle start with
-                                    # 80 rounds to 10 A and 3 starts (the SGD defaults below) vs the class start, one RTX
+                                    # 80 rounds to 10 A and 3 starts (the projection-matching defaults below) vs the class start, one RTX
                                     # PRO 4500 Blackwell: PfCRT + Fab in a nanodisc (EMPIAR-10330, 16,905) class start
                                     # wrong (map-model FSC 0.5 vs 6UKJ 8.87 A after refinement from its map), particles
                                     # 3.74 A x 3 seeds; T20S tutorial subset D7 (6,158 selected), apoferritin O (2,384),
@@ -83,21 +83,21 @@ class InitialModelSettings:
                                     # (EMPIAR-11400, raw picks, vs EMD-16540) classes 99 A, particles 99 / 99 / 124 A:
                                     # neither works
     start_check: bool = False       # start "classes", one model: a second map from a random start and the particles
-                                    # alone (the SGD settings below) is made too, and the particles decide between the
+                                    # alone (the projection-matching settings below) is made too, and the particles decide between the
                                     # two (cross-validated fit after a short refinement of each: abinitio.judge_starts);
                                     # summary start_check. The class averages can agree with a wrong map (few views,
                                     # junk classes, a near-spherical particle)
 
-    # --- start "particles" (and start_check): the SGD from a random map; with classes, the 2D run decided the rest
+    # --- start "particles" (and start_check): the projection matching from a random map; with classes, the 2D run decided the rest
     band: str = "standard"          # start "particles": the resolution band the map is grown in. "standard" - d / 8
                                     # (25-40 A) -> sgd_res_end_a, data to 6 A, every particle placed at 18 A, refinement
                                     # from 15 A with global searches at 12 A. "high" (small particles, 30-100 kDa, whose
                                     # 35-12 A band is a featureless envelope - Kim, Li and Clarke 2025) - the standard
-                                    # band's SGD first (the fold, from the random start to 10 A), then from its map the
-                                    # SGD on 5 -> 3.5 A (sgd_res_start_a / sgd_res_end_a when set finer than 8 A) in
+                                    # band's projection matching first (the fold, from the random start to 10 A), then from its map the
+                                    # projection matching on 5 -> 3.5 A (sgd_res_start_a / sgd_res_end_a when set finer than 8 A) in
                                     # equal frequency steps, the map from decayed Fourier sums of ~10 batches
                                     # (RandomStart.sums), poses coarse to fine (the grid, then finer rotations and
-                                    # sub-pixel shifts about its best poses) in the SGD's last fifth and in the
+                                    # sub-pixel shifts about its best poses) in the start's last fifth and in the
                                     # placement, alignment with the box-edge window alone (no alignment circle), 40
                                     # rounds more at the last resolution, data to the last resolution / 1.2, every
                                     # particle placed at that resolution and the refinement from it without global
@@ -111,19 +111,19 @@ class InitialModelSettings:
                                     # standard, where the high band without the fold stage gave wrong maps. With a
                                     # strong low-band background (s06 / s08) random starts fail in both bands; a start
                                     # from the true map keeps its fold with band high (s08: FSC 0.143 with the truth
-                                    # 4.1-4.2 A after the whole route; SGD only 4.6-4.8 A, 6.8 A without the sums, 14-20
+                                    # 4.1-4.2 A after the whole route; projection matching only 4.6-4.8 A, 6.8 A without the sums, 14-20
                                     # A standard). One model only (n_models > 1 refused: not measured). Real data, C1,
                                     # blob picks, one RTX PRO 4000 Blackwell: EMPIAR-10250 (hemoglobin, 64 kDa, 20k particles at 1.117 A/px)
                                     # map vs 6NBC FSC 0.143 5.9 / 4.2 A (2 seeds; FSC 0.5 11.8 / 12.1 A) vs standard
                                     # 10.6 / 10.6 A (15.7 / 15.9 A), 1,266-1,273 s vs 115-121 s; EMPIAR-10252 (PKA,
                                     # 41 kDa, 60k particles) no fold in either band (maps vs 1ATP at an ellipsoid's level)
     diameter_a: float = 0.0         # particle diameter for the mask (0: from the extraction)
-    max_res_a: float = 0.0          # finest resolution loaded (0: Nyquist, but not finer than 6 A; band high: the SGD's
+    max_res_a: float = 0.0          # finest resolution loaded (0: Nyquist, but not finer than 6 A; band high: the start's
                                     # last resolution / 1.2; coarser than that last resolution is refused)
     max_particles: int = 100000     # a larger stack: this many at random, which is enough for a first map and loads faster;
                                     # a Refine3D from this job still refines all of the input (search_new on by default:
                                     # jobinputs.drawn_from)
-    sgd_rounds: int = 80            # SGD rounds from the random map
+    sgd_rounds: int = 80            # projection-matching rounds from the random map
     sgd_batch_start: int = 300      # particles per round at the start ...
     sgd_batch_end: int = 1000       # ... and at the end
     sgd_res_start_a: float = 0.0    # resolution of the first round (0: diameter / 8, between 25 and 40 A)
@@ -132,17 +132,17 @@ class InitialModelSettings:
     sgd_starts: int = 3             # > 1: that many random starts; in C1 compared with each other, the starts agreeing
                                     # with the most central one averaged after alignment (sgd3d._agreement_choice),
                                     # with a group above C1 the one held-out particles fit best
-    sgd_positive: float = 0.1       # share of the first SGD rounds whose batch map is clamped to positive values (at
+    sgd_positive: float = 0.1       # share of the first projection-matching rounds whose batch map is clamped to positive values (at
                                     # 0.5, on noisy data the clamp pulls even a right start to a round blob; some clamp
                                     # early helps a random start; numbers at sgd3d.RandomStart.positive)
-    sgd_center: str = "mass"        # how the SGD keeps its map centred: "mass" - each round's batch map rolled to its
+    sgd_center: str = "mass"        # how the projection matching keeps its map centred: "mass" - each round's batch map rolled to its
                                     # centre of mass; "shift" - the map moved to where the
                                     # particles' own centres put it (the offset the batch's fitted shifts imply;
                                     # sgd3d.RandomStart.center_shift; C1 / Cn only, other groups keep "mass"); "none".
                                     # shift keeps a micelle map centred (synthetic 3/3 vs 0/1 right, stress sets steadier)
                                     # but lost 10025 / 10345 seeds on the EMPIAR panel: not the default
     sgd_sym_fallback: bool = True   # a Cn run (n > 1) whose first, C1 stage gives a map without the group (its n-fold
-                                    # rotation no more than sgd3d.SYM_SHOWN_MARGIN above the control): the SGD again with
+                                    # rotation no more than sgd3d.SYM_SHOWN_MARGIN above the control): the projection matching again with
                                     # the group from the first round, 0.6 / 0.7 x the start / end resolution, and the
                                     # better of the two maps by the fit of held-out particles kept
                                     # (sgd3d.RandomStart.sym_fallback). EMPIAR-10444 (C8 channel, near-top views):
@@ -156,7 +156,7 @@ class InitialModelSettings:
 
     @classmethod
     def migrate(cls, params: dict, from_version: int) -> dict:
-        """Version 1 jobs ran the particle start's SGD with the positivity clamp on for half the rounds; jobs before
+        """Version 1 jobs ran the particle start's projection matching with the positivity clamp on for half the rounds; jobs before
         version 4 ran without the symmetry fallback, jobs before version 5 in the standard band."""
         params = dict(params)
         if from_version < 2:
@@ -283,7 +283,7 @@ def initial_model_job(project: Project, class2d, s: InitialModelSettings, label:
         from .jobinputs import images_of
         c = images_of(project, c)
     st = _start_of(project, c, s)
-    if str(s.band).lower() == "high" and st != "particles":      # (the class route has no SGD band: unsaid otherwise)
+    if str(s.band).lower() == "high" and st != "particles":      # (the class route has no projection-matching band: unsaid otherwise)
         refuse("band high grows the map from the particles: set start particles (this input starts from its 2D "
                "classes: filament segments, or several models with seeds independent / consensus)")
     if s.start_check and st != "classes":
@@ -474,17 +474,17 @@ def _initial_model_from_particles(project: Project, job: Job, s: InitialModelSet
     if load_res and int(s.n_models) > 1:            # (made before the refusal at make, or settings changed since)
         raise ValueError(band_high_models(s.n_models))
     if load_res and s.max_res_a and s.max_res_a > rs.res_end + 0.005:
-        # the SGD's last rounds and the placement at rs.res_end would lie past the loaded Nyquist
+        # the start's last rounds and the placement at rs.res_end would lie past the loaded Nyquist
         raise ValueError(f"band high grows the map to {rs.res_end:.2f} A and places every particle there: max_res_a "
                          f"{s.max_res_a:g} A loads the particles only to a coarser resolution. Set max_res_a 0 (the "
                          f"band's own, {load_res:.2f} A) or at most {rs.res_end:.2f} A, or band standard")
     if load_res:
-        log(f"[3d] band high: the standard band's SGD first (the fold, to {rs.fold.res_end:g} A), then from its map "
-            f"SGD {rs.res_start:.2f} -> {rs.res_end:.2f} A in equal frequency steps, particles loaded to "
+        log(f"[3d] band high: the standard band's projection matching first (the fold, to {rs.fold.res_end:g} A), then from its map "
+            f"projection matching {rs.res_start:.2f} -> {rs.res_end:.2f} A in equal frequency steps, particles loaded to "
             f"{s.max_res_a or load_res:.2f} A, placed at {rs.place_res:.2f} A, refinement from there without global "
             f"searches; the map from decayed sums of batches, {rs.extra_rounds} rounds more at {rs.res_end:.2f} A")
         if rs.res_end > sgd3d.HIGH_RES[1] + 0.05 and not 0 < s.sgd_res_end_a < sgd3d.HIGH_COARSEST:
-            log(f"[3d] band high: the particles' {src.apix:.3f} A/px holds the SGD to {rs.res_end:.2f} A (2.4 pixels), "
+            log(f"[3d] band high: the particles' {src.apix:.3f} A/px limits the projection-matching resolution to {rs.res_end:.2f} A (2.4 pixels), "
                 f"not {sgd3d.HIGH_RES[1]:g} A: extract at a finer pixel size for the whole band")
     max_res = s.max_res_a or (load_res if load_res else max(6.0, 2 * src.apix))
     ses, clf, _ = session_3d(project, job, src, s.diameter_a, max_res, s.gpus, log)
@@ -505,7 +505,7 @@ def _initial_model_from_particles(project: Project, job: Job, s: InitialModelSet
         keep, dinfo = remove_duplicates(project, job, pj, uid, src.parts["celMovie"].to_numpy(np.int64)[rows], fit,
                                         picked=picked, aligned=picked + t, group=filament_groups(src.parts, rows),
                                         dist=dist, log=log)
-        n_dup[0] += int(dinfo["duplicates_removed"])     # (picked centres before the SGD, then placed ones)
+        n_dup[0] += int(dinfo["duplicates_removed"])     # (picked centres before the projection matching, then placed ones)
         return keep
     prm = ab.AbinitioParams(sym=s.sym, n_models=s.n_models, seed=s.seed, seeds=s.seeds, max_box=s.max_box,
                             solvent_mask="auto" if str(s.mask).lower() in ("auto", "dynamic") else "sphere", **prm_band)
@@ -513,7 +513,7 @@ def _initial_model_from_particles(project: Project, job: Job, s: InitialModelSet
     summ = sgd3d.run_particles(clf, job.path, prm, rs, dedup=dedup, log=log, half_of=hof)
     if getattr(hof, "random_halves", False):
         extra["filament_halves"] = "random"
-    # what the validation record measures the shared band from (_finish_initial_model): the SGD's finest resolution and
+    # what the validation record measures the shared band from (_finish_initial_model): the start's finest resolution and
     # its half sets (run_particles' record), and where the refinement started from the one map (band high: 3.5 A)
     extra.update({k: summ[k] for k in ("sgd_res_a", "sgd_halves") if summ.get(k) is not None},
                  refine_res_start_a=round(float(prm.res_start), 2))
@@ -548,6 +548,7 @@ def _finish_initial_model(project: Project, job: Job, s: InitialModelSettings, s
         class_set = _initial_model_class_fsc(job, M, summ, ses.clf, log)
     job.organize()                                                     # ab.run writes flat: into the job layout
     keep = dict(particles=summ["particles"], apix=summ["apix"], box=summ["box"], seconds_total=summ["seconds_total"],
+                envelope_a=ab.mask_diameter(ses.clf),
                 seconds=summ["seconds_total"], sym=s.sym, duplicates_removed=n_dup, duplicate_distance_a=round(dist, 1),
                 start=summ.get("start", "classes"), **extra)
     dup_w = duplicates_warning(n_dup, summ["particles"], dist) + list(keep.pop("sgd_warnings", None) or [])
@@ -610,7 +611,7 @@ def _finish_initial_model(project: Project, job: Job, s: InitialModelSettings, s
     gold_ = keep.get("sgd_halves") if half is not None else None
     res0_ = float(keep.get("refine_res_start_a") or prm_.res_start)    # where the refinement started from the one map
     shared_ = ([(vl.align_limit_a(box_v, float(gold_["split_a"])),      # (band high: 3.5 A, not the 15 A default)
-                 f"the SGD's half sets shared the band coarser than {float(gold_['split_a']):g} A")] if gold_ else
+                 f"the start's half sets shared the band coarser than {float(gold_['split_a']):g} A")] if gold_ else
                [(vl.align_limit_a(box_v, res0_), "both halves started from one map"),
                 (sgd_, "poses from the stage before the halves were split")])
     vl.attach(project, job, keep, log=log, resolution_a=res_v, box_a=box_v, src=src, img=z["idx"], half=half, fresh=True,

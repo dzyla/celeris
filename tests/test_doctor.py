@@ -5,6 +5,7 @@
 
 """celeris doctor (celeris/doctor.py), on the CPU."""
 import json
+import os
 import sys
 from types import SimpleNamespace
 
@@ -149,7 +150,9 @@ def test_doctor_names_a_driver_too_old_for_the_build():
     p, fix = doctor.driver_problem("550.163.01", "13.0")
     assert "550.163.01" in p and "580 or newer" in p and "-cu126" in fix
     p, fix = doctor.driver_problem("520.61.05", "12.6")
-    assert "525.60.13 or newer" in p and "-cu126" not in fix
+    from celeris.install_build import DRIVER_FLOOR
+    floor = DRIVER_FLOOR["windows" if os.name == "nt" else "linux"]["cu126"]     # (the floors differ by platform)
+    assert f"{floor} or newer" in p and "-cu126" not in fix
     assert doctor.driver_problem("550.163.01", "12.6") == ("", "")
     assert doctor.driver_problem("615.71.09", "13.0") == ("", "")
     assert doctor.driver_problem("", "13.0") == ("", "") and doctor.driver_problem("550.1", None) == ("", "")
@@ -367,3 +370,14 @@ def test_safeload_says_which_pytorch_it_needs(monkeypatch, tmp_path):
     monkeypatch.delattr(torch.serialization, "safe_globals", raising=False)
     with pytest.raises(RuntimeError, match="PyTorch 2.6 or newer"):
         safeload.torch_load(str(tmp_path / "none.pt"))
+
+
+@pytest.mark.parametrize("message", ["CUDA error: all CUDA-capable devices are busy or unavailable",
+                                     "CUDA error: the launch timed out and was terminated",
+                                     "temporarily unavailable"])
+def test_doctor_preserves_transient_device_error_for_installer_retry(monkeypatch, message):
+    def busy(x):
+        raise RuntimeError(message)
+    monkeypatch.setattr(doctor, "_fft_on_device", busy)
+    result = doctor.check()
+    assert not result["ok"] and result.get("retryable")

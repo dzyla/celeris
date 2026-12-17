@@ -14,10 +14,25 @@ matches the GPU and its driver: CUDA for NVIDIA, ROCm for AMD on Linux, XPU for 
 default build for Apple Silicon, and the CPU build, after asking, when no supported GPU is found. It then downloads
 Python 3.12, PyTorch and Celeris (about 4 GB) into a folder of the user's own (`%LOCALAPPDATA%\Celeris` on Windows,
 `~/Library/Application Support/Celeris` on macOS, `~/.local/share/celeris` on Linux), which needs no administrator
-rights. Finally it runs a short calculation on the GPU (`celeris doctor`), makes a shortcut (Start menu,
+rights. Finally it runs a short calculation on the selected device (`celeris doctor`), makes a shortcut (Start menu,
 Applications folder or applications menu) and opens the dashboard in the web browser. `sh install.sh --help` lists
 its options (another folder, a chosen build, an install without questions); `sh install.sh --cluster` prepares an
 install for a cluster's compute nodes ([clusters](clusters.md#install-on-the-cluster)).
+
+On a computer without a usable GPU, including a Windows laptop with only AMD Radeon graphics, the installer
+installs CPU PyTorch and tests the CPU. If an automatically selected, supported GPU fails the calculation,
+the installer asks whether to switch to CPU PyTorch. With `--yes` or an unvalidated GPU it switches automatically.
+The CPU check must pass before installation finishes.
+CPU processing is slow, so a supported GPU is recommended for large data sets.
+
+The installer saves the fallback only after the CPU check passes. After a timeout, a busy GPU, a memory
+shortage, a test that could not start or a GPU that was invisible to PyTorch, the next automatic installation
+tries the GPU again. This includes GPUs that Celeris has not validated. If the GPU build cannot load a required
+runtime library, the installer remembers the CPU fallback for that build and driver.
+To retry a GPU when the installer has saved a fallback,
+run the installer with `--gpu nvidia`, `--gpu amd` (Linux), `--gpu intel` or `--gpu apple` (Apple silicon).
+An explicit GPU or PyTorch build selection (`--torch-index`) stops on a failed test. Use `--gpu cpu` to keep
+using the CPU across updates until you choose a different build.
 
 **Updating:** close the dashboard before updating. Download the newer release, unpack it and run the install file
 again. If you used a custom installation folder, pass `--prefix` with the original folder when updating or
@@ -27,7 +42,7 @@ uninstalling with the install file. The dashboard says when a newer release is o
 and the dashboard then updates itself from it: its header shows new commits, *Update and restart* installs them and
 restarts the dashboard while running jobs continue, and automatic updates (offered by the installer, on by default for
 this kind of install) install new commits whenever no job is running. Everything else (Python 3.12, the PyTorch
-build, the GPU test, the shortcuts) is the same as for a release install:
+build, the device test, the shortcuts) is the same as for a release install:
 
 ```bash
 sh install.sh --git                     # Linux, WSL, macOS
@@ -109,7 +124,7 @@ image. Both images require the NVIDIA Container Toolkit with Docker.
 doctor` names the other image when the GPU or the driver needs it.
 
 ```bash
-VERSION=0.4.1                                   # the version of the source tree (pyproject.toml)
+VERSION=0.4.2                                   # the version of the source tree (pyproject.toml)
 pip install build                               # the package build_dist.py builds with
 python scripts/build_dist.py --out dist         # dist/ then holds this build's sdist and wheel only (a release zip works too)
 docker build --build-arg WHEEL="celeris-$VERSION-py3-none-any.whl" -t celeris .
@@ -123,7 +138,7 @@ and results it writes into the mounted folder belong to root on the host, and th
 writable folders for its settings and caches (the image has no home folder for another user):
 
 ```bash
-VERSION=0.4.1                                   # the release to run
+VERSION=0.4.2                                   # the release to run
 mkdir -p "$HOME/.celeris-container/config" "$HOME/.celeris-container/home"
 docker run --rm --gpus all --user "$(id -u):$(id -g)" -p 127.0.0.1:8765:8765 -v "$PWD":/data \
     -v "$HOME/.celeris-container/config":/config -e CELERIS_CONFIG_DIR=/config \
@@ -148,7 +163,7 @@ attestations (Sigstore) cover both container images and three uploaded files,
 `celeris-<version>-py3-none-any.whl`, `celeris-<version>.tar.gz` and `celeris-<version>-source.zip`.
 
 ```bash
-VERSION=0.4.1                                   # the release downloaded
+VERSION=0.4.2                                   # the release downloaded
 sha256sum -c SHA256SUMS --ignore-missing
 gh attestation verify "celeris-$VERSION-py3-none-any.whl" --repo dzyla/celeris
 gh attestation verify "oci://ghcr.io/dzyla/celeris:$VERSION" --repo dzyla/celeris
@@ -248,7 +263,7 @@ stay on PyTorch 2.14.1, as do the cu130 build when named with `--torch-index` an
 (PyTorch 2.15 runs Metal only from macOS 15). On every build, Celeris also checks a checkpoint before passing it to
 `torch.load`. The cu128 (2.11.0), cu118 (2.7.1) and rocm7.1 (2.13.0) builds predate
 the affected code.
-`celeris doctor` tests the GPU with the installed build.
+`celeris doctor` tests the device Celeris uses with the installed build.
 
 Install PyTorch before Celeris to select the desired build. `uv run --no-sync celeris-web --open` runs the dashboard
 without activating the environment or changing its packages. The editable install (`-e`) keeps the installation a Git

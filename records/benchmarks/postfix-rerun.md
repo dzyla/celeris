@@ -1,5 +1,7 @@
 # Post-fix rerun of the published refinement numbers (2026-11-27)
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 The numbers the preprint and README cite come from the rerun of these rows at the benchmark tag bench-2026-11-27
 (348ada74): benchmark-tag.md. This record stays as the bf535b1b run.
 

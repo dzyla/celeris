@@ -361,6 +361,8 @@ MotionCtf:
 | `figures` | sample | Control figures: sample (micrographs 1, 2, 5, 10, 20, 50, then every 100th, plus outliers), all, outliers, none, or a number. |
 | `gpus` | auto | GPUs: one worker per GPU, the movies shared among them. |
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 RefitCtf takes `ctf`, `ctf_res_lo_a`, `ctf_res_hi_a`, `defocus_min_a`, `defocus_max_a`, `kv`, `cs_mm`, `amp_contrast`,
 `phase_plate`, `phase_min_deg`, `phase_max_deg`, `patch_ctf`, `patch_ctf_grid`, `junk_mask` and `ice_mfp_a` as above, each empty by default (the source's value), and
 `figures` (sample) and `gpus` (auto).

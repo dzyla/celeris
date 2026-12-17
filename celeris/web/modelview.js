@@ -27,7 +27,7 @@
 //   v.pickAt(clientX, clientY) -> residue or -1; v.screenOf(i), v.residueScreen(r); v.state, v.stats; v.dispose()
 //   v.atomNear(x, y, maxPx, only) -> {atom, depth, residue}; v.pickLimit({atoms, refuse(e, r)} | null): clicks pick only those atoms
 //   v.customColors(rgb): a colour per residue (Uint8Array, 3 per residue; colorBy 'custom'), v.atomColors(rgba): per atom over
-//   it (alpha 0: the rule's), v.overlay({dashes}), v.editResidues(list)
+//   it (alpha 0: the rule's), v.overlay({dashes}), v.editResidues(list), v.reveal(r): a ligand / sugar / ion gone to, drawn
 //   v.selection(list): the residues a tool will take, tinted; v.slabAnchor(on): the slab fixed in the model / on the centre
 //   v.reps(codes): a representation per residue over the mode (Uint8Array, 1 sticks, 2 ball-and-stick, 3 spheres, 4 hidden;
 //   0 the mode's own: the Studio's styles per object / selection); v.hideMap(on): the map not drawn (nor traced)
@@ -1506,7 +1506,7 @@ ${window.CelerisVolume.RAMP_GLSL || ''}
                 ribShown: null, ribCapN: 0, ribPos: null,    // the residues on the ribbon, its caps at the cuts, the ribbon's positions as drawn
                 clip: 'off', clip_depth_a: 0, clip_thick_a: 10, clip_front_a: null, clip_back_a: null, nbr_a: 6, sel: -1, focused: -1, hover: -1, hoverXY: [0, 0], dead: false, extra: [],
                 zone: {on: false, radius_a: 3, scope: 'model', chain: '', around: -1, n: 1}, mapRadius: opts.coot ? 15 : 0, centreSphere: false, back: [], zoneKey: '', zoneHead: null, zoneOn: false, zlo: [0, 0, 0], zhi: [0, 0, 0], prevBox: null, zoneMs: 0,
-                resMask: new Uint8Array(nres), stats: {}, built: '', colKey: '', fogR: 0,
+                resMask: new Uint8Array(nres), lig: new Uint8Array(nres), stats: {}, built: '', colKey: '', fogR: 0,
                 edit: new Uint8Array(nres), rep: new Uint8Array(nres), mapHidden: false, marks: [], tug: null, pick: new Uint8Array(nres), pickRev: 0, pickCol: [255, 92, 205],   // pick: the selection's tint
                 cart: null, selectionMark: 'tint', selOutline: [0.1, 1.0, 0.18], selRev: -1,   // layered display (display()), the selection's mark
                 clip_anchor: null,       // a slab that stays where it is in the model (box units), not on the centre    // model editing (modeledit.js): residues in sticks, pins, the tug's line
@@ -1771,7 +1771,7 @@ ${window.CelerisVolume.RAMP_GLSL || ''}
         if (st.rep[r]) { m[i] = BL && BL.hide[i] ? 0 : 1; continue; }
         if (k === G.WATER) { m[i] = st.waters ? 1 : 0; continue; }
         if (F.stick[r]) { m[i] = 1; continue; }
-        if (k === G.ION || k === G.LIGAND || k === G.SUGAR) { m[i] = st.ligands ? 1 : 0; continue; }
+        if (k === G.ION || k === G.LIGAND || k === G.SUGAR) { m[i] = st.ligands || st.lig[r] ? 1 : 0; continue; }   // (st.lig: gone to - reveal())
         if (st.mode === 'sticks' || (F.on && F.c.sticks)) m[i] = 1;    // (context grey sticks: every residue's atoms)
         else if (st.mode === 'ribbon' && k === G.NUCLEIC) {
           // the bases on the tube: none of a nucleotide's atoms in a shape's style (slab, ladder ...: buildNuc draws it);
@@ -1956,7 +1956,7 @@ ${window.CelerisVolume.RAMP_GLSL || ''}
     function buildAll() {
       colours();
       const m = new Uint8Array(n), F = ctxFlags(), k_ = F.on ? F.c.scale : 1;
-      for (let i = 0; i < n; i++) { const k = kinds[res[i]]; m[i] = F.hide && F.cx[i] ? 0 : k === G.WATER ? (st.waters ? 1 : 0) : (k === G.PROTEIN || k === G.NUCLEIC || st.ligands || st.resMask[res[i]] || st.edit[res[i]]) ? 1 : 0; }
+      for (let i = 0; i < n; i++) { const k = kinds[res[i]]; m[i] = F.hide && F.cx[i] ? 0 : k === G.WATER ? (st.waters ? 1 : 0) : (k === G.PROTEIN || k === G.NUCLEIC || st.ligands || st.lig[res[i]] || st.resMask[res[i]] || st.edit[res[i]]) ? 1 : 0; }
       const side = {side: F.cx, sideR: [0.17, 0.17 * k_], soloK: [1, k_]};
       capsAll = T.bonds && T.bonds.length ? G.sticks(T, m, kinds, side) : G.sticks(T, m, kinds, Object.assign(side, {bonds: [-1, -1], soloR: 0.45}));   // no bonds over 120k atoms: atoms as spheres
       gl.bindBuffer(gl.ARRAY_BUFFER, bGeoAll); gl.bufferData(gl.ARRAY_BUFFER, capsAll.geo, gl.DYNAMIC_DRAW);
@@ -3664,6 +3664,7 @@ ${window.CelerisVolume.RAMP_GLSL || ''}
         }
         const rebuild = ['mode', 'colorBy', 'ligands', 'waters', 'look', 'context', 'atoms', 'naBases', 'naThick', 'stickScale', 'selectionMark'].some(k => o[k] !== undefined && o[k] !== st[k]);
         if (o.selectionMark !== undefined && o.selectionMark !== st.selectionMark) st.colKey = '';
+        if (o.ligands === false && st.ligands) st.lig.fill(0);     // (the box unticked: the ligands gone to are hidden too)
         const near = o.nbr_a !== undefined && o.nbr_a !== st.nbr_a;
         if (o.surface !== undefined) o = {...o, surface: allowed(o.surface)};
         Object.assign(st, o);
@@ -4030,6 +4031,13 @@ ${window.CelerisVolume.RAMP_GLSL || ''}
       // atom the clip removes (tests, the Studio's labels and picks)
       get clipBand() { const B = clipBand(); return B ? Object.assign({}, B) : null; },
       clipped(i) { return i >= 0 && i < n && clippedAtom(i); },
+      // a ligand, sugar or ion gone to (Go to, the sequence, a list): drawn from now on whatever the Ligands box says,
+      // until that box is unticked; returns whether r is one (other residues: nothing changes)
+      reveal(r) {
+        if (!(r >= 0 && r < nres) || !G.isLigandKind(kinds[r])) return false;
+        if (!st.lig[r]) { st.lig[r] = 1; if (!st.ligands) rebuildCaps(); viewer.redraw(); }
+        return true;
+      },
       editResidues(list) { st.edit.fill(0); for (const r of list || []) if (r >= 0 && r < nres) st.edit[r] = 1; rebuildCaps(); viewer.redraw(); },
       reps(codes) { st.rep = codes && codes.length === nres ? Uint8Array.from(codes) : new Uint8Array(nres); st.cart = null; rebuildCaps(); viewer.redraw(); },
       display({atoms = null, cartoon = null, keep = null} = {}) {
@@ -4173,7 +4181,7 @@ ${window.CelerisVolume.RAMP_GLSL || ''}
         st.lim = null;                                // (a zone limit names atoms of the trace before: its editor sets it again)
         kinds = G.kinds(T); by = G.atomsByResidue(T); ss = ssOf();
         instInit();                                   // (a new trace: its own copies, if any)
-        st.resMask = new Uint8Array(nres); st.edit = new Uint8Array(nres); st.rep = new Uint8Array(nres); st.cart = st.cart ? new Uint8Array(nres).fill(1) : null; st.pick = new Uint8Array(nres); st.pickRev++; st.colKey = ''; st.zoneKey = ''; st.hover = -1; st.marks = [];
+        st.resMask = new Uint8Array(nres); st.lig = new Uint8Array(nres); st.edit = new Uint8Array(nres); st.rep = new Uint8Array(nres); st.cart = st.cart ? new Uint8Array(nres).fill(1) : null; st.pick = new Uint8Array(nres); st.pickRev++; st.colKey = ''; st.zoneKey = ''; st.hover = -1; st.marks = [];
         if (st.sel >= nres) st.sel = -1;
         if (st.focused >= nres) st.focused = -1;
         if (st.zone.around >= nres) st.zone.around = -1;

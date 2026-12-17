@@ -29,6 +29,10 @@ prj.types()                               # every job type with its method name
 A `JobResult` reads its data from the project at the time of each call, so the `JobResult` of a running job reflects
 the job's current state:
 
+A Live stage that temporarily releases its GPU has status `suspended`. Its `.done` stays false and
+`.wait()` continues waiting while the Live session manages its restart. Use `.stop()` to end the suspension
+and cancel the job.
+
 | | |
 |---|---|
 | `.id .name .type .label .status .summary .settings .params .inputs .key` | the job's record (`inputs`: name -> JobResult) |

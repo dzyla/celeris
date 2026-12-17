@@ -353,12 +353,14 @@ WHEN: dict[str, dict] = {
     "Class3D": W(
         "A consensus map is blurred by states: sort particles at fixed poses (preset **See the diversity (K 5, "
         "8 Å)**), or focus on one region with a mask.",
-        "The halves do not reproduce the classes (`reproducibility` near 0): the split is noise. A smaller class is "
-        "not a better class by itself.",
+        "The halves do not reproduce the classes (`reproducibility` near 0): the split may be noise, though a weak "
+        "real state can also read low (a simulated 10 % state read r 0.24 in record heterogeneity). A smaller class "
+        "is not a better class by itself.",
         "Particles with consensus poses from a refinement; a Create mask job for focused work.",
         "`reproducibility` (from `check_halves`), the class table and maps; then a Select and a refinement of the "
         "chosen class from another reference or without poses before reporting its resolution.",
-        "Equal sizes and confident posteriors do not show a real split: the halves' `reproducibility` does. A "
+        "Equal sizes and confident posteriors do not show a real split: the halves' `reproducibility` is the "
+        "evidence, and a low value is not proof of noise. A "
         "difference confined to one region may not separate over the whole particle: classify that region with a "
         "focus mask. Class FSCs are selection-biased (`validation` unknown)."),
     "LocalRefine": W(
@@ -501,7 +503,8 @@ WHEN: dict[str, dict] = {
         "A Variability maps & clusters job (or Modes3D) and a model placed in the consensus map (**Fit model into "
         "map** / **Refine model in map**).",
         "Per-frame CC_mask, displacement per residue, rigid bodies and hinges; morph.cxc for ChimeraX.",
-        "Angles from a series along a mode are lower bounds (the series' frames cross-fade between the states)."),
+        "A series along a mode can underestimate the span of a motion (its frames cross-fade between the states; "
+        "5.9 of 12.3 degrees on a simulated hinge; a path through bins read 7.7 of 12 degrees, version 0.4.2)."),
     "MultiBody": W(
         "Experimental: a consensus map with one sharp and one blurred domain that moves as a rigid body.",
         "The motion is not rigid-body, or one focused **Local refinement** of the blurred part answers the question.",

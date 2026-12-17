@@ -102,10 +102,11 @@ def window(monkeypatch, tmp_path):
     def start(*argv):
         t = threading.Thread(target=lambda: state["rc"].append(F.main(["--window", "--dry-run", *argv])), daemon=True)
         t.start()
-        end = time.monotonic() + 20
+        end = time.monotonic() + 60             # (the first window of a run starts cold: 20 s was short on CI's macOS)
         while not clients and time.monotonic() < end:
             time.sleep(0.02)
         state["thread"] = t
+        assert clients, "the installer window did not open within 60 s"
         return clients[0]
     state["start"] = start
     return state

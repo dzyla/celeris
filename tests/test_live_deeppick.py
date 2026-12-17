@@ -473,3 +473,24 @@ def test_a_job_without_the_region_filter_key_keeps_the_default_filter(tmp_path, 
         k = np.asarray(z["keep"], bool)
         assert k.any() and (np.asarray(z["region"])[k] >= rg.MIN_ICE).all()
     assert _done(p, j) == set(ids)
+
+
+def test_follower_drains_micrographs_published_during_network_load(tmp_path, monkeypatch, no_training):
+    p, _, mc, _, _ = _project(tmp_path, 2)
+    a, b = map(int, p.movies()["id"])
+    p.set_status(mc, "running", pid=123456789)
+    _mic(p, mc, a)
+    j = _reuse(p, mc, _trained(p, mc))
+    p.set_params(j, follow=True)
+    p.set_status(j, "running")
+    network = dp._network
+
+    def load(*args, **kwargs):
+        _mic(p, mc, b)
+        p.set_status(mc, "finished")
+        return network(*args, **kwargs)
+
+    monkeypatch.setattr(dp, "_network", load)
+    dp.run_deeppick(p, p.job(j.id), log=lambda *a: None)
+    assert p.job(j.id).status == "finished"
+    assert _done(p, j) == {a, b}

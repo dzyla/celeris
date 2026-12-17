@@ -327,12 +327,16 @@ def _build_rows(project: Project, fam: dict, files: dict) -> list[dict]:
     failed_drop_rows(rows.values(), mc)
     if fam["pick"] is not None:
         with project._db() as c:
-            got = c.execute("SELECT v.stem, p.n_candidates, p.n_kept FROM picks p JOIN movies v ON v.id = p.movie_id "
+            got = c.execute("SELECT v.stem, p.n_candidates, p.n_kept, p.threshold, p.created "
+                            "FROM picks p JOIN movies v ON v.id = p.movie_id "
                             "WHERE p.job_id=?", (fam["pick"].id,)).fetchall()
-        for stem, nc, nk in got:
+        running_tm = fam["pick"].type == "TemplateMatch" and fam["pick"].status == "running"
+        for stem, nc, nk, th, created in got:
             r = rows.get(stem)
             if r is not None:
                 r["candidates"], r["picks"] = int(nc), int(nk)
+                if running_tm:                       # the figure and timing record may follow the catalog commit
+                    r.update(threshold=th, done_t=created)
         if float(fam["pick"].params.get("filament_width_a") or 0) > 0:
             for stem, n in _filament_counts(project, fam["pick"], project.pick_table(fam["pick"])).items():
                 if stem in rows:
@@ -345,7 +349,9 @@ def _build_rows(project: Project, fam: dict, files: dict) -> list[dict]:
         if fam["pick"].type == "TemplateMatch":       # its own numbers per micrograph: z, depth, ice tilt, time
             for stem, d in _tm_records(fam["pick"]).items():
                 if stem in rows:
-                    rows[stem].update({k: d.get(k) for k in TM_KEYS}, done_t=d.get("t"))
+                    r = rows[stem]
+                    r.update({k: d.get(k) for k in TM_KEYS if k not in r})
+                    r.setdefault("done_t", d.get("t"))
     if fam["extract"] is not None:
         with project._db() as c:
             got = c.execute("SELECT v.stem, k.n FROM chunks k JOIN movies v ON v.id = k.movie_id WHERE k.job_id=?",
@@ -391,7 +397,7 @@ def _signature(project: Project, fam: dict, rev: int) -> tuple:
             chunks = c.execute("SELECT COUNT(*), MAX(created), SUM(n) FROM chunks WHERE job_id=?", (ex.id,)).fetchone()
     tm = None
     if pick is not None and pick.type == "TemplateMatch":
-        tm = _tm_record_key(pick)
+        tm = (pick.status, _tm_record_key(pick))
     if pick is not None and pick.type == "Pick":
         p = pick.find("noise_picks.jsonl")
         tm = _mtime_ns(p) if p else None

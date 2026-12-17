@@ -329,7 +329,8 @@ REFS: dict[str, Ref] = {r.key: r for r in (
     _r('cappe_moulines2009', '2d', 'Cappé O, Moulines E',
        2009, 'On-line expectation-maximization algorithm for latent data models',
        'Journal of the Royal Statistical Society Series B', '71', '593-613', '10.1111/j.1467-9868.2009.00698.x',
-       'online expectation-maximisation on random subsets of particles (Class2D)'),
+       'online expectation-maximisation on random subsets of particles (Class2D); the averaging principle behind '
+       'the running-map update of InitialModel\'s minibatch projection matching'),
     _r('dempster1977', '2d', 'Dempster AP, Laird NM, Rubin DB',
        1977, 'Maximum Likelihood from Incomplete Data via the EM Algorithm',
        'Journal of the Royal Statistical Society Series B', '39', '1-22', '10.1111/j.2517-6161.1977.tb01600.x',
@@ -1290,7 +1291,7 @@ JOB_REFS: dict[str, tuple] = {
     "Class2D": ("sigworth1998", "scheres2005", "scheres2012a"),
     "Select": (),
     # 3D
-    "InitialModel": ("punjani2017", "scheres2012b", "scheres_chen2012", "rosenthal_henderson2003"),
+    "InitialModel": ("punjani2017", "cappe_moulines2009", "scheres2012b", "scheres_chen2012", "rosenthal_henderson2003"),
     "Refine3D": ("scheres2012a", "scheres2012b") + _FSC + ("baldwin_lyumkis2020",),
     "HeteroRefine": ("punjani2017", "scheres2012a") + _FSC,
     "LocalRefine": ("scheres2012b",) + _FSC,
@@ -1533,7 +1534,7 @@ MODULE_REFS: dict[str, tuple] = {
     "deep2d": JOB_REFS["Class2D"],
     "autoselect": ("otsu1979",),
     "regions": ("ronneberger2015",),
-    "abinitio": ("punjani2017", "scheres2012b", "scheres_chen2012", "rosenthal_henderson2003"),
+    "abinitio": ("punjani2017", "cappe_moulines2009", "scheres2012b", "scheres_chen2012", "rosenthal_henderson2003"),
     "helical": ("egelman2000", "he_scheres2017"),
     "helspectra": ("klug1958", "desfosses2014"),
     "helindex": ("klug1958", "diaz2010", "desfosses2014"),

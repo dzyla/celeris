@@ -44,7 +44,7 @@ from .validation import align_shell
 from .validation import ref_shared_shells as vl_shared_shells
 
 # A job may set LIVE = fn(stage, it, n_iter, maps, res, apix, counts=None, extra=None, fsc=None, angles=None): called
-# with the current maps (real space, one per model) after every class-stage start, SGD round, refinement iteration and 3D
+# with the current maps (real space, one per model) after every class-stage start, projection-matching round, refinement iteration and 3D
 # classification iteration - the dashboard's live view (live.live_maps). counts: particles per model (None: one model, or
 # unknown). maps is None when LIVE.due(stage, it, n_iter) says no snapshot is wanted (history only: the maps are not
 # made; fsc / angles are then not given either). fsc: {curves: per model the half-map FSC per shell (None: not
@@ -541,7 +541,7 @@ class Volume:
             vol = vol / (k[:, None, None] * k[None, :, None] * k[None, None, :])
         pos = (torch.arange(b, device=dev) - b // 2) % G                 # the centred map, ifftshifted
         sh = (torch.arange(G, device=dev) - G // 2) % G                  # fftshift as an index (index i: frequency i - G // 2)
-        s = max(1, int(16e6 // (G * G)))
+        s = gpu.limit_batch(dev, max(1, int(16e6 // (G * G))), G * G * 24)  # three complex FFT buffers
         self.ft = None
         ft = torch.empty((1, 2, G, G, G), device=dev, memory_format=torch.channels_last_3d)[0] if self.cl else \
             torch.empty((2, G, G, G), device=dev)
@@ -551,18 +551,21 @@ class Volume:
             t[:, :, pos] = vol[i:i + s].to(torch.complex64)
             t = torch.fft.fft(t, dim=2, norm="forward")[:, :, sh]
             re[i:i + len(t), :b], im[i:i + len(t), :b] = t.real, t.imag
+            gpu.finish_mps_batch(dev)
         del vol
         for i in range(0, b, s):                                         # axis 1 -> [:, i, :, :]
             t = torch.zeros((min(s, b - i), G, G), dtype=torch.complex64, device=dev)
             t[:, pos, :] = torch.complex(re[i:i + len(t), :b], im[i:i + len(t), :b])
             t = torch.fft.fft(t, dim=1, norm="forward")[:, sh, :]
             re[i:i + len(t)], im[i:i + len(t)] = t.real, t.imag
+            gpu.finish_mps_batch(dev)
         scale = b * self.pad ** 3
         for j in range(0, G, s):                                         # axis 0, slabs of axis 1
             t = torch.zeros((G, min(s, G - j), G), dtype=torch.complex64, device=dev)
             t[pos] = torch.complex(re[:b, j:j + s], im[:b, j:j + s])
             t = torch.fft.fft(t, dim=0, norm="forward")[sh] * scale
             re[:, j:j + s], im[:, j:j + s] = t.real, t.imag
+            gpu.finish_mps_batch(dev)
         self.ft = ft
         self.pre = self.grid_correct
 
@@ -583,16 +586,18 @@ class Volume:
                 return torch.complex(ft[0][:, :, kk], ft[1][:, :, kk])
         idx = (torch.arange(G, device=dev) + G // 2) % G             # ifftshift as an index
         c = (torch.arange(b, device=dev) - b // 2) % G               # the centre of the (fftshifted) result
-        s = max(1, int(16e6 // (G * G)))
+        s = gpu.limit_batch(dev, max(1, int(16e6 // (G * G))), G * G * 24)
         out2 = torch.empty((b, b, G), dtype=torch.complex64, device=dev)
         for k in range(0, G, s):                                     # axes 0 and 1, slabs of axis 2
             x = slab(idx[k:k + s]).to(dev)[idx][:, idx]
             x = torch.fft.ifft(x, dim=0, norm="forward")[c]
             out2[:, :, k:k + s] = torch.fft.ifft(x, dim=1, norm="forward")[:, c]
             del x
+            gpu.finish_mps_batch(dev)
         v = torch.empty((b, b, b), device=dev)
         for i in range(0, b, s):                                     # axis 2
             v[i:i + s] = torch.fft.ifft(out2[i:i + s], dim=2, norm="forward")[:, :, c].real
+            gpu.finish_mps_batch(dev)
         v /= (b * self.pad ** 3)
         if self.grid_correct:
             k = self._kernel()
@@ -725,6 +730,7 @@ class Volume:
             g = ((q + G // 2 + 0.5) / G * 2 - 1).reshape(1, len(q), -1, 1, 3)
             s = grid_sample_1(self.ft, g)
             out.append(torch.complex(s[0], s[1]).reshape(q.shape[:-1]) * chk)
+            gpu.finish_mps_batch(self.dev)
         if not out:
             shape = (0, self.b, self.b // 2 + 1) if keep is None else (0, P)
             return torch.zeros(shape, dtype=torch.complex64, device=self.dev)
@@ -771,6 +777,7 @@ class Volume:
         chunk = max(1, 4_000_000 // max(P, 1))
         for i in range(0, len(A), chunk):
             self._insert(x[i:i + chunk], w[i:i + chunk], A[i:i + chunk], keep, kzf)
+            gpu.finish_mps_batch(self.dev)
         self._open = True
 
     def insert_support(self, x: torch.Tensor, ctf: torch.Tensor, rows: torch.Tensor, A: torch.Tensor, t: torch.Tensor,
@@ -1019,6 +1026,7 @@ class Volume:
                 part[:, 1] = torch.where(neg, -part[:, 1], part[:, 1])             # read at -S p: conjugate
                 tot += part
                 del q, neg, i0, f, part
+                gpu.finish_mps_batch(dev)
             done.append(tot)
             del pts, flat
         self.acc.zero_()
@@ -1092,7 +1100,7 @@ class Volume:
         num = self.num.view(G, G, H, 2)
         self.ft = None
         out = torch.zeros((2, G, G, G), device=self.dev)
-        cx = max(1, int(SOLVE_SLAB // (G * G)))
+        cx = gpu.limit_batch(self.dev, max(1, int(SOLVE_SLAB // (G * G))), G * G * 32)
         for x0 in range(0, H, cx):
             x1 = min(H, x0 + cx)
             d = den[:, :, x0:x1] + (reg[_shells_at(G, self.pad, self.dev, 0, G, x0, x1, half=True).clamp(max=len(reg) - 1)]
@@ -1106,6 +1114,7 @@ class Volume:
                 m[1] = -m[1]
                 out[:, :, :, H - x1 + 1:H - lo + 1] = m.flip(3)
             del d, v
+            gpu.finish_mps_batch(self.dev)
         self.ft = out
         self.pre = False
 
@@ -1114,10 +1123,11 @@ class Volume:
         and factors at once were 3 GB of transients at G 720)."""
         G = self.G
         f = f.to(self.dev)
-        s = max(1, int(16e6 // (G * G)))
+        s = gpu.limit_batch(self.dev, max(1, int(16e6 // (G * G))), G * G * 16)
         for z0 in range(0, G, s):
             z1 = min(G, z0 + s)
             self.ft[:, z0:z1] *= f[_shells_at(G, self.pad, self.dev, z0, z1).clamp(max=len(f) - 1)][None]
+            gpu.finish_mps_batch(self.dev)
 
 
 # How the FSC counts the half spectrum (rfftn: kx >= 0). "half" (the default): every stored coefficient once - as
@@ -1150,6 +1160,8 @@ def _full_weights(n: int, m: torch.Tensor, dev) -> torch.Tensor:
 
 def fsc_maps(a: torch.Tensor, b: torch.Tensor, weight: str | None = None) -> torch.Tensor:
     """Fourier shell correlation of two real maps (b, b, b), per shell (cycles/box); weight: fsc_weight_mode."""
+    if gpu.large_mps_volume(a.device, a.shape[0]):
+        return fsc_maps(a.cpu(), b.cpu(), weight).to(a.device)
     fa, fb = torch.fft.rfftn(a), torch.fft.rfftn(b)
     return _fsc_spectra(fa, fb, *_fsc_shells(a.shape[0], a.device)[:2], weight=weight)
 
@@ -1514,7 +1526,7 @@ def corrected_masked_fsc(h1: torch.Tensor, h2: torch.Tensor, mask: torch.Tensor,
     (maputil.fsc_leakage_version: a job's own, FSC_LEAKAGE outside any job; fscset.relion_curve asks for 0)."""
     n = h1.shape[0]
     dev = h1.device
-    if gpu.is_gpu(dev) and 40 * n ** 3 > _free(dev):
+    if gpu.large_mps_volume(dev, n) or (gpu.is_gpu(dev) and 40 * n ** 3 > _free(dev)):
         cpu = torch.device("cpu")
         r = corrected_masked_fsc(h1.to(cpu), h2.to(cpu), mask.to(cpu), seed, parts, k_r, n_rand, weight, bridge=bridge,
                                  info=info, fallback_window=None if fallback_window is None else fallback_window.to(cpu),
@@ -2014,7 +2026,7 @@ def corrected_masked_fscs(h1: torch.Tensor, h2: torch.Tensor, masks: list, seed:
         raise ValueError("corrected_masked_fscs: bridge 1 or False (rule 2 replaces the curve by the unmasked FSC)")
     n = h1.shape[0]
     dev = h1.device
-    if gpu.is_gpu(dev) and 48 * n ** 3 > _free(dev):
+    if gpu.large_mps_volume(dev, n) or (gpu.is_gpu(dev) and 48 * n ** 3 > _free(dev)):
         cpu = torch.device("cpu")
         r = corrected_masked_fscs(h1.to(cpu), h2.to(cpu), [m.to(cpu) for m in masks], seed, n_rand, weight, bridge,
                                   infos, leakage, nulls, fill=fill)
@@ -2508,13 +2520,14 @@ def _regularise_solve(vol: Volume, frac: float = 0.05, fsc: torch.Tensor | None 
     den = vol.den.view(G, G, H)
     s_num = torch.zeros(n, device=vol.dev, dtype=gpu.wide(vol.dev))
     s_cnt = torch.zeros(n, device=vol.dev, dtype=gpu.wide(vol.dev))
-    sz = max(1, int(16e6 // (G * H)))
+    sz = gpu.limit_batch(vol.dev, max(1, int(16e6 // (G * H))), G * H * 32)
     for z0 in range(0, G, sz):
         z1 = min(G, z0 + sz)
         sh = _shells_at(G, vol.pad, vol.dev, z0, z1, half=True).reshape(-1).long()
         wv = wx.repeat((z1 - z0) * G)
         s_num += torch.bincount(sh, weights=den[z0:z1].reshape(-1) * wv, minlength=n).to(s_num.dtype)
         s_cnt += torch.bincount(sh, weights=wv, minlength=n).to(s_num.dtype)
+        gpu.finish_mps_batch(vol.dev)
     m = (s_num / s_cnt.clamp_min(1)).float()
     lam = frac * m
     if fsc is not None:
@@ -2539,13 +2552,14 @@ def shell_scaled_solve(vol: Volume):
     den = vol.den.view(G, G, H)
     s_num = torch.zeros(n, device=vol.dev, dtype=gpu.wide(vol.dev))
     s_cnt = torch.zeros(n, device=vol.dev, dtype=gpu.wide(vol.dev))
-    sz = max(1, int(16e6 // (G * H)))
+    sz = gpu.limit_batch(vol.dev, max(1, int(16e6 // (G * H))), G * H * 32)
     for z0 in range(0, G, sz):
         z1 = min(G, z0 + sz)
         sh = _shells_at(G, vol.pad, vol.dev, z0, z1, half=True).reshape(-1).long()
         wv = wx.repeat((z1 - z0) * G)
         s_num += torch.bincount(sh, weights=den[z0:z1].reshape(-1) * wv, minlength=n).to(s_num.dtype)
         s_cnt += torch.bincount(sh, weights=wv, minlength=n).to(s_num.dtype)
+        gpu.finish_mps_batch(vol.dev)
     m = (s_num / s_cnt.clamp_min(1)).float()
     for z0 in range(0, G, sz):
         z1 = min(G, z0 + sz)
@@ -2950,6 +2964,13 @@ def refine_pad(b: int, M: int, dev, local_reg: bool = False, prior: bool = False
     return REFINE_PADS[-1]
 
 
+def backprojection_batch(b: int, dev) -> int:
+    """Particles per batch in refinement and Reconstruct. Allow for a dozen spectra per particle (CTF,
+    phases, shifted copies, weights and insertion inputs) on the display GPU."""
+    spectrum = b * (b // 2 + 1) * 8
+    return gpu.limit_batch(dev, int(max(64, min(2048, 2e8 // spectrum))), 12 * spectrum)
+
+
 def _is_oom(e: BaseException) -> bool:
     """An out-of-memory error of the GPU: the allocator's, or cuFFT / cuBLAS failing to allocate their work areas."""
     if isinstance(e, gpu.OutOfMemoryError):
@@ -3112,7 +3133,7 @@ def _start_at(init, b: int, dev) -> torch.Tensor:
     """A start map (a real map or a Volume, in the units of the particle spectra at its own box) at box b in those units
     at b: Fourier-cropped / padded and x (b / b1)^2 (class3d.rebox's rule: a map of box b1 projects to spectra b1 / b
     times those of the same voxel values at b). Without the factor InitialModel's starts from its smaller class-stage /
-    SGD boxes began (b_s / b)^2 too weak (0.12 - 0.44 of the data's scale; the first global searches favoured views of
+    projection-matching boxes began (b_s / b)^2 too weak (0.12 - 0.44 of the data's scale; the first global searches favoured views of
     high projected power: orientation consistency 0.910 / 0.919 / 0.890 -> 0.916 / 0.939 / 0.903 on three seeds)."""
     r = init.to(dev).float() if torch.is_tensor(init) else init.real()
     b1 = r.shape[0]
@@ -3415,6 +3436,7 @@ def _global_scan_kept(Xs, C2, Pk, P2k, hc, S, sel, scaled, lp_Ah, topk, tops, be
     dev = Xc.device
     for c in range(0, H, hc):
         c1 = min(H, c + hc)
+        gpu.finish_mps_batch(dev)
         pw = torch.mm(C2, P2k[:, c:c1]).mul_(0.5)                                       # (m, Hc)
         with _tf32(tf32):
             ll = torch.mm(Xc, Pk[:, c:c1])                                              # (S m, Hc)
@@ -3510,7 +3532,7 @@ def global_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs
     release: _free(release=False)), False after releasing them (_free's default). None (callers): True, and on running
     out of GPU memory the whole search again with False (from scratch: the results of the first attempt are dropped).
     Why: each release waits for the GPU and unmaps every cached block, which the next steps map again; InitialModel's
-    SGD rounds call this ~290 times a run, and the releases took 7.7 s of a 103 s InitialModel (D2, 4,452 particles, RTX
+    projection-matching rounds call this ~290 times a run, and the releases took 7.7 s of a 103 s InitialModel (D2, 4,452 particles, RTX
     PRO 6000); without them the A5000 ran it in 103.0 / 102.9 s against 124.9 / 123.9 s (diagnostic runs, not the idle
     protocol). Cached blocks a large allocation cannot use (fragmentation, a backend without expandable segments) make
     the first attempt run out of memory, not the search fail. Inside on_devices' shares the cached blocks always count
@@ -3520,10 +3542,16 @@ def global_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs
         del kw_["cache_free"]
         if _PARALLEL[0]:
             return global_search(**kw_, cache_free=True)
-        return gpu.retry_on_oom(
-            lambda: global_search(**kw_, cache_free=True), lambda: global_search(**kw_, cache_free=False),
-            on_oom=lambda e: log("[3d] global search: out of GPU memory with the cached blocks counted as free; "
-                                 "searching again after releasing them"), catch=_is_oom)
+        try:
+            return gpu.retry_on_oom(
+                lambda: global_search(**kw_, cache_free=True), lambda: global_search(**kw_, cache_free=False),
+                on_oom=lambda e: log("[3d] global search: out of GPU memory with the cached blocks counted as free; "
+                                     "searching again after releasing them"), catch=_is_oom)
+        except RuntimeError as e:
+            if not gpu.is_mps_watchdog(e, dev or clf.dev):
+                raise
+        log("[3d] macOS stopped the GPU during the global search, retrying with smaller batches")
+        return global_search(**kw_, cache_free=False)
     dev = dev or clf.dev
     if scaled and particle_scales is not None:
         raise ValueError("choose fixed particle_scales or scaled=True (profiled contrast), not both")
@@ -3573,6 +3601,11 @@ def global_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs
         # per particle: the full half-plane grids while its spectra are made, its S offsets' [re, -im] rows and two
         # (S, hc) score arrays
         npc = int(max(16, min(n, 0.3 * left / (b * (b // 2 + 1) * 40 + S * Fb * 8 + S * hc * 4 * 3))))
+    hc = gpu.limit_batch(dev, hc, Fb * 24)
+    npc = gpu.limit_batch(dev, npc, b * (b // 2 + 1) * 40 + S * Fb * 8 + S * hc * 20)
+    if not cache_free and gpu.is_mps(dev):          # the retry: fewer particles and orientations in each product
+        npc, hc = max(1, min(n, npc) // 2), max(1, min(H, hc) // 2)
+    proj_chunk = hc if gpu.is_mps(dev) else 8192
     for h in (0, 1):
         sel_h = torch.nonzero(half.to(dev) == h).squeeze(1)
         if keep_proj:
@@ -3580,10 +3613,11 @@ def global_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs
                 continue
             Pk = torch.empty((2 * Fb, H), device=dev)
             P2k = torch.empty((Fb, H), device=dev)
-            for c in range(0, H, 8192):
-                P = refs[h].project(Ah[c:c + 8192], band)                                       # (Hc, F)
-                Pk[:Fb, c:c + 8192], Pk[Fb:, c:c + 8192] = P.real.T, P.imag.T
-                P2k[:, c:c + 8192] = (P.real ** 2 + P.imag ** 2).T
+            for c in range(0, H, proj_chunk):
+                end = c + proj_chunk
+                P = refs[h].project(Ah[c:end], band)                                           # (Hc, F)
+                Pk[:Fb, c:end], Pk[Fb:, c:end] = P.real.T, P.imag.T
+                P2k[:, c:end] = (P.real ** 2 + P.imag ** 2).T
                 del P
         for p0 in range(0, len(sel_h), npc):
             sel = sel_h[p0:p0 + npc]
@@ -3614,6 +3648,7 @@ def global_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs
             Xi = [Xs.imag.contiguous()]
             del X, Xs
             for c in range(0, H, hc):
+                gpu.finish_mps_batch(dev)
                 P = refs[h].project(Ah[c:c + hc], band)                           # (Hc, F)
                 Pr, Pi, pw = P.real.T.contiguous(), P.imag.T.contiguous(), 0.5 * (C2 @ (P.abs() ** 2).T)
                 if S > 1:
@@ -3653,6 +3688,7 @@ def global_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs
                 best_h[sel[upd]] = k[upd] + c
         if keep_proj:
             Pk = P2k = None
+    gpu.finish_mps_batch(dev)
     if topk > 1:
         if shifts is not None:
             return Ah[top_h], top_ll, cur_ll, t[:, None] + sh[top_s]
@@ -3695,7 +3731,8 @@ def _score_poses_fused(clf, idx, A, t, refs, half, res_a, sigma2, b, sh, d3, dev
     Fb = len(bix)
     sh = sh.to(dev).float()
     # per particle: its full half-plane grids while the band spectra are made, K rows of (q, c2), the scores
-    npc = int(max(1, min(n, 0.15 * _free(dev) / (b * (b // 2 + 1) * 40 + K * Fb * 16 + J * 64))))
+    per = b * (b // 2 + 1) * 40 + K * Fb * 16 + J * 64
+    npc = gpu.limit_batch(dev, int(max(1, min(n, 0.15 * _free(dev) / per))), per)
     ll = torch.full((n, J), -float("inf"), device=dev)
     bs = torch.zeros((n, J), dtype=torch.long, device=dev)
     A, t = A.to(dev), t.to(dev)
@@ -3766,7 +3803,8 @@ def score_poses(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs, 
                                + sh[:, 1, None] * fy[:, None].expand_as(kr)[band][None]))        # (S, F)
     fxb, fyb = fx[None, :].expand_as(kr)[band], fy[:, None].expand_as(kr)[band]
     Fb = int(band.sum())
-    npc = int(max(1, min(n, 0.15 * _free(dev) / (J * Fb * 8 * 4 + len(sh) * Fb * 8 + b * (b // 2 + 1) * 40))))
+    per = J * Fb * 8 * 4 + len(sh) * Fb * 8 + b * (b // 2 + 1) * 40
+    npc = gpu.limit_batch(dev, int(max(1, min(n, 0.15 * _free(dev) / per))), per)
     ll = torch.full((n, J), -float("inf"), device=dev)
     bs = torch.zeros((n, J), dtype=torch.long, device=dev)
     A, t = A.to(dev), t.to(dev)
@@ -4117,10 +4155,11 @@ def particle_sgd(clf, idx: torch.Tensor, t: torch.Tensor, init: Volume, sym: str
                  res_start: float = 30.0, res_end: float = 12.0, batch: int = 2000, eta: float = 0.5, seed: int = 0,
                  topk: int = 1, positive: float = 0.5, log=print):
     """positive: the share of the first rounds whose batch map is clamped to >= 0 (AbinitioParams.sgd_positive).
-    Stochastic projection matching on the particles (Punjani et al. 2017; Kimanius et al. 2021): each round, a random
-    batch of particles is searched over all orientations against the current map, the map is moved part of the way
-    (eta) towards the batch's reconstruction, and the resolution goes from res_start to res_end. Thousands of
-    particles constrain the structure far more than a few class averages, and batch noise lets it leave a wrong
+    Minibatch projection matching on the particles: each round, a random batch of particles is searched over all
+    orientations against the current map, the map is moved part of the way (eta) towards the batch's reconstruction
+    (exponential averaging, V = (1 - eta) V + eta V_batch: the averaging step of online / stepwise EM, Cappé and
+    Moulines 2009, applied to reconstructed maps),
+    and the resolution goes from res_start to res_end. Thousands of particles constrain the structure far more than a few class averages, and batch noise lets it leave a wrong
     start. Runs on a small box (Nyquist ~ res_end / 2). Returns (Volume, orientations of all particles (n, 3, 3))."""
     dev = clf.dev
     box_a, diam = clf.box_a, clf.p.diameter_a
@@ -4182,7 +4221,7 @@ def particle_sgd(clf, idx: torch.Tensor, t: torch.Tensor, init: Volume, sym: str
     # every particle's orientation in the final map
     A, _, _ = global_search(clf, idx, torch.eye(3).expand(n, 3, 3), t, [V, V], zeros, res_end,
                             global_step(res_end, diam), box=bs)
-    log(f"[3d] particle SGD: {n_iter} rounds of {min(batch, n)} particles, {res_start:.0f} -> {res_end:.0f} A "
+    log(f"[3d] particle projection matching: {n_iter} rounds of {min(batch, n)} particles, {res_start:.0f} -> {res_end:.0f} A "
         f"({since(t0):.1f}s)")
     return V, A
 
@@ -4193,7 +4232,7 @@ START_TIE = 0.02    # judge_starts: cross-validated fits closer than this (relat
 def judge_starts(clf, idx: torch.Tensor, vols, A: torch.Tensor, t: torch.Tensor, sym: str, rs, prm, b: int, hf,
                  seed: int = 0, n_sub: int = 5000, class_score=None, log=print):
     """The class route's map (vols, its poses A and shifts t) against a map from a random start and the particles alone
-    (sgd3d: the same SGD as InitialModel start "particles", then every particle placed in it). Each gets the short
+    (sgd3d: the same projection matching as InitialModel start "particles", then every particle placed in it). Each gets the short
     refinement the class-stage candidates get (global search + 2 local iterations on up to n_sub particles, the same
     ones, their own half split) and the one whose particles fit the half map they were not in better (cross_fit over
     one band for both) is kept; fits within START_TIE of each other are a tie, and then the map whose projections match
@@ -4622,8 +4661,6 @@ def kept_host_room(need: float, more: float = 0.0) -> bool:
     from . import engine
     return need + more <= KEPT_HOST_SHARE * engine._host_available()
 ANNEAL_HOOK = None       # refine_particles (diagnostics, anneal_basins): ANNEAL_HOOK(it, dict(A, t, ll, w, main, T))
-EVIDENCE_HOOK = None     # refine_particles (diagnostics, local_reg): EVIDENCE_HOOK(it, dict) before the references are made,
-                         # with the halves' regularised maps, masks and signal fractions (maskevidence.py)
 POSE_HOOK = None         # refine_particles (diagnostics): called after every iteration's search as POSE_HOOK(it, A (n, 3, 3),
                          # t (n, 2), history row) - e.g. to score the poses against known ones per iteration
 
@@ -4732,6 +4769,14 @@ def _membrane_settles(mem: dict, ann, ann_n: int) -> bool:
         mem["waits"] = True
         return True
     return False
+
+
+def _check_membrane_auto(options: dict | None) -> None:
+    # The engine copies its inputs into the decision record. Accept only detector controls, never old results.
+    if options:
+        unknown = options.keys() - {"at_a", "key", "threshold", "apply", "probe", "settle", "settle_mask"}
+        if unknown:
+            raise ValueError(f"Remove unsupported membrane_auto options: {', '.join(sorted(map(str, unknown)))}")
 
 
 def _membrane_decide(mem: dict, halves, mask, fsc, res_a: float, box_a: float, b: int, k_al: float, env: float, it: int,
@@ -4992,10 +5037,11 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
     per-shell weights. refine_particles.last_lr / last_lr_map: the last statistics and local resolution map (A).
     membrane_auto (one model, not helical; Refine3D membrane "auto"): the first iteration whose resolution is finer
     than membrane_auto["at_a"] with a solvent mask measures how much of the mask holds density without signal at that
-    resolution (localreg.halves_evidence, each half alone) and, when membrane_auto["key"] >= membrane_auto["threshold"],
-    turns on what membrane_auto["apply"] holds for the rest of the run: local_reg (bool), mask_floor and mask_band
-    (local_reg_opts), align_factor. "probe": measure and log every such iteration, apply nothing. refine_particles.last_membrane: the
-    decision (detected, evidence, iteration, applied; None without membrane_auto).
+    resolution (localreg.halves_evidence averages the halves' signal fractions voxel by voxel). When the measured
+    value at membrane_auto["key"] reaches membrane_auto["threshold"], turn on the settings in membrane_auto["apply"]
+    for the rest of the run. "probe" measures and logs every eligible iteration without applying settings.
+    refine_particles.last_membrane holds the decision (detected, evidence, iteration, apply) or None without
+    membrane_auto. Refine3D reports the settings used under membrane.applied.
     noise_groups (EXPERIMENTAL; one model, residual noise): (n,) group of every row (e.g. its micrograph): the local
     search weights each particle's shells by its group's residual noise spectrum, shrunk towards the global one with
     noise_group_prior particles' weight (the global and rescue searches keep the global spectrum).
@@ -5122,6 +5168,7 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
     rescues settle_from) search and reconstruct from a random sample of this many particles only; the others keep
     their starting poses (the search before this call) until that iteration, whose rescue and local search cover
     every particle (_coarse_sample_run; the gold-standard split is the one without the option)."""
+    _check_membrane_auto(membrane_auto)
     if int(coarse_sample or 0) > 0 and not _coarse_rows:
         return _coarse_sample_run(dict(locals()))
     from .masking import tighten_mode
@@ -5164,7 +5211,7 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
         gpu.reset_peak_memory_stats(dev)
     n = len(idx)
     inits = inits if isinstance(inits, (list, tuple)) else [inits]
-    bp_n = int(max(64, min(2048, 2e8 // (b * (b // 2 + 1) * 8))))   # particles per back-projection batch
+    bp_n = backprojection_batch(b, dev)
     M = len(inits)
     z = torch.zeros(n, dtype=torch.long, device=dev) if z is None else z.clone().to(dev).long()
     ops = symmetry_ops(sym).to(dev)
@@ -5641,7 +5688,28 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
             kb = climb_kb[key_]
         return (b / 2 - 1 if final_rec[0] else kb), kb
 
+    def drop_kept():
+        # Keep "off" across retries. A probe without kept sums has no baseline FSC to compare against.
+        act_cache.pop("acc", None)
+        act_cache.pop("rec", None)
+
     def backproject():
+        # A failed scatter may have written only some of its corners. Restart with empty accumulators,
+        # including the optional incremental sums, instead of inserting a batch twice or changing padding.
+        nonlocal bp_n
+        while True:
+            try:
+                return backproject_once()
+            except RuntimeError as e:
+                if bp_n <= 1 or not gpu.is_mps_watchdog(e, dev):
+                    raise
+            bp_n = max(1, min(bp_n, bp_rows) // 2)
+            for key in ("acc", "rows", "band"):     # keep a memory refusal ("off") across retries
+                ann_cache.pop(key, None)
+            drop_kept()
+            log(f"[3d] macOS stopped the GPU during back-projection, retrying with {bp_n} particles per batch")
+
+    def backproject_once():
         for vm in vols:
             for v in vm:
                 v.clear()
@@ -5665,10 +5733,7 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
             else:
                 host_new_ = need_
         if not kept:
-            off_ = act_cache.get("off")
-            act_cache.clear()
-            if off_:
-                act_cache["off"] = True
+            drop_kept()
         # (anneal_basins alt_cache) the other candidates' insertions kept from the last reconstruction: only the rows
         # whose weight changed are inserted, into accumulators of their own (annealmarg.alt_delta)
         # (their band is this reconstruction's: kept insertions of a narrower band get the ring of shells between the
@@ -5799,6 +5864,7 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                 Ef = eful_["E"]
                 bb, bh_ = xf.shape[1], xf.shape[2]
                 pc = int(max(16, min(2048, _free(d) / (bb * bh_ * 8 * 8))))
+                pc = gpu.limit_batch(d, pc, bb * bh_ * 8 * 8)
                 for c0 in range(0, len(uq), pc):
                     g_, r_, j_ = G[c0:c0 + pc], pr[c0:c0 + pc], pj[c0:c0 + pc]
                     rw_ = rows[r_]
@@ -6022,8 +6088,7 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                     v_.clear()
             # the host copies dropped once on the GPU (with what they hold: a retry of this reconstruction makes them
             # anew), so the host never holds the old pair beside the new one made below
-            act_cache.pop("acc", None)
-            act_cache.pop("rec", None)
+            drop_kept()
             rows_c = rows.cpu()
 
             def bpk(lo, hi, d):
@@ -6073,18 +6138,11 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                 vols[0][h].add_acc(kv[h], kmax=None if kmax >= k_keep - 1e-6 else kmax)
             act_cache["acc"] = [v_.acc.cpu() for v_ in kv]
             act_cache["rec"] = rec_new
-            if refine_particles.last_active is not None:
-                refine_particles.last_active.append(dict(reconstruction=True, inserted=info["changed"],
-                                                         rebuilt=info["rebuilt"], n=n))
-            log(f"[3d] active sets: " + (f"the kept accumulators made from {info['changed']} particles"
-                                         if info["rebuilt"] else
-                                         f"{info['changed']} of {n} particles' insertions replaced in the kept "
-                                         f"accumulators"))
+            return info
 
         with prof("bp.shares"):
             parts_bp = on_devices(clf, bp_rows, bp) if not kept or alt is not None or ann_sup is not None else []
-            if kept:
-                kept_insert()
+            info = kept_insert() if kept else None
         sec_ = prof("bp.add_sym")
         sec_.__enter__()
         for vd, va in parts_bp:
@@ -6109,6 +6167,16 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
             for v in vm:
                 v.symmetrize(ops)
         sec_.__exit__()
+        # Flush symmetrize's final writes before publishing a successful reconstruction or starting the solve.
+        gpu.finish_mps_batch(dev)
+        if info is not None:
+            if refine_particles.last_active is not None:
+                refine_particles.last_active.append(dict(reconstruction=True, inserted=info["changed"],
+                                                         rebuilt=info["rebuilt"], n=n))
+            log("[3d] active sets: " + (f"the kept accumulators made from {info['changed']} particles"
+                                        if info["rebuilt"] else
+                                        f"{info['changed']} of {n} particles' insertions replaced in the kept "
+                                        f"accumulators"))
 
     refs = None
     cur_masks = [None] * M          # per model: solvent mask in use (solvent_mask), else the particle sphere
@@ -6803,7 +6871,8 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                     twist_deg=[round(w_, 5) for _, w_ in hels[0].halves_sym],
                     joined=bool(hels[0].lock_iters and it <= hels[0].lock_iters)))
                 _live("refine", it, n_stop, [vols[m] for m in range(M) if alive[m]], [res[m] for m in range(M) if alive[m]],
-                      box_a / b, counts=None if pops_ is None else [pops_[m] for m in range(M) if alive[m]], extra=hx_live,
+                      box_a / b, counts=None if pops_ is None else [pops_[m] for m in range(M) if alive[m]],
+                      extra=hx_live or dict(envelope_a=float(env)),
                       fsc=[fscs[m] for m in range(M) if alive[m]], box_a=box_a,
                       poses=A[:, 0] if M == 1 else A[torch.arange(len(z), device=z.device), z])
             if it == n_stop or converged:
@@ -6942,33 +7011,6 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                                                           k_top=min(b / 2, 1.25 * k_al), diameter_a=env,
                                                           var_map=var_, info=infos[h], **lro_))
                     del hp_, var_                   # (hr_: each half beside its reference for the RefShare check)
-                    if EVIDENCE_HOOK is not None:
-                        EVIDENCE_HOOK(it + 1, dict(
-                            clf=clf, idx=idx, half=half, A=A[:, 0], t=t[:, 0], maps=lrs_, halves=hr_,
-                            masks=[ref_mask(0, 0), ref_mask(0, 1)], fractions=[i_.get("signal_fraction") for i_ in infos],
-                            res=float(res[0]), k_al=float(k_al), sigma2=sigma2, scales=pscale, ops=g_ops, b=b, diam=diam,
-                            ann=ann, ann_n=ann_n, membrane=mem_, fsc=fscs[0], step=step))
-                    if (mfl_ < 1.0 and mem_ is not None and mem_.get("check") and mem_.get("applied_done")
-                            and "mask_floor" in (mem_.get("apply") or {}) and "mask_check" not in mem_
-                            and sigma2 is not None and all(i_.get("signal_fraction") is not None for i_ in infos)):
-                        # (membrane_auto check) the graded mask the detection just turned on, against the plain one
-                        from . import maskevidence as mev_
-                        tc_ = time.perf_counter()
-                        ck_ = mem_["mask_check"] = mev_.graded_against_plain(
-                            clf, idx, half, A[:, 0], t[:, 0], lrs_, [ref_mask(0, 0), ref_mask(0, 1)],
-                            [i_["signal_fraction"] for i_ in infos], float(res[0]), sigma2, b, diam, mfl_, scales=pscale)
-                        ck_["seconds"] = round(time.perf_counter() - tc_, 1)
-                        if ck_.get("against"):
-                            mfl_ = 1.0
-                            local_reg_opts = {k_: v_ for k_, v_ in local_reg_opts.items() if k_ not in ("mask_floor", "mask_band")}
-                            mem_["apply"] = {k_: v_ for k_, v_ in mem_["apply"].items() if k_ not in ("mask_floor", "mask_band")}
-                        if "diff" in ck_:
-                            log(f"[3d] graded alignment mask: {ck_['n']} particles aligned to {ck_['aligned_to_a']:.1f} A with and "
-                                f"without it, scored at {ck_['aligned_to_a']:.1f}-{ck_['scored_to_a']:.1f} A against the other "
-                                f"half: {ck_['diff']:+.4f} +- {ck_['se']:.4f} per particle - "
-                                f"{'not used in this run' if ck_['against'] else 'used'} ({ck_['seconds']:.0f}s)")
-                        refine_particles.last_membrane = {k_: v_ for k_, v_ in mem_.items()
-                                                          if k_ not in ("pending", "applied_done", "trace")}
                     for h in (0, 1):
                         f_, lrs_[h] = lrs_[h], None
                         r = Volume(b, dev, pad=pad, grid_correct=gc, spectrum=False)
@@ -8097,8 +8139,9 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                 ch_, sw_ = torch.zeros((), device=d), torch.zeros((), dtype=torch.long, device=d)   # read once at the end
                 ar_m = torch.arange(M, device=d)
                 # particles per search batch: projections, CTF-weighted copies and products (~4 complex arrays of
-                # M x J x F per particle) must fit in a third of the free memory
-                bt = int(max(8, min(batch, _free(d) / 4 / (M * J * Fb * 8 * 4 + M * J * Sh * 8))))
+                # M x J x F per particle) must fit in a quarter of the free memory
+                per = M * J * Fb * 8 * 4 + M * J * Sh * 8
+                bt = gpu.limit_batch(d, int(max(8, min(batch, _free(d) / 4 / per))), per)
                 i = lo
                 while i < hi:
                     i2 = min(i + bt, hi)
@@ -8107,6 +8150,7 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                     # sized); the per-particle outputs it only overwrites need no copy
                     undo_ = (A[i:i2].clone(), t[i:i2].clone(), z[i:i2].clone(), ch_.clone(), sw_.clone(), rp.clone(),
                              rc.clone()) + ((rpg.clone(), rcg.clone()) if grp is not None else ())
+                    gpu.finish_mps_batch(d)     # commit the undo copies separately from the work they protect
                     try:
                         j = idx[i:i2]
                         nb = len(j)
@@ -8442,7 +8486,11 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                             del g_r, r_sh
                         sec_e.__exit__()
                         P = Pb = Pk = cross = pw = ll = e_t = mdl = r2 = x = ctf = cis = c2i = Ac = isr_ = Ws_ = None
-                    except gpu.OutOfMemoryError:
+                        gpu.finish_mps_batch(d)
+                    except RuntimeError as e:
+                        watchdog = gpu.is_mps_watchdog(e, d)
+                        if not watchdog and not isinstance(e, gpu.OutOfMemoryError):
+                            raise
                         # the batch's arrays go first (the allocator has already returned its cached blocks and retried)
                         P = Pb = Pk = cross = pw = ll = l1 = lg = e_t = mdl = r2 = x = ctf = cis = c2i = Ac = Ws_ = H_ = p2_ = None
                         # ... and every other local the batch made: a local of this frame outlives the error's traceback
@@ -8455,15 +8503,18 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                         wk_ = iks_ = wks_ = km_ = keep_ = nrot_ = t_new = t_grid = iy = ix = ds = ax = ic = None
                         line = l0 = l2 = curv = off = ok = joint = valid = t_joint = off_ = cgb_ = ns1_ = sgb_ = None
                         phase = delta = best_cross = ce_ = Wj_ = G_ = a1_ = g_r = r_sh = pr_ = mu_ = pf_ = isr_ = None
-                        if bt <= 1:
+                        if bt <= 1 or (watchdog and i2 - i <= 1):
                             raise
                         A[i:i2], t[i:i2], z[i:i2] = undo_[:3]
                         ch_, sw_, rp, rc = undo_[3:7]
                         if grp is not None:          # (the groups' sums too: an error after their add counted it twice)
                             rpg, rcg = undo_[7:]
                         undo_ = None
-                        bt = max(1, bt // 2)
-                        log(f"[3d] GPU out of memory in the local search: particles {i}-{i2} again, {bt} per batch")
+                        bt = max(1, (i2 - i if watchdog else bt) // 2)
+                        if watchdog:
+                            log(f"[3d] macOS stopped the GPU in the local search, retrying with {bt} particles per batch")
+                        else:
+                            log(f"[3d] GPU out of memory in the local search: particles {i}-{i2} again, {bt} per batch")
                         continue
                     undo_ = None
                     i = i2
@@ -9124,18 +9175,18 @@ class AbinitioParams:
     n_local: int = 1                # local search half-width (grid of (2n+1)^2 tilts x (2n+1) in-plane angles)
     global_iters: int = 3           # global orientation search of every particle in the first n iterations (0 = off)
     global_res: float = 12.0        # ... at the current resolution, but not finer than this (A)
-    sgd_iter: int = 30              # particle SGD rounds after the class stage (0 = off: refine the class model)
+    sgd_iter: int = 30              # particle projection matching rounds after the class stage (0 = off: refine the class model)
     sgd_batch: int = 2000           # ... particles per round (at most a quarter of the particles, at least 500)
-    sgd_res: float = 12.0           # ... final resolution (A) of the SGD stage (it starts at 30 A)
+    sgd_res: float = 12.0           # ... final resolution (A) of the projection-matching stage (it starts at 30 A)
     sgd_topk: int = 8               # ... soft poses: each particle at its best k orientations, posterior-weighted
                                     # (noise from the batch's power spectrum). Hard (1) locks in a wrong start: one of our data sets
                                     # C3 within 10 deg of cryoSPARC 76 -> 89%, map vs reference FSC 0.5 11.1 -> 9.0 A
                                     # (3 seeds); another of our C3 sets equal; +5 s
     sgd_positive: float = 0.5       # ... share of its first rounds whose batch map is clamped to >= 0. The particle start's
-                                    # SGD uses 0.1 (sgd3d.RandomStart.positive: the clamp pulls a right start to a round
+                                    # projection matching uses 0.1 (sgd3d.RandomStart.positive: the clamp pulls a right start to a round
                                     # blob on noisy data); the class route's stays 0.5 until it is measured there too
-    sgd_candidates: int = 1         # with the SGD: > 1 gives that many best class-stage starts the short particle
-                                    # refinement of check_starts before the SGD, the one the particles fit best goes
+    sgd_candidates: int = 1         # with particle projection matching on: > 1 gives that many best class-stage starts the short particle
+                                    # refinement of check_starts before the projection matching, the one the particles fit best goes
                                     # on (1, as before: only the best class agreement survives the class stage, though
                                     # the class averages can prefer a wrong map). Not yet measured
     relax_from: str = ""            # C1 run of a pseudo-symmetric particle: solve with this symmetry (the user's choice,
@@ -9148,7 +9199,7 @@ class AbinitioParams:
                                     # copies (refine_particles relax_more): on the CPU after 4 a half stood at 65-78 %
                                     # in its copy in 3 of 5 runs (consistency 0.81-0.88), the numerical path deciding;
                                     # with relax_more 0.99 on two CPUs and the GPU
-    check_starts: int = 3           # without SGD: the best n class-stage starts each get a short particle refinement; the one
+    check_starts: int = 3           # without projection matching: the best n class-stage starts each get a short particle refinement; the one
                                     # the particles fit best is kept (1 = trust the class agreement)
     drop_frac: float = 0.1          # worst-fitting fraction of particles left out of the reconstruction (0 = keep all)
     rebalance: float = 0.0          # > 0: cap crowded viewing directions at this x the median direction (preferred orientation)
@@ -9156,7 +9207,7 @@ class AbinitioParams:
                                     # or the particle sphere only ("sphere")
     n_models: int = 1               # 3D classes: >1 adds a 3D classification of the particles at the consensus poses
     max_box: int = 0                # largest 3D map (px) - less GPU memory, faster; 0: the 2D run's working box
-    seed_rounds: int = 2            # seeds "independent": rounds of (SGD per map on its particles, every particle
+    seed_rounds: int = 2            # seeds "independent": rounds of (projection matching per map on its particles, every particle
                                     # searched against every map). Simulated mixtures (box 64, 4000 particles, noise 3),
                                     # particles sorted right, seeds 0 / 1 / 2: 2 structures consensus 55 / 52 / 55 %,
                                     # independent 94 / 56 / 59 % (1 round: 81 % at seed 0); 3 structures consensus
@@ -9197,7 +9248,7 @@ def run(clf, result, outdir: str, prm: AbinitioParams | None = None, classes=Non
     """Ab initio from a Session result: its class averages (all populated classes, or the boolean mask `classes`)
     and the particles in those classes. Writes maps, figures, poses and summary.json to outdir.
     start (sgd3d.run_particles: particles without a 2D run; result is then a stand-in): the maps and poses to refine
-    instead of the class stage and its SGD - vols, A (n, 3, 3) or (n, M, 3, 3), t (n, 2) or (n, M, 2), z (several
+    instead of the class stage and its projection matching - vols, A (n, 3, 3) or (n, M, 3, 3), t (n, 2) or (n, M, 2), z (several
     models), Ak (stand-in class poses), seconds (time so far), views(A, t, sel) (the images of the reprojection figure).
     half_of(idx) -> the gold-standard half (0 / 1) of the particles at global indices idx, or None (each refinement's
     seeded random split): filament segments split by filament (jobs.filament_halves), so overlapping segments of one
@@ -9224,7 +9275,7 @@ def run(clf, result, outdir: str, prm: AbinitioParams | None = None, classes=Non
                          f"map is built from their different views); {int(keep.sum())} given: choose at least "
                          f"{MIN_START_CLASSES} classes showing different views, or start from the particles")
     cls_ft = torch.fft.rfft2(torch.as_tensor(np.asarray(result.images), device=dev, dtype=torch.float32), norm="forward")
-    log(f"[3d] ab initio from {'the SGD map' if start else str(int(keep.sum())) + ' classes'} ({prm.sym}), working box "
+    log(f"[3d] ab initio from {'the projection-matching map' if start else str(int(keep.sum())) + ' classes'} ({prm.sym}), working box "
         f"{b} ({box_a / b:.2f} A/px)")
     M = max(1, int(prm.n_models))
     kmap = torch.full((len(pops),), -1, dtype=torch.long)
@@ -9252,7 +9303,7 @@ def run(clf, result, outdir: str, prm: AbinitioParams | None = None, classes=Non
     hf(idx)                                     # (first: the split is made on every particle of this run)
 
     def consensus(sym: str, quiet: bool = False, sel: torch.Tensor | None = None):
-        """Class stage -> (candidate starts judged by the particles) -> particle SGD -> local refinement.
+        """Class stage -> (candidate starts judged by the particles) -> particle projection matching -> local refinement.
         sel: run on these particles only (indices into idx)."""
         lg = (lambda *a: None) if quiet else log
         idx_, kp_, psi_, off_ = (idx, kp, psi_p, off_p) if sel is None else (idx[sel], kp[sel], psi_p[sel], off_p[sel])
@@ -9270,7 +9321,7 @@ def run(clf, result, outdir: str, prm: AbinitioParams | None = None, classes=Non
         timing["classes"] += time.perf_counter() - t0
         vols_cls = vols0
         if start is not None and start.get("halves") is not None:
-            vols0 = [tuple(start["halves"])]     # the SGD's gold-standard halves: each half set goes on from its own map
+            vols0 = [tuple(start["halves"])]     # the start's gold-standard halves: each half set goes on from its own map
         if clf._n_loaded < clf.N:   # the class stage needs no particles; it ran while they were still streaming in
             log(f"[3d] waiting for particles to finish loading ({clf._n_loaded}/{clf.N})")
         clf._wait_loaded(clf.N)
@@ -9368,7 +9419,7 @@ def run(clf, result, outdir: str, prm: AbinitioParams | None = None, classes=Non
         z0 = zk_.to(kp.device)[kp] if start is None else start["z"]
         log(f"[3d] {M} independent starting maps from {int(keep.sum())} classes: particles per map "
             f"{torch.bincount(z0, minlength=M).tolist()}")
-        # each map refined by particle SGD on its own particles (first those of its classes), then every particle
+        # each map refined by particle projection matching on its own particles (first those of its classes), then every particle
         # searched against every map and moved to the one it fits best; twice, so the maps and the split improve
         # together (the class stage alone left the maps at ~25 A and the refinement never got going: 2 different
         # structures 72 % sorted right, 3 of them 43 %)
@@ -9595,7 +9646,7 @@ def run(clf, result, outdir: str, prm: AbinitioParams | None = None, classes=Non
     with open(os.path.join(outdir, "summary.json"), "w", encoding="utf-8") as fh:
         json.dump(summary, fh, indent=1)
     models = " / ".join(f"{x['resolution_a'] or 'merged'} A ({x['particles']})" for x in summary["models"])
-    log(f"[3d] wrote {outdir}: {models}, {t1:.1f}s classes + {timing['sgd']:.1f}s SGD + "
+    log(f"[3d] wrote {outdir}: {models}, {t1:.1f}s classes + {timing['sgd']:.1f}s projection matching + "
         f"{timing['particles']:.1f}s particles")
     return summary
 

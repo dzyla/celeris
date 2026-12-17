@@ -324,6 +324,8 @@ def refinement_report(job, tag: str, sym: str, box_a: float, apix: float, A_star
                                    sphere_px=sph, known=known)
     del unm
     out.update(set_out)
+    if diameter_a and not helical:
+        out["envelope_a"] = float(diameter_a)         # the 3D sphere used for these maps, also for the dashboard
     # which rule the reported resolution follows (maputil.FSC_RULE) and the interpolated 0.143 crossing beside it
     from .maputil import FSC_RULE, FSC_RULE_TEXT, resolution_info
     cur = None

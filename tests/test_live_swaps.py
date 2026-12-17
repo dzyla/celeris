@@ -443,6 +443,7 @@ def test_continuous_2d_makes_room_for_a_waiting_movie_job(tmp_path, monkeypatch)
     _fake_stop(monkeypatch)
     monkeypatch.setattr(scheduler, "queue_gpus", lambda: [3])
     p, imp, mc, folder, rng = _project(tmp_path)
+    L.configure(p, gpu_yield=True)
     for m in p.movies()["id"]:
         _mic(p, mc, m)
     pk, ex = _chain(p, mc, rng, n=30)
@@ -475,3 +476,14 @@ def test_continuous_2d_makes_room_for_a_waiting_movie_job(tmp_path, monkeypatch)
     L.tick(p)
     assert "hold the 3 slots of this GPU" in _rows(p)["class2d"]["why"]
     assert _stage(p, "class2d")["job"] == c2.id and not _no_failed(p)
+
+
+def test_session_limit_prevents_pinning_to_full_gpu_without_ledger(tmp_path, monkeypatch):
+    p, imp, mc, folder, rng = _project(tmp_path)
+    monkeypatch.setattr(scheduler, "queue_gpus", lambda: [0, 1, 2])
+    _running(p, mc, run_gpus=[1], live=True)
+    pk = scheduler.queue_job(p, "Pick", dict(micrographs=mc.id), dict(diameter_a=150.0, figures="none"))
+    L.configure(p, jobs_per_gpu=1)
+    assert L._chain_gpu(p, pk) == ""
+    L.configure(p, jobs_per_gpu=3)
+    assert L._chain_gpu(p, pk) == "1"

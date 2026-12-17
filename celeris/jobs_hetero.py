@@ -157,7 +157,9 @@ class HeteroRefineSettings(RefineCore):
     check_halves: bool = True       # say whether the class differences are in the data: each gold-standard half set is
                                     # classified by its own references only, so the class maps' differences from their
                                     # mean, correlated between the halves beyond the start resolution, are ~0 for a split
-                                    # of one population by noise and well above it for a real one (no extra run)
+                                    # of one population by noise and well above it for a real one (no extra run). With
+                                    # final_classes: Class3D's check - each half set classified again on its own at
+                                    # start_res_a (two more classifications)
 
     # ---- helical classification (filament segments; docs/guide-helical.md): every class its own screw symmetry
     helix: int = 0                  # a HelicalSymmetry (or older HelicalIndex / Scan / Search) job whose chosen
@@ -665,6 +667,41 @@ def class_difference_r(halves: list, shares, mask: torch.Tensor, box_a: float, l
         out["pairs"].append(dict(cls=k + 1, r=round(float((a.conj() * c).real.sum() / nrm), 3),
                                  share=round(float(shares[k]), 4)))
     out["reproduced"] = sum(d["r"] >= REPRO_MIN for d in out["pairs"])
+    return out
+
+
+def start_classes_args() -> dict:
+    """The start classification's settings (start "classes": Class3D's variability start and E-step with
+    Class3DSettings' defaults), also those of final_classes_check, so the check classifies each half set as the classes
+    were made."""
+    from .class3d import Class3DSettings
+    c3d = Class3DSettings()
+    return dict(var_res_a=c3d.var_res_a or None, reg_t=c3d.reg_t, loo_folds=int(c3d.loo_folds),
+                diff_filter=bool(c3d.diff_filter), split_merge=int(c3d.split_merge) if int(c3d.loo_folds) else 0)
+
+
+def final_classes_check(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, K: int, res_a: float, half, z,
+                        shares, *, sym: str = "C1", seed: int = 0, final_box: int | None = None, log=print,
+                        **kw) -> dict:
+    """HeteroRefine's half-set check of its final classes (final_classes: the start classification's, both half sets
+    assigned to classes against one pooled reference per class to res_a = start_res_a). It is Class3D's check
+    (class3d.half_reproducibility): each half set classified on its own at the classes' poses A, t (n, 3, 3 / n, 2),
+    with the start classification's settings, and each half's class maps minus their mean correlated with the other
+    half's over every shell to res_a, the band the classes were assigned over, in the FSC-weighted maps. The final
+    classes' own half maps cannot test them: below res_a both halves' classes came from the same pooled references, and
+    beyond it (class_difference_r) the classes hold only what the assignment never compared - real 50 / 20 / 5 / 10 %
+    states read r <= 0.007 over 8 - 5 A where this check reads 0.36 - 0.49, and no band is left at all when the classes
+    are not finer than ~0.85 res_a. Only pairs matched to the same final class (z, 0-based per particle) in both
+    halves get that class's share and are reported. kw (n_iter, ...) is passed on to the classifications."""
+    from .class3d import half_reproducibility
+    out = half_reproducibility(clf, idx, A, t, K, float(res_a), torch.as_tensor(np.asarray(half)).long(), seed=seed,
+                               sym=sym, final_box=final_box, labels=np.asarray(z), log=log,
+                               **dict(start_classes_args(), **kw))
+    for d_ in out["pairs"]:
+        d_["share"] = round(float(shares[d_["cls"] - 1]), 4)
+    out["res_a"] = round(float(res_a), 2)
+    if out["reproduced"] is not None:
+        out["test"] = "each half set classified on its own"
     return out
 
 
@@ -1181,13 +1218,10 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
     if start_ == "classes":
         # the classes start from a 3D classification at the poses (Class3D's variability start and E-step): K copies of
         # one map differ by noise only, and the first E-step against them splits the particles by that noise
-        from .class3d import classify, Class3DSettings
-        c3d = Class3DSettings()
+        from .class3d import classify
         log(f"[hetero] start: {K} classes from a 3D classification at the poses of {qj.name} (to {s.start_res_a:g} A)")
         r3 = classify(clf, idx, A0, t, K, float(s.start_res_a), half=half_t, sym=s.sym, final_box=b, seed=s.seed,
-                      var_res_a=c3d.var_res_a or None, reg_t=c3d.reg_t, loo_folds=int(c3d.loo_folds),
-                      diff_filter=bool(c3d.diff_filter),
-                      split_merge=int(c3d.split_merge) if int(c3d.loo_folds) else 0, log=log)
+                      **start_classes_args(), log=log)
         log(f"[hetero] start classes: {torch.bincount(r3.z, minlength=K).tolist()} particles")
     # references: same box and pixel size; the first map scaled to the particles at their poses, the others to its
     # Fourier amplitudes at low resolution (they may be in other frames, so poses cannot scale them); decoys are
@@ -1509,6 +1543,7 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
         post, fit, used = rz.post.numpy(), rz.fit.numpy().astype(np.float32), np.ones(n, bool)
         final_info = dict(changed=int((z.cpu() != z_before).sum()), iterations=rz.iterations, poses=poses_used,
                           no_map=[k + 1 for k in range(K) if rz.maps[k] is None])
+        fc_poses = (A.detach().cpu().clone(), t.detach().cpu().clone())    # (the half-set check classifies at these)
         r3 = rz = None
         log(f"[hetero] final classes ({'refined' if poses_used == 'refined' else 'input'} poses): "
             f"{final_info['changed']} particles changed class, per class {torch.bincount(z.cpu(), minlength=K).tolist()}")
@@ -1631,6 +1666,9 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
             f"class {r_['cls']} {r_['rise_a']:.3f} A / {r_['twist_deg']:.3f} deg" + (
                 f", {r_['filaments']} filaments" if "filaments" in r_ else "") for r_ in table)
             + (f"; {fc['mixed']} of {fc['n_filaments']} filaments have segments in more than one class" if fc else ""))
+    # The class files are written and halves_k holds the report's copies on the host. Free the solved half
+    # volumes (including the last per-class refinement's) before the independent classifications.
+    starts = hv = h1 = h2 = vk = None
     repro = None
     if s.check_halves and K > 1:
         # (beyond the start: the halves' classes began from the same references, low-passed to res_start_a; with
@@ -1649,6 +1687,8 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
             m_ = helical_masks(b, apix, max(h_.outer_a for h_ in hels), 0.0, s.helical_z_percentage, dev)[1]
         elif fm is not None:     # focused: the classes differ only inside the focus mask - compared there
             m_ = fm.to(dev)
+        elif final_info is not None:
+            m_ = None            # the independent classifications make their own sphere
         else:
             m_ = ab.sphere_mask(b, ab.mask_diameter(clf) / 2 / apix, 3.0, dev)
         min_k = max(20, int(0.005 * n))
@@ -1685,13 +1725,27 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
                 q_ = _start_check_quote(project, s.references)
                 if q_ is not None:
                     repro["start_check"] = q_
+        elif final_info is not None:
+            # final_classes: the start classification's classes, both half sets assigned against pooled references -
+            # tested as Class3D tests its classes, each half set classified on its own (final_classes_check)
+            t_fc = time.perf_counter()
+            release_cache()
+            oom_note = "class reproducibility was not measured because the half-set check ran out of GPU memory"
+            repro = gpu.retry_on_oom(
+                lambda: final_classes_check(clf, idx, *fc_poses, K, float(s.start_res_a), half_t, z, shares_,
+                                            sym=s.sym, seed=s.seed, final_box=b, log=log),
+                lambda: dict(pairs=[], reproduced=None, note=oom_note, res_a=round(float(s.start_res_a), 2)),
+                on_oom=lambda e: log(f"[hetero] {oom_note}"), catch=gpu.is_oom)
+            repro["seconds"] = round(time.perf_counter() - t_fc, 1)
+            lo_, hi_ = box_a, float(s.start_res_a)
         else:
             repro = class_difference_r(hk_, shares_, m_, box_a, lo_, hi_, exclude=[k - 1 for k in decoys]) \
                 if hi_ < lo_ else \
                 dict(pairs=[], reproduced=0, band_a=[round(lo_, 2), round(hi_, 2)],
                      note=f"not measured: no band beyond {lo_:.1f} A, the resolution the halves shared")
         repro["pairs"] = [d_ for d_ in repro["pairs"] if d_["cls"] not in decoys]
-        repro["reproduced"] = sum(d_["r"] >= REPRO_MIN for d_ in repro["pairs"])
+        if repro["reproduced"] is not None:
+            repro["reproduced"] = sum(d_["r"] >= REPRO_MIN for d_ in repro["pairs"])
         if fm is not None:
             repro["mask"] = "focus"
             if box_a / k_sh < FOCUS_CHECK_COARSE_A and not repro.get("symmetry_registered"):
@@ -1702,21 +1756,15 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
                                                                        if d_["cls"] not in decoys])
         for d_ in repro["pairs"]:
             table[d_["cls"] - 1]["reproducibility_r"] = d_["r"]
-        if "note" in repro:
+        if "note" in repro and final_info is None:   # final_classes_check logs its own notes
             log(f"[hetero] class differences between the half sets {repro['note']}")
-        if final_info is not None:      # (both half sets assigned against shared references: a diagnostic only)
-            repro["role"] = "diagnostic"
-            repro["shared_to_a"] = round(float(s.start_res_a), 2)
         if repro["pairs"]:
             log("[hetero] class differences between the half sets ("
-                + ("assigned against shared references to %g A" % float(s.start_res_a) if final_info is not None
+                + ("each classified on its own" if final_info is not None
                    else "each classified by its own references") + ") over "
                 f"{lo_:.1f} - {hi_:.1f} A: " + ", ".join(f"class {d_['cls']} r {d_['r']:.2f}" for d_ in repro["pairs"])
                 + f" - {repro['reproduced']} of {len(repro['pairs'])} reproduced (r >= {REPRO_MIN:g})")
         del m_
-    # (the solved half Volumes - their files are written - freed before the report and the sharpening: 3 classes at
-    # box 248 held 4.1 GB through them)
-    starts = hv = h1 = h2 = None
     tag = f"{job.name} · {n:,} particles · {K} classes · " + (
         "helical" if hels is not None else s.sym)
     labels = [f"class {k + 1}" for k in range(K)]
@@ -1740,19 +1788,23 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
                                        {i + 1 for i, r_ in enumerate(s.references) if str(r_) == "decoy"})
         if repro is not None and split_ok is None and repro.get("note"):
             log(f"[hetero] split not measured: {repro['note']}")
-    else:
-        split_ok = None if (repro is None or not repro["pairs"]) else \
-            bool(repro["reproduced"] >= min(2, len(repro["pairs"])))
-    if fm is not None:          # focused mode: the split's verdict first among the job's warnings (the job page's Checks)
+        # Focused mode: the split's verdict first among the job's warnings (the job page's Checks).
         report["warnings"] = focus_split_warnings(repro, split_ok) + report.get("warnings", [])
+    elif repro is not None and final_info is not None and repro.get("note"):
+        report.setdefault("warnings", []).append(repro["note"])
+    elif repro is not None and final_info is not None and not repro["pairs"] \
+            and sum(row["particles"] >= max(20, int(0.005 * n)) for row in table) >= 2:
+        report.setdefault("warnings", []).append(
+            f"the classes are not reproduced by the half sets on their own: each half set classified alone keeps "
+            f"{repro.get('classes_half1', 0)} / {repro.get('classes_half2', 0)} classes, so no class difference comes "
+            f"back from both; the split is not in the data at {float(s.start_res_a):g} A: try fewer classes")
     elif repro is not None and repro["pairs"] and repro["reproduced"] < min(2, len(repro["pairs"])) \
             and final_info is not None:
         rs_ = ", ".join(f"class {d_['cls']} {d_['r']:.2f}" for d_ in repro["pairs"])
         report.setdefault("warnings", []).append(
-            f"the class split is not tested by the half sets: both half sets were assigned to classes against shared "
-            f"references to {float(s.start_res_a):g} A, so differences coarser than that cannot be checked; beyond "
-            f"{repro['band_a'][0]:g} A the half sets' class maps differ with r = {rs_} (a difference only at lower "
-            f"resolution reads ~0 here). Check the split with a Class3D half-set check (check_halves)")
+            f"the classes are not reproduced by the half sets on their own: each half set classified alone gives class "
+            f"maps whose differences correlate r = {rs_} with the other's (a real difference between particles: r well "
+            f"above {REPRO_MIN:g}; a split of one population by noise: ~0); try fewer classes")
     elif repro is not None and repro["pairs"] and repro["reproduced"] < min(2, len(repro["pairs"])):
         rs_ = ", ".join(f"class {d_['cls']} {d_['r']:.2f}" for d_ in repro["pairs"])
         report.setdefault("warnings", []).append(

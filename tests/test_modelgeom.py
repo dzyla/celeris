@@ -78,6 +78,92 @@ def test_kinds():
     assert run("return Array.from(G.kinds(D));", trace(atoms)) == [0, 1, 2, 3, 4, 5]
 
 
+def test_ligands_shown_and_listed_per_chain():
+    """A bound inhibitor after its chain's TER (YRE 301 in chain L, as a refined 20S proteasome has it): shown from the
+    start (a few ligands), unless the user's remembered choice says otherwise; named on the chain's chip, with ions,
+    never waters; a lone ion alone does not turn Ligands on."""
+    prot = [(f"L:{i}:ALA", "C", 3.8 * i, 0, 0, True) for i in range(1, 6)]
+    yre = [("L:301:YRE", e, 3.8 * k, 6, 0, False) for k, e in enumerate("CCNO", 1)]
+    other = [("Z:1:GLY", "C", 0, 20, 0, True), ("Z:2:GLY", "C", 3.8, 20, 0, True), ("Z:301:YRE", "C", 0, 26, 0, False),
+             ("Z:301:YRE", "N", 1.4, 26, 0, False), ("Z:401:MG", "MG", 5, 26, 0, False), ("Z:501:HOH", "O", 9, 26, 0, False)]
+    T = trace(prot + yre + other)
+    out = run("""const k = G.kinds(D), L = G.chainLigands(D, k);
+      return {res: G.ligandResidues(D, k), resIons: G.ligandResidues(D, k, true), auto: G.ligandsShown(D, k), on: G.ligandsShown(D, k, '1'),
+              off: G.ligandsShown(D, k, '0'), few: G.ligandsShown(D, k, null, 1), L: L.L.map(x => [x.ti, x.name, x.num]),
+              Z: L.Z.map(x => x.name), text: G.ligandText(L.L), textZ: G.ligandText(L.Z, 1), none: G.ligandText([]),
+              kinds: [G.isLigandKind(G.LIGAND), G.isLigandKind(G.SUGAR), G.isLigandKind(G.ION), G.isLigandKind(G.ION, false), G.isLigandKind(G.WATER), G.isLigandKind(G.PROTEIN)]};""", T)
+    assert out["res"] == [5, 8] and out["resIons"] == [5, 8, 9]
+    assert out["auto"] is True and out["on"] is True and out["off"] is False and out["few"] is False   # (2 ligands > max 1)
+    assert out["L"] == [[5, "YRE", "301"]] and out["Z"] == ["YRE", "MG"]
+    assert out["text"] == "YRE 301" and out["textZ"] == "YRE 301 + 1 more" and out["none"] == ""
+    assert out["kinds"] == [True, True, True, False, False, False]
+    ions = trace(prot + [("L:401:MG", "MG", 5, 6, 0, False), ("L:501:HOH", "O", 9, 6, 0, False)])
+    assert run("const k = G.kinds(D); return [G.ligandsShown(D, k), G.ligandsShown(D, k, '1'), G.chainLigands(D, k).L.length];", ions) == [False, True, 1]
+    assert run("return G.ligandsShown(D, G.kinds(D));", trace(prot)) is False
+
+
+def test_sequence_tail_ligands_ions_waters():
+    """Every residue of a chain is on the sequence line: after the polymer, its ligands and sugars (file order), then its
+    ions, then its waters; more than WATERS_GROUPED waters are one cell until expanded, a few are shown one by one; a
+    chain with ligands only has its own line; a residue the polymer line left out goes with the ligands."""
+    prot = [(f"A:{i}:ALA", "C", 3.8 * i, 0, 0, True) for i in range(1, 5)]
+    het = [("A:401:MG", "MG", 0, 6, 0, False)]                                   # (an ion before the ligand in the file)
+    het += [("A:301:YRE", e, 3.8 * k, 8, 0, False) for k, e in enumerate("CCNO", 1)]
+    het += [(f"A:{500 + i}:HOH", "O", 2.0 * i, 12, 0, False) for i in range(3)]
+    het += [("A:302:NAG", e, 3.8 * k, 10, 0, False) for k, e in enumerate("CCOO", 1)]
+    het += [(f"A:{600 + i}:HOH", "O", 2.0 * i, 14, 0, False) for i in range(22)]   # (25 waters in all)
+    lig = [("X:1:ATP", e, 3.8 * k, 30, 0, False) for k, e in enumerate("CNOP", 1)] + [("X:2:MG", "MG", 0, 32, 0, False),
+           ("X:3:HOH", "O", 3, 32, 0, False)]
+    few = [("B:1:GLY", "C", 0, 40, 0, True), ("B:2:GLY", "C", 3.8, 40, 0, True), ("B:9:HOH", "O", 0, 44, 0, False),
+           ("B:8:HOH", "O", 3, 44, 0, False), ("B:7:ZN", "ZN", 6, 44, 0, False)]
+    T = trace(prot + het + lig + few)
+    out = run("""const k = G.kinds(D), t = G.chainTail(D, k), A = G.tailCells(t.A), Aopen = G.tailCells(t.A, true);
+      const lbl = c => c.group ? `${c.name} x${c.n}` : `${c.name} ${c.num}`;
+      return {keys: Object.keys(t).sort(), A: A.map(lbl), grp: A[A.length - 1], open: Aopen.map(lbl), B: G.tailCells(t.B).map(lbl),
+              X: G.tailCells(t.X).map(lbl), max: G.WATERS_GROUPED, at3: G.tailCells(t.A, false, 30).length,
+              only: G.tailChains(t, ['A', 'B']), none: G.tailChains(t, ['A', 'B', 'X']),
+              textA: G.tailText(t.A), textX: G.tailText(t.X, false), textB: G.tailText(t.B, false), empty: G.tailText([]),
+              left: G.tailCells(G.chainTail(D, k, new Set([0, 1, 2])).A).slice(0, 2).map(lbl)};""", T)
+    assert out["keys"] == ["A", "B", "X"] and out["max"] == 20
+    assert out["A"] == ["YRE 301", "NAG 302", "MG 401", "HOH x25"]                # ligands and sugars, ions, waters
+    assert out["grp"]["group"] is True and out["grp"]["n"] == 25 and len(out["grp"]["members"]) == 25
+    assert out["grp"]["ti"] == out["grp"]["members"][0]
+    assert out["open"][:3] == ["YRE 301", "NAG 302", "MG 401"] and out["open"][3:6] == ["HOH 500", "HOH 501", "HOH 502"]
+    assert len(out["open"]) == 28 and out["at3"] == 28                          # (expanded, or under the threshold)
+    assert out["B"] == ["ZN 7", "HOH 9", "HOH 8"]                                # a few waters one by one, in file order
+    assert out["X"] == ["ATP 1", "MG 2", "HOH 3"]
+    assert out["only"] == ["X"] and out["none"] == []
+    assert out["textA"] == "YRE 301, NAG 302, 1 ion, 25 waters" and out["textX"] == "1 ligand, 1 ion, 1 water"
+    assert out["textB"] == "1 ion, 2 waters" and out["empty"] == ""
+    assert out["left"] == ["ALA 4", "YRE 301"]                                   # (not on the polymer line: in the tail)
+
+
+def test_exemplar_deletes_only_the_displayed_range():
+    """Run Exemplar's range and delete handlers with interleaved ligands, water and ion in file order."""
+    atoms = [("A:1:ALA", "C", 0, 0, 0, True), ("A:301:ATP", "C", 1, 0, 0, False),
+             ("A:301:ATP", "O", 2, 0, 0, False), ("A:501:HOH", "O", 3, 0, 0, False),
+             ("A:401:MG", "MG", 4, 0, 0, False), ("A:302:YRE", "N", 5, 0, 0, False),
+             ("A:302:YRE", "C", 6, 0, 0, False)]
+    with open(os.path.join(os.path.dirname(JS), "exemplar.js"), encoding="utf-8") as f:
+        source = f.read()
+    handlers = source[source.index("  const rangeTo ="):source.index("  let rangeSel =")]
+    handlers += source[source.index("  const deleteSelection ="):source.index("  const deleteChain =")]
+    got = run("""
+      const c = {trace: () => D}, MG = () => G, chainTail = ch => G.chainTail(D)[ch];
+      const chainOfR = k => D.residues.chain[k], chainList = () => [0, 1, 2, 3, 4];
+      const seqChains = () => loaded ? [{chain: 'A', residues: [{ti: 0}]}] : [];
+      let loaded = true;
+      let rsel, rangeSel, selTarget, selKind, loop, run;
+      const msg = () => {}, mode = 'build', ed = {deleteResidues: ids => ids};
+      const setScope = kind => { selTarget = rangeSel; selKind = kind; };
+    """ + handlers + """
+      return [[1, 4], [4, 1], [0, 4], [3, 2], [0, 4, false]].map(([a, b, ready = true]) => {
+        loaded = ready; rsel = a; rangeTo(b); return deleteSelection();
+      });
+    """, trace(atoms))
+    assert got == [[1, 4], [1, 4], [0, 1, 4], [3, 2], [0, 1, 4]]
+
+
 def test_segments_break_at_chain_and_gap():
     a = strand("A", 4) + strand("A", 3, start=20, x=50.0) + strand("B", 2, y=30.0)
     assert run("return G.segments(D).map(s => s.length);", trace(a)) == [4, 3, 2]

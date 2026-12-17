@@ -294,7 +294,7 @@ def backproject(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, half: 
     ops = ab.symmetry_ops(sym).to(dev)
     sym_after = len(ops) > 1 and pad >= 2 and ab.SYM_RESAMPLE
     kmax = b / 2 - 1
-    bp_n = int(max(64, min(2048, 2e8 // (b * (b // 2 + 1) * 8))))
+    bp_n = ab.backprojection_batch(b, dev)
     half = torch.as_tensor(half).long().cpu()
     weight = torch.ones(n) if weight is None else torch.as_tensor(weight).float().cpu()
     cp = clf.ctf_p if ctf_p is None else torch.as_tensor(ctf_p).float()
@@ -319,7 +319,7 @@ def backproject(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, half: 
         # (fewer images a step when the GPU is nearly full - CtfRefine's Ewald check beside its half maps: ~12 image
         # spectra of temporaries per image, half the free memory, the cached blocks counted as free and not released:
         # Sieve's many calls keep their old path; the steps' sums are the same)
-        n_d = int(max(16, min(bp_n, 0.5 * ab._free(d, release=False) // (12 * b * (b // 2 + 1) * 8))))
+        n_d = min(bp_n, int(max(16, 0.5 * ab._free(d, release=False) // (12 * b * (b // 2 + 1) * 8))))
         for i in range(lo, hi, n_d):
             i2 = min(i + n_d, hi)
             x = clf._fetch(idx[i:i2], d, b)

@@ -95,6 +95,8 @@ The page large-refine-speed holds its values itself.
 | tm2d-heldout-comparison | 2D template matching on held-out images against exhaustive searches, Leopard-EM and cisTEM (protocol and deviations); scripts/tm2d_heldout.py (the profiling harness is not in the repository) | (none yet) |
 | tm2d-audit (section "Phase 3") | the low-rank sieve against the exact sieve | (in the page) |
 | empiar-10288-movies-to-map | EMPIAR-10288 (CB1–Gi) from 2,756 movies to a 2.85 Å map on one 4-GPU node | empiar-10288-movies-to-map |
+| modelmorph-path | ModelMorph along a simulated hinge (PDB 6CVM) through 40,000 simulated particles and Modes3D: a series along the mode and a path through binned mean coordinates, release 0.4.2 | modelmorph-path |
+| hetero-halfcheck-042 | HeteroRefine's half-set check of its final classes on known mixtures (synthetic m0-m4, h1, h2) and EMPIAR-10076, three seeds, release 0.4.2 | hetero-halfcheck-042 |
 
 ## Records of the release notes' known issues
 

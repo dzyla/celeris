@@ -231,9 +231,15 @@ search, each particle's class is chosen with the classes' populations as the pri
 the start classification's classes and the input poses are kept (`final_classes`). $K$ copies of one map
 differ by noise only, and the first comparison
 against them sorts the particles by that noise: on simulated mixtures at the true poses (40,000 particles, SNR 0.01)
-the start from copies gave ARI 0.000 - 0.006, and on EMPIAR-10076 0.603 (4 seeds). The start classification's half sets
-were assigned against shared references to `start_res_a`, so the class FSCs are selection-dependent and the half-set
-check cannot confirm classes that differ only at lower resolution.
+the start from copies gave ARI 0.000 - 0.006, and on EMPIAR-10076 0.603 (4 seeds). Started from classes, on four
+simulated mixtures of this kind and on EMPIAR-10076 (record heterogeneity, version 0.4.1, three seeds), the runs ended
+in the start classification's classes (labels agreeing with a Class3D run of the same seed for 99.2 - 100 % of the
+particles), at mean ARIs of 0.811, 0.827, 0.822 and 0.644 and 0.709. The start classification's half sets
+were assigned against shared references to `start_res_a`, so the class FSCs are selection-dependent. The half-set
+check of these classes is therefore the Class3D check: each half set is classified again on its own at `start_res_a`,
+and the class differences are correlated over every shell to that resolution. A pair of half-set classes counts
+for a final class only if both match it. Within each half, more than half the particles in each of the two
+classes must also belong to the other. A single matching pair cannot confirm a split.
 
 ## Which tool for which difference
 
@@ -243,24 +249,32 @@ EMPIAR-10204 (beta-galactosidase, 4,452 particles); their states are built from 
 differ only inside a mask; 50,000 particles per case; every method starts from one C1 Refine3D consensus of the
 particles, so the poses carry realistic errors. Scores are the ARI against the true states, mean of two seeds:
 
-| States (50 / 50 unless noted) | HeteroRefine | Bayes classifier with the true maps, at the consensus poses |
-|---|---|---|
-| a domain of 5 % of the mass absent | 0.002 | 0.449 |
-| 10 % absent | 0.005 | 0.679 |
-| 30 % absent | 0.842 | 0.941 |
-| a 3 % partner, bound in 20 % | 0.001 | 0.281 |
-| a 3 % partner, bound in 50 % | 0.000 | 0.258 |
-| a 7 % domain turned by 10° | 0.000 | 0.241 |
-| a 7 % domain turned by 15° | 0.006 | 0.493 |
+| States (50 / 50 unless noted) | Class3D, no mask | Class3D, mask (subtract on) | Class3D, mask, `sym_expand` D2 | HeteroRefine, `start` references | Bayes classifier with the true maps, at the consensus poses |
+|---|---|---|---|---|---|
+| a domain of 5 % of the mass absent | 0.224 | 0.408 | 0.435 | 0.002 | 0.449 |
+| 10 % absent | 0.576 | 0.641 | 0.788 | 0.005 | 0.679 |
+| 30 % absent | 0.937 | 0.921 | 0.959 | 0.842 | 0.941 |
+| a 3 % partner, bound in 20 % | 0.002 | 0.248 | 0.400 | 0.001 | 0.281 |
+| a 3 % partner, bound in 50 % | 0.001 | 0.216 | 0.149 | 0.000 | 0.258 |
+| a 7 % domain turned by 10° | 0.081 | 0.241 | 0.292 | 0.000 | 0.241 |
+| a 7 % domain turned by 15° | 0.437 | 0.495 | 0.604 | 0.006 | 0.493 |
 
-What the comparison shows:
+The Class3D columns are of version 0.4.1 (one RTX 4500 Ada GPU; 28 - 106 s per run). With `sym_expand` a particle
+is counted in the rarest class among the classes of its four copies. What the comparison shows:
 
-- **The consensus poses limit a small region.** With the true poses the same Bayes classifier reaches 0.78 to 0.92
-  on the 5 and 10 % absent-domain cases; a sub-degree pose error of the whole particle is large next to the difference of a 3 to 7 %
+- **Masked Class3D with subtraction is the tool for a small, known region.** It is within 0.05 of the Bayes
+  classifier given the true maps at the same poses on every case: what limits it is the precision of the consensus
+  poses, not the classifier. With the true poses the same Bayes classifier reaches 0.78 to 0.92 on the 5 and 10 %
+  absent-domain cases; a sub-degree pose error of the whole particle is large next to the difference of a 3 to 7 %
   region.
+- **Subtraction matters.** With the mask but `subtract` off, the classification put about 1 % of the particles in one
+  class (partner in 20 %: ARI 0.021 and 0.024 against 0.248; turned by 10°: 0.000 in both seeds against 0.241).
 - **A particle of higher symmetry refined in C1** may have its odd region aligned at another symmetry copy (8 to 62 %
   of the asymmetric state's particles here); classifying the copies (`sym_expand`) is meant for this case.
-- **HeteroRefine does not find small masked differences.** Started from $K$ copies of the consensus, it stayed at
+  It raised the ARI on the absent and turned domains and on the partner bound in 20 % of the particles, and lowered it
+  on the partner bound in 50 % (0.149 against 0.216).
+- **HeteroRefine does not find small masked differences.** Started from $K$ copies of the consensus as references
+  (`start` references), it stayed at
   ARI 0.006 or below on every case but the 30 % domain (0.842), and also on a 5° turn of the domain. Given the focus
   mask as its refinement mask it does no better (0.009 to 0.668), because the same mask then also drives the
   alignment, and the region alone cannot align the particle. Its own half-set check reports these splits as noise.
@@ -269,13 +283,18 @@ What the comparison shows:
 - **RELION 4.0's masked classification without alignment** (Kimanius et al. 2021) on the same particles, mask and
   consensus reached 0.601 on the 10 % domain, 0.941 on the 30 % domain and 0.477 on the 15° turn, and emptied one
   class to 0.6 to 1.5 % of the particles on the 5 % domain, both partner cases, the 5° turn and a one-state control
-  (K 2).
+  (K 2). On that control masked Class3D put 3.7 % and 44 % of the particles in a second class (two seeds); its
+  half-set check read r 0.01 and 0.04 and the job warned that the classes were not reproduced, and each half set
+  classified from its own consensus agreed with the full run at ARI 0.07 and 0.11.
 
 On public data:
 
 - **EMPIAR-10076** (bacterial ribosome assembly intermediates; 80,509 particles with five published classes of 1.8 to
-  37 %, published consensus poses, K 5): HeteroRefine agreed with the published classes with an ARI of 0.658 and
-  missed the 1.8 % class (recall 0.01); RELION 4.0 with a mask on the varying region reached 0.711.
+  37 %, published consensus poses, K 5): Class3D without a mask agreed with the published classes with an ARI of 0.720
+  and 0.683 (two seeds, version 0.4.1), with a mask on the varying region 0.682 and 0.680; HeteroRefine 0.658 and
+  RELION 4.0 with the mask 0.711. Masked Class3D finds the 1.8 % class in both seeds (recall 0.94 at precision
+  0.14) and Class3D without a mask in one of two (in the other it is merged, recall 0.03); HeteroRefine misses it
+  (recall 0.01). Where the classes differ by whole regions, the mask adds little.
 - **EMPIAR-10180** (pre-catalytic spliceosome, 139,715 particles, K 3, a mask on the SF3b region): no per-particle
   labels are published. HeteroRefine with the mask gave classes that carry no more information about the
   particles' published latent coordinates than their sizes do.
@@ -403,7 +422,7 @@ HeteroRefine (the refinement core's other settings are those of [[refine3d]]):
 | `soft` | off | Posterior-weighted classes, tempered: the final posteriors are proportional to $\exp(\ell / 2)$ of the log-likelihood $\ell$, softer than the full likelihood would make them. |
 | `mask` | auto | auto (a dynamic solvent mask per class), static, none, or one mask job for all classes. This mask is also the alignment mask: a focus mask here makes the region align the particle. |
 | `decoy_res_a` | 30 | The resolution beyond which a decoy's phases are randomised (Å). |
-| `check_halves` | on | Half-set reproducibility of the class differences, from the job's own half maps. |
+| `check_halves` | on | Half-set reproducibility of the class differences, from the job's own half maps; with `final_classes`, from each half set classified again on its own (the Class3D check). |
 | `class_refine_iters` | 0 | After the classification, refine each class alone for this many iterations at its own resolution. 0: off. |
 | `search_new` | off | Particles without a pose in the poses job join, with poses from the global search. |
 | `sym`, `drop_frac`, `seed` | C1, 0, 0 | Point group; share of worst-fitting particles left out of each reconstruction; seed of the noise added to repeated references. |
@@ -418,16 +437,24 @@ HeteroRefine (the refinement core's other settings are those of [[refine3d]]):
 - **Reproducibility** (`check_halves`): for each class the correlation $r$ between the two half sets' own class
   differences. A real difference comes back in both halves; a split of one population by noise does not. Classes
   with $r$ below 0.3 are flagged; when fewer than two classes pass, or when the job keeps two classes but a half set
-  on its own keeps only one, the job warns that the classes are noise. The limit 0.3 is a fixed rule, not a
-  calibrated significance test, and weak real differences can read below it.
+  on its own keeps only one, the job warns that the classes are noise. On simulated 30 / 70 two-state sets (40,000
+  particles at the true poses, three noise levels, K 2 and 4, three seeds, version 0.4.1) a state that the
+  classification found read $r$ 0.79 to 0.94 (with K 4, the noise splits beside it 0.06 to 0.09); one-state sets read
+  $r$ 0.06 or less; where the classification missed the state (the highest noise, or K 4 at the middle one) the check
+  read 0.27 or less. On the mixtures of record heterogeneity (40,000 simulated beta-galactosidase particles, SNR 0.01,
+  version 0.4.1, three seeds) it read 0.43 to 0.44 for both classes of an 80 / 20 mixture and 0.000 to 0.013 on the
+  one-state control, where Class3D had put 8 to 12 % of the particles in a second class; it also read 0.24 for a real
+  10 % state that Class3D had found with a recall of 0.62. The limit 0.3 is an empirical rule placed between these
+  simulated one-state and two-state values, not a calibrated significance test, and weak real differences can read
+  below it.
+  The independent classifications are skipped if either half has fewer rows than requested classes or fewer than
+  40 rows, the minimum for two classes of at least 20 rows each. In this case the check reports that
+  reproducibility was not measured.
 - **The check and the mask.** With a focus mask and `subtract` on, both half runs subtract the same consensus, made
   from all particles, so their agreement is not fully independent and can read high for a split that a truly
-  independent test rejects. To test a masked result, refine and classify each half set from its own consensus, or
+  independent test rejects (on the simulated focused one-state control the check read r 0.01 and 0.04; that is one
+  control, not a bound). To test a masked result, refine and classify each half set from its own consensus, or
   repeat the job with another seed and compare.
-- **HeteroRefine's check** is computed from its own half maps (each half set is classified against its own
-  references) beyond the start resolution, with no extra run; decoys are left out of it. On a simulated C4 particle
-  (8,000 particles, 30 % without its four ligands) it read $r$ 0.61 at SNR 0.1 and 0.33 at SNR 0.02, and 0.00 on a
-  one-state set of the same size, where the job warned.
 - **Median largest posterior** below 0.6 means the classes are hardly distinguishable at this resolution or in this
   mask. High posteriors alone prove nothing: hard classification makes them high even for noise splits.
 - **Figures**: map_views.png (projections and sections per class, not masked, with each class's mask outlined;

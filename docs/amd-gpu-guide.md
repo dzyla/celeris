@@ -21,9 +21,10 @@ release's Refine3D defaults (record
 
 ## 1. Installation
 
-The release installer ([installation guide](install.md)) chooses the `rocm7.1` build on Linux when the
-GPU's architecture is in that build's list; for another AMD GPU, and for any AMD GPU on Windows (PyTorch publishes no
-AMD GPU build for Windows), it names the GPU and offers the CPU build instead. The manual installation follows.
+On Linux the [release installer](install.md) chooses the `rocm7.1` build for supported AMD GPUs and
+[tries a compatible architecture](portability.md#small-devices-64-bit-arm-boards-nvidia-jetson-amd-integrated-graphics)
+for some integrated GPUs. If the automatically selected build fails its test, the installer offers to install
+and test CPU PyTorch. It proceeds automatically with `--yes` or an unvalidated GPU. On Windows with only AMD graphics, it goes straight to the CPU build. The manual Linux installation follows.
 
 PyTorch publishes ROCm wheels per ROCm release. A wheel built for a newer ROCm release than the node's driver stack
 works as long as its architecture list contains the GPU (the wheels carry their own ROCm user-space libraries):

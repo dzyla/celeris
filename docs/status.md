@@ -107,6 +107,8 @@ RELION / cryoSPARC file exchange are the parts used and measured most. The follo
 
 ## Measured gaps to cryoSPARC and Phenix
 
+CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 ### Filtered half maps in cryoSPARC NU refinement
 
 In cryoSPARC v5.0.6 the half maps of a non-uniform (NU) refinement

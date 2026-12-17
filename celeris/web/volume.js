@@ -4594,8 +4594,13 @@ ${PAL_GLSL}  vec3 regionHue(float c) {      // a region's colour (8-bit value k:
     });
     canvas.addEventListener('contextmenu', e => e.preventDefault());
     canvas.addEventListener('wheel', e => { e.preventDefault(); st.dist = Math.min(6, Math.max(MIN_DIST, st.dist * Math.exp(e.deltaY * 0.001))); st.zoomed = true; moving(); redraw(); }, {passive: false});
-    // the home distance for the view's shape: the particle framed by the view's height, or by its width when the view is
-    // narrower than tall (a side panel and the Rendering drawer beside it: the map was cut at both sides)
+    // A frame switch refits the camera. A reload (e.g. changing the level or detail) keeps a manual zoom.
+    function frameHome(head) {
+      const rule = head.frame?.rule;
+      if (st.head && st.head.frame?.rule === rule && !st.head.preview) return;
+      if (st.head && st.head.frame?.rule !== rule) st.zoomed = false;
+      st.home = rule === 'box' || !head.extent ? 1.9 : Math.min(1.9, Math.max(0.6, 1.25 * head.extent));
+    }
     // the home distance: a view (side by side: a tile, as the draw lays them out) narrower than tall framed by its width
     const homeDist = () => {
       const w = Math.max(1, canvas.clientWidth || 1), h = Math.max(1, canvas.clientHeight || 1), m = st.multi;
@@ -4651,7 +4656,7 @@ ${PAL_GLSL}  vec3 regionHue(float c) {      // a region's colour (8-bit value k:
         st.texC = head.color ? tex(1, new Uint8Array(ab, 4 + n + size, size), head.shape) : null;
         st.maskData = head.mask ? new Uint8Array(ab, 4 + n + size * (head.color ? 2 : 1), size) : null;
         st.texM = st.maskData ? tex(2, st.maskData, head.shape) : null;
-        if (!st.head && head.extent) st.home = Math.min(1.9, Math.max(0.6, 1.25 * head.extent));   // frame the particle
+        frameHome(head);
         st.head = head; st.oIso = -1;               // the old occupancy belongs to another map
         if (head.color) this.setColorRange(head.color.min, head.color.max);
         if (st.home && !st.zoomed) st.dist = homeDist();
@@ -4690,7 +4695,7 @@ ${PAL_GLSL}  vec3 regionHue(float c) {      // a region's colour (8-bit value k:
         if (head.kind === 'diff') st.multi.mode = 'diff';
         else if (head.kind === 'linear') st.multi.mode = 'linear';
         else if (st.multi.mode === 'diff' || st.multi.mode === 'linear') st.multi.mode = 'all';
-        if (!st.head && head.extent) st.home = Math.min(1.9, Math.max(0.6, 1.25 * head.extent));
+        frameHome(head);
         st.head = Object.assign({}, head, {min: 0, max: 1, level: 0.5}); st.oIso = -1; st.oKey = '';
         dropTileOcc();                            // (other maps: per-tile occupancies of the last comparison are stale)
         if (st.home && !st.zoomed) st.dist = homeDist();
@@ -4725,7 +4730,7 @@ ${PAL_GLSL}  vec3 regionHue(float c) {      // a region's colour (8-bit value k:
         st.data = new Uint8Array(size); st.data0 = null;
         mixFrames();
         st.texV = tex(0, st.data, sh);
-        if (!st.head && head.extent) st.home = Math.min(1.9, Math.max(0.6, 1.25 * head.extent));
+        frameHome(head);
         st.head = Object.assign({}, head, {min: head.lo[0], max: head.hi[0], level: head.levels[0], levels: {clean: head.levels[0]},
                                            name: `${head.n} frames`, frames: head.n, frame_levels: head.levels, frame_names: head.names});
         st.oIso = -1; st.oKey = '';

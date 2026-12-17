@@ -360,11 +360,12 @@ def class_files(job, r: Class3DResult, k: int, report: bool, apix: float, diamet
 
 REPRO_MIN = 0.3           # a class whose difference from the mean correlates less than this between the half sets'
                           # own classifications is not reproduced
+REPRO_MIN_ROWS = 20       # minimum per class within each half set
 
 
 def half_reproducibility(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, K: int, res_a: float,
                          half: torch.Tensor, seed: int = 0, log=print, rows: torch.Tensor | None = None,
-                         final_box: int | None = None, **kw) -> dict:
+                         final_box: int | None = None, labels=None, **kw) -> dict:
     """Do the classes come back from independent particles? Each gold-standard half set is classified on its own (same
     settings, its own references: no particle of one half is in the other's), and each half's class maps, minus that
     half's mean map, are correlated with the other half's in the particle's sphere up to res_a; classes are matched
@@ -372,20 +373,31 @@ def half_reproducibility(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tenso
     high signal); a split of one population by noise does not: hard classification can freeze a first partition
     (each particle is part of the class reference it is compared with), so the maps of a noise split differ by more
     than random halves would and the posteriors read confident - the main run alone cannot tell. Returns per half-class
-    pair (sorted by share) r and both shares, and the number of classes with r >= REPRO_MIN. rows (symmetry-expanded
+    pair (sorted by share) r and both shares, and the number of classes with r >= REPRO_MIN (None when a half set
+    is too small for the check). rows (symmetry-expanded
     classification, as classify's): the particle of each row, A and t per row; a row is in its particle's half, so
     every copy of a particle is classified in the same half run (the copies share the particle's noise). final_box:
     the main run's box (default clf.bmax); the half runs never work at a larger one - the main run's box may be
     capped by the GPU's memory (`working_box`), and 2 (box_a / res_a + 6) can exceed even the particles' box (a
-    1024 A box at 6 A: 354 px, where the job had capped 320 to 276 and the half check ran out of memory)."""
+    1024 A box at 6 A: 354 px, where the job had capped 320 to 276 and the half check ran out of memory). labels
+    (per row, 0-based: a classification of all the particles, e.g. HeteroRefine's final classes): keep only pairs
+    matched to the same final class (cls, 1-based) by majority overlap in both directions in each half."""
     from dataclasses import replace
     from scipy.optimize import linear_sum_assignment
     half = torch.as_tensor(half).long().cpu()
     bi = min(2 * math.ceil(clf.box_a / res_a + 6), int(final_box or clf.bmax))
     quiet = lambda *a: None                                         # noqa: E731
     hel = kw.pop("helical", None)
-    runs = []
+    runs, rsels = [], []
     rows = None if rows is None else torch.as_tensor(rows).long().cpu()
+    # The check needs one row per requested class and two classes large enough to compare in each half.
+    smallest = int(torch.bincount(half if rows is None else half[rows], minlength=2).min())
+    required = max(K, 2 * REPRO_MIN_ROWS)
+    if smallest < required:
+        note = (f"class reproducibility was not measured because the smaller half set has {smallest} "
+                f"{'copies' if rows is not None else 'particles'} and the check needs at least {required} per half")
+        log(f"[class3d] {note}")
+        return dict(pairs=[], reproduced=None, note=note)
     for h in (0, 1):
         sel = torch.nonzero(half == h).squeeze(1)
         rows_h, rsel = None, sel
@@ -407,8 +419,9 @@ def half_reproducibility(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tenso
         r = classify(clf, idx[sel], A[rsel], t[rsel], K, res_a, rows=rows_h, seed=seed + 1000 + h, final_box=bi,
                      log=quiet, helical=hh, **dict(kw_h, live=False))
         cnt = torch.bincount(r.z, minlength=K).float()
-        live = [k for k in range(K) if r.maps[k] is not None and cnt[k] >= max(20, 0.005 * len(rsel))]
+        live = [k for k in range(K) if r.maps[k] is not None and cnt[k] >= max(REPRO_MIN_ROWS, 0.005 * len(rsel))]
         runs.append((r, cnt / cnt.sum(), live))
+        rsels.append(rsel)
         log(f"[class3d] half set {h + 1} on its own: " + ", ".join(f"{int(c)}" for c in cnt.tolist()) +
             f" {'copies' if rows is not None else 'particles'} in {r.iterations} iterations")
     dev = gpu.default()
@@ -435,9 +448,25 @@ def half_reproducibility(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tenso
             nrm = ((a.abs() ** 2).sum().sqrt() * (b.abs() ** 2).sum().sqrt()).clamp_min(1e-30)
             C[i, j] = float((a.conj() * b).real.sum() / nrm)
     ii, jj = linear_sum_assignment(-C)
-    pairs = sorted((dict(r=round(float(C[i, j]), 3), share_half1=round(float(w0[l0[i]]), 4),
-                         share_half2=round(float(w1[l1[j]]), 4)) for i, j in zip(ii, jj)),
-                   key=lambda d: -(d["share_half1"] + d["share_half2"]))
+    pairs = [dict(r=round(float(C[i, j]), 3), share_half1=round(float(w0[l0[i]]), 4),
+                  share_half2=round(float(w1[l1[j]]), 4)) for i, j in zip(ii, jj)]
+    if labels is not None:
+        from .tomo_class3d import tie_classes
+        lab = np.asarray(labels)
+        kl = max(K, int(lab.max()) + 1)
+        ties = [tie_classes(r.z.cpu(), lab[sel.numpy()], kl) for (r, _, _), sel in zip(runs, rsels)]
+        for pair, i, j in zip(pairs, ii, jj):
+            c = ties[0].get(l0[i])
+            if c is not None and c == ties[1].get(l1[j]):
+                pair["cls"] = c + 1
+        pairs = [p for p in pairs if "cls" in p]
+        if len(pairs) < 2:
+            out["note"] = ("the split is unconfirmed because fewer than two final classes match a pair by majority "
+                           "overlap in both half sets")
+            log(f"[class3d] {out['note']}")
+            if not pairs:
+                return out
+    pairs = sorted(pairs, key=lambda d: -(d["share_half1"] + d["share_half2"]))
     out.update(pairs=pairs, reproduced=sum(d["r"] >= REPRO_MIN for d in pairs))
     log("[class3d] class differences between the half sets' own classifications: " + ", ".join(
         f"r {d['r']:.2f} ({d['share_half1'] * 100:.0f} / {d['share_half2'] * 100:.0f} %)" for d in pairs) +
@@ -1366,7 +1395,7 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
             break
         if live:
             _live("class3d", it, n_iter, [refs[k] for k in range(K)], res, box_a / be, counts=pops, fsc=list(live_fsc),
-                  box_a=box_a, poses=A)
+                  box_a=box_a, poses=A, extra=dict(envelope_a=float(diam)))
         if fold_ctx is not None:     # (the E-step uses the folds' references: K fewer maps held through it)
             refs = None
     refs = fold_ctx = None
@@ -1416,7 +1445,7 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
         for k in range(K)) + f" ({since(t0):.1f}s)")
     if live:        # (no resolution: res_f is the sphere's, not what the job reports)
         _live("class3d", it, it, [m if m is not None else torch.zeros((bf,) * 3) for m in maps], [None] * K,
-              box_a / bf, counts=torch.bincount(z, minlength=K).tolist())
+              box_a / bf, counts=torch.bincount(z, minlength=K).tolist(), extra=dict(envelope_a=float(diam)))
     return Class3DResult(z=z.cpu(), post=post.cpu(), A=Az.cpu(), fit=fit.cpu(), maps=maps, halves=halves, fsc=fscs,
                          res=res_f, history=history, box=bf, box_iter=be, iterations=it, converged=converged,
                          envelope=mapm.cpu())
@@ -2018,7 +2047,9 @@ def run_class3d(project, job, log=print) -> dict:
     if K > 1 and len(big) < 2:
         warnings.append(f"only {len(big)} class(es) kept more than {min_n} particles: no heterogeneity found at "
                         f"{s.res_a:g} Å with these settings")
-    if repro is not None and not repro["pairs"] and len(big) >= 2:
+    if repro is not None and repro.get("note"):
+        warnings.append(repro["note"])
+    elif repro is not None and not repro["pairs"] and len(big) >= 2:
         warnings.append(f"the classes are not reproduced by the half sets on their own: each half set classified alone "
                         f"keeps {repro.get('classes_half1', 0)} / {repro.get('classes_half2', 0)} classes, so no class "
                         f"difference comes back from both. The split is not in the data at {s.res_a:g} A in this mask: "
@@ -2045,7 +2076,7 @@ def run_class3d(project, job, log=print) -> dict:
         if "resolution_a" in sr:
             row.update(sharpened_resolution_a=sr["resolution_a"], b_factor=sr["b_factor"])
     hist = class_outputs(job, r.history, table, tag)
-    summ = dict(particles=int(n), rows=int(n_rows), duplicates_removed=n_dup,
+    summ = dict(particles=int(n), rows=int(n_rows), duplicates_removed=n_dup, envelope_a=mask_diameter(clf),
                 duplicate_distance_a=round(dist, 1), sym=s.sym, sym_expand=s.sym_expand.upper() or None,
                 res_a=s.res_a, reg_t=s.reg_t, mask=s.mask or None, subtract=bool(focus is not None and s.subtract),
                 init=s.init, soft=s.soft, class_priors=s.class_priors, priors_equal=not priors,

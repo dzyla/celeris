@@ -106,7 +106,9 @@ scripts/csbench_celeris.py --arms refine (Celeris defaults, mask auto) on the re
 | Mean map-model FSC 4.0-3.0 A (per-map docking; dock once) | 0.696 (0.698) | - | 0.690 |
 | RELION's Refine3D 3 in the same tool | 2.95 (2.924), map-model 0.683 (0.682) | - | 2.95 (2.93), 0.683 |
 
-Time ratio against RELION's 667.5 s: 24.4x (run 1) / 19.6x (run 2), against the record's 35.9x. The matched refinement is
+Time ratio against RELION's 667.5 s (its job time): 24.4x (run 1) / 19.6x (run 2) against Celeris's job times, against
+the record's 35.9x (also job time); against Celeris's wall times 23.7x / 18.9x. Rounded: 20-24x by job time, 19-24x by
+wall time. The matched refinement is
 slower than the record by 9-16 s (one more iteration, and slower per iteration); not investigated further here.
 
 ## Files

@@ -59,6 +59,7 @@ encloses 1.55 M Å³, the tutorial's MaskCreate mask 1.28 M Å³ (21 % more solv
    64 % flipped), astigmatism angles are mirrored (median difference 30° as is, 2° with flip_y), and a
    reference of known hand would not fit. De novo maps take an arbitrary hand either way. The default is False
    (file row order): agreement with cryoSPARC on EMPIAR-10025 suggests that cryoSPARC reads TIFF frames as stored.
+   CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
 2. **Frame of reference of motion correction.** Celeris's shifts are relative to the frame average, RELION's to
    frame 1; particle coordinates differ by the mean drift (6.6 Å median here). Not an error; matters for exporting
    to RELION polishing and for comparing coordinates.

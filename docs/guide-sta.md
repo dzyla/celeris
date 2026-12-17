@@ -1703,6 +1703,20 @@ comparing their tilt images with each class's map up to `res_a` (0: twice the re
 refinement's mask. Set the symmetry as in the refinement. Each class gets its own map, half maps and FSC; classes.png
 shows them side by side.
 
+*Start from* (`init`) defaults to *Random classes*. Each particle starts in a random class determined by `seed`.
+The *Variability* option fits a Gaussian mixture to the particles' coordinates along the main directions of
+variability. All tilt images of a particle share the same coordinates.
+
+On EMPIAR-10164 (7,395 particles, three classes, seeds 0 and 1), both starts gave the same main split. Only
+*Random classes* reproduced the third class in both half sets. It held 413 or 922 particles with *Random classes*
+and 223 or 38 with *Variability*. With the half-set check, 25 iterations on one RTX 4500 Ada took 80 – 83 s per
+job with *Random classes* and 136 – 161 s with *Variability*.
+
+On simulated tilt series at low
+signal (noise three times the projections' standard deviation per pixel, two states), *Variability* recovered a
+minority of one quarter in both half sets in 9 of 9 runs, against 1 of 9 for *Random classes*. The wiki page
+gives the full comparison.
+
 With *Check against the half sets* (`check_halves`, on by default) each half set is also classified on its own, and
 the job reports whether the classes come back from independent particles. A classification always produces classes
 that look different, even of one population; when they do not come back in both halves the job warns that they may
@@ -1720,7 +1734,31 @@ starts from those particles' poses.
 
 ## Modes of variation of subtomograms
 
-Modes3D (modes of variation) on subtomogram particles is not available in this version.
+**Modes3D (modes of variation)** (`Modes3D`, [wiki page](/docs/wiki/modes3d)) with *Particles* = a **Subtomogram
+refinement**, a **Reconstruct subtomograms** job, a **Subtomogram 3D classification** or a Select of one finds the main
+ways the density differs between the particles at their refined poses (the poses are that job's). Each tilt image of a
+particle is compared with the mean map at its own orientation, CTF and dose weight, and all images of a particle share
+one coordinate along each mode: the covariance of the density is estimated from the products of the particle's image
+coefficients, those between two different tilt images included, whose noise is independent. The modes are the
+covariance's leading eigenvectors, and each particle's coordinates follow from one least-squares solve on them, as for
+single particles. *Tilt images per particle* (`tilt_images`, default 0 = all) keeps each particle's n images nearest 0°
+instead; 1 treats each particle as one image.
+
+Set `n_modes`, `filter_res_a` (coarser than the refinement: differences between particles are found at low resolution)
+and the symmetry as for single particles; keep `half_check` on: each half set is solved alone and a mode counts only
+when it comes back in both (half-set |cc| at or above 0.5). A finished job opens like a single-particle Modes3D: the
+volume explorer (its lasso makes a Select that a **Subtomogram refinement** or **Reconstruct subtomograms** takes),
+**Variability maps & clusters** (bins and clusters reconstructed from the tilt stacks with half maps), and the
+artefact check, which compares each mode with the tilt series, defocus, depth, number of tilt images, viewing direction
+at the lowest tilt (where the missing wedge lies), pose fit, contrast scale and half set.
+
+On simulated tilt series (121 particles × 31 tilts at 6 Å per pixel, a domain moved by up to ±18 Å, noise three times
+the projections' standard deviation per pixel) the coordinates of mode 1 correlated with the true displacement at
+0.978 – 0.983 and the mode reproduced between the half sets (|cc| 0.66 – 0.75) with all tilts; from each particle's
+image nearest 0° alone the correlation was 0.45 – 0.65 and the mode did not reproduce (|cc| ≤ 0.07). Particles without
+heterogeneity gave no reproducible mode (largest |cc| 0.04 – 0.24 at noise 1 to 6). The wiki page lists the full
+set of measurements, and those on EMPIAR-10164 (the tutorial data), whose particles vary reproducibly with all their
+tilt images and not with one image each, part of it following the viewing geometry, which the artefact check reports.
 
 ## Place molecules
 

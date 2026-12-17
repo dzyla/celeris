@@ -69,7 +69,8 @@ def test_masked_views_are_zero_outside_the_mask():
 
 def test_refinement_report_writes_both_files(tmp_path):
     v, mask = _map_and_mask()
-    _report(tmp_path, [v * mask], [mask], nomask=[v])
+    report = _report(tmp_path, [v * mask], [mask], nomask=[v])
+    assert report["envelope_a"] == 60.0
     for f in ("map_views.png", "map_views_masked.png", "map_views.plot.json", "map_views_masked.plot.json"):
         assert os.path.exists(tmp_path / f), f
     plain = json.load(open(tmp_path / "map_views.plot.json", encoding="utf-8"))

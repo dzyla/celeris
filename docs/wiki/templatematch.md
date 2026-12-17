@@ -257,7 +257,26 @@ stringently selected picks, it recovered ATP and a deleted helical turn left out
 positives, the default score (`unwrapped_score`) let 9 such picks through beside the 8 particles found, and a region absent from
 the template read 0.20 - 0.23 of the plain map's density in the omit composite (box-cut score: below 0), so check close pairs of picks before reading density in an omitted region.
 
+## During data collection
+
+In a [[live]] session the Pick stage can run TemplateMatch continuously on either route. It searches each
+micrograph that passes the micrograph gate, saves its candidates and poses, and waits for more micrographs.
+[[extract]] can read the picks as soon as each micrograph is complete. Pausing suspends new work. Resuming keeps
+the completed micrographs, and at the end of collection the picker finishes the remaining input.
+
+A threshold change updates the kept picks on the same job from stored candidates. Subsequent micrographs use
+the changed threshold. Choose *Apply to all and re-extract* if the particles already extracted should also reflect
+the change. The Pick card shows the latest pick overlay and the counts as the search progresses.
+
+Choose *Template poses* to use the matching poses directly in [[reconstruct]]. The first continuous refinement
+starts from the best reconstruction's map and poses. Density in the search template is expected at these poses.
+The card warns of template bias and the session continues. Use the baited reconstruction above to test a feature.
+
 ## In the code
+
+The continuous search checks the current micrograph gate and skips completed micrographs on each pass.
+
+{{code celeris.tm2d._search_batches}}
 
 The false-positive threshold:
 

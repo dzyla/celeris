@@ -168,7 +168,7 @@ def test_a_live_session_keeps_a_project_served(tmp_path, monkeypatch):
     monkeypatch.setenv("CELERIS_PROJECT_KEEP_S", "0")
     a, b = _project(tmp_path / "a"), _project(tmp_path / "b")
     ticks = []
-    monkeypatch.setattr(livesession, "tick", lambda prj, log=print: (ticks.append(prj.root), [])[1])
+    monkeypatch.setattr(livesession, "tick", lambda prj, log=print, **kw: (ticks.append(prj.root), [])[1])
     monkeypatch.setattr(livesession, "running_stages", lambda prj: ["motion"] if prj.root == a.root else [])
     for p in (a, b):
         with open(os.path.join(p.root, "live.json"), "w", encoding="utf-8") as fh:

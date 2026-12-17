@@ -1361,6 +1361,9 @@ def run_filamentnet(project: Project, job, log=print) -> dict:
     optics = optics_of(project, mic_job)
     gate = dp.LiveGate(project, job, log, "[filamentnet]")   # rejected micrographs are neither trained on nor traced
     accepted = gate.accepted
+    # Observe completion before taking the batch snapshot. A running source
+    # is drained again by the follow loop after network initialization.
+    up = None if job.params.get("live") or lane_of(job) is not None else pl.followed(project, [job])
     movies = [m for m in project.micrographs(mic_job)["movie_id"].astype(int).tolist() if accepted(m)]
     t0 = time.time()
     net, width, step, dark, kind, counts = _network(project, job, s, mic_job, movies, dev, log)
@@ -1442,7 +1445,6 @@ def run_filamentnet(project: Project, job, log=print) -> dict:
                                         picks_per_micrograph=round(nk / max(n, 1), 1), filament_width_a=width))
 
     status, error, mode = "finished", None, "one run"
-    up = None if job.params.get("live") or lane_of(job) is not None else pl.followed(project, [job])
     if job.params.get("live"):
         mode = "live"
         status, error = dp._live_loop(project, job, mic_job, do, refresh, log, tag="[filamentnet]", poll=gate.now)

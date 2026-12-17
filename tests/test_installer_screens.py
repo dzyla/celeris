@@ -274,7 +274,8 @@ def test_shortcut_failure_is_not_fatal(world, monkeypatch, capsys):
     out = capsys.readouterr().out
     web = F.dashboard_program(world["prefix"])
     assert "These could not be made: the desktop shortcut. Start Celeris with the command below." in out
-    assert f' To start Celeris: "{web}" --open' in out
+    assert f'   this computer only:         "{web}" --open' in out
+    assert f'   other computers too:        "{web}" --host 0.0.0.0' in out
     assert "not made: the desktop shortcut: PowerShell exit 1" in open(world["log"], encoding="utf-8").read()
     assert installer.read_record(world["prefix"])["complete"] is True
 
@@ -287,7 +288,7 @@ def test_shortcut_failure_with_another_start_shortcut(world, monkeypatch, capsys
     assert _main(world, "--gpu", "cpu") == 0
     out = capsys.readouterr().out
     assert " These could not be made: the desktop shortcut.\n" in out and "command below" not in out
-    assert ' To start Celeris later: choose "Celeris" in the Start menu, or run: ' in out
+    assert ' Start the dashboard later\n   Choose "Celeris" in the Start menu, or run:\n' in out
 
 
 def test_dry_run_makes_no_shortcuts(world, monkeypatch, capsys):
@@ -309,7 +310,7 @@ def test_doctor_timeout_is_a_failed_test(world, capsys):
     FakeRunner.doctor = "timeout"
     assert _main(world, "--gpu", "cpu") == 1
     out = capsys.readouterr().out
-    assert "The GPU test did not finish: restart the computer and run install again." in out
+    assert "The CPU test did not finish" in out and "GPU test" not in out
     assert _ends_with_log(out, world["log"])
     assert installer.read_record(world["prefix"])["complete"] is False
 
@@ -352,10 +353,9 @@ def test_build_not_ok_stops_before_download(world, capsys, monkeypatch, case):
         "gpu_too_old": _linux([GPU("nvidia", "NVIDIA GeForce GTX 1080", 8.0, "580.65.06", "6.1")]),
         "intel_mac": System("macos", "macOS 14.5", "x86_64", False, None, "Intel Core i7", 8, 16.0, None, []),
     }[case]
-    options = []
+    options = [] if case == "intel_mac" else ["--gpu", "nvidia"]
     if case == "gpu_too_old":
         monkeypatch.setattr(ib, "PUBLISHED", {"cu128", "cpu"})
-        options = ["--gpu", "nvidia"]
     assert _main(world, *options) == 1
     out = capsys.readouterr().out
     assert {"driver_old": "; the newest driver is on https://www.nvidia.com/drivers.",
@@ -374,6 +374,155 @@ def test_amd_windows_explained_before_cpu(world, capsys):
     assert _main(world, "--dry-run") == 0
     out = capsys.readouterr().out
     assert F.MESSAGES["amd_windows"] in out and "Continue with the CPU? [Y/n] y" in out
+
+
+def test_windows_860m_checks_only_the_cpu(world, monkeypatch, capsys):
+    """Use the Windows controller survey and real doctor workload with a broken accelerator probe."""
+    from celeris import doctor, gpu, install_survey
+
+    def windows(cmd, timeout):
+        if "Win32_VideoController" in cmd[-1]:
+            return 0, json.dumps({"Name": "AMD Radeon 860M", "PNPDeviceID": r"PCI\VEN_1002&DEV_1114",
+                                  "AdapterRAM": 512 * 2**20, "DriverVersion": "32.0.1.0"})
+        if "Win32_Processor" in cmd[-1]:
+            return 0, "AMD Ryzen AI 7"
+        if "TotalPhysicalMemory" in cmd[-1]:
+            return 0, str(32 * 2**30)
+        return 1, ""  # no nvidia-smi
+
+    with monkeypatch.context() as m:
+        m.setattr(install_survey.platform, "platform", lambda: "Windows-11-10.0.26100-SP0")
+        m.setattr(install_survey.platform, "machine", lambda: "AMD64")
+        world["system"] = install_survey._survey_windows(windows)
+    output = FakeRunner.output
+    checks = []
+
+    def broken_probe():
+        raise RuntimeError("GPU initialization failed")
+
+    def run_doctor(self, cmd, step, **kwargs):
+        if "doctor" not in cmd:
+            return output(self, cmd, step, **kwargs)
+        with monkeypatch.context() as m:
+            m.setattr(gpu, "_find_backend", broken_probe)
+            m.setattr(doctor, "_driver", lambda: "")
+            m.setattr(os, "environ", self.env)
+            gpu._backend.cache_clear()
+            try:
+                result = doctor.check()
+            finally:
+                gpu._backend.cache_clear()
+        checks.append((step, result["kind"]))
+        return json.dumps(result)
+
+    monkeypatch.setattr(FakeRunner, "output", run_doctor)
+    assert _main(world) == 0
+    assert checks == [("CPU test", "cpu")]
+    rec = installer.read_record(world["prefix"])
+    assert rec["complete"] and rec["build"]["code"] == "amd_windows"
+    assert rec["build"]["index"] == "cpu"
+    assert [c[c.index("--index-url") + 1] for c in FakeRunner.made[0].calls if "--index-url" in c] == [
+        "https://download.pytorch.org/whl/cpu"]
+    out = capsys.readouterr().out
+    assert "AMD Radeon 860M" in out and "GPU test" not in out
+    assert "runs on the CPU" in out and "slow" in out and "recommend" in out
+
+
+@pytest.mark.parametrize("gpus", [
+    [], [GPU("intel", "Intel UHD", 1, "", "0x9a49")],
+    [GPU("nvidia", "RTX 5080", 16, "560.35.03", "12.0")], [GPU("nvidia", "RTX 3060", 12, "", "")],
+])
+def test_no_usable_gpu_checks_cpu_and_allows_a_later_gpu(world, gpus):
+    world["system"] = _linux(gpus)
+    assert _main(world) == 0
+    assert FakeRunner.made[-1].env.get("CELERIS_DEVICE") == "cpu"
+    assert installer.read_record(world["prefix"])["build"]["kind"] == "cpu"
+    world["system"] = _win5080()
+    assert _main(world) == 0
+    assert installer.read_record(world["prefix"])["build"]["kind"] == "cuda"
+
+
+@pytest.mark.parametrize("driver,fix", [
+    ("560.35.03", "Update the NVIDIA driver to 570.26 or newer, then run install again"),
+    ("", "Install the NVIDIA driver (or update it), then run install again"),
+])
+def test_cpu_offer_keeps_nvidia_driver_instructions(world, capsys, driver, fix):
+    world["system"] = _linux([GPU("nvidia", "RTX 5080", 16, driver, "12.0")])
+    assert _main(world) == 0
+    before, prompt, _ = capsys.readouterr().out.partition("Continue with the CPU?")
+    assert prompt and fix in before
+
+
+@pytest.fixture
+def build_env_path(world, monkeypatch):
+    """Let the real installer write the .pth file even though FakeRunner creates no environment."""
+    site = os.path.join(world["prefix"], "env", "lib", "python3.12", "site-packages")
+    real = installer.write_build_env
+
+    def with_site(prefix, env):
+        os.makedirs(site, exist_ok=True)
+        return real(prefix, env)
+
+    monkeypatch.setattr(installer, "write_build_env", with_site)
+    return os.path.join(site, installer.BUILD_ENV_PTH)
+
+
+def test_nvidia_driver_repair_does_not_leave_a_cpu_override(world, build_env_path):
+    world["system"] = _linux([GPU("nvidia", "RTX 5080", 16, "560.35.03", "12.0")])
+    assert _main(world) == 0
+    rec = installer.read_record(world["prefix"])
+    assert rec["complete"] and rec["build"]["kind"] == "cpu" and rec["build"]["env"] == {}
+    assert FakeRunner.made[-1].env["CELERIS_DEVICE"] == "cpu"
+    assert not os.path.exists(build_env_path)
+    world["system"] = _linux([GPU("nvidia", "RTX 5080", 16, "581.15", "12.0")])
+    assert _main(world) == 0
+    assert installer.read_record(world["prefix"])["build"]["kind"] == "cuda"
+
+
+def test_broken_nvidia_driver_does_not_hide_a_working_intel_gpu(world):
+    world["system"] = _linux([GPU("nvidia", "RTX 3060", 12, "", ""),
+                              GPU("intel", "Intel Arc A770", 16, "", "0x56a0")])
+    assert _main(world) == 0
+    assert installer.read_record(world["prefix"])["build"]["kind"] == "xpu"
+
+
+def test_nvidia_driver_can_run_one_of_two_cards(world, monkeypatch):
+    world["system"] = _mixed_driver()
+    output = FakeRunner.output
+
+    def probe(self, cmd, step, **kwargs):
+        if step == "Finding CUDA GPUs for the test":
+            return json.dumps(_MIXED_PROBE)
+        return output(self, cmd, step, **kwargs)
+
+    monkeypatch.setattr(FakeRunner, "output", probe)
+    assert _main(world) == 0
+    build = installer.read_record(world["prefix"])["build"]
+    assert build["index"] == "cu126" and [g["name"] for g in build["uses"]] == ["RTX 3060"]
+
+
+@pytest.mark.parametrize("failure", ["timeout", "empty", "launch"])
+def test_gpu_probe_failure_retries_once_and_requires_a_real_cpu_pass(world, monkeypatch, failure):
+    world["system"] = _win5080()
+    output = FakeRunner.output
+    checks = []
+
+    def probe(self, cmd, step, **kwargs):
+        if "doctor" not in cmd:
+            return output(self, cmd, step, **kwargs)
+        checks.append(step)
+        if self.env.get("CELERIS_DEVICE") == "cpu":
+            return '{"ok": true, "kind": "mps"}'
+        if failure == "timeout":
+            raise installer.StepTimeout("Timed out")
+        if failure == "launch":
+            raise installer.InstallError("Could not start doctor")
+        return ""
+
+    monkeypatch.setattr(FakeRunner, "output", probe)
+    assert _main(world) == 1
+    assert checks == ["GPU test", "CPU test"]
+    assert not installer.read_record(world["prefix"])["complete"]
 
 
 def test_cpu_build_asks_and_no_stops(world, monkeypatch, capsys):
@@ -607,7 +756,8 @@ def test_no_screen_prints_the_start_command(world, monkeypatch, capsys):
     assert seen == {"run": [], "popen": []}
     out = capsys.readouterr().out
     web = F.dashboard_program(world["prefix"])
-    assert f' There is no screen here to show the dashboard. Start it with: "{web}" --open' in out
+    assert " There is no screen here, so the dashboard was not started: start it with a command below." in out
+    assert f'   this computer only:         "{web}" --open' in out
     assert "is opening in your browser" not in out
 
 
@@ -650,7 +800,7 @@ def test_dashboard_running_message_says_restart():
             "install again."),
     ("intel", "Install the Intel graphics driver, then run install again."),
 ])
-def test_gpu_test_on_the_cpu_is_a_failure(world, monkeypatch, capsys, case, fix):
+def test_explicit_gpu_test_on_the_cpu_is_a_failure(world, monkeypatch, capsys, case, fix):
     """PyTorch that cannot reach the GPU runs the test on the CPU and passes it: the installer calls that a failure."""
     nvidia = [GPU("nvidia", "NVIDIA GeForce RTX 4090", 24.0, "580.65.06", "8.9")]
     world["system"] = {"nvidia": _linux(nvidia), "wsl": _linux(nvidia, wsl=True),
@@ -658,7 +808,7 @@ def test_gpu_test_on_the_cpu_is_a_failure(world, monkeypatch, capsys, case, fix)
                        "intel": _linux([GPU("intel", "Intel Arc A770", 16.0, "", "0x56a0")])}[case]
     monkeypatch.setenv("CELERIS_DEVICE", "cpu")      # the user's own setting never reaches the GPU test
     FakeRunner.doctor = {"ok": True, "kind": "cpu", "name": "CPU"}
-    assert _main(world) == 1
+    assert _main(world, "--gpu", "nvidia" if case == "wsl" else case) == 1
     r = FakeRunner.made[0]
     assert "CELERIS_DEVICE" not in r.env
     out = capsys.readouterr().out
@@ -807,11 +957,50 @@ def test_unvalidated_intel_gpu_test_failure_installs_cpu_and_completes(world, ca
     assert any("whl/xpu" in c for c in cmds) and any("whl/cpu" in c and "torch" in c for c in cmds)
 
 
-def test_listed_intel_gpu_test_failure_still_fails(world, capsys):
-    world["system"] = _linux([GPU("intel", "Intel(R) Graphics", 4.0, "32.0.101.9028", "0xb090")])
+@pytest.mark.parametrize("system, kind, key", [
+    (_win5080(), "cuda", "gpu_fallback"),
+    (_linux([GPU("amd", "AMD Instinct MI100", 32, "", "gfx908")]), "rocm", "gpu_fallback"),
+    (_linux([GPU("amd", "AMD Radeon 860M", 1, "", "gfx1152")]), "rocm", "gpu_fallback"),
+    (_linux([GPU("intel", "Intel(R) Graphics", 4, "32.0.101.9028", "0xb090")]), "xpu", "xpu_fallback"),
+    (System("macos", "macOS 15", "arm64", False, None, "Apple M2", 8, 16, None,
+            [GPU("apple", "Apple M2", 16, "", "")]), "mps", "gpu_fallback"),
+])
+def test_failed_auto_gpu_checks_cpu_and_remembers_the_build(world, monkeypatch, capsys, system, kind, key):
+    world["system"] = system
+    output = FakeRunner.output
+    checks = []
+
+    def probe(self, cmd, step, **kwargs):
+        if "doctor" not in cmd:
+            return output(self, cmd, step, **kwargs)
+        checks.append((installer.read_record(self.prefix)["build"]["kind"], self.env.get("CELERIS_DEVICE")))
+        if self.env.get("CELERIS_DEVICE") == "cpu":
+            return '{"ok": true, "kind": "cpu"}'
+        return '{"ok": false, "problem": "GPU failed"}'
+
+    monkeypatch.setattr(FakeRunner, "output", probe)
+    assert _main(world) == 0
+    assert checks == [(kind, None), ("cpu", "cpu")]
+    rec = installer.read_record(world["prefix"])
+    assert rec["complete"] and rec["build"]["index"] == "cpu" and rec[key]["cpu_installed"]
+    assert "runs on the CPU" in capsys.readouterr().out
+    checks.clear()
+    assert _main(world) == 0
+    assert checks == [("cpu", "cpu")]
+    assert installer.read_record(world["prefix"])[key] == rec[key]
+    monkeypatch.setattr(FakeRunner, "output", output)
+    assert _main(world, "--gpu", system.gpus[0].vendor) == 0
+    rec = installer.read_record(world["prefix"])
+    assert rec["complete"] and rec["build"]["kind"] == kind and key not in rec
+
+
+@pytest.mark.parametrize("flags", [("--gpu", "intel"), ("--torch-index", "xpu")])
+def test_explicit_unvalidated_gpu_failure_stops(world, flags):
+    world["system"] = _linux([_arc()])
     FakeRunner.doctor = {"ok": True, "kind": "cpu"}
-    assert _main(world) == 1
-    assert installer.read_record(world["prefix"]).get("complete") is not True
+    assert _main(world, *flags) == 1
+    rec = installer.read_record(world["prefix"])
+    assert not rec["complete"] and rec["build"]["kind"] == "xpu" and "xpu_fallback" not in rec
 
 
 def test_system_store_success_turns_uv_system_certs_on(world, monkeypatch, capsys):
@@ -841,9 +1030,20 @@ def _arc():
     return GPU("intel", "Intel(R) Arc(TM) Graphics", 4.0, "32.0.101.9028", "0xfffe")
 
 
-def test_xpu_fallback_is_recorded_and_remembered(world, capsys):
+@pytest.fixture
+def incompatible_gpu(monkeypatch):
+    output = FakeRunner.output
+
+    def check(self, cmd, step, **kwargs):
+        if "doctor" in cmd and self.env.get("CELERIS_DEVICE") != "cpu":
+            return '{"ok": false, "problem": "This PyTorch build cannot run on the GPU."}'
+        return output(self, cmd, step, **kwargs)
+
+    monkeypatch.setattr(FakeRunner, "output", check)
+
+
+def test_xpu_fallback_is_recorded_and_remembered(world, capsys, incompatible_gpu):
     world["system"] = _linux([_arc()])
-    FakeRunner.doctor = {"ok": True, "kind": "cpu"}
     assert _main(world) == 0
     rec = installer.read_record(world["prefix"])
     assert rec["xpu_fallback"] == {"arch": "0xfffe", "driver": "32.0.101.9028", "cpu_installed": True}
@@ -877,7 +1077,7 @@ def test_xpu_fallback_ignored_with_flag_or_new_driver(world):
     assert F._choose(A, world["system"], rec).kind == "xpu"
 
 
-def test_cpu_reinstall_failure_keeps_the_environment_and_remembers_the_fallback(world, monkeypatch):
+def test_cpu_reinstall_failure_keeps_environment_without_pinning_untested_build(world, monkeypatch):
     world["system"] = _linux([_arc()])
     FakeRunner.doctor = {"ok": True, "kind": "cpu"}
     removed, real_rmtree = [], installer._rmtree
@@ -897,15 +1097,15 @@ def test_cpu_reinstall_failure_keeps_the_environment_and_remembers_the_fallback(
     assert os.path.join(world["prefix"], "env") not in removed          # the environment is never deleted
     assert os.path.exists(installer.env_python(world["prefix"]))
     rec = installer.read_record(world["prefix"])
-    assert rec["xpu_fallback"] == {"arch": "0xfffe", "driver": "32.0.101.9028", "cpu_installed": False}
+    assert "xpu_fallback" not in rec
     assert rec["complete"] is False
     monkeypatch.setattr(FakeRunner, "run", run)
-    # the next run goes straight to the CPU build: no XPU download
+    # The CPU never passed, so the next install tests the GPU again.
     FakeRunner.made, FakeRunner.doctor = [], {"ok": True}
     assert _main(world) == 0
     cmds = [" ".join(c) for r in FakeRunner.made for c in r.calls]
-    assert not any("whl/xpu" in c for c in cmds)
-    assert installer.read_record(world["prefix"])["xpu_fallback"]["cpu_installed"] is True
+    assert installer.read_record(world["prefix"])["build"]["kind"] == "xpu"
+    assert any("doctor" in c for c in cmds)
 
 
 def test_cpu_index_unreachable_leaves_the_environment_and_says_so(world, capsys):
@@ -918,7 +1118,7 @@ def test_cpu_index_unreachable_leaves_the_environment_and_says_so(world, capsys)
     cmds = [" ".join(c) for r in FakeRunner.made for c in r.calls]
     assert not any("whl/cpu" in c for c in cmds)
     rec = installer.read_record(world["prefix"])
-    assert rec["complete"] is False and rec["xpu_fallback"]["cpu_installed"] is False
+    assert rec["complete"] is False and "xpu_fallback" not in rec
 
 
 def test_older_cpu_install_on_unvalidated_intel_stays_cpu_on_upgrade(world, capsys):
@@ -950,11 +1150,10 @@ def _jetson_system():
 
 
 @pytest.mark.parametrize("which", ["amd", "jetson"])
-def test_amd_override_and_jetson_gpu_test_failure_installs_cpu_and_is_remembered(world, capsys, which):
+def test_amd_override_and_jetson_gpu_test_failure_installs_cpu_and_is_remembered(world, capsys, which, incompatible_gpu):
     """Not the Intel message: each its own text, recorded as gpu_fallback; the next run takes the CPU build at once
     (no GPU build downloaded again)."""
     world["system"] = _linux([_igpu()]) if which == "amd" else _jetson_system()
-    FakeRunner.doctor = {"ok": True, "kind": "cpu"}           # PyTorch fell back to the CPU on the GPU build
     assert _main(world) == 0
     out = capsys.readouterr().out
     assert "Intel GPU" not in out and "XPU" not in out and "CPU build" in out
@@ -971,6 +1170,13 @@ def test_amd_override_and_jetson_gpu_test_failure_installs_cpu_and_is_remembered
     gpu_index = "whl/rocm7.1" if which == "amd" else "jetson-ai-lab"
     assert not any(gpu_index in c for c in cmds) and any("whl/cpu" in c for c in cmds)
     assert "earlier" in capsys.readouterr().out
+
+
+def test_existing_jetson_fallback_keeps_cpu(world):
+    world["system"] = _jetson_system()
+    rec = {"gpu_fallback": {"vendor": "nvidia", "index": "jp6-cu129", "arch": "8.7",
+                             "driver": "", "cpu_installed": True}}
+    assert F._choose(F._parse([]), world["system"], rec).kind == "cpu"
 
 
 def test_gpu_fallback_ignored_with_flag_or_another_index(world):
@@ -1004,29 +1210,29 @@ def test_macos_13_installs_the_cpu_build_with_a_note(world, monkeypatch, capsys)
     assert any("doctor" in c for c in cmds)                # (the GPU test ran and passed on the CPU: complete)
 
 
-def test_gpu_cpu_on_apple_silicon_stays_on_the_processor(world, monkeypatch, capsys):
+@pytest.mark.parametrize("automatic", [False, True])
+def test_gpu_cpu_on_apple_silicon_stays_on_the_processor(world, build_env_path, automatic):
     """--gpu cpu on an M-series Mac: the CPU build is the Metal wheel, so the choice is kept as CELERIS_DEVICE=cpu in
     every process of the install (the environment's .pth) and the GPU test must run on the processor."""
     world["system"] = System("macos", "macOS 15.1", "arm64", False, None, "Apple M2 Pro", 12, 32.0, None,
                              [GPU("apple", "Apple M2 Pro", 32.0, "", "")])
-    site = os.path.join(world["prefix"], "env", "lib", "python3.12", "site-packages")
-    real = installer.write_build_env
-
-    def with_site(prefix, env):                 # (the fake runner makes no environment)
-        os.makedirs(site, exist_ok=True)
-        return real(prefix, env)
-    monkeypatch.setattr(installer, "write_build_env", with_site)
-    assert _main(world, "--gpu", "cpu") == 0
+    if automatic:
+        FakeRunner.doctor = {"ok": True, "kind": "cpu"}    # Metal unavailable
+        assert _main(world) == 0
+    else:
+        assert _main(world, "--gpu", "cpu") == 0
     rec = installer.read_record(world["prefix"])
-    assert rec["complete"] is True and rec["build"]["env"] == {"CELERIS_DEVICE": "cpu"}
-    pth = open(os.path.join(site, installer.BUILD_ENV_PTH), encoding="utf-8").read()
+    assert rec["complete"] and rec["build"]["kind"] == "cpu"
+    assert rec["build"]["env"] == ({} if automatic else {"CELERIS_DEVICE": "cpu"})
+    pth = open(build_env_path, encoding="utf-8").read()
     assert "os.environ.setdefault('CELERIS_DEVICE', 'cpu')" in pth
     assert FakeRunner.made[0].env["CELERIS_DEVICE"] == "cpu"
-    # --gpu apple: the Metal build is chosen and the file is removed
-    FakeRunner.made = []
-    assert _main(world, "--gpu", "apple") == 0
+    # A macOS upgrade allows Metal again unless the user explicitly chose the CPU.
+    world["system"].os_label = "macOS 15.2"
+    FakeRunner.made, FakeRunner.doctor = [], {"ok": True}
+    assert _main(world, *([] if automatic else ["--gpu", "apple"])) == 0
     assert installer.read_record(world["prefix"])["build"]["kind"] == "mps"
-    assert not os.path.exists(os.path.join(site, installer.BUILD_ENV_PTH))
+    assert not os.path.exists(build_env_path)
 
 
 def test_device_check_strict_cpu():
@@ -1349,3 +1555,179 @@ def test_profile_edit_keeps_its_acl_or_leaves_the_file(tmp_path, monkeypatch, co
             sc.remove_profile_block(str(prof), block)
         assert prof.read_bytes() == b"umask 027\n" + block.encode() and 'export PATH="$HOME/.local/bin:$PATH"' in str(e.value)
         assert not [n for n in os.listdir(tmp_path) if n.startswith(".celeris-profile-")]
+
+
+def _mixed_driver():
+    return _linux([GPU("nvidia", "RTX 5080", 16, "560.35.03", "12.0"),
+                   GPU("nvidia", "RTX 3060", 12, "560.35.03", "8.6")])
+
+
+_MIXED_PROBE = {"devices": [["RTX 5080", [12, 0]], ["RTX 3060", [8, 6]]], "uuids": ["GPU-new", "GPU-old"]}
+
+
+@pytest.mark.parametrize("text,exit_code", [
+    ("", 1), (json.dumps(_MIXED_PROBE), 1), ("no result", 0), ("{}", 0),
+    ('{"devices": [], "uuids": []}', 0),
+    ('{"devices": [["GPU", [12, 0]]], "uuids": ["GPU-new"]}', 0),  # no compatible card
+    ('{"devices": [["GPU", ["8", 6]]], "uuids": ["GPU-old"]}', 0),
+    ('{"devices": [null], "uuids": ["GPU-old"]}', 0),
+    (json.dumps(dict(_MIXED_PROBE, uuids=["GPU-new"])), 0),
+    (json.dumps(dict(_MIXED_PROBE, uuids=["", "GPU-old"])), 0),
+    (json.dumps(dict(_MIXED_PROBE, uuids=["GPU-old", "GPU-old"])), 0),
+])
+def test_bad_mixed_cuda_probe_cannot_install_unfiltered_cuda(world, monkeypatch, text, exit_code):
+    world["system"] = _mixed_driver()
+    output = FakeRunner.output
+    checks = []
+
+    def probe(self, cmd, step, **kwargs):
+        if step == "Finding CUDA GPUs for the test":
+            runner = installer.Runner(self.prefix, self.env, self.log_path)
+            code = f"print({text!r}); raise SystemExit({exit_code})"
+            return runner.output([sys.executable, "-I", "-c", code], step, **kwargs)
+        if "doctor" in cmd:
+            checks.append(self.env.get("CELERIS_DEVICE"))
+        return output(self, cmd, step, **kwargs)
+
+    monkeypatch.setattr(FakeRunner, "output", probe)
+    assert _main(world) == 0
+    rec = installer.read_record(world["prefix"])
+    assert checks == ["cpu"] and rec["complete"] and rec["build"]["kind"] == "cpu"
+    assert "unsupported_cuda_uuids" not in rec
+    assert F._choose(F._parse([]), world["system"], rec).kind == "cuda"
+
+
+@pytest.mark.parametrize("failure", [installer.InstallError, installer.StepTimeout])
+def test_mixed_cuda_probe_failure_uses_checked_cpu_fallback(world, monkeypatch, failure):
+    world["system"] = _mixed_driver()
+    output = FakeRunner.output
+    checks = []
+
+    def probe(self, cmd, step, **kwargs):
+        if step == "Finding CUDA GPUs for the test":
+            raise failure("Could not probe CUDA GPUs")
+        if "doctor" in cmd:
+            checks.append(self.env.get("CELERIS_DEVICE"))
+        return output(self, cmd, step, **kwargs)
+
+    monkeypatch.setattr(FakeRunner, "output", probe)
+    assert _main(world) == 0
+    rec = installer.read_record(world["prefix"])
+    assert checks == ["cpu"] and rec["complete"] and rec["build"]["kind"] == "cpu"
+
+
+def test_mixed_cuda_retry_advice_selects_the_working_card():
+    import re
+    system = _mixed_driver()
+    gpu = F._automatic_build(system)
+    for message in (F.fallback_text(gpu), F._cpu_after_gpu_test(system, gpu, "failed").reason):
+        flags = re.search(r"(--gpu|--torch-index) ([a-z0-9]+)", message).groups()
+        retry = F._choose(F._parse(list(flags)), system)
+        assert retry.ok and retry.index == "cu126" and [g.name for g in retry.uses] == ["RTX 3060"]
+
+
+@pytest.mark.parametrize("failure", ["timeout", "busy or unavailable", "The GPU ran out of memory.", "launch", "empty",
+                                     "invisible", "malformed"])
+@pytest.mark.parametrize("system,kind", [(_win5080(), "cuda"), (_linux([_arc()]), "xpu")])
+def test_temporary_gpu_failure_retries_gpu_on_next_install(world, monkeypatch, failure, system, kind):
+    world["system"] = system
+    output = FakeRunner.output
+
+    def transient(self, cmd, step, **kwargs):
+        if "doctor" in cmd and self.env.get("CELERIS_DEVICE") != "cpu":
+            if failure == "timeout":
+                raise installer.StepTimeout("Timeout")
+            if failure == "launch":
+                raise installer.InstallError("Could not start doctor")
+            if failure == "empty":
+                return ""
+            if failure == "invisible":
+                return '{"ok": true, "kind": "cpu"}'
+            if failure == "malformed":
+                return '{"kind": "cpu"}'
+            return json.dumps(dict(ok=False, problem=failure))
+        return output(self, cmd, step, **kwargs)
+
+    monkeypatch.setattr(FakeRunner, "output", transient)
+    assert _main(world) == 0
+    rec = installer.read_record(world["prefix"])
+    assert rec["complete"] and rec["build"]["kind"] == "cpu"
+    assert "gpu_fallback" not in rec and "xpu_fallback" not in rec
+    monkeypatch.setattr(FakeRunner, "output", output)
+    assert _main(world) == 0
+    assert installer.read_record(world["prefix"])["build"]["kind"] == kind
+
+
+@pytest.mark.parametrize("error,next_build", [
+    (ImportError("DLL load failed while importing _C"), "cpu"),
+    (ImportError("DLL load failed while importing _C: The paging file is too small for this operation to complete."), "xpu"),
+    (ImportError("DLL load failed: [WinError 1455]"), "xpu"),
+    (ImportError("library not loaded: Cannot allocate memory"), "xpu"),
+    (ImportError("interrupted during startup"), "xpu"),
+    (OSError("dlopen: library not loaded: Too many open files"), "xpu"),
+    (ImportError("dlopen: Library not loaded: @rpath/libtorch.dylib"), "cpu"),
+    (OSError("libsycl.so: cannot open shared object file: No such file or directory"), "cpu"),
+    (OSError("Unable to launch the test"), "xpu"),
+    (TimeoutError("GPU initialization stalled"), "xpu"),
+    (RuntimeError("CUDA error: unspecified launch failure"), "xpu"),
+    (MemoryError(), "xpu"),
+    (RuntimeError("CUDA error: system not yet initialized"), "xpu"),
+    (RuntimeError("device unavailable during startup"), "xpu"),
+])
+def test_unvalidated_gpu_remembers_loader_failures_only(world, monkeypatch, error, next_build):
+    from celeris import doctor, gpu
+
+    world["system"] = _linux([_arc()])
+    output = FakeRunner.output
+
+    def broken_runtime():
+        raise error
+
+    def probe(self, cmd, step, **kwargs):
+        if "doctor" in cmd and self.env.get("CELERIS_DEVICE") != "cpu":
+            return json.dumps(doctor.check())
+        return output(self, cmd, step, **kwargs)
+
+    with monkeypatch.context() as m:
+        m.setattr(gpu, "default", broken_runtime)
+        m.setattr(FakeRunner, "output", probe)
+        assert _main(world) == 0
+    rec = installer.read_record(world["prefix"])
+    assert rec["complete"] and rec["build"]["kind"] == "cpu"
+    assert _main(world) == 0
+    assert installer.read_record(world["prefix"])["build"]["kind"] == next_build
+
+
+def test_failed_cpu_check_does_not_remember_a_gpu_failure(world):
+    world["system"] = _win5080()
+    FakeRunner.doctor = {"ok": False, "problem": "Missing runtime"}
+    assert _main(world) == 1
+    rec = installer.read_record(world["prefix"])
+    assert not rec["complete"] and "gpu_fallback" not in rec
+    FakeRunner.doctor = {"ok": True}
+    assert _main(world) == 0
+    assert installer.read_record(world["prefix"])["build"]["kind"] == "cuda"
+
+
+def test_interactive_install_can_decline_switching_a_supported_gpu_to_cpu(world, monkeypatch):
+    world["system"] = _win5080()
+    FakeRunner.doctor = {"ok": True, "kind": "cpu"}
+    monkeypatch.setattr(F, "_terminal_ok", lambda: True)
+    monkeypatch.setattr(F, "_git_program", lambda: None)
+
+    def answer(self, question, default, **kwargs):
+        return "n" if "CPU" in question else default
+
+    monkeypatch.setattr(F.Console, "ask", answer)
+    assert F.main(["--text", "--prefix", world["prefix"], "--source", world["source"], "--no-open"]) == 1
+    rec = installer.read_record(world["prefix"])
+    assert rec["build"]["kind"] == "cuda" and "gpu_fallback" not in rec and not rec["complete"]
+
+
+@pytest.mark.parametrize("complete,installed", [(False, True), (True, False)])
+def test_ignore_incomplete_supported_gpu_fallback(complete, installed):
+    system = _win5080()
+    build = F._automatic_build(system)
+    key, identity = F._fallback_id(build, system)
+    rec = {"complete": complete, key: dict(identity, cpu_installed=installed)}
+    assert F._choose(F._parse([]), system, rec).kind == "cuda"

@@ -99,6 +99,8 @@ refinement leaves them) give these results (RTX A5000):
 | cryoSPARC 4, Homogeneous Refinement C4 with symmetry relaxation (marginalization, 6 final iterations) | 0.89 | 0.23 | 0.993 | 117 s (another GPU) |
 | ... relaxation by maximization | 0.82 | 0.29 | 0.992 | 111 s |
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 The density at the deleted domain is relative to the same domain in the other subunits: 1.00 in a C4 map, where every
 site is alike. The map-model FSC is against the truncated model in its mask.
 
@@ -147,6 +149,16 @@ chain (1.10 - 1.16 without the damage):
 |---|---|---|
 | C4 refinement | 0.641 | 0.78 |
 | Local refinement of every copy, High resolution | 0.674 | 0.89 |
+| Local refinement of the copies of the classes with the domain, High resolution (version 0.4.1) | 0.706 | 1.14 |
+
+Classified in the subunit's mask into four classes (version 0.4.1), the 157,376 locally refined copies of this set
+give one class of 40,573
+copies, 76 % of them damaged and 65 % of all damaged copies, whose map lacks the domain (density -0.09 of the rest of
+the chain, 0.98 - 1.22 in the other three classes); the undamaged copies give four classes that all hold the domain
+(1.04 - 1.15) and whose differences the half sets do not reproduce. The classes' resolutions here lie within 0.1 Å of each other (4.11 - 4.21 Å), so the class to leave out is chosen on the class maps (the domain's density), not on the classes'
+resolutions. Without that class (116,803 copies, 14 % of them damaged), the local refinement with the High resolution
+preset gives the domain a map-model FSC (6 - 4.5 Å) of 0.706 and a density of 1.14, against 0.674 and 0.89 for every
+copy; over the whole subunit its half-map FSC (4.5 - 3.6 Å) is 0.475, against 0.507 for every copy.
 
 The workflow runs one round of classification. A local refinement started from another one's poses keeps the first one's
 priors (`prior_centre` origin in [[localrefine]]): with the priors about each job's own input, local refinements of all
@@ -156,19 +168,30 @@ the local refinement with the High resolution preset (half-map FSC in the subuni
 for every copy).
 
 **One partner per particle near the axis** (a ligand or a bound protein at one of the $n$ sites): classify the
-particles, not their copies, in a mask over all $n$ sites with $n$ classes ([[class3d]]); each class then holds the
+particles in a mask over all $n$ sites with $n$ classes ([[class3d]]); each class then holds the
 partner at one site, and the classes turned onto one site (each class's poses times the operator that moves its site
 there) make one map. The turn is Reconstruct's `align_classes` (the group), which chooses each class's operator on the
 class maps to 10 Å, each half set from its own half maps (so the half-map FSC past 10 Å is not shaped by the choice).
 Next offers it after a focused C1 classification of a symmetric refinement's particles, and offers the particles'
 classification over all sites when the copies' classes drain into one. For symmetry copies Class3D holds the class
-priors equal (`class_priors`). TRPV5 with one calmodulin per tetramer (EMPIAR-10256, 65,922 particles at the authors'
-poses, which smear calmodulin over the four sites; PDB 6O20) is such a case: the calmodulin's map-model FSC (6 - 4.5 Å)
-is 0.476 at the deposited poses and 0.551 with C4 imposed, and symmetry relaxation does not find calmodulin (about 5 %
-of the mass). cryoSPARC 5.0.6's 3D classification of the copies (four classes, 4 Å target) gives one class of 26 % of
-the copies with calmodulin at 0.92 of the channel's density at the masked site; its classification of the particles
-over the four sites gives calmodulin at 0.91 - 0.92 of the channel's density at each class's own site and 0.35 - 0.39
-at the others.
+priors equal (`class_priors`). The symmetry copies can also be classified in one site's mask: the class with the partner at that site is then
+already in that site's frame, and a copy class can hold several copies of one particle. TRPV5 with one calmodulin per
+tetramer (EMPIAR-10256, 65,922 particles at the authors' poses, which smear calmodulin
+over the four sites; PDB 6O20) is such a case: the calmodulin's map-model FSC (6 - 4.5 Å) is 0.476 at the deposited
+poses and 0.551 with C4 imposed, and symmetry relaxation does not find calmodulin (about 5 % of the mass). Classified in
+a mask over the four sites (four classes, version 0.4.1), the particles fall into classes of 11 - 41 % that each hold
+calmodulin at a different site (0.82 - 1.08 of the channel's density there, 0.23 - 0.51 at the others); turned onto one
+site by `align_classes` (both half sets chose the same operators), they give calmodulin at 0.91 of the channel's density
+at that site and 0.38 - 0.41 at the others, a calmodulin map-model FSC (6 - 4.5 Å) of 0.742 and 3.39 Å. The symmetry
+copies classified in one site's mask with equal class priors give one class of 27 % of the copies with calmodulin at
+0.96 of the channel's density at the masked site and 0.43 - 0.45 at the others; 12,047 particles have two of their
+copies in that class, which a classification of whole particles into one site each cannot express. cryoSPARC 5.0.6's
+3D classification of the copies (four classes, 4 Å target) gives one class of 26 % of the copies with calmodulin at 0.92
+of the channel's density at the masked site; its classification of the particles over the four sites gives calmodulin
+at 0.91 - 0.92 of the channel's density at each class's own site and 0.35 - 0.39 at the others. With the classes'
+populations as priors, the copies' classification gives a small class (3.6 % of the copies) holding calmodulin beside
+one of 96 %. On simulated particles of the same model at higher signal (30,000 particles), the particle classification
+is pure and the best class of the copies holds 99.4 % true copies at full recall (four classes).
 
 **Localized reconstruction** ([[subparticles]]): the part sits at symmetry-related sites and has a symmetry or a
 variability of its own: the capsomers or a vertex of a virus, the spikes of an envelope. The sub-particles are

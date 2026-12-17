@@ -139,6 +139,9 @@ def forget(project, job, movie_ids=None):
 def _readers(project, mc, rows) -> tuple[dict, list]:
     """Active jobs reading mc's micrographs: ({job id: (name, table, done movie ids)} of the per-movie ones, [names of
     the ones that keep every micrograph])."""
+    from .livesession import pending_failures
+    from .scheduler import job_status
+    retrying = pending_failures(project, rows)
     per, block = {}, []
     for r in rows.itertuples():
         stopped = r.status in STOPPED and r.type in PER_MOVIE_READERS
@@ -154,6 +157,10 @@ def _readers(project, mc, rows) -> tuple[dict, list]:
         if not reads or r.type in NO_FILES:
             continue
         if r.type in PER_MOVIE_READERS:
+            # A reader still owned by Live can have no rows yet. Its first
+            # micrograph must survive a disk wait, retry or temporary release.
+            if r.id in retrying or job_status(r) == "suspended":
+                stopped = False
             t = PER_MOVIE_READERS[r.type]
             with project._db() as c:
                 done = {int(x[0]) for x in c.execute(f"SELECT movie_id FROM {t} WHERE job_id=?", (int(r.id),))}

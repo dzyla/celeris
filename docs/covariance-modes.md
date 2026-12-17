@@ -7,8 +7,9 @@ eigenvectors as the modes and then computes every particle's coordinates in one 
 fixed basis. No particle coordinates are estimated while the modes are found and no per-voxel systems are solved. The
 job writes mean.mrc, mode_NN.mrc, the series along each mode, the figures, the summary keys and the per-particle
 columns (mode_k, mode_k_sd, mode_k_half, mode_k_half_sd) that ModeMaps, the volume explorer, StatePathway, the mode
-check and MaskCreate's variability input read. Modes3D on subtomogram particles is not available in this
-version.
+check and MaskCreate's variability input read. Subtomogram particles are fitted from their tilt stacks, the images
+of a particle grouped so that they share one coordinate (covmodes.Groups; docs/wiki/modes3d.md "Subtomogram
+particles").
 
 ## Model and estimator
 

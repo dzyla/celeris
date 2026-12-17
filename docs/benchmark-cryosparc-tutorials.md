@@ -10,6 +10,8 @@ the tutorial starts from (movies, micrographs or particle stacks) in a new proje
 and CryoCloud were not run here: their numbers are quoted as published, with the hardware they name. Same-particle
 comparisons with cryoSPARC run on the same GPU are on [benchmark-vs-cryosparc.md](benchmark-vs-cryosparc.md).
 
+CryoSPARC (Structura Biotechnology) was not run for this page; its numbers are those published in its tutorials.
+
 ## Sources
 
 - cryoSPARC: guide.cryosparc.com, "Tutorials and Case Studies" (introductory T20S tutorial, helical tutorial, case
@@ -174,14 +176,14 @@ Why the ab initio from 2D classes fails here, step by step:
 
 - 2D is not the problem: the 50 classes (338 particles each) match projections of 6UKJ's model map (particle-weighted
   mean cc 0.79, none below 0.5) and show the Fab; the 200 Å class mask does not cut the 89 Å-long complex.
-- The single ab initio map from the classes (and from the particles with 40 SGD rounds to 15 Å) agrees with the map at
+- The single ab initio map from the classes (and from the particles with 40 projection-matching rounds to 15 Å) agrees with the map at
   the deposited poses only to FSC 0.5 at 14-15 Å and cannot tell its hand (alignment score 0.868 against 0.879 for the
   mirror; the deposited-pose map: 0.99 against 0.87). The nanodisc, about 110 Å across and nearly cylindrical, carries
   most of the low-resolution signal; the 49 kDa protein and the Fab are placed wrongly.
 - From a right start (the map at the deposited poses low-passed to 30 Å, global search) Refine3D reaches 3.74 Å with
   Membrane or flexible (map-model 3.70 Å), but 7.96 Å with Standard and 7.57 Å with High resolution; Standard with
   local regularisation alone reaches 4.2 Å. A model map of 6UKJ (no nanodisc) at 30 Å is no usable start (20.7 Å).
-- Starts that work (each followed by Refine3D from its map, Membrane or flexible): SGD from the particles with 80
+- Starts that work (each followed by Refine3D from its map, Membrane or flexible): projection matching from the particles with 80
   rounds to 10 Å and three starts (3.79 / 3.83 / 3.79 Å in three seeds, map-model 3.74 Å each; from its own poses
   3.79 Å) and three ab initio models (largest class; 3.88 / 4.03 / 4.25 Å, map-model 3.93 / 4.14 / 6.90 Å).
 
@@ -204,7 +206,7 @@ default (`start` auto) is nevertheless the particle start: on a panel of seven E
 classes chosen by the automatic rule, each start followed by Refine3D from its map alone) it gave a correct map in 9
 of 14 runs, the class start in 2 of 7. Filament segments, and several maps grown from independent or consensus seeds,
 keep the 2D classes. The preset "Small or membrane particle" sets the particle start explicitly (a project whose
-sample record says membrane protein uses it), with the same SGD settings as the defaults: 80 rounds to 10 Å, 3
+sample record says membrane protein uses it), with the same projection-matching settings as the defaults: 80 rounds to 10 Å, 3
 starts. Some runs on this page (PfCRT's class-start rows, the apoferritin and T20S chains) used the class start.
 
 ### GLP-1R-Gs, EMPIAR-10673, first 300 movies (by name), C1, model 6X18
@@ -339,7 +341,7 @@ Polish took 1.1 s per micrograph.
 | Class2D `min_per_class` (250): a small set gets fewer classes | Apoferritin: K 50 / 20 gave neighbour-sorted ring classes and wrong ab initio maps; K 10 gave 3.08 Å |
 | DensityModify on a helical refinement uses the refinement's mask (as Sharpen does) | MAVS: the automatic mask read 2.1 Å (Nyquist) |
 | The map-model scoring strips waters from the model (alternate-conformer ids kept) | Apoferritin assembly model |
-| InitialModel preset "Small or membrane particle" (the particle start, 80 SGD rounds to 10 Å, 3 starts); a membrane sample's ab initio uses it | PfCRT (above) |
+| InitialModel preset "Small or membrane particle" (the particle start, 80 projection-matching rounds to 10 Å, 3 starts); a membrane sample's ab initio uses it | PfCRT (above) |
 | The particle loader sizes its GPU batch from the box and the free memory | AAV2, box 800: a fixed batch of 2,048 images runs out of memory in Class2D's loading |
 | Refine3D's spherical mask is built in place (one b^3 array instead of five) | AAV2, box 800: out of memory otherwise |
 | The FSC set of a refinement falls back to the CPU when the GPU has no room | AAV2, box 800: the report of a finished refinement |

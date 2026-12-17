@@ -1,5 +1,7 @@
 # Celeris vs RELION vs cryoSPARC: the missing comparisons under the idle protocol (2026-11)
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 Task: run the missing comparisons between Celeris, RELION and cryoSPARC on the workstation.
 Inventory of what existed before (matrix, gaps): section 1. Protocol: section 2. Results by window: sections 3 on.
 Data: records/data/program-compare.json (no paths: scripts/public_record.py). Scripts: scripts/idle_gate.py

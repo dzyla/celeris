@@ -552,8 +552,6 @@ def membrane_args(s, core_args: dict, helical: bool = False) -> tuple:
             core_args["align_factor"] = apply["align_factor"]
         return None, dict(rec, detected=None, applied=apply, why="membrane on: the user's choice")
     auto = dict(at_a=MEMBRANE_AT_A, key=MEMBRANE_KEY, threshold=MEMBRANE_THRESHOLD, apply=apply)
-    if os.environ.get("CELERIS_MEMBRANE_CHECK") == "1":         # (research) the graded mask only where held-out
-        auto["check"] = True                                    # frequencies do not speak against it (maskevidence.py)
     if int(os.environ.get("CELERIS_MEMBRANE_SETTLE") or 0) > 0:  # (research) in an annealed run the graded mask waits for
         auto["settle"] = int(os.environ["CELERIS_MEMBRANE_SETTLE"])     # the last annealed iteration, and this many
         auto["settle_mask"] = os.environ.get("CELERIS_MEMBRANE_SETTLE_MASK", "1") != "0"    # follow (0: without it)
@@ -1086,7 +1084,7 @@ def refine3d_job(project: Project, particles, poses, reference, s: Refine3DSetti
 
 def _abinitio_start(project: Project, job: Job, clf, s: Refine3DSettings, log) -> tuple[np.ndarray, float]:
     """A Refine3D with neither poses nor a map: the start map made ab initio from the loaded particles (s.start_particles
-    of them at random; sgd3d.start_map: random-start SGD, a symmetric group from its C1 solution), written to the job as
+    of them at random; sgd3d.start_map: minibatch projection matching from a random start, a symmetric group from its C1 solution), written to the job as
     start_abinitio.mrc. (map, pixel size)."""
     from . import sgd3d
     clf.ensure_polarity()
@@ -3099,6 +3097,8 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
                                                   clf.p.diameter_a)
         except Exception as e_:                     # noqa: BLE001 - the particle mask's sphere then
             log(f"[3d] start map envelope not measured ({e_!r})")
+        else:
+            ref_warnings += start_mask_warnings(clf.p.diameter_a, clf.envelope_a)
     from .frames import frame_of
     # (a re-centred region: the given mask placed once, about the region's centre, against the map the start came from -
     # the reference_map file, else the reference job's (class) map: rf.map puts it on the grid centre on centre; with
@@ -3385,6 +3385,14 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
     ses.clf = clf = None             # (the local name too: release_cache below frees
     release_cache()                  # nothing while it holds the spectra)
     return summ
+
+
+def start_mask_warnings(diameter_a: float, envelope_a: float) -> list[str]:
+    """Warn on the measured start map only. Later growth does not describe the start map."""
+    if diameter_a > 0 and envelope_a > 1.3 * diameter_a:
+        return [f"The particle mask (diameter {diameter_a:.0f} Å) may be too small for this map "
+                f"(density reaches {envelope_a:.0f} Å)."]
+    return []
 
 
 def search_limits_warnings(sl_, global_at=(), hint: bool = True) -> list:

@@ -74,13 +74,51 @@ and the rest.
 
 1. Load the particles at their poses (and local per-image shifts) from the refinement; working box with Nyquist a
    little beyond `res_a`.
-2. Put every particle in a random class (`seed`).
+2. The first classes (`init`). The default, *random*, assigns each particle to a random class using `seed`.
+   Jobs retain their saved start. Jobs stored without `init` use *random*.
+   The *variability* option first finds the main directions of variability as in [[class3d]], with
+   $\min(K - 1, 4)$ components from a power
+   iteration (3 passes) on the debiased second-moment operator of the whitened residuals against the consensus map,
+   every tilt image of a particle in one group so that the particle has one coordinate per component ([[modes3d]],
+   section Subtomogram particles; the moment fit's steps are left out). The posterior means $E[z_p]$ and variances
+   $s_p^2$ become least-squares coordinates $E[z_p] / (1 - s_p^2)$ with noise variance $s_p^2 / (1 - s_p^2)$, cut into
+   $K$ classes by a Gaussian mixture whose rows carry that noise and whose classes share one spread (the mixture of
+   [[class3d]]); a class with fewer than max(20, 1 %) of the particles, or half of that in a half set, takes the
+   particles nearest its centre.
+
+The start matters at low signal. On simulated tilt series (121 particles × 31 tilts at 6 Å per pixel, the particles
+at their true poses, 2 classes compared to 15 Å; three simulations × three class seeds = 9 runs per cell; noise as a
+multiple of the projections' standard deviation per pixel; CPU), the share of particles in the right class (mean of
+the 9 runs) and the runs whose two class differences came back in both half sets:
+
+| Set | noise | random: right, reproduced | variability: right, reproduced |
+|---|---|---|---|
+| extra domain 1.5 (half the particles) | 1 | 1.00, 9 of 9 | 1.00, 9 of 9 |
+| extra domain 1.5 | 3 | 0.95, 0 of 9 | 1.00, 9 of 9 |
+| extra domain 0.8 | 1 | 0.95, 1 of 9 | 1.00, 9 of 9 |
+| extra domain 0.8 | 3 | 0.57, 0 of 9 | 1.00 (0.98 – 1.00), 0 of 9 |
+| a quarter without a third of the density (196 particles) | 1 | 1.00, 5 of 9 | 1.00, 9 of 9 |
+| a quarter without a third of the density | 3 | 0.89, 1 of 9 | 1.00, 9 of 9 |
+| one population | 1 and 3 | -, 0 of 18 | -, 0 of 18 |
+
+(the domain's number is its blob's height against the particle's blobs, 0.6 – 1.0). With the half-set check, these
+simulations took 7 – 11 s per job from *variability* and 1.5 – 2 s from *random*.
+
+EMPIAR-10164 (the RELION 5 tutorial data, HIV-1 CA lattice; 7,395 particles of a C6 subtomogram refinement at bin 2,
+2.7 Å per pixel, 7.2 Å; 3 classes, C6, compared to 14.4 Å, 25 iterations, one RTX 4500 Ada; seeds 0 and 1). Both
+starts give the same main split, 2,936 – 3,022 particles at 6.2 Å against 3,477 – 4,331 at 8.9 – 9.1 Å, and it comes
+back in both half sets (r 0.93 – 0.95). From random classes the third class holds 413 or 922 particles (22 or 10 Å)
+and its difference recurs in both half sets (r 0.94 – 0.95). With *variability*, the mixture put 96 % of the
+particles in one component. The third class held 223 or 38 particles and did not reproduce. Each match paired
+a class of under 2 % of one half with one of over 40 % of the other. With the half-set check, *variability* took
+about twice as long as *random* (136 – 161 s against 80 – 83 s per job, including 30 – 44 s for the variability start).
+
 3. Iterate: reconstruct the $K$ maps from the posteriors, compute every particle's $\ell_{pk}$, the new posteriors and
    $\sigma^2$. A class that falls below max(20, 0.5 %) of the particles is refilled with a random half of the largest.
    Stop when fewer than 0.2 % of the particles change class, or after `n_iter`.
 4. Each class's half maps from the particles whose most likely class it is, at the full box, and their corrected FSC
    in the mask.
-5. `check_halves`: each half set is classified alone, from its own random start, and each half's class maps minus its
+5. `check_halves`: each half set is classified alone, from its own start (random, or its own variability start), and each half's class maps minus its
    mean are correlated with the other half's (classes matched by the Hungarian assignment). Classes are kept in one
    map of both halves while they are made, so their FSC does not test them: with sharp posteriors any first partition
    freezes, because each particle sits in the class reference it is compared with. A split of one population by noise
@@ -118,6 +156,7 @@ error from 4.0 to 2.1 Å, each half set searched against its own class maps.
 | `diameter_a` | 0 | Particle diameter for the soft sphere (Å; 0: 0.8 × the box). |
 | `mask` | auto | Where the classes are compared: auto (the refinement's mask, else the sphere), none (the sphere), or a mask job or file (a focus mask compares one part). |
 | `seed` | 0 | The random start. |
+| `init` | random | Assign particles at random, or choose variability to fit a mixture to their coordinates along the main directions of variability. |
 | `check_halves` | on | The half-set check (twice the time). |
 | `local_step_deg` | 0 | Above 0: a local pose search under every class from the third iteration on, with this angular step (°); 0: fixed poses. |
 | `local_offset_a` | 0 | With the local search: origins at most this far from the refinement's (Å; 0: two origin steps). |

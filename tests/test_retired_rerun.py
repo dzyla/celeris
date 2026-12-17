@@ -18,9 +18,6 @@ from celeris.jobs_initial import SEEDS_JOINT
 from celeris.modes import EARLIER_REFUSAL
 from celeris.project import Project
 
-TOMO = "Modes3D on subtomogram particles is not available in this version"
-
-
 def _ended(prj, type_, params, inputs=(), retype=None):
     """A failed job record with a file of its last run (retype: the type written into the catalog afterwards, as a
     project made by an older version holds it)."""
@@ -42,7 +39,8 @@ def _cases(prj):
         (_ended(prj, "Refine3D", {}, retype="Manifold3D"), "the Manifold3D job type is not available in this version"),
         (_ended(prj, "InitialModel", dict(n_models=2, seeds="joint")), SEEDS_JOINT),
         (_ended(prj, "Modes3D", dict(method="ppca")), "method 'ppca' is not available: method covariance"),
-        (_ended(prj, "Modes3D", dict(method="covariance", particles=tomo.id), [tomo]), TOMO),
+        (_ended(prj, "Modes3D", dict(method="ppca", particles=tomo.id), [tomo]),
+         "method 'ppca' is not available: method covariance"),
         (_ended(prj, "Modes3D", {}), EARLIER_REFUSAL),          # (made before `method`: an earlier method)
         (_ended(prj, "Modes3D", dict(method="ppca", settings_version=None)), "stored settings cannot be read"),
     ]

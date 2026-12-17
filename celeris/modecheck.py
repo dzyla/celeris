@@ -48,6 +48,12 @@ Calibration cases (scripts/modecheck_eval.py; blob particle, box 64, 60 microgra
 motion alone, an unmodelled defocus-dependent envelope, density present only in top views, motion + envelope, and
 scrambled metadata. Per-micrograph values are permuted among micrographs: with every test at the particle level, a mode
 that only varies between micrographs would be "explained" by any per-micrograph value, a permuted defocus included.
+Measured at version 0.4.1 (3 seeds each): motion clear 3 / 3; envelope (B up to 2000 A^2) "tracks defocus" 3 / 3,
+|r| 0.78-0.83 (B up to 5000 A^2: |r| 0.96); top-view density "tracks the viewing direction" 3 / 3, 71-72 %, and the two
+signal-free modes (sd 2.4 % of the mean) flagged with it in 3 / 3 (25-28 %); motion + envelope (B 5000) motion clear,
+envelope flagged 3 / 3 (|r| 0.95; at B 2000 the envelope forms no mode, nothing flagged); motion + top-view density
+motion clear, density flagged 3 / 3 (71-73 %); scrambled metadata (300 runs x 15 sets x 2 schemes, 27,000 modes) 1 flagged, runs
+with any significant test 0 - 1.7 % (Holm, ALPHA 1 %). One RTX 4500 Ada; the scrambled sets on one RTX A5000.
 """
 from __future__ import annotations
 

@@ -1,5 +1,7 @@
 # EMPIAR panel re-run on current main (2026-11-21): first-try correctness and the remaining InitialModel failures
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 Post-fix rerun (2026-11-27): Phase 1 was run again at bf535b1b, after the 2026-11-25 refinement mask fix (1767a42a),
 with a fix-only Refine3D arm; the tables below are the 2026-11-21 runs as recorded, the current values are in "Post-fix
 rerun (bf535b1b, 2026-11-27)" at the end (postfix-rerun.md). The Celeris times were not re-measured on current code.

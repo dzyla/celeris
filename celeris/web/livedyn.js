@@ -46,7 +46,7 @@ const LiveDyn = (() => {
       `<div class="lv-opts">${fields.map(([k, lab, t]) => `<label title="${esc(t)}">${lab}<input type="number" step="any" min="0" data-pt="${k}" value="${esc(String(val(k)))}" placeholder="${k === 'threshold' ? esc(auto) : k === 'min_ice' ? 'none' : ''}"></label>`).join('')}</div>
       <div class="lv-why" id="lptprev">${prevHtml()}</div>
       <div class="lv-dynb"><button class="lv-small" data-pta="new" title="${esc(s.job)} keeps the new picks on every micrograph it has picked and picks the new ones with them; the particles extracted so far stay as they are, the micrographs extracted from now on use the new picks">Apply to new micrographs</button>
-        <button class="lv-small go" data-pta="all" title="as Apply to new micrographs, and every micrograph is extracted again with the new picks: a new Extract job takes the stage (the old one keeps its particles), continuous 2D starts again on it from its last classes">Apply to all and re-extract</button></div>
+        <button class="lv-small go" data-pta="all" title="as Apply to new micrographs, and every micrograph is extracted again with the new picks: a new Extract job takes the stage (the old one keeps its particles), ${s.template_route ? 'reconstruction and refinement start again on the new particles' : 'continuous 2D starts again on it from its last classes'}">Apply to all and re-extract</button></div>
       <div class="lv-why muted">The distance between picks and the particle size change the candidates themselves: they need a new picking job (⚙).</div>`);
   }
   function preview(job) {
@@ -65,7 +65,7 @@ const LiveDyn = (() => {
     const s = d.stages.find(x => x.stage === 'pick'), ex = d.stages.find(x => x.stage === 'extract'), e = edit.pick;
     const body = {apply: how, threshold: !('threshold' in e) ? 'same' : e.threshold === '' ? null : +e.threshold};
     for (const k of ['min_ice', 'max_std', 'max_mean']) if (k in e && e[k] !== '') body[k] = +e[k];
-    if (how === 'all' && !await ask(`Extract every micrograph again with ${s.job}'s new picks? A new Extract job takes the stage once ${s.job.slice(0, 3)} has applied the change; ${ex.job || 'the extraction'} keeps its particles, and continuous 2D starts again on the new particles from its last classes.`, {ok: 'Apply and re-extract'})) return;
+    if (how === 'all' && !await ask(`Extract every micrograph again with ${s.job}'s new picks? A new Extract job takes the stage once ${s.job.slice(0, 3)} has applied the change; ${ex.job || 'the extraction'} keeps its particles, and ${s.template_route ? 'reconstruction and refinement start again on the new particles' : 'continuous 2D starts again on the new particles from its last classes'}.`, {ok: 'Apply and re-extract'})) return;
     try {
       const r = await api('/api/project/session/pickthreshold', body);
       if (r.changed === false && how === 'new') alert('Nothing changed: these are the values the job has.');

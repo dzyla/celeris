@@ -172,7 +172,7 @@ def _score_block(P, q, c2, E9):
     return cross, pw
 
 
-def _score_rows(vol, A, keep, rows, q, c2, ex, ey, ft16=None, budget=None):
+def _score_rows(vol, A, keep, rows, q, c2, ex, ey, ft16=None, budget=None, _mps_retry=False):
     """cross (R, J, 9) and power (R, J) of rows at orientations A (R, J, 3, 3) over the 3 x 3 shift grid (splat.score's
     layout, s = (ay + 1) 3 + ax + 1): the fused kernel where it runs, else the same numbers from projections. ft16: a
     float16 copy of vol.ft the kernel samples instead (half the memory traffic). budget: bytes the torch path (ROCm by
@@ -196,7 +196,9 @@ def _score_rows(vol, A, keep, rows, q, c2, ex, ey, ft16=None, budget=None):
     F = q.shape[1]
     if budget is None:
         budget = SCORE_ROWS_SHARE * free_(q.device, release=False)
-    rc = score_rows_chunk(budget, J, F)
+    rc = gpu.limit_batch(q.device, score_rows_chunk(budget, J, F), score_row_bytes(J, F))
+    if _mps_retry:      # even a single particle's survivors can fill a scoring block
+        rc = max(1, min(R, rc) // 2)
     E9 = shift_grid9(ex, ey)
     cross = torch.empty((R, J, 9), device=q.device)
     pw = torch.empty((R, J), device=q.device)
@@ -210,7 +212,7 @@ def _score_rows(vol, A, keep, rows, q, c2, ex, ey, ft16=None, budget=None):
 
 
 def _level(vol, keep, flat, kxr, kyr, ph, Qf, C2f, A_c, t_c, valid, t0, h_deg, g_a, ori_prior, inside, children=27,
-           ft16=None, scaled=False, budget=None):
+           ft16=None, scaled=False, budget=None, _mps_retry=False):
     """One refinement level: each valid one of the m x K candidates (A_c (m, K, 3, 3), absolute shifts t_c (m, K, 2),
     valid (m, K) bool) scored at its 27 neighbouring rotations (step h_deg) x 3 x 3 shifts (step g_a) on the band keep;
     returns every neighbour with its best shift (ll (m, K J), A (m, K J, 3, 3), t (m, K J, 2); -inf for the children
@@ -227,7 +229,8 @@ def _level(vol, keep, flat, kxr, kyr, ph, Qf, C2f, A_c, t_c, valid, t0, h_deg, g
     c2 = C2f[:, flat][pi]
     An = R[None] @ A_c[pi, ci][:, None]                                                       # (Rn, J, 3, 3)
     ex, ey = torch.exp(-1j * ph * g_a * kxr), torch.exp(-1j * ph * g_a * kyr)
-    cross, pw = _score_rows(vol, An, keep, torch.arange(len(pi), device=dev), q, c2, ex, ey, ft16, budget)
+    cross, pw = _score_rows(vol, An, keep, torch.arange(len(pi), device=dev), q, c2, ex, ey, ft16, budget,
+                            _mps_retry=_mps_retry)
     if scaled:
         ll = cross.clamp_min(0) ** 2 / (2 * pw[..., None].clamp_min(1e-30))
     else:
@@ -275,7 +278,7 @@ def beam_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs, 
                 shifts: torch.Tensor | None = None, dev=None, particle_scales=None, ops: torch.Tensor | None = None,
                 ori_prior=None, tilt_limit=0.0, opts: BeamOptions | None = None, exhaustive: bool = False,
                 stats: dict | None = None, exhaustive_keep: int = 8, topk: int = 1, top_min_deg: float = 5.0,
-                top_min_shift: float = 4.0):
+                top_min_shift: float = 4.0, _mps_retry: bool = False):
     """Global orientation search of particles idx (current poses A (n, 3, 3), shifts t (n, 2) A) against the half-set
     references refs = [ref_half0, ref_half1] (abinitio.Volume), as global_search with topk = 1, in stages:
 
@@ -371,7 +374,11 @@ def beam_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs, 
     # hundred frequencies); else (the exhaustive search at res_a) made again per chunk of particles and orientations
     keep_proj = H * F0 * 12 <= 0.25 * free
     hc = 8192 if keep_proj else int(max(256, min(H, 0.05 * free / (F0 * 24))))
+    hc = gpu.limit_batch(dev, hc, F0 * 24)
     npc = int(max(16, min(n, 0.3 * (free - (H if keep_proj else 2 * hc) * F0 * 12) / (per + S * hc * 12))))
+    npc = gpu.limit_batch(dev, npc, per + S * hc * 12)
+    if _mps_retry:
+        hc = max(1, min(H, hc) // 2)
     multi = topk > 1 and not exhaustive
     out_A = torch.empty((n, topk, 3, 3) if multi else (n, 3, 3), device=dev)
     out_ll = torch.full((n, topk) if multi else (n,), -float("inf"), device=dev)
@@ -404,13 +411,14 @@ def beam_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs, 
         if keep_proj:
             Pk = torch.empty((2 * F0, H), device=dev)
             P2k = torch.empty((F0, H), device=dev)
-            for c in range(0, H, 8192):
-                Pk[:, c:c + 8192], P2k[:, c:c + 8192] = proj(c, min(H, c + 8192))
+            for c in range(0, H, hc):
+                Pk[:, c:c + hc], P2k[:, c:c + hc] = proj(c, min(H, c + hc))
         gpu.synchronize(dev) if stats is not None else None
         tm["proj"] += time.perf_counter() - ts
-        for p0 in range(0, len(sel_h), npc):
+        batch = max(1, min(len(sel_h), npc) // 2) if _mps_retry else npc
+        for p0 in range(0, len(sel_h), batch):
             ts = time.perf_counter()
-            sel = sel_h[p0:p0 + npc]
+            sel = sel_h[p0:p0 + batch]
             m = len(sel)
             j = idx[sel.cpu()]
             x = _fetch(clf, j, dev, b, kmax_f)
@@ -461,6 +469,7 @@ def beam_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs, 
                 ss = torch.cat([tops, sb], 1)
                 topv, toph, tops = vv, hh.gather(1, kk), ss.gather(1, kk)
                 del ll, pw, sb
+                gpu.finish_mps_batch(dev)
             del Xc
             A_c = Ah[toph]                                                              # (m, T, 3, 3)
             t_c = t0[:, None] + sh[tops]
@@ -485,7 +494,8 @@ def beam_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs, 
                 ch_ = o.level_children[min(li_, len(o.level_children) - 1)] if o.level_children else o.children
                 ll_c, A_c, t_c = _level(vol, keep_, flat_, kxr, kyr, ph, Qf, C2f, A_c, t_c, valid, t0, h_, g_, ori_prior,
                                         inside, 27 if exhaustive else ch_,
-                                        ft16 if (li_ + 1 < len(lvk) or o.half_last) else None, budget=rows_budget)
+                                        ft16 if (li_ + 1 < len(lvk) or o.half_last) else None, budget=rows_budget,
+                                        _mps_retry=_mps_retry)
                 if multi:       # each survivor moves to its best neighbour, and those that are still distinct basins
                     Kp_ = valid.shape[1]                                 # (top_min_deg / top_min_shift) keep their place
                     Jc_ = ll_c.shape[1] // Kp_
@@ -545,6 +555,8 @@ def beam_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs, 
             del Qf, C2f
             if stats is not None:
                 gpu.synchronize(dev)
+            else:
+                gpu.finish_mps_batch(dev)
             tm["refine"] += time.perf_counter() - ts
         Pk = P2k = ft16 = None
     if stats is not None:
@@ -653,9 +665,25 @@ def beam_search_multi(clf, idx, A, t, refs, half, res_a, step_deg, sigma2=None, 
     particle_scales = _search_particle_scales(particle_scales, len(idx), clf.dev)
 
     def work(lo, hi, d):
-        return beam_search(clf, idx[lo:hi], A[lo:hi], t[lo:hi], [r.on(d) for r in refs], half[lo:hi], res_a,
-                           step_deg, None if sigma2 is None else sigma2.to(d), dev=d,
-                           particle_scales=None if particle_scales is None else particle_scales[lo:hi], **kw)
+        def search(retry):
+            return beam_search(clf, idx[lo:hi], A[lo:hi], t[lo:hi], [r.on(d) for r in refs], half[lo:hi], res_a,
+                               step_deg, None if sigma2 is None else sigma2.to(d), dev=d, _mps_retry=retry,
+                               particle_scales=None if particle_scales is None else particle_scales[lo:hi], **kw)
+
+        if not gpu.is_mps(d):
+            return search(False)
+        # Like global_search, restart the whole share once, including its screen diagnostics.
+        candidates = (kw.get("stats") or {}).get("screen_cands")
+        start = len(candidates) if candidates is not None else 0
+        try:
+            return search(False)
+        except RuntimeError as e:
+            if not gpu.is_mps_watchdog(e, d):
+                raise
+        if candidates is not None:
+            del candidates[start:]
+        kw.get("log", print)("[3d] macOS stopped the GPU during beam search, retrying with smaller batches")
+        return search(True)
     return _cat_to(on_devices(clf, len(idx), work), clf.dev)
 
 
@@ -694,7 +722,8 @@ def shift_screen(clf, idx, t, refs, half, res_a: float = 25.0, step_deg: float =
     S = len(sh)
     Es = _shift_phase(sh, fx0, fy0, ph)
     free = _free(dev)
-    npc = int(max(8, min(n, 0.25 * free / (S * (H * 4 + F0 * 24) + b * (b // 2 + 1) * 48))))
+    per = S * (H * 4 + F0 * 24) + b * (b // 2 + 1) * 48
+    npc = gpu.limit_batch(dev, int(max(8, min(n, 0.25 * free / per))), per)
     near = torch.full((n,), -float("inf"), device=dev)
     far = torch.full((n,), -float("inf"), device=dev)
     t_far = torch.zeros((n, 2), device=dev)
@@ -865,9 +894,12 @@ def rescore_candidates(clf, idx, A_k, t_k, valid, refs, half, res_a, step_deg: f
     ll = torch.full((n, K), -float("inf"), device=dev)
     F_ = len(flat)
     if step_deg <= 0:       # one projection per candidate, not its 27 neighbours: larger batches of particles
-        npc = int(max(8, min(2048, 0.2 * _free(dev) / (b * (b // 2 + 1) * 48 + K * F_ * 16 * 4))))
+        per = b * (b // 2 + 1) * 48 + K * F_ * 16 * 4
+        npc = int(max(8, min(2048, 0.2 * _free(dev) / per)))
     else:
-        npc = int(max(8, min(512, 0.2 * _free(dev) / (b * (b // 2 + 1) * 48 + K * 27 * (F_ * 16 + 9 * 8)))))
+        per = b * (b // 2 + 1) * 48 + K * 27 * (F_ * 16 + 9 * 8)
+        npc = int(max(8, min(512, 0.2 * _free(dev) / per)))
+    npc = gpu.limit_batch(dev, npc, per)
     for hs in (0, 1):
         sel_h = torch.nonzero(half.to(dev) == hs).squeeze(1)
         vol = refs[hs]
@@ -890,6 +922,7 @@ def rescore_candidates(clf, idx, A_k, t_k, valid, refs, half, res_a, step_deg: f
                 # rows per pass from the free memory (projections, the shifted image rows and their products: ~6 complex
                 # arrays of rows x F), at least 2048: fewer, larger kernel launches
                 nrow = int(max(2048, min(32768, 0.2 * _free(dev) / (F_ * 8 * 6))))
+                nrow = gpu.limit_batch(dev, nrow, F_ * 8 * 6)
                 for c0 in range(0, len(pi), nrow):
                     c1 = slice(c0, c0 + nrow)
                     q = Qf[:, flat][pi[c1]] * _shift_phase(tp[c1] - t0[pi[c1]], kxr, kyr, ph)

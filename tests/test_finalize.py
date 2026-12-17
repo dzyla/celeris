@@ -27,7 +27,7 @@ from celeris import gpu
 from celeris import pipeline as pl
 from celeris import preprocess as pp
 from celeris import scheduler
-from celeris.project import Project
+from celeris.project import Project, particle_uids
 
 APIX, DIAM = 2.0, 120.0
 needs_device = pytest.mark.skipif(not gpu.count(), reason="needs a GPU (or CELERIS_DEVICE=cpu)")
@@ -249,7 +249,9 @@ def test_pickers_finalized(tmp_path):
     for j in (dp, tm):
         for m in ids[:2]:
             _picks(prj, j, m, rng)
-    prj.table(tm, "particles").append(ids[0], dict(uid=np.arange(3), rot=np.zeros(3, np.float32)))
+    for m in ids[:2]:
+        uid = particle_uids(prj.movie(m)["fingerprint"], prj.picks(tm, m)["xy_a"])
+        prj.table(tm, "particles").append(m, dict(uid=uid, rot=np.zeros(len(uid), np.float32)))
     prj.table(tm, "particles").append(ids[2], dict(uid=np.arange(3, 5), rot=np.zeros(2, np.float32)))
     prj.table(tm, "particles").close()
     _stopped(prj, [dp, tm], status="failed", error="RuntimeError: CUDA error")
@@ -260,7 +262,8 @@ def test_pickers_finalized(tmp_path):
         s = prj.summary_of(j)
         assert j.status == "finished" and s["picks"] == 24 and s["micrographs"] == 2 and "error" not in s
         assert s["finalized"]["from_status"] == "failed" and s["finalized"]["error"].startswith("RuntimeError")
-    assert sorted(set(int(m) for m in prj.table(prj.job(tm.id), "particles").movies())) == [ids[0]]
+    assert sorted(prj.table(prj.job(tm.id), "particles").movies()) == ids[:2]
+    assert prj.summary_of(prj.job(tm.id))["finalized"]["orphans"] == 1
 
 
 def test_a_filamentnet_finalized_with_no_filaments_says_why(tmp_path):

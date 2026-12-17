@@ -198,6 +198,26 @@ def test_failed_git_reinstall_restores_checkout_and_package(repo, monkeypatch, f
     assert installer.read_record(repo["prefix"])["commit"] == before
 
 
+def test_git_rollback_does_not_pin_an_untested_cpu_build(repo):
+    from test_installer_screens import _main, _win5080
+    from celeris.install_survey import network_urls
+
+    repo["system"] = _win5080()
+    assert _main(repo, "--git", repo["remote"]) == 0
+    before = g(repo["app"], "rev-parse", "HEAD")
+    _push(repo, version="2.1.0")
+    repo["net"][network_urls("cpu")[0]] = "offline"
+    FakeRunner.doctor = {"ok": False, "problem": "GPU failed"}
+    assert _main(repo) == 1
+    rec = installer.read_record(repo["prefix"])
+    assert rec["complete"] and rec["commit"] == before and rec["build"]["kind"] == "cuda"
+    assert "gpu_fallback" not in rec
+    repo["net"][network_urls("cpu")[0]] = "ok"
+    FakeRunner.doctor = {"ok": True}
+    assert _main(repo) == 0
+    assert installer.read_record(repo["prefix"])["build"]["kind"] == "cuda"
+
+
 def test_diverged_refused(repo, capsys):
     assert _run(repo, "--git", repo["remote"]) == 0
     _push(repo)
@@ -295,7 +315,12 @@ def _emptied_remote(w):
     """The install's repository is replaced by an empty one (a renamed repository whose old address now names a new,
     empty one): "has no branch main"."""
     import shutil
-    shutil.rmtree(w["remote"])
+    import stat
+
+    def _writable(fn, path, _exc):                  # (git's object files are read-only: Windows refuses to delete them)
+        os.chmod(path, stat.S_IWRITE)
+        fn(path)
+    shutil.rmtree(w["remote"], onexc=_writable)
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", w["remote"]], check=True)
 
 

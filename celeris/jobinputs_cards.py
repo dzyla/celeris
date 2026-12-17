@@ -181,11 +181,11 @@ def candidates(project: Project, job_type: str, input_name: str, summaries: dict
         raise ValueError(f"{job_type} has no input {input_name!r}")
     project = Cached(project, summaries)
     out = []
-    from .scheduler import stopped_kept
-    kept = stopped_kept(project, project.rows)      # stopped movie jobs that kept micrographs: inputs too
+    from .scheduler import input_status
+    statuses = input_status(project, project.rows)
     for r in project.rows.itertuples():
-        if r.type not in inp.types or int(r.id) in exclude or (
-                r.status not in ("finished", "queued", "running", "waiting") and int(r.id) not in kept):
+        if r.type not in inp.types or int(r.id) in exclude or statuses[int(r.id)] not in (
+                "finished", "queued", "running", "waiting", "suspended"):
             continue
         j = project.job(int(r.id))
         s = project.summary_of(j)
@@ -198,6 +198,8 @@ def candidates(project: Project, job_type: str, input_name: str, summaries: dict
         except Exception as e:                      # noqa: BLE001 - one odd job must not hide the others
             c = dict(id=j.id, name=j.name, type=j.type, label=j.label, status=j.status, ref=str(j.id), cls=0,
                      text=f"({e})")
+        if statuses[j.id] == "suspended":
+            c["status"] = "suspended"
         if inp.kind in ("particles", "poses") and job_type not in KEEPS_CLASSES:
             M, im = separate_frames(project, j)     # independent models: one class, never the whole job (apply)
             if M:

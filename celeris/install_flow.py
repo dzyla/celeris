@@ -4,7 +4,7 @@
 # terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
 """The guided install (`python -m celeris.installer`): the summary screen, the questions, plain messages, the numbered
-steps around installer.install_into, the GPU test, the final message.
+steps around installer.install_into, the device test, the final message.
 
 Runs before any environment exists: standard library only. Every stop shows one or two plain sentences and the line
 naming the install log, which is open from the start (<prefix>/install.log, or a temporary file until the folder is
@@ -86,8 +86,7 @@ MESSAGES = {
                    "the processor instead (slow), run install again with --gpu cpu.",
     "intel_mac": "This Mac has an Intel processor; Celeris needs a Mac with Apple silicon (M1 or newer), or a Windows "
                  "or Linux computer.",
-    "amd_windows": "PyTorch has no build for AMD graphics cards on Windows, so Celeris would run on the processor "
-                   "(slow; fine for trying it out). To use the graphics card, install Celeris on Linux.",
+    "amd_windows": "Celeris cannot use this AMD GPU on Windows and can run on the CPU instead.",
     "folder_other": "The folder {prefix} already holds other files and is not a Celeris install. Choose an empty or "
                     "a new folder.",
     "dashboard_running": "Celeris is still running from this folder. Close the dashboard (and let running jobs finish), "
@@ -99,31 +98,44 @@ MESSAGES = {
                    "it stopped.",
     "unexpected": "The installer stopped because of an unexpected problem.",
     "doctor_timeout": "The GPU test did not finish: restart the computer and run install again.",
+    "cpu_timeout": "The CPU test did not finish. Restart the computer and run install again.",
     "fell_back": "PyTorch cannot use the GPU (it fell back to the CPU).",
 }
 # The device the GPU test must report for a build (ROCm's PyTorch answers to "cuda"), and the likely fix when it
 # reports another one (PyTorch could not reach the GPU and used the CPU).
 DEVICE_OF = {"cuda": "cuda", "rocm": "cuda", "xpu": "xpu", "mps": "mps", "cpu": "cpu"}
-# The record key of a failed GPU test on an unvalidated GPU, by vendor (the CPU build installed instead; _choose keeps
-# to it until the driver, the build index or a flag changes). Intel's key predates the others.
-FALLBACK_KEY = {"intel": "xpu_fallback", "amd": "gpu_fallback", "nvidia": "gpu_fallback"}
+CPU_NOTICE = "Celeris runs on the CPU here, so processing is slow and we recommend a supported GPU."
+GPU_VENDOR = {"cuda": "nvidia", "rocm": "amd", "xpu": "intel", "mps": "apple"}
+
+
+def _fallback_id(build: Build, system: System) -> tuple[str, dict]:
+    """Match the failed automatic build on a later install. Keep the original Intel record format."""
+    gpu = build.uses[0] if build.uses else None   # Jetson can be identified by L4T alone
+    identity = {"arch": gpu.arch if gpu else "", "driver": gpu.driver if gpu else ""}
+    if len(build.uses) > 1:
+        identity["devices"] = [[g.name, g.arch, g.driver] for g in build.uses]
+    if build.kind == "xpu":
+        return "xpu_fallback", identity
+    if build.kind == "mps":                     # Metal comes with macOS
+        identity.update(name=system.cpu, driver=system.os_label)
+    elif build.kind == "cuda" and gpu and not system.jetson:
+        identity["name"] = gpu.name  # Windows can omit compute capability. Keep older Jetson records valid.
+    return "gpu_fallback", dict(identity, vendor=GPU_VENDOR[build.kind], index=build.index)
 
 
 def fallback_text(build: Build) -> str:
-    """What the installer says when the GPU test failed on an unvalidated GPU and the CPU build is installed."""
-    g = build.unvalidated[0]
-    if g.vendor == "amd":
-        return (f" {g.name} ({g.arch}) runs here only as another architecture (HSA_OVERRIDE_GFX_VERSION), which "
-                "Celeris has not validated, and the GPU test did not pass with it. Celeris will install the CPU build "
-                "of PyTorch and run on the processor (slow). To try the GPU again (after a ROCm driver update), run "
-                "install again with --gpu amd.")
-    if g.vendor == "nvidia":
-        return (f" PyTorch for this Jetson ({build.index}) did not pass the GPU test. Celeris will install the CPU "
-                "build of PyTorch and run on the processor (slow). JetPack 6's PyTorch from the Jetson AI Lab index is "
-                "built for CUDA 12.9: install CUDA 12.9 for Jetson, then run install again with --gpu nvidia.")
-    return (" This Intel GPU is not one Celeris has validated, so Celeris will install the CPU build of "
-            "PyTorch and run on the processor (slow). To try the GPU again later, run install again with "
-            "--gpu intel --torch-index xpu once the Intel graphics driver is current.")
+    """Keep retry instructions specific to the build that failed."""
+    flag = "--gpu " + GPU_VENDOR[build.kind]
+    if build.kind == "xpu":
+        flag += " --torch-index xpu"
+    detail = ""
+    if "HSA_OVERRIDE_GFX_VERSION" in build.env:
+        detail = " with HSA_OVERRIDE_GFX_VERSION"
+    elif build.index == "jp6-cu129":
+        detail = " with the Jetson build for CUDA 12.9"
+    return (f" The GPU test failed{detail}, so Celeris will install the CPU build of PyTorch. "
+            f"To try the GPU again, run install with {flag}.")
+
 
 FALLBACK_FIX = {"cuda": "Update or reinstall the NVIDIA driver",
                 "wsl": "Install (or update) the NVIDIA driver for Windows; WSL uses it",
@@ -345,7 +357,7 @@ def _terminal_line() -> str:
 
 _PAINT = [(re.compile(p, re.M), c) for p, c in (
     (r"✓(?: [^\n]*)?$", "32"), (r"(?<= )! [^\n]*$", "33"),                    # the marks of the summary
-    (r"^ (?:Celeris \S+ installer|Celeris uninstall|This computer|Licence|Updates:)(?=\n|$)", "1;36"),
+    (r"^ (?:Celeris \S+ installer|Celeris uninstall|This computer|Licence|Updates:|Start the dashboard(?: later)?)(?=\n|$)", "1;36"),
     (r"^ ─+$", "2"), (r"(?<=^ )\d+/\d+(?=  )", "36"), (r"\.{4,}(?= )", "2"),    # the rule, the steps' numbers and dots
     (r"(?<= )done *$", "32"), (r"(?<= )(?:did not finish|did not pass|not all made) *$", "31"),
     (r"\[(?:Y/n|y/N|Enter[^\]]*)\]", "2"), (r"(?<=^ )Done\.", "1;32"))]
@@ -719,9 +731,7 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
 
 
 def _cpu_asked(args, build: Build) -> bool:
-    """The CPU build was asked for (--gpu cpu, --torch-index cpu, or kept from the install's record): the processor is
-    then kept in the environment of every Celeris process of the install (write_build_env). On Apple silicon the CPU
-    build is the same wheel as the Metal one, which would otherwise run on the GPU."""
+    """Remember an explicit CPU choice across updates, distinct from an automatic CPU fallback."""
     asked = build.kind == "cpu" and (args.gpu == "cpu" or args.torch_index == "cpu"
                                      or build.env.get("CELERIS_DEVICE") == "cpu")
     if asked:
@@ -729,10 +739,39 @@ def _cpu_asked(args, build: Build) -> bool:
     return asked
 
 
+def _automatic_build(system: System) -> Build:
+    """One unusable NVIDIA card must not hide a working card of the same or another vendor."""
+    build = choose_build(system)
+    if build.code not in ("gpu_too_old", "driver_missing", "driver_old"):
+        return build
+    candidates, skipped = [], []
+    for gpu in system.gpus:
+        if gpu.vendor == "nvidia":
+            single = choose_build(dataclasses.replace(system, gpus=[gpu]))
+            if not single.ok:
+                skipped.append((gpu, single.reason))
+                continue
+        candidates.append(gpu)
+    other = choose_build(dataclasses.replace(system, gpus=candidates))
+    other.unused.extend(skipped)
+    if other.kind == "cpu":
+        other.reason = f"{build.reason} Celeris can run on the CPU (slow)."
+        if build.code in ("driver_old", "driver_missing"):
+            other.code, other.fix = build.code, build.fix
+    return other
+
+
+def _cpu_after_gpu_test(system: System, build: Build, why: str) -> Build:
+    cpu = choose_build(system, "cpu")
+    flag = GPU_VENDOR[build.kind]
+    cpu.unused = [(g, why) for g in build.uses] + build.unused
+    name = build.uses[0].name if build.uses else VENDOR[build.kind]
+    cpu.reason = f"{name}: {why}. To try the GPU again, run install with --gpu {flag}."
+    return cpu
+
+
 def _choose(args, system: System, record: dict | None = None) -> Build:
-    """The build for these flags; without --gpu / --torch-index, an unvalidated GPU whose GPU test failed before on
-    this driver (Intel: the record's xpu_fallback, arch + driver; an AMD GPU run by override or a Jetson: gpu_fallback,
-    vendor + arch + driver + index) gets the CPU build again; a new driver, another build index or a flag tries it."""
+    """An explicit choice wins. Otherwise remember a failed test only for the same GPUs, driver and build."""
     if not args.torch_index and not args.gpu:
         rb = (record or {}).get("build")
         if isinstance(rb, dict) and (rb.get("env") or {}).get("CELERIS_DEVICE") == "cpu":
@@ -741,38 +780,35 @@ def _choose(args, system: System, record: dict | None = None) -> Build:
             cpu.env = {**cpu.env, "CELERIS_DEVICE": "cpu"}
             cpu.reason = "The processor, as chosen for this install with --gpu cpu (use --gpu to choose a GPU)."
             return cpu
-        b = choose_build(system)
-        if b.code == "gpu_too_old":
-            cpu = choose_build(system, "cpu")
-            return dataclasses.replace(cpu, unused=b.unused,
-                                       reason=f"{b.reason} Celeris can run on the CPU (slow).")
-        if b.unvalidated:
-            g0 = b.unvalidated[0]
-            fb = (record or {}).get(FALLBACK_KEY.get(g0.vendor, "gpu_fallback"))
-            hit, why = [], ""
-            if isinstance(fb, dict) and fb.get("vendor", "intel") == g0.vendor and (
-                    g0.vendor == "intel" or fb.get("index") == b.index):
-                hit = [g for g in b.unvalidated if (g.arch, g.driver) == (fb.get("arch"), fb.get("driver"))]
-                kind = {"intel": "XPU", "amd": "ROCm", "nvidia": "Jetson"}.get(g0.vendor, "GPU")
-                why = (f"the {kind} test failed with driver {hit[0].driver} earlier" if hit and hit[0].driver
-                       else f"the {kind} test failed with this build earlier") if hit else ""
-            elif b.kind == "xpu" and isinstance(rb, dict) and rb.get("kind") == "cpu" and (record or {}).get("complete"):
-                hit, why = b.unvalidated, "this install uses the CPU build"      # an older installer's choice
-            if hit:
-                flag = {"intel": "intel", "amd": "amd", "nvidia": "nvidia"}.get(g0.vendor, "cpu")
-                cpu = choose_build(system, "cpu")
-                cpu.unused = [(g, f"{why}; run install with --gpu {flag} to try the GPU") for g in hit]
-                cpu.reason = (f"{hit[0].name}: {why}; the CPU build (use --gpu {flag} to try the GPU, or update the "
-                              "driver).")
-                return cpu
-        return b
+        b = _automatic_build(system)
+        if not b.ok or b.kind == "cpu":
+            return b
+        key, identity = _fallback_id(b, system)
+        fb = (record or {}).get(key)
+        if (isinstance(fb, dict) and fb.get("cpu_installed") is not False and record.get("complete") is not False
+                and {k: v for k, v in fb.items() if k != "cpu_installed"} == identity):
+            why = "the GPU test failed with this build earlier"
+        # Installers predating xpu_fallback did not serialize Build.env. A modern
+        # CPU record without a fallback (e.g. a timeout) must retry the GPU.
+        elif (b.kind == "xpu" and b.unvalidated and not fb and isinstance(rb, dict)
+              and "env" not in rb and rb.get("kind") == "cpu" and record.get("complete")):
+            why = "this install uses the CPU build"      # an older installer's choice
+        else:
+            return b
+        return _cpu_after_gpu_test(system, b, why)
     if args.torch_index:
         return choose_build(system, args.torch_index)
     if args.gpu in ("cpu", "apple", "amd", "intel"):
         return choose_build(system, {"cpu": "cpu", "apple": "mps", "amd": "rocm7.1", "intel": "xpu"}[args.gpu])
     if args.gpu == "nvidia":
         nv = [g for g in system.gpus if g.vendor == "nvidia"]
-        return choose_build(dataclasses.replace(system, gpus=nv)) if nv else choose_build(system, "cu128")
+        if not nv:
+            return choose_build(system, "cu128")
+        nvidia = dataclasses.replace(system, gpus=nv)
+        # Retry the same compatible subset as auto. An explicit GPU request
+        # still reports the driver error if none of the cards can run.
+        selected = _automatic_build(nvidia)
+        return selected if selected.kind == "cuda" else choose_build(nvidia)
     return choose_build(system)
 
 
@@ -803,7 +839,7 @@ def _cpu_reason(build: Build, system: System) -> str:
     if not system.gpus:
         return ("No graphics card (GPU) that Celeris can use was found: Celeris will run on the processor, which is "
                 "slow but fine for trying it out.")
-    return build.reason
+    return build.reason + (f" {build.fix}." if build.fix else "")
 
 
 def _yes(answer: str) -> bool:
@@ -898,16 +934,15 @@ def doctor_command(prefix: str) -> list[str]:
 
 
 def device_check(result: dict, expected: str, fix: str, strict: bool = False) -> dict:
-    """A passed GPU test on another device than the build's (expected: DEVICE_OF, "cpu" on a login node) is a failure:
-    PyTorch fell back to the CPU. A CPU build may run on a GPU (on Apple silicon the CPU build is the same wheel and
-    uses Metal), unless strict (the processor was asked for: --gpu cpu). fix: a FALLBACK_FIX key."""
+    """Reject a GPU test that ran on another device. Strict CPU checks must also report the CPU."""
     if not result.get("ok") or result.get("kind") == expected or (expected == "cpu" and not strict):
         return result
     if expected == "cpu":
         return {**result, "ok": False, "problem": f"The test ran on {result.get('kind') or 'another device'}, not on the "
-                "processor that was asked for (--gpu cpu).", "fix": "Run install again; if it says this again, send "
+                "processor selected for this install.", "fix": "Run install again; if it says this again, send "
                 "the log."}
-    return {**result, "ok": False, "problem": MESSAGES["fell_back"],
+    # A successful calculation on another device says nothing about GPU compatibility.
+    return {**result, "ok": False, "retryable": True, "problem": MESSAGES["fell_back"],
             "fix": f"{FALLBACK_FIX.get(fix, FALLBACK_FIX['cuda'])}, then run install again."}
 
 
@@ -918,34 +953,53 @@ def _fallback_fix(build_kind: str, wsl: bool = False) -> str:
 def _cuda_test_devices(runner: Runner, prefix: str, index: str) -> tuple[list[tuple[str, str, str]], list[str]]:
     """Supported (name, visibility selector, UUID) and incompatible UUIDs in the probe's visible CUDA devices."""
     code = "import json; from celeris.gpu import cuda_install_probe; print(json.dumps(cuda_install_probe()))"
-    try:
-        text = runner.output([env_python(prefix), "-I", "-c", code], "Finding CUDA GPUs for the test",
-                             check=False, timeout=DOCTOR_TIMEOUT_S)
-    except StepTimeout:
-        return [], []
+    text = runner.output([env_python(prefix), "-I", "-c", code], "Finding CUDA GPUs for the test",
+                         timeout=DOCTOR_TIMEOUT_S)
     found = _last_json(text) or {}
-    devices, uuids = found.get("devices", []), found.get("uuids", [])
+    devices, uuids = found.get("devices"), found.get("uuids")
+    # Never run doctor unmasked or publish a partial exclusion list on a failed probe.
+    invalid = InstallError("The CUDA test could not identify the visible GPUs. Run install again.")
+    if not isinstance(devices, list) or not isinstance(uuids, list) or len(devices) != len(uuids):
+        raise invalid
     mask = runner.env.get("CUDA_VISIBLE_DEVICES")
-    selectors = map(str, range(len(devices))) if mask is None else mask.split(",")
+    selectors = list(map(str, range(len(devices)))) if mask is None else mask.split(",")
+    if len(selectors) != len(devices) or not all(s.strip() for s in selectors):
+        raise invalid
     supported, unsupported = [], []
-    for i, (selector, (name, (major, minor))) in enumerate(zip(selectors, devices)):
-        uuid = uuids[i] if i < len(uuids) else ""
-        if cuda_supports(index, float(f"{major}.{minor}")):
-            supported.append((name, selector, uuid))
-        elif uuid:
-            unsupported.append(uuid)
+    seen = set()
+    for selector, device, uuid in zip(selectors, devices, uuids):
+        uid = uuid.removeprefix("GPU-") if isinstance(uuid, str) else ""
+        if not uid or uid != uid.strip() or uid in seen:
+            raise invalid
+        seen.add(uid)
+        match device:
+            case [str(name), [major, minor]] if (name.strip() and type(major) is int and major > 0
+                                                 and type(minor) is int and 0 <= minor <= 9):
+                if cuda_supports(index, float(f"{major}.{minor}")):
+                    supported.append((name, selector, uuid))
+                else:
+                    unsupported.append(uuid)
+            case _:
+                raise invalid
+    if not supported:
+        raise InstallError("No visible CUDA GPU can run this build. Check CUDA_VISIBLE_DEVICES and run install again.")
     return supported, unsupported
 
 
-def _doctor(runner, prefix: str, expected: str, fix: str, strict: bool = False) -> dict:
-    """`celeris doctor --json` in the new environment (run in the prefix, CELERIS_DEVICE not set unless the login
-    node's CPU test sets it); its last JSON line, checked by device_check."""
+def _doctor(runner, prefix: str, expected: str, fix: str) -> dict:
+    """Check the device in the installed environment, including a CPU chosen automatically."""
+    step = "CPU test" if expected == "cpu" else "GPU test"
     try:
-        text = runner.output(doctor_command(prefix), "GPU test", check=False, timeout=DOCTOR_TIMEOUT_S)
+        text = runner.output(doctor_command(prefix), step, check=False, timeout=DOCTOR_TIMEOUT_S)
     except StepTimeout:
-        return {"ok": False, "problem": MESSAGES["doctor_timeout"], "fix": ""}
-    result = _last_json(text) or {"ok": False, "problem": "The GPU test gave no result.", "fix": "Run install again."}
-    return device_check(result, expected, fix, strict)
+        return {"ok": False, "problem": MESSAGES["cpu_timeout" if expected == "cpu" else "doctor_timeout"],
+                "fix": "", "retryable": True}
+    except InstallError as e:
+        return {"ok": False, "problem": e.message, "fix": "", "retryable": True}
+    result = _last_json(text) or {}
+    if not isinstance(result.get("ok"), bool) or (not result["ok"] and not result.get("problem")):
+        return {"ok": False, "problem": f"The {step} gave no result.", "fix": "Run install again.", "retryable": True}
+    return device_check(result, expected, fix, strict=True)
 
 
 def _last_json(text: str) -> dict | None:
@@ -1864,8 +1918,8 @@ def _install(args, console: Console, state: dict) -> int:
         env["UV_NATIVE_TLS"] = "1"
         _note(state, "uv uses the operating system's certificate store (UV_SYSTEM_CERTS=1): the plain Python "
                      "connection check failed on TLS or certificates and the system store's check passed")
-    if cluster or cpu_asked:
-        env["CELERIS_DEVICE"] = "cpu"           # the test runs on the processor (a login node's, or the one asked for)
+    if cluster or build.kind == "cpu":
+        env["CELERIS_DEVICE"] = "cpu"           # never probe accelerators on a CPU install or login node
     runner = DryRunner(prefix, env, log, say=console.say) if args.dry_run else Runner(prefix, env, log)
     _python_note(prefix, runner, console)
     if there_kind != "fresh":                   # what happens to the installed PyTorch (installer.torch_step)
@@ -1921,36 +1975,40 @@ def _install(args, console: Console, state: dict) -> int:
     expected = "cpu" if cluster else DEVICE_OF[build.kind]
     mixed_cuda = (build.kind == "cuda" and build.index and build.uses
                   and any(g.vendor == "nvidia" for g, _ in build.unused))
-    test_gpus, unsupported_gpus = (_cuda_test_devices(runner, prefix, build.index)
-                                   if mixed_cuda and not (cluster or args.dry_run) else ([], []))
-    if test_gpus:
-        name, selector, _ = test_gpus[0]
-        console.say(f" Testing {name}.")
-        # Expose the supported GPU to doctor so it tests that card as cuda:0. The dashboard keeps the original mask.
-        runner.env = {**env, "CUDA_VISIBLE_DEVICES": selector}
+    test_gpus, unsupported_gpus = [], []
     steps.show("test")
     try:
+        if mixed_cuda and not (cluster or args.dry_run):
+            test_gpus, unsupported_gpus = _cuda_test_devices(runner, prefix, build.index)
+            name, selector, _ = test_gpus[0]
+            console.say(f" Testing {name}.")
+            # Test that card as cuda:0. The dashboard keeps the original mask.
+            runner.env = {**env, "CUDA_VISIBLE_DEVICES": selector}
         result = ({"ok": True} if args.dry_run
-                  else _doctor(steps, prefix, expected, _fallback_fix(build.kind, system.wsl), strict=cpu_asked))
+                  else _doctor(steps, prefix, expected, _fallback_fix(build.kind, system.wsl)))
+    except InstallError as e:
+        # The preliminary CUDA probe is part of the GPU test, including its timeout.
+        result = {"ok": False, "problem": e.message, "fix": "", "retryable": True}
     finally:
         runner.env = env
-    if not result.get("ok") and build.unvalidated and not cluster and not args.dry_run:
-        # A GPU Celeris has not validated (an Intel id not in the list, an AMD GPU run by override, a Jetson): never a
-        # failed install for it. PyTorch's CPU build instead.
-        g0 = build.unvalidated[0]
-        fb_key = FALLBACK_KEY.get(g0.vendor, "gpu_fallback")
+    if not result.get("ok") and expected != "cpu" and not (args.gpu or args.torch_index):
+        # Only an automatically selected local GPU can switch builds. A login node always tests the CPU.
         console.end("did not pass")
-        _note(state, f"GPU test on an unvalidated {g0.vendor} GPU: {json.dumps(result)}; installing the CPU build")
-        console.say(" " + " ".join(t for t in (result.get("problem") or "The GPU test did not pass.",
-                                              result.get("fix")) if t))
+        _note(state, f"GPU test ({build.kind}): {json.dumps(result)}")
+        if not build.unvalidated and console.interactive and not console.yes:
+            reason = " ".join(filter(None, [result.get("problem"), result.get("fix")]))
+            if not _yes(console.ask(f" {reason} Continue with the CPU (slow)? [Y/n] ", "y", kind="yesno",
+                                    title="GPU test failed", text=reason, ok="Install the CPU build", cancel="Stop")):
+                console.say(" Installation stopped. Run install again to retry the GPU.")
+                return 1
         console.say(fallback_text(build))
-        fb = {"arch": g0.arch, "driver": g0.driver, "cpu_installed": False}
-        if fb_key != "xpu_fallback":
-            fb = {"vendor": g0.vendor, "index": build.index, **fb}
-        # Recorded before the CPU pass: when it fails, the next run does not download and test the GPU build again.
-        # The environment is never deleted: a failed CPU download leaves the working one (the GPU torch, on the CPU).
-        write_record(prefix, {**rec, fb_key: fb})
-        build = choose_build(system, "cpu")
+        fb_key, identity = _fallback_id(build, system)
+        # A timeout or a busy device says nothing about build compatibility.
+        # Older doctor versions report resource errors only in their text.
+        problem = str(result.get("problem") or "").lower()
+        retryable = result.get("retryable") or any(w in problem for w in (
+            "busy", "out of memory", "timed out", "timeout", "temporarily unavailable"))
+        build = _cpu_after_gpu_test(system, build, "the GPU test failed")
         cpu_url = network_urls("cpu")[0]
         cpu_state = reachable([cpu_url], details=(cpu_detail := {}), via_system=set())
         if cpu_state.get(cpu_url) != "ok":
@@ -1958,26 +2016,27 @@ def _install(args, console: Console, state: dict) -> int:
             console.say(f" {urllib.parse.urlsplit(cpu_url).hostname} (the CPU build of PyTorch) cannot be reached "
                         f"now ({cpu_state.get(cpu_url)}: {cpu_detail.get(cpu_url, 'no details')}), so the CPU build "
                         "was not installed. " + ("" if state.get("rollback") else "The environment is left as it is: "
-                        "Celeris works on the processor with the GPU build of PyTorch, but the install is not marked "
-                        "complete. ") + f"Run install again when the connection works. {_LOG_LINE.format(log)}")
+                        "the CPU check has not run and the install is incomplete. ")
+                        + f"Run install again when the connection works. {_LOG_LINE.format(log)}")
             return 1
         console.say(f" Installing the CPU build of PyTorch ({_gb(DOWNLOAD_GB['cpu'])} GB) ...")
+        runner.env["CELERIS_DEVICE"] = "cpu"
         steps = state["steps"] = _ShownSteps(runner, console, prefix, build, cluster=False, git=bool(git))
         rec = install_into(prefix, args.source, build, steps, args.uv,
                            apple_silicon=apple_silicon,
                            git=dict(url=git["shown"], branch=git["branch"], commit=got["commit"]) if git else None,
                            report=console.say)
-        rec = {**rec, fb_key: {**fb, "cpu_installed": True}}
         steps.show("test")
         result = _doctor(steps, prefix, "cpu", "cpu")
-        if result.get("ok"):
-            result = {**result, "ok": True}
-            name = {"intel": "Intel", "amd": "AMD", "nvidia": "NVIDIA"}.get(g0.vendor, "")
-            console.say(f" Celeris was installed with the CPU build; the {name} GPU is not used.")
+        # Publish only with the completed install. A failed check or rollback
+        # must not teach a later installation to skip this GPU.
+        if result.get("ok") and not retryable:
+            rec[fb_key] = {**identity, "cpu_installed": True}
     if not result.get("ok"):
         console.end("did not pass")
-        problem = result.get("problem") or "The GPU test did not pass."
-        _note(state, f"GPU test: {json.dumps(result)}")
+        test = "CPU test" if cluster or build.kind == "cpu" else "GPU test"
+        problem = result.get("problem") or f"The {test} did not pass."
+        _note(state, f"{test}: {json.dumps(result)}")
         extra = ("This GPU is not one Celeris has validated; to run on the processor instead (slow), run "
                  "install again with --gpu cpu." if build.unvalidated else "")
         console.say(" " + " ".join(t for t in (problem, result.get("fix"), extra, _LOG_LINE.format(log)) if t))
@@ -2032,13 +2091,22 @@ def _install(args, console: Console, state: dict) -> int:
         if not has_display(system) and system.wsl and WSL_SHORTCUT in [m.get("where") for m in made]:
             console.say(f' Start Celeris with the "Celeris (WSL)" shortcut on the Windows desktop, or run: {web} --open')
         elif not has_display(system):
-            console.say(f" There is no screen here to show the dashboard. Start it with: {web} --open")
+            console.say(" There is no screen here, so the dashboard was not started: start it with a command below.")
         elif _start_dashboard(prefix, made, system):
             console.say(" The dashboard is opening in your browser.")
         else:
             console.say(" The dashboard could not be started from here; start it as below.")
-    console.say(f" To start Celeris later: {hint}, or run: {web} --open" if hint
-                else f" To start Celeris: {web} --open")
+    if not args.dry_run:
+        console.say()
+        console.say(" Start the dashboard" + (" later" if hint else ""))
+        if hint:
+            console.say(f"   {hint[0].upper() + hint[1:]}, or run:")
+        console.say(f"   this computer only:         {web} --open")
+        console.say(f"   other computers too:        {web} --host 0.0.0.0")
+        console.say("   It prints the address to open, the password and an ssh command for a laptop.")
+        console.say()
+    if build.kind == "cpu" and not args.dry_run:
+        console.say(" " + CPU_NOTICE)
     if lane:
         console.say(f" Next, in the dashboard: Compute & storage > the cluster '{lane}': fill in the partition, account "
                     "and resources, then press Test.")
@@ -2047,12 +2115,11 @@ def _install(args, console: Console, state: dict) -> int:
         console.say(" " + siteconfig.update_policy()["text"] + " To update: download the newer release and run install "
                     "again, or (an install from git) git pull in the app folder to a reviewed tag; see docs/admin-config.md.")
     elif git:
-        console.say(f" Updates come from git: {git['shown']}, branch {git['branch']}. When it has new commits, the "
-                    "dashboard's header says so, and its Update button installs them and restarts the dashboard; "
-                    "running jobs keep running.")
+        console.say(f" Updates come from git: {git['shown']}, branch {git['branch']}. The dashboard's Update button "
+                    "installs new commits; running jobs keep running.")
         if git["auto"] is not None:
-            console.say(" Automatic updates are on: new commits are installed while the dashboard is idle (no job "
-                        "running); turn them off in Project > Compute & storage." if git["auto"] else
+            console.say(" Automatic updates are on (while no job runs); turn them off in Project > Compute & storage."
+                        if git["auto"] else
                         " Automatic updates are off: turn them on in Project > Compute & storage.")
     else:
         console.say(f" To update: download the newer release from {RELEASES}, unpack it and run install again.")

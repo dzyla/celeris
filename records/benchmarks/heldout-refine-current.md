@@ -1,5 +1,7 @@
 # E1 addendum: Celeris Refine3D at the released defaults on the nine E1 sets (2026-12)
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 Question: how do the Refine3D defaults that Celeris ships now do on the nine sets of the held-out refinement test
 (E1)? E1 ran Celeris at the tag bench-2026-11-27 (348ada74; the Celeris arm as rerun with `split_seed`, a36a548f, E1
 amendment 10). After E1 the Refine3D defaults changed: one soft

@@ -21,6 +21,23 @@ from .filesend import SnapshotFileResponse
 from .webtiming import note as _note_step, step as _step
 
 
+def live_pick_progress(j, summ):
+    """DeepPick's last Steps loop covers one batch. The Live note counts single arrivals too."""
+    if j.type != "DeepPick" or j.status != "running":
+        return None
+    params = json.loads(j.params) if isinstance(j.params, str) else j.params
+    live = (summ or {}).get("live") or {}
+    if not params.get("live") or live.get("done") is None or live.get("state") == "ended":
+        return None
+    state = live.get("state")
+    done = int(live["done"])
+    if state == "working":  # the summary refreshes during long batches, the Live note between them
+        done = max(done, int(summ.get("micrographs") or 0))
+    text = f"{done:,} micrograph{'s' if done != 1 else ''} picked"
+    status = {"waiting": "Waiting for new micrographs", "paused": "Paused", "ending": "Finishing"}.get(state)
+    return dict(i=done, live=state, text=text + (" · " + status if status else ""))
+
+
 class EditedModelResponse(SnapshotFileResponse):
     """The editor's current.cif / .pdb under its snapshot lock; path: the resolved file (filesend.served), folder and
     kind from the path as written."""
@@ -232,11 +249,11 @@ def add_routes(app, *, _bad_request, _batched, _catalog_note, _cur_root, _in_pro
         with _step("summaries"):
             summs = _summaries(prj.root, rows)
         try:                                         # stopped / failed movie jobs that kept micrographs / picks /
-            from .scheduler import stopped_kept      # particles: inputs like finished ones (the page's job picker
+            from .scheduler import _movie_inputs      # particles: inputs like finished ones (the page's job picker
             with _step("kept"):                      # and input lists offer them too)
-                kept = stopped_kept(prj, rows)
+                kept, pending = _movie_inputs(prj, rows)
         except Exception:                            # noqa: BLE001 - the list must still load
-            kept = set()
+            kept, pending = set(), {}
         try:                                         # versions of the jobs a page may still change (one query)
             ids = [int(r.id) for r in rows.itertuples() if r.status in ("queued", "waiting", "failed", "cancelled")]
             with _step("revs"):
@@ -270,6 +287,8 @@ def add_routes(app, *, _bad_request, _batched, _catalog_note, _cur_root, _in_pro
                     where["hosts_note"] = pp["cluster_hosts_note"]
             if '"follow"' in r.params and json.loads(r.params).get("follow"):     # may start beside a running input
                 where["follow"] = True
+            if '"live"' in r.params and json.loads(r.params).get("live"):
+                where["live_stage"] = True
             if '"live_replaced"' in r.params and r.status in ("cancelled", "failed") and \
                     json.loads(r.params).get("live_replaced"):      # the Live session stopped it for another job of
                 where["replaced"] = True                            # its stage: no Resume in the queue (a duplicate)
@@ -288,7 +307,7 @@ def add_routes(app, *, _bad_request, _batched, _catalog_note, _cur_root, _in_pro
             if r.status in ("queued", "waiting", "failed", "cancelled") and int(r.id) in revs:
                 where["rev"] = revs[int(r.id)]       # the version a change to it must name (access.check_rev)
             if r.status == "running" and r.type in RAIL_PROGRESS:      # how far it is (the rail: dash.js keyText)
-                pg = _rail_progress(prj.root, r, summ)
+                pg = live_pick_progress(r, summ) or _rail_progress(prj.root, r, summ)
                 if pg:
                     where["prog"] = pg
             if isinstance(summ, dict) and (summ.get("review") or summ.get("review_hold")):   # review.py: flagged /
@@ -304,7 +323,8 @@ def add_routes(app, *, _bad_request, _batched, _catalog_note, _cur_root, _in_pro
             out.append(dict(id=int(r.id), name=r.name, type=r.type, label=r.label, **where,
                             # a stopped / finished job's own status wins over its watcher thread, still waiting for
                             # the process to end (Stop: SIGTERM, then up to 15 s)
-                            status="running" if r.name in live and r.status in ("queued", "running") else r.status,
+                            status=pending[int(r.id)] if int(r.id) in pending else
+                            "running" if r.name in live and r.status in ("queued", "running") else r.status,
                             final=int(r.id) in finals,
                             **({"kept": True} if int(r.id) in kept else {}),
                             final_note=finals.get(int(r.id), {}).get("note", ""),
@@ -435,14 +455,16 @@ def add_routes(app, *, _bad_request, _batched, _catalog_note, _cur_root, _in_pro
                 if v != j.params.get(i.name)}                                            # the job behind: "10:2")
         except Exception:                            # noqa: BLE001 - the form falls back to the stored parameters
             refs = {}
-        return _clean(dict(id=j.id, name=j.name, type=j.type, status=j.status, params=j.params, settings=eff,
+        from .scheduler import job_status
+        return _clean(dict(id=j.id, name=j.name, type=j.type, status=job_status(j), params=j.params, settings=eff,
                     input_refs=refs, summary=summ, holds=held,
                     lineage=cp.lineage(j), dependents=deps, dependents_as=deps_as, files=files,
                     paths=dict(job=j.path, data=j.data_path),
                     movie_figures=len(movie_files), movie_files=movie_files, final=j.id in _finals(prj),
                     log=prj.rel(j.log_path) if os.path.basename(j.log_path) in top else None,
                     cluster_log=prj.rel(clog) if os.path.basename(clog) in top else None,
-                    error=run["error"] if run else _cluster_error(j, summ), now=time.time(), progress=_progress_of(j),
+                    error=run["error"] if run else _cluster_error(j, summ), now=time.time(),
+                    progress=live_pick_progress(j, summ) or _progress_of(j),
                     run_note=_run_note(prj, j), edit_rev=_edit_rev(prj, j), imported=_imported_of(prj, j, stamp), review=_review_of(prj, j, summ),
                     unavailable=_unavailable(j)))
 
@@ -637,9 +659,12 @@ def add_routes(app, *, _bad_request, _batched, _catalog_note, _cur_root, _in_pro
                 more["request_id"] = rid
             from . import audit
             each = []
-            with audit.making(preset=body.get("preset") or None):      # (the form's preset: in job.made)
+            from .livesession import form_stage
+            with form_stage(prj, body.get("live_stage"), new=True) as assign, audit.making(preset=body.get("preset") or None):
                 from .jobinputs import _truthy
                 if _truthy(body.get("each", False)):    # one job per class ticked (jobeach.py), all or none
+                    if body.get("live_stage"):
+                        raise ValueError("Choose one job for the live stage.")
                     from .jobeach import queue_each
                     each = queue_each(prj, spec.type, body.get("inputs") or {}, body.get("settings") or {},
                                       body.get("label") or "", lane=body.get("lane") or None, params=more or None)
@@ -647,6 +672,7 @@ def add_routes(app, *, _bad_request, _batched, _catalog_note, _cur_root, _in_pro
                 else:
                     j = queue_job(prj, spec.type, body.get("inputs") or {}, body.get("settings") or {},
                                   body.get("label") or "", lane=body.get("lane") or None, params=more or None)
+                assign(j)
         answer = dict(job=j.name, status=j.status, **({"jobs": [x.name for x in each]} if each else {}))
         if rid:
             now = time.monotonic()

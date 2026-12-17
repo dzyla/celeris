@@ -603,3 +603,29 @@ def test_tilts_of_a_twin_or_a_preview_are_not_done_as_they_arrive(tmp_path):
     # a series taken in under its other name stays that series
     again = tomo_io.repeated_mdocs(paths, known={"x_ts_001_unsorted"})
     assert {os.path.basename(p): v for p, v in again.items()} == {"x_ts_001.mdoc": "x_ts_001_unsorted"}
+
+
+@pytest.mark.parametrize("ticks", [0, 2])
+def test_sta_retires_legacy_spa_suspension(tmp_path, ticks):
+    from celeris import api, scheduler
+
+    p = Project(str(tmp_path / "proj"))
+    old = p.new_job("Class2D", dict(live=True, live_yield=True), [])
+    p.set_status(old, "cancelled")
+    d = livesession.load(p)
+    d["stages"]["class2d"].update(job=old.id, state="stopped")
+    livesession.save(p, d)
+    livesta.set_kind(p, "sta")
+    child = p.new_job("Select", dict(source=old.id), [old])
+    p.set_status(child, "queued")
+    for _ in range(ticks):
+        livesession.tick(p)
+    if ticks:
+        assert not p.job(old.id).params.get("live_yield")
+    project = api.Project(p.root)
+    with pytest.raises(api.JobFailed):
+        project.job(old.id).wait(timeout=-1, drive=False, log=False)
+    assert project.jobs(status="cancelled")["id"].tolist() == [old.id]
+    assert scheduler.input_status(p)[old.id] == "cancelled"
+    scheduler.next_job(p)
+    assert p.job(child.id).status == "failed"

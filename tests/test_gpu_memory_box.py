@@ -267,7 +267,7 @@ def test_initial_model_waits_and_works_at_the_full_box(sim, monkeypatch):
     assert sim["prj"].job(j.id).status == "finished" and read.calls == 2
     assert c.caps == 2                      # (the loader's, and the limit set again after the wait)
     assert "box_reduced" not in summ and any("waiting up to 10 min" in str(x) for x in logs)
-    assert summ["box"] == 48 and any(str(x).startswith("[3d] ab initio from the SGD map") and "working box 48 (" in str(x)
+    assert summ["box"] == 48 and any(str(x).startswith("[3d] ab initio from the projection-matching map") and "working box 48 (" in str(x)
                                      for x in logs)
 
 

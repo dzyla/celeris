@@ -1,5 +1,7 @@
 # Local regularisation of refinement references
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 Refine3D, LocalRefine and Reconstruct setting `local_reg` (module `celeris/localreg.py`; its docstring has the
 equations).
 
@@ -146,9 +148,13 @@ compromise. High resolution and Standard keep the global weighting.
 
 `local_reg` is on by default in Refine3D (LocalRefine and HeteroRefine keep it off), and Refine3D's `membrane` auto
 turns on `local_reg_mask_floor` 0.6 and `align_res_factor` 2 when the run measures a micelle, nanodisc or flexible part
-(`localreg.membrane_evidence`: at the first iteration finer than 6 Å with a solvent mask, the share of the mask whose
-signal fraction - the mean local gain of the bands between 2 x res and res, each half alone - is below 0.25; detected at
-20 % or more). Five test projects (fixed start, docked model,
+at the first iteration finer than 6 Å with a solvent mask. Each half supplies a signal fraction from the mean local
+gain of the bands between twice the resolution and the resolution. At each voxel, `localreg.membrane_evidence`
+averages the two fractions. Detection requires this mean to fall below 0.25 in at least 20 % of the mask.
+Each graded reference uses its own half's fraction. The mask choice involves no particle scoring against the
+opposite half's reference.
+
+Five test projects (fixed start, docked model,
 map-model band mean, pad 2, one RTX PRO 4000 Blackwell; seconds of the refinement):
 
 | Arm | HCN1 4.5-3.6 Å | CB1 4.5-3.6 Å | beta-gal 3.5-2.8 Å | T20S 3.5-3.0 Å | INX-6 4.0-3.3 Å |

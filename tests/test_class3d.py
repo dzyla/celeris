@@ -1037,8 +1037,8 @@ def test_half_reproducibility_keeps_main_box(monkeypatch):
 
     monkeypatch.setattr(c3, "classify", fake_classify)
     clf = SimpleNamespace(box_a=1024.0, bmax=320)
-    half = torch.arange(10) % 2
-    args = (clf, torch.arange(10), torch.eye(3).expand(10, 3, 3), torch.zeros(10, 2), 3, 6.0, half)
+    half = torch.arange(80) % 2       # 40 per half, just enough to run the check
+    args = (clf, torch.arange(80), torch.eye(3).expand(80, 3, 3), torch.zeros(80, 2), 3, 6.0, half)
     for final_box, want in ((276, 276), (None, 320)):
         with pytest.raises(Stop):
             c3.half_reproducibility(*args, final_box=final_box, log=lambda *a: None)

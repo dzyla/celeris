@@ -1228,12 +1228,6 @@ class Modes3DSettings:
     # EARLIER_METHOD (jobspec.settings_as_stored), refused for a rerun / edit and cited without the covariance papers
     STORED_ONLY = {"method": EARLIER_METHOD}
 
-    @classmethod
-    def renamed(cls, values: dict) -> dict:
-        v = dict(values)
-        v.pop("tilt_images", None)      # (a setting of subtomogram particles, which Modes3D does not take)
-        return v
-
     n_modes: int = 3                # number of modes (K), solved together
     filter_res_a: float = 8.0       # finest resolution of the modes (A); the particles are loaded only to it
     highpass_a: float = 0.0         # frequencies coarser than this (A) are left out (0: none; e.g. 50 when ice or
@@ -1251,6 +1245,9 @@ class Modes3DSettings:
                                     # reproduces between them (noise does not); figures show each mode low-passed to
                                     # where its halves agree; 2x the time
     max_particles: int = 0          # a random subset of this many particles (0: all)
+    tilt_images: int = 0            # subtomogram particles: tilt images per particle, all sharing its one coordinate
+                                    # (0: every one; n: the n nearest 0 deg - 1 = each particle as a single image).
+                                    # Not used on single-particle images
     n_frames: int = 20              # frames of each mode's volume series (ChimeraX: open the .cxc)
     series_range: float = 2.0       # the series runs from -range to +range standard deviations of the coordinate
     diameter_a: float = 0.0         # particle diameter (A) for the mean's sphere mask (0: from the extraction)
@@ -1277,16 +1274,32 @@ def empty_band(P: int, box_a: float, b: int, filter_res_a: float, highpass_a: fl
                          f"{2 * box_a / b:.1f} A): make highpass_a coarser or 0, or filter_res_a finer")
 
 
+def tomo_poses_refusal(project, poses, particles) -> str:
+    return (f"{project.job(poses).name} holds the poses of subtomogram particles (tilt stacks); "
+            f"{project.job(particles).name} holds single-particle images: give the tilt-stack job as the particles")
+
+
 def modes3d_job(project, particles, poses, mask, s: Modes3DSettings, label: str = ""):
     """particles: Extract / Polish / CtfRefine / Select job; poses: the Refine3D / HeteroRefine job whose orientations
     and shifts are used (matched by uid); mask: optional MaskCreate job (default: the refinement's solvent mask, else
-    an automatic one from the mean)."""
+    an automatic one from the mean). Subtomogram particles (a TomoRefine3D / TomoReconstructParticle / TomoClass3D,
+    or a Select of one): the poses are that job's (tomo_modes.check_input); poses of another job are refused.
+    Single-particle images with the poses of a tilt-stack job are refused here and on restart."""
     from .jobspec import params_of
-    from .tomo_modes import tomo_particles
+    from .tomo_modes import check_input, tomo_particles
     p = project.job(particles)
     m = project.job(mask) if mask not in (None, "", 0) else None
     if tomo_particles(project, p) is not None:
-        raise ValueError("Modes3D on subtomogram particles is not available in this version")
+        from .tomo_modes import poses_refusal
+        qt = check_input(project, p)
+        if poses not in (None, "", 0) and project.job(poses).id != qt.id:     # (a class of another job's poses would
+            raise ValueError(poses_refusal(project, p, qt, project.job(poses)))   # be read from the particles' job)
+        poses = qt.id
+    elif tomo_particles(project, poses) is not None:
+        raise ValueError(tomo_poses_refusal(project, poses, p))
+    elif s.tilt_images:
+        raise ValueError("tilt_images: a setting of subtomogram particles (tilt stacks); these are single-particle "
+                         "images (set it to 0)")
     if why := method_refusal(s.method):
         raise ValueError(why)
     if s.n_modes < 1:
@@ -1716,6 +1729,8 @@ def modes3d(project, job, s: Modes3DSettings, log=print) -> dict:
     from .tomo_modes import tomo_modes3d, tomo_particles
     if tomo_particles(project, job.params["particles"]) is not None:     # tilt stacks (subtomogram particles)
         return tomo_modes3d(project, job, s, log=log)
+    if tomo_particles(project, job.params.get("poses")) is not None:
+        raise ValueError(tomo_poses_refusal(project, job.params["poses"], job.params["particles"]))
     if why := method_refusal(s.method if "method" in job.params else EARLIER_METHOD):   # (a job restarted in
         raise ValueError(why)                                                         # place: before any loading)
     t0 = time.time()
@@ -1819,7 +1834,8 @@ def modes3d(project, job, s: Modes3DSettings, log=print) -> dict:
                    z_sd=round(float(z[:, k].std()), 4), half_cc=None if not half_cc else half_cc[k],
                    status=status(None if not half_cc else half_cc[k]), display_res_a=shown[k],
                    series=project.rel(outs["series"][k]["cxc"])) for k in range(K)]
-    summ = dict(particles=int(n), n_modes=K, modes=modes_, filter_res_a=s.filter_res_a,
+    from .abinitio import mask_diameter
+    summ = dict(particles=int(n), n_modes=K, modes=modes_, filter_res_a=s.filter_res_a, envelope_a=mask_diameter(clf),
                 reproducible=sum(m["status"] == "reproducible" for m in modes_),
                 band_a=[round(x, 2) for x in res["band_a"]], sym=s.sym, mask=mask_src, box=b, apix=round(apix, 4),
                 map_box=b_out, map_apix=round(a_out, 4), iterations=len(res["history"]), method=s.method,
@@ -2110,6 +2126,7 @@ def mode_maps(project, job, s: ModeMapsSettings, log=print) -> dict:
         if frames:
             write_cxc(job.out("bins.mrc")[:-4] + ".cxc", frames, surface_level(ok_maps[0], vmask))
     summ = dict(kind=s.kind, modes3d=v.name, particles=int(n), modes=sel_modes, classes=len(table), class_table=table,
+                envelope_a=ab.mask_diameter(clf),
                 sym=s.sym, cls_base=0,         # (the table's cls: 0-based; latent.page_classes reads it)
                 box=b, apix=round(apix, 4), duplicates_removed=n_dup, seconds=round(time.perf_counter() - t0, 1),
                 **P.summary(apix, b, origin), subtracted=sub_info, **({"warnings": set_warn} if set_warn else {}))

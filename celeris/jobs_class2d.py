@@ -653,7 +653,8 @@ def _stream_class2d(project: Project, job: Job, s: Class2DSettings, cur: dict, l
     cur["rounds"] = []
     waiting_logged = False
     while True:
-        st = project.job(pid).status
+        from .pipeline import producer_status
+        st = producer_status(project.job(pid))
         if st in ("failed", "cancelled", "deleted"):
             raise RuntimeError(f"{project.job(pid).name} did not finish ({st})")
         final = st == "finished"

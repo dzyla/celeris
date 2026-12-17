@@ -451,6 +451,15 @@ def test_mcp_off(admin):
         mcp_server.main()
 
 
+def _windows_admin() -> bool:
+    try:
+        import ctypes
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:                       # noqa: BLE001
+        return False
+
+
+@pytest.mark.skipif(os.name == "nt" and not _windows_admin(), reason="sets a folder's owner: an administrator on Windows")
 # ------------------------------------------------------------------------------------------------- the installer
 def test_installer_flag_writes_or_prints_the_command(tmp_path, safe_dir, monkeypatch):
     from celeris import install_flow

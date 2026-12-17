@@ -280,7 +280,19 @@ def finish(project: Project, job: Job, status: str = "finished", when: tuple | N
             overview(project, job)
         except Exception as e:                        # a figure never fails a job
             print(f"[{job.name}] overview figure: {e!r}")
-    project.set_status(job, status, summ, _when=when)
+    if job.params.get("live") and job.status == "running" and when is None:
+        # Stop of one member of a shared process can arrive during consolidation,
+        # even on the last pass. Read it under the same lock as the final write.
+        with project.transaction():
+            current = project.job(job.id)
+            if current.status != "running" or any(current.params.get(k) != job.params.get(k)
+                                                   for k in ("run_pid", "run_started")):
+                return project.summary_of(current)
+            if current.params.get("live_stop"):
+                status, summ["error"] = "cancelled", "stopped by the user"
+            project.set_status(job, status, summ, _when=("running",))
+    else:
+        project.set_status(job, status, summ, _when=when)
     rr = job.params.get("rerun_after_clear") or {}
     if status == "finished" and rr and not rr.get("done"):    # made again after a clear: checked (clearing; a done
                                                               # record is an earlier run again's, cleared since)
@@ -950,14 +962,48 @@ FOLLOW_POLL_S = 10.0        # a job beside a running input looks for its new mic
 FOLLOW_DEAD_S = 120.0       # that input "running" without its process this long: it ended (as reap_stale finds)
 SUMMARY_KEEP = ("follows", "follows_done", "follows_total", "follows_status", "resumed", "live")   # kept by _refresh /
                                                                                                    # finish
-_FOLLOW_KEY = dict(Pick="micrographs", DeepPick="micrographs", FilamentNet="micrographs", Extract="picks",
+_FOLLOW_KEY = dict(TemplateMatch="micrographs", Pick="micrographs", DeepPick="micrographs", FilamentNet="micrographs", Extract="picks",
                    MotionCtf="refit_from")   # (MotionCtf: a CTF refit beside its running source, ctfrefit.py)
+
+
+def producer_status(up: Job) -> str:
+    """An ordinary follower must free its slot if the run it followed ended.
+    A retry may need that very slot. A cooperative release is still the same run."""
+    from .scheduler import job_status
+    if up.status == "queued" and up.params.get("run_resumed_from") in ("failed", "cancelled"):
+        return up.params["run_resumed_from"]
+    return job_status(up)
+
+
+def follow_state(project: Project, up: Job, dead_since):
+    """Poll until the producer really ends. A release or requeue has no
+    process to check, and never changes an ordinary follower's own status."""
+    status = producer_status(up)
+    if status in ("queued", "waiting", "suspended"):
+        return "running", None
+    if status == "running" and not project.is_running(up):
+        dead_since = dead_since or time.time()
+        return ("failed" if time.time() - dead_since > FOLLOW_DEAD_S else "running"), dead_since
+    return status, None
+
+
+def follow_source(up: Job, job: Job) -> Job | None:
+    """Follow only a producer active at this run's start. Retained rows from
+    an earlier stop or failure are a fixed input, even with Follow selected."""
+    if up.status in ("failed", "cancelled") and not up.params.get("live_yield"):
+        end, start = up.params.get("run_finished"), job.params.get("run_started")
+        if not end or not start or end <= start:
+            return None
+    if up.status == "finished" or (up.status == "running" and up.params.get("run_pid") == os.getpid()
+                                   and up.params.get("run_host") == socket.gethostname()):
+        return None
+    return up
 
 
 def followed(project: Project, jobs: list[Job]) -> Job | None:
     """The input the first job of a chain takes its micrographs from while that input still runs in another process
     (scheduler.FOLLOWS: a Pick's MotionCtf, an Extract's picks job), for a job set to follow it (param follow: the
-    queue starts only those beside a running input); None when it has finished, is not running, or runs in this process
+    queue starts only those beside a running input); None when it has finished or runs in this process
     (a script that made both jobs: as before, what is there now)."""
     from .scheduler import FOLLOWS
     first = jobs[0]
@@ -965,11 +1011,9 @@ def followed(project: Project, jobs: list[Job]) -> Job | None:
     if key is None or first.params.get(key) in (None, "", 0) or not first.params.get("follow"):
         return None
     up = project.job(int(first.params[key]))
-    if up.type not in FOLLOWS.get(first.type, ()) or up.id in {j.id for j in jobs} or up.status != "running":
+    if up.type not in FOLLOWS.get(first.type, ()) or up.id in {j.id for j in jobs}:
         return None
-    if up.params.get("run_pid") == os.getpid() and up.params.get("run_host") == socket.gethostname():
-        return None
-    return up
+    return follow_source(up, first)
 
 
 def _ids_of(project: Project, job: Job) -> list[int]:
@@ -1008,13 +1052,7 @@ def _follow(project: Project, jobs: list[Job], up: Job, log=print, stop: threadi
         f"this job ends after it")
     while True:
         u = project.job(up.id)
-        st = u.status
-        if st == "running" and not project.is_running(u):
-            dead_since = dead_since or time.time()
-            if time.time() - dead_since > FOLLOW_DEAD_S:
-                st = "failed"                        # its process is gone: the dashboard marks it failed too
-        else:
-            dead_since = None
+        st, dead_since = follow_state(project, u, dead_since)
         ending = st != "running"
         ids = _ids_of(project, u)
         done = None
@@ -1039,7 +1077,7 @@ def _follow(project: Project, jobs: list[Job], up: Job, log=print, stop: threadi
             stop.wait(FOLLOW_POLL_S)
         else:
             time.sleep(FOLLOW_POLL_S)
-    status = {"cancelled": "cancelled", "failed": "failed", "deleted": "failed"}.get(st, "finished")
+    status = st if st in ("finished", "cancelled") else "failed"
     if stop is not None and stop.is_set():
         status = "cancelled"
     log(f"{up.name} has finished: this job has done all of it" if status == "finished" else
@@ -1207,6 +1245,10 @@ def _live_loop(project, jobs, log, stop, progress, looks, t0) -> dict:
         if not jobs:
             status = "cancelled"
             break
+        if all(j.params.get("live_yield") for j in cur):
+            log("live: releasing the GPU between passes")
+            status = "cancelled"
+            break
         for j in cur:
             if j.type == "Pick":
                 _threshold_catch_up(project, j, log)
@@ -1348,15 +1390,20 @@ def _live_loop(project, jobs, log, stop, progress, looks, t0) -> dict:
             stop.wait(LIVE_POLL_S)
         else:
             time.sleep(LIVE_POLL_S)
-    for j in jobs:
-        j = project.job(j.id)
-        summ = project.summary_of(j)
-        pv = ended["jobs"].get(j.id) if ended else None    # (ended by the session: what it left, and why)
-        if "live" in summ or pv is not None:
-            project.write_summary(j, dict(summ, live=dict(summ.get("live") or {}, state="ended", since=time.time(), **(
-                dict(undone=pv["todo"], left_out=pv["left_out"], left_out_text=left_out_text(pv)) if pv else {}))))
-        if status == "finished" or j.status == "running":
-            finish(project, j, status)
+    for original in jobs:
+        # A previous member may already have ended. Stop can then cancel the
+        # last member directly, or a new worker can own it by the time we look.
+        with project.transaction():
+            j = project.job(original.id)
+            if j.status != "running" or any(j.params.get(k) != original.params.get(k)
+                                            for k in ("run_pid", "run_started")):
+                continue
+            summ = project.summary_of(j)
+            pv = ended["jobs"].get(j.id) if ended else None
+            if "live" in summ or pv is not None:
+                project.write_summary(j, dict(summ, live=dict(summ.get("live") or {}, state="ended", since=time.time(), **(
+                    dict(undone=pv["todo"], left_out=pv["left_out"], left_out_text=left_out_text(pv)) if pv else {}))))
+        finish(project, j, status)
     return dict(processed=processed, passes=passes, live=True, status=status, seconds=round(time.time() - t0, 1))
 
 
@@ -1486,7 +1533,10 @@ def verify_tail(project: Project, job, n_last: int = RESUME_CHECK, log=print, dr
                     rows.append(r)
         n_rows = int(c.execute(f"SELECT COUNT(*) FROM {t} WHERE job_id=?", (job.id,)).fetchone()[0])
     tab_name = dict(picks="picks", chunks="particles").get(t)
-    tab = project.table(job, tab_name) if tab_name and os.path.isdir(os.path.join(job.path, tab_name)) else None
+    poses = project.table(job, "particles") if job.type == "TemplateMatch" else None
+    tab = None
+    if tab_name and (poses is not None or os.path.isdir(os.path.join(job.path, tab_name))):
+        tab = project.table(job, tab_name)
     from .micfree import freed_ids
     freed = freed_ids(project, job, [int(r[0]) for r in rows]) if t == "micrographs" else {}   # freed to save space:
     why, ids = {}, []                                # not lost work - kept as they are (picks, particles too)
@@ -1515,6 +1565,8 @@ def verify_tail(project: Project, job, n_last: int = RESUME_CHECK, log=print, dr
                 n = len(tab.read(["keep"] if "keep" in tab.columns else None, movies=[m])["movie"])
                 if n != int(r[1] or 0):
                     bad = f"{n} picks in its table, {int(r[1] or 0)} in the catalog"
+                elif poses is not None and (count := len(poses.read(["uid"], movies=[m])["uid"])) != n:
+                    bad = f"{count} poses in its table, {n} picks in the catalog"
             elif t == "chunks":
                 p = project.abs(r[1])
                 if not os.path.exists(p):
@@ -1536,10 +1588,16 @@ def verify_tail(project: Project, job, n_last: int = RESUME_CHECK, log=print, dr
     if tab is not None:                              # rows appended, the catalog row never written (the crash)
         with project._db() as c:
             have = {int(x[0]) for x in c.execute(f"SELECT movie_id FROM {t} WHERE job_id=?", (job.id,))}
-        extra = sorted(set(tab.movies()) - have)
+        written = set(tab.movies())
+        if poses is not None:
+            written.update(poses.movies())
+        extra = sorted(written - have)
         if extra:
             if not dry:
-                tab.drop(extra)
+                if poses is not None:
+                    project.forget(job, extra)
+                else:
+                    tab.drop(extra)
             orphans = len(extra)
     tmp_removed = 0
     for d in (job.data_path, job.path):
@@ -1756,7 +1814,7 @@ def pending(project: Project, j: Job) -> dict | None:
                 by_limit=tk["by_limit"], gate=tk["cj"].name if tk["cj"] is not None and out.get("gate") else None)
 
 
-VERB = dict(MotionCtf="made", Pick="picked", DeepPick="picked", FilamentNet="picked", Extract="extracted")
+VERB = dict(MotionCtf="made", TemplateMatch="picked", Pick="picked", DeepPick="picked", FilamentNet="picked", Extract="extracted")
 
 
 def gate_reasons(project: Project, gate) -> list[str]:
@@ -1876,6 +1934,8 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
         if _said_dn.get(key) != den.id:              # the run log names the Denoise job (once per job, process)
             _said_dn[key] = den.id
             log(f"[{pj.name}] {pickon.describe(project, den)}")
+    if movie_ids is None and ej is not None and ej.params.get("live_snapshot"):
+        movie_ids = _ids_of(project, project.job(ej.params["picks"]))
     if movie_ids is None:                            # the movies of the Import job the chain descends from
         movie_ids = project.movies(project.ancestor(jobs[0], "Import"))["id"].tolist()
     tk = _takes(project, jobs, movie_ids, log)       # (the micrograph gate, the panel's limits, purged micrographs)

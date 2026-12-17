@@ -310,11 +310,11 @@ const csAgo = t => { const s = Math.max(0, Date.now() / 1000 - t); return s < 90
 // a job's gpu_wait for its card: "GPU 2: project X job 012, 1.0 h" (the server writes {t:<time>}: it stays right as time goes)
 const gpuWaitText = w => String(w || '').replace(/\{t:(\d+)\}/g, (m, t) => csAgo(+t));
 // the job form's GPU sharing section: this job's own jobs per GPU, another program's GPU ('': CPU jobs, a cluster lane has its own)
-function gpuShareHtml(type, params) {
+function gpuShareHtml(type, params, liveStage) {
   if (((LANES || {}).cpu_jobs || []).includes(type)) return '';
-  const a = laneField('job_jobs_per_gpu'), b = laneField('gpu_busy_ok'), cur = +params.jobs_per_gpu || 0;
+  const a = laneField('job_jobs_per_gpu'), b = laneField('gpu_busy_ok'), cur = params.live_share ? 0 : +params.jobs_per_gpu || 0;
   return `<section id="gpushare"><h3>GPU on this machine</h3>
-    <div class="fr"><label for="f_jpg">${esc(a.label)}</label><div><select id="f_jpg"><option value="0" ${cur ? '' : 'selected'}>The machine's setting</option>${[1, 2, 3, 4, 6, 8].map(n => `<option value="${n}" ${n === cur ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    <div class="fr"><label for="f_jpg">${esc(a.label)}</label><div><select id="f_jpg"><option value="0" ${cur ? '' : 'selected'}>${liveStage ? 'Automatic (Live session)' : "The machine's setting"}</option>${[1, 2, 3, 4, 5, 6, 8].map(n => `<option value="${n}" ${n === cur ? 'selected' : ''}>${n}</option>`).join('')}</select>
       <div class="help">${esc(a.help)} <a href="/docs/gpu-locks" target="_blank" rel="noopener">Guide</a></div></div></div>
     <div class="fr"><label for="f_busyok">${esc(b.label)}</label><div><label class="sw"><input type="checkbox" id="f_busyok" ${params.gpu_busy_ok ? 'checked' : ''}><span>${params.gpu_busy_ok ? 'on' : 'off'}</span></label>
       <div class="help">${esc(b.help)}</div></div></div></section>`;

@@ -456,3 +456,24 @@ def test_a_filamentnet_made_before_region_filter_keeps_the_stain_default(tmp_pat
                 np.ones(1, bool), 0.6)
     with pytest.raises(ValueError, match="region_filter"):
         scheduler.change_settings(p, p.job(q.id), dict(region_filter=True))
+
+
+def test_follower_drains_micrographs_published_during_network_load(tmp_path, monkeypatch, fake):
+    p, _, mc = _project(tmp_path, 2)
+    a, b = map(int, p.movies()["id"])
+    p.set_status(mc, "running", pid=123456789)
+    _mic(p, mc, a)
+    j = _reuse(p, mc, _trained(p, mc))
+    p.set_params(j, follow=True)
+    p.set_status(j, "running")
+    network = fn._network
+
+    def load(*args, **kwargs):
+        _mic(p, mc, b)
+        p.set_status(mc, "finished")
+        return network(*args, **kwargs)
+
+    monkeypatch.setattr(fn, "_network", load)
+    fn.run_filamentnet(p, p.job(j.id), log=lambda *a: None)
+    assert p.job(j.id).status == "finished"
+    assert _done(p, j) == {a, b}

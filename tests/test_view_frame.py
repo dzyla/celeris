@@ -156,3 +156,118 @@ def test_local_resolution_colour_range_from_the_particle(tmp_path):
         return c["lo"], c["hi"]
     plain, filtered = rng("j001_map.mrc"), rng("j001_localres_filtered.mrc")
     assert plain[1] < 5 and filtered[1] < 5, (plain, filtered)
+
+
+def test_particle_frame_follows_the_sphere_and_stops_at_the_map_box(tmp_path):
+    prj = Project(str(tmp_path / "p"))
+    for i, (summary, side) in enumerate([
+        ({}, 107.8),
+        (dict(envelope_a=80), 107.8),
+        (dict(envelope_a=147), 161.7),
+        (dict(fsc_set=dict(masks=dict(spherical="soft sphere 147 A, inner/outer radius 0.85"))), 161.7),
+        (dict(envelope_a=280), 294.0),
+    ]):
+        j = prj.new_job("Refine3D", dict(diameter_a=98), [], str(i))
+        prj.write_mrc(j.out("map.mrc"), _particle(49, 6), 6)
+        prj.set_status(j, "finished", summary)
+        path = j.find("map.mrc")
+        assert viewframe.frame_of(prj, path)["side_a"] == side
+        if side == 294:
+            assert gallery.map_views(path, 64, frame_a=side)["crop"] == 49
+            assert _parse(gallery.volume_payload(path, 64, frame_a=side))[0]["crop"] == 49
+
+
+def test_snapshot_replaces_previous_frame_at_same_size(tmp_path):
+    from pathlib import Path
+    from celeris import webapp
+    prj = Project(str(tmp_path / "p"))
+    j = prj.new_job("Refine3D", dict(diameter_a=98))
+    prj.write_mrc(j.out("map.mrc"), _particle(48, 6), 6)
+    prj.set_status(j, "finished", dict(envelope_a=147))
+    app = webapp.create(str(tmp_path / "web"), project_dir=prj.root)
+    snapshot = next(r.endpoint for r in app.routes if getattr(r, "path", "") == "/api/project/snapshot")
+    snapshots = Path(j.data_path) / "snapshots"
+    snapshot(str(j.id), px=150)
+    card = set(snapshots.glob("*.png"))
+    assert len(card) == 1
+    for rule in ("particle", "box", "tight"):
+        r = snapshot(str(j.id), px=320, frame=rule)
+        assert r.headers["x-celeris-frame"] == rule
+    stills = set(snapshots.glob("*.png"))
+    assert card < stills and len(stills) == 2
+    assert {p.with_suffix(".json") for p in stills} == set(snapshots.glob("*.json"))
+
+
+def test_grown_frame_stills_payload_and_live_updates(tmp_path):
+    from fastapi.testclient import TestClient
+    from celeris import webapp
+    prj = Project(str(tmp_path / "p"))
+    ex = prj.new_job("Extract", dict(particle_a=78, box_a_used=294.336))
+    j = prj.new_job("Refine3D", dict(particles=ex.id), [ex.id])
+    v = _particle(96, 3.066)
+    prj.write_mrc(j.out("map.mrc"), v, 3.066)
+    prj.set_status(j, "finished", dict(envelope_a=147))
+    client = TestClient(webapp.create(str(tmp_path / "web"), project_dir=prj.root))
+
+    def get(route, **params):
+        r = client.get("/api/project/" + route, params=params, headers={"x-celeris-project": prj.root})
+        assert r.status_code == 200, r.text[:200]
+        return r
+
+    path = prj.rel(j.find("map.mrc"))
+    for rule in ("particle", "box", "tight", "particle"):
+        views = get("mapviews", path=path, frame=rule).json()
+        snap = get("snapshot", ref=j.id, frame=rule, px=320)
+        info = get("mapinfo", ref=j.id, frame=rule, px=320).json()
+        assert snap.content.startswith(b"\x89PNG")
+        assert float(snap.headers["x-celeris-shown-a"]) == info["shown_a"]
+        assert float(snap.headers["x-celeris-box-a"]) == info["box_a"] == views["box_a"] == 294.3
+        head = _parse(get("volume", path=path, frame=rule).content)[0]
+        assert info["frame"]["rule"] == views["frame"]["rule"] == head["frame"]["rule"] == rule
+        if rule != "tight":
+            assert views["shown_a"] == info["shown_a"] == head["frame"]["shown_a"]
+            assert views["crop"] == head["crop"] == (52 if rule == "particle" else 96)
+        if rule == "particle":
+            assert abs(head["extent"] - 147 / 159.432) < 0.001
+
+    # Comparing against a smaller particle must still include the second job's larger sphere.
+    small = prj.new_job("Refine3D", dict(diameter_a=98), [ex.id], "small")
+    prj.write_mrc(small.out("map.mrc"), v, 3.066)
+    paths = prj.rel(small.find("map.mrc")) + "\n" + path
+    assert _parse(get("compare", paths=paths, size=64).content)[0]["crop"] == 52
+
+    # An iteration can grow while the job's lineage and the map name stay in the cache.
+    from pathlib import Path
+    live = Path(small.path) / "live"
+    live.mkdir()
+    m = write_mrc(str(live / "live3d_m1.mrc"), v, 3.066)
+    for diameter, crop in [(98, 36), (147, 52), (205, 74)]:
+        (live / "live3d.json").write_text(json.dumps(dict(envelope_a=diameter)))
+        assert get("mapviews", path=prj.rel(m)).json()["crop"] == crop
+        assert _parse(get("volume", path=prj.rel(m)).content)[0]["crop"] == crop
+
+
+def test_gallery_uses_the_class_sphere(tmp_path):
+    prj = Project(str(tmp_path / "p"))
+    j = prj.new_job("Class3D", dict(diameter_a=98))
+    v = _particle(96, 3.066)
+    prj.write_mrc(j.out("class01_map.mrc"), v, 3.066)
+    prj.set_status(j, "finished", dict(envelope_a=147, class_table=[dict(cls=1, particles=3)]))
+    for rule, expected in [("particle", 159.4), ("box", 294.3)]:
+        c = gallery.class_gallery(prj, j, frame=rule)["classes"][0]
+        assert c["frame"]["shown_a"] == expected
+        assert len(c["images"]) == 3
+
+
+def test_start_map_mask_warning():
+    from celeris.jobs_refine3d import start_mask_warnings
+    assert not start_mask_warnings(100, 130)
+    assert not start_mask_warnings(0, 147)
+    warning, = start_mask_warnings(98, 147)
+    assert "98" in warning and "147" in warning and "may be too small" in warning
+
+
+def test_coarse_preview_rounding_cannot_remove_the_sphere_margin(tmp_path):
+    # A sphere 8.1 voxels across would round to eight even after adding 10%.
+    path = write_mrc(str(tmp_path / "coarse.mrc"), _particle(32, 10, radius_a=40.5), 10)
+    assert gallery.map_views(path, frame_a=89.1)["shown_a"] >= 81

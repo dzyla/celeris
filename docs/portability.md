@@ -43,10 +43,12 @@ by its absolute path, because no relative path leads to it (`Project.rel`).
 Expected to work, not yet tested on hardware. The release installer (`celeris/install_build.py`) chooses a PyTorch
 build for these computers from its system survey (`celeris/install_survey.py`); the unit tests use recorded or
 constructed surveys (tests/test_install_build.py, tests/test_install_survey.py, tests/test_installer_steps.py). The
-GPU test after the installation (`celeris doctor`) decides whether the chosen GPU build runs. When it does not on a
-GPU Celeris has not validated (an AMD GPU run by the override, a Jetson, an Intel id not in the list), the installer
-installs the CPU build, says why and how to try the GPU again, and records it (`gpu_fallback`, Intel `xpu_fallback`):
-the next install keeps the CPU build until the driver, the build index or a `--gpu` flag changes.
+GPU test after installation (`celeris doctor`) checks the automatically chosen GPU build. If the test fails,
+the installer offers to install and test the CPU build. It proceeds automatically with `--yes` or an unvalidated
+GPU. After a successful CPU check, the installer records a persistent failure in `install.json` (`gpu_fallback`
+or, for Intel, `xpu_fallback`). Later installs skip the same failing build while the detected driver is unchanged.
+A temporary failure such as a timeout or a busy or invisible device leaves even an unvalidated GPU eligible for retry.
+An explicit `--gpu` or `--torch-index` selection overrides the saved choice and requires its own test to pass.
 
 | Computer | What the survey reads | Build the installer chooses |
 |---|---|---|

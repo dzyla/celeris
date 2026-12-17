@@ -2162,3 +2162,21 @@ def test_live_room_reads_the_queues_numbering(env, monkeypatch):
     assert livesession._room(1, 1) is False and seen[-1] is False        # (CELERIS_QUEUE_GPUS 0,1,2: physical)
     h.release()
     assert livesession._room(1, 1) is True
+
+
+def test_dashboard_share_reaches_worker_without_ledger(tmp_path, env, fake_job, monkeypatch):
+    from fastapi.testclient import TestClient
+    from celeris import selfupdate, webapp
+
+    monkeypatch.setattr(gpulock, "fcntl", None)
+    monkeypatch.setenv("CELERIS_GPU_LOCKS", "off")     # the job's own process too: no ledger, as on Windows (with a real
+    monkeypatch.setattr(selfupdate, "take_restart_state", lambda: {"jobs_per_gpu": 2})   # GPU it took a hold of share 1)
+    p = Project(str(tmp_path / "project"))
+    job = _job(p, gpus="0")
+    client = TestClient(webapp.create(str(tmp_path / "web"), project_dir=p.root))
+    try:
+        assert _wait(lambda: p.job(job.id).status == "finished")
+        with open(os.path.join(job.path, "job_env.json"), encoding="utf-8") as f:
+            assert json.load(f)["CELERIS_GPU_SHARE"] == "2"
+    finally:
+        client.close()

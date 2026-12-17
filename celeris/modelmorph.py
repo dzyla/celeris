@@ -68,6 +68,15 @@ RIGID_ENM = 0.1                 # the network's weight in the rigid stage (keeps
 MAX_PIECES = 400
 LINK_MAX_A = float("inf")       # the rigid stage is also undone past this link stretch: off (2 A undid the right 7.5 deg
                                 # turn at 4 A from a zero start, anchor 1.5 vs 7.2 deg; the fit test alone is the guard)
+LINK_BREAK_A = 8.0              # ... but a move that breaks the model is undone whatever the fit says: a link between
+                                # bodies stretched past this (a gap no peptide closes without unfolding; 2 A undid a right
+                                # turn, see LINK_MAX_A), or OVERLAP_SHARE of the residues (at least OVERLAP_MIN) pushed into
+                                # another body (C-alphas under OVERLAP_CA_A apart). The fit test is a sum of density at the
+                                # atoms, which bodies piled into the densest part raise: a 6CVM hinge path fitted at 19.2 A
+                                # kept a 4-body move of 23.5 A rms there and the model came apart (C-alpha rmsd 28-33 A)
+OVERLAP_CA_A = 3.0
+OVERLAP_SHARE = 0.02
+OVERLAP_MIN = 5
 LINK_SIGMA_A = 0.25             # bonds between rigid pieces: soft springs of this sd in the rigid stage (0.1 at 4 A from
                                 # a zero start: anchor 6.8 vs 7.2 deg, mean error 0.32 vs 0.26)
 # The model must be in the frames before any frame is fitted: a model never docked is dragged through empty space in
@@ -89,6 +98,14 @@ SKIP_COARSE = True              # frames after the first: no flexible fit at 2x 
                                 # lower in all six, 27-52 % faster)
 MAX_ANCHOR_MOVE = 2.0           # the first frame's fit moving the model as one body by more than this x the resolution
                                 # (rms): it was not where the density is - stop
+# A frame whose fit failed is named in the summary's warnings (fit_failures) - never a model passed on silently:
+CHAIN_BREAK_A = 1.5             # neighbouring residues' C-alphas (P of nucleic acids) this much further apart than in the
+ADJ_MAX_A = 8.0                 # input (pairs closer than ADJ_MAX_A there: bonded neighbours): the chain is broken
+FAIL_ANGLE_RMSD = 4.0           # bond-angle rmsd (deg) above this: the geometry was torn (the broken 6CVM path: 5.8)
+FIT_DROP = 0.05                 # the first frame's CC_mask this much under the unfitted model's in the same map: the fit
+                                # made the model fit worse
+PATH_MOVE_SD = 0.25             # frames move along a mode whose coordinate spans more than this (sd of the prior; as
+MOVE_SHARE = 0.2                # modes._path_maps' noise warning) and whose density change is MOVE_SHARE of the largest
 
 
 # ============================================================================================ rigid-body geometry
@@ -706,6 +723,90 @@ def frame_order(n: int, anchor: int) -> list[tuple[int, int]]:
     return out
 
 
+def _overlapping(P: np.ndarray, lab: np.ndarray) -> int:
+    """Residues (rows of P, one atom each) closer than OVERLAP_CA_A to a residue of another body (lab)."""
+    from scipy.spatial import cKDTree
+    pr = cKDTree(np.asarray(P, np.float64)).query_pairs(OVERLAP_CA_A, output_type="ndarray")
+    if not len(pr):
+        return 0
+    pr = pr[lab[pr[:, 0]] != lab[pr[:, 1]]]
+    return int(len(np.unique(pr.ravel())))
+
+
+def rigid_break(stretch_a: float, before: np.ndarray, after: np.ndarray, lab: np.ndarray) -> str | None:
+    """Why a move of the rigid stage broke the model (None: it did not): stretch_a = the largest stretch of a bond
+    between bodies; before / after = one atom per residue (C-alpha ...), lab = the residues' bodies. Broken = a link
+    stretched past LINK_BREAK_A, or bodies pushed into each other (residues newly within OVERLAP_CA_A of another
+    body's: more than OVERLAP_SHARE of them and OVERLAP_MIN)."""
+    if stretch_a > LINK_BREAK_A:
+        return f"a link between bodies stretched {stretch_a:.1f} A"
+    lab = np.asarray(lab)
+    new = _overlapping(after, lab) - _overlapping(before, lab)
+    if new > max(OVERLAP_MIN, OVERLAP_SHARE * len(lab)):
+        return f"{new} residues pushed into another body"
+    return None
+
+
+def adjacent_pairs(res: dict, x0: np.ndarray) -> tuple:
+    """Neighbouring polymer residues of one chain bonded in the input (their atoms - res['idx'] - closer than
+    ADJ_MAX_A): (i, d0) - the pairs (i, i + 1) as rows of res['idx'] and their distances in x0."""
+    n = len(res["idx"])
+    if n < 2:
+        return np.zeros(0, np.int64), np.zeros(0)
+    i = np.arange(n - 1)
+    poly, ch = np.asarray(res["poly"], bool), np.asarray(res["chain"]).astype(str)
+    i = i[poly[i] & poly[i + 1] & (ch[i] == ch[i + 1])]
+    P = np.asarray(x0, np.float64)[np.asarray(res["idx"])]
+    d0 = np.linalg.norm(P[i + 1] - P[i], axis=1)
+    keep = d0 < ADJ_MAX_A
+    return i[keep], d0[keep]
+
+
+def chain_breaks(x: np.ndarray, res: dict, pairs: tuple) -> int:
+    """How many neighbouring residues (adjacent_pairs) are CHAIN_BREAK_A or more further apart in x than in the input."""
+    i, d0 = pairs
+    if not len(i):
+        return 0
+    P = np.asarray(x, np.float64)[np.asarray(res["idx"])]
+    return int((np.linalg.norm(P[i + 1] - P[i], axis=1) - d0 > CHAIN_BREAK_A).sum())
+
+
+def fit_failures(history: list, quality: list | None = None, min_cc: float | None = MIN_CC) -> list:
+    """The frames whose fit failed, [{frame (1-based), reasons}] in frame order: the chain broken (chain_breaks), bond
+    angles torn (angle rmsd above FAIL_ANGLE_RMSD), CC_mask (atom radius: placement's, the one MIN_CC was set on) under
+    min_cc, or the first frame fitted ending under the unfitted model's CC_mask in the same map (FIT_DROP)."""
+    out = []
+    for h in sorted(history, key=lambda h_: h_["frame"]):
+        f, why = int(h["frame"]), []
+        if h.get("chain_breaks"):
+            why.append(f"the chain broken at {h['chain_breaks']} place{'s' if h['chain_breaks'] > 1 else ''}")
+        if (h.get("angle_rmsd") or 0.0) > FAIL_ANGLE_RMSD:
+            why.append(f"bond angles {h['angle_rmsd']:.1f} deg rmsd")
+        cc = h.get("cc_mask")
+        if quality and f < len(quality) and quality[f].get("cc_mask_atom_radius") is not None:
+            cc = quality[f]["cc_mask_atom_radius"]
+        if cc is not None and np.isfinite(cc):
+            if min_cc is not None and cc < min_cc:
+                why.append(f"CC_mask {cc:.2f}")
+            elif h.get("cc_mask_input") is not None and h.get("cc_mask") is not None \
+                    and h["cc_mask"] < h["cc_mask_input"] - FIT_DROP:
+                why.append(f"CC_mask {h['cc_mask']:.2f}, under the unfitted model's {h['cc_mask_input']:.2f}")
+        if why:
+            out.append(dict(frame=f + 1, reasons=why))
+    return out
+
+
+def failure_warning(failed: list) -> str | None:
+    """One summary warning naming the frames whose fit failed (fit_failures), or None."""
+    if not failed:
+        return None
+    many = len(failed) > 1
+    return (f"the fit failed in frame{'s' if many else ''} "
+            + "; ".join(f"{x['frame']} ({', '.join(x['reasons'])})" for x in failed)
+            + f": the model there is not a fit to the frame{'s' if many else ''} - check the frames' resolution "
+              f"(resolution_a) and the model's placement, or fit without the rigid stage (rigid_bodies)")
+
+
 def morph(model, frames: list, res_a: float, anchor: int = 0, w_elastic: float = 1.0, elastic_to: str = "start",
           cutoff_a: float = ELASTIC_CUTOFF_A, map_weight: float | None = None, iters: int = 200, trial_iters: int = 25,
           weight_grid=None, rigid_levels=RIGID_LEVELS, rigid_iters: int = 100, coarse_steps: bool = True,
@@ -773,6 +874,8 @@ def morph(model, frames: list, res_a: float, anchor: int = 0, w_elastic: float =
     hist = []
     w = map_weight
     ca_idx = torch.as_tensor(res["idx"][res["poly"]], device=dev)
+    rep_idx = torch.as_tensor(res["idx"], device=dev, dtype=torch.long)       # one atom per residue (rigid_break)
+    adj = adjacent_pairs(res, T.x0)                                           # (chain_breaks per frame)
     from . import progress
     steps = progress.Steps(len(frames), "frames", tag="[morph]", what="frame")
 
@@ -829,6 +932,7 @@ def morph(model, frames: list, res_a: float, anchor: int = 0, w_elastic: float =
                 fine = mr.MapLevel(v, apix, origin, res_a, x_in, dev)
                 fit_in = float((energy.zs * fine.rho(x_in)).sum())
                 fit_prev, levels_done = fit_in, []
+                stretch_kept = 0.0
                 for d in (doms if src < 0 or not coarse_steps else doms[:1]):
                     stage(f, f"{int(d.max()) + 1} rigid bodies at {rigid_blur * res_a:.1f} A")
                     lab = torch.as_tensor(d[res["atom_res"]], device=dev)
@@ -839,24 +943,32 @@ def morph(model, frames: list, res_a: float, anchor: int = 0, w_elastic: float =
                         if bool(cross.any()) else 0.0
                     stretch_all = max(stretch_all, stretch)
                     fit_now = float((energy.zs * fine.rho(x)).sum())
-                    kept = not (per_level and rigid_check) or (fit_now >= fit_prev and stretch <= link_max_a)
+                    # a move that breaks the model is undone in either mode, whatever the fit says (rigid_break)
+                    broken = rigid_break(stretch, x_lv[rep_idx].detach().cpu().numpy(),
+                                         x[rep_idx].detach().cpu().numpy(), d) if rigid_check else None
+                    kept = broken is None and (not (per_level and rigid_check)
+                                               or (fit_now >= fit_prev and stretch <= link_max_a))
                     levels_done.append(dict(bodies=int(d.max()) + 1, gain=round(fit_now - fit_prev, 2), kept=kept,
-                                            moved_a=round(float((x - x_lv).norm(dim=1).pow(2).mean().sqrt()), 3)))
+                                            moved_a=round(float((x - x_lv).norm(dim=1).pow(2).mean().sqrt()), 3),
+                                            **({"broken": broken} if broken else {})))
                     if kept:
                         fit_prev = fit_now
+                        stretch_kept = max(stretch_kept, stretch)
                     else:
                         x = x_lv
                 gain = fit_prev - fit_in
                 del fine
                 h.update(rigid_gain=round(gain, 2), rigid_link_max_a=round(stretch_all, 2), rigid_levels=levels_done)
-                if not per_level and rigid_check and (gain < 0 or stretch_all > link_max_a):
+                if not per_level and rigid_check and (gain < 0 or stretch_kept > link_max_a):
                     x = x_in
                     for p in levels_done:
                         p["kept"] = False
                 if not any(p["kept"] for p in levels_done):
                     h["rigid_kept"] = False
                 stage(f, "rigid levels " + ", ".join(f"{p['bodies']} {'kept' if p['kept'] else 'undone'} "
-                                                     f"({p['gain']:+.3g}, {p['moved_a']:.2f} A)" for p in levels_done))
+                                                     f"({p['gain']:+.3g}, {p['moved_a']:.2f} A"
+                                                     + (f"; it broke the model: {p['broken']}" if p.get("broken") else "")
+                                                     + ")" for p in levels_done))
                 energy.ref, energy.w_ref = saved
                 if elastic_to == "fit" and pairs:
                     _set_reference(energy, x)
@@ -878,13 +990,17 @@ def morph(model, frames: list, res_a: float, anchor: int = 0, w_elastic: float =
                  moved_from_start_a=round(float((x - x_start).norm(dim=1).pow(2).mean().sqrt()), 3),
                  seconds=round(time.perf_counter() - t0, 1))
         xyz[f] = x.detach().cpu().numpy().astype(np.float64)
+        h["chain_breaks"] = chain_breaks(xyz[f], res, adj)
         if src < 0 and min_cc is not None:
             # fail fast: a model that does not fit the first frame, or slid away as one body, will not fit the others
             mf = mv.subset(T.model, np.arange(T.n))
             mf.xyz = xyz[f]
             q = placement(mf, v, apix, origin, res_a)
             rm = rigid_move(T.x0[res["idx"]], xyz[f][res["idx"]])
-            h.update(cc_mask=round(q["cc_mask"], 4), rigid_move_a=round(rm["rms_a"], 2))
+            mf.xyz = np.asarray(T.x0, np.float64)            # the unfitted model in the same map (fit_failures)
+            q0 = placement(mf, v, apix, origin, res_a)
+            h.update(cc_mask=round(q["cc_mask"], 4), rigid_move_a=round(rm["rms_a"], 2),
+                     cc_mask_input=round(q0["cc_mask"], 4) if np.isfinite(q0["cc_mask"]) else None)
             log(f"[morph] frame {f + 1} fitted: CC_mask {q['cc_mask']:.3f}; as one body the model moved {rm['rms_a']:.1f} A "
                 f"rms ({rm['angle_deg']:.1f} deg, centre {rm['shift_a']:.1f} A)")
             if not q["cc_mask"] >= min_cc:
@@ -1017,13 +1133,35 @@ def _modes3d_arrays(project, v):
     return PROVIDERS["Modes3D"]._arrays(project, v)
 
 
+def moved_modes(vsum: dict, z_pts: np.ndarray) -> list:
+    """The modes (0-based) the frames move along: the coordinate spans more than PATH_MOVE_SD and the mode's share of
+    the frames' density change (span x the mode's sd; the modes are unit vectors) is at least MOVE_SHARE of the
+    largest mode's. A path through the particles' mean coordinates in bins (or clusters) also wanders a little along
+    every other mode; such a mode changes the frames by little and must not set their resolution (a 6CVM hinge path
+    through five bins' means: the third, noisy mode's 19.2 A was taken, the rigid stage at 38 A broke the model)."""
+    z_pts = np.asarray(z_pts, np.float64)
+    if z_pts.ndim != 2 or not z_pts.size:
+        return []
+    ms = vsum.get("modes") or []
+    span = np.ptp(z_pts, axis=0)
+    sd = np.array([abs(float((ms[k].get("sd") if k < len(ms) and isinstance(ms[k], dict) else None) or 1.0))
+                   for k in range(z_pts.shape[1])])
+    amp = span * sd
+    top = float(amp.max())
+    if top <= 0:
+        return []
+    out = [k for k in range(len(amp)) if span[k] > PATH_MOVE_SD and amp[k] >= MOVE_SHARE * top]
+    return out or [int(np.argmax(amp))]          # (a short path: the mode that moves it most)
+
+
 def _moved_res(vsum: dict, z_pts: np.ndarray, filt: float) -> float:
-    """The coarsest shown resolution of the modes the frames move along (each mode shown to where its halves agree)."""
+    """The coarsest shown resolution of the modes the frames move along (moved_modes; each mode shown to where its
+    halves agree)."""
     ms = vsum.get("modes") or []
     r = float(filt)
-    for k, m in enumerate(ms):
-        if k < z_pts.shape[1] and float(np.ptp(z_pts[:, k])) > 1e-6:
-            r = max(r, float(m.get("display_res_a") or filt))
+    for k in moved_modes(vsum, z_pts):
+        if k < len(ms):
+            r = max(r, float(ms[k].get("display_res_a") or filt))
     return r
 
 
@@ -1085,9 +1223,11 @@ def frames_of(project: Project, ref, s) -> dict:
             pts[:, mode - 1] = np.linspace(-ser_rng, ser_rng, ser_n)
         mean, basis, sd, _, apix = _modes3d_arrays(project, v)
         maps = [((mean + np.tensordot(z[:K] * sd, basis, 1)).astype(np.float32), apix, np.zeros(3)) for z in pts]
+        mm_ = moved_modes(vsum, pts)
         out.update(maps=maps, z=pts, labels=[f"z = ({', '.join(f'{x:.2f}' for x in z)})" for z in pts],
                    res_a=_moved_res(vsum, pts, filt), anchor=int(np.argmin((pts ** 2).sum(1))),
-                   res_source="the modes' resolution (where their halves agree)", halves=None,
+                   res_source=(f"the modes' resolution (where their halves agree) of the mode{'s' if len(mm_) > 1 else ''} "
+                               f"the frames move along ({', '.join(str(k + 1) for k in mm_)})"), halves=None,
                    halves_note=f"the {kind}'s frames are the full set's mean and modes ({v.name} keeps no per-half "
                                f"modes)")
         return out
@@ -1491,8 +1631,9 @@ class ModelMorphSettings:
                                     # without mode 1: refused, give one of them)
     n_frames: int = 10              # a Modes3D input: frames of the series made here
     series_range: float = 2.0       # a Modes3D input: from -range to +range standard deviations along the mode
-    resolution_a: float = 0.0       # the frames' resolution (blur of the map target); 0: the modes' shown resolution
-                                    # (where their halves agree), for bins the coarsest bin's FSC resolution
+    resolution_a: float = 0.0       # the frames' resolution (blur of the map target); 0: the shown resolution (where
+                                    # their halves agree) of the modes the frames move along (moved_modes), for bins
+                                    # the coarsest bin's FSC resolution
     elastic_weight: float = 1.0     # weight of the elastic network (0: none; larger: the model bends less). On the
                                     # synthetic rigid hinge 0 - 10 gave the same angles; 10 bent the static part least
                                     # (6 A noisy: rmsd 0.81 vs 1.04 A at 0), a stiff model there by construction: real
@@ -1965,9 +2106,12 @@ def run_model_morph(project: Project, job, log=print) -> dict:
                         f"{np.median(steps):.1f} Å): the frames may fade density from one place to another (a linear mode "
                         f"shows a motion larger than the resolution that way) rather than move it - more frames or bins "
                         f"along the mode, or a path through the particles' own coordinates, show it better")
+    failed = fit_failures(r["history"], quality)  # a frame whose fit failed is said, never passed on silently
+    if failed:
+        warnings.append(failure_warning(failed))
     vs = project.summary_of(fr["source"])
-    moved_modes =[k + 1 for k in range(fr["K"]) if fr["z"] is not None and float(np.ptp(fr["z"][:, k])) > 0.25]
-    noise = [m["mode"] for m in vs.get("modes") or [] if m["mode"] in moved_modes and m.get("half_cc") is not None
+    moved = [k + 1 for k in range(fr["K"]) if fr["z"] is not None and float(np.ptp(fr["z"][:, k])) > PATH_MOVE_SD]
+    noise = [m["mode"] for m in vs.get("modes") or [] if m["mode"] in moved and m.get("half_cc") is not None
              and m["half_cc"] < 0.5]
     if noise:
         warnings.append(f"the frames move along mode{'s' if len(noise) > 1 else ''} {', '.join(map(str, noise))}, which "
@@ -1992,7 +2136,7 @@ def run_model_morph(project: Project, job, log=print) -> dict:
                 chains=[dict(c, frames=None, span=None, angle_deg=c["span"]["angle_deg"],
                              translation_a=c["span"]["translation_a"]) for c in ana["chains"]],
                 hinges=ana["hinge_ranges"][:40], flexible=ana["flexible_ranges"][:40], boundaries=ana["boundary_ranges"][:40],
-                strain_threshold_a=ana["strain_threshold_a"], frames_table=frames_tab,
+                strain_threshold_a=ana["strain_threshold_a"], frames_table=frames_tab, failed_frames=failed,
                 seconds_fit=r["seconds"], warnings=warnings)
     if trunc is not None:
         summ["truncation"] = trunc

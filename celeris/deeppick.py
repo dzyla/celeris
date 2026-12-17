@@ -886,6 +886,10 @@ def run_deeppick(project: Project, job, log=print) -> dict:
     optics = optics_of(project, mic_job)
     gate = LiveGate(project, job, log)              # rejected micrographs are neither trained on nor picked
     accepted = gate.accepted
+    # Observe completion before taking the batch snapshot. A running source
+    # is drained again by the follow loop after network initialization.
+    from .cluster import lane_of
+    up = None if job.params.get("live") or lane_of(job) is not None else pl.followed(project, [job])
     movies =[m for m in project.micrographs(mic_job)["movie_id"].astype(int).tolist() if accepted(m)]
     den = None
     if pickon.wanted(job.params):                   # the Denoise job fixed at make; the run log names it
@@ -1007,8 +1011,6 @@ def run_deeppick(project: Project, job, log=print) -> dict:
                                         picks_per_micrograph=round(nk / max(n, 1), 1), diameter_a=diam))
 
     status, error, mode = "finished", None, "one run"
-    from .cluster import lane_of                     # (a cluster node works on a copy of the catalog: never beside)
-    up = None if job.params.get("live") or lane_of(job) is not None else pl.followed(project, [job])
     if job.params.get("live"):
         mode = "live"
         status, error = _live_loop(project, job, mic_job, do, refresh, log, poll=gate.now)
@@ -1077,7 +1079,22 @@ class LiveGate:
         self.pl.gate_ack(self.p, j, g)
 
 
+def _drive_batches(batches, do):
+    """Run each picker pass and send its count back to the polling loop."""
+    count = None
+    while True:
+        try:
+            ids, ending = batches.send(count)
+        except StopIteration as end:
+            return end.value
+        count = do(ids, now_all=ending)
+
+
 def _follow_loop(project: Project, job: Job, up: Job, do, log, tag: str = "[deeppick]") -> tuple[str, str | None]:
+    return _drive_batches(_follow_batches(project, job, up, log, tag), do)
+
+
+def _follow_batches(project, job, up, log, tag):
     """Beside a MotionCtf running in another process (pipeline._follow's rules): what it has made, then what it adds
     every pipeline.FOLLOW_POLL_S, until it is no longer running; then the rest. (status, error) as it ended."""
     from . import pipeline as pl
@@ -1087,21 +1104,15 @@ def _follow_loop(project: Project, job: Job, up: Job, do, log, tag: str = "[deep
     log(f"{tag} beside {up.name} (running): its micrographs as they come; this job ends after it")
     while True:
         u = project.job(up.id)
-        st = u.status
-        if st == "running" and not project.is_running(u):
-            dead_since = dead_since or time.time()
-            if time.time() - dead_since > pl.FOLLOW_DEAD_S:
-                st = "failed"                        # its process is gone: the dashboard marks it failed too
-        else:
-            dead_since = None
+        st, dead_since = pl.follow_state(project, u, dead_since)
         ending = st != "running"
         ids = pl._ids_of(project, u)
         pl._follow_note(project, [job], u, len(ids), n_all, "ended" if ending else "running")
-        do(ids, now_all=ending)
+        yield ids, ending
         if ending:
             break
         time.sleep(pl.FOLLOW_POLL_S)
-    if st in ("cancelled", "failed", "deleted"):
+    if st != "finished":
         log(f"{tag} {up.name} {'was stopped' if st == 'cancelled' else 'failed'}: this job stops too, its picks "
             f"kept (Resume {up.name} and this job resumes with it)")
         return (("cancelled", f"stopped with {up.name}") if st == "cancelled" else
@@ -1112,6 +1123,10 @@ def _follow_loop(project: Project, job: Job, up: Job, do, log, tag: str = "[deep
 
 def _live_loop(project: Project, job: Job, mic_job: Job, do, refresh, log, tag: str = "[deeppick]",
                poll=None) -> tuple[str, str | None]:
+    return _drive_batches(_live_batches(project, job, mic_job, refresh, log, tag, poll), do)
+
+
+def _live_batches(project, job, mic_job, refresh, log, tag, poll):
     """A Live session's pick stage (pipeline._live's rules, for one job): every micrograph its MotionCtf has made, then
     each new one, every pipeline.LIVE_POLL_S, whatever that job does; live_paused: nothing new; live_end: it ends once
     its MotionCtf has ended and nothing is left; live_stop: it ends now. A threshold changed on the page is applied
@@ -1125,6 +1140,9 @@ def _live_loop(project: Project, job: Job, mic_job: Job, do, refresh, log, tag: 
             log(f"{tag} live: stopped by the user")
             _live_ended(project, cur)
             return "cancelled", "stopped by the user"
+        if cur.params.get("live_yield"):
+            _live_ended(project, cur)
+            return "cancelled", None
         pl._threshold_catch_up(project, cur, log)
         if poll is not None:                     # (its micrograph gate as the catalog has it now: LiveGate.now)
             try:
@@ -1140,7 +1158,7 @@ def _live_loop(project: Project, job: Job, mic_job: Job, do, refresh, log, tag: 
             new = [i for i in pl._ids_of(project, u) if i not in done]
             if new:
                 pl._live_note(project, cur, "working", dict(done=len(done), todo=len(new), last_new=last_new))
-                did = do(new, now_all=ending)
+                did = yield new, ending
                 if did:
                     if waiting_logged:
                         log(f"{tag} live: {did} new micrograph{'s' * (did > 1)} picked")

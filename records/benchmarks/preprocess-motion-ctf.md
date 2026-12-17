@@ -1,5 +1,7 @@
 # Movie motion correction and per-micrograph CTF against cryoSPARC, RELION 5 and CTFFIND (EMPIAR-10025, EMPIAR-10204)
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 This page holds the measurements behind two rows of the capability chart, "Motion correction (local, dose-weighted)"
 and "CTF estimation". It collects the values itself (no data file): the comparison of Celeris MotionCtf with
 cryoSPARC on EMPIAR-10025 (sections 1-3), the β-galactosidase chain from movies against RELION 5 (section 4) and a

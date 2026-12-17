@@ -140,7 +140,7 @@ def build(root: str, n: int = 3000, iters: int = 12, clusters: bool = False, log
     prj.write_mrc(ref.out("map.mrc"), mean_r, APIX)
     prj.set_status(ref, "finished", dict(particles=n, resolution_a=12.0, sym="C1", note="the true poses"))
     K = 3
-    mj = prj.new_job("Modes3D", dict(n_modes=K, filter_res_a=12.0, n_iter=iters, sym="C1", particles=ex.id,
+    mj = prj.new_job("Modes3D", dict(method="covariance", n_modes=K, filter_res_a=12.0, n_iter=iters, sym="C1", particles=ex.id,
                                      poses=ref.id, mask=None, half_check=True), [ex, ref], "K3_demo")
     basis = res["basis"].cpu().numpy()
     sd = res["sd"].numpy()

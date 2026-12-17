@@ -1,5 +1,7 @@
 # Correctness suite for 0.4
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 Release plan, Phase 1 item 4. Commit f0eb20292 unless stated; the freeze commit is later, so "What has to run again" names the
 arms its changes touch. Cases of the movies-to-map part are anonymous (the mapping is in the private configuration); the FSC parity cases are named in their section.
 

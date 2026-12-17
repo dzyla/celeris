@@ -171,3 +171,12 @@ def _host_memory_free(request, monkeypatch):
     if request.module.__name__.rpartition(".")[2] != "test_hostmem":
         monkeypatch.setattr("celeris.hostmem.available", lambda: 64e9)
     yield
+
+
+@pytest.fixture(autouse=True)
+def _ordinary_account(monkeypatch):
+    """Tests run as an ordinary account: siteconfig.can_write_system() is False, so the installer does not ask the
+    machine-wide update question an administrator (GitHub's Windows runners) or root (a container) is asked. A test of
+    that question sets it True itself."""
+    from celeris import siteconfig
+    monkeypatch.setattr(siteconfig, "can_write_system", lambda: False)

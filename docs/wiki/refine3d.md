@@ -256,6 +256,8 @@ Two searches cover one asymmetric unit of the point group ([[symmetry]]) instead
   `late_rescue_iters` (iterations 5 and 7 by default) adds rescues that decide at the current resolution rather than
   at 8 Å.
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 ## The algorithm
 
 1. **Inputs.** The particle images, the poses job (orientations, shifts, half sets) and the reference map. Without a
@@ -307,10 +309,15 @@ CB1 (EMPIAR-10288) from 0.481 to 0.579, on beta-galactosidase from 0.521 to 0.52
 A micelle or nanodisc holds low-resolution density that pulls the alignment toward itself. `local_reg_mask_floor`
 below 1 multiplies the reference's mask by $f + (1 - f)\,\phi$, with $f$ the floor and $\phi$ each region's signal
 fraction (the mean local gain of the bands between twice the resolution and the resolution), so that the micelle weighs
-less in the pose search; `align_res_factor` above 1 widens the alignment band. `membrane` auto decides them during the
-run: at the first iteration finer than 6 Å with a solvent mask, if 20 % or more of the mask has a signal fraction below
-0.25, the rest of the run uses a floor of 0.6 and a band factor of 2 (the alignment settings of the **Membrane or
-flexible** preset). Only settings left at their defaults change. HCN1, CB1 and INX-6 (in a nanodisc) were detected
+less in the pose search. Each reference uses its own half's signal fraction. `align_res_factor` above 1 widens the
+alignment band.
+
+At the first iteration finer than 6 Å with a solvent mask, `membrane` auto averages the two halves' signal fractions
+at each voxel. If that mean is below 0.25 in at least 20 % of the mask, the rest of the run uses a floor of 0.6 and
+a band factor of 2 (the alignment settings of the **Membrane or flexible** preset). Only settings left at their
+defaults change. No particle is scored against the opposite half's reference to choose the mask.
+
+HCN1, CB1 and INX-6 (in a nanodisc) were detected
 (27.5 to 30.3 % of the mask at 5.4 to 5.6 Å), beta-galactosidase and T20S were not (2.6 % and 0.0 %); on the detected
 sets the map-model FSC rose from 0.641 to 0.669 (HCN1) and from 0.579 to 0.590 (CB1) and was unchanged on INX-6, at 1.4
 to 1.9 times the time.

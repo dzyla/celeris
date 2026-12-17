@@ -26,9 +26,9 @@ const holdsOf = t => (types[t] || {}).holds || [];
 const particleJob = i => i.kind === 'job' && !(i.types || []).some(t => holdsOf(t).includes('picks'))
   && (i.types || []).some(t => holdsOf(t).some(h => h === 'images' || h === 'classes'));
 const chosenByCards = i => CHOSEN_KINDS.includes(i.kind) || i.many || particleJob(i);
-const snapUrl = ref => withProject('/api/project/snapshot?ref=' + encodeURIComponent(ref));
+const snapUrl = ref => withProject('/api/project/snapshot?ref=' + encodeURIComponent(ref) + '&frame=' + v3frame());
 const classSnapUrl = id => withProject('/api/project/classpreview?job=' + id);
-const maskSnapUrl = (ref, path) => withProject('/api/project/masksnapshot?ref=' + encodeURIComponent(ref) + (path ? '&path=' + encodeURIComponent(path) : ''));
+const maskSnapUrl = (ref, path) => withProject('/api/project/masksnapshot?ref=' + encodeURIComponent(ref) + '&frame=' + v3frame() + (path ? '&path=' + encodeURIComponent(path) : ''));
 const jobOf = ref => jobs.find(y => y.id === +String(ref).split(':')[0]);
 const holdsMap = x => !!x && ((types[x.type] || {}).holds || []).includes('map');
 const tname = t => (types[t] || {}).name || t;
@@ -461,7 +461,7 @@ async function openChooser(t, i, append = false) {
     $('#indb').querySelectorAll('.clsb').forEach(b => b.onclick = e => { e.stopPropagation(); const id = +b.dataset.cls; open.has(id) ? open.delete(id) : open.add(id); draw(); });
     $('#indb').querySelectorAll('img[data-info]').forEach(im => im.addEventListener('load', async () => {      // mask, file
       try {
-        const m = await api('/api/project/mapinfo?ref=' + encodeURIComponent(im.dataset.info));
+        const m = await api('/api/project/mapinfo?ref=' + encodeURIComponent(im.dataset.info) + '&frame=' + v3frame());
         const s = im.closest('.icard').querySelector('.imask'); if (s) s.textContent = m.mask ? ' · mask' : '';
         im.title = `${m.path || m.file} · ${m.box} px · ${(+m.apix).toFixed(3)} Å/px`;
       } catch (e) {}

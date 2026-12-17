@@ -288,6 +288,13 @@ def _augment(g: torch.Tensor, lab: torch.Tensor, rng: torch.Generator, crop: int
     return g, lab.contiguous()
 
 
+def _data_spec(spec: str) -> tuple:
+    """--data DIR[:val_frac] -> (DIR, val_frac text); a Windows drive (C:\\... or C:/...) is part of DIR, not a separator."""
+    drive = spec[:2] if re.match(r"[A-Za-z]:[\\/]", spec) else ""
+    d, _, vf = spec[len(drive):].partition(":")
+    return drive + d, vf
+
+
 def train(a):
     """--data DIR[:val_frac] ...: each folder's micrographs are split by the seed (its own fraction held out, default
     --val-frac); the held-out keys go to <out>_split.json for eval_regions.py."""
@@ -296,9 +303,7 @@ def train(a):
     rng = torch.Generator().manual_seed(a.seed)
     data, train_ids, val_ids = {}, [], []
     for spec in a.data:
-        drive = spec[:2] if re.match(r"[A-Za-z]:[\\/]", spec) else ""     # (a Windows drive: C:\... is not DIR:)
-        d, _, vf = spec[len(drive):].partition(":")
-        d = drive + d
+        d, vf = _data_spec(spec)
         vf = float(vf) if vf else a.val_frac
         ids = sorted(os.path.basename(f)[:-4] for f in glob.glob(f"{d}/labels/*.npy"))
         perm = np.random.default_rng(a.seed).permutation(ids)
@@ -357,7 +362,7 @@ def train(a):
                   + f"  score {score:.3f}  {time.perf_counter() - t0:.0f} s", flush=True)
     sd = best_sd
     torch.save(dict(model=sd, classes=rg.CLASSES, work_apix=WORK, widths=tuple(model.widths), epochs=a.epochs,
-                    seed=a.seed, data=[os.path.basename(os.path.abspath(d.partition(":")[0])) for d in a.data]), a.out)   # names only (shipped)
+                    seed=a.seed, data=[os.path.basename(os.path.abspath(_data_spec(d)[0])) for d in a.data]), a.out)   # names only (shipped)
     split = {}
     for name, ids in (("train", train_ids), ("val", val_ids)):
         for d, k in ids:

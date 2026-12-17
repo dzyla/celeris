@@ -4,22 +4,23 @@
 # terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
 """Live view of a running 3D job for the dashboard: while the job runs, abinitio.LIVE hands every class-stage start's,
-SGD round's, refinement iteration's and 3D classification iteration's maps to this module, which writes them
-(downsampled, at most every few seconds, on a background thread so the job does not wait) as live/live3d_mN.mrc +
+projection-matching round's, refinement iteration's and 3D classification iteration's maps to this module, which writes
+them (downsampled, at most every few seconds, on a background thread so the job does not wait) as live/live3d_mN.mrc +
 live/live3d.json in the job folder. The page shows the projections, the resolution and class sizes as they change,
 and opens the current maps in the 3D viewer.
 
     with live_maps(project, job):   # scheduler.run_job wraps every particle job in this
         spec.run(...)
 
-live3d.json: stage ("classes" class-average starts, "sgd", "refine", "class3d"), it, n_iter, res (A per model, None
-unknown), counts (particles per model, None for a single model / unknown), apix (of the written maps), models (number
-of live3d_mN.mrc files, N = 1..models), history (every step, also those not written: stage, it, res, counts, t),
-updated, job; with a refinement step fsc ({box_a, curves: per model the half-map FSC per shell, it, stage}) and
+live3d.json: stage ("classes" class-average starts, "sgd" the ab initio start's projection-matching rounds, "refine",
+"class3d"), it, n_iter, res (A per model, None unknown), counts (particles per model, None for a single model /
+unknown), apix (of the written maps), models (number of live3d_mN.mrc files, N = 1..models), history (every step, also those not written: stage, it, res, counts, t),
+updated, job, envelope_a (the current 3D sphere diameter in Å when known); with a refinement step fsc ({box_a, curves:
+per model the half-map FSC per shell, it, stage}) and
 fsc_history (every step's FSC, also those not written, oldest first, at most FSC_KEEP: {it, stage, box_a, step, curves},
 each curve at most FSC_POINTS shells - every step-th shell, 3 decimals - so the page draws every iteration's curve after
 a reload too; fsc_history.json in the job's data/ when the job ends); angles (abinitio._angle_hist of the step's orientations: refinement - every
-particle in its model -, SGD - the round's particles -, class-average starts - each class weighted by its particles). The files sit in the folder live/, which Job.organize (the jobs' tidy step) leaves alone, and go when the
+particle in its model -, projection-matching rounds - the round's particles -, class-average starts - each class weighted by its particles). The files sit in the folder live/, which Job.organize (the jobs' tidy step) leaves alone, and go when the
 job ends.
 """
 from __future__ import annotations
@@ -119,6 +120,8 @@ def live_maps(project, job, every_s: float = 4.0, size: int = 128):
         head = dict(stage=stage, it=int(it), n_iter=int(n_iter), res=res, counts=counts,
                     apix=float(apix) * b / max(out[0].shape), models=len(out), history=hist[-300:], updated=now,
                     job=job.name)
+        if extra and "envelope_a" in extra:          # the sphere for these maps, before any later iteration grows it
+            head["envelope_a"] = extra["envelope_a"]
         if fsc:                                      # this step's half-map FSC per model
             head["fsc"] = dict(fsc, it=int(it), stage=stage)
         if fsc_hist:                                 # and every step's before it (oldest first)

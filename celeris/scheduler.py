@@ -82,7 +82,7 @@ DONE_BAD = ("failed", "cancelled", "deleted")
 # Its catalog table holds a row only for a finished micrograph, so what a later job reads is whole; Resume goes on
 # from there (jobs that took it meanwhile keep the micrographs they had).
 KEPT_WHEN_STOPPED = {"MotionCtf": "micrographs", "Pick": "picks", "DeepPick": "picks", "FilamentNet": "picks",
-                     "Extract": "chunks"}
+                     "TemplateMatch": "picks", "Extract": "chunks"}
 
 
 def stopped_kept(project: Project, jobs=None) -> set:
@@ -90,15 +90,48 @@ def stopped_kept(project: Project, jobs=None) -> set:
     usable as inputs (`input_status`). One query per table."""
     if jobs is None:
         jobs = project.jobs(include_deleted=True)
+    return _movie_inputs(project, jobs)[0]
+
+
+def job_status(job, project=None):
+    """A release between Live passes ends a process, not the job."""
+    if job.status != "cancelled":
+        return job.status
+    params = json.loads(job.params) if isinstance(job.params, str) else job.params
+    if not params.get("live_yield") or params.get("live_replaced"):
+        return job.status
+    # Only SPA resumes yielded workers. Standalone API callers may never run a cleanup tick.
+    from . import livesession, livesta
+    owner = project if project is not None else job  # Job carries root, catalog tuples need their project
+    d = livesta._raw(owner) if getattr(owner, "root", None) else {}
+    if d.get("kind") == livesta.KIND:
+        return job.status
+    # Keep a temporary release when the session file is unavailable. A stopped
+    # stage or one that now owns another job cannot resume this round.
+    if "stages" in d and job.type in ("Class2D", "Refine3D"):
+        key = "class2d" if job.type == "Class2D" else "refine"
+        stage = d["stages"].get(key, {})
+        if key not in livesession._stages(d) or stage.get("job") != job.id or stage.get("state") == "stopped":
+            return job.status
+    return "suspended"
+
+
+def _movie_inputs(project, jobs):
+    # Status and release flag must come from one catalog snapshot, for every
+    # stage including continuous classification and refinement.
+    stopped = jobs[jobs["status"].isin(("cancelled", "failed"))]
+    from .livesession import pending_failures
+    pending = dict.fromkeys(pending_failures(project, jobs), "waiting")
+    pending.update({int(r.id): "suspended" for r in stopped.itertuples() if job_status(r, project) == "suspended"})
     out = set()
     for typ, table in KEPT_WHEN_STOPPED.items():
-        ids = [int(i) for i in jobs[jobs["status"].isin(("cancelled", "failed")) & (jobs["type"] == typ)]["id"]]
+        ids = [int(i) for i in stopped.loc[stopped["type"] == typ, "id"] if int(i) not in pending]
         if not ids:
             continue
         with project._db() as c:
             out |= {int(r[0]) for r in c.execute(f"SELECT DISTINCT job_id FROM {table} WHERE job_id IN "
                                                  f"({','.join(str(i) for i in ids)})")}
-    return out
+    return out, pending
 
 
 def input_status(project: Project, jobs=None) -> dict:
@@ -106,13 +139,15 @@ def input_status(project: Project, jobs=None) -> dict:
     if jobs is None:
         jobs = project.jobs(include_deleted=True)
     status = dict(zip(jobs["id"].astype(int), jobs["status"]))
-    for i in stopped_kept(project, jobs):
-        status[i] = "finished"
+    kept, pending = _movie_inputs(project, jobs)
+    status.update(dict.fromkeys(kept, "finished"))
+    status.update(pending)
     return status
 # job type -> the input types it may start beside while they still run (follow on; Class2D: stream=True). Each of these
 # inputs writes its results micrograph by micrograph (catalog rows), which the job takes as they come (pipeline._follow;
 # Curate judges what is there and the micrographs that come later by its limits, curate.accepted)
-FOLLOWS = {"Pick": ("MotionCtf",), "DeepPick": ("MotionCtf",), "FilamentNet": ("MotionCtf",), "Curate": ("MotionCtf",),
+FOLLOWS = {"TemplateMatch": ("MotionCtf",), "Pick": ("MotionCtf",), "DeepPick": ("MotionCtf",),
+           "FilamentNet": ("MotionCtf",), "Curate": ("MotionCtf",),
            "Extract": ("Pick", "DeepPick", "TemplateMatch", "FilamentNet"), "Class2D": ("Extract",),
            "Denoise": ("MotionCtf", "TomoReconstruct"),
            "MotionCtf": ("MotionCtf",), "RefitCtf": ("MotionCtf",)}   # (MotionCtf: a CTF refit, params refit_from,
@@ -195,6 +230,9 @@ def change_gpu_params(project: Project, job, values: dict) -> Job:
     if j.status not in ("queued", "waiting"):
         raise ValueError(f"{j.name} is {j.status}: only a job that has not started can change this")
     old = {k: j.params.get(k) for k in GPU_PARAMS}
+    if "jobs_per_gpu" in new and j.params.get("live_share"):
+        old["live_share"] = True
+        new["live_share"] = False                # an explicit limit now belongs to the user
     project.set_params(j, _audit=("job.gpu_params_changed", dict(before=old, after={**old, **new})), _when=NOT_STARTED,
                        **new)                       # (only these keys, and only while it has not started: a queue that
     return project.job(j.id)                        # started it since wrote its process and GPUs into the params)
@@ -254,9 +292,6 @@ def _retired_settings(project: Project, j: Job, type_: str, s) -> str | None:
         if str(getattr(s, "seeds", "") or "").strip().lower() == "joint":
             return SEEDS_JOINT
     elif type_ == "Modes3D":
-        from .tomo_modes import tomo_particles
-        if tomo_particles(project, (j.params or {}).get("particles")) is not None:
-            return "Modes3D on subtomogram particles is not available in this version"
         from .modes import method_refusal
         return method_refusal(s.method)
     return None
@@ -545,10 +580,18 @@ def resume_job(project: Project, job, log=print, alone: bool = False) -> Job:
             extra = len(remade.get(c.id, set()) - set(chk["redone_ids"]))
             if extra:                              # its input's micrographs that were made again: redone here too
                 summ["resumed"]["after_input"] = extra
-        try:                                      # still stopped: another resume (a second click, the Live tick)
-            project.set_status(c, "queued", summ, _when=("failed", "cancelled"))    # may have queued and started it
-        except ValueError as e:
-            log(f"[resume] {e}")
+        with project.transaction():               # never expose a suspended input as stopped during resume
+            # A Stop of a suspended job can arrive while we verify its last outputs.
+            if alone and isinstance(job, Job) and job.params.get("live_yield") and not project.job(c.id).params.get("live_yield"):
+                raise ValueError(f"{c.name} is no longer suspended")
+            try:                                  # still stopped: another resume (a second click, the Live tick)
+                # A follower may miss the whole failure between polls. Record
+                # the ending even for an empty producer (no tail to verify).
+                ended = job_status(c)
+                project.set_status(c, "queued", summ, _when=("failed", "cancelled"))
+                project.set_params(c, run_resumed_from=ended, live_yield=False, _when=("queued",))
+            except ValueError as e:
+                log(f"[resume] {e}")
         if c.id == j.id:
             out = project.job(c.id)
     if with_it:
@@ -640,6 +683,19 @@ def beside(project: Project, j: Job, status: dict | None = None) -> Job | None:
     run = [project.job(i) for i in j.inputs if status.get(i) == "running"]
     if not run or any(u.type not in ups for u in run):
         return None
+    if not j.params.get("live"):
+        # An ordinary follower cannot yield. It could strand the Live chain
+        # when the dashboard allows more slots than Live, or when streaming
+        # Class2D borrows an Extract slot. Include already-running followers.
+        pending, seen = list(run), set()
+        while pending:
+            u = pending.pop()
+            if u.id in seen:
+                continue
+            seen.add(u.id)
+            if u.params.get("live"):
+                return None
+            pending.extend(project.job(i) for i in u.inputs if status.get(i) in ("running", "queued", "suspended"))
     need = FOLLOW_MIN.get(j.type, 1)
     if j.type == "Denoise":                    # (its training items first: no GPU held while it waits for them)
         from .denoise import follow_min
@@ -1696,8 +1752,20 @@ def _unqueue(project: Project, j: Job, summary: dict) -> bool:
     return True
 
 
+def _stop_yielded(project: Project, j: Job) -> Job:
+    # The process already left. A tick may have queued this same run since
+    # the read, but a new run must never be stopped on the old one's behalf.
+    with project.transaction():
+        project.set_status(j, "cancelled", dict(project.summary_of(j), error="stopped by the user"),
+                           _when=("cancelled", "queued"), _run=(j.params.get("run_pid"), j.params.get("run_started")))
+        project.set_params(j, live_yield=False)
+    return j
+
+
 def cancel(project: Project, job) -> Job:
     j = project.job(job)
+    if j.status == "cancelled" and j.params.get("live_yield"):
+        return _stop_yielded(project, j)
     why = dict(project.summary_of(j), error="cancelled")
     if j.status not in ("queued", "waiting") or not _unqueue(project, j, why):
         j = project.job(j.id)           # (started since it was read: a running job marked cancelled failed the jobs
@@ -1756,12 +1824,12 @@ def cpu_only(j: Job) -> bool:
     return (j.type in CPU_JOBS and not wants_gpu(j)) or _table_only(j)
 
 
-LIVE_ANY_INPUT = ("MotionCtf", "Pick", "DeepPick", "FilamentNet", "Extract", "Class2D",
+LIVE_ANY_INPUT = ("MotionCtf", "Pick", "TemplateMatch", "DeepPick", "FilamentNet", "Extract", "Class2D",
                   # a Live STA session's tomography jobs (tomo_stream.run, tomo_refine._live_refine)
                   "TomoMotionCtf", "TomoAlign", "TomoReconstruct", "TomoPick", "TomoExtract", "TomoRefine3D")
-# a live job's inputs that must have finished all the same (named by these params): a DeepPick's good particles (a
-# FilamentNet's filaments you trust) and the job whose trained network it picks with
-LIVE_NEEDS = {"DeepPick": ("positives", "network"), "FilamentNet": ("positives", "network"),
+# Fixed inputs needed before a live job can start. The micrographs or picks it follows can be empty.
+LIVE_NEEDS = {"TemplateMatch": ("template",), "Pick": ("templates",), "Extract": ("select", "recenter"),
+              "DeepPick": ("positives", "network"), "FilamentNet": ("positives", "network"),
               "TomoRefine3D": ("reference",), "TomoPick": ("reference",)}     # (a map file there: no job)
 
 
@@ -1781,18 +1849,40 @@ def live_ready(j: Job, status: dict, project: Project | None = None) -> bool:
     when an input is gone, nor before its LIVE_NEEDS inputs have finished (a DeepPick's good particles, the job whose
     network it takes) - a network job still running (itself live: it picks on after training) counts once its network
     is written (network_written; project given)."""
+    if j.type == "Refine3D" and j.params.get("live") and j.params.get("live_tm_extract"):
+        # jobinputs resolves the reconstruction to its image source (still extracting).
+        # The worker reads only the frozen uid set of the finished live_round, not all of Extract.
+        ex = j.params["live_tm_extract"]
+        snapshot = (j.params.get("live_round") or {}).get("particles")
+        return status.get(snapshot) in DONE_OK and all(
+            status.get(i) in DONE_OK or (i == ex and status.get(i) in ("running", "suspended")) for i in j.inputs)
+    if j.type == "Reconstruct" and j.params.get("live_snapshot"):
+        # Only the session's Extract and its TM poses may still be growing. Both publish
+        # per micrograph. Other inputs (e.g. a mask) must have finished normally.
+        stream = {j.params.get("particles"), j.params.get("poses")}
+        return len(stream) == 2 and stream.issubset(j.inputs) and all(
+            status.get(i) in DONE_OK or (i in stream and status.get(i) in ("running", "suspended")) for i in j.inputs)
+    if j.type == "Extract" and j.params.get("live_snapshot"):
+        # A fixed selection of particles already extracted from a still-running picker.
+        return (status.get(j.params.get("picks")) in ("running", "suspended") and
+                all(i == j.params["picks"] or status.get(i) in DONE_OK for i in j.inputs))
     if not _live_any(j, project) or not all(status.get(i) not in (None, "deleted") for i in j.inputs):
         return False
+    return live_waiting_for(j, status, project) is None
+
+
+def live_waiting_for(j, status, project):
+    """First fixed input still needed, unlike the live stream which may start empty."""
     for k in LIVE_NEEDS.get(j.type, ()):
         try:
             i = int(j.params.get(k) or 0)
         except (TypeError, ValueError):          # (a reference given as a file, not a job)
             i = 0
         if i and status.get(i) not in DONE_OK and not (
-                k == "network" and project is not None and status.get(i) == "running"
+                k == "network" and project is not None and status.get(i) in ("running", "suspended")
                 and network_written(project, j.type, i)):
-            return False
-    return True
+            return k, i
+    return None
 
 
 def network_written(project: Project, type_: str, src) -> bool:
@@ -1821,6 +1911,25 @@ def _fail_queued(project: Project, j: Job, summary: dict) -> bool:
         return True
     except ValueError:
         return False
+
+def missing_live_snapshot(project: Project, j: Job, status: dict) -> bool:
+    """Later template rounds can depend on a different snapshot than the original inputs."""
+    if j.type != "Refine3D" or not j.params.get("live") or not j.params.get("live_tm_extract"):
+        return False
+    src = (j.params.get("live_round") or {}).get("particles")
+    if status.get(src, "deleted") != "deleted":
+        return False
+    if src and src not in status:                 # added since the queue read its catalog snapshot
+        try:
+            if project.job(src).status != "deleted":
+                return True                       # wait for a fresh pass
+        except (KeyError, ValueError, LookupError):
+            pass
+    error = f"The particle snapshot for this round ({src}) was deleted or is missing."
+    if _fail_queued(project, j, dict(project.summary_of(j), error=error)):
+        status[j.id] = "failed"
+    return True
+
 
 def cleared_hold(project: Project, j: Job, marked: set, status: dict) -> bool:
     """A queued job one of whose inputs' files were cleared (clearing.py; marked = clearing.marked_ids of the catalog):
@@ -1856,11 +1965,13 @@ def next_job(project: Project, stream_only: bool = False, light_only: bool = Fal
         j = project.job(int(r.id))
         if marked and cleared_hold(project, j, marked, status):   # files it reads were cleared: it waits while
             continue                                                 # they are made again, else fails
+        if missing_live_snapshot(project, j, status):
+            continue
         live = live_ready(j, status, project)
         bad = [] if live else [i for i in j.inputs if status.get(i, "deleted") in DONE_BAD]
-        if bad and _live_any(j, project):                 # a live job that waits for a LIVE_NEEDS input: only those can fail it
-            need = {int(j.params[k]) for k in LIVE_NEEDS.get(j.type, ()) if j.params.get(k)}
-            bad = [i for i in bad if i in need]
+        if bad and _live_any(j, project):           # a stream can resume, but a deleted input cannot
+            need = {int(j.params[k]) for k in LIVE_NEEDS.get(j.type, ()) if str(j.params.get(k)).isdigit()}
+            bad = [i for i in bad if i in need or status.get(i, "deleted") == "deleted"]
         if bad:
             names = ", ".join(project.job(i).name for i in bad if i in status)
             if _fail_queued(project, j, dict(error=f"input {names or bad} did not finish")):
@@ -1868,15 +1979,15 @@ def next_job(project: Project, stream_only: bool = False, light_only: bool = Fal
             continue
         if where is not None and (lane_of(j) is not None) != (where == "cluster"):
             continue
-        if streaming(j) and all(status.get(i) in ("running", "finished") for i in j.inputs) \
-                and any(status.get(i) == "running" for i in j.inputs):
+        if streaming(j) and beside(project, j, status) is not None:
             if claim is not None and not claim(j):
                 continue
             return j
         if light_only and not light(j):
             continue
         done = live or all(status.get(i) in DONE_OK for i in j.inputs)
-        if done and not live and not check_queued(project, j, gate):     # an input flagged, gate on: held (review.py)
+        # A template refinement still needs review of its finished map when the project gate is on.
+        if done and (not live or j.params.get("live_tm_extract")) and not check_queued(project, j, gate):
             continue
         up = None if done or stream_only or streaming(j) else beside(project, j, status)
         if not stream_only and not done and up is None:
@@ -1915,7 +2026,9 @@ def movie_chain(project: Project, job, claimed_only: bool = False) -> list[Job]:
         typ, key = nxt[chain[-1].type]
         cand = [project.job(int(r.id)) for r in jobs[jobs["status"].isin(["queued", "running"]) & (jobs["type"] == typ)].itertuples()]
         cand = [c for c in cand if mine(c) and (lane_of(c) or {}).get("name") == where]
-        cand = [c for c in cand if int(c.params.get(key, -1)) == chain[-1].id
+        # A chain shares one lifetime: a batch member would never receive the session's end signal.
+        cand = [c for c in cand if not c.params.get("live_snapshot") and int(c.params.get(key, -1)) == chain[-1].id
+                and (c.status == "running" or bool(c.params.get("live")) == bool(j.params.get("live")))
                 and all(i == chain[-1].id or status.get(i) in DONE_OK for i in c.inputs)]
         if not cand:
             break
@@ -2348,6 +2461,11 @@ def _job_process_alive(project: Project, params: dict) -> bool:
                 res = ctypes.windll.kernel32.WaitForSingleObject(h, 0)
                 ctypes.windll.kernel32.CloseHandle(h)
                 if res == 0x00000102:
+                    rec = params.get("run_proc")
+                    if isinstance(rec, dict) and rec.get("pid") == int(pid) and rec.get("start") is not None:
+                        now = proc_record(int(pid))
+                        if now is not None and now["start"] != rec["start"]:
+                            return False                     # reused pid, even if its command line is unreadable
                     cmd = _windows_command_line(int(pid))          # (not readable: taken for the job's)
                     return cmd is None or _runs_job_of(_windows_argv(cmd), project.root)
         except Exception:
@@ -2592,8 +2710,8 @@ GPU_PARAMS = ("jobs_per_gpu", "gpu_busy_ok")   # a job's own: its limit on a GPU
 class Placed:
     """Where a job may start: its GPUs (None: unrestricted), and the slots it holds there (None without the ledger)."""
 
-    def __init__(self, gpus=None, hold=None):
-        self.gpus, self.hold = gpus, hold
+    def __init__(self, gpus=None, hold=None, limit=None):
+        self.gpus, self.hold, self.limit = gpus, hold, limit
 
     def release(self):
         if self.hold is not None:
@@ -2665,6 +2783,15 @@ def one_slice(gpus: list[int] | None, table: list[dict] | None = None) -> list[i
     return gpus[:1] if any(is_slice(g, table) for g in gpus) else gpus
 
 
+def catalog_gpu_use(project: Project, pool, also=()):
+    """Count the same served projects for placement and Live's check of a refused slot."""
+    catalog = gpus_in_use(project, pool)
+    for p in also:
+        for g, n in gpus_in_use(p, pool).items():
+            catalog[g] = catalog.get(g, 0) + n
+    return catalog
+
+
 def claim_job(project: Project, job: Job, pool: list[int], others: int = 0, per: int = 1, also=()) -> Placed | None:
     """The GPUs for a queued job and, atomically with every other Celeris process of this machine, its slots there -
     all or none - or None: it waits (its gpu_wait says for what, its ticket keeps its place). The placement is place()'s
@@ -2676,14 +2803,27 @@ def claim_job(project: Project, job: Job, pool: list[int], others: int = 0, per:
     if (job.type in GPU_OPTIONAL and not wants_gpu(job)) or _table_only(job):
         return None                            # (gpus "cpu" or a revert: the CPU takes it)
     led = gpulock.ledger()
-    stream = streaming(job)
-    catalog = gpus_in_use(project, pool)
-    for p in also:
-        for g, n in gpus_in_use(p, pool).items():
-            catalog[g] = catalog.get(g, 0) + n
+    stream = streaming(job) and beside(project, job) is not None
+    catalog = catalog_gpu_use(project, pool, also)
     if led is None:                            # (a job's own jobs_per_gpu: a Live session's jobs sharing one GPU)
-        g = one_slice(place(job, catalog, job_limit(job, per), others, free_gb_nvidia))
-        return Placed(g, None) if g is not None or stream else None
+        limit = job_limit(job, per)
+        free = {}
+
+        def free_gb(i):
+            if i not in free:
+                free[i] = free_gb_nvidia(i)
+            return free[i]
+
+        g = one_slice(place(job, catalog, limit, others, free_gb))
+        if not stream and not light(job):
+            reason = ""
+            if g is None:
+                cards = job_gpus(job) or sorted(catalog)
+                reason = ", ".join(f"GPU {i}: {catalog.get(i, 0)} of {limit} slots used" +
+                                   (f" ({free[i]:.1f} GB free, need 4 GB)" if i in free and free[i] < 4 else "")
+                                   for i in cards) or "no GPU available"
+            note_wait(project, job, reason)
+        return Placed(g, limit=limit) if g is not None or stream else None
     limit = job_limit(job, led.settings()["jobs_per_gpu"])
     # the GPU table read now, outside the gate: choose() runs under it, and an expired cache there ran nvidia-smi (up to
     # 8 s, twice) while every other Celeris process of the machine waited on the gate (GATE_WAIT_S 10 s: TimeoutError)
@@ -2916,7 +3056,7 @@ def job_python(env: dict) -> str:
 
 
 def start(project: Project, job, auto_select: bool = True, device: str | None = None, gpus: list[int] | None = None,
-          claimed: bool = False, hold=None, **popen) -> subprocess.Popen:
+          claimed: bool = False, hold=None, limit: int | None = None, **popen) -> subprocess.Popen:
     """Run a queued job in a process of its own (main() below), so that stop() can end it - GPU memory and the
     movie reader processes with it. The caller waits for the process; the job records its status itself. ValueError
     if the job is no longer queued (claimed: the caller has already taken it from the queue). hold: the GPU slots the
@@ -2924,14 +3064,14 @@ def start(project: Project, job, auto_select: bool = True, device: str | None = 
     they are released."""
     import celeris
     try:
-        return _start(project, job, auto_select, device, gpus, claimed, hold, celeris, popen)
+        return _start(project, job, auto_select, device, gpus, claimed, hold, celeris, popen, limit)
     except BaseException:
         if hold is not None:
             hold.release()
         raise
 
 
-def _start(project, job, auto_select, device, gpus, claimed, hold, celeris, popen):
+def _start(project, job, auto_select, device, gpus, claimed, hold, celeris, popen, limit):
     j = project.job(job)
     env = dict(os.environ)
     c_file = getattr(celeris, "__file__", None)
@@ -2984,10 +3124,15 @@ def _start(project, job, auto_select, device, gpus, claimed, hold, celeris, pope
     env.pop("CELERIS_GPU_SHARE", None)
     if hold is not None:
         env.update(hold.env())                   # the job's process: gpulock.adopt
-        ms = int(j.params.get("memory_share") or 0)   # its memory budget shared among fewer jobs than its slot: jobs
-        if 0 < ms < hold.share:                       # that hold a slot while they wait (a Live STA session's six:
-            env["CELERIS_GPU_SHARE"] = str(ms)        # livesta.share) and rarely work at once
         popen["pass_fds"] = tuple(hold.fds)
+    # Without flock (Windows), placement knows the dashboard's inherited limit.
+    share = hold.share if hold is not None else (limit or job_limit(j, 1))
+    if hold is not None or (not device and (gpus or limit) and share > 1):
+        ms = int(j.params.get("memory_share") or 0)   # its memory budget shared among fewer jobs than its slot: jobs
+        if 0 < ms < share:                       # that hold a slot while they wait (a Live STA session's six:
+            env["CELERIS_GPU_SHARE"] = str(ms)        # livesta.share) and rarely work at once
+        elif hold is None:
+            env["CELERIS_GPU_SHARE"] = str(share)
     safe_path_env(env)
     cmd = [job_python(env), "-u", "-m", "celeris.scheduler", project.root, str(j.id)]
     if not auto_select:
@@ -3064,10 +3209,12 @@ def process_log(job: Job) -> str:
 
 
 def stop(project: Project, job, grace: float = 15.0) -> Job:
-    """Stop a running job: its process (and the processes it started) gets SIGTERM, SIGKILL after `grace` seconds;
-    the job becomes cancelled ("stopped by the user") and jobs queued on it fail. Only processes on this host, and
+    """End a suspension or stop a running job. Its process and its children get SIGTERM, SIGKILL after `grace`
+    seconds. The job becomes cancelled ("stopped by the user"). Only processes on this host, and
     not the dashboard / an MCP server itself (a job run inside it cannot be stopped without stopping that)."""
     j = project.job(job)
+    if j.status == "cancelled" and j.params.get("live_yield"):
+        return _stop_yielded(project, j)
     own = j.params.get("made_by")                  # a job another job's process makes (an ImportParticles' Import /
     if own is not None and int(own) != j.id:       # MotionCtf / Extract): stopping it stops that process
         o = project.job(int(own))
@@ -3076,6 +3223,22 @@ def stop(project: Project, job, grace: float = 15.0) -> Job:
             return project.job(j.id)
     if j.status != "running":
         raise ValueError(f"{j.name} is {j.status}, not running")
+
+    def mark_stopped(error):
+        # A yield can arrive during the process checks. Clear it together with
+        # the explicit cancellation, only for the run that was checked.
+        with project.transaction():
+            current = project.job(j.id)
+            movie = current.type in KEPT_WHEN_STOPPED or current.type == "Denoise" or streaming(current)
+            yielded = movie and current.params.get("live_yield")
+            ended = current.status == "cancelled" and yielded
+            project.set_status(j, "cancelled", dict(project.summary_of(j), error=error),
+                               _when=("cancelled",) if ended else ("running",),
+                               _run=(j.params.get("run_pid"), j.params.get("run_started")))
+            if yielded:
+                project.set_params(j, live_yield=False)
+            return not ended
+
     if j.params.get("live") and j.params.get("run_live") is not False and j.type in MOVIE_JOBS and \
             j.params.get("run_device") != "cluster" and j.params.get("run_pid") is not None and any(
             o.id != j.id and o.params.get("run_pid") == j.params["run_pid"] and o.params.get("run_host") == j.params.get(
@@ -3086,7 +3249,15 @@ def stop(project: Project, job, grace: float = 15.0) -> Job:
         # LIVE_POLL_S); the process goes on with the others. Not on a cluster: there the submission's folder is its
         # first job's, so the stopped job could not run again in a submission of its own while the others go on in
         # the old one - the whole cluster job is cancelled (the others "stopped with" it: the session resumes them)
-        project.set_params(j, live_stop=True)      # (this key only: the running job writes its own params)
+        with project.transaction():
+            current = project.job(j.id)
+            if any(current.params.get(k) != j.params.get(k) for k in ("run_pid", "run_started")):
+                return current
+            if current.status == "running":
+                project.set_params(current, live_stop=True, live_yield=False, _when=("running",))
+            elif current.status == "cancelled" and current.params.get("live_yield"):
+                # The group finished yielding while we scanned its peers.
+                return _stop_yielded(project, current)
         return project.job(j.id)
     if j.params.get("run_device") == "cluster":   # cancelled on its cluster (scancel / bkill / qdel)
         from .cluster import stop as cluster_stop
@@ -3095,8 +3266,7 @@ def stop(project: Project, job, grace: float = 15.0) -> Job:
     if pid is not None and host and host != socket.gethostname():
         # it cannot be reached, or told from a job that died there or on a machine since renamed ("running" for ever,
         # with no stop and no delete): marked, and it says so
-        project.set_status(j, "cancelled", dict(project.summary_of(j), error=(
-            f"marked stopped here; its process {pid} on {host} was not signalled: end it there if it still runs")))
+        mark_stopped(f"marked stopped here; its process {pid} on {host} was not signalled: end it there if it still runs")
         return j
     if pid is None or host != socket.gethostname():
         raise ValueError(f"{j.name} runs on {host or 'an unknown host'}: stop it there")
@@ -3110,9 +3280,7 @@ def stop(project: Project, job, grace: float = 15.0) -> Job:
         # marked running by this process (start() marks a job before its process exists) but run by nothing here: its
         # start failed in between (Windows refused a file rename for a moment) - nothing to end, only the mark
         try:
-            project.set_status(j, "cancelled", dict(project.summary_of(j), error=(
-                "stopped by the user; its process had never started (the job was marked running, then its start failed)")),
-                _when=("running",))
+            mark_stopped("stopped by the user; its process had never started (the job was marked running, then its start failed)")
         except ValueError:                       # (no longer running: left as it is now)
             pass
         return project.job(j.id)
@@ -3164,7 +3332,8 @@ def stop(project: Project, job, grace: float = 15.0) -> Job:
     # (only while it is still running: a job that finished between the read above and this write - a /proc read, a `ps`
     # call - stays finished, and the jobs queued on it run; nothing is signalled then)
     try:
-        project.set_status(j, "cancelled", dict(project.summary_of(j), error="stopped by the user"), _when=("running",))
+        if not mark_stopped("stopped by the user"):
+            return project.job(j.id)             # yielded while we checked: no process to signal
     except ValueError:
         return project.job(j.id)
     other = lambda: bool(born) and proc_record(pid) not in (born, None)      # noqa: E731 - (its number another's now)

@@ -1,7 +1,8 @@
 # INX-6 hemichannel in nanodiscs (EMPIAR-10291, CryoPPP's < 20 GB set) from micrographs
 
-Every Celeris refinement and movies-to-map time on this page was measured before the release defaults; Refine3D at
-the release defaults takes about 1.6-2.1 times the time of the earlier defaults
+The Celeris refinements and movies-to-map times on this page ran at development defaults, except the section "3D
+classification at fixed poses (version 0.4.1)", which ran at the release defaults; Refine3D at the release defaults
+takes about 1.6-2.1 times the time of those development defaults
 ([heldout-refine-current](../records/benchmarks/heldout-refine-current.md), "Time").
 
 > Note: rows marked "earlier filter" ran with an earlier reference filter that the current Celeris does not include; the current Refine3D
@@ -95,3 +96,31 @@ deposited map EMD-9973 is 3.6 Å (author, FSC 0.143).
 - **CtfRefine**: per-particle defocus helped twice (median |change| 48 then 17 Å).
 - `ref_denmod` and `particle_scale` each gain on the model (rows 8 and 9).
 - Polish is not possible: the micrographs are single frames.
+
+## 3D classification at fixed poses (version 0.4.1)
+
+The test was made on another project of the same 299 micrographs (2D selection of 113k, re-centred extraction of
+100,639 particles, box 240 at 1.232 Å/px, CTF-refined). A consensus Refine3D (C8, defaults; 100,631 particles,
+3.48 Å) gave the poses. Class3D at these poses (K 4, E-step 6 Å, C8, defaults) ran with three seeds; a rule fixed
+before the runs kept the classes within 0.10 Å of the best class. Seed 0 kept two equal classes at 3.56 Å (92 % of
+the particles), seeds 1 and 2 one class at 3.56 Å (70 % and 63 %); the half sets classified alone reproduced three or
+four class differences in each run. Each selection, a random subset of the same size and all particles were then
+refined from the consensus poses and half maps, CTF-refined, refined again (C8, defaults) and density-modified
+(DensityModify, defaults), on one RTX 4500 Ada or RTX A5000. Map-model FSC against PDB 6KFH in the model's mask, mean
+and range of three runs:
+
+| arm | particles | refined: FSC 0.5 (Å) | mean 4.5-3.5 Å | mean 4.0-3.3 Å | density-modified: FSC 0.5 (Å) | mean 4.5-3.5 Å | mean 4.0-3.3 Å |
+|---|---|---|---|---|---|---|---|
+| all particles | 100,626 | 3.603 (3.603-3.603) | 0.640 (0.640-0.640) | 0.484 (0.484-0.484) | 3.509 (3.508-3.509) | 0.668 (0.668-0.668) | 0.556 (0.556-0.556) |
+| kept classes | 63,794-92,897 | 3.599 (3.593-3.603) | 0.653 (0.646-0.661) | 0.488 (0.482-0.497) | 3.474 (3.456-3.495) | 0.685 (0.677-0.691) | 0.571 (0.561-0.580) |
+| random subset, same size | 63,793-92,895 | 3.625 (3.612-3.639) | 0.628 (0.618-0.638) | 0.463 (0.446-0.480) | 3.527 (3.514-3.542) | 0.660 (0.656-0.667) | 0.544 (0.536-0.554) |
+
+- **Cleaning in 3D gained on the model.** After density modification the kept classes scored above all particles
+  in every run and score (FSC 0.5 0.014-0.053 Å finer; band means +0.005 to +0.024); before it, only the 4.5-3.5 Å
+  mean was higher in every run. The kept classes scored above a random subset of the same size in every run and
+  score, so the removed particles were worse than average. The density-modified maps' cross-validated resolution
+  was 3.32 Å for each selection against 3.44 Å for all particles.
+- **The selection depends on the seed**: the same rule kept 92 %, 70 % and 63 % of the particles; the smallest gain
+  came from the seed that kept the most. Refining all particles again gave the same band means to 0.0002 and the same
+  FSC 0.5 crossings to 0.001 Å, so the ranges of the kept classes come from the classification (those of the random
+  subsets also from the draw).

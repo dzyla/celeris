@@ -310,9 +310,14 @@ number; "How to read this page" (folded) explains the quantities below.
 - **States from a choice, not the data**: read the sensitivity line first. A state that disappears at the next dip
   floor or smoothing width, or that one half set does not find, is not established.
 - **Models lag large motions**: the restrained fit into maps at the latent model's resolution follows a motion only
-  part of the way. On simulated maps of a domain of PDB 6CVM turned by 0, 7.5 and 15° (8 Å), the states' models
-  reached 1.8, 5.6 and 7.8° from linear-mode maps and 0.1, 4.1 and 12.5° from the true maps; a linear mode represents
-  a rotation only to first order. Read the models' domain angles as lower bounds.
+  part of the way. On a simulated linear model of PDB 6CVM with a domain turned by 0, 7.5 and 15° (8 Å; the mean = the
+  7.5° map, one mode = the difference of the end states' maps; 30,000 particles' coordinates in three states with
+  their noise, no images), the job found the populations of the 0, 7.5 and 15° states (29.7 ± 0.3, 60.2 ± 0.2 and
+  10.1 ± 0.2 % against 29.8, 60.1 and 10.1 % drawn), and the states' models reached 5.5, 5.5 and 8.6° from the
+  linear-mode maps: the 0° state's model stayed with the middle state's. Fitted into the true maps of the three states,
+  from the unturned model and beginning with the middle map, the models reached 2.5, 5.8 and 10.3°; from the middle
+  map's true model, 1.0, 7.6 and 14.1°. A linear mode represents a rotation only to first order. Read the models'
+  domain angles as approximate, and larger turns as underestimated (version 0.4.1, one RTX 4500 Ada GPU).
 - **A series moves more than the states**: a Modes3D series spans $-2$ to $+2$ standard deviations of a mode, which
   can be farther than the distance between the states.
 - **Selection-dependent maps**: the state cores come from coordinates fitted on both half sets together, so their

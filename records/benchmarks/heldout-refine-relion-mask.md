@@ -1,5 +1,7 @@
 # E1 addendum: RELION 5 with a solvent mask, and with a solvent mask and Blush (2026-12)
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 Why: E1's RELION 5 arm ran at GUI defaults, with no solvent mask
 during refinement and Blush off. On two sets its maps score 0.036 (EMPIAR-10253) and 0.047 (EMPIAR-12180) in band 1,
 against 0.19-0.26 for Celeris and cryoSPARC v5.0.6: these are failed or under-converged refinements. "Celeris ahead of RELION

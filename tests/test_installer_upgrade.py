@@ -298,7 +298,7 @@ def test_a_failed_upgrade_puts_the_old_files_back_marked_unfinished(world, monke
 
 def test_a_gpu_fallback_that_cannot_finish_puts_the_old_files_back(world, capsys):
     """An AMD GPU run by override fails its test, and the CPU build's index cannot be reached: the first attempt's
-    app.old (the old release) goes back; the failed GPU test stays recorded so the next run takes the CPU build."""
+    app.old (the old release) goes back; the untested CPU build does not become the next install's default."""
     from test_installer_screens import _igpu, _linux
     from celeris.install_survey import network_urls
     _old_app(world, "0.3.0")
@@ -310,7 +310,7 @@ def test_a_gpu_fallback_that_cannot_finish_puts_the_old_files_back(world, capsys
     assert "were put back" in out and "works on the processor with the GPU build" not in out
     assert open(os.path.join(world["prefix"], "app", "marker"), encoding="utf-8").read() == "0.3.0"
     rec = installer.read_record(world["prefix"])
-    assert rec["version"] == "0.3.0" and rec["complete"] is False and rec["gpu_fallback"]["arch"] == "gfx1103"
+    assert rec["version"] == "0.3.0" and rec["complete"] is False and "gpu_fallback" not in rec
 
 
 def test_retry_repairs_torch_replaced_by_a_failed_cpu_install(world, monkeypatch):

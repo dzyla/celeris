@@ -2,8 +2,9 @@
 
 Status: closed by later work. With per-particle motion over dose (Tilt alignment polishing `motion`, now on by
 default), 8,997 particles read 3.302 Å interpolated in relion_postprocess with RELION's mask, RELION's job078 3.300 Å,
-and the mean FSC over 4.5-3.5 Å is higher (0.474 vs 0.428; docs/wiki/fsc.md). The decomposition below is kept as the
-record of how the remaining differences were found.
+and relion_postprocess's mean FSC from 1.3 times RELION's crossing to the crossing is higher (0.474 vs 0.428;
+docs/wiki/fsc.md, the table under "The phase-randomisation-only number"; this line first called that band 4.5-3.5 Å).
+The decomposition below is kept as the record of how the remaining differences were found.
 
 Question: Celeris TomoRefine3D 094 (bin-1 chain, all 21,346 particles, C6) reports 3.60 Å; RELION 5's tutorial result on
 the same tilt series is 3.28 Å. Which factors make the 0.1-0.3 Å? Case `case_01` = the preprint's subtomogram data set

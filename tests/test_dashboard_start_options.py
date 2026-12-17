@@ -13,7 +13,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from celeris import catalogdb, dashboards, selfupdate, webapp
+from celeris import catalogdb, dashboards, selfupdate, startinfo, webapp
 from celeris.project import Project
 
 
@@ -40,6 +40,7 @@ def test_reuse_targets_an_explicit_project_already_served(tmp_path, monkeypatch)
     monkeypatch.setattr(dashboards, "records_problem", lambda: "")
     monkeypatch.setattr(dashboards, "running", lambda: [dashboard])
     monkeypatch.setattr(dashboards, "verify", lambda rec: "answers")
+    monkeypatch.setattr(startinfo, "has_screen", lambda: True)
     opened = []
     monkeypatch.setattr(webapp, "_open_in_browser", lambda base, password, page, **kw: opened.append(page) or True)
     args = Namespace(port=8765, project=b.root, open_browser=True, replace=False, page="/project#1")
@@ -107,6 +108,41 @@ def simulated_dashboard_launch(tmp_path, monkeypatch):
         return webapp.main(["--port", "8765", "--workdir", str(tmp_path / "web"), *args])
 
     return launch
+
+
+@pytest.mark.parametrize("reuse", [False, True])
+def test_headless_open_prints_the_requested_page(monkeypatch, capsys, simulated_dashboard_launch, reuse):
+    dashboard = dict(pid=65432, port=8765, base="http://127.0.0.1:8765")
+    monkeypatch.setattr(dashboards, "running", lambda: [dashboard] if reuse else [])
+    monkeypatch.setattr(dashboards, "verify", lambda rec: "answers")
+    monkeypatch.setattr(startinfo, "has_screen", lambda: False)
+    opened = []
+    monkeypatch.setattr(webapp, "_open_in_browser", lambda *args, **kwargs: opened.append(args) or True)
+    page = "/studio?load=example#view"
+    if reuse:
+        with pytest.raises(SystemExit) as result:
+            simulated_dashboard_launch("--open", "--page", page, on_run=lambda _: pytest.fail("started twice"))
+        assert result.value.code == 0
+    else:
+        assert simulated_dashboard_launch("--open", "--page", page, on_run=lambda _: None) == 0
+    out = capsys.readouterr().out
+    assert not opened
+    assert dashboard["base"] + page in out and "No screen" in out
+    if not reuse:
+        assert "http://localhost:8765" + page in out
+
+
+def test_login_link_stays_local_when_listening_on_the_network(monkeypatch, capsys, simulated_dashboard_launch):
+    from celeris import webauth
+    monkeypatch.setattr(startinfo, "addresses", lambda host: dict(name="scope-pc", ips=[], ssh=None))
+    monkeypatch.setattr(webauth, "resolve", lambda: ("test-password", "generated"))
+    monkeypatch.setattr(webauth, "safe_to_print", lambda out: True)
+    monkeypatch.setattr(webauth, "make_link", lambda *args: "example")
+    assert simulated_dashboard_launch("--host", "0.0.0.0", "--page", "/studio", on_run=lambda _: None) == 0
+    out = capsys.readouterr().out
+    assert "http://scope-pc:8765/studio" in out
+    assert "http://127.0.0.1:8765/login?token=example&next=/studio" in out
+    assert "http://scope-pc:8765/login" not in out
 
 
 def test_second_flag_refuses_an_already_served_project(tmp_path, monkeypatch, capsys, simulated_dashboard_launch):

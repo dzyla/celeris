@@ -206,6 +206,7 @@ in file order. Movies, truncated or unreadable files, and files already in the p
 listed on the page. On the 24 beta-gal micrographs of the RELION 5 tutorial, the CTF fitted here agreed with CTFFIND's
 mean defocus to 8 Å (median; at most 44 Å) and with cryoSPARC's Patch CTF to 7 Å (at most 19 Å). Importing with
 cryoSPARC's CTF took 7 s.
+CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
 
 The job creates an Import job and a Motion correction & CTF job for these micrographs, and its page is the micrograph
 panel of that job (power spectra, CTF fits, limits). Picking, curation, extraction, CTF refinement and exports accept
@@ -1135,6 +1136,11 @@ No preset compensates for poor particles. On beta-gal, CTF refinement alone rais
    classes with **Select classes**.
    A smaller class is not necessarily better: INX-6's best class alone was worse than all classes together (3.84 Å at
    pad 1, against 3.61 Å).
+   On INX-6 (EMPIAR-10291, C8), classes kept by resolution from a 3D classification at fixed poses (K 4 at 6 Å; 63-92 %
+   of the particles over three seeds) gave density-modified maps with a map-model FSC 0.5 of 3.46-3.50 Å against PDB
+   6KFH, against 3.51 Å for all particles and 3.51-3.54 Å for random subsets of the same sizes (version 0.4.1;
+   [INX-6 benchmark](https://github.com/dzyla/celeris/blob/main/docs/benchmark-inx6.md)). The particles kept depend on the seed: compare two seeds before settling on
+   a selection.
 2. Box: re-extract with **Nyquist ~2 Å (full)**. Box size matters near 3 Å: for beta-gal, a box of 283 Å instead of
    212 Å improved the resolution from 3.03 to 2.99 Å. On crowded micrographs a larger box can be worse (INX-6: neutral
    to worse).
@@ -1408,11 +1414,12 @@ less in the alignment. The floor trades one membrane protein against another: wi
 
 #### Micelles, nanodiscs and flexible domains: `membrane`
 
-A detergent micelle or a nanodisc is density without high-resolution signal. With `membrane` auto (the default) the
-refinement measures it in its own half maps at the first iteration finer than 6 Å: the share of the solvent mask
-whose local signal (the mean local gain of the frequency bands between twice the current resolution and the current
-resolution, from each half map alone) is below 0.25. When that share is 20 % or more, the rest of the run uses
-`local_reg_mask_floor` 0.6 and `align_res_factor` 2, the alignment settings of **Membrane or flexible**. The job page's
+A detergent micelle or a nanodisc can contribute density without high-resolution signal. With `membrane` auto
+(the default), Refine3D measures the signal fraction separately in each half map at the first iteration finer than
+6 Å with a solvent mask. It averages the two fractions at each voxel. If that mean is below 0.25 in at least 20 %
+of the mask, the rest of the run uses `local_reg_mask_floor` 0.6 and `align_res_factor` 2, the alignment settings of
+**Membrane or flexible**. Each alignment reference uses its own half's signal fraction. Refine3D never scores
+particles against the opposite half's reference to choose the mask. The job page's
 key numbers show the measured share and the decision. `membrane` on uses these settings from the first iteration; off
 never uses them. Settings you change yourself are kept. A user-made solvent mask that leaves the micelle out also
 leaves it out of the measurement. The micelle weighting acts at every frequency. `membrane_mask_band` above 0
@@ -1840,8 +1847,9 @@ half set from its own half map) reached 3.65 Å. Each SubParticles job took abou
 - **Modes3D** (`Modes3D`; [wiki](/docs/wiki/modes3d)) computes the principal modes of variation of the density at fixed poses, with the
   reproducibility of each mode between half sets. The covariance of the density is estimated from the particles'
   second moments, its leading eigenvectors are the modes, and each particle's coordinates follow from one
-  least-squares solve. Modes that do not reproduce are noise. Modes3D on subtomogram particles is not available in
-  this version.
+  least-squares solve. Modes that do not reproduce are noise. Subtomogram particles (a subtomogram refinement as the
+  particles) are fitted from their tilt images, every image of a particle sharing its one coordinate (see the
+  subtomogram guide).
 - **Variability maps & clusters** (`ModeMaps`) produces a volume series along a mode, maps in bins along it, clusters
   of the particles' coordinates as classes (for Select classes / 3D refinement), or a series along a path drawn in the explorer
   (`kind` path, `path`, `n_frames`).
@@ -1898,6 +1906,16 @@ angle, pose confidence, contrast scale, pick score, 2D class and half set.
 - In the explorer, a flag is shown on the mode's slider (*artefact?* / *check*), the side panel has a short summary
   card, and the full table (every value per mode, its share, r with its interval, p) is at the bottom of the page. The
   job list shows the first flagged mode.
+
+On simulated particles (20,000 particles per set, 60 micrographs, three seeds), a domain motion was never flagged. A
+defocus-dependent envelope alone was flagged as tracking defocus in every run (|r| 0.78-0.83 for an envelope up to
+B = 2,000 Å², 0.96 up to 5,000 Å²). Shared with a motion, the envelope up to 5,000 Å² formed a mode of its own, which
+was flagged in every run (|r| 0.95), whereas the envelope up to 2,000 Å² formed no mode and nothing was flagged.
+Density present only in near-top views was flagged as tracking the viewing direction, alone (71-72 % of the mode's
+variance) and with a motion (71-73 %); alone, it also had the two weak modes that carried no signal (standard
+deviation 2.4 % of the mean) flagged as tracking the viewing direction (25-28 % of their variance) in every run. With
+the metadata shuffled, 1 of 27,000 modes was flagged (version 0.4.1; one RTX 4500 Ada GPU, the shuffled sets on one
+RTX A5000).
 
 ### Model along a motion
 
@@ -1972,10 +1990,14 @@ has no meaning. The second reports a jump. A mode is linear, so a motion larger 
 frames as density fading out in one place and in at another, and the model then moves abruptly between two frames
 instead of continuously.
 
-Performance on a simulated hinge (one beta-gal domain rotated by 15°): from frames given as maps, the job recovered the
-rotation within 0.1° at 4 Å and 0.5° at 8 Å and identified the hinge residues; on noisy 8 Å frames it can fail on
-individual frames. A linear mode represents a rotation only to first order, so frames along a mode can underestimate
-the amplitude of a motion. Treat the angles as lower bounds; the domains and hinges are the reliable result.
+Performance on a simulated hinge (one beta-gal domain, PDB 6CVM, turned from 0 to 15° in 11 frames): from frames given
+as maps without noise and started from the middle frame's true model, the job recovered the turn with a mean error of
+0.05° at 4 Å and 0.27° at 8 Å and identified the hinge residues (from the unturned model: 0.08° and 1.58°); on noisy
+8 Å frames it can fail on individual frames. Through simulated particles and Modes3D (40,000 particles, 8 Å) it
+identified the moving domain but underestimated the amplitude: a series along the mode gave 5.9° of 12.3° (version
+0.4.2, one RTX 4500 Ada GPU). A linear mode represents a rotation only to first order, so frames along a mode can
+underestimate the amplitude of a motion. Treat the angles as approximate and larger turns as underestimated; the
+domains are the reliable result.
 
 ### Landscape and pathway
 
@@ -2000,6 +2022,12 @@ motion** job that fits the model into the states' maps and reports what changes 
   of the two is reported. Each bootstrap replica and each half set draws its own boundaries between the states, so
   where a boundary falls is part of the error. The page says how many replicas, and whether each half set, find the
   same states.
+- Measured: on 20,000 simulated particle images of three states with known populations 0.599 / 0.301 / 0.100 (box 64
+  at 4 Å/pixel, CTF and noise at a signal-to-noise ratio of about 0.4, Modes3D solved on them), the job along mode 1
+  gave 0.601 ± 0.004 / 0.298 ± 0.004 / 0.102 ± 0.002, ΔG 0.70 ± 0.02 and 1.77 ± 0.03 kT (true 0.69 and 1.79 kT) and
+  the order B - A - C without a direction until state B was anchored. Over the two reproducible modes (2D) the
+  populations were 0.603 / 0.297 / 0.098 and ΔG 0.71 ± 0.02 / 1.82 ± 0.03 kT; there the deviations from the true
+  values reach 1.3 times the reported errors (version 0.4.1).
 - A basin is a state when its dip is at least `min_barrier_kt` and twice its error and it holds at least
   `min_population` of the particles. The job also counts the states at other dip floors and smoothing widths and gives
   the populations if a boundary lay anywhere where the density is within 0.25 or 0.5 kT of the saddle. The first line of
@@ -2292,11 +2320,40 @@ in the subtomogram guide's **Place molecules** section, which describes both kin
 
 ## Live mode
 
-**Live** (the ⋯ menu of the top bar, which turns green while a session runs) runs the pipeline during data collection. Its stages are Import movies, Motion & CTF,
-Micrograph gate, Pick, Extract, Particle filter, 2D classes, Select classes, Ab initio and Refine. Each stage is an
-ordinary job of its type: the ⚙ opens that job's form, and clicking a card opens the job's page. Each stage has
-▶ / ❚❚ / ■ controls and an *auto* switch. A session of subtomogram averaging (tilt series to a refined average) has
-stages of its own: see [Live: processing during collection](guide-sta.md#live-processing-during-collection).
+Open **Live** from the ⋯ menu of the top bar to process movies during data collection. The Live button turns green while
+the session runs. Each stage has ▶ / ❚❚ / ■ controls and an *auto* switch. Click a card to see the job's page or
+⚙ to open its settings. For tilt series, see [Live: processing during collection](guide-sta.md#live-processing-during-collection).
+
+### Choose a route
+
+Both [Live routes](/docs/wiki/live) start with Import movies, Motion & CTF, Micrograph gate, Pick and Extract.
+
+- *Classical* is the default. After extraction, the Particle filter, 2D classes, Select classes and Ab initio stages
+  produce the selection and starting map for Refine. You can use **TemplateMatch** as the picker on this route too.
+- Choose *Template poses* to go directly from Extract to Reconstruct and Refine. On the Pick card, select an
+  existing **TemplateMatch** job or choose *3D map (TemplateMatch)* under *New picker* and click *Set up…*.
+  Supply a map job (`template`) or an MRC file (`template_file`), set the template symmetry (`sym`) and particle
+  diameter in Å (`diameter_a`), and leave `mode` at *fast* for the cascade search. The picker saves positions,
+  poses and defocus for each micrograph as it arrives. **Extract** follows the picks and uses this job as its
+  default source of poses.
+
+On the *Reconstruct* card, set *Next round after* to the number of additional particles and *Or every (s)* to the
+time interval. Either starts another reconstruction when new particles are available. The map uses the picker's
+symmetry by default. Keep `pose_defocus` on to use each pick's defocus. Set `min_fit` to a minimum matching z-score
+to restrict the reconstruction without changing the picks. Continuous **Refine3D** starts from the map and poses
+of the best reconstruction. Each later round uses the newest reconstruction's particle set and starts
+from the best refinement so far. Choosing *Apply to all and re-extract* starts fresh reconstructions and
+refinement on the replacement extraction. Stop active stages after Extract before switching routes.
+
+The template-bias warning lets the session continue. Density present in the search template is expected in a map
+made at its poses. To test a feature, repeat the search with that region omitted (`omit_sphere`) and check whether
+the density returns in the [baited reconstruction](/docs/wiki/templatematch).
+
+### Monitor the incoming micrographs
+
+The Motion & CTF card shows the latest corrected micrograph and its CTF fit. For Pick, DeepPick and TemplateMatch,
+the Pick card overlays picks on the latest micrograph searched and reports the micrographs picked, total picks,
+picks per micrograph and threshold. The two previews can show different micrographs while picking catches up.
 
 - **Micrograph gate**: the Pick stage takes only the micrographs that pass it. By default the session makes a
   **Curate micrographs** job in the mode *The micrograph panel* on the Motion & CTF job: the gate then follows the
@@ -2324,14 +2381,16 @@ stages of its own: see [Live: processing during collection](guide-sta.md#live-pr
 - Picking threshold (the *Threshold* line of the Pick card): the threshold of the running picking job and, for
   blob picking, the lowest P(ice) and the contamination limits (`max_std`, `max_mean`). While a value is typed the card
   shows how many picks the micrographs picked so far have now and would have with it (from the candidates the job has
-  stored; above 400 micrographs from a sample of 400, scaled to all). Nothing is changed until one of two buttons is
-  clicked. *Apply to new micrographs* changes the picks of every micrograph from the stored candidates (nothing is
-  picked again) and picks the new micrographs with it; the particles extracted so far stay as they are, and the
-  micrographs extracted from now on use the new picks. *Apply to all and re-extract* also extracts every micrograph
-  again: once the picking job has applied the change, the Extract stage gets a new Extract job on the changed picks,
-  the former one is stopped and keeps its particles, and the 2D stage starts its rounds again on the new extraction
-  from the last round's classes. The Extract card says how many micrographs and particles the former job had. The
-  distance between picks and the particle size change the candidates themselves and need a new picking job (⚙).
+  stored; above 400 micrographs from a sample of 400, scaled to all). Both buttons change the threshold on the
+  same job, update all picks from stored candidates and apply the threshold to incoming micrographs.
+  - *Apply to new micrographs* preserves the particles already extracted. Subsequent extractions use the updated picks.
+  - *Apply to all and re-extract* starts a new Extract job on all the updated picks. The previous job stops and
+    keeps its particles. The Extract card reports its micrograph and particle counts. On the classical route,
+    2D classification starts again on the new extraction using the previous round's classes.
+  - Changing the pick spacing or particle diameter changes the candidates themselves and needs a new picking job (⚙).
+
+### Classification and selection on the classical route
+
 - **Particle filter**: rules on particle and micrograph values, set on histograms (and regions drawn on its 2D plots),
   applied before each 2D round. The card lists the rules (✕ removes one, from the next round on) and how many
   particles the last round passed. A filter set on the histogram page is started at once.
@@ -2388,22 +2447,47 @@ stages of its own: see [Live: processing during collection](guide-sta.md#live-pr
   gets a new Extract job with the same settings on the new picks, and the 2D stage starts its rounds again on that
   extraction. A threshold changed on the Learned picking page is applied by the running job to the micrographs already
   picked and to the following ones.
-- The Pick card's *new picker* row opens the form of the chosen kind of picker (blob, templates, traced filaments
-  with their width, or a learned picker with a network trained before) filled in; the job it makes becomes the stage's
+- The Pick card's *new picker* row opens the form of the chosen kind of picker (blob, templates, high-resolution
+  template matching, traced filaments or a learned picker with a trained network). The job it makes becomes the stage's
   job. Filaments in Live (traced, or learned filament picking): see
   [the helical guide](guide-helical.md#live-processing-of-filaments).
 
-Further behaviour:
+### Running and resuming stages
+
+Live calculates how many jobs can share a GPU from the available GPUs and their memory. An explicit *jobs per GPU*
+choice on the Live page overrides that calculation for this session. Choose *Auto* to restore automatic sharing.
+A value set on an individual job takes precedence over both. The limit takes effect when a worker starts. Running
+workers keep their existing GPU allocations.
+
+With *Auto*, Live budgets at least 6 GB per job when the GPU memory size is known. On a 16 GB card this
+allows two workers at once. Movie stages normally keep their slots between passes. If both slots are occupied, the next stage
+waits until one is free. Its card shows the reason. Stop a stage to free a slot, or raise *Live → Jobs per GPU*
+if memory permits. Running workers keep the limit they started with, so you may need to stop and restart them.
+Sharing among more workers leaves less memory for each.
+
+Between rounds, continuous Class2D and Refine3D can release their GPU for each other or for a movie stage
+in the same session. They can also free host memory for a movie stage recovering from a memory shortage.
+Live resumes the same job when work is due.
+
+*GPU yielding* is experimental and off by default. It extends these releases to other jobs and allows idle
+movie stages to release their GPU between passes.
+
+Jobs queued outside Live wait for their Live input to finish, even with Follow or streaming enabled.
+Use the Live stages to pick, extract or classify during collection. A follower already running keeps its
+slot through a temporary GPU release and checks for the last micrographs when its input finishes.
+If the input stops or fails, the running follower ends and frees its slot. A queued job waits while Live
+decides whether to retry or waits for disk space. Once the stage stops or gives up, a new Pick, Extract
+or Denoise job can use the retained output as a fixed input, even with Follow selected.
 
 - The job of a stage can be any job of its type, including a running job started by the user. Choose it in the card's
   list, and the session uses it as it is, without restarting it. The Pick and Extract stages do not wait for that job
   to finish. Their own job starts beside it on the micrographs processed (or picked) so far, takes new ones as they
   arrive, and ends after it. The card then reads, for example, "running beside 011: 246 of 5,601 micrographs so far".
   It runs on its own GPU, or shares one when jobs per GPU allows.
-- A Motion & CTF, Pick, Learned picking or Extract job that failed or was stopped shows *Resume* on its card. Resume runs the same job
-  again. The micrographs and particles it produced are kept; the last ones it wrote are checked and recomputed if they
-  were truncated; and the jobs that ended with it are queued again. The session resumes a failed job in this way by
-  itself, up to three times in a row; a job counts as running again, and its failures no longer as in a row, once it
+- A Motion & CTF, Pick, Learned picking, TemplateMatch or Extract job that failed or was stopped shows *Resume* on
+  its card. Resume runs the same job again. It keeps completed work, checks the last outputs and recomputes any
+  that were truncated. Jobs that ended with it are queued again. Live retries transient failures up to three times
+  in a row. A job counts as running again, and its failures no longer as in a row, once it
   has run for 2 min after a start (5 min on a cluster lane). A stage's job can be finalized with what it has done (⋯ menu of its page) only
   while the session is stopped; it then leaves its stage, and the card asks for another job.
 
@@ -2419,16 +2503,24 @@ Further behaviour:
   sets *Live: one long job* off in its lane; the movie stages are then submitted again in batches. See
   [the cluster guide](clusters.md).
 
-When no new movie has arrived for the *end after* time, the collection is treated as finished, and 2D classification
-and refinement run once more on all particles. Each card states why it is waiting and gives an estimated time to
+When no new movie has arrived for the *end after* time, the collection is treated as finished. The remaining rounds
+use the particles available at the end of collection. Each card states why it is waiting and gives an estimated time to
 completion. Stalls and failures are shown with the end of the log. A stall is a wait that cannot end by itself: a
 Select job waiting for your choice after the last round, a final selection below *At the end, from*, an ab initio job
 that failed on the last selection, or no particle extracted by the end of the collection. The card of a later stage
-waiting on it names the stage and the reason. On a machine with one GPU the session's jobs share it while movies arrive; once the
-collection is over and the movie jobs have finished, 2D and 3D jobs take the whole card, and a continuous refinement
-that ran out of memory is started again.
+waiting on it names the stage and the reason.
+
+With automatic sharing on a single GPU, Live jobs share it while movies arrive. Once collection is over and the
+movie jobs have finished, 2D and 3D jobs can use the whole GPU. Live restarts a continuous refinement that ran
+out of memory.
 
 ## When it goes wrong
+
+Motion & CTF, Pick and Extract share one worker process in Live. If you stop just one of these stages and
+press *Play*, it may wait for the worker to exit and show “process is still ending: resume in a moment”.
+For temporary interruptions, use *Pause* and *Play*. If a stopped stage will not resume, stop all three
+movie stages and wait for the worker to exit. Then start Motion & CTF, Pick and Extract in that order.
+Completed work is kept. This issue also affects 0.4.1.
 
 | symptom | look at / fix |
 | --- | --- |

@@ -3,14 +3,19 @@
 # Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
 # terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
-"""Ab initio 3D from the particles alone: stochastic projection matching from a random start, no 2D classes.
+"""Ab initio 3D from the particles alone: minibatch projection matching from a random start, no 2D classes.
 
-Stochastic ab initio reconstruction as published by Punjani et al. 2017 and Kimanius et al. 2021, from the papers
-only. A random map (blobs, low-passed) -> rounds of: a random batch of particles searched over all orientations and a
-grid of shifts (the images are not centred: no 2D run has aligned them), the map moved part of the way towards the
-batch's reconstruction, with soft poses and the resolution going from res_start to res_end. Then every particle is
-placed in the final map and abinitio.run goes on as after its own SGD stage: local refinement with gold-standard halves,
-outputs, figures. This module only reads loaded particles; `InitialModel` with start="particles" runs it
+A random map (blobs, low-passed) -> rounds of: a random batch of particles searched over all orientations and a
+grid of shifts (the images are not centred: no 2D run has aligned them), each particle inserted at its best
+orientations weighted by their posterior probabilities (soft poses), the batch reconstructed, and the running map moved
+part of the way towards the batch's reconstruction by exponential averaging: V = (1 - eta) V + eta V_batch, eta 0.5
+throughout by default (RandomStart.eta; a positive eta_end lowers it geometrically) - the averaging step of online
+(stepwise) EM (Cappé and Moulines 2009), applied here to reconstructed maps rather than to sufficient statistics; the
+resolution goes from res_start to res_end. InitialModel band high instead solves each round's map from decayed Fourier
+sums of the batches' accumulators (RandomStart.sums). Ab initio reconstruction from random batches and a random start
+was described by Punjani et al. 2017 (Kimanius et al. 2021: a gradient-driven variant); this code is written from the
+papers only. Then every particle is placed in the final map and abinitio.run goes on as after its own
+projection-matching stage: local refinement with gold-standard halves, outputs, figures. This module only reads loaded particles; `InitialModel` with start="particles" runs it
 (jobs.run_initial_model).
 
     summary = run_particles(clf, outdir, AbinitioParams(sym="C1"), RandomStart(), log=print)
@@ -35,7 +40,7 @@ from .engine import TWO_PI, ctf_2d, freqs, has_bfactor, rot_grid, upsample2
 
 @dataclass
 class RandomStart:
-    rounds: int = 40                # SGD rounds
+    rounds: int = 40                # projection-matching rounds
     batch_start: int = 300          # particles per round, first round ...
     batch_end: int = 1000           # ... growing to this in the last (a small batch is the noise that leaves a wrong basin)
     res_start: float = 0.0          # resolution (A) of the first round (0: the particle diameter / 8, 25 to 40 A) ...
@@ -50,7 +55,7 @@ class RandomStart:
     topk: int = 8                   # soft poses: each particle at its best k orientations, posterior-weighted
     shift_a: float = 0.0            # how far from the box centre shifts are searched (A; 0: a tenth of the diameter)
     shift_step: float = 0.0         # step of that shift grid as a share of the round's resolution (0: res / 3, but at
-                                    # least 2 pixels of the SGD's box, as before). Synthetic 41 kDa PKA, SNR 0.04 with a
+                                    # least 2 pixels of the start's box, as before). Synthetic 41 kDa PKA, SNR 0.04 with a
                                     # low-band background (scripts/abinitio_small_eval.py s08), 5 -> 3.5 A, 3 seeds: 0.2
                                     # from the true map FSC 0.143 with it 6.0-6.2 vs 6.8 A at 8 x the time (115-120 vs
                                     # 13-15 s); random starts wrong either way (10-16 A). With the sums and `coarse`
@@ -79,8 +84,8 @@ class RandomStart:
                                     # rotations at half the step x 3 x 3 shifts at half the shift step, each moved to its
                                     # best - until the step is at or below final_step; the best topk basins are the soft
                                     # poses. 0: one search over the grid at the round's band, as before. Poses found in
-                                    # the TRUE map (synthetic PKA, 1,000 particles, shifts about the box centre as the
-                                    # SGD's): s08 (SNR 0.04 + low-band background) at 5 A, the grid (6.7 deg, 3.1 A
+                                    # the TRUE map (synthetic PKA, 1,000 particles, shifts about the box centre as in
+                                    # projection matching): s08 (SNR 0.04 + low-band background) at 5 A, the grid (6.7 deg, 3.1 A
                                     # shifts) 18 % within 10 deg of the truth, 1.0 / 8 / 1.7 51 % (median of those 2.0
                                     # vs 3.6 deg), 0.5 s per 1,000; 1.5 (the screen's band coarser than the round's, as
                                     # in refinement's beam search) 21 %: that band holds the background; s01 at 3.5 A
@@ -89,15 +94,15 @@ class RandomStart:
                                     # 1.7 / screen_shift 0.5 from 0.8 of the rounds (HIGH_C2F)
     screen_keep: int = 32           # ... poses kept from the screen (and through the levels; topk at the end)
     screen_shift: float = 1 / 3     # ... the screen's shift step as a share of its resolution (halved per level). 0.5:
-                                    # the same placements and SGD maps as 1 / 3 at 0.6 x the time (s01 / s08 placements
+                                    # the same placements and projection-matching maps as 1 / 3 at 0.6 x the time (s01 / s08 placements
                                     # within 10 deg 82.1 / 29.4 % vs 82.3 / 30.5 %; s08 from the true map 3.5-3.9 A
                                     # either way, 34 vs 53 s); in the true map at 5 A (s08's case above) 51 -> 40 %
     final_step: float = 1.0         # ... the levels' last angular step (deg): 1.7 = two levels from a 6.7 deg grid; 0.9
                                     # (three) placed the same (s01 82.3 %, s08 30.3 vs 30.5 % within 10 deg)
-    coarse_from: float = 0.0        # ... the SGD's rounds from this share on (before it: the one grid search; the
+    coarse_from: float = 0.0        # ... the start's rounds from this share on (before it: the one grid search; the
                                     # placement always). From the first round (0) random starts on s01 went wrong (cc
                                     # 0.65-0.68 at 20 A, 3-9 % of poses within 10 deg; the halves' FSC 4.3 A - the noise
-                                    # fitted); from 0.5 (SGD only, 5 seeds) the same seeds right as without (3 / 5; FSC
+                                    # fitted); from 0.5 (projection matching only, 5 seeds) the same seeds right as without (3 / 5; FSC
                                     # 0.143 3.5 / 3.9 / 4.2 vs 3.9 / 4.1 / 4.1 A), on s08 from the true map 3.5-3.9 vs
                                     # 4.5 A; the whole route: HIGH_C2F
     drop: float = 0.0               # share of each batch left out of its reconstruction: the particles with the worst
@@ -106,7 +111,7 @@ class RandomStart:
                                     # start, each half set's particles (index parity, or run_particles' half_of)
                                     # searched against and put into its own map (its own decayed sums), and after every
                                     # round the band coarser than this (A) set to the halves' mean - the only data they
-                                    # share. The SGD returns the mean map with .halves (both maps) and .halves_record;
+                                    # share. The projection matching returns the mean map with .halves (both maps) and .halves_record;
                                     # run_particles places each half's particles in its own map and the refinement goes
                                     # on from the two maps in the same split. 0: one map, as before (measured: HIGH_GOLD)
     extra_rounds: int = 0           # after the schedule up to this many more rounds at the last resolution; with
@@ -123,7 +128,7 @@ class RandomStart:
                                     # starts agree with each other (10216, O; 10444, C8: the C1 mean lost to one start).
                                     # "halves" (with split_a): the start whose gold-standard halves agree to the finest
                                     # FSC 0.143 resolution, in any group; without halves the held-out fit
-    holdout: int = 2000             # ... that many particles kept out of the SGD to judge them
+    holdout: int = 2000             # ... that many particles kept out of the projection matching to judge them
     c1_first: bool = True           # a symmetric run: solve in C1, put that map in the frame of the user's group, go on
                                     # with the group imposed
     sym_search: bool = False        # a symmetric run: once the map carries the group (from the fourth round with the
@@ -143,7 +148,7 @@ class RandomStart:
     positive: float = 0.1           # share of the first rounds whose batch map is clamped to >= 0 (0.5 in older
                                     # jobs). The clamp of a noisy batch map adds positive density everywhere in
                                     # the mask sphere: on our C2 membrane set (37k, ~250 A long) a start from the
-                                    # right map or its 80 A envelope, SGD + refinement, refined poses within 10 deg of
+                                    # right map or its 80 A envelope, projection matching + refinement, refined poses within 10 deg of
                                     # the true ones (the right map itself: 18 %) 0.5: 2.5 / 1.2 % (60 A envelope), 0.25:
                                     # 6.6 / 1.1 %, 0.1: 13.4 / 10.0 %, 0: 15.2 / 15.8 %; random starts wrong in all (0.4-4 %).
                                     # The clamp on the running map instead (0.5): 2.3 / 1.8 %. Some clamp is needed early:
@@ -163,24 +168,24 @@ class RandomStart:
                                     # rolled by -d once it is >= 1 voxel. Synthetic micelle 3 / 3 right vs 0 / 1, stress
                                     # sets steadier, same time; EMPIAR panel 10345 / 10671 a seed wrong, 10025 (D7, before
                                     # the Dn fallback of centring()) 3.45 vs 2.79 A: off (section 19)
-    init_map: str = ""              # diagnostic: start the C1 SGD from this .mrc (low-passed to the first round's
-                                    # resolution) instead of random blobs: does the SGD keep a right start?
-    trace: str = ""                 # diagnostic: a known map (.mrc); its correlation with the SGD map (aligned, either
+    init_map: str = ""              # diagnostic: start the C1 projection matching from this .mrc (low-passed to the first round's
+                                    # resolution) instead of random blobs: does the projection matching keep a right start?
+    trace: str = ""                 # diagnostic: a known map (.mrc); its correlation with the projection-matching map (aligned, either
                                     # hand) is logged every 20 rounds
     save_starts: bool = False       # diagnostic: every random start's map written (sgd_start_<k>.mrc; in a symmetric run
                                     # the C1 stage's), beside sgd_start.mrc
     start_map: str = ""             # diagnostic: the random starts replaced by this .mrc (a start saved by save_starts,
-                                    # on the SGD's box): that start carried through the rest of the job on its own, as if
+                                    # on the start's box): that start carried through the rest of the job on its own, as if
                                     # the rule had chosen it
-    fold: "RandomStart | None" = None   # a first stage (InitialModel band high: the standard band's SGD, FOLD_RES): the
-                                    # fold found from the random start at low resolution, and the SGD of these fields
+    fold: "RandomStart | None" = None   # a first stage (InitialModel band high: the standard band's projection matching, FOLD_RES): the
+                                    # fold found from the random start at low resolution, and the projection matching of these fields
                                     # going on from that map (low-passed to res_start) instead of from random blobs;
                                     # with split_a both stages in gold-standard halves. None: one stage, as before
-    place_res: float = 0.0          # resolution (A) every particle is placed at in the SGD's map (0: the SGD's last
+    place_res: float = 0.0          # resolution (A) every particle is placed at in the start's map (0: the start's last
                                     # resolution, at least 18 A, as before)
     place_hyp: float = 2e4          # ... over this many orientations per particle at most (the step gets coarser)
     sym_fallback: bool = False      # a Cn run whose C1 stage's map does not show the group (n-fold no more than
-                                    # SYM_SHOWN_MARGIN above the control rotation): the SGD again with the group imposed
+                                    # SYM_SHOWN_MARGIN above the control rotation): the projection matching again with the group imposed
                                     # from the first round, on a finer schedule (FALLBACK_RES: start and end x 0.6 / 0.7);
                                     # held-out particles choose between that map and the C1 map continued in the group. EMPIAR-10444 (C8 channel, near-top views): the C1 stage's map
                                     # is a featureless shell (C8 0.921-0.937 vs control 0.925-0.934 in 9 runs), every
@@ -234,7 +239,7 @@ def overrides(rs: RandomStart) -> RandomStart:
 
 def abinit_overrides(prm: ab.AbinitioParams) -> ab.AbinitioParams:
     """prm with the fields of CELERIS_ABINIT (a JSON object of abinitio.AbinitioParams fields, e.g. '{"res_start": 30}'):
-    benchmarks of the particle stage after the SGD (research hook, as CELERIS_SGD). Unset: prm itself."""
+    benchmarks of the particle stage after the projection matching (research hook, as CELERIS_SGD). Unset: prm itself."""
     import dataclasses
     import json
     text = os.environ.get("CELERIS_ABINIT")
@@ -248,14 +253,14 @@ def abinit_overrides(prm: ab.AbinitioParams) -> ab.AbinitioParams:
 
 
 def schedule(diameter_a: float, apix: float, rs: RandomStart) -> tuple[float, float]:
-    """(first, last) SGD resolution (A) for this particle and pixel size."""
+    """(first, last) projection-matching resolution (A) for this particle and pixel size."""
     end = max(rs.res_end, 2.4 * apix)
     start = rs.res_start or min(40.0, max(25.0, diameter_a / 8))
     return max(start, end), end
 
 
 def round_res(f: float, res_start: float, res_end: float, rs: RandomStart) -> float:
-    """The resolution (A) of the round at fraction f (0 first, 1 last) of the SGD: geometric in A, or with
+    """The resolution (A) of the round at fraction f (0 first, 1 last) of the projection matching: geometric in A, or with
     rs.freq_linear in equal steps of 1 / res."""
     if rs.freq_linear:
         return 1.0 / (1.0 / res_start + f * (1.0 / res_end - 1.0 / res_start))
@@ -263,11 +268,11 @@ def round_res(f: float, res_start: float, res_end: float, rs: RandomStart) -> fl
 
 
 BANDS = ("standard", "high")
-HIGH_RES = (5.0, 3.5)       # InitialModel band "high": the SGD's first / last resolution (A) - Kim, Li and Clarke 2025
+HIGH_RES = (5.0, 3.5)       # InitialModel band "high": the start's first / last resolution (A) - Kim, Li and Clarke 2025
                             # (cryoSPARC's high-resolution ab initio): 5 -> 2.3-3 A for 29-39 kDa particles
 HIGH_COARSEST = 8.0         # ... a sgd_res_start_a / sgd_res_end_a of 0 or coarser than this is the standard band's
                             # (its default 10 A) and is replaced by HIGH_RES; finer values are kept
-HIGH_LOAD = 1.2             # ... the particles loaded to the SGD's last resolution / this (the standard band: 6 A), so
+HIGH_LOAD = 1.2             # ... the particles loaded to the start's last resolution / this (the standard band: 6 A), so
                             # schedule()'s floor of 2.4 pixels of the loaded box (= 1.2 x its Nyquist) is that
                             # resolution
 HIGH_PLACE = 1.0            # ... every particle placed at the last resolution x this, and the refinement starts there
@@ -277,7 +282,7 @@ HIGH_PLACE = 1.0            # ... every particle placed at the last resolution x
 HIGH_PLACE_HYP = 5e4        # ... placement's orientations per particle (the standard band's 2e4: 9.1 deg at 80 A)
 HIGH_SUMS = 0.9             # ... the running map from decayed Fourier sums (RandomStart.sums), not the running average
 HIGH_C2F = dict(coarse=1.0, screen_keep=8, final_step=1.7, screen_shift=0.5, coarse_from=0.8)
-                            # ... poses coarse to fine (RandomStart.coarse) in the SGD's last fifth and in the
+                            # ... poses coarse to fine (RandomStart.coarse) in the start's last fifth and in the
                             # placement. The whole route (3 starts, scripts/abinitio_small_eval.py --stage full),
                             # FSC 0.143 with the truth per seed: PKA s01 random starts (seeds 0-4) 3.1 / 3.2 / 3.2 /
                             # 3.4 / 3.4 vs 3.2 / 3.3 / 3.2 / 3.3 / 3.2 A without (poses within 10 deg of the truth 93
@@ -285,11 +290,11 @@ HIGH_C2F = dict(coarse=1.0, screen_keep=8, final_step=1.7, screen_shift=0.5, coa
                             # map 4.1-4.2 vs 4.6 A; s06 / s08 random starts wrong with and without (12-18 A). From half
                             # the rounds (coarse_from 0.5): s08 3.8-4.0 A, s01 3.2 / 3.2 / 3.5 / 3.5 / 3.4 A; in the
                             # placement only: s01 3.2-3.4 A (the same poses), s08 4.3-4.6 A
-HIGH_EXTRA = 40             # ... RandomStart.extra_rounds: that many SGD rounds more at the last resolution. Synthetic
+HIGH_EXTRA = 40             # ... RandomStart.extra_rounds: that many projection-matching rounds more at the last resolution. Synthetic
                             # PKA s01 (white noise, SNR 0.01), whole route, 3 starts, seeds 0-4: FSC 0.143 with the
                             # truth 3.1 / 3.2 / 3.1 / 3.4 / 3.1 A, poses within 10 deg of the truth 94 / 93 / 93 / 94 /
                             # 94 % vs 3.2 / 3.2 / 3.5 / 3.4 / 3.2 A, 89 / 92 / 77 / 82 / 84 % without, 183-193 vs
-                            # 91-98 s on an RTX 5090; SGD only (one start) 3.3 / 3.3 / 4.0 / 3.3 / 3.4 vs 4.1 / 3.7 /
+                            # 91-98 s on an RTX 5090; projection matching only (one start) 3.3 / 3.3 / 4.0 / 3.3 / 3.4 vs 4.1 / 3.7 /
                             # 6.2 / 3.4 / 4.9 A. s08w (SNR 0.04 + low-band noise, no CTF wrap) from the true map: whole
                             # route 3.3-3.4 vs 3.6-3.7 A, poses 40-41 vs 24-26 %
 HIGH_GOLD = dict(split_a=15.0, extra_rounds=HIGH_EXTRA, patience=10, choose="halves")
@@ -328,13 +333,13 @@ HIGH_ALIGN_CIRCLE = 0.0     # ... the job aligns with the loader's box-edge wind
 
 def band_settings(band: str, rs: RandomStart, apix: float = 0.0) -> tuple:
     """InitialModel's `band` -> (RandomStart, AbinitioParams fields, particle load resolution in A or 0 for the job's
-    own rule). "standard": rs as it is, nothing else. "high": the SGD on 5 -> 3.5 A (HIGH_RES; sgd settings finer than
+    own rule). "standard": rs as it is, nothing else. "high": the projection matching on 5 -> 3.5 A (HIGH_RES; resolution settings finer than
     HIGH_COARSEST kept), in equal frequency steps, the running map from decayed Fourier sums (HIGH_SUMS); every particle
     placed at HIGH_PLACE x the last resolution and the refinement started there without global searches; poses coarse
-    to fine in the SGD's last fifth and in the placement (HIGH_C2F); HIGH_EXTRA rounds more at the last resolution;
-    data loaded to the last resolution / HIGH_LOAD; the SGD started from the map of a first stage that is the standard
-    band's SGD (RandomStart.fold: rs as given, its resolutions finer than HIGH_COARSEST -> automatic / FOLD_RES).
-    Centring and the positivity clamp stay as rs has them: synthetic PKA (white noise, SNR 0.01, random starts, SGD
+    to fine in the start's last fifth and in the placement (HIGH_C2F); HIGH_EXTRA rounds more at the last resolution;
+    data loaded to the last resolution / HIGH_LOAD; the projection matching started from the map of a first stage that is the standard
+    band's projection matching (RandomStart.fold: rs as given, its resolutions finer than HIGH_COARSEST -> automatic / FOLD_RES).
+    Centring and the positivity clamp stay as rs has them: synthetic PKA (white noise, SNR 0.01, random starts, projection matching
     only, 3 seeds; scripts/abinitio_small_eval.py) without both FSC 0.5 / 0.143 with the truth 11.0 / 4.8, 6.2 / 4.5,
     15.9 / 6.2 A, positivity 0.1 back 6.8 / 4.5, 10.2 / 4.9, 6.2 / 4.5, centring back 5.7 / 4.3, 17.9 / 6.0, 7.1 / 4.8;
     from the true map with a low-band background both kept made no difference (cc 0.63-0.69 with, 0.64-0.70 without
@@ -391,7 +396,7 @@ def shift_grid(radius_a: float, step_a: float) -> torch.Tensor:
 
 
 def _sgd_box(clf, res_end: float) -> int:
-    """The small box of the SGD stage: Nyquist res_end / 1.2."""
+    """The small box of the projection-matching stage: Nyquist res_end / 1.2."""
     return min(clf.bmax, int(math.ceil(2 * clf.box_a / (res_end / 1.2) / 2)) * 2)
 
 
@@ -422,7 +427,7 @@ def _fits_well(clf, j: torch.Tensor, ll: torch.Tensor, res: float, b: int, sigma
 
 
 class ViewPrior:
-    """A distribution of viewing directions learned during the SGD (RandomStart.view_prior): the batches' posterior
+    """A distribution of viewing directions learned during the projection matching (RandomStart.view_prior): the batches' posterior
     weight per direction bin (about step_deg wide; each pose counted at every symmetry copy, so the prior has the
     group's symmetry), a running average with weight `rate`, and the log prior alpha x log(share / uniform share),
     clipped to +- log(cap). Callable as global_search's ori_prior: A (n, 3, 3) -> log prior (n,)."""
@@ -495,7 +500,7 @@ def _roll_running(V: ab.Volume, d_px: torch.Tensor):
 
 
 def _trace_cc(V: ab.Volume, path: str, apix: float) -> float:
-    """RandomStart.trace: the SGD map's correlation with a known map (aligned at 15 A, either hand)."""
+    """RandomStart.trace: the projection-matching map's correlation with a known map (aligned at 15 A, either hand)."""
     from .jobs import map_to_box
     from .maputil import read_mrc
     from .voltools import align_maps
@@ -591,7 +596,7 @@ def _search_c2f(clf, j: torch.Tensor, V: ab.Volume, res: float, sigma2: torch.Te
     m = int(max(1, min(4096 // ks, 0.2 * ab._free(dev, release=False) / per)))
     # the kept poses stay distinct basins (more than 1.5 grid steps apart, or more than res in shift): a level moves
     # each one to its best neighbour, and the topk returned are the best basins, each refined - not the neighbours
-    # of one peak (with those the SGD's soft poses held one basin per particle and a random start on PKA s01 went
+    # of one peak (with those the start's soft poses held one basin per particle and a random start on PKA s01 went
     # wrong: cc 0.65, 3 % of the poses within 10 deg)
     sep = 1.5 * step
     out_A, out_ll, out_t = [], [], []
@@ -664,7 +669,7 @@ def _halves_res(V0: ab.Volume, V1: ab.Volume, box_a: float) -> tuple:
 
 
 def _gold_split(half_of, idx: torch.Tensor):
-    """RandomStart.split_a: the one half_of of the SGD, the placement and abinitio.run - the caller's (filaments: made
+    """RandomStart.split_a: the one half_of of the projection matching, the placement and abinitio.run - the caller's (filaments: made
     on its first call, so called here on every particle first), and where it gives none the index's parity."""
     def split(i):
         i = np.asarray(i.cpu() if torch.is_tensor(i) else i, np.int64)
@@ -685,7 +690,7 @@ def _half_split(j: torch.Tensor, half_of=None) -> torch.Tensor:
 
 
 def half_maps(S: list, b: int, dev, res: float, box_a: float, reg: float = 0.05) -> list:
-    """The SGD's half-set maps from RandomStart.sums' decayed sums (S: one accumulator tensor per half), each solved as
+    """The start's half-set maps from RandomStart.sums' decayed sums (S: one accumulator tensor per half), each solved as
     the running map is (regularised, low-passed to res): for a per-shell FSC between them. Not a gold-standard pair:
     both halves were aligned against one running map."""
     out = []
@@ -702,9 +707,9 @@ def half_maps(S: list, b: int, dev, res: float, box_a: float, reg: float = 0.05)
 
 def sgd_from_random(clf, idx: torch.Tensor, sym: str = "C1", rs: RandomStart | None = None, seed: int = 0,
                     init: ab.Volume | None = None, rounds: int | None = None, tag: str = "", log=print) -> ab.Volume:
-    """The SGD rounds on particles idx: from a random map, or from init (at its final resolution, a further stage of
+    """The projection-matching rounds on particles idx: from a random map, or from init (at its final resolution, a further stage of
     several maps; with rs.split_a a pair of half maps, each half going on from its own). Returns the map (a Volume on
-    the SGD's small box)."""
+    the start's small box)."""
     rs = overrides(rs or RandomStart())
     dev = clf.dev
     box_a, diam = clf.box_a, clf.p.diameter_a
@@ -728,7 +733,7 @@ def sgd_from_random(clf, idx: torch.Tensor, sym: str = "C1", rs: RandomStart | N
         fold_sc = float(random_blobs(bs, diam / 2 / apix, seed, dev).std()) / float(fold_v[0].std().clamp_min(1e-12))
         V.set_real(fold_v[0] * fold_sc * mask)
         ab.lowpass(V, res_start, box_a)
-        log(f"[3d] SGD{tag} {res_start:.1f} -> {res_end:.1f} A from the fold stage's map")
+        log(f"[3d] projection matching{tag} {res_start:.1f} -> {res_end:.1f} A from the fold stage's map")
     elif init is None and rs.init_map:                # (the first stage: C1 in a c1_first run, else the group)
         from .jobs import map_to_box
         from .maputil import read_mrc
@@ -736,7 +741,7 @@ def sgd_from_random(clf, idx: torch.Tensor, sym: str = "C1", rs: RandomStart | N
         v0 = map_to_box(m0, a0, bs, apix).to(dev)
         V.set_real(v0 / v0.std().clamp_min(1e-12) * float(random_blobs(bs, diam / 2 / apix, seed, dev).std()) * mask)
         ab.lowpass(V, res_start, box_a)
-        log(f"[3d] SGD{tag} from {rs.init_map} (diagnostic start)")
+        log(f"[3d] projection matching{tag} from {rs.init_map} (diagnostic start)")
     elif init is None:
         V.set_real(random_blobs(bs, diam / 2 / apix, seed, dev) * mask)
         ab.lowpass(V, res_start, box_a)
@@ -855,7 +860,7 @@ def sgd_from_random(clf, idx: torch.Tensor, sym: str = "C1", rs: RandomStart | N
             d_ = _shift_offset(Ab, tb, w, sym) / apix
             moved = [_roll_running(V_, d_) for V_ in Vh]
             if moved[0] and it % 10 == 0:
-                log(f"[3d] SGD{tag} round {it + 1}: map moved to the particles' centre")
+                log(f"[3d] projection matching{tag} round {it + 1}: map moved to the particles' centre")
         V = Vh[0] if not gold else ab.Volume(bs, dev, ft=0.5 * (Vh[0].ft + Vh[1].ft))
         q_ = None
         if gold:
@@ -868,28 +873,28 @@ def sgd_from_random(clf, idx: torch.Tensor, sym: str = "C1", rs: RandomStart | N
                     stop_at = it
         ab._live("sgd", it + 1, total, [V], [res], apix)
         if rs.trace and (it % 20 == 0 or it == total - 1 or stop_at is not None):
-            log(f"[3d] SGD{tag} round {it + 1}: {res:.1f} A, cc with {os.path.basename(rs.trace)} {_trace_cc(V, rs.trace, apix):.3f}")
+            log(f"[3d] projection matching{tag} round {it + 1}: {res:.1f} A, cc with {os.path.basename(rs.trace)} {_trace_cc(V, rs.trace, apix):.3f}")
         if it % 10 == 0 or it == total - 1 or stop_at is not None:
-            log(f"[3d] SGD{tag} round {it + 1}/{total}: {res:.1f} A, {nb} particles, step {step:.1f} deg, {len(sh)} shifts, "
+            log(f"[3d] projection matching{tag} round {it + 1}/{total}: {res:.1f} A, {nb} particles, step {step:.1f} deg, {len(sh)} shifts, "
                 f"best pose weight {float(w.max(1).values.mean()):.2f}"
                 + (f", views: busiest 10% of directions {vp.concentration() * 100:.0f}%" if vp is not None else "")
                 + (f", halves' FSC 0.143 at {q_:.2f} A" if q_ is not None else "")
                 + f" ({since(t0):.0f}s)")
         if stop_at is not None:
-            log(f"[3d] SGD{tag}: the halves' FSC no better by {STOP_GAIN * 100:g} % in {rs.patience} rounds: stopped "
+            log(f"[3d] projection matching{tag}: the halves' FSC no better by {STOP_GAIN * 100:g} % in {rs.patience} rounds: stopped "
                 f"after round {it + 1} ({it + 1 - rounds} after the schedule)")
             break
     if gold:
         V.halves = (Vh[0], Vh[1])
         V.halves_record = dict(split_a=float(rs.split_a), fsc0143_a=round(float(trace_h[-1]), 2),
                                rounds=len(trace_h), schedule_rounds=int(rounds), trace=trace_h[::5] + trace_h[-1:])
-        log(f"[3d] SGD{tag}: gold-standard halves (shared coarser than {rs.split_a:g} A) FSC 0.143 at "
+        log(f"[3d] projection matching{tag}: gold-standard halves (shared coarser than {rs.split_a:g} A) FSC 0.143 at "
             f"{trace_h[-1]:.2f} A after {len(trace_h)} rounds")
     elif S is not None:
         h0, h1 = half_maps(S, bs, dev, res_end, box_a)
         c = ab.fsc(h0, h1).cpu()
         cut = [box_a / k for k in range(1, len(c)) if float(c[k]) < 0.143]
-        log(f"[3d] SGD{tag}: its half sets' maps (decayed sums; aligned against one map, so not independent) FSC 0.143 at "
+        log(f"[3d] projection matching{tag}: its half sets' maps (decayed sums; aligned against one map, so not independent) FSC 0.143 at "
             f"{cut[0] if cut else box_a / max(1, len(c) - 1):.1f} A")
         del h0, h1
     gpu.synchronize()
@@ -897,7 +902,7 @@ def sgd_from_random(clf, idx: torch.Tensor, sym: str = "C1", rs: RandomStart | N
 
 
 def _place(clf, idx: torch.Tensor, V: ab.Volume, rs: RandomStart, log=print, sym: str = "C1"):
-    """Every particle in map V: all orientations and shifts, coarser than the SGD's last rounds (the refinement's global
+    """Every particle in map V: all orientations and shifts, coarser than the start's last rounds (the refinement's global
     iterations follow). Returns (A (n, 3, 3), t (n, 2) A, fit (n,)) on the host."""
     res_a = rs.place_res or max(schedule(clf.p.diameter_a, clf.box_a / clf.bmax, rs)[1], 18.0)
     unit = ab.symmetry_ops(sym).to(clf.dev) if rs.sym_search and sym.upper() != "C1" else None    # (rs.sym_search)
@@ -952,8 +957,8 @@ def _heldout_fit(clf, idx: torch.Tensor, V: ab.Volume, rs: RandomStart, views: d
 
 def _best_of_starts(clf, idx: torch.Tensor, sym: str, rs: RandomStart, seed: int, log=print,
                     group: str | None = None, split: tuple | None = None) -> ab.Volume:
-    """One SGD run, or rs.n_starts of them: with the job's group C1 (group: the group the job's settings impose on the
-    SGD - its sym, or the relax_from group - as given, never one found; sym itself is C1 also in the C1 stage of a
+    """One projection-matching run, or rs.n_starts of them: with the job's group C1 (group: the group the job's settings impose on the
+    projection matching - its sym, or the relax_from group - as given, never one found; sym itself is C1 also in the C1 stage of a
     symmetric run) and rs.choose "agreement" the starts compared with each other (_agreement_choice), otherwise the one
     held-out particles fit best (a wrong start's map fits them worse). In a group above C1 wrong starts agree with each
     other: EMPIAR-10216 (O), two of three starts the same wrong map (cc 0.958 with each other), the right one left; the
@@ -982,7 +987,7 @@ def _best_of_starts(clf, idx: torch.Tensor, sym: str, rs: RandomStart, seed: int
         if rs.n_starts > 1:
             rec["reason"] = f"fewer than {2 * rs.holdout:,} particles"
             log(f"[3d] {rs.n_starts} random starts asked for, 1 run: {len(idx):,} particles are fewer than the "
-                f"{2 * rs.holdout:,} needed to keep {rs.holdout:,} out of the SGD to choose among starts")
+                f"{2 * rs.holdout:,} needed to keep {rs.holdout:,} out of the projection matching to choose among starts")
         return sgd_from_random(clf, idx, sym, rs, seed, log=log)
     if split is None:
         perm = torch.randperm(len(idx), generator=torch.Generator().manual_seed(seed + 3))
@@ -1102,14 +1107,14 @@ SYM_SHOWN_MARGIN = 0.02   # RandomStart.sym_fallback: the C1 stage's map shows t
                           # least this much above the control rotation (symalign.CONTROL_FRAC = 5/12 of the n-fold
                           # angle, about the axis found). EMPIAR panel default runs: 10025 (D7) +0.14, 10097 (C3)
                           # +0.16, 10444 (C8) -0.019 .. +0.003 (9 runs, all ending wrong)
-FALLBACK_RES = (0.6, 0.7)  # ... the fallback's first / last SGD resolution = these x the schedule's (25 -> 15, 10 -> 7 A)
+FALLBACK_RES = (0.6, 0.7)  # ... the fallback's first / last projection-matching resolution = these x the schedule's (25 -> 15, 10 -> 7 A)
 FALLBACK_STARTS = 3        # ... and its random starts (at most the job's sgd_starts). EMPIAR-10444 chain, seeds 0-2: 3 starts
                            # right fold 3 / 3 at 2.5 x the InitialModel's time; 1 start 2 / 3 (one start was the shell
                            # and the held-out fit kept the C1 route) at 1.6 x
 
 
 def fallback_schedule(clf, rs: RandomStart) -> RandomStart:
-    """RandomStart.sym_fallback's SGD: the group from the first round, the schedule finer (FALLBACK_RES; the last
+    """RandomStart.sym_fallback's projection matching: the group from the first round, the schedule finer (FALLBACK_RES; the last
     resolution never finer than 2.4 pixels of the loaded stack, as schedule())."""
     import dataclasses
     r0, r1 = schedule(clf.p.diameter_a, clf.box_a / clf.bmax, rs)
@@ -1117,7 +1122,7 @@ def fallback_schedule(clf, rs: RandomStart) -> RandomStart:
                                n_starts=min(rs.n_starts, int(os.environ.get("CELERIS_SGD_FALLBACK_STARTS") or FALLBACK_STARTS)))
 
 
-FALLBACK_VOL_BYTES = 304      # RandomStart.sym_fallback's fixed GPU memory per SGD box voxel (b^3): the running map's spectrum
+FALLBACK_VOL_BYTES = 304      # RandomStart.sym_fallback's fixed GPU memory per projection-matching box voxel (b^3): the running map's spectrum
                               # (Volume pad 2: 8 G^3 = 64 b^3 bytes), the batch map's spectrum and accumulators (112 b^3),
                               # the best finished start kept for the choice (64 b^3; _best_of_starts keeps no other with
                               # the fit's choice) and the C1 route's map (64 b^3, on its smaller box: counted at this one)
@@ -1127,7 +1132,7 @@ FALLBACK_SUMS_BYTES = (112, 96, 64)     # ... more per voxel with RandomStart.su
 
 
 def fallback_vol_bytes(rs: RandomStart) -> int:
-    """The symmetry fallback's fixed GPU memory per SGD box voxel for rs (FALLBACK_VOL_BYTES, FALLBACK_SUMS_BYTES)."""
+    """The symmetry fallback's fixed GPU memory per projection-matching box voxel for rs (FALLBACK_VOL_BYTES, FALLBACK_SUMS_BYTES)."""
     two, sums, half = FALLBACK_SUMS_BYTES
     return (FALLBACK_VOL_BYTES + (two if rs.sums > 0 or rs.split_a > 0 else 0) + (sums if rs.sums > 0 else 0)
             + (half if rs.split_a > 0 else 0))
@@ -1175,7 +1180,7 @@ def _fallback_budget(clf, rs2: RandomStart, b_c1: int, res_end0: float, log=prin
 
 
 def _symmetric_start(clf, idx: torch.Tensor, sym: str, rs: RandomStart, seed: int, log=print) -> ab.Volume:
-    """The user's group from a C1 solution: SGD without symmetry, the axes of the chosen group found in that map
+    """The user's group from a C1 solution: projection matching without symmetry, the axes of the chosen group found in that map
     (symalign, which does not choose the group), then further rounds with it imposed. Cn / Dn only: symalign does not
     find T, O, I frames, which are imposed from the random start.
     RandomStart.sym_fallback (Cn): the particles that judge the two routes are drawn once, before the C1 stage (the draw
@@ -1211,7 +1216,7 @@ def _symmetric_start(clf, idx: torch.Tensor, sym: str, rs: RandomStart, seed: in
     weak = can_fall and shown is not None and shown < SYM_SHOWN_MARGIN
     if not weak:
         return sgd_from_random(clf, idx, sym, rs, seed + 5, init=v2, rounds=max(4, rs.rounds // 2), tag=f" {sym}", log=log)
-    # the C1 map shows no group: the route as before (that map, continued with the group) and a second SGD with the group
+    # the C1 map shows no group: the route as before (that map, continued with the group) and a second projection-matching run with the group
     # from the first round on a finer schedule; both from the same training particles, the held ones choose (one band
     # for both: the job's schedule)
     c1 = _best_of_starts.last
@@ -1226,7 +1231,7 @@ def _symmetric_start(clf, idx: torch.Tensor, sym: str, rs: RandomStart, seed: in
                   trained_on=int(len(rest)), memory=mem)
     if rs2 is None:
         w = (f"the C1 map does not show the {sym} you chose (n-fold {sc[0]} vs control {sc[1]}) and the symmetry fallback "
-             f"(the SGD with {sym} from the first round) was skipped: it {mem['skipped']}; check the map")
+             f"(the projection matching with {sym} from the first round) was skipped: it {mem['skipped']}; check the map")
         log(f"[3d] warning: {w}")
         rec = dict(c1 or {})
         rec["sym_fallback"] = dict(fb_rec, kept="c1_first", warning=w)
@@ -1234,7 +1239,7 @@ def _symmetric_start(clf, idx: torch.Tensor, sym: str, rs: RandomStart, seed: in
         return Va
     r0, r1 = schedule(clf.p.diameter_a, clf.box_a / clf.bmax, rs2)
     log(f"[3d] the C1 map does not show the {sym} you chose (n-fold {sc[0]} vs control {sc[1]}, less than {SYM_SHOWN_MARGIN} "
-        f"above it): also the SGD with {sym} imposed from the first round, {r0:.0f} -> {r1:.0f} A, {rs2.n_starts} random "
+        f"above it): also projection matching with {sym} imposed from the first round, {r0:.0f} -> {r1:.0f} A, {rs2.n_starts} random "
         f"start{'s' if rs2.n_starts > 1 else ''} on the same {len(rest):,} particles; {len(held):,} held-out particles "
         f"choose")
     if gpu.is_gpu(clf.dev):
@@ -1260,7 +1265,7 @@ def _symmetric_start(clf, idx: torch.Tensor, sym: str, rs: RandomStart, seed: in
 
 def start_map(clf, idx: torch.Tensor, sym: str = "C1", rs: RandomStart | None = None, seed: int = 0,
               log=print) -> tuple[np.ndarray, float]:
-    """A first map of the loaded particles idx from a random start (the same SGD as run_particles, without the
+    """A first map of the loaded particles idx from a random start (the same projection matching as run_particles, without the
     refinement after it): (map as a numpy array on its own box, pixel size). Refine3D's start when it has neither poses
     nor a reference."""
     rs = rs or RandomStart()
@@ -1272,7 +1277,7 @@ def start_map(clf, idx: torch.Tensor, sym: str = "C1", rs: RandomStart | None = 
 
 def _independent_models(clf, idx: torch.Tensor, M: int, sym: str, rs: RandomStart, seed: int, seed_rounds: int, log=print):
     """Every model from its own random start on its own random share of the particles; then rounds of every particle
-    (a sample while the maps form) moved to the map it fits best and each map's SGD going on with its particles. Returns
+    (a sample while the maps form) moved to the map it fits best and each map's projection matching going on with its particles. Returns
     (maps, A (n, M, 3, 3), t (n, M, 2), z (n,))."""
     n = len(idx)
     gz = torch.Generator().manual_seed(seed + 17)
@@ -1345,8 +1350,8 @@ def view_averages(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_vi
 
 
 def _save_start(V: ab.Volume, box_a: float, outdir: str, log=print):
-    """The SGD's map before every particle is placed in it (sgd_start.mrc, the SGD's small box): the first stage of an
-    ab initio scored on its own (a right map lost by placement or refinement vs a wrong one from the SGD)."""
+    """The start's map before every particle is placed in it (sgd_start.mrc, the start's small box): the first stage of an
+    ab initio scored on its own (a right map lost by placement or refinement vs a wrong one from the projection matching)."""
     try:
         from .maputil import write_mrc
         os.makedirs(outdir, exist_ok=True)
@@ -1357,10 +1362,10 @@ def _save_start(V: ab.Volume, box_a: float, outdir: str, log=print):
 
 def run_particles(clf, outdir: str, prm: ab.AbinitioParams | None = None, rs: RandomStart | None = None, idx=None,
                   dedup=None, log=print, src=None, half_of=None) -> dict:
-    """Ab initio from the loaded particles (all, or the host indices idx) without a 2D run: random-start SGD, then every
+    """Ab initio from the loaded particles (all, or the host indices idx) without a 2D run: minibatch projection matching from a random start, then every
     particle placed in the map, then abinitio.run's refinement and outputs (summary["start"] = "particles"). With
     n_models > 1 and seeds "independent" every model has its own random start. dedup(centres shift t (n, 2) A, fit (n,),
-    idx) -> boolean mask of the particles kept: applied to the picked centres before the SGD (its held-out draws and
+    idx) -> boolean mask of the particles kept: applied to the picked centres before the projection matching (its held-out draws and
     gold-standard halves) and again to the placed centres before the half split. half_of: abinitio.run's."""
     prm = abinit_overrides(prm or ab.AbinitioParams())
     from .jobs_initial import seeds_refusal
@@ -1376,7 +1381,7 @@ def run_particles(clf, outdir: str, prm: ab.AbinitioParams | None = None, rs: Ra
     relaxed = prm.relax_from.upper() if prm.relax_from and prm.sym.upper() == "C1" else ""
     sym = relaxed or prm.sym
     res0, res1 = schedule(clf.p.diameter_a, clf.box_a / clf.bmax, rs)
-    log(f"[3d] ab initio from {len(idx):,} particles without 2D classes ({sym}): random start, {rs.rounds} SGD rounds of "
+    log(f"[3d] ab initio from {len(idx):,} particles without 2D classes ({sym}): random start, {rs.rounds} projection-matching rounds of "
         f"{rs.batch_start} to {rs.batch_end} particles, {round(res0, 1):g} -> {round(res1, 1):g} A"
         f"{' in equal frequency steps' if rs.freq_linear else ''}; the hand of the map is arbitrary")
     t0 = time.perf_counter()
@@ -1397,7 +1402,7 @@ def run_particles(clf, outdir: str, prm: ab.AbinitioParams | None = None, rs: Ra
             if not keep.all():
                 idx = idx[keep]
         if gold:
-            half_of = _gold_split(half_of, idx)     # one split for the SGD, the placement and the refinement
+            half_of = _gold_split(half_of, idx)     # one split for the projection matching, the placement and the refinement
             clf._sgd_half_of = half_of
         try:
             vols = [_symmetric_start(clf, idx, sym, rs, prm.seed, log=log)]
@@ -1411,7 +1416,7 @@ def run_particles(clf, outdir: str, prm: ab.AbinitioParams | None = None, rs: Ra
             _best_of_starts.maps = None
         halves = getattr(vols[0], "halves", None) if gold else None
         if gold and halves is None:
-            log("[3d] warning: the SGD's map has no gold-standard halves (its symmetric stage made a new map): the "
+            log("[3d] warning: the start's map has no gold-standard halves (its symmetric stage made a new map): the "
                 "refinement splits the particles itself")
         if halves is not None:                      # each half's particles placed in its own half map
             hh = _half_split(idx, half_of)
@@ -1437,7 +1442,7 @@ def run_particles(clf, outdir: str, prm: ab.AbinitioParams | None = None, rs: Ra
     starts = _best_of_starts.last or dict(requested=int(rs.n_starts), executed=1, selection=False, holdout=0, fits=[],
                                           reason=f"{M} maps, seeds {prm.seeds}: every map grown once")
     fb_ = starts.get("sym_fallback") or {}
-    if fb_.get("kept") == "fallback" and fb_.get("res_end_a"):     # the map kept is the fallback's: its SGD ran on its own,
+    if fb_.get("kept") == "fallback" and fb_.get("res_end_a"):     # the map kept is the fallback's: its projection matching ran on its own,
         res1 = min(res1, float(fb_["res_end_a"]))                   # finer schedule (FALLBACK_RES), not the job's
     record = dict(starts=starts, sgd_res_a=round(float(min(res1, rs.place_res or res1)), 2))   # (the finest detail the
     halves = getattr(vols[0], "halves", None) if not independent else None          # poses saw in one map)

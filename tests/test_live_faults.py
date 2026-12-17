@@ -830,6 +830,7 @@ def test_2d_between_rounds_makes_room_in_memory_for_the_chain(tmp_path, monkeypa
     and memory is free."""
     from celeris import hostmem
     p, imp, mc, pk, ex, folder = _session(tmp_path)
+    L.configure(p, gpu_yield=True)
     L._make_live(p, "motion", p.job(mc.id))
     c2 = p.new_job("Class2D", dict(particles=ex.id, live=True, stream=True, live_extracted=10), [ex], "live")
     p.update_params(c2, run_gpus=[0])
@@ -1010,11 +1011,13 @@ def test_a_killed_chain_resumed_by_hand_comes_back_as_one_process(tmp_path, monk
         assert [j.id for j in scheduler.movie_chain(p, p.job(mc.id))] == [mc.id, pk.id, ex.id], how
 
 
-def test_a_downstream_card_says_what_its_upstream_retry_waits_for(tmp_path, monkeypatch):
+@pytest.mark.parametrize("yielding", [False, True])
+def test_a_downstream_card_says_what_its_upstream_retry_waits_for(tmp_path, monkeypatch, yielding):
     """Replay 8: 2D's card read "waiting for 004: the process ended without finishing (crashed or killed)" while
     Extract only waited for memory to retry - the card must say what it waits for, never the kill's text."""
     from celeris import hostmem
     p, imp, mc, pk, ex, folder = _session(tmp_path)
+    L.configure(p, gpu_yield=yielding)
     for k, j in (("motion", mc), ("pick", pk), ("extract", ex)):
         L._make_live(p, k, p.job(j.id))
     for j in (mc, pk):                                          # (the chain before it runs on)
@@ -1312,3 +1315,27 @@ def test_compact_tiff_decoding_without_a_file_handle_lock(tmp_path, monkeypatch)
     with tifffile.TiffFile(f) as tf:
         out = movieio.tiff_into(tf, lambda s, d: np.zeros(s, d), 4)
     assert out.dtype == np.uint8 and np.array_equal(out, a)
+
+
+@pytest.mark.parametrize("pick_status,error", [("cancelled", "database is locked"),
+                                               ("finished", "database is locked"), ("finished", "bad settings")])
+def test_failed_extract_beyond_gap_keeps_output_without_restart(tmp_path, pick_status, error):
+    from celeris import pipeline
+    from test_live_swaps import _chain, _mic, _project
+
+    p, _, mc, _, rng = _project(tmp_path)
+    for mid in p.movies()["id"]:
+        _mic(p, mc, mid)
+    pk, ex = _chain(p, mc, rng)
+    p.set_status(mc, "finished")
+    L.set_stage(p, "extract", job=ex.id, state="running")
+    batch = scheduler.queue_job(p, "Class2D", dict(particles=ex.id), dict(n_classes=2))
+    _fail(p, ex, error)
+    p.set_status(pk, pick_status)
+    assert pipeline.input_done(p.job(pk.id)) == (pick_status == "finished")
+    for _ in range(3):
+        L.tick(p)
+    assert p.job(pk.id).status == pick_status
+    assert p.job(ex.id).status == "failed"  # no worker waiting for an external Pick to finish
+    assert scheduler.input_status(p)[ex.id] == "finished"
+    assert scheduler.next_job(p).id == batch.id

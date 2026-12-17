@@ -24,6 +24,7 @@ import collections
 import hashlib
 import io
 import json
+import math
 import re
 import os
 import struct
@@ -95,12 +96,12 @@ def _one_way(path: str, imgs: np.ndarray, pops: np.ndarray):
 SORTS = ("size", "number", "resolution", "quality")
 
 
-def class_gallery(project: Project, job, sort: str = "size") -> dict:
+def class_gallery(project: Project, job, sort: str = "size", frame: str = "particle") -> dict:
     """The classes of a classification for the gallery (largest first; sort: size, number, resolution or quality -
     the predicted quality of classquality.py, highest first, 2D classes of a Class2D)."""
     if sort not in SORTS:
         raise ValueError(f"sort {sort!r}: one of {', '.join(SORTS)}")
-    out = _class_gallery(project, job)
+    out = _class_gallery(project, job, frame)
     cs = out["classes"]
     if sort == "number":
         cs.sort(key=lambda c: c["cls"])
@@ -112,7 +113,7 @@ def class_gallery(project: Project, job, sort: str = "size") -> dict:
     return out
 
 
-def _class_gallery(project: Project, job) -> dict:
+def _class_gallery(project: Project, job, frame: str) -> dict:
     j = project.job(job)
     chosen, waiting = None, False
     if j.type == "Select" and j.params.get("mapscore"):     # particles above a MapScore threshold: kept per class
@@ -182,11 +183,16 @@ def _class_gallery(project: Project, job) -> dict:
         for c in order:
             r = rows[c]
             p = src.find(f"class{c:02d}_map_nomask.mrc") or src.find(f"class{c:02d}_map.mrc")
-            ims = []
+            ims, shown = [], None
             if p and r.get("particles", 0) > 0:
-                v, _ = read_mrc(p)
-                ims = [_thumb(v.sum(a)) for a in (0, 1, 2)]
-            out["classes"].append(dict(cls=c, n=int(r.get("particles", 0)), share=r.get("share"),
+                from .viewframe import choose
+                side, info = choose(project, p, frame, job=src)
+                v, apix = read_mrc(p)
+                proj = [v.sum(a) for a in (0, 1, 2)]
+                cut = _view_square(proj, v.shape[0], apix, side)
+                ims = [_thumb(im[cut, cut]) for im in proj]
+                shown = _frame_head(info, v.shape[0], cut.stop - cut.start, apix)
+            out["classes"].append(dict(cls=c, frame=shown, n=int(r.get("particles", 0)), share=r.get("share"),
                                        res=r.get("resolution_solvent_mask_a") or r.get("resolution_a"),
                                        res_sharpened=r.get("sharpened_resolution_a"), images=ims,
                                        map=project.rel(p) if p else None,
@@ -278,18 +284,12 @@ def class_preview(project: Project, job, px: int = 76, cols: int = 4, rows: int 
     return buf.getvalue(), path
 
 
-def map_views(path: str, px: int = 384, frame_a: float | None = None) -> dict:
-    """Projections along z, y, x and central sections of a map (as in plots3d.map_views_figure), large PNG data URIs
-    for the job page's preview before the 3D viewer is opened (and a running 3D job's live maps). frame_a: the square
-    shown, in Å (viewframe: the particle frame, the same for every iteration; inf: the whole box); None: around this
-    map's own density in its projections."""
-    v, apix = read_mrc(path)            # (z, y, x) whatever the file's MAPC / MAPR / MAPS
-    b = v.shape[0]
-    ims = [v.sum(0), v.sum(1), v.sum(2), v[b // 2], v[:, b // 2], v[:, :, b // 2]]
-    names = ["projection z", "projection y", "projection x", "section z", "section y", "section x"]
-    # the same centred square crop for every view, around the particle (the box is mostly solvent)
+def _view_square(projections, b, apix, frame_a):
+    """The same centred square for the gallery, projections and real-space sections."""
+    if frame_a is not None:
+        return _cube_a((b,), apix, frame_a)[0]
     r = 0
-    for im in ims[:3]:
+    for im in projections:
         h, w = im.shape
         yy, xx = np.ogrid[:h, :w]
         d = np.sqrt((yy - h / 2) ** 2 + (xx - w / 2) ** 2)
@@ -299,9 +299,20 @@ def map_views(path: str, px: int = 384, frame_a: float | None = None) -> dict:
         if on.any():
             r = max(r, float(d[on].max()))
     half = int(min(b / 2, max(b * 0.2, r * 1.12 + 2)))
-    if frame_a is not None:
-        half = b // 2 if not np.isfinite(frame_a) else int(min(b // 2, max(4, round(frame_a / apix / 2))))
-    c = b // 2
+    return slice(b // 2 - half, b // 2 + half)
+
+
+def map_views(path: str, px: int = 384, frame_a: float | None = None) -> dict:
+    """Projections along z, y, x and central sections of a map (as in plots3d.map_views_figure), large PNG data URIs
+    for the job page's preview before the 3D viewer is opened (and a running 3D job's live maps). frame_a: the square
+    shown, in Å (viewframe: the particle frame, including the current 3D sphere; inf: the whole box); None: around this
+    map's own density in its projections."""
+    v, apix = read_mrc(path)            # (z, y, x) whatever the file's MAPC / MAPR / MAPS
+    b = v.shape[0]
+    ims = [v.sum(0), v.sum(1), v.sum(2), v[b // 2], v[:, b // 2], v[:, :, b // 2]]
+    names = ["projection z", "projection y", "projection x", "section z", "section y", "section x"]
+    cut = _view_square(ims[:3], b, apix, frame_a)
+    crop = cut.stop - cut.start
     # central sections of the map's Fourier transform (= the 2D transforms of the projections): even, round
     # amplitudes out to the edge mean isotropic detail; streaks, a missing wedge or a lopsided disc mean preferred views
     four = []
@@ -309,9 +320,9 @@ def map_views(path: str, px: int = 384, frame_a: float | None = None) -> dict:
         f = np.log1p(np.abs(np.fft.fftshift(np.fft.fft2(im - im.mean()))))
         lo, hi = np.percentile(f, [5, 99.8])
         four.append(np.clip((f - lo) / max(hi - lo, 1e-9), 0, 1))
-    ims = [im[max(c - half, 0):c + half, max(c - half, 0):c + half] for im in ims]
-    return dict(name=os.path.basename(path), box=list(v.shape), apix=apix, crop=2 * half,
-                box_a=round(b * apix, 1), shown_a=round(min(2 * half, b) * apix, 1),
+    ims = [im[cut, cut] for im in ims]
+    return dict(name=os.path.basename(path), box=list(v.shape), apix=apix, crop=crop,
+                box_a=round(b * apix, 1), shown_a=round(crop * apix, 1),
                 views=[dict(label=n, src=_thumb(im, px)) for n, im in zip(names, ims)],
                 fourier=[dict(label=f"Fourier section {a}", src=_thumb(f, px)) for a, f in zip("zyx", four)],
                 nyquist_a=round(2 * apix, 2))
@@ -598,7 +609,12 @@ def _cube_a(shape, apix: float, side_a: float) -> tuple:
     """A cube of side side_a (Å; inf: the whole box) about the box centre (slices z, y, x): viewframe's fixed frame,
     the same Å for every map of the same particles whatever their pixel size."""
     n0 = max(shape)
-    hw = n0 // 2 if not np.isfinite(side_a) else int(min(n0 // 2, max(4, round(side_a / apix / 2))))
+    if not np.isfinite(side_a) or side_a >= n0 * apix - 1e-5:
+        return tuple(slice(0, n) for n in shape)          # include the last plane of an odd box
+    # Round to the nearest centred pair of voxels, but never spend more than the margin on a coarse grid.
+    from .viewframe import FRAME_MARGIN
+    half = side_a / (2 * apix)
+    hw = max(4, round(half), math.ceil(half / FRAME_MARGIN))
     return tuple(slice(max(n // 2 - hw, 0), min(n // 2 + hw, n)) for n in shape)   # inside the file on every axis
 
 
@@ -611,7 +627,7 @@ def _frame_head(frame_info, n0: int, crop: int, apix: float) -> dict:
 
 def _fixed_extent(head: dict, crop: int, apix: float):
     """In the particle frame the viewer's first zoom (head extent: the particle's radius / half the shown cube) is
-    the particle's mask diameter too, not this map's density at its level: every iteration opens at the same zoom."""
+    the larger of the mask and 3D sphere diameters, independent of the density at this map's level."""
     f = head.get("frame") or {}
     d = f.get("diameter_a")
     if f.get("rule") == "particle" and d:
@@ -642,7 +658,7 @@ def volume_payload(path: str, size: int = 256, color: str | None = None, dust: b
     plane), without colour or mask, for the viewer to show while the full payload comes; the header's box, crop and
     file pixel size stay the map file's (preview = k). crop=False: the whole box (the mask editor, maskedit.py: a
     mask reaches beyond the particle's cube). frame_a: the cube's side in Å (viewframe.choose: the particle frame, the
-    same for every iteration / class / run of the same particles; inf: the whole box); None: the automatic "tight"
+    larger of the mask and 3D sphere with a margin; inf: the whole box); None: the automatic "tight"
     crop to this map's own density (_coarse_look). frame_info: the header's frame (rule, diameter_a, source). rule:
     the default level's rule (SURFACE_RULE; 1: the earlier one, for a PlaceMolecules job made with it). filt: (B, low-pass
     A) for the view only (display_filter: the Studio's sharpen / lowpass; the header's filter says it); None: the map.
@@ -947,12 +963,9 @@ def map_snapshot(path: str, px: int = 150, theme: str = "dark", frame_a: float |
     lo_v = float(v.min())
     v = np.where(ndimage.binary_dilation(body, iterations=1), v, lo_v)          # dust hidden
     on = np.argwhere(v >= level)
-    if frame_a is not None:                                           # the particle frame (Å on the sampled grid)
-        if np.isfinite(frame_a):
-            r = int(max(4, round(frame_a / (apix * max(v0.shape) / max(v.shape)) / 2)))
-            c = np.array(v.shape) // 2
-            lo = np.maximum(c - r, 0)
-            v = v[lo[0]:c[0] + r, lo[1]:c[1] + r, lo[2]:c[2] + r]
+    sampled_apix = apix * max(v0.shape) / max(v.shape)
+    if frame_a is not None:
+        v = v[_cube_a(v.shape, sampled_apix, frame_a)]
     elif len(on):                                                     # the cube about the centre that holds it
         c = (np.array(v.shape) - 1) / 2
         r = int(np.ceil(np.abs(on - c).max() * 1.08)) + 2
@@ -971,6 +984,7 @@ def map_snapshot(path: str, px: int = 150, theme: str = "dark", frame_a: float |
     buf = io.BytesIO()
     Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).save(buf, format="PNG", optimize=True)
     return buf.getvalue(), dict(box=int(v0.shape[0]), apix=round(apix, 4), level=float(level),
+                                box_a=round(max(v0.shape) * apix, 1), shown_a=round(max(v.shape) * sampled_apix, 1),
                                 file=os.path.basename(path))
 
 

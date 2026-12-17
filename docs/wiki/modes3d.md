@@ -171,7 +171,100 @@ ModeMaps, from a finished Modes3D job:
 
 ## Subtomogram particles
 
-Modes3D on subtomogram particles (the tilt stacks of a subtomogram refinement) is not available in this version.
+A subtomogram refinement (TomoRefine3D, TomoReconstructParticle, TomoClass3D, or a Select of one) is taken as its tilt
+stacks: image $t$ of particle $p$ at its composite orientation $C_{pt} = A_t M_s M_p$, its model shift and its weight
+$w_{pt}$ = CTF × dose weight × scale ([[tomorefine]]). The stacks are premultiplied: $x_{pt} = w_{pt}^2 P_{pt}\mu$
+plus noise. The extraction multiplies by $w_{pt}$ and then masks and crops each image in real space, which mixes
+neighbouring Fourier coefficients, so the stored noise does not vanish where $w_{pt}$ does, and dividing by $w_{pt}$
+would amplify it without bound near the CTF's zeros. Each image's shell $k$ is instead scaled by its root-mean-square
+weight $\bar w_{pt}(k)$: the image $x_{pt} / \bar w_{pt}$ with the CTF $w_{pt}^2 / \bar w_{pt}$, whose noise is taken as
+white per shell (the stored noise is the raw image's times a local average of $w_{pt}^2$). Shells whose $\bar w_{pt}$ is
+below $10^{-4}$ are not observed: they are left out of the noise counts and of the likelihood. Every image of a
+particle shows the same density, so the images share one $d_p$:
+
+$$x_{pt} / \bar w_{pt} = a_p\, (w_{pt}^2 / \bar w_{pt}) P_{pt} (\mu + d_p) + n_{pt}, \qquad \mathrm{Cov}(d_p) = U U^T,$$
+
+with one contrast scale $a_p$ per particle, fitted over all its images. The whitened residuals of the particle's $T_p$
+images, concatenated into one vector $\rho_p$, have the second moments
+
+$$E[\rho_p \rho_p^T] = B_p B_p^T + I, \qquad B_p = (B_{p1}; B_{p2}; \ldots; B_{pT_p}), \quad B_{pt} = Q_{pt} U,$$
+
+$B_p$ being the projections of the modes stacked image under image (each less its component along the particle's
+whitened mean projection $c_p$, a unit vector over all its images). The fit is the same off-diagonal least squares,
+over each particle's concatenation:
+
+$$L(U) = \sum_p \sum_{a \neq b} \left(\rho_{pa} \rho_{pb} - (B_p B_p^T)_{ab}\right)^2,$$
+
+$a$ and $b$ running over every coefficient of every image of particle $p$. The products of two coefficients in
+different tilt images carry the covariance, because the noise of two images is independent; the diagonal left out is
+the particle's own ($a = b$). In the expansion of $L$ the data enter through sums over the particle's images,
+
+$$G_p = B_p^T B_p = \sum_t B_{pt}^T B_{pt}, \qquad b_p = B_p^T \rho_p = \sum_t B_{pt}^T \rho_{pt},$$
+
+and $|G_p|_F^2$ couples the images: $\mathrm{tr}(G_p^2)$ holds the products $B_{pt}^T B_{pt} B_{ps}^T B_{ps}$ of every
+pair of tilts. The diagonal terms $\sum_a \rho_{pa}^2 |B_{pa}|^2$ and $\sum_a |B_{pa}|^4$ run over the coefficients of
+all images; the noise's term after the scale, $c_p (N c_p)^T + (N c_p) c_p^T - (c_p^T N c_p) c_p c_p^T$, couples the
+images through $c_p$. The gradient $dL/dB_p = 4 [B_p G_p - \rho_p b_p^T + \mathrm{diag}(\rho_{pa}^2 - |B_{pa}|^2) B_p]$
+is cut back into its blocks $B_{pt}$, each back-projected at its own orientation. In the code the particle's images are
+concatenated (zero-padded to the longest particle of a batch: a zero coefficient with a zero row of $B_p$ adds
+nothing), so the single-image objective, its gradient, the quartic line search, the weighted refit and the held-out
+likelihood apply unchanged; the held-out particles, the line search's subset and the scale are per particle. The
+coordinates on the fixed basis are one per particle,
+
+$$E[z_p] = \left(I + \sum_t B_{pt}^T B_{pt}\right)^{-1} \sum_t B_{pt}^T \rho_{pt}.$$
+
+Before the start a mean offset $e$ in the modes' parametrisation (masked, low-passed, symmetrised) is fitted to the
+residuals by least squares in the whitened metric, $\min_e \sum_p |\rho_p - B_p(e)|^2$ (conjugate gradients with
+exact steps, 6 steps), and taken out of every residual; the written mean is $\mu + e$. With 31 images per particle a
+difference between the images and the back-projected mean that every particle shares is visible in the second moments,
+and the fit takes it as a mode whose coordinates are all alike: on a simulated set without heterogeneity (121
+particles × 31 tilts, noise 1) such a mode reproduced between the half sets ($|cc|$ 0.66 – 0.74) with coordinates of
+mean $-0.92$ and standard deviation 0.16; with the offset the largest $|cc|$ was 0.17 – 0.24 (three simulations). A diagonal correction of
+the mean (back-projected residuals divided by the CTF² weights, three passes) did not remove it.
+
+`tilt_images` $n > 0$ keeps each particle's $n$ tilt images nearest 0° (smallest |tilt|, then least dose); 1 treats
+each particle as one image, for comparison.
+
+Measured on simulated tilt series (tests/test_tomo_modes.py's projects: 121 particles × 31 tilts from −60° to +60°,
+box 28 at 6 Å, a two-blob domain moved by up to ±18 Å or present at a share of its density set by a uniform $u$ per
+particle; 2 modes at 18 Å, CPU, three simulations each; noise as a multiple of the projections' standard deviation per
+pixel). Each cell: the correlation of the best mode's coordinates with $u$ (absolute value), then that mode's half-set
+$|cc|$, lowest – highest of the three:
+
+| Set, noise | all 31 tilts | 5 tilts nearest 0° | 1 tilt |
+|---|---|---|---|
+| motion, 1 | 0.978 – 0.984; 0.94 – 0.95 | 0.958 – 0.977; 0.82 – 0.85 | 0.87 – 0.94; 0.55 – 0.64 |
+| motion, 3 | 0.978 – 0.983; 0.66 – 0.75 | 0.85 – 0.89; 0.33 – 0.45 | 0.45 – 0.65; 0.04 – 0.07 |
+| motion, 6 | 0.934 – 0.954; 0.35 – 0.38 | 0.58 – 0.72; 0.02 – 0.13 | 0.02 – 0.19; 0.02 – 0.07 |
+| occupancy, 1 | 0.989 – 0.991; 0.91 – 0.92 | 0.949 – 0.960; 0.70 – 0.75 | 0.79 – 0.85; 0.40 – 0.44 |
+| occupancy, 3 | 0.953 – 0.962; 0.49 – 0.59 | 0.76 – 0.84; 0.18 – 0.33 | 0.08 – 0.13; 0.02 – 0.11 |
+| occupancy, 6 | 0.80 – 0.86; 0.22 – 0.25 | 0.20 – 0.49; 0.01 – 0.05 | 0.03 – 0.08; 0.03 – 0.09 |
+
+Without heterogeneity the largest half-set $|cc|$ of any mode was 0.17 – 0.24 at noise 1, 0.04 – 0.12 at noise 3 and
+0.04 – 0.08 at noise 6 with all tilts, and no mode's coordinates had a mean beyond 0.08 of their standard deviation.
+The tilt images of a particle are the measurement: at noise 3 the motion reproduces between the half sets from all 31
+tilts ($|cc|$ 0.66 – 0.75) and not from the image nearest 0° ($|cc|$ ≤ 0.07). Dividing the stacks by $w_{pt}$
+instead of the shell scaling gave similar numbers on these simulations ($|cc|$ 0.71 – 0.76 for the same cell), whose
+extraction also crops after premultiplying (box 48 to 28); the shell scaling is used because the division is
+unbounded near the CTF's zeros. One job (with the half check) took 15 – 25 s on 12 CPU threads
+(all tilts) and 5 – 7 s (one tilt).
+
+EMPIAR-10164 (the RELION 5 tutorial data, HIV-1 CA lattice): 7,395 particles of a C6 subtomogram refinement at bin 2
+(2.7 Å per pixel, box 346 Å, 7.2 Å), 16.7 tilt images per particle, 4 modes at 15 Å, one RTX 4500 Ada (about 400 s
+with the half check). The half-set $|cc|$ of modes 1 – 4:
+
+| Symmetry, tilt images | half-set cc per mode (absolute) | artefact check |
+|---|---|---|
+| C6, all | 0.84, 0.59, 0.40, 0.32 | mode 1 follows the view's tilt angle (18 % of its variance), mode 2 too (11 %) |
+| C6, 5 nearest 0° | 0.66, 0.32, 0.54, 0.21 | up to 6 % viewing direction at the lowest tilt |
+| C6, 1 nearest 0° | 0.01, 0.06, 0.01, 0.16 | nothing |
+| C1, all | 0.65, 0.43, 0.14, 0.11 | nothing above 1 % |
+
+This set is not a one-state control. Its particles vary reproducibly with all their tilt images and not with one;
+Subtomogram 3D classification ([[tomoclass3d]]) of the same particles splits them into about 2,950 particles at 6.2 Å
+and 3,500 – 4,300 at 8.9 – 9.1 Å, a split that comes back in both half sets (r 0.93 – 0.95); and part of the C6 modes follows the viewing geometry (the view's tilt angle, where the missing
+wedge lies), which the artefact check reports as likely an artefact. Mode 1 of the C6 job holds 74 % of its squared
+amplitude more than 20 Å below the box centre along the symmetry axis, where the mean holds 26 %.
 
 ## In the code
 

@@ -416,11 +416,12 @@ def registry() -> dict[str, JobSpec]:
                 figures=("mapscore.png",)),
         JobSpec("Modes3D", "modes of variation at fixed poses: the main ways the density changes between particles, "
                 "each particle's coordinate along them, a volume series per mode", md.Modes3DSettings,
-                (Input("particles", ("Extract", "Polish", "CtfRefine", "Select"), kind="particles",
+                (Input("particles", ("Extract", "Polish", "CtfRefine", "Select") + _TOMO_POSES, kind="particles",
                        exclude=_FIXED_POSE_EXCLUDE,
                        doc="particles with their poses (a refinement, a LocalRefine of a region, a SymExpand job: "
-                           "every symmetry copy, each image loaded once)"),
-                 Input("poses", _POSES_CLS + _IMPORTED + ("Reconstruct",), kind="poses",
+                           "every symmetry copy, each image loaded once; subtomogram particles: a TomoRefine3D / "
+                           "TomoReconstructParticle / TomoClass3D job or a Select of one - their tilt stacks)"),
+                 Input("poses", _POSES_CLS + _IMPORTED + ("Reconstruct",) + _TOMO_POSES, kind="poses",
                        exclude=_FIXED_POSE_EXCLUDE,
                        doc="the poses (shifts, halves; default: the particles job's): a consensus refinement, imported "
                            "poses, or a LocalRefine - its region's frame, its subtraction and its focus mask"),

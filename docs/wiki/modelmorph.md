@@ -175,14 +175,21 @@ A rigid motion as a screw (angle, axis, translation along it, a point on the axi
 
 ## Reading the results
 
-- **The angles are a lower bound.** On a simulated hinge (beta-galactosidase, PDB 6CVM, domain 5 turned by 15°) the
-  job recovers the turn within 0.1° from frames made as maps at 4 Å and 0.5°
-  at 8 Å, and finds the hinge residues; on noisy 8 Å frames it can lose a frame. A linear mode represents a rotation
-  only to first order ([[statepathway]]), so frames along a mode can under-read a motion. Read the domains and hinges as the result and the angles as at least that
-  large.
+- **The angles are approximate.** On a simulated hinge (beta-galactosidase, PDB 6CVM, domain 5 turned from 0 to 15° in
+  11 frames made as maps without noise), started from the middle frame's true model, the job recovers the turn with a
+  mean error of 0.05° at 4 Å and 0.27° at 8 Å and finds the hinge residues; started from the unturned model (a first
+  step of 7.5° into the middle frame) the mean errors are 0.08° and 1.58°. With noise of twice the map's standard
+  deviation at 8 Å it can lose a frame (one frame 10.7° off). Through simulated particles and Modes3D (40,000 particles, the hinge turned from 0 to 15°, 8 Å) a series
+  along the mode found the right moving domain (290 residues, domain 5) but read 5.9° of the series' 12.3°: a linear
+  mode represents a rotation only to first order ([[statepathway]]), and a series' frames are blends of two states
+  (version 0.4.2: 8.6 to 2.8°, 5.9° of 12.3°). A path through the mean mode coordinates (all three modes) of five bins
+  of the true turn (0 - 3, ..., 12 - 15°) read 2.5 to 10.2° of the true 1.5 to 13.5° (7.7° of 12°; not monotonic past
+  about 6°: 3.6° at the 8.9° frame), C-alpha rmsd 1.0 - 1.7 Å to the true models (version 0.4.2; record
+  modelmorph-path). Read the domains as the result and the angles as approximate, larger turns as underestimated (one
+  RTX 4500 Ada GPU).
 - **A jump warning** (one step between frames more than 4x the median step) means the frames fade density from one
   place to another rather than move it - what a linear mode does with a motion larger than the resolution. More
-  frames, bins, or a path through the particles' own coordinates show it better.
+  frames show it better; for bins and paths see *Reading a series as a movie* below.
 - **A noise warning** names modes the frames move along that do not reproduce between half sets: a model fitted to
   a noise mode moves too, and means nothing. Check [[modes3d]]'s half-set |cc| first.
 - **Fit per frame.** A frame whose CC_mask is more than 0.1 under the median is named: the density there does not
@@ -261,8 +268,10 @@ mode to follow; there the Modes3D job is chosen as the frames with the mode.
 - **Fitting noise**: a mode that does not reproduce between half sets moves the model as well as a real one does;
   check [[modes3d]]'s half-set $|cc|$ first, and heed the noise warning.
 - **A model not placed in the frames**: keep `dock` auto; a deposited model is in its own frame.
-- **Reading a series as a movie**: a series' frames are blends of two states; the angles are lower bounds, and bins
-  or a path show large motions better.
+- **Reading a series as a movie**: a series' frames are blends of two states, and the span of the motion read from
+  them can fall short of the true one (5.9° of 12.3° on the simulated hinge above). On the same hinge, the path through the
+  bins' mean mode coordinates recovered 7.7° of 12° in version 0.4.2, with a chain C-alpha rmsd of 1.0 to 1.7 Å.
+  The fitted angles did not increase monotonically. Check the fit and the bonds in each frame.
 - **Side chains**: frames at 6 to 12 Å do not define them; read backbone and domain motions only. Side-chain
   hydrogen bonds and salt bridges under *What changes* are marked "model only": where the model's side chains end up,
   not what the map shows.

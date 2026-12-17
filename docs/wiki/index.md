@@ -34,6 +34,8 @@ below each is a list of things to try.
 Two more are about special samples: [[helicalsymmetry]] for filaments and [[tomoreconstruct]] for cells in three
 dimensions.
 
+For single-particle processing during data collection, see [[live]].
+
 ## How the pages are built
 
 Each job page has the same parts:

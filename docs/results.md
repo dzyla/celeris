@@ -10,6 +10,8 @@ record (mostly each program's defaults); it describes those conditions only, and
 more from any of these programs by tuning. We are glad to correct a comparison whose settings the developers of these
 programs consider unfair.
 
+CryoSPARC v5.0.6 (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 Single-particle refinements keep the two half sets apart from the start (Scheres & Chen 2012); helical starts from a cylinder or lattice share one reference for the first eight iterations. A reported resolution is the 0.143
 crossing (Rosenthal & Henderson 2003) of the masked Fourier shell correlation (FSC) corrected by high-resolution phase
 randomisation (Chen et al. 2013), averaged over four randomisation draws and read with RELION's rule (the last shell at

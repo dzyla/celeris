@@ -28,7 +28,7 @@ one job per stage for the whole session, which takes new data as it comes (param
             restarted it (`_adopt`; the tick's own check and queueing are one step under the live.json lock,
             _Tick.acting, so a Stop never lands between them). The Pick's threshold changed on its page is applied by the
             running job itself (pickthreshold.catch_up): the session never makes another pick job nor writes its
-            threshold. A ManualPick, or a job on a cluster lane, runs as before (queued again when it lags). The pick
+            threshold. TemplateMatch also runs continuously. ManualPick and short cluster jobs run in batches. The pick
             stage's job may be a blob / template / filament Pick or a learned picker with a trained network (DeepPick,
             FilamentNet: _learned_picker); filament segments keep their filament rules downstream (Extract's columns,
             helical 2D, halves by filament). A job that cannot run on the stage is refused when it is chosen, with the
@@ -53,6 +53,11 @@ one job per stage for the whole session, which takes new data as it comes (param
             out of the next 2D rounds (Class2D param live_gate: jobs._live_round_source; a batch round's selection).
             Stopped: off (the pick job's curate cleared: every micrograph). A live.json of before the gate: the stage
             starts in the pick stage's state
+  The template route replaces gate through abinitio with a reconstruction after each particle or time interval.
+  reconstruct  A Reconstruct at TemplateMatch poses on the growing extraction. Its finished particle table holds
+            the images' uids after min_fit. The latest set feeds continuous refinement, which starts at the best
+            reconstruction's map and poses, then continues from its own best round.
+  On the classical route (default):
   gate      "Particle filter": the user's rules on any particle / micrograph value (filtersel: pick score, CTF fit,
             drift, defocus, ...)
             and regions drawn on 2D plots of two values (filtersel.region_mask; invert: the particles outside them):
@@ -113,25 +118,30 @@ import math
 import os
 import re
 import shutil
+import socket
 import threading
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 
 from . import flocks as fcntl
 from . import pathmap
 from .project import Job, Project
 
-STAGES = ("import", "motion", "micgate", "pick", "extract", "gate", "class2d", "select", "abinitio", "refine")
-TYPES = {"import": ("Import",), "motion": ("MotionCtf",), "micgate": ("Curate", "Starred", "BestMicrographs"),
-         "pick": ("Pick", "ManualPick", "DeepPick", "FilamentNet"),
+STREAM_STAGES = ("import", "motion", "micgate", "pick", "extract")
+STAGES = STREAM_STAGES + ("gate", "class2d", "select", "abinitio", "refine")
+TEMPLATE_STAGES = STREAM_STAGES + ("reconstruct", "refine")
+ALL_STAGES = STAGES + ("reconstruct",)
+TYPES = {"reconstruct": ("Reconstruct",), "import": ("Import",), "motion": ("MotionCtf",), "micgate": ("Curate", "Starred", "BestMicrographs"),
+         "pick": ("Pick", "ManualPick", "DeepPick", "FilamentNet", "TemplateMatch"),
          "extract": ("Extract",),
          "gate": ("Select",), "class2d": ("Class2D",), "select": ("Select",), "abinitio": ("InitialModel",),
          "refine": ("Refine3D", "HeteroRefine")}
-NAMES = {"import": "Import movies", "motion": "Motion & CTF", "micgate": "Micrograph gate", "pick": "Pick",
+NAMES = {"reconstruct": "Reconstruct", "import": "Import movies", "motion": "Motion & CTF", "micgate": "Micrograph gate", "pick": "Pick",
          "extract": "Extract", "gate": "Particle filter",
          "class2d": "2D classes", "select": "Select classes", "abinitio": "Ab initio", "refine": "Refine"}
 # what each stage waits for before it runs again, editable on the Live page
 OPTIONS = {
+    "reconstruct": dict(step=10000, every_s=300.0, min_fit=0.0, pose_defocus=True, sym="", lane=""),
     "import": dict(stable_s=30.0, end_after_s=600.0),     # a new movie is taken in once its size has not changed for
                                                           # stable_s; no new movie for end_after_s: collection over
     "motion": dict(free_micrographs=False),         # micfree.auto_free at each tick (free_tick); off by default
@@ -256,10 +266,11 @@ def load(project: Project) -> dict:
             d = json.load(f)
     except (OSError, ValueError):
         d = {}
+    d["gpu_yield"] = d.get("gpu_yield") is True
     st = d.setdefault("stages", {})
     if "micgate" not in st and "pick" in st:         # a session of before the micrograph gate: it runs as its pick
         st["micgate"] = dict(state=st["pick"].get("state") or "stopped", added=time.time())   # stage does
-    for k in STAGES:
+    for k in ALL_STAGES:
         s = st.setdefault(k, {})
         s.setdefault("job", None)
         s.setdefault("state", "stopped")
@@ -271,6 +282,60 @@ def load(project: Project) -> dict:
     return d
 
 
+def _stages(d):
+    return TEMPLATE_STAGES if d.get("route") == "template" else STAGES
+
+
+def configure(project: Project, *, route=None, jobs_per_gpu=None, gpu_yield=None):
+    """SPA session choices. Zero restores automatic sizing. Never change a running worker's GPU claim."""
+    from .gpulock import MAX_SLOTS
+    from .scheduler import HOLD
+    if gpu_yield is not None and type(gpu_yield) is not bool:
+        raise ValueError("gpu_yield must be true or false")
+    if jobs_per_gpu is not None and (type(jobs_per_gpu) is not int or not 0 <= jobs_per_gpu <= MAX_SLOTS):
+        raise ValueError(f"jobs_per_gpu must be 0 (automatic) or an integer from 1 to {MAX_SLOTS}")
+    with HOLD, _locked(project):
+        d = load(project)
+        st = d["stages"]
+        if route is not None and route != d.get("route", "classical"):
+            if route not in ("template", "classical"):
+                raise ValueError("Choose classical or template")
+            pick = _stage_job(project, st["pick"])
+            if route == "template" and pick and pick.type != "TemplateMatch":
+                raise ValueError("Choose TemplateMatch on the Pick card before switching to Template poses")
+            downstream = _stages(d)[len(STREAM_STAGES):]
+            for k in downstream:
+                j = _stage_job(project, st[k])
+                # A hand selection stays "waiting" even after Stop. It holds no worker.
+                if j and j.status in ("queued", "running"):
+                    raise ValueError(f"Stop {NAMES[k]} before changing routes")
+            for k in downstream:
+                st[k]["state"] = "stopped"
+            # Keep each route's settings and results separate, including its best refinement.
+            d["other_refine"], st["refine"] = st["refine"], d.get("other_refine") or dict(
+                state="stopped", job=None, auto=True,
+                options=dict(OPTIONS["refine"], min_particles=1, min_final=1, grow=1.0))
+            d["route"] = route
+            event(d, "Route: " + ("Template poses" if route == "template" else "Classical"))
+        if jobs_per_gpu is not None:
+            d["jobs_per_gpu"] = jobs_per_gpu
+        if gpu_yield is not None:
+            d["gpu_yield"] = gpu_yield
+        save(project, d)
+        if gpu_yield is False:
+            _clear_yields(project, d, _yield_requests(project.jobs()), reset_rounds=True)
+        if jobs_per_gpu is not None:
+            for k in _stages(d):
+                if k not in MOVIE_STAGES + ("class2d", "abinitio", "reconstruct", "refine"):
+                    continue
+                j = _stage_job(project, st[k])
+                if j and j.status in ("queued", "waiting"):
+                    key = "movies" if k in MOVIE_STAGES else k if k in ("class2d", "reconstruct") else "three_d"
+                    want = _share_params(project, j, key)
+                    if want:
+                        project.set_params(j, **want)
+
+
 def running_stages(project: Project) -> list:
     """The stages of this project's live session that run now (state "running"): the header's Live button glows while
     any does. Reads live.json alone (a small file), never the catalog: it is asked on every queue poll."""
@@ -280,7 +345,7 @@ def running_stages(project: Project) -> list:
     if livesta.kind(project) == livesta.KIND:   # (a session of subtomogram averaging: livesta.py)
         return livesta.running_stages(project)
     d = load(project)
-    return [k for k in STAGES if d["stages"][k].get("state") == "running"]
+    return [k for k in _stages(d) if d["stages"][k].get("state") == "running"]
 
 
 def save(project: Project, d: dict):
@@ -343,10 +408,35 @@ def set_stage(project: Project, stage: str, job=None, state: str | None = None, 
     from . import livesta
     if stage in livesta.STAGES:                  # (a stage of subtomogram averaging: livesta.py)
         return livesta.set_stage(project, stage, job, state, auto, options, once)
-    if stage not in STAGES:
-        raise ValueError(f"no live stage {stage!r} ({', '.join(STAGES)})")
-    with _locked(project):
+    if stage not in ALL_STAGES:
+        raise ValueError(f"no live stage {stage!r} ({', '.join(ALL_STAGES)})")
+    from .scheduler import HOLD
+    guard = HOLD if job and stage in MOVIE_STAGES else nullcontext()
+    with guard, _locked(project):
         return _set_stage(project, stage, job, state, auto, options, once)
+
+
+@contextmanager
+def form_stage(project, stage, *, new=False):
+    """Keep the dashboard queue out between making/editing a movie job and assigning its Live parameters."""
+    if not stage:
+        yield lambda j: None
+        return
+    if stage not in MOVIE_STAGES:
+        raise ValueError(f"Unknown live movie stage {stage!r}")
+    from .scheduler import HOLD, cancel
+
+    def assign(j):
+        try:
+            set_stage(project, stage, job=j.id)
+        except (ValueError, KeyError, LookupError):
+            if new and project.job(j.id).status in ("queued", "waiting"):
+                cancel(project, j)
+                project.set_params(j, request_id=None)    # the corrected form retries with the same request id
+            raise
+
+    with HOLD:
+        yield assign
 
 
 def set_pick_limits(project: Project, threshold="same", min_ice=None, max_std=None, max_mean=None,
@@ -363,7 +453,7 @@ def set_pick_limits(project: Project, threshold="same", min_ice=None, max_std=No
     d = load(project)
     pk = _stage_job(project, d["stages"]["pick"])
     if pk is None or pk.type not in pt.TYPES:
-        raise ValueError("the pick stage has no Pick / DeepPick / FilamentNet job: its threshold is set on that job")
+        raise ValueError("the pick stage has no Pick / DeepPick / FilamentNet / TemplateMatch job: its threshold is set on that job")
     cur = pt.values(pk)
     th = cur["threshold"] if threshold == "same" else (None if threshold is None else float(threshold))
     r = pt.set_threshold(project, pk, th, min_ice, choice="here", max_std=max_std, max_mean=max_mean)
@@ -453,7 +543,11 @@ def _stage_job(project: Project, s: dict) -> Job | None:
 
 def _set_stage(project: Project, stage: str, job, state, auto, options, once=False) -> dict:
     d = load(project)
+    if stage not in _stages(d):
+        raise ValueError(f"{NAMES[stage]} is not on this Live route")
     s = d["stages"][stage]
+    if d.get("route") == "template" and job and stage in ("reconstruct", "refine"):
+        raise ValueError("The template route creates its own reconstruction and refinement jobs")
     if job is not None:
         if job == "":
             s["job"] = None
@@ -464,6 +558,8 @@ def _set_stage(project: Project, stage: str, job, state, auto, options, once=Fal
                     raise ValueError("choose the Motion & CTF stage's job first: the gate follows its micrograph panel")
                 job = panel_gate(project, mc).id
             j = project.job(job)
+            if d.get("route") == "template" and stage == "pick" and j.type != "TemplateMatch":
+                raise ValueError("Template poses requires a TemplateMatch picker")
             if j.type not in TYPES[stage]:
                 raise ValueError(f"{j.name} is a {j.type} job, not {' or '.join(TYPES[stage])}")
             if j.status == "deleted":
@@ -525,6 +621,8 @@ def _set_stage(project: Project, stage: str, job, state, auto, options, once=Fal
             s["stopped_at"] = time.time()           # (a job started after this is adopted: _adopt)
         j = _stage_job(project, s)
         if state == "stopped" and j is not None:  # its job ends; one not started yet is cancelled (else it would
+            if j.params.get("live_yield"):
+                project.set_params(j, live_yield=False)
             from .scheduler import cancel, stop   # start once a GPU frees and the stage would adopt it: _adopt)
             try:
                 if j.status == "running":
@@ -546,8 +644,10 @@ def _set_stage(project: Project, stage: str, job, state, auto, options, once=Fal
                 # a failure after the ▶ read as one before it (_retry: not counted, started again for ever)
             s.pop("fails", None)
             s.pop("gave_up", None)
+            s.pop("terminal_failure", None)
             s.pop("idle", None)                  # (a job that did nothing when started again: once more)
             s.pop("disk_resumed", None)
+            s.pop("disk_failure", None)
         s["state"] = state
         if j is not None:                        # a live job: paused takes nothing new, ▶ goes on (no Resume)
             _pause_live(project, j, state == "paused")
@@ -564,6 +664,8 @@ def _set_stage(project: Project, stage: str, job, state, auto, options, once=Fal
             d0 = OPTIONS[stage][k]
             s["options"][k] = list(v) if isinstance(d0, list) else dict(v) if isinstance(d0, dict) else \
                 (str(v).lower() not in ("false", "0", "no", "off", "") if isinstance(d0, bool) else type(d0)(v))
+        if stage == "reconstruct" and (s["options"]["step"] < 1 or s["options"]["every_s"] < 0):
+            raise ValueError("Choose a positive particle step and a non-negative interval")
         if stage == "select" and s["options"]["rule"] not in ("resolution", "auto", "hand"):
             raise ValueError(f"select rule {s['options']['rule']!r}: resolution, auto or hand")
         s.pop("checked", None)                   # an option changed: what was found wanting is looked at again
@@ -579,7 +681,7 @@ def _set_stage(project: Project, stage: str, job, state, auto, options, once=Fal
     return d
 
 
-GATE_PICKERS = ("Pick", "ManualPick", "DeepPick", "FilamentNet")   # pick-stage jobs that take a curate job
+GATE_PICKERS = TYPES["pick"]   # pick-stage jobs that take a curate job
 REGATE_S = 60.0         # a running learned picker that has not said it applies the gate this long after it was given
                         # it (summary gate_applied: code of before the gate reads its curate job when it starts) is
                         # started again once (_regate)
@@ -677,7 +779,7 @@ def _follow_on(project: Project, stage: str, j: Job) -> Job | None:
         return None
     if not j.params.get("follow"):
         project.set_params(j, follow=True)
-    key = {"Pick": "micrographs", "DeepPick": "micrographs", "FilamentNet": "micrographs", "Extract": "picks"}[j.type]
+    key = "picks" if stage == "extract" else "micrographs"
     try:
         up = project.job(int(j.params[key])) if j.params.get(key) not in (None, "", 0) else None
     except (KeyError, ValueError, LookupError):
@@ -721,7 +823,8 @@ def _stage_problem(project: Project, d: dict, stage: str, j: Job) -> str | None:
                 why = None
             if why:
                 return f"{j.name} cannot run: {why}"
-        for key in LIVE_NEEDS.get(j.type, ()):
+        needs = LIVE_NEEDS.get(j.type, ()) if j.type in LEARNED else ()
+        for key in needs:
             i = int(j.params.get(key) or 0)
             if i and st.get(i) in ("failed", "cancelled", "deleted", None):
                 what = "trains on the particles of" if key == "positives" else "picks with the network of"
@@ -747,14 +850,18 @@ def _stage_problem(project: Project, d: dict, stage: str, j: Job) -> str | None:
 def _retire_2d(project: Project, d: dict, old_ex) -> str | None:
     """The extract stage's job replaced: the 2D stage's job made by hand on the old Extract (queued or waiting, not
     continuous) can never run - its input was stopped - and the queue would fail it ("input ... did not finish": one Live
-    session's 006): it is cancelled, and continuous 2D starts on the new Extract with its settings. A continuous
-    one is left to the tick (_class2d_live: a last round, or stopped)."""
+    session's 006): it is cancelled, and continuous 2D starts on the new Extract with its settings. A running
+    continuous job is left to the tick. A yielded one has no worker left to finish on the old input."""
     try:
         c2 = project.job(d["stages"]["class2d"]["job"]) if d["stages"]["class2d"].get("job") else None
         ox = project.job(old_ex)
     except (KeyError, ValueError, LookupError):
         return None
-    if c2 is None or _is_live(c2) or c2.status not in ("queued", "waiting") or not _on_extract(project, c2, ox):
+    if c2 is None or not _on_extract(project, c2, ox):
+        return None
+    if _is_live(c2) or c2.status not in ("queued", "waiting"):
+        if c2.status == "cancelled" and c2.params.get("live_yield"):
+            _retire(project, c2.id)
         return None
     _retire(project, c2.id, any_job=True)
     return f"2D classes: {c2.name} cancelled (it waited for {ox.name}, replaced); continuous 2D uses its settings"
@@ -790,7 +897,8 @@ def _learned_picker(project: Project, d: dict, j: Job) -> Job:
         over = dict(network=j.id, threshold=None, diameter_a=0.0, curate=cur)
     st = _settings(registry()[j.type], j, over)
     lane = (oj.params.get("lane") if oj is not None else None) or None
-    return queue_job(project, j.type, dict(micrographs=mj.id), st, f"net{j.id:03d}_live", lane=lane)
+    return queue_job(project, j.type, dict(micrographs=mj.id), st, f"net{j.id:03d}_live", lane=lane,
+                     params=dict(gpu_busy_ok=bool(j.params.get("gpu_busy_ok")), **_share_params(project, j, "movies", new=True)))
 
 
 def _retire(project: Project, jid, any_job: bool = False):
@@ -804,7 +912,9 @@ def _retire(project: Project, jid, any_job: bool = False):
     if not _is_live(j) and not any_job:
         return
     from .scheduler import cancel, stop
-    if j.status in ("running", "queued", "waiting"):
+    if j.params.get("live_yield"):
+        project.set_params(j, live_yield=False, live_replaced=True)
+    elif j.status in ("running", "queued", "waiting"):
         project.set_params(j, live_replaced=True)
     try:
         if j.status == "running":
@@ -880,6 +990,7 @@ def _extract_successor(project: Project, ex: Job, pick: Job, params: dict | None
     raw = int(over.get("raw_box", ex.params.get("raw_box")) or 0)
     if raw and not _typed_boxes(project, ex)["raw_box"]:
         params = dict(params or {}, live_auto_raw_box=raw)
+    params = dict(_share_params(project, ex, "movies", new=True), **(params or {}))
     return _make(project, "Extract", ex, over, params=params, picks=pick.id)
 
 
@@ -927,7 +1038,7 @@ def _extract_overrides(project: Project, ex: Job, pick: Job) -> dict:
 
 
 MOVIE_STAGES = ("motion", "pick", "extract")
-LIVE_MOVIE = ("MotionCtf", "Pick", "DeepPick", "FilamentNet", "Extract")   # movie stages' jobs that run live
+LIVE_MOVIE = ("MotionCtf", "Pick", "DeepPick", "FilamentNet", "TemplateMatch", "Extract")   # movie stages' jobs that run live
                                             # (pipeline._live; a DeepPick / FilamentNet: deeppick._live_loop, a process
                                             # of its own)
 LIVE_JOBS = LIVE_MOVIE + ("Class2D", "Refine3D")            # types that run live (param `live`)
@@ -1001,8 +1112,10 @@ def gpu_share(project: Project | None = None) -> dict:
     (ab initio, refine). 3 GPUs or more: the movie jobs share one, 2D and 3D one each; 2: up to 3 jobs a GPU (the queue
     puts each where fewest run: the movie jobs spread over both, 2D and 3D beside them); 1: all five share it (each
     with its share of the memory: engine.gpu_share). Never more jobs on a card than hold SHARE_MIN_GB each (_fits): five
-    on one 16 GB card were capped at 2.86 GiB each, and MotionCtf of 0.66 A/px movies failed. None: as the job or
-    machine says."""
+    on one 16 GB card were capped at 2.86 GiB each, and MotionCtf of 0.66 A/px movies failed. A limit explicitly
+    chosen on the Live page overrides that calculation. None: as the job or machine says."""
+    if project is not None and (limit := load(project).get("jobs_per_gpu")):
+        return dict(movies=limit, class2d=limit, three_d=limit)
     from .scheduler import queue_gpus
     try:
         gpus = queue_gpus()
@@ -1035,16 +1148,23 @@ def _fits(gpus) -> int:
     return max(1, int(usable // SHARE_MIN_GB))
 
 
-def _share_params(project: Project, j: Job | None, key: str, new: bool = False) -> dict:
+def _share_params(project: Project, j: Job | None, key: str, new: bool = False, *, pending_map: bool = False) -> dict:
     """jobs_per_gpu for a session job (gpu_share; live_share: set by the session), unless the user set the job's own:
     what to write on j (nothing when it has it already), or (new) the params of a new job made from template j."""
     if j is not None and j.params.get("jobs_per_gpu") and not j.params.get("live_share"):
         return {"jobs_per_gpu": j.params["jobs_per_gpu"]} if new else {}
-    n = gpu_share(project).get(key)
-    if n and key in ("class2d", "three_d") and _movies_over(project):
-        n = None                                 # (the collection over and the movie jobs done: the whole card)
-        if not new and j is not None and j.params.get("live_share") and j.params.get("jobs_per_gpu"):
-            return {"jobs_per_gpu": None, "live_share": None}
+    n = gpu_share(project).get("three_d" if key == "reconstruct" else key)
+    if n and key != "movies" and not (d := load(project)).get("jobs_per_gpu") and _movies_over(project):
+        # A continuous refinement holds its slot until the last selection or reconstruction arrives.
+        upstream = key in ("class2d", "reconstruct")
+        rf = _stage_job(project, d["stages"]["refine"]) if upstream else None
+        # The ledger cannot widen an exclusive hold once the older refinement starts.
+        if not new and key == "three_d" and _is_live(j) and j.type == "Refine3D":
+            pending_map = d.get("route") == "template" and not j.params.get("live_end")
+        if not pending_map and not (_is_live(rf) and rf.status == "running" and _local(rf)):
+            n = None                             # otherwise the finished movie chain frees the whole card
+    if not n and not new and j is not None and j.params.get("live_share"):
+        return {"jobs_per_gpu": None, "live_share": None}
     want = {"jobs_per_gpu": n, "live_share": True} if n else {}
     if new:
         return want
@@ -1078,7 +1198,7 @@ def _chain_gpu(project: Project, j: Job) -> str:
     an idle GPU, which it then kept for the session: with motion on one, a restarted Pick on another and 2D on the
     third, ab initio and refine waited for the end of the collection. '' when it is free to go anywhere (fewer GPUs,
     its gpus set by the user, no other movie job running)."""
-    if gpu_share(project).get("movies") != 3:
+    if gpu_share().get("movies") != 3 or (load(project).get("jobs_per_gpu") or 3) < 3:
         return ""
     own = str(j.params.get("gpus") or "auto").strip().lower()
     if own not in ("", "auto") and not j.params.get("live_gpus"):
@@ -1123,6 +1243,8 @@ def _make_live(project: Project, stage: str, j: Job, state: str = "running"):
     if stage not in MOVIE_STAGES or j.type not in LIVE_MOVIE or not _keeps_running(project, j):
         return
     want = dict(live=True, live_paused=state == "paused", **_share_params(project, j, "movies"))
+    if j.params.get("live_snapshot"):
+        want["live_snapshot"] = False
     if j.status not in ("running", "queued"):   # (to be started again: a fresh run)
         want.update(live_end=False, live_stop=False)
     if stage in ("pick", "extract"):
@@ -1138,7 +1260,7 @@ def _make_live(project: Project, stage: str, j: Job, state: str = "running"):
             g = int(str(j.params.get("gpus")).split(",")[0])
         except (TypeError, ValueError):
             g = None
-        if g is not None and not _room(g, j.params.get("jobs_per_gpu")):
+        if g is not None and ((j.params.get("jobs_per_gpu") or 3) < 3 or not _room(g, j.params.get("jobs_per_gpu"))):
             want.update(gpus="auto", live_gpus=False)
     upd = {k: v for k, v in want.items() if j.params.get(k) != v}
     if upd:
@@ -1165,6 +1287,8 @@ def release(project: Project, j: Job) -> dict:
     upd = {}
     if j.params.get("live"):
         upd["live"] = False
+        if j.params.get("live_yield"):
+            upd["live_yield"] = False
     if j.params.get("live_share"):
         upd.update(jobs_per_gpu=None, live_share=False)
     if j.params.get("live_gpus"):
@@ -1243,7 +1367,7 @@ def _count(project: Project, stage: str, j: Job | None) -> dict:
             n = c.execute("SELECT COUNT(*) FROM movies WHERE import_job=?", (j.id,)).fetchone()[0]
         return dict(done=int(n), unit="movies")
     if stage in ("motion", "pick", "extract"):
-        if j.type not in ("MotionCtf", "Pick", "ManualPick", "DeepPick", "FilamentNet", "Extract"):
+        if j.type not in set(TYPES[stage]) | set(LIVE_MOVIE) | {"ManualPick"}:
             return dict(done=0, unit="micrographs")
         k, n = _so_far(project, j)
         return dict(done=k, unit="micrographs", **({"picks": n} if stage == "pick" else
@@ -1385,11 +1509,24 @@ def status(project: Project) -> dict:
         return dict(_status(project), kind="spa")
 
 
+def _slot_help(wait):
+    if not wait:
+        return ""
+    full = any(int(used) >= int(limit) for used, limit in re.findall(r"(\d+) of (\d+) slots used", wait))
+    if not full and not re.search(r": project [^;]+ job \d+|no GPU free|GPU \S+ full", wait):
+        if "GB free" in wait:
+            return ". Stop a stage to free GPU memory."
+        return ""
+    return ". Raise Live → Jobs per GPU if memory permits, or stop a stage to free a slot."
+
+
 def _status(project: Project) -> dict:
     from .jobspec import key_of
     from .jobs import registry
+    from .scheduler import input_status, live_waiting_for
     d = load(project)
     jobs = project.jobs()
+    status = input_status(project, jobs)
     out = []
     prev = None
     gate: dict = {}
@@ -1397,7 +1534,7 @@ def _status(project: Project) -> dict:
     from .review import project_gate
     review_gate = project_gate(project)
     flags = {} if review_gate else {f.get("stage"): f for f in d["review"].get("flags") or ()}   # (livereview._warn)
-    for k in STAGES:
+    for k in _stages(d):
         s = d["stages"][k]
         j = _stage_job(project, s)
         c = _count(project, k, j)
@@ -1406,6 +1543,21 @@ def _status(project: Project) -> dict:
                    job=j.name if j else None, job_type=j.type if j else None, job_status=j.status if j else None,
                    key=None, why=s.get("why"), eta_s=s.get("eta_at") and max(0.0, s["eta_at"] - now),
                    pending=s.get("pending") if not s["auto"] else None, error=s.get("error"), stall=None, **c)
+        if d.get("route") == "template":
+            row["template_route"] = True
+            if k == "pick":
+                row["types"] = ["TemplateMatch"]
+            if k == "refine":
+                row["types"] = ["Refine3D"]
+                row["help"].update(min_particles="Start with this many particles in a reconstruction.",
+                                   grow="Refine again when the number of particles grows by this factor.",
+                                   min_final="Minimum particle count for a first round at the end of collection.")
+            if k == "reconstruct":
+                row["help"].update(sym="Point group. Leave blank to use the template picker’s symmetry.",
+                                   min_fit="Minimum template match score (z). Zero keeps every extracted match.",
+                                   pose_defocus="Use each match’s best defocus plane.",
+                                   step="New extracted particles before the next reconstruction.",
+                                   every_s="With new particles, run after this interval. Zero turns off the timer.")
         if s.get("job") and j is None and (k == "import" or k in MOVIE_STAGES):   # (later stages make their own)
             row["why"] = f"its job {int(s['job']):03d} was deleted: choose another"
         if flags.get(k):                                  # a "may be wrong" check flagged the result this stage
@@ -1421,7 +1573,7 @@ def _status(project: Project) -> dict:
                 row["last"] = dict(job=pj.name, **_count(project, k, pj))
             except (KeyError, ValueError, LookupError):
                 pass
-        if k == "refine" and s.get("best") and s.get("best") != (j.id if j else None):
+        if k in ("refine", "reconstruct") and s.get("best") and s.get("best") != (j.id if j else None):
             try:                                 # the best map so far, when the stage's job is not it
                 bj = project.job(s["best"])
                 row["last"] = dict(job=bj.name + " (best)", **_count(project, k, bj))
@@ -1442,7 +1594,10 @@ def _status(project: Project) -> dict:
             if j.type == "MotionCtf":                # the fixed-pattern check / estimated gain (gainest.py)
                 from .pipeline import gain_line
                 row["gain"] = gain_line(js, j.params)
-            row["resumable"] = j.type in RESUMABLE and j.status in ("failed", "cancelled")
+            if j.status == "cancelled" and j.params.get("live_yield") and j.type in LIVE_MOVIE:
+                row["yielded"] = True
+                row["key"] = "released the GPU between passes, resumes when new data arrives"
+            row["resumable"] = j.type in RESUMABLE and j.status in ("failed", "cancelled") and not row.get("yielded")
             row["follow"] = bool(j.params.get("follow"))
             if js.get("follows") and j.status == "running" and js.get("follows_status") == "running":
                 try:
@@ -1459,9 +1614,15 @@ def _status(project: Project) -> dict:
             from .cluster import CAP_WAIT
             if j.status == "queued" and str(js.get("gpu_wait") or "").startswith(CAP_WAIT):
                 row["why"] = js["gpu_wait"]            # (its cluster lane's daily limit of submissions: cluster.under_cap)
-            elif j.status == "queued" and js.get("gpu_wait") and not row["why"]:   # (every GPU held by other jobs or
+            elif j.status == "queued" and js.get("gpu_wait") and js["gpu_wait"] not in (row["why"] or ""):   # (every GPU held by other jobs or
                 row["why"] = f"{j.name} queued for a GPU: {js['gpu_wait']}"      # programs: the motion card said
                                                                                   # nothing)
+            if j.status == "queued" and _is_live(j) and (need := live_waiting_for(j, status, project)):
+                key, src = need
+                up = _stage_job(project, {"job": src})
+                row["why"] = f"waiting for {key} from {up.name if up else src} ({status.get(src, 'missing')})"
+            elif j.status == "queued" and _local(j) and js.get("gpu_wait"):
+                row["why"] += _slot_help(js["gpu_wait"])
             cl = _cluster_row(project, j, js, now)
             if cl:
                 row["cluster"] = cl
@@ -1489,7 +1650,7 @@ def _status(project: Project) -> dict:
                 row["log_tail"] = _tail(j)
             elif err and j.status == "cancelled":
                 row["why"] = row["why"] or err
-        if k == "refine":
+        if k == "refine" and not row.get("template_route"):
             hint = _helical_hint(project, d, s, j, jobs)
             if hint:
                 row["helical"] = hint
@@ -1542,13 +1703,17 @@ def _status(project: Project) -> dict:
             n_ch = len(j.params["changed_movies"])
             row["why"] = ((row.get("why") or "") + f" ({n_ch} movie file{'s' * (n_ch > 1)} changed after "
                           "processing: not made again - see the events)").strip()
+        if k in ("motion", "pick") and j is not None:
+            from .livepreview import attach
+            attach(project, row, j)
         out.append(row)
         if k == "micgate":
             gate = row.pop("_numbers", {})
             continue                                 # (the pick stage's input is the motion stage's micrographs)
         prev = c
     _upstream(out)
-    _blocked_3d(out)
+    if d.get("route") != "template":
+        _blocked_3d(out)
     imp = next((r for r in out if r["stage"] == "import"), {})
     with project._db() as c:
         last = c.execute("SELECT MAX(added), COUNT(*) FROM movies").fetchone()
@@ -1566,12 +1731,23 @@ def _status(project: Project) -> dict:
     except OSError:
         disk = None
     ex = next(r for r in out if r["stage"] == "extract")
-    return dict(stages=out, events=d["events"][:40], movies=movies, disk_free_gb=disk,
+    gpu_warning = None
+    if d.get("jobs_per_gpu"):
+        from .scheduler import queue_gpus
+        try:
+            if d["jobs_per_gpu"] > _fits(queue_gpus()):
+                gpu_warning = (f"Each job may get less than {SHARE_MIN_GB:g} GB of GPU memory. "
+                               "Choose Auto or fewer jobs per GPU if motion correction fails.")
+        except ValueError:                       # invalid GPU list: the queue reports it
+            pass
+    return dict(stages=out, route=d.get("route", "classical"), jobs_per_gpu=d.get("jobs_per_gpu", 0),
+                gpu_yield=d["gpu_yield"], gpu_warning=gpu_warning,
+                events=d["events"][:40], movies=movies, disk_free_gb=disk,
                 review=dict(d["review"], gate=review_gate, **({} if not review_gate else {"flags": []})),
                 low_disk=disk is not None and disk < LOW_DISK_GB,
                 particles_per_min=d["stages"]["extract"].get("rate"),
                 ticked_s=None if not d.get("ticked") else now - d["ticked"],
-                running=any(d["stages"][k]["state"] == "running" for k in STAGES))
+                running=any(d["stages"][k]["state"] == "running" for k in _stages(d)))
 
 
 def _filter_row(project: Project, d: dict, row: dict):
@@ -1740,6 +1916,8 @@ def _upstream(rows: list):
     2D "the first round at 20,000 particles (0 now)")."""
     by = {r["stage"]: r for r in rows}
     for k, u in (("pick", "motion"), ("extract", "pick"), ("class2d", "extract")):
+        if k not in by:
+            continue
         r, up = by[k], by[u]
         if not r.get("job") or not up.get("job") or r.get("error") or r.get("job_status") in ("failed", "cancelled"):
             continue
@@ -1748,7 +1926,7 @@ def _upstream(rows: list):
             up.get("stall") and up.get("job_status") != "running")
         idle = r.get("job_status") in ("queued", "waiting") or (r.get("live") or {}).get("state") in (
             "waiting", None, "running", "queued")
-        if stuck and idle:
+        if stuck and idle and not up.get("yielded"):
             reason = up.get("error") or up.get("stall") or up.get("why") or up.get("job_status")
             if "killed for lack of memory" in str(up.get("stall") or ""):   # (its retry's wait, not the kill's text
                 reason = up["stall"]                                          # "the process ended without finishing")
@@ -2025,15 +2203,20 @@ def _disk_wait(t, k: str, j: Job, err: str) -> bool:
                 t.note(f"{NAMES[k]}: {j.name} stopped - the disk is full ({free:.1f} GB free)")
         return True
     now, (t0, n) = time.time(), tuple(s.get("disk_resumed") or (0.0, 0))
-    n = n + 1 if now - float(t0) < DISK_REFAIL_S else 1      # (failed on the disk again soon after it went on)
+    # Rechecking the same failure while another resource is unavailable costs no retry.
+    failure = [j.id, j.params.get("run_started"), j.params.get("run_finished")]
+    if s.get("disk_failure") != failure:
+        n = n + 1 if now - float(t0) < DISK_REFAIL_S else 1      # (failed on the disk again soon after it went on)
     if n > MAX_RETRIES:
+        t.give_up(k, j)
         msg = (f"{head} again {n - 1} times after it went on with {DISK_RESUME_GB:g} GB free - it needs more: free "
                f"more space at {where}, then ▶")
         if s.get("gave_up") != msg:
             t.set(k, gave_up=msg)
             t.note(f"{NAMES[k]}: {j.name} - the disk filled up again {n - 1} times: not started again")
         return True
-    t.set(k, disk_resumed=[now, n])
+    if s.get("disk_failure") != failure:
+        t.set(k, disk_resumed=[now, n], disk_failure=failure)
     if was:
         t.set(k, gave_up=None)
         t.note(f"{NAMES[k]}: disk space again ({'?' if free is None else f'{free:.0f}'} GB free) - {j.name} goes on")
@@ -2043,7 +2226,7 @@ def _disk_wait(t, k: str, j: Job, err: str) -> bool:
 OOM_WAIT_S = 60.0                               # the movie chain killed for memory, memory still short: started again
                                                 # after this long x 2^(kill - 1), at most 4 min (1, 2, 4 min)
 OOM_RESET_S = 900.0                             # kills this long apart count afresh (the wait starts at 1 min again)
-LIVE_NEED_GB = {"Class2D": 2.5, "InitialModel": 2.5, "Refine3D": 3.5}
+LIVE_NEED_GB = {"Class2D": 2.5, "InitialModel": 2.5, "Reconstruct": 3.0, "Refine3D": 3.5}
 LIVE_MARGIN_GB = 1.0                            # free beyond that: page cache being written, the kernel's own, the
 # estimates' error (replay 13: 2D started with 3.0 GB free beside the chain's 6.1 GB reservation; the
 # chain's remakes after its gain re-estimate took it to 6.5 GB and the kernel killed both with 9.9 GB anon + shmem
@@ -2107,7 +2290,7 @@ def _starting_gb(t, own: str = "") -> float:
         reserved = {int(r["pid"]) for r in hostmem._records(d)} if d else set()
     except Exception:                            # noqa: BLE001
         reserved = set()
-    for k in MOVIE_STAGES + ("class2d", "abinitio", "refine"):
+    for k in MOVIE_STAGES + ("class2d", "abinitio", "reconstruct", "refine"):
         j = t.job(k)
         if j is None or j.status not in ("queued", "running"):
             continue
@@ -2213,8 +2396,9 @@ def _oom_wait(t, k: str, j: Job) -> bool:
                f"waited {wait / 60:.0f} min" if left <= 0 else None)
         if why is None:
             t.mem_for = j                        # (2D / the refinement between rounds make room: _yield_to)
-            msg = (f"{head}: it starts again once {need:.1f} GB are free ({max(0.0, free):.1f} GB now; 2D or a refinement "
-                   f"waiting between rounds makes room), or in {max(0.0, left) / 60:.1f} min")
+            room = ", 2D or a refinement can make room between rounds"
+            msg = (f"{head}: it starts again once {need:.1f} GB are free ({max(0.0, free):.1f} GB now{room}), "
+                   f"or in {max(0.0, left) / 60:.1f} min")
     else:
         need = LIVE_NEED_GB.get(j.type, 0.0)
         spare = LIVE_MARGIN_GB if need else 0.0
@@ -2240,6 +2424,29 @@ def _oom_wait(t, k: str, j: Job) -> bool:
     return False
 
 
+def _failure_id(j):
+    params = json.loads(j.params) if isinstance(j.params, str) else j.params
+    return [int(j.id), params.get("run_started"), params.get("run_finished")]
+
+
+def pending_failures(project, rows):
+    """Live owns the retry decision, including the gap before its next tick."""
+    failed = rows[rows["status"] == "failed"]
+    if failed.empty:
+        return set()
+    d = load(project)
+    present = set(rows.loc[rows["status"] != "deleted", "id"])
+    owners = {}
+    for k in MOVIE_STAGES:
+        s = d["stages"][k]
+        if s["job"] not in present:
+            break  # _t_chain_ cannot retry stages beyond a gap. Their retained output is usable now.
+        if s["state"] != "stopped":
+            owners[s["job"]] = s
+    return {int(r.id) for r in failed.itertuples() if r.id in owners
+            and owners[r.id].get("terminal_failure") != _failure_id(r)}
+
+
 def _retry(t, k: str, j: Job) -> int | None:
     """A stage's job that ended failed (or stopped): the stage's failure count with this one, or None when it is not to
     be started again - its failure is not transient (it would fail the same way: the card says what failed and what
@@ -2252,7 +2459,9 @@ def _retry(t, k: str, j: Job) -> int | None:
     if _disk_full(err):
         return None if _disk_wait(t, k, j, str(err)) else int(s.get("fails") or 0)
     from .oomguard import killed_for_memory
-    if killed_for_memory(err) and int(s.get("fails") or 0) < MAX_RETRIES:
+    # Each reconstruction retry creates a new job, so per-job kill counts cannot
+    # bound it. Count it here and let _mem_down check memory before the new start.
+    if k != "reconstruct" and killed_for_memory(err) and int(s.get("fails") or 0) < MAX_RETRIES:
         if _oom_wait(t, k, j):
             return None
         return int(s.get("fails") or 0)          # (its kills are counted and spaced by _oom_wait and bounded by
@@ -2266,6 +2475,7 @@ def _retry(t, k: str, j: Job) -> int | None:
         msg = f"{j.name} failed {fails} times in a row, not started again: {err} (fix it, then ▶ to retry)"
     else:
         return fails
+    t.give_up(k, j)
     if s.get("gave_up") != msg:
         t.set(k, gave_up=msg)
         t.note(f"{NAMES[k]}: {j.name} failed - not started again" + ("" if _transient(err) else f" ({err})"))
@@ -2280,16 +2490,18 @@ class _Halted(Exception):
 class _Tick:
     """One tick's view of live.json: the stages' state as read, what changed (merged at the end) and the events."""
 
-    def __init__(self, project: Project, log):
+    def __init__(self, project: Project, log, also=(), per=1):
         self.p, self.log = project, log
+        self.also, self.per = also, per          # other served projects and dashboard slot limit
         self.d = load(project)
         self.st = self.d["stages"]
-        self.put: dict = {k: {} for k in STAGES}       # stage -> fields to write
+        self.put: dict = {k: {} for k in ALL_STAGES}       # stage -> fields to write
         self.did: list[str] = []                       # what it did (events: those from self.sent on not written yet)
         self.sent = 0
         self.jobs = project.jobs()
+        self.terminal: set[int] = set()              # retry refused this tick, excluding temporary resource waits
         self.made_room: set = set()                    # queued jobs a waiting continuous job was stopped for (_yield_to)
-        self.mem_for: Job | None = None                # the movie chain waiting for host memory (_oom_wait)
+        self.mem_for: Job | None = None                # the movie chain or next reconstruction waiting for host memory
         self.promised: dict = {}                       # "chain" / job type -> GB of a job let start this tick
         self.t0 = time.time()                          # (confirm: a job started since)
         self.resumed0 = {k: float(v.get("resumed") or 0) for k, v in self.st.items()}   # (flush: a ▶ since)
@@ -2315,6 +2527,11 @@ class _Tick:
         except (KeyError, ValueError, LookupError):
             return None
 
+    def give_up(self, k, j):
+        self.terminal.add(j.id)
+        if k in MOVIE_STAGES:
+            self.set(k, terminal_failure=_failure_id(j))
+
     def act(self, k) -> bool:
         """Whether the stage may start / make a job now. Its state is read again from live.json: a Stop or Pause
         pressed while this tick runs (after it read the file) must stop what the tick does, not only its final merge -
@@ -2322,7 +2539,10 @@ class _Tick:
         s = self.st[k]
         if s["state"] != "running" or not (s["auto"] or bool(s.get("once"))):
             return False
-        cur = load(self.p)["stages"][k]
+        d = load(self.p)
+        if k not in STREAM_STAGES and _stages(d) != _stages(self.d):
+            return False
+        cur = d["stages"][k]
         if cur.get("state") != "running":
             s["state"] = cur.get("state")
             return False
@@ -2416,6 +2636,8 @@ class _Tick:
         with _locked(self.p):                    # into live.json as it is now
             d = load(self.p)
             for k, fields in self.put.items():
+                if fields and k not in STREAM_STAGES and _stages(d) != _stages(self.d):
+                    continue                    # switched routes during this tick: keep the new route's state
                 for f, v in fields.items():
                     if f == "adopt":
                         continue
@@ -2439,11 +2661,11 @@ class _Tick:
                 event(d, text)
             d["ticked"] = time.time()
             save(self.p, d)
-        self.put = {k: {} for k in STAGES}
+        self.put = {k: {} for k in ALL_STAGES}
         self.sent = len(self.did)
 
 
-def tick(project: Project, log=print) -> list[str]:
+def tick(project: Project, log=print, *, also=(), per=1) -> list[str]:
     """One look at every running stage; returns what it did (also kept as events). An error in one stage is shown on
     that stage and the others still run. Changes are merged into live.json as it is at the time (set_stage may have
     changed it meanwhile); a tick already running for this project (another thread or process): nothing done."""
@@ -2454,13 +2676,51 @@ def tick(project: Project, log=print) -> list[str]:
         if not mine:
             return []
         with project.batch():                    # (one catalog connection for the tick: see status)
-            return _tick(project, log)
+            return _tick(project, log, also, per)
 
 
-def _tick(project: Project, log) -> list[str]:
-    t = _Tick(project, log)
-    for k, fn in (("import", _t_import), ("micgate", _t_micgate), ("motion", _t_chain), ("select", _t_select),
-                  ("class2d", _t_class2d), ("abinitio", _t_abinitio), ("refine", _t_refine)):
+def _yield_requests(rows):
+    return [int(r.id) for r in rows.itertuples() if '"live_yield"' in r.params and json.loads(r.params).get("live_yield")]
+
+
+def _clear_yields(project, d, ids, *, reset_rounds=False):
+    """Under HOLD and the session lock, recover old releases without reviving retired stages."""
+    from .scheduler import resume_job
+    active = {d["stages"][k]["job"]: d["stages"][k]["state"] for k in _stages(d)
+              if d["stages"][k]["state"] in ("running", "paused")}
+    for jid in ids:
+        j = project.job(jid)
+        if not j.params.get("live_yield"):
+            continue
+        if j.status == "cancelled" and j.id in active and not j.params.get("live_replaced"):
+            if active[j.id] == "paused":
+                continue  # Keep the suspension until Play.
+            if j.type in LIVE_MOVIE:
+                try:
+                    resume_job(project, j, alone=True)   # verify the last published files before reuse
+                except ValueError:
+                    pass                                # the chain tick retries after process shutdown
+                else:
+                    continue
+            elif j.type in ("Class2D", "Refine3D"):
+                # Normally the stage resumes its own round when work is due.
+                if reset_rounds:
+                    _queue_live_round(project, j, ("error", "hint", "gpu_wait"))
+                continue
+        project.set_params(j, live_yield=False)
+
+
+def _tick(project: Project, log, also=(), per=1) -> list[str]:
+    t = _Tick(project, log, also, per)
+    if not t.d["gpu_yield"] and (ids := _yield_requests(t.jobs)):
+        from .scheduler import HOLD
+        with HOLD, _locked(project):
+            d = load(project)
+            if not d["gpu_yield"]:
+                _clear_yields(project, d, ids)
+    middle = (("reconstruct", _t_reconstruct),) if t.d.get("route") == "template" else (
+        ("select", _t_select), ("class2d", _t_class2d), ("abinitio", _t_abinitio))
+    for k, fn in (("import", _t_import), ("micgate", _t_micgate), ("motion", _t_chain), *middle, ("refine", _t_refine)):
         if k == "abinitio":                  # a weak selection or a flagged map: a warning (gate on: a pause of the
             try:                             # 3D branch; livereview.py)
                 from .livereview import step as _review_step
@@ -2642,8 +2902,154 @@ def _t_chain(t: _Tick):
     from .scheduler import HOLD
     with HOLD:
         _t_chain_(t)
+    _yield_movies(t)  # inspect other queues outside HOLD, recheck the owner in its transaction
     if (t.st["motion"].get("options") or {}).get("free_micrographs"):
         _t_free(t)
+
+
+def _full_extract(t):
+    """The refinement's fixed-size selection may have a GPU job of its own outside the stage list."""
+    rf = t.job("refine")
+    if rf is not None:
+        parts = (rf.params.get("live_round") or {}).get("particles") or rf.params.get("particles")
+        full = _stage_job(t.p, {"job": parts})
+        if full and full.params.get("live_snapshot"):
+            return full
+    return None
+
+
+def _wait_key(t, job):
+    """Keep local job numbers. A different project can have the same number."""
+    from .gpulock import job_key
+    return job.id if job.root == t.p.root else job_key(job.root, job.id)
+
+
+def _wait_name(t, job):
+    return job.name if job.root == t.p.root else "another project"
+
+
+def _waiters(t, jobs, peers):
+    """Only the queue claims slots. Look for its refusals in other served
+    catalogs too, rechecking readiness without starting or failing jobs there."""
+    from . import scheduler as q
+    from .review import hold
+    for j in jobs:
+        if j is not None:
+            yield t.p, j
+    for p in peers:
+        try:
+            rows = p.jobs()
+            queued = rows[rows["status"] == "queued"]
+            if queued.empty:
+                continue
+            status = q.input_status(p, rows)
+            for jid in queued["id"]:
+                j = p.job(int(jid))
+                if j.status != "queued" or not p.summary_of(j).get("gpu_wait"):
+                    continue
+                live = q.live_ready(j, status, p)
+                done = live or all(status.get(i) in q.DONE_OK for i in j.inputs)
+                if not done and q.beside(p, j, status) is None:
+                    continue
+                if done and (not live or j.params.get("live_tm_extract")) and hold(p, j):
+                    continue
+                yield p, j
+        except (OSError, ValueError, LookupError):
+            continue  # another served project closed or changed during the pass
+
+
+def _gpu_waiter(t, jobs, held, *, local_only=False):
+    """A local job denied its slot, with work to do and no other eligible GPU free."""
+    from . import gpulock, scheduler as q
+    pool = None
+    for project, j in _waiters(t, jobs, () if local_only else t.also):
+        if j.status != "queued" or not _local(j) or j.params.get("live_paused") or \
+                _wait_key(t, j) in t.made_room or not project.summary_of(j).get("gpu_wait"):
+            continue
+        if pool is None:
+            pool = q.queue_gpus()
+        want = q.job_gpus(j)
+        cards = set(want if want is not None else q._auto_gpu_pool(j, pool))
+        if not cards.issubset(pool) or not cards.intersection(held):
+            continue
+        if len(cards) > 1:
+            # gpu_wait can be stale. Count shared processes once, including other
+            # projects when the ledger is available. Never claim a slot here.
+            led = gpulock.ledger()
+            use = q.catalog_gpu_use(t.p, cards, t.also if led is None else ())
+            limit = q.job_limit(j, q.machine_jobs_per_gpu(t.per))
+            if led is not None:
+                table = gpulock.claim_table(positional_ok=q.queue_positional())
+                for r in led.snapshot(table=table, indices=list(cards))["gpus"]:
+                    g = r["index"]
+                    if g not in cards:
+                        continue
+                    use[g] = max(use[g], r["used"])
+                    if r["excluded"] or (r["foreign"] and not j.params.get("gpu_busy_ok")):
+                        cards.remove(g)
+                        use.pop(g)
+                    elif r["used"] and r["used"] >= r["limit"]:
+                        use[g] = limit
+            if not cards.intersection(held) or q.place(j, use, limit, free_gb=q.free_gb_nvidia, eligible=cards):
+                continue
+        if j.type in LIVE_MOVIE and _is_live(j) and not j.params.get("live_end"):
+            from .pipeline import pending
+            pv = pending(project, j)
+            if pv is not None and not pv["todo"]:
+                continue
+        t.made_room.add(_wait_key(t, j))
+        return j
+    return None
+
+
+def _yield_movies(t):
+    """No room for all the workers: let one idle process return its slot between passes.
+    Never change a GPU claim or kill a writer. A shared movie process yields as a unit."""
+    if not t.d["gpu_yield"]:
+        return
+    from .scheduler import _process_ending
+    stages = [j for j in (t.job(k) for k in MOVIE_STAGES) if j is not None and _local(j)]
+    for j in stages:
+        target = j.params.get("live_yield")
+        if not target:
+            continue
+        # The queue still shows its previous refusal until it has tried the returned slot.
+        if j.status == "running" or (j.status == "cancelled" and
+                                     (time.time() - _ended_at(t.p, j) < 15 or _process_ending(t.p, j))):
+            t.made_room.add(target)
+            return
+    workers = [j for j in stages if j.status == "running" and j.type in LIVE_MOVIE and _is_live(j)
+               and j.params.get("run_live") and j.params.get("run_gpus")
+               and j.params.get("run_host") == socket.gethostname() and j.params.get("run_pid")]
+    if not workers:
+        return
+    candidates = stages + [t.job("reconstruct"), t.job("class2d"), t.job("abinitio"), _full_extract(t), t.job("refine")]
+    manual = {t.st[k].get("job") for k in MOVIE_STAGES if not t.st[k]["auto"]}
+    for pid in dict.fromkeys(j.params["run_pid"] for j in workers):
+        group = [j for j in workers if j.params["run_pid"] == pid]
+        if not all((t.p.summary_of(j).get("live") or {}).get("state") in ("waiting", "paused", "ending")
+                   and j.id not in manual and not j.params.get("live_stop") for j in group):
+            continue
+        wait = _gpu_waiter(t, candidates, group[0].params["run_gpus"])
+        if wait is None:
+            continue
+        with _locked(t.p), t.p.transaction():
+            if not load(t.p)["gpu_yield"]:
+                return
+            # Stop or a new run can win while we look up GPU occupancy. Check
+            # every member before writing any of them under the catalog lock.
+            current = [t.p.job(j.id) for j in group]
+            identity = ("run_host", "run_pid", "run_started", "run_gpus")
+            if any(now.status != "running" or not _is_live(now) or not now.params.get("run_live")
+                   or any(now.params.get(k) for k in ("live_stop", "live_replaced", "live_yield"))
+                   or any(now.params.get(k) != old.params.get(k) for k in identity)
+                   for old, now in zip(group, current)):
+                return
+            for j in current:
+                t.p.set_params(j, live_yield=_wait_key(t, wait), _when=("running",))
+        target = _wait_name(t, wait)
+        t.note(f"{group[0].name} releases the GPU between passes for {target}")
+        return
 
 
 def _t_chain_(t: _Tick):
@@ -2664,7 +3070,7 @@ def _t_chain_(t: _Tick):
                f"micrograph{'s were' if len(fresh) > 1 else ' was'} made - not made again with the new gain (the file "
                "is not the movie that was processed): " + ", ".join(f"{k} ({cm[k]})" for k in fresh[:5]))
     queued, up = [], None
-    for k in ("motion", "pick", "extract"):
+    for k in MOVIE_STAGES:
         j = t.job(k)
         if j is None:
             t.why(k, f"choose a {' / '.join(TYPES[k])} job")
@@ -2896,6 +3302,12 @@ def _chain_live(t: _Tick, k: str, j: Job, over: bool, n_prev, c: int):
         pv = _pending(t.p, j, c, n_prev)          # micrographs its gate / panel limits leave out, purged, unreadable
         if pv is not None:                        # ones (pipeline.pending; the card says which and why)
             left = pv["todo"]
+    if j.status == "cancelled" and j.params.get("live_yield"):
+        from .pipeline import input_done
+        up = t.job({"pick": "motion", "extract": "pick"}.get(k, "import"))
+        if not left and not (over and input_done(up)):
+            t.why(k, f"{j.name} released the GPU and will resume when new data arrives")
+            return None
     if j.status == "finished" and over and not left:
         t.why(k, None)
         return None
@@ -2929,7 +3341,7 @@ def _chain_live(t: _Tick, k: str, j: Job, over: bool, n_prev, c: int):
         else:
             t.p.set_status(j, "queued")
         _make_live(t.p, k, t.p.job(j.id), s["state"])     # (under acting: its state read there)
-        t.p.set_params(t.p.job(j.id), live_end=over, live_stop=False, live_replaced=False,
+        t.p.set_params(t.p.job(j.id), live_end=over, live_stop=False, live_replaced=False, live_yield=False,
                        **({"live_regate": False} if j.params.get("live_regate") else {}))
     t.set(k, fails=fails or None, once=False if s.get("once") else s.get("once"))
     _started_again(t, k, j, c, n_prev)
@@ -2997,6 +3409,8 @@ def _idle_brake(t: _Tick, k: str, j: Job, c: int, n_in) -> bool:
     if idle.get("job") != j.id or idle.get("done") != c or idle.get("input") != n_in or \
             int(idle.get("n") or 0) < IDLE_RESTARTS:
         return False
+    if j.status == "failed":
+        t.give_up(k, j)
     n = int(idle["n"])
     msg = (f"{j.name} was started again {n} times in a row and did nothing ({c:,} done"
            + (f" of {n_in:,}" if n_in is not None else "") + "): not started again - ▶ to try once more")
@@ -3188,6 +3602,17 @@ def _ago_txt(t0) -> str:
     return "" if not t0 else f"{_ago(time.time() - float(t0))} ago"
 
 
+def _queue_live_round(project, job, remove, **params):
+    """Resume the same job unless Stop cleared its suspension while this tick was checking resources."""
+    with project.transaction():
+        current = project.job(job.id)
+        if current.status != job.status or (job.params.get("live_yield") and not current.params.get("live_yield")):
+            return False
+        project.set_params(current, live_yield=False, live_end=False, live_paused=False, **params)
+        project.set_status(current, "queued", {k: v for k, v in project.summary_of(current).items() if k not in remove})
+    return True
+
+
 def _class2d_live(t: _Tick, ex: Job, c2: Job | None, n: int, o: dict):
     """Continuous 2D: one Class2D job (live, stream) on the Extract job itself, classifying round after round: the first
     at min_particles, the next once `step` new particles have come or `every_s` has passed with any, each from the last
@@ -3249,17 +3674,13 @@ def _class2d_live(t: _Tick, ex: Job, c2: Job | None, n: int, o: dict):
         mj = _yield_to(t, c2, lv)
         if mj is not None:                        # between rounds, on the GPU a movie job of the session waits for
             mem = mj is t.mem_for
-            t.p.set_params(c2, live_yield=True, live_yield_mem=mem)
-            try:
-                from .scheduler import stop
-                stop(t.p, c2)
-            except (ValueError, PermissionError):
-                pass
+            if not _release_round(t, c2, mem):
+                return
             room = "host memory" if mem else "the GPU"
-            t.note(f"2D classes: {c2.name} makes room for {mj.name} ("
+            t.note(f"2D classes: {c2.name} makes room for {_wait_name(t, mj)} ("
                    + ("waiting for host memory" if mem else "queued for its GPU") + ": the movie jobs first); it goes "
                    f"on from round {rnd} once {room} has room")
-            t.why("class2d", f"{c2.name} made room for {mj.name}: it goes on from round {rnd} once {room} has room")
+            t.why("class2d", f"{c2.name} made room for {_wait_name(t, mj)}: it goes on from round {rnd} once {room} has room")
             return
         if c2.status == "queued":
             wait = t.p.summary_of(c2).get("gpu_wait")
@@ -3320,11 +3741,10 @@ def _class2d_live(t: _Tick, ex: Job, c2: Job | None, n: int, o: dict):
         if fails is None:
             t.why("class2d", None)
             return
-        with t.acting("class2d") as ok:          # (the state read again under the live.json lock, the parameters
-            if ok:                               # written there: a Pause since act() above was undone - live_paused
-                t.p.set_params(c2, **want, live_end=False, live_paused=False, live_yield=False,   # False on the job)
-                               live_regate=False, **_share_params(t.p, c2, "class2d"))
-                t.p.set_status(t.p.job(c2.id), "queued", {k: v for k, v in t.p.summary_of(c2).items() if k != "error"})
+        with t.acting("class2d") as ok:
+            if ok and not _queue_live_round(t.p, c2, ("error",), **want, live_regate=False,
+                                            **_share_params(t.p, c2, "class2d")):
+                return
         if not ok:
             t.why("class2d", None, pending=f"start {c2.name} again")
             return
@@ -3397,6 +3817,20 @@ def _regate_2d(t: _Tick, c2: Job, lv: dict, g: Job | None, ex: Job) -> bool:
     return True
 
 
+def _release_round(t, j, mem):
+    # A setting change while looking up the waiter must win over this tick.
+    from .scheduler import stop
+    with _locked(t.p):
+        if t.d["gpu_yield"] and not load(t.p)["gpu_yield"]:
+            return False
+        try:
+            t.p.set_params(j, live_yield=True, live_yield_mem=mem, _when=("running",))
+            stop(t.p, j)
+        except (ValueError, PermissionError):
+            return False
+    return True
+
+
 def _yield_to(t, c2: Job, lv: dict, stages=MOVIE_STAGES + ("refine",)) -> Job | None:
     """A job of the session (a movie stage's: MotionCtf, Pick, Extract; or the continuous refinement with a round to
     run) refused a GPU slot that the running continuous job c2 (2D, or the refinement) holds while it waits between
@@ -3406,7 +3840,12 @@ def _yield_to(t, c2: Job, lv: dict, stages=MOVIE_STAGES + ("refine",)) -> Job | 
     projects' jobs) the waiting refinement held one and 2D sat queued for it: they take turns."""
     if c2.status != "running" or lv.get("state") not in ("waiting", "paused") or not _local(c2):
         return None                               # (on a cluster lane: the node's GPU, not one of this machine's)
-    mj = t.mem_for                                # the movie chain killed for memory waits for its peak to be free
+    # Keep the 0.4.1 turns between movie stages, 2D and refinement. Only the
+    # additional waiters (including template reconstruction) are opt-in.
+    extended = t.d["gpu_yield"]
+    mj = t.mem_for                                # the chain or reconstruction cannot start yet
+    if not extended and mj is not None and mj.type == "Reconstruct":
+        mj = None
     if mj is not None and mj.id != c2.id and (mj.id, "memory") not in t.made_room:   # (_oom_wait): one job between
         t.made_room.add((mj.id, "memory"))        # rounds stops for it per tick (replay 10: 2D's 2.2 GB process
         return mj                                 # beside the chain in a 10 GB limit)
@@ -3414,6 +3853,8 @@ def _yield_to(t, c2: Job, lv: dict, stages=MOVIE_STAGES + ("refine",)) -> Job | 
     if not mine:
         return None
     for k in stages:
+        if not extended and k == "reconstruct":
+            continue
         j = t.job(k)
         if j is None or j.id == c2.id or j.status != "queued" or not t.p.summary_of(j).get("gpu_wait"):
             continue
@@ -3431,7 +3872,7 @@ def _yield_to(t, c2: Job, lv: dict, stages=MOVIE_STAGES + ("refine",)) -> Job | 
         if gs & mine and j.id not in t.made_room:   # (one job stopped for it per tick: 2D and the refinement on two
             t.made_room.add(j.id)                     # GPUs, both waiting, both stopped for one Motion job)
             return j
-    return None
+    return _gpu_waiter(t, [t.job("abinitio"), _full_extract(t)], mine) if extended else None
 
 
 def _input_of(project: Project, c2: Job) -> Job | None:
@@ -3918,7 +4359,7 @@ def _choice_changed(project: Project, sel: Job | None, last_id) -> bool:
     Waiting for a selection of grow x the last round's particles instead, a smaller, cleaner
     choice would never reach the refinement (not even after the collection: the last round needs more particles than the one before),
     and the final map kept the classes the user had left out."""
-    if sel is None or not last_id or sel.id == int(last_id) or sel.status != "finished":
+    if sel is None or sel.type == "Reconstruct" or not last_id or sel.id == int(last_id) or sel.status != "finished":
         return False
     own = _own_choice(project, sel)
     if own.params.get("rejected_of") or (str(own.label or "").startswith("live_of") and not own.params.get("live_hand")):
@@ -3965,6 +4406,10 @@ MIN_FINAL = 2000
 def _final_selection(t: _Tick, sel: Job | None) -> bool:
     """sel is the selection of the last 2D round there will be: the collection is over, the 2D stage's job has
     finished (a continuous one: after its last round) and sel was made from it (from that last round)."""
+    if sel is not None and sel.type == "Reconstruct":
+        ex = t.job("extract")
+        return bool(ex and ex.status == "finished" and _collection_over(t) and
+                    t.st["reconstruct"]["job"] == sel.id and sel.params.get("live_extracted", 0) >= _so_far(t.p, ex)[1])
     c2 = t.job("class2d")
     if sel is None or c2 is None or c2.status != "finished" or sel.params.get("source") != c2.id \
             or not _collection_over(t):
@@ -4123,14 +4568,117 @@ def _reextract(t: _Tick, sel: Job, box_a: float) -> Job:
     lane = ex.params.get("lane") or t.st["refine"]["options"].get("lane") or None
     return queue_job(t.p, "Extract", dict(picks=ex.params["picks"]),
                      dict(keep, raw_box=raw, box_px=0, select=sel.id),
-                     label=f"live_full_of{sel.id:03d}", lane=lane)
+                     label=f"live_full_of{sel.id:03d}", lane=lane,
+                     params=dict(live_snapshot=True, gpu_busy_ok=bool(ex.params.get("gpu_busy_ok")),
+                                 **_share_params(t.p, ex, "three_d", new=True)))
+
+
+def _tm_result(t: _Tick, field: str) -> Job | None:
+    """A finished snapshot of this extraction at this picker's poses. Never seed from a replaced stream."""
+    j = _stage_job(t.p, {"job": t.st["reconstruct"].get(field)})
+    if j and j.status == "finished" and j.params.get("particles") == t.st["extract"]["job"] and \
+            j.params.get("poses") == t.st["pick"]["job"]:
+        return j
+    return None
+
+
+def _t_reconstruct(t: _Tick):
+    k = "reconstruct"
+    s, j = t.st[k], t.job(k)
+    pk, ex = t.job("pick"), t.job("extract")
+    if not pk or pk.type != "TemplateMatch" or not ex or ex.params.get("picks") != pk.id:
+        t.why(k, "waiting for TemplateMatch and an extraction of its picks")
+        return
+    if s.get("source") != ex.id:
+        # Re-extracting after a threshold change or changing picker starts a new cohort.
+        # A previous refinement can have different uids, box size and even symmetry.
+        if s.get("source"):
+            if j is not None and _busy(j):
+                _retire(t.p, j.id, any_job=True)
+            if t.st["refine"].get("job"):
+                _retire(t.p, t.st["refine"]["job"])
+            t.set("refine", job=None, best=None, prev=None, why=None, pending=None)
+            t.set(k, job=None, best=None, latest=None, prev=None, since=None)
+            j = None
+        t.set(k, source=ex.id)
+    done = _tm_result(t, "job")
+    if done:
+        best = _tm_result(t, "best")
+        r, rb = _res(t.p, done), _res(t.p, best)
+        t.set(k, latest=done.id)
+        if not rb or (r and r <= rb):
+            t.set(k, best=done.id)
+    if s["state"] != "running":
+        return
+    if j and j.status == "cancelled" and _user_stopped(t.p, j, s):
+        t.set(k, state="paused", auto_paused=True)
+        t.why(k, f"{j.name} was stopped on its page. Press ▶ to continue.")
+        return
+    if _busy(j):
+        _share_queued(t, k, j, "reconstruct")
+        t.why(k, f"{j.name} {j.status}")
+        return
+    o = s["options"]
+    n = _so_far(t.p, ex)[1]
+    settings = dict(sym=(o["sym"].strip() or pk.params.get("sym") or "C1").upper(), min_fit=o["min_fit"],
+                    pose_defocus=o["pose_defocus"])
+    same = j and j.params.get("particles") == ex.id and j.params.get("poses") == pk.id
+    last = int(j.params.get("live_extracted") or 0) if same and j.status != "cancelled" else 0
+    retry = same and j.status == "failed"
+    fails = 0
+    if retry and not s.get("once") and not any(j.params.get(key) != v for key, v in settings.items()):
+        if n == last:
+            fails = _retry(t, k, j)
+            if fails is None:
+                t.why(k, s.get("gave_up"))
+                return
+        else:
+            retry = False                        # new particles: use the normal cadence
+    if retry:
+        last = 0
+    now = time.time()
+    if not n or n <= last:
+        t.why(k, f"waiting for new particles ({n:,} extracted)")
+        return
+    if not s.get("since"):
+        t.set(k, since=now)
+    start = j.params.get("live_at") if same else None
+    wait = o["every_s"] - (now - (start or s["since"])) if o["every_s"] else None
+    final = ex.status == "finished" and _collection_over(t)
+    if n - last < o["step"] and (wait is None or wait > 0) and not final and not retry and not s.get("once"):
+        t.why(k, f"next map at {last + o['step']:,} particles ({n:,} extracted)", wait)
+        return
+    if not t.act(k):
+        t.why(k, None, pending=f"reconstruct {n:,} particles at template poses")
+        return
+    down = _mem_down(t, "Reconstruct")
+    if down:
+        # No queued job can request a slot yet. Use the previous snapshot to
+        # identify the stage, keeping a recovering movie chain first.
+        if j is not None and t.mem_for is None and not _chain_down(t):
+            t.mem_for = j
+        t.why(k, f"Reconstruction waits for memory: {down}")
+        return
+    new = _make(t.p, "Reconstruct", None, settings, o["lane"], particles=ex.id, poses=pk.id,
+                params=dict(live_snapshot=True, live_extracted=n, live_at=now,
+                            **_share_params(t.p, None, "reconstruct", new=True)))
+    t.set(k, since=None)
+    t.use(k, new)
+    if fails:                                    # another job, but the same failed snapshot
+        t.set(k, fails=fails)
+    t.note(f"Reconstruct: {new.name} queued on {n:,} extracted particles at {pk.name}'s poses")
+    t.why(k, f"{new.name} queued")
 
 
 def _t_refine(t: _Tick):
     """Refine the newest selection again when it has grown: the first from the ab initio job's poses and map, later
     ones from the best refinement's; particles without a pose there (selected since) search first (search_new), so
     the particles that arrived since count too. reextract_box_a: on a full-size re-extraction."""
-    sel, ab, rf = _selection(t), t.job("abinitio"), t.job("refine")
+    # A Reconstruct's particle table is the frozen set of uids passing min_fit. particle_source
+    # reads just those images from Extract, even while that extraction continues to grow.
+    template = t.d.get("route") == "template"
+    sel, ab = (_tm_result(t, "latest"), _tm_result(t, "best")) if template else (_selection(t), t.job("abinitio"))
+    rf = t.job("refine")
     s = t.st["refine"]
     _keep_best(t, rf)
     if s["state"] != "running":
@@ -4172,7 +4720,7 @@ def _t_refine(t: _Tick):
             rd = (t.p.summary_of(rf).get("live") or {}).get("best_round")
             t.note(f"Refine: {rf.name} started again" + (f" - it goes on from its best round {rd}" if rd else ""))
             return _refine_live(t, sel, t.p.job(rf.id))
-    if cont and _is_live(rf) and rf.status == "cancelled" and rf.params.get("live_yield"):
+    if cont and _is_live(rf) and rf.status == "cancelled" and (template or rf.params.get("live_yield")):
         return _yielded_refine(t, sel, rf)
     if cont and _adoptable_refine(t, rf, sel, ab):
         return _adopt_refine(t, rf, sel, ab)
@@ -4183,7 +4731,7 @@ def _t_refine(t: _Tick):
     o = s["options"]
     lattice = _helical_lattice(dict(rf.params if rf is not None else {}, **(o.get("settings") or {})))
     if not lattice and (ab is None or ab.status != "finished"):
-        t.why("refine", "waiting for the ab initio map")
+        t.why("refine", "waiting for a reconstructed map" if template else "waiting for the ab initio map")
         return
     if sel is None:
         t.why("refine", "waiting for a 2D selection")
@@ -4195,7 +4743,8 @@ def _t_refine(t: _Tick):
                  if last else ""), stall=last)
         return
     if rf is not None and _rf_sel(rf) == sel.id:
-        t.why("refine", f"{rf.name} has {sel.name}: again when a larger selection comes")
+        t.why("refine", f"{rf.name} has {sel.name}: " + ("waiting for the next reconstruction" if template else
+                                                         "again when a larger selection comes"))
         return
     n = int(t.p.summary_of(sel).get("particles") or 0)
     done = rf is not None and rf.status == "finished"
@@ -4238,6 +4787,8 @@ def _t_refine(t: _Tick):
     else:                                        # the ab initio job's poses (particles it did not see search first)
         poses = ref = ab.id
         extra = dict(search_new=True) if _ab_selection(ab) != sel.id else {}
+    if template:
+        extra["sym"] = o["settings"].get("sym") or ab.params.get("sym") or "C1"
     if typ == "Refine3D":
         inputs = dict(particles=parts.id, poses=poses, reference=ref)
     else:                                        # a HeteroRefine chosen by the user: its references, these particles
@@ -4249,11 +4800,16 @@ def _t_refine(t: _Tick):
     if cont and typ == "Refine3D":               # one job that refines again as the selection grows (_refine_live)
         extra = dict(extra, search_new=True)
         live = dict(live=True, live_round=dict(select=sel.id, particles=parts.id, n=n, t=time.time()))
+        if template:
+            live["live_tm_extract"] = sel.params["particles"]
     new = _make(t.p, typ, rf, dict(o["settings"], **extra), o.get("lane"),
                 params=dict(live_select=sel.id, live_particles=n, **live,
-                            **_share_params(t.p, rf, "three_d", new=True)), **inputs)
+                            **_share_params(t.p, rf, "three_d", new=True,
+                                            pending_map=bool(live) and template and not _final_selection(t, sel))), **inputs)
     t.use("refine", new)
-    if live:
+    if live and template:
+        t.note(f"Refine: {new.name} is continuous. Later rounds start from its best refinement so far.")
+    elif live:
         t.note(f"Refine: {new.name} is continuous - a new round of the same job each time the selection has grown "
                f"x {o['grow']:g}, from its best map and poses")
     t.note(f"Refine: {new.name} queued on {n:,} particles" + (f" ({parts.name}, full size)" if parts is not sel else "")
@@ -4308,7 +4864,8 @@ def _adopt_refine(t: _Tick, rf: Job, sel: Job, ab: Job | None):
     new = _make(t.p, "Refine3D", rf, dict(search_new=True), o.get("lane"),
                 params=dict(live_select=sel.id, live_particles=n, live=True,
                             live_round=dict(select=sel.id, particles=parts.id, n=n, t=time.time()),
-                            **_share_params(t.p, rf, "three_d", new=True)),
+                            **_share_params(t.p, rf, "three_d", new=True,
+                                            pending_map=sel.type == "Reconstruct" and not _final_selection(t, sel))),
                 particles=parts.id, poses="none" if lattice else start.id, reference=None if lattice else start.id,
                 **other)
     _retire(t.p, rf.id, any_job=True)            # (the user's job as made: cancelled, its settings live on in new)
@@ -4335,31 +4892,54 @@ def _rf_sel(rf: Job) -> int | None:
     return (rf.params.get("live_round") or {}).get("select") or rf.params.get("live_select")
 
 
+def _final_map_failed(t: _Tick) -> bool:
+    """End on the last successful round without presenting it as the final selection."""
+    if t.d.get("route") != "template" or t.st["reconstruct"].get("job") not in t.terminal:
+        return False
+    ex, failed = t.job("extract"), t.job("reconstruct")
+    return bool(ex and ex.status == "finished" and failed and failed.status == "failed" and
+                failed.params.get("live_extracted") == _so_far(t.p, ex)[1] and _collection_over(t))
+
+
+def _refine_target(t: _Tick, sel: Job | None, lr: dict):
+    """A last selection can end refinement without qualifying for a new round.
+    A smaller automatic choice keeps the best result. A new hand choice can still earn a round."""
+    o = t.st["refine"]["options"]
+    n = int(t.p.summary_of(sel).get("particles") or 0) if sel is not None else 0
+    last = int(lr.get("n") or 0)
+    need = max(int(o["min_particles"]), math.ceil(o["grow"] * last))
+    new = sel is not None and sel.id != lr.get("select")
+    changed = new and n >= int(o.get("min_final", MIN_FINAL) or 0) and _choice_changed(t.p, sel, lr.get("select"))
+    template = t.d.get("route") == "template"
+    over = _final_selection(t, sel)
+    due = new and (n >= need or changed or (over and (template or n > last)))
+    if not template and sel is not None and (not new or due):
+        # A selection handed in directly (e.g. on a cluster lane) has no Class2D round to match.
+        c2 = t.job("class2d")
+        if c2 is not None and sel.params.get("source") != c2.id:
+            over = c2.status == "finished" and _collection_over(t)
+    return n, need, changed, due, over
+
+
 def _refine_live(t: _Tick, sel: Job | None, rf: Job):
     """Continuous refinement: one Refine3D job (live) that runs a round each time it is given a selection (params
     live_round {select, particles, n}): the newest selection once it holds grow x the particles of the last round's
-    (or the last one once the collection is over), on a full-size re-extraction of it with reextract_box_a. The job
+    (or any growth on the final selection), on a full-size re-extraction of it with reextract_box_a. The job
     starts each round from its best round's map, half maps and poses; particles selected since search first
     (search_new), each with a half set fixed by its uid; a worse round does not replace the best. The session only
     hands over the selections and the end (live_end) and keeps the pause in step."""
     s = t.st["refine"]
     o = s["options"]
-    _share_queued(t, "refine", rf, "three_d")
     lr = rf.params.get("live_round") or {}
-    c2 = t.job("class2d")
-    over = _collection_over(t) and c2 is not None and c2.status == "finished"
+    template = t.d.get("route") == "template"
+    n, need, changed, due, end = _refine_target(t, sel, lr)
     upd = {}
     why = None
     if sel is not None and sel.id != lr.get("select"):
-        n = int(t.p.summary_of(sel).get("particles") or 0)
-        last = int(lr.get("n") or 0)
-        need = max(int(o["min_particles"]), math.ceil(o["grow"] * last))
-        changed = _choice_changed(t.p, sel, lr.get("select")) and n >= int(o.get("min_final", MIN_FINAL) or 0)
-        final = over and sel.params.get("source") == c2.id and n > last
-        down = _chain_down(t)
-        if n < need and not final and not changed:
+        if not due:
             why = f"next round at a selection of {need:,} particles ({sel.name}: {n:,})"
-        elif down:
+        elif down := _chain_down(t):
+            end = False                           # hand over the final round before signalling the end
             why = f"next round on {sel.name} ({n:,} particles) waits for memory: {down}"
         elif not t.act("refine"):
             t.why("refine", None, pending=f"a round of {rf.name} on {sel.name} ({n:,} particles)")
@@ -4371,28 +4951,30 @@ def _refine_live(t: _Tick, sel: Job | None, rf: Job):
             t.note(f"Refine: {rf.name} - a new round on {sel.name} ({n:,} particles"
                    + (f", {parts.name} at full size" if parts is not sel else "")
                    + ("; your new class choice" if changed and n < need else "") + ")")
-    end = bool(over and sel is not None and lr.get("select") == sel.id)
+    end = end or _final_map_failed(t)
     if bool(rf.params.get("live_end")) != end:
         upd["live_end"] = end
     if upd:                                       # (only these keys: the running job's own writes since rf was read -
         t.p.set_params(rf, **upd)                 # its particles after a round - stay; a re-extraction comes between)
+    _share_queued(t, "refine", rf, "three_d")      # use this tick's live_end
     lv = t.p.summary_of(rf).get("live") or {}
     hist = lv.get("history") or []                # a round handed over that the job has not done yet (it reads its
     handed = bool(lr.get("select")) and (hist[-1].get("select") if hist else None) != lr.get("select")   # params
     # every LIVE_3D_POLL_S: still "waiting" a tick later) - stopped then, it would wait for the NEXT selection
-    wj = None if "live_round" in upd or handed else _yield_to(t, rf, lv, stages=MOVIE_STAGES + ("class2d",))
+    stages = MOVIE_STAGES + (("reconstruct",) if template else ("class2d",))
+    wj = None if "live_round" in upd or handed else _yield_to(t, rf, lv, stages=stages)
+    if t.d["gpu_yield"] and handed and lv.get("state") == "waiting_particles" and _local(rf):
+        # No round is computing yet. Its own full-size extraction may need this very slot.
+        wj = _gpu_waiter(t, [_full_extract(t)], rf.params.get("run_gpus") or [], local_only=True)
     if wj is not None:                           # between rounds, on the GPU a job of the session waits for
         mem = wj is t.mem_for
-        t.p.set_params(rf, live_yield=True, live_yield_mem=mem)
-        try:
-            from .scheduler import stop
-            stop(t.p, rf)
-        except (ValueError, PermissionError):
-            pass
-        t.note(f"Refine: {rf.name} makes room for {wj.name} ("
+        if not _release_round(t, rf, mem):
+            return
+        target = "the next reconstruction" if mem and wj.type == "Reconstruct" else _wait_name(t, wj)
+        t.note(f"Refine: {rf.name} makes room for {target} ("
                + ("waiting for host memory" if mem else "queued for its GPU") + "); it goes on from its best round "
                "when the next round is due")
-        t.why("refine", f"{rf.name} made room for {wj.name}: it goes on from its best round when the next round is "
+        t.why("refine", f"{rf.name} made room for {target}: it goes on from its best round when the next round is "
                         "due")
         return
     if rf.status == "queued":
@@ -4407,45 +4989,51 @@ def _refine_live(t: _Tick, sel: Job | None, rf: Job):
         why = (f"round {rd} waits: {lv['why']} (micrographs made again with a new gain estimate: the next 2D round's "  # 010",
                "selection has their particles again)" if lv.get("why") else       # with no re-extraction)
                f"round {rd} waits for {lv.get('waiting_for', '')} to finish")
+        full = _full_extract(t)
+        if full and full.status == "queued" and (wait := t.p.summary_of(full).get("gpu_wait")):
+            why += f" ({wait})" + _slot_help(wait)
+    elif end:
+        why = f"{rf.name} is finishing"
     elif lv.get("rounds") and why is None:
-        why = f"round {lv['rounds']} done {_ago_txt(lv.get('round_t'))}: waiting for a larger selection"
+        waiting = "the next reconstruction" if template else "a larger selection"
+        why = f"round {lv['rounds']} done {_ago_txt(lv.get('round_t'))}: waiting for {waiting}"
     t.why("refine", why)
 
 
 def _yielded_refine(t: _Tick, sel: Job | None, rf: Job):
     """A continuous refinement that made room on its GPU between rounds (live_yield): queued again as itself, going on
-    from its best round, once a round is due (the selection has grown grow x, or the last one after the collection);
-    meanwhile the card says what it waits for."""
-    o = t.st["refine"]["options"]
+    from its best round, once a round is due or the worker needs to finish after the collection."""
     lr = rf.params.get("live_round") or {}
-    c2 = t.job("class2d")
-    over = _collection_over(t) and c2 is not None and c2.status == "finished"
-    n = int(t.p.summary_of(sel).get("particles") or 0) if sel is not None else 0
-    last = int(lr.get("n") or 0)
-    need = max(int(o["min_particles"]), math.ceil(o["grow"] * last))
-    due = sel is not None and sel.id != lr.get("select") and (n >= need or (over and sel.params.get("source") == c2.id
-                                                                            and n > last)
-                                                              or (_choice_changed(t.p, sel, lr.get("select")) and
-                                                                  n >= int(o.get("min_final", MIN_FINAL) or 0)))
-    if not due and not (over and sel is not None and lr.get("select") == sel.id):
-        t.why("refine", f"{rf.name} made room on its GPU: next round at a selection of {need:,} particles"
-                        + (f" ({sel.name}: {n:,})" if sel is not None else ""))
+    template = t.d.get("route") == "template"
+    n, need, _, due, end = _refine_target(t, sel, lr)
+    full = _full_extract(t)
+    history = (t.p.summary_of(rf).get("live") or {}).get("history") or []
+    pending = not history or history[-1].get("select") != lr.get("select")
+    if template and pending and sel is not None and sel.id == lr.get("select"):
+        due = True                              # stopped before the worker completed its assigned snapshot
+    if full and pending:
+        if _busy(full):
+            t.why("refine", f"waiting for {full.name} ({full.status})")
+            return
+        due = due or full.status == "finished"     # finish the round already handed over
+    if not due and not end and not _final_map_failed(t):
+        reason = "waiting for the next reconstruction" if template else f"next round at a selection of {need:,} particles"
+        t.why("refine", f"{rf.name}: {reason}" + (f" ({sel.name}: {n:,})" if sel is not None else ""))
         return
     down = _mem_down(t, rf.type)
     if down:
         t.why("refine", f"{rf.name}'s next round waits for memory: {down}")
         return
     with t.acting("refine") as ok:               # (as 2D: a Pause since the tick read the file is not undone)
-        if ok:
-            t.p.set_params(rf, live_yield=False, live_end=False, live_paused=False, **_share_params(t.p, rf, "three_d"))
-            t.p.set_status(t.p.job(rf.id), "queued", {k: v for k, v in t.p.summary_of(rf).items()
-                                                      if k not in ("error", "hint")})
+        if ok and not _queue_live_round(t.p, rf, ("error", "hint"), **_share_params(t.p, rf, "three_d")):
+            return
     if not ok:
         t.why("refine", None, pending=f"start {rf.name} again")
         return
     t.confirm("refine", rf)                      # (a Stop pressed since act(): it is not started)
     rd = (t.p.summary_of(rf).get("live") or {}).get("best_round")
-    t.note(f"Refine: {rf.name} started again for its next round" + (f" - from its best round {rd}" if rd else ""))
+    purpose = "for its next round" if due else "to finish"
+    t.note(f"Refine: {rf.name} started again {purpose}" + (f" - from its best round {rd}" if rd else ""))
     return _refine_live(t, sel, t.p.job(rf.id))
 
 

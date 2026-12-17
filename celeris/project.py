@@ -2925,7 +2925,7 @@ class Project:
         name = dict(picks="picks", chunks="particles").get(PER_MOVIE[job.type])
         if name and os.path.isdir(os.path.join(job.path, name)):
             self.table(job, name).drop(movie_ids)
-        for name_ in ("decoys", "searched"):         # (tmfdr: a decoy search is made with its source)
+        for name_ in ("particles", "decoys", "searched"):  # TemplateMatch poses and decoys go with their picks
             if job.type == "TemplateMatch" and os.path.isdir(os.path.join(job.path, name_)):
                 self.table(job, name_).drop(movie_ids)
         if PER_MOVIE[job.type] == "micrographs":

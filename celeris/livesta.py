@@ -344,6 +344,13 @@ def tick(project: Project, log=print) -> list[str]:
 
 def _tick(project: Project, log) -> list[str]:
     t = _Tick(project, log)
+    # Older SPA sessions could leave a cancelled worker marked for resumption after switching to STA.
+    if ids := ls._yield_requests(t.jobs[t.jobs["status"] == "cancelled"]):
+        from .scheduler import HOLD
+        with HOLD, ls._locked(project):
+            if kind(project) == KIND:
+                for jid in ids:
+                    project.set_params(jid, live_yield=False)
     for k in STAGES:
         try:
             (_t_import if k == "tomo_import" else _t_stage)(t, k)

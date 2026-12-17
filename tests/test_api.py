@@ -315,3 +315,73 @@ def test_movie_chain_particles_and_export(tmp_path):
     star = prj.job(al.id).export("relion")
     assert os.path.exists(star) and "rlnAngleTilt" in open(star, encoding="utf-8").read()
     assert prj.latest("particles") == ex and prj.latest("poses").id == al.id
+
+
+@pytest.mark.parametrize("typ", ["Extract", "Class2D", "Refine3D"])
+def test_temporary_release_is_not_terminal(tmp_path, monkeypatch, typ):
+    from celeris import scheduler
+    p = Store(str(tmp_path / "p"))
+    j = p.new_job(typ, dict(live=True, live_yield=True), [])
+    p.set_status(j, "cancelled")
+    result = api.Project(p.root).job(j.id)
+    assert not result.done
+    assert scheduler.input_status(p)[j.id] == result.status == "suspended"
+    with pytest.raises(TimeoutError):
+        result.wait(timeout=-1, drive=False, log=False)
+    p.set_params(j, live_yield=False)
+    assert result.done
+    with pytest.raises(api.JobFailed):
+        result.wait(timeout=-1, drive=False, log=False)
+
+
+@pytest.mark.parametrize("stage", ["stopped", "replaced", "running"])
+def test_standalone_api_resolves_legacy_spa_release(tmp_path, stage):
+    from celeris import livesession, scheduler
+
+    p = Store(str(tmp_path / "p"))
+    old = p.new_job("Class2D", dict(live=True, live_yield=True), [])
+    p.set_status(old, "cancelled")
+    d = livesession.load(p)
+    d["stages"]["class2d"].update(job=None if stage == "replaced" else old.id,
+                                  state="stopped" if stage == "stopped" else "running")
+    livesession.save(p, d)
+    child = p.new_job("Select", dict(source=old.id), [old])
+    p.set_status(child, "queued")
+
+    project = api.Project(p.root)  # no dashboard or Live tick
+    result = project.job(old.id)
+    active = stage == "running"
+    expected = "suspended" if active else "cancelled"
+    assert result.status == scheduler.input_status(p)[old.id] == expected
+    assert project.jobs(status=expected)["id"].tolist() == [old.id]
+    with pytest.raises(TimeoutError if active else api.JobFailed):
+        result.wait(timeout=-1, log=False)
+    scheduler.next_job(p)
+    assert p.job(child.id).status == ("queued" if active else "failed")
+
+
+def test_wait_through_release(tmp_path, monkeypatch):
+    p = Store(str(tmp_path / "p"))
+    j = p.new_job("Extract", dict(live=True, live_yield=3), [])
+    p.set_status(j, "cancelled")
+    result = api.Project(p.root).job(j.id)
+
+    def finish(_):
+        p.set_params(j, live_yield=False)
+        p.set_status(j, "finished")
+
+    monkeypatch.setattr(api.time, "sleep", finish)
+    assert result.wait(timeout=5, drive=False, log=False) is result
+
+
+def test_suspended_job_is_listed_as_unfinished(tmp_path):
+    p = Store(str(tmp_path / "p"))
+    j = p.new_job("Extract", dict(live=True, live_yield=3), [])
+    p.set_status(j, "cancelled")
+    project = api.Project(p.root)
+    assert project.jobs(status="suspended")["id"].tolist() == [j.id]
+    assert project.latest("Extract", finished=False).id == j.id
+    p.set_params(j, live_yield=False)
+    assert project.jobs(status="cancelled")["id"].tolist() == [j.id]
+    with pytest.raises(LookupError):
+        project.latest("Extract", finished=False)

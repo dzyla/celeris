@@ -1958,29 +1958,11 @@ def _refresh(project: Project, job: Job, n: int, times: list):
 def _followed(project: Project, job: Job, src) -> Job | None:
     """The input this job runs beside (param follow): a MotionCtf / TomoReconstruct still running in another
     process."""
-    import socket
+    from .pipeline import follow_source
     if not job.params.get("follow"):
         return None
     up = src.mc if src.dim == 2 else src.tj
-    up = project.job(up.id)
-    if up.status != "running":
-        return None
-    if up.params.get("run_pid") == os.getpid() and up.params.get("run_host") == socket.gethostname():
-        return None
-    return up
-
-
-def _ended(project: Project, up: Job, dead_since: list) -> str:
-    from . import pipeline as pl
-    u = project.job(up.id)
-    st = u.status
-    if st == "running" and not project.is_running(u):
-        dead_since[0] = dead_since[0] or time.time()
-        if time.time() - dead_since[0] > pl.FOLLOW_DEAD_S:
-            return "failed"
-    else:
-        dead_since[0] = None
-    return st
+    return follow_source(project.job(up.id), job)
 
 
 def _wait_training(project: Project, job: Job, src, s: DenoiseSettings, up, log) -> list:
@@ -1993,11 +1975,11 @@ def _wait_training(project: Project, job: Job, src, s: DenoiseSettings, up, log)
             raise ValueError(f"{(src.mc if src.dim == 2 else src.tj).name} has nothing to denoise yet")
         return keys
     from . import pipeline as pl
-    dead = [None]
+    dead = None
     logged_wait = False
     while True:
+        st, dead = pl.follow_state(project, project.job(up.id), dead)
         keys = src.keys(live=True)
-        st = _ended(project, up, dead)
         if len(keys) >= want or st != "running":
             if not keys:
                 raise ValueError(f"{up.name} ended with nothing to denoise")
@@ -2013,10 +1995,10 @@ def _follow_loop(project: Project, job: Job, up: Job, src, do, log) -> tuple[str
     """Beside a running input (pipeline._follow's rules): what it has made, then what it adds, until it ends; this job
     ends as it did (stopped / failed: "stopped with" it, what is denoised kept, Resume goes on)."""
     from . import pipeline as pl
-    dead = [None]
+    dead = None
     log(f"[denoise] beside {up.name} (running): its items as they come; this job ends after it")
     while True:
-        st = _ended(project, up, dead)
+        st, dead = pl.follow_state(project, project.job(up.id), dead)
         ending = st != "running"
         keys = src.keys(live=not ending)
         pl._follow_note(project, [job], project.job(up.id), len(keys), 0, "ended" if ending else "running")
@@ -2028,7 +2010,7 @@ def _follow_loop(project: Project, job: Job, up: Job, src, do, log) -> tuple[str
             st = "finished"
             break
         time.sleep(pl.FOLLOW_POLL_S)
-    if st in ("cancelled", "failed", "deleted"):
+    if st != "finished":
         log(f"[denoise] {up.name} {'was stopped' if st == 'cancelled' else 'failed'}: this job stops too, what it "
             "has denoised kept")
         return (("cancelled", f"stopped with {up.name}") if st == "cancelled" else

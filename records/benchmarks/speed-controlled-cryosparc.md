@@ -1,5 +1,7 @@
 # cryoSPARC arm of the controlled speed comparison (addendum to records/benchmarks/speed-controlled.md)
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 Runs 2026-12-12 23:56 - 2026-12-13 01:05. Protocol: the section "Protocol" at the end of this page (written before the first timed job;
 revision B appended during arm A, before any arm-B job). Data: records/data/speed-controlled-cryosparc-2026-12.json
 (every job: times, conditions, counts; the Celeris control's steps and settings; the common tool's configurations and

@@ -1429,6 +1429,76 @@
     return -1;
   }
 
+  // ligands: the residues a model page shows beside the chains (kind LIGAND / SUGAR; ions too with ions = true; never
+  // waters), in trace order. A model with up to LIGANDS_SHOWN of them shows them all from the start (ligandsShown):
+  // a bound inhibitor is what one opens such a model to see; more (a glycan shell, a fragment screen) stay near the
+  // chosen residue until the Ligands box is ticked.
+  const LIGANDS_SHOWN = 50;
+  const isLigandKind = (k, ions = true) => k === LIGAND || k === SUGAR || (ions && k === ION);
+  function ligandResidues(T, kindsOf, ions = false) {
+    const k = kindsOf || kinds(T), out = [];
+    for (let r = 0; r < k.length; r++) if (isLigandKind(k[r], ions)) out.push(r);
+    return out;
+  }
+  function ligandsShown(T, kindsOf, saved = null, max = LIGANDS_SHOWN) {
+    if (saved === '1' || saved === true) return true;
+    if (saved === '0' || saved === false) return false;
+    const n = ligandResidues(T, kindsOf).length;
+    return n > 0 && n <= max;
+  }
+  // per chain its ligands, sugars and ions: {chain: [{ti, name, num, kind}]} (the chain bar's "L · 201 aa + YRE 301")
+  function chainLigands(T, kindsOf) {
+    const keys = (T.residues || {}).key || [], chain = (T.residues || {}).chain || [], k = kindsOf || kinds(T), out = {};
+    for (const r of ligandResidues(T, k, true)) {
+      const p = String(keys[r]).split(':'), c = chain[r] ?? p[0];
+      (out[c] = out[c] || []).push({ti: r, name: resName(keys[r]), num: p[1] || '', kind: k[r]});
+    }
+    return out;
+  }
+  // a chain's ligands as text: "YRE 301", "NAG 401, NAG 402 + 5 more"
+  function ligandText(list, max = 3) {
+    if (!list || !list.length) return '';
+    const s = list.slice(0, max).map(x => `${x.name} ${x.num}`).join(', ');
+    return list.length > max ? `${s} + ${list.length - max} more` : s;
+  }
+  // the sequence line's tail: what a chain holds besides the polymer residues its line shows (shown: a Set of the
+  // trace indices the polymer line has; null: every protein / nucleic residue counts as shown), so that nothing in the
+  // model is missing from the sequence viewer. {chain: [{ti, name, num, kind}]} in file order, waters too.
+  const WATERS_GROUPED = 20;
+  function chainTail(T, kindsOf, shown = null) {
+    const keys = (T.residues || {}).key || [], chain = (T.residues || {}).chain || [], k = kindsOf || kinds(T), out = {};
+    for (let r = 0; r < keys.length; r++) {
+      if (shown ? shown.has(r) : (k[r] === PROTEIN || k[r] === NUCLEIC)) continue;
+      const p = String(keys[r]).split(':'), c = chain[r] ?? p[0];
+      (out[c] = out[c] || []).push({ti: r, name: resName(keys[r]), num: p[1] || '', kind: k[r]});
+    }
+    return out;
+  }
+  // a tail as the cells the line draws: ligands and sugars first (with any residue the polymer line left out), then
+  // ions, then waters, each in file order; more than max waters are one cell {group: true, n, members, ti: the first}
+  // unless expanded
+  const tailRank = k => k === ION ? 1 : k === WATER ? 2 : 0;
+  function tailCells(list, expanded = false, max = WATERS_GROUPED) {
+    const L = (list || []).map((x, i) => [tailRank(x.kind), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(a => a[2]);
+    const w = L.filter(x => x.kind === WATER);
+    if (expanded || w.length <= max) return L;
+    return L.filter(x => x.kind !== WATER).concat([{ti: w[0].ti, name: w[0].name, num: '', kind: WATER, group: true, n: w.length, members: w.map(x => x.ti)}]);
+  }
+  // the chains with a tail and no polymer line (a chain of ligands, ions or waters only), in file order
+  function tailChains(tail, polymer) {
+    const has = new Set(polymer || []);
+    return Object.keys(tail || {}).filter(c => !has.has(c) && tail[c].length).sort((a, b) => tail[a][0].ti - tail[b][0].ti);
+  }
+  // a tail as text for the chain's chip: ligands by name ("YRE 301, 2 ions, 523 waters"), or counted (names false:
+  // "3 ligands, 1 ion")
+  function tailText(list, names = true, max = 3) {
+    if (!list || !list.length) return '';
+    const lig = list.filter(x => tailRank(x.kind) === 0), ni = list.filter(x => x.kind === ION).length, nw = list.length - lig.length - ni;
+    const n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
+    return [lig.length ? (names ? ligandText(lig, max) : n(lig.length, 'ligand')) : '', ni ? n(ni, 'ion') : '', nw ? n(nw, 'water') : '']
+      .filter(Boolean).join(', ');
+  }
+
   const ELEM = {C: '#c8c8c8', N: '#4f7dff', O: '#ff4a42', S: '#ffd53f', P: '#ff9f40', SE: '#ffa040', MG: '#6bdc6b', NA: '#a070ff', K: '#a070ff', CL: '#60e060', ZN: '#8a8ad0', FE: '#e07030', CA: '#6bdc6b', MN: '#b070c0', F: '#90e050', BR: '#b05030', I: '#a040c0'};
   // chains: no blue, red, yellow or orange (a stick's carbons take this colour next to N, O, S, P)
   const CHAIN = ['#46c2a8', '#c39bea', '#a9cf5a', '#ee9cb6', '#7fd6e8', '#d9c47a', '#7fd68a', '#b0a7f0', '#e8a67c', '#9ac3c9'];
@@ -2270,7 +2340,7 @@
     return Math.hypot(px - x0 - t * dx, py - y0 - t * dy);
   }
   return {PROTEIN, NUCLEIC, WATER, ION, SUGAR, LIGAND, kinds, segments, secondary, ribbon, CARTOON, CARTOON_MODERN, CARTOON_TUBE, CARTOON_STYLES, CARTOON_ALIASES, MODERN_QUALITY, cartoonOf, modernProfile, ribbonAnchor, ribbonLod, ribbonCaps, bridges, backboneLeft, CONTEXT, contextOf, contextFog, sticks, bondsNear, atomsByResidue, nearResidues, nearPoint,
-          gridOf, voxToBox, zoneWeights, colourZone, badResidues, residueProblems, problemWeight, problemCounts, modelProblems, PROBLEMS, LIMITS, MINOR, FIX_RULES, fixesFor, nextProblem, waterSites, waterBreaks, findResidue, residueColors, rangeOf, resName, hex, ELEM, CHAIN, RANGE, RAMP, scoreRamp: ramp,
+          gridOf, voxToBox, zoneWeights, colourZone, badResidues, residueProblems, problemWeight, problemCounts, modelProblems, PROBLEMS, LIMITS, MINOR, FIX_RULES, fixesFor, nextProblem, waterSites, waterBreaks, findResidue, LIGANDS_SHOWN, isLigandKind, ligandResidues, ligandsShown, chainLigands, ligandText, WATERS_GROUPED, chainTail, tailCells, tailChains, tailText, residueColors, rangeOf, resName, hex, ELEM, CHAIN, RANGE, RAMP, scoreRamp: ramp,
           environment, nearestAtom, ghost, restraintColor, polarRole, VDW, HEAVY_R, heavyRadius, clashNumber, clashLabel, clashPercentile, clashPercentileText, CLASHSCORE_PEERS, CLASH_POINTS, fogRange, fogAt,
           TRACE_W, octNormal, octDecode, bvhBuild, traceScene, tracePack, traceShapeKey, sameArray, sameAlpha, rayCapsule, rayTriangle, traceRay, placeLabels, segDist, frameXyz,
           shadowDirections, lightBasis,

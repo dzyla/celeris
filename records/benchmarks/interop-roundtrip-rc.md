@@ -1,5 +1,7 @@
 # Interoperability round trips at the release candidate (R18)
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 The three real-data arms of `interop-roundtrip-2026-12.md` run again, unchanged, with the release branch's code
 (the 0.4.0 release candidate d69c56e0b): same inputs, same arguments, same pass rules (the amended reconstruction rule included).
 Script `scripts/interop_roundtrip.py` at that commit; RELION 5.0.1 `relion_reconstruct` as the RELION oracle.

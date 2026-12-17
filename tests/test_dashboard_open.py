@@ -431,7 +431,7 @@ def test_asleep_no_previews_but_the_queue_and_live_ticks_go_on(tmp_path, monkeyp
         json.dump(dict(stages={}), fh)
     warmed, ticks, started = [], [], []
     monkeypatch.setattr(micview, "warm", lambda prj, budget_s=4.0: (warmed.append(time.time()), 0)[1])
-    monkeypatch.setattr(livesession, "tick", lambda prj, log=print: (ticks.append(time.time()), [])[1])
+    monkeypatch.setattr(livesession, "tick", lambda prj, log=print, **kw: (ticks.append(time.time()), [])[1])
 
     class Done:
         pid = 0

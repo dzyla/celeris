@@ -798,7 +798,7 @@ def install_into(prefix: str, source: str, build: Build, runner: Runner, uv: str
                  apple_silicon: bool = False, git: dict | None = None,
                  keep: bool = False, *, report: Callable[[str], None] = print) -> dict:
     """Install Celeris into prefix; returns the record, written with complete False (the caller sets True after the
-    GPU test). A failure raises InstallError and leaves no record or the old record with complete False. A build whose
+    device test). A failure raises InstallError and leaves no record or the old record with complete False. A build whose
     PyTorch index differs from the record's (a driver update, --gpu, --torch-index) reinstalls PyTorch from the new
     index; Celeris is then installed under the constraint pinning that PyTorch. apple_silicon: the survey found an
     M-series Mac (any build, also --gpu cpu): the environment gets the arm64 Python. An environment whose Python is not
@@ -899,7 +899,10 @@ def _install_env(prefix: str, build: Build, runner, uv: str, app: str, old: dict
             f.write(f"[install]\nconstraint = {pathlib.Path(os.path.abspath(constraint)).as_uri()}\n")
     runner.run(editable_command(prefix, uv), "Installing Celeris")
     if not keep:
-        write_build_env(prefix, build.env)
+        # The CPU wheel can still expose Metal. A missing or outdated NVIDIA driver
+        # needs only the installer's CPU check, never a lasting device override.
+        force_cpu = build.kind == "cpu" and build.code not in ("driver_old", "driver_missing")
+        write_build_env(prefix, {"CELERIS_DEVICE": "cpu"} if force_cpu else build.env)
     runner.run([py, "-I", "-c", "from celeris import terms; terms.record('installer')"], "Recording the licence")
     rec = {"source": "git" if git else "release", "version": version_now, "build": asdict(build), "complete": False,
            "created": old.get("created") or _now(), "updated": _now(), "made": list(old.get("made") or [])}

@@ -1,5 +1,7 @@
 # Refine3D at 153k particles: time, stages, map quality (2026-11-17 / 18)
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 Post-fix status (2026-11-27): the Refine3D quality numbers (153k without large_set, the subsets) predate the 2026-11-25
 refinement mask fix (1767a42a); not rerun (record postfix-rerun, section J). Its Celeris times were not re-measured on current code.
 

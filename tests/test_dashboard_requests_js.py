@@ -397,3 +397,86 @@ def test_lanes_refresh_reads_settings_again_after_a_write():
     return {concurrent, lanes: (await refresh).lanes};
     """)
     assert out == {"concurrent": 1, "lanes": ["saved"]}
+
+
+def test_map_frame_preference_and_extent():
+    result = _run((WEB / "viewframe.js").read_text(encoding="utf-8"), """
+    const f = module.exports;
+    const values = new Map([['celeris-v3-frame', 'invalid']]);
+    const storage = {getItem: k => values.get(k), setItem: (k, v) => values.set(k, v)};
+    const initial = f.read(storage);
+    f.save('box', storage);
+    const saved = f.read(storage);
+    f.save('tight', storage);
+    const denied = {getItem() { throw Error(); }, setItem() { throw Error(); }};
+    const fallback = f.read(denied);
+    f.save('box', denied);
+    return [initial, saved, values.get('celeris-v3-frame'), fallback, f.read(denied),
+      f.extent({shown_a: 159.4, box_a: 294.3}), f.extent({shown_a: 294.3, box_a: 294.3}), f.extent({})];
+    """)
+    assert result == ["particle", "box", "tight", "particle", "box", "showing 159 of 294 Å box",
+                      "showing 294 of 294 Å box", ""]
+
+
+def test_frame_change_refits_the_camera_but_a_same_frame_reload_keeps_zoom():
+    source = _between("volume.js", "    function frameHome(", "    const homeDist =")
+    out = _run(source, """
+    const st = {}, set = (rule, extent) => {
+      const head = {frame: {rule}, extent};
+      frameHome(head);
+      st.head = head;
+      return [st.home, !!st.zoomed];
+    };
+    const first = set('tight', 0.4);
+    st.zoomed = true;
+    return [first, set('tight', 0.5), set('box', 0.4), set('particle', 0.9)];
+    """)
+    assert out == [[0.6, False], [0.6, True], [1.9, False], [1.125, False]]
+
+
+def test_live_frame_switch_redraws_the_same_step():
+    source = ((WEB / "viewframe.js").read_text(encoding="utf-8")
+              + _between("dash.js", "const v3frame =", "// the viewer's corner:")
+              + _between("dash.js", "  const STAGES3D =", "    const P = await CelerisPlots.plotly(), T = THEME(), h = d.history")
+              + "  };")
+    out = _run(source, """
+    const values = new Map(), localStorage = {getItem: k => values.get(k), setItem: (k,v) => values.set(k,v)};
+    const nodes = {}, $ = key => nodes[key] ||= {}, name = '022', current = name, j = {type:'Refine3D'};
+    const strip = () => {}, esc = String, recolor = () => {}, cmapPicker = () => '';
+    let at3d = 0;
+    const urls = [], api = async url => {
+      if (url.includes('/live3d')) return {maps:['map.mrc'], updated:1, it:2, n_iter:3, stage:'refine', apix:3.066};
+      urls.push(url);
+      return {views:[], shown_a:url.includes('frame=box') ? 294.3 : 159.4, box_a:294.3};
+    };
+    await live3d();
+    const first = $('#l3d').innerHTML;
+    $('#l3frame').onchange({target:{value:'box'}});
+    await new Promise(resolve => setImmediate(resolve));
+    await live3d();
+    return [first, $('#l3d').innerHTML, urls];
+    """)
+    assert "showing 159 of 294 Å box" in out[0] and "showing 294 of 294 Å box" in out[1]
+    assert len(out[2]) == 2 and "frame=particle" in out[2][0] and "frame=box" in out[2][1]
+
+
+def test_job_frame_switch_reloads_the_picture_and_strip():
+    source = ((WEB / "viewframe.js").read_text(encoding="utf-8")
+              + _between("dash.js", "const v3frame =", "// the viewer's corner:")
+              + _between("inputs.js", "const snapUrl =", "const jobOf =")
+              + _between("dash.js", "function stillVolume(", "// a map's local-resolution map"))
+    out = _run(source, """
+    const values = new Map(), localStorage = {getItem: k => values.get(k), setItem: (k,v) => values.set(k,v)};
+    const urls = [], fetch = async url => { urls.push(url); return {ok:false}; };
+    const withProject = String, mapRole = String, basename = String, esc = String;
+    const volumeSrc = () => '', v3detail = () => 96, localresOf = () => null;
+    const j = {name:'022', id:22, type:'Refine3D'}, jobs = [j], menu = {};
+    const el = {querySelector: () => ({remove(){}}), addEventListener(){}};
+    const host = {querySelector: key => key === '#stillframe' ? menu : el};
+    stillVolume(host, j, [{path:'map.mrc'}], () => urls.push(mapViewsUrl('map.mrc', v3frame())));
+    menu.onchange({target:{value:'tight'}});
+    return urls;
+    """)
+    assert len(out) == 3 and "frame=particle" in out[0]
+    assert "snapshot?" in out[1] and "frame=tight" in out[1]
+    assert "mapviews?" in out[2] and "frame=tight" in out[2]

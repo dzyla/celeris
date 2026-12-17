@@ -2282,6 +2282,7 @@ Python: `prj.save_workflow(name, job)`, `cel.workflows()`, `prj.apply_workflow(n
     (correlation 1.000 with boxes extracted in Celeris, 0.00 with y flipped). Its 2D classification gave side and top
     views of β-galactosidase. relion_preprocess extracts its boxes at the coordinates rounded down (centres within
     0.03 px of these).
+    CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
 - **Extract particles** *Also write for* (`export`) writes RELION and / or cryoSPARC files at the end of the job.
 - Python: `prj.job(42).export("relion")` or `.export("cryosparc")`, for any job with particles or alignments. Import
   jobs write movies.star, Motion correction writes micrograph .star files, Pick writes coordinates, and particle and

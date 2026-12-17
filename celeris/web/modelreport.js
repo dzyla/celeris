@@ -1623,7 +1623,11 @@ async function mount(st, o) {
       Q('#mscolv').oninput = e => { sc.r = +e.target.value; scApply(); };
       scApply();
     } else if (Q('#mscol')) Q('#mscol').closest('.mvp-tog').hidden = true;
-    Q('#molig').onchange = e => ov.set({ligands: e.target.checked});
+    // ligands everywhere: the choice made here (remembered per browser), else on for a model with a few ligands /
+    // sugars (modelgeom ligandsShown: a bound inhibitor is not hidden away from the residue chosen)
+    const lig0 = !!(trace && GEO && GEO.ligandsShown) && GEO.ligandsShown(trace, GEO.kinds(trace), ls('celeris-mr-ligands'));
+    Q('#molig').checked = lig0; ov.set({ligands: lig0});
+    Q('#molig').onchange = e => { ov.set({ligands: e.target.checked}); if (e.isTrusted) ls('celeris-mr-ligands', e.target.checked ? '1' : '0'); };
     Q('#mowat').onchange = e => ov.set({waters: e.target.checked});
     // depth and focus (modelview.js fogRange / the front cut), remembered per browser
     const DEPTH0 = {fog: 100, from: 3, len: 16, front: 11};
@@ -1825,6 +1829,7 @@ async function mount(st, o) {
     if (denAuto) Q('#mozs').value = 'near';
     zoneSet();
     ov.focus(ti, geom ? {fly: fly === 'centre' ? false : fly} : undefined);
+    if (ov.reveal) ov.reveal(ti);                 // a ligand, sugar or ion: drawn from now on, Ligands ticked or not (modelview reveal)
     if (fly === 'centre' && ov.centre) ov.centre(ti);             // Space: centred on it, the zoom kept (Coot)
     if (i < 0) {                                  // a residue the report does not list (a water, an ion): the fields only
       const key = String(trace.residues.key[ti]).split(':');

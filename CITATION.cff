@@ -5,7 +5,7 @@ title: "Celeris: GPU cryo-EM processing in PyTorch"
 authors:
   - family-names: Zyla
     given-names: Dawid S.
-version: 0.4.1
+version: 0.4.2
 doi: 10.5281/zenodo.25214788
 identifiers:
   - type: doi

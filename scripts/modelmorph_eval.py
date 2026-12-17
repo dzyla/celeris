@@ -489,7 +489,7 @@ def tier_chain(a):
                                           shift_y_a=t[:, 1].numpy(), half=half.astype(np.uint8)), movie)
     prj.write_mrc(ref.out("map.mrc"), mean_o, a_out)
     prj.set_status(ref, "finished", dict(particles=n, resolution_a=filt, sym="C1"))
-    mj = prj.new_job("Modes3D", dict(n_modes=K, filter_res_a=filt, n_iter=a.iters, sym="C1", particles=ex.id, poses=ref.id,
+    mj = prj.new_job("Modes3D", dict(method="covariance", n_modes=K, filter_res_a=filt, n_iter=a.iters, sym="C1", particles=ex.id, poses=ref.id,
                                      mask=None, half_check=True), [ex, ref], f"K{K}_hinge")
     prj.write_mrc(mj.out("mean.mrc"), mean_o, a_out)
     prj.write_mrc(mj.out("mask.mrc"), mask_o, a_out)

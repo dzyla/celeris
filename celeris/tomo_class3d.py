@@ -30,7 +30,13 @@ leak one half's noise into the other's alignment); the class scores at fixed pos
 simulated states, poses off by 4 deg / 4 Å: classes as at fixed poses, angle error 4.0 -> 1.6 deg (1.4 deg with
 pooled references), position 4.0 -> 2.1 Å (tests/test_tomo_sta_fixes.py).
 
-Start: every particle in a random class (seed); RELION's random-subset start. A class falling below max(20, 0.5 %) of
+Start (init): "random" - every particle in a random class (seed); RELION's random-subset start. "variability" - the
+main directions of variability first, as class3d's variability start for single particles: min(K - 1, 4) components
+from a power iteration on the debiased second-moment operator of the whitened residuals against the consensus (no
+diagonal; Katsevich et al. 2015, Anden & Singer 2018), each particle's tilt images grouped so that they share one
+coordinate (tomo_modes.solve_tilts: covmodes with the moment fit's steps set to 0), the coordinates' posterior means
+turned into least-squares estimates with their noise (z / (1 - s^2), s^2 / (1 - s^2)) and cut into K classes by
+class3d's Gaussian mixture with per-row noise (mixture_starts), small classes refilled (reseed_small). A class falling below max(20, 0.5 %) of
 the particles is refilled from a random half of the largest (as Class3D's reseed_small) when another iteration follows to
 score it: the classes returned are always those of the last E-step.
 
@@ -59,6 +65,10 @@ from . import tomo_refine as tf
 
 @dataclass
 class TomoClass3DSettings:
+    # a job stored without `init` was made before the setting existed and started from random classes: it reads as
+    # "random" (jobspec.settings_as_stored; its run too, run_tomo_class3d)
+    STORED_ONLY = {"init": "random"}
+
     n_classes: int = 3                  # number of classes
     n_iter: int = 25                    # EM iterations at the fixed poses
     res_a: float = 0.0                  # finest resolution compared (Å; 0: twice the input refinement's, at least 3
@@ -68,6 +78,10 @@ class TomoClass3DSettings:
     mask: str = "auto"                  # where the classes are compared: "auto" (the input refinement's mask.mrc, else
                                         # the sphere), "none" (the sphere), or a MaskCreate job / .mrc (a focus mask)
     seed: int = 0                       # random start (each particle in a random class)
+    init: str = "random"                # "random" (default) assigns each particle to a random class using seed.
+                                        # "variability" fits a mixture to the particles' covariance coordinates.
+                                        # It helped on simulations, but on EMPIAR-10164 only random reproduced the
+                                        # third class in both half sets (80-83 s vs 136-161 s, wiki tomoclass3d).
     local_step_deg: float = 0.0         # > 0: a local search of each particle's pose under every class from the third
                                         # iteration on (TomoRefine3D's grid: in-plane and out-of-plane turns of this
                                         # step about the class's current pose x 3 x 3 x 3 origins), the class score its
@@ -95,6 +109,7 @@ def tomo_class3d_job(project, stacks, s: TomoClass3DSettings, label: str = ""):
         raise ValueError("n_classes: at least 2")
     ab.symmetry_ops(s.sym)
     check_local(s)
+    check_init(s)
     ej = tf.extraction_of(project, pj)
     from .tomo_refine import mask_input             # (a mask job named by number: an input, waited for)
     ins = [pj] + [m for m in mask_input(project, s.mask) if m.id != pj.id]
@@ -137,9 +152,42 @@ LOCAL_FROM = 2          # the local search starts at this iteration's E-step (0-
                         # random start are mixtures, and poses searched against them only follow the mixture
 
 
+INITS = ("random", "variability")
+
+
+def check_init(s) -> None:
+    if str(getattr(s, "init", "random") or "random") not in INITS:
+        raise ValueError(f"init {s.init!r}: one of {', '.join(INITS)}")
+
+
+def variability_start(S, q0: int, q1: int, K: int, res_a: float, b: int, cmask, diameter_a: float, sym: str,
+                      seed: int, dev, log=print) -> tuple:
+    """Starting labels (q1 - q0,) of particles q0..q1 from their coordinates on min(K - 1, 4) directions of
+    variability (module docstring), and a summary."""
+    from .class3d import mixture_starts, reseed_small
+    from .tomo_modes import solve_tilts
+    n_comp = max(1, min(K - 1, 4))
+    r = solve_tilts(S, np.arange(q0, q1), b, diameter_a or 0.8 * S.box_a, 0, dev, n_comp=n_comp, filter_res_a=res_a,
+                    n_iter=0, sym=sym, mask=cmask, seed=seed, log=lambda *a: None, holdout=0.0, refit=False)
+    # least-squares coordinates and their noise variance per component, z / (1 - s^2) and s^2 / (1 - s^2) (statepath's
+    # unshrink): exact for one component; with several, the particle's projected components need not be orthogonal
+    # (its missing wedge) and the joint estimate (I - S)^-1 z uses the off-diagonal posterior covariance the solve
+    # does not keep - a per-component approximation, used here only to seed the mixture (s^2 capped at 0.95)
+    s2 = r["z_var"].double().clamp(1e-6, 0.95)
+    zc = r["z"].double() / (1 - s2)
+    nv = s2 / (1 - s2)
+    sd = zc.std(0).clamp_min(1e-12)
+    Z, nvar = (zc / sd).float(), (nv / sd ** 2).float()
+    lab, cen, info = mixture_starts(Z, nvar, K, seed + 17, log=lambda m: log(m.replace("[class3d]", "[tomo class3d]")))
+    lab = reseed_small(Z, lab, cen, S.half[q0:q1], log=lambda m: log(m.replace("[class3d]", "[tomo class3d]")))
+    info.update(components=n_comp, sd_rel=[round(float(x) / max(float(r["mean_norm"]), 1e-30), 5) for x in r["sd"]],
+                seconds=r["seconds"])
+    return lab.cpu(), info
+
+
 def classify(S, n_classes: int, n_iter: int, res_a: float, sym: str = "C1", diameter_a: float = 0.0,
              mask: torch.Tensor | None = None, seed: int = 0, dev=None, log=print, half: int | None = None,
-             local_step_deg: float = 0.0, local_offset_a: float = 0.0) -> dict:
+             local_step_deg: float = 0.0, local_offset_a: float = 0.0, init: str = "random") -> dict:
     """EM over n_classes maps at the particles' fixed poses (module docstring). mask: (c, c, c) at the stacks' box
     (None: the sphere). half 0 / 1: that half set's particles alone. local_step_deg > 0: from iteration LOCAL_FROM
     on, each particle's pose under each class searched on TomoRefine3D's local grid about that class's current pose
@@ -178,7 +226,12 @@ def classify(S, n_classes: int, n_iter: int, res_a: float, sym: str = "C1", diam
     n = q1 - q0
     rng = np.random.default_rng(seed)
     g = torch.zeros((n, K))
-    g[torch.arange(n), torch.as_tensor(rng.integers(K, size=n))] = 1.0
+    start_info = None
+    if init == "variability":
+        lab0, start_info = variability_start(S, q0, q1, K, res_a, b, cmask, diam, sym, seed, dev, log=log)
+        g[torch.arange(n), lab0.long()] = 1.0
+    else:
+        g[torch.arange(n), torch.as_tensor(rng.integers(K, size=n))] = 1.0
     kmax = min(b / 2 - 1, box_a / res_a + 4)
     sym_after = len(ops) > 1
     beta = ab.posterior_scale()
@@ -209,7 +262,8 @@ def classify(S, n_classes: int, n_iter: int, res_a: float, sym: str = "C1", diam
         log(f"[tomo class3d] local search from iteration {LOCAL_FROM + 1}: {J} rotations of {local_step_deg:g}° x "
             f"{Sn} origins {ds:.2f} Å apart, origins within {lim:.1f} Å of the input's")
     log(f"[tomo class3d] {n:,} particles, {K} classes at fixed poses, compared to {res_a:.1f} Å (box {b} at "
-        f"{apix:.2f} Å), random start (seed {seed})")
+        f"{apix:.2f} Å), " + (f"variability start: classes {' / '.join(f'{int(v):,}' for v in g.sum(0))}"
+                              if init == "variability" else f"random start (seed {seed})"))
     for it in range(n_iter):
         # ---- M-step: the class maps from the posteriors (both half sets), references in the mask
         def class_refs(a0, a1):
@@ -316,7 +370,7 @@ def classify(S, n_classes: int, n_iter: int, res_a: float, sym: str = "C1", diam
                 cls = g.argmax(1)
                 sizes = torch.bincount(cls, minlength=K)
         cls_prev = cls
-    out = dict(post=g, cls=g.argmax(1).numpy(), b=b, history=history, maps=maps, mask=cmask)
+    out = dict(post=g, cls=g.argmax(1).numpy(), b=b, history=history, maps=maps, mask=cmask, start=start_info)
     if local:                                  # every particle at its class's pose (outside the half: S's own)
         cl = torch.as_tensor(out["cls"])
         Mp, off = S.Mp.clone(), S.off.clone()
@@ -457,6 +511,7 @@ def run_tomo_class3d(project, job, log=print) -> dict:
     job = project.job(job)
     s = settings_of(job, TomoClass3DSettings)
     check_local(s)
+    check_init(s)
     t0 = time.time()
     dev = gpu.default()
     pj = project.job(job.params["stacks"])
@@ -478,7 +533,8 @@ def run_tomo_class3d(project, job, log=print) -> dict:
             mask = torch.as_tensor(map_to_box(v, ap, S.c, S.apix)).float()
             log(f"[tomo class3d] comparison mask {project.rel(p)}")
     loc = dict(local_step_deg=float(getattr(s, "local_step_deg", 0.0) or 0.0),
-               local_offset_a=float(getattr(s, "local_offset_a", 0.0) or 0.0))
+               local_offset_a=float(getattr(s, "local_offset_a", 0.0) or 0.0),
+               init=str(job.params.get("init") or "random"))      # (stored without init: made before it, random)
     out = classify(S, s.n_classes, s.n_iter, res_a, s.sym, s.diameter_a, mask, s.seed, dev, log=log, **loc)
     cls, post = out["cls"], out["post"]
     repro = None
@@ -544,7 +600,8 @@ def run_tomo_class3d(project, job, log=print) -> dict:
     summ = dict(**S.duplicates, classes=s.n_classes, class_table=table, class_history=out["history"], particles=int(S.n),
                 res_compared_a=round(res_a, 2), sym=s.sym, apix=round(apix, 4), box=c,
                 iterations=len(out["history"]), seconds=round(time.time() - t0, 1),
-                **({"local_search": local_rec} if local_rec else {}),
+                **({"local_search": local_rec} if local_rec else {}), init=loc["init"],
+                **({"variability_start": out["start"]} if out.get("start") else {}),
                 map=project.rel(job.find("map.mrc")) if job.find("map.mrc") else None)
     if edge_warn:
         summ.setdefault("warnings", []).extend(edge_warn)

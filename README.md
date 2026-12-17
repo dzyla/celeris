@@ -163,6 +163,8 @@ record (mostly each program's defaults); it describes those conditions only, and
 more from any of these programs by tuning. We are glad to correct a comparison whose settings the developers of these
 programs consider unfair.
 
+CryoSPARC v5.0.6 (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 | Measurement | Celeris | Other program | Conditions |
 | :-- | :-- | :-- | :-- |
 | 3D refinement at default settings, nine EMPIAR sets selected by a pre-specified protocol | On the six sets not used to select the defaults (each was refined at them during development, so they are not held out in the strict sense): a higher score than cryoSPARC NU refinement on all five compared (by 0.004–0.107 in median score), and than RELION with a solvent mask (Blush where it scored higher) on four of six, within the threshold on two | cryoSPARC v5.0.6 NU refinement; RELION 5.0.1 at its GUI defaults (Celeris higher on all six) and with a solvent mask; on EMPIAR-10309, a development set, RELION with a solvent mask scored higher (median 0.325 against 0.270) | Same deposited particles, 30-Å start map and symmetry, three seeds each; score = mean map-model FSC from 1.25 times the deposited resolution to that resolution; on the sixth set cryoSPARC's import omitted the optics group's aberration terms, so it was not compared; 10–46 min per refinement on one RTX 4500 Ada GPU ([record](records/benchmarks/heldout-refine-rc-2026-12.md)) |
@@ -263,7 +265,7 @@ where each version's own DOI is listed; also in [CITATION.cff](CITATION.cff), Gi
   author  = {Zyla, Dawid S.},
   title   = {Celeris: GPU cryo-EM processing in PyTorch},
   year    = {2026},
-  version = {0.4.1},
+  version = {0.4.2},
   doi     = {10.5281/zenodo.25214788},
   url     = {https://github.com/dzyla/celeris}
 }

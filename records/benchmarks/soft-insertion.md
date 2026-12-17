@@ -16,9 +16,11 @@ refinement with one soft final iteration, from the same inputs and settings.
 ## Conditions
 
 - Real sets: eleven sets from ten EMPIAR entries (data file, key `real`: six on a workstation with one RTX PRO 4000
-  Blackwell per arm, five on the cluster with one RTX 4500 Ada per arm), each from a start map alone (global search
-  first) except EMPIAR-10291 (a previous refinement's poses and half maps). The workstation sets include those on which
-  Refine3D's settings were developed (EMPIAR-10081, -10204, -10288).
+  Blackwell per arm, five on the cluster with one RTX 4500 Ada per arm). The workstation sets started from a start map
+  alone (global search first), except EMPIAR-10291 (a previous refinement's poses and half maps); the five cluster sets
+  continued each project's previous refinement from its poses and map with that project's own settings (data file,
+  `real.cluster.start`; this line first said that every set but EMPIAR-10291 started from a map alone). The workstation
+  sets include those on which Refine3D's settings were developed (EMPIAR-10081, -10204, -10288).
 - Score: map-model FSC of a model docked once by FitModel into the plain arm (a fit in the mirrored map mirrored back),
   mean over the band, in the model's mask and in the plain arm's solvent mask; the same model, placement and masks
   for every arm of a set.

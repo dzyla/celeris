@@ -182,7 +182,7 @@ def model_case(root, cif, res=8.0, n=30000, bootstrap=30, log=print, **settings)
                                            half=half), movie)
     prj.write_mrc(ref.out("map.mrc"), mean, me.APIX)
     prj.set_status(ref, "finished", dict(particles=n, resolution_a=res))
-    mj = prj.new_job("Modes3D", dict(n_modes=1, filter_res_a=res, particles=ex.id, poses=ref.id, mask=None,
+    mj = prj.new_job("Modes3D", dict(method="covariance", n_modes=1, filter_res_a=res, particles=ex.id, poses=ref.id, mask=None,
                                      half_check=True), [ex, ref], "hinge")
     prj.write_mrc(mj.out("mean.mrc"), mean, me.APIX)
     prj.write_mrc(mj.out("mode_01.mrc"), u, me.APIX)

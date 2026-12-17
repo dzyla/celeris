@@ -111,6 +111,9 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
         if fj is not None and fam.get("pick"):          # the page sees a threshold change (and when it is applied)
             fam["pick"].update(threshold_rev=int(fj.params.get("threshold_rev") or 0),
                                threshold_applied=int((fj.params.get("threshold_applied") or {}).get("rev", 0)))
+            if fj.type == "DeepPick" and fj.status == "running":
+                from .webapp_jobs import live_pick_progress
+                fam["pick"]["prog"] = live_pick_progress(fj, prj.summary_of(fj))
         d = mic_rows_since(prj, j, since or None)
         # the folder the rows are read from (data/NNN/Stats of the chain's MotionCtf): a page with no rows for a job
         # whose summary counts micrographs says which files are missing
@@ -607,7 +610,12 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
 
     _snap_mem = collections.OrderedDict()
 
-    def _snapshot(ref: str, file: str | None = None, px: int = 150):
+    def _still_key(side, info):
+        """A new crop or frame description invalidates both the picture and its reported extent."""
+        import hashlib
+        return hashlib.sha1(_frame_opts((side, info)).encode()).hexdigest()[:12]
+
+    def _snapshot(ref: str, file: str | None = None, px: int = 150, frame: str = "particle"):
         """(PNG, info) of a job's map or class map (file: another of its volumes, absolute path), cached in the job's own
         data folder (data/NNN/snapshots/, the map file's name and time in the name; in memory when that folder cannot be
         written)."""
@@ -622,14 +630,12 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
         if f is None:
             raise HTTPException(404, f"{j.name} has no map")
         st_ = os.stat(f)
-        from .viewframe import frame_of
-        fr = frame_of(prj, f)                          # the particle frame, as the 3D viewer's default
-        side = None if fr is None else fr["side_a"]
-        fk = "" if side is None else f"f{side:g}"
+        side, fr = _frame(prj, f, frame)
+        fk = _still_key(side, fr)
         # the surface rule in the key (gallery.SURFACE_RULE): a snapshot drawn under an earlier default level is drawn again
         from .gallery import SURFACE_RULE
-        base = f"{os.path.splitext(os.path.basename(f))[0]}_{k}{f'p{px}' if px != 150 else ''}{fk}"
-        key = f"{base}_{st_.st_mtime_ns}_{st_.st_size}_r{SURFACE_RULE}"
+        base = f"{os.path.splitext(os.path.basename(f))[0]}_{k}{f'p{px}' if px != 150 else ''}"
+        key = f"{base}_{fk}_{st_.st_mtime_ns}_{st_.st_size}_r{SURFACE_RULE}"
         from .access import cache_path                 # (a view-only server's: its own folder, access.cache_path)
         d = cache_path(os.path.join(j.data_path, "snapshots"))
         png, js = os.path.join(d, key + ".png"), os.path.join(d, key + ".json")
@@ -643,6 +649,7 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
             with pinned(prj.root, f) as fp:          # (the file checked is the file read: filesend.check_open)
                 data, info = map_snapshot(fp, px=px, frame_a=side)
             info["file"] = os.path.basename(f)
+            info["frame"] = dict(fr, box_a=info["box_a"], shown_a=info["shown_a"])
             pre = f"class{int(k):02d}_" if k else ""
             info.update(mask=bool(j.find(pre + "mask.mrc")), job=j.name, cls=k, path=prj.rel(f))
             out = (data, info)
@@ -661,14 +668,18 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
             _snap_mem.popitem(last=False)
         return out
 
+    def _picture(data, info):
+        return Response(data, media_type="image/png", headers={
+            "Cache-Control": "max-age=3600", "X-Celeris-Frame": info["frame"]["rule"],
+            "X-Celeris-Box-A": str(info["box_a"]), "X-Celeris-Shown-A": str(info["shown_a"])})
+
     @app.get("/api/project/snapshot")
-    def project_snapshot(ref: str, px: int = 150):
+    def project_snapshot(ref: str, px: int = 150, frame: str = "particle"):
         """A picture of a job's map ("job" or "job:class"): its surface from the front and tilted (input cards; px up to 320: the job page's still picture)."""
         try:
-            data, _ = _snapshot(ref, px=int(min(max(px, 150), 320)))
+            return _picture(*_snapshot(ref, px=min(max(px, 150), 320), frame=frame))
         except (ValueError, KeyError, OSError) as e:
             raise HTTPException(404, str(e))
-        return Response(data, media_type="image/png", headers={"Cache-Control": "max-age=3600"})
 
     @app.get("/api/project/classpreview")
     def project_classpreview(job: int):
@@ -721,7 +732,7 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
         return JSONResponse(masks(_prj()))
 
     @app.get("/api/project/masksnapshot")
-    def project_masksnapshot(ref: str, path: str = "", px: int = 150):
+    def project_masksnapshot(ref: str, path: str = "", px: int = 150, frame: str = "particle"):
         """A picture of a job's mask, as /api/project/snapshot of its map. path: one of the job's masks in the catalog
         (a class's, a Sharpen job's); empty: the file the job number stands for in a mask setting (jobs.load_mask)."""
         from .jobinputs import parse_ref
@@ -737,16 +748,15 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
                 f = j.find("mask.mrc") or j.find("sharpen_mask.mrc")
                 if f is None:
                     raise KeyError(f"{j.name} has no mask")
-            data, _ = _snapshot(ref, f, px=int(min(max(px, 150), 320)))
+            return _picture(*_snapshot(ref, f, px=min(max(px, 150), 320), frame=frame))
         except (ValueError, KeyError, OSError) as e:
             raise HTTPException(404, str(e))
-        return Response(data, media_type="image/png", headers={"Cache-Control": "max-age=3600"})
 
     @app.get("/api/project/mapinfo")
-    def project_mapinfo(ref: str):
+    def project_mapinfo(ref: str, px: int = 150, frame: str = "particle"):
         """The map behind a snapshot: file, box, pixel size, the level shown, whether a mask is there."""
         try:
-            return _snapshot(ref)[1]
+            return _snapshot(ref, px=min(max(px, 150), 320), frame=frame)[1]
         except (ValueError, KeyError, OSError) as e:
             raise HTTPException(404, str(e))
 
@@ -949,7 +959,7 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
         return dict(id=j.id, name=j.name, reused=False)
 
     @app.get("/api/project/classes")
-    def project_classes(job: str, sort: str = "size"):
+    def project_classes(job: str, sort: str = "size", frame: str = "particle"):
         """The classes of a Class2D / HeteroRefine / Class3D job (or of a Select job's source) for the gallery:
         image(s) per class (PNG data URIs), particles, resolution, a Class2D's predicted quality (classquality.py:
         kept with the job, an older job's computed on this first request); and which are chosen if it is a Select.
@@ -957,7 +967,7 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
         from .gallery import class_gallery
         prj = _prj()
         with _bad_request(ValueError, KeyError), prj.reading():    # (reads only: each job row once, one connection)
-            return class_gallery(prj, job, sort=sort)
+            return class_gallery(prj, job, sort=sort, frame=frame)
 
     _views_cache = collections.OrderedDict()
 
@@ -969,18 +979,16 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
 
     @app.get("/api/project/mapviews")
     @webtasks.endpoint(what="drawing the map's projections", scope=_scope)
-    def project_mapviews(path: str):
+    def project_mapviews(path: str, frame: str = "particle"):
         """Projections and central sections of a map of the project (gallery.map_views), for the job page; kept in
         memory and in the map's job's data folder (data/NNN/snapshots/, by the map's time and size: 1.3 s for a
         Refine3D map on a Windows drive)."""
         from .gallery import map_views
-        from .viewframe import frame_of
         prj = _prj()
         full = _in_project(prj, path)
         st_ = os.stat(full)
-        fr = frame_of(prj, full)                     # the particle frame: every iteration / run of these particles alike
-        side = None if fr is None else fr["side_a"]
-        fk = "t" if side is None else f"f{side:g}"
+        side, fr = _frame(prj, full, frame)
+        fk = _still_key(side, fr)
         key = (full, st_.st_mtime_ns, st_.st_size, fk)
         if key not in _views_cache:
             d = _job_data(prj, full, "snapshots")
@@ -994,8 +1002,7 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
                 with pinned(prj.root, full) as fp:   # (the file checked is the file read: filesend.check_open)
                     got = map_views(fp, frame_a=side)
                 got["name"] = os.path.basename(full)
-                if fr is not None:
-                    got["frame"] = dict(rule="particle", diameter_a=fr["diameter_a"] or None, source=fr["source"])
+                got["frame"] = dict(fr, box_a=got["box_a"], shown_a=got["shown_a"])
                 if fn:
                     try:
                         os.makedirs(d, exist_ok=True)
@@ -1060,7 +1067,7 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
         if fr is None:
             return ""
         side, info = fr
-        return f"|frame:{info.get('rule')}:{side if side is None else round(float(side), 1)}:{info.get('diameter_a')}"
+        return f"|frame:{side}:" + json.dumps(info, sort_keys=True)
 
     def _frame(prj, full, frame="particle", side=0.0):
         from .viewframe import choose
@@ -1162,7 +1169,7 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
         """Maps for the viewer's comparison (gallery.compare_payload): paths = the maps' project paths, one per line
         (up to gallery.MAX_COMPARE; diff=1: two, A and B); frames=1: a motion's frames for volume.js loadFrames (up to
         gallery.MAX_FRAMES, size up to 384 within gallery.FRAME_VOXELS); cached like /api/project/volume. frame /
-        side: as /api/project/volume (the first map's job decides the particle frame)."""
+        side: as /api/project/volume (use the largest particle frame on the first map's grid)."""
         from . import gallery
         prj = _prj()
         fulls = [_in_project(prj, p) for p in paths.splitlines() if p.strip()]
@@ -1176,6 +1183,11 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
             size = max(48, min(int(size), 256))
         sm = None if smooth < 0 else bool(smooth)
         fr = _frame(prj, fulls[0], frame, side)
+        if frame == "particle" and not frames:
+            for other in fulls[1:]:
+                candidate = _frame(prj, other)
+                if (candidate[0] or 0) > (fr[0] or 0):
+                    fr = candidate
         with _bad_request(ValueError):
             data = _cached_payload(prj, fulls, f"cmp|{size}|{int(dust)}|{sm}|{int(diff)}{_frame_opts(fr)}",
                                    "diff_" if diff else "cmp_",
@@ -1224,9 +1236,8 @@ def add_routes(app, *, _bad_request, _in_project, _job, _kick, _prj, _rows, _sco
         volume][, uint8 mask]) - see gallery.volume_payload; cached (_volume), sent gzip-encoded. preview=1: the quick
         coarse payload of the same map, or 204 when it would not help (the full payload is made already, or the map is
         small enough to read whole at once). crop=0: the whole box, not the particle's cube (the shift preview).
-        frame: particle (default: a cube fixed in Å from the particle size the job used, viewframe.py - the same for
-        every iteration, class and run of these particles) / tight (around this map's density; side > 0: the side in
-        Å this view kept from its first map) / box (the whole box); the header's frame says which was used.
+        frame: particle (default: the mask or current 3D sphere with a margin, viewframe.py) / tight (around this
+        map's density; side > 0: the side in Å this view kept from its first map) / box (the whole box); the header's frame says which was used.
         bfac / lowpass: the Studio's display-only sharpening (B, A^2) and low-pass (A) of the shown map (the file is not
         changed; the header's filter says it). dust_level: the level the view draws (map units), dust hidden as at
         that level (default: the clean level's; the header's dust_level says it)."""

@@ -5,6 +5,7 @@
 
 """celeris doctor: the device Celeris uses and a short real workload on it (the installer's last step; run any time)."""
 import argparse
+import errno
 import json
 import os
 import re
@@ -58,9 +59,38 @@ def _rel(got, ref) -> float:
     return float((got - ref).abs().max() / ref.abs().max().clamp_min(1e-30))
 
 
+def _device_error(result: dict, error: Exception):
+    """Keep temporary failures distinguishable after translating the backend error."""
+    result["problem"], result["fix"] = _explain(error)
+    message = str(error).lower()
+    if "busy" in message or "temporarily unavailable" in message:
+        result.update(problem="The GPU is busy or unavailable.", fix="Try again when the GPU is free.", retryable=True)
+    elif "timed out" in message or "timeout" in message:
+        result.update(problem="The GPU check timed out.", fix="Try again when the GPU is free.", retryable=True)
+    elif isinstance(error, MemoryError) or "out of memory" in message or type(error).__name__ == "OutOfMemoryError":
+        result["retryable"] = True
+    elif (getattr(error, "errno", None) in (errno.ENOMEM, errno.EMFILE, errno.ENFILE, errno.EAGAIN, errno.ENOSPC)
+          or getattr(error, "winerror", None) in (8, 14, 1450, 1455)
+          or any(s in message for s in ("paging file", "paging-file", "winerror 1455",
+                                        "not enough memory", "cannot allocate memory", "too many open files",
+                                        "insufficient system resources", "no space left on device",
+                                        "failed to map segment"))):
+        result.update(problem="The device check ran out of system resources.",
+                      fix="Free memory or disk space and try again.", retryable=True)
+    else:
+        # Only a known loader or build incompatibility justifies remembering
+        # CPU. In particular an unknown startup error may disappear next time.
+        loader = isinstance(error, (ImportError, OSError)) and (
+            getattr(error, "winerror", None) in (126, 127, 193) or any(s in message for s in (
+                "dll load failed", "cannot open shared object file", "undefined symbol", "library not loaded",
+                "symbol not found", "incompatible architecture", "wrong elf class")))
+        if not loader and not any(s in message for s in ("no kernel image is available", "not compiled with")):
+            result["retryable"] = True
+
+
 def _explain(e: Exception) -> tuple[str, str]:
     msg = str(e).lower()
-    if "out of memory" in msg or type(e).__name__ == "OutOfMemoryError":
+    if isinstance(e, MemoryError) or "out of memory" in msg or type(e).__name__ == "OutOfMemoryError":
         return "The GPU ran out of memory.", "Close other programs that use the GPU, then try again."
     return ("The GPU driver and the installed PyTorch build do not work together.",
             "Run install again; if it still fails, update the GPU driver first. " + PIP_ANY)
@@ -353,7 +383,7 @@ def check(device: str | None = None) -> dict:
                 getattr(torch, str(dev).split(":")[0]).synchronize()
             errs = (_rel(f, torch.fft.fft2(x)), _rel(m, a @ b))
         except Exception as e:
-            r["problem"], r["fix"] = _explain(e)
+            _device_error(r, e)
             if r["kind"] == "cuda" and not gpu.cuda_works():  # (forced CUDA with an unusable driver)
                 old = driver_problem(r["driver"], torch.version.cuda, _nvidia_gpus() if r["driver"] else [])
                 if old[0]:
@@ -364,7 +394,7 @@ def check(device: str | None = None) -> dict:
             else:
                 r["problem"], r["fix"] = WRONG, WRONG_FIX
     except Exception as e:
-        r["problem"], r["fix"] = _explain(e)
+        _device_error(r, e)
     r["seconds"] = round(time.perf_counter() - t0, 2)
     return r
 

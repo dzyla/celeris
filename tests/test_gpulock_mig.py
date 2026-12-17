@@ -84,8 +84,10 @@ def smi(tmp_path, monkeypatch):
               "HIP_VISIBLE_DEVICES", "ROCR_VISIBLE_DEVICES"):
         # (CELERIS_MIG_PICKED: gpu.settle_slices sets it in os.environ when the backend first starts in this process on
         # a machine with /dev/nvidia-caps - here from the fake MIG table - and queue_gpus then ignores
-        # CUDA_VISIBLE_DEVICES in every later test; delenv makes the test's undo remove it)
-        monkeypatch.delenv(k, raising=False)
+        # CUDA_VISIBLE_DEVICES in every later test. setenv first: delenv of a variable that is not set records
+        # nothing, so a value set later in the test would outlive it)
+        monkeypatch.setenv(k, "")
+        monkeypatch.delenv(k)
     monkeypatch.setenv("CELERIS_AMD_SYSFS", str(tmp_path / "no_amd"))
     gpulock._checked.clear()
     scheduler._nvidia_index.cache_clear()

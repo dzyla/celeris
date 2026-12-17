@@ -107,6 +107,43 @@ def test_resume_preserves_sieve_basis_after_picks_are_written(tmp_path, monkeypa
         assert row["picks"] == n_kept
 
 
+@pytest.mark.parametrize("after_poses", [False, True])
+def test_interrupted_pose_write_leaves_no_completed_micrograph(tmp_path, monkeypatch, after_poses):
+    prj, _, job, (mid,) = _tm_project(tmp_path, H=64, W=64)
+    result = _result([(25., 25.)], [9.], [12.], [0.])
+    append = ShardedTable.append
+
+    def interrupt(table, movie, cols, **kwargs):
+        if os.path.basename(table.path) != "particles":
+            return append(table, movie, cols, **kwargs)
+        if after_poses:
+            append(table, movie, cols, **kwargs)
+        raise OSError("interrupted pose write")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(ShardedTable, "append", interrupt)
+        with pytest.raises(OSError, match="interrupted pose write"):
+            tm2d.write_micrograph(prj, job, mid, result)
+    assert not prj.done(job, mid)
+    assert pl.verify_tail(prj, job)["orphans"] == 1
+    assert not prj.table(job, "picks").movies() and not prj.table(job, "particles").movies()
+    tm2d.write_micrograph(prj, job, mid, result)
+    assert prj.done(job, mid) and pl.verify_tail(prj, job)["kept"] == 1
+    assert prj.table(job, "particles").read()["rot"].tolist() == [12.]
+
+
+@pytest.mark.parametrize("missing", ["picks", "particles"])
+def test_resume_forgets_both_tables_if_one_is_incomplete(tmp_path, missing):
+    prj, _, job, (mid,) = _tm_project(tmp_path, H=64, W=64)
+    tm2d.write_micrograph(prj, job, mid, _result([(25., 25.)], [9.], [12.], [0.]))
+    prj.table(job, missing).drop([mid])
+    assert pl.verify_tail(prj, job, dry=True)["redone_ids"] == [mid]
+    assert prj.done(job, mid)
+    assert pl.verify_tail(prj, job)["redone_ids"] == [mid]
+    assert not prj.done(job, mid)
+    assert not prj.table(job, "picks").movies() and not prj.table(job, "particles").movies()
+
+
 def test_two_picks_at_one_pixel_do_not_share_a_uid(tmp_path):
     prj, mc, tj, (mid,) = _tm_project(tmp_path)
     xy = [(100.0, 100.0), (240.0, 240.0), (240.02, 239.98), (380.0, 380.0)]     # picks 1 and 2: one pixel, 2 depths

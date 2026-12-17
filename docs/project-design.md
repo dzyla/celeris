@@ -288,7 +288,8 @@ engine's model convention (the particle's centre is at +shift from the box centr
   fitted to the residuals' off-diagonal second moments, Katsevich et al. 2015, Andén & Singer 2018, refitted with the
   first fit's covariance as weights, Hansen 1982, stopped by the held-out particles' likelihood; the modes are its
   eigenvectors, the coordinates one weighted least-squares solve on them), the mean and K modes masked and low-passed
-  to the filter resolution; subtomogram particles are not available in this version. Each gold-standard half is solved
+  to the filter resolution; subtomogram particles from their tilt stacks, each particle's images grouped (one
+  coordinate per particle, tomo_modes.solve_tilts). Each gold-standard half is solved
   on its own; per mode the matched halves' |cc| (>= 0.5: "reproducible") and the resolution to which they agree, to
   which the figures low-pass it. Outputs: `mean.mrc`, `mode_NN.mrc` (unit norm; sd in the summary), series frames +
   `series_modeK.cxc` (ChimeraX), table `particles` = uid, mode_1..K, scale; figures `what_moves.png` (-/+2 sd,

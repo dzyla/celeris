@@ -23,8 +23,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
 CSV = os.path.join(HERE, "data", "job-connections.csv")
 
-# holes left on purpose (consumer, input, producer): none
-ALLOWED_HOLES: dict = {}
+# holes left on purpose (consumer, input, producer): reason
+ALLOWED_HOLES: dict = {
+    # The poses chooser lists jobs without looking at the particles input: a tilt-stack job is the right poses input for
+    # subtomogram particles (their own poses) and is refused at make for single-particle images, with a reason in words.
+    ("Modes3D", "poses", "TomoRefine3D"): "tilt-stack poses offered for single-particle images, refused at make",
+    ("Modes3D", "poses", "TomoReconstructParticle"): "tilt-stack poses offered for single-particle images, refused at make",
+    ("Modes3D", "poses", "TomoClass3D"): "tilt-stack poses offered for single-particle images, refused at make",
+}
 
 
 @pytest.fixture(scope="module")

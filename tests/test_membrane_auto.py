@@ -13,7 +13,7 @@ a value the user set wins. CPU, small box (~10 s).
 import pytest
 import torch
 
-from celeris import jobs, localreg as lr
+from celeris import abinitio as ab, jobs, localreg as lr
 from celeris.abinitio import corrected_masked_fsc
 
 N, APIX, RES = 64, 1.0, 3.0
@@ -66,12 +66,48 @@ def _core(s):
             if k in ("local_reg", "local_reg_opts", "align_factor")}
 
 
+@pytest.fixture(autouse=True)
+def clean_membrane_env(monkeypatch):
+    for key in ("CHECK", "PROBE", "SETTLE", "SETTLE_MASK"):
+        monkeypatch.delenv("CELERIS_MEMBRANE_" + key, raising=False)
+
+
+@pytest.mark.parametrize("settings", [
+    {}, dict(membrane_mask_band=2.0), dict(local_reg_mask_floor=0.3), dict(align_res_factor=1.5),
+    dict(local_reg_mask_floor=0.3, align_res_factor=1.5), dict(local_reg=False, membrane_mask_band=2.0),
+    dict(membrane="on"), dict(membrane="off"), dict(helical=True), dict(probe=True),
+])
+def test_obsolete_switch_does_not_change_membrane_settings(monkeypatch, settings):
+    options = settings.copy()
+    helical = options.pop("helical", False)
+    if options.pop("probe", False):
+        monkeypatch.setenv("CELERIS_MEMBRANE_PROBE", "1")
+    s = _settings(**options)
+
+    def configured():
+        core = _core(s)
+        auto, record = jobs.membrane_args(s, core, helical=helical)
+        return auto, record, core
+
+    default = configured()
+    for value in ("0", "1"):
+        monkeypatch.setenv("CELERIS_MEMBRANE_CHECK", value)
+        assert configured() == default
+
+
+@pytest.mark.parametrize("key", ["check", "mask_check"])
+def test_stale_membrane_options_rejected_before_coarse_sampling(key):
+    with pytest.raises(ValueError, match=rf"membrane_auto.*{key}"):
+        ab.refine_particles(None, None, None, None, None, membrane_auto={key: True}, coarse_sample=1)
+
+
 def test_modes_and_user_values_win():
     s = _settings()                                           # the default: auto
     assert s.membrane == "auto"
     c = _core(s)
     auto, rec = jobs.membrane_args(s, c)
-    assert rec["mode"] == "auto" and auto["threshold"] == jobs.MEMBRANE_THRESHOLD
+    assert rec["mode"] == "auto"
+    assert auto == dict(at_a=6.0, threshold=20.0, key="low_signal_pct", apply=dict(mask_floor=0.6, align_factor=2.0))
     assert auto["apply"] == jobs.MEMBRANE_APPLY and c["local_reg"]       # local_reg: Refine3D's default
     # on: the settings at once, nothing measured
     s = _settings(membrane="on")
@@ -184,11 +220,7 @@ def test_engine_decides_once_and_records_why():
 def test_mask_band_recorded_from_the_engine():
     """membrane on, local_reg, band 2, one iteration with insertion best (the reported case): no graded reference is
     built, so the record says unused, not applied."""
-    import sys
-    from pathlib import Path
-    sys.path.insert(0, str(Path(__file__).parent))
     from test_noise_start import QUIET, _Loaded, _simulate
-    from celeris import abinitio as ab
     s = _settings(membrane="on", local_reg=True, membrane_mask_band=2.0, n_iter=1, insertion="best")
     core = dict(local_reg=True, local_reg_opts=jobs.local_reg_opts(s))
     _, rec = jobs.membrane_args(s, core)
@@ -203,3 +235,102 @@ def test_mask_band_recorded_from_the_engine():
     assert "mask_band" not in rec["applied"] and "no graded reference" in rec["mask_band_unused"]
     rec = jobs.mask_band_record(dict(applied=dict(mask_floor=0.6, mask_band=2.0)), 4)
     assert rec["applied"]["mask_band"] == 2.0 and rec["graded_references"] == 4
+
+
+def test_graded_mask_waits_only_in_an_annealed_run(monkeypatch):
+    ap = dict(jobs.MEMBRANE_APPLY)
+    assert not ab._membrane_settles(dict(apply=ap), dict(n=12), 6)                      # off: the default
+    assert not ab._membrane_settles(dict(apply=ap, settle=2), None, 0)                  # no annealing
+    assert not ab._membrane_settles(dict(apply=ap, settle=2), dict(n=12), 12)           # annealing done
+    m = dict(apply=ap, settle=2)
+    assert ab._membrane_settles(m, dict(n=12), 6) and m["waits"]
+    s = jobs.Refine3DSettings()
+    core = dict(local_reg=True, local_reg_opts=jobs.local_reg_opts(s))
+    monkeypatch.delenv("CELERIS_MEMBRANE_SETTLE", raising=False)
+    assert "settle" not in jobs.membrane_args(s, core)[0]
+    monkeypatch.setenv("CELERIS_MEMBRANE_SETTLE", "2")
+    assert jobs.membrane_args(s, core)[0]["settle"] == 2
+
+
+def test_threshold_is_inclusive_and_probe_only_records(monkeypatch):
+    # Exactly one of five voxels has mean fraction below 0.25. The other four are on the boundary.
+    mask = torch.ones(5)
+    info = [dict(signal_fraction=torch.zeros(5)), dict(signal_fraction=torch.tensor([0.4, 0.5, 0.5, 0.5, 0.5]))]
+    evidence = lr.membrane_evidence(info, mask, RES)
+    assert evidence["low_signal_pct"] == 20.0
+    monkeypatch.setattr(lr, "halves_evidence", lambda *a, **k: evidence.copy())
+    for probe in (False, True):
+        mem = dict(threshold=jobs.MEMBRANE_THRESHOLD, pending=True, trace=[], probe=probe)
+        for it in range(2 if probe else 1):
+            ab._membrane_decide(mem, (_Half(mask), _Half(mask)), mask, None, RES, N * APIX, N, 1, 0, it, lambda *_: None)
+        assert mem["detected"] is (not probe)
+        assert [ev["iteration"] for ev in mem["trace"]] == ([1, 2] if probe else [1])
+
+
+def test_obsolete_switch_leaves_graded_references_and_refinement_identical(monkeypatch):
+    """The simulated box cannot reach 6 Å. Allow detection earlier and include a disordered rim in the mask."""
+    from test_noise_start import B, _Loaded, _simulate
+    n = 120
+    x, ctf, optics, A, v, _ = _simulate(n=n, noise=0.8, seed=2)
+    r = torch.arange(B).float() - B // 2
+    mask = (r[:, None, None] ** 2 + r[None, :, None] ** 2 + r[None, None, :] ** 2 < 22 ** 2).float()
+    graded = ab.graded_reference
+    refs = []
+
+    def capture(*args):
+        ref, weight = graded(*args)
+        refs.append((ref.numpy().tobytes(), weight.numpy().tobytes()))
+        return ref, weight
+
+    monkeypatch.setattr(ab, "graded_reference", capture)
+    refine = ab.refine_particles
+
+    def run(eligible=True):
+        refs.clear()
+        lines = []
+        s = _settings(membrane_mask_band=2.0)
+        core = _core(s)
+        auto, _ = jobs.membrane_args(s, core)
+        if eligible:
+            auto["at_a"] = 30.0
+        maps, poses, shifts, classes, fsc, res, vols = refine(
+            _Loaded(x, ctf, optics), torch.arange(n), A.clone(), torch.zeros(n, 2), [v.clone()],
+            half=torch.arange(n) % 2, n_iter=3, step_start=3.0, step_min=1.5, noise_start=True,
+            solvent_mask=mask, solvent_from_a=30.0, membrane_auto=auto, log=lines.append, **core)
+        record = refine.last_membrane
+        if not eligible:
+            assert record["detected"] is None and not refs and refine.last_graded_band == 0
+            return
+        assert record["detected"] and "mask_check" not in record and "check" not in record
+        assert len(refs) == refine.last_graded_band >= 2 and refs[0] != refs[1]
+        assert refine.last_sigma2 is not None and refine.last_noise_start
+        assert not any("against the other half" in line for line in lines)
+        outputs = (maps, poses, shifts, classes, fsc, refine.last_sigma2, *(vol.real() for vol in vols[0]))
+        return ([a.numpy().tobytes() for a in outputs], res, refs.copy(), record, refine.last_graded_band,
+                [line for line in lines if "membrane" in line or "graded alignment mask" in line])
+
+    baseline = run()
+    monkeypatch.setenv("CELERIS_MEMBRANE_CHECK", "1")
+    assert run() == baseline
+    monkeypatch.delenv("CELERIS_MEMBRANE_CHECK")
+    run(eligible=False)  # a fresh call must not inherit the previous decision or band count
+
+
+def test_job_reports_the_floor_but_no_unused_band(tmp_path, monkeypatch):
+    from test_refine_maps_review import _imported
+    prj, poses, particles = _imported(tmp_path, "membrane")
+    r = torch.arange(48) - 24
+    blob = torch.exp(-(r[:, None, None] ** 2 + r[None, :, None] ** 2 + r[None, None, :] ** 2) / 50)
+    path = str(tmp_path / "start.mrc")
+    ab._save_mrc(path, blob, 2.0)
+    s = _settings(reference_map=path, membrane="on", membrane_mask_band=2.0, n_iter=1, insertion="best",
+                  sharpen=False, local_res=False, scratch="off")
+    job = jobs.refine3d_job(prj, particles, poses, None, s)
+    monkeypatch.setenv("CELERIS_MEMBRANE_CHECK", "1")
+    lines = []
+    summary = jobs.run_refine3d(prj, job, log=lines.append)
+    record = summary["membrane"]
+    assert record["applied"] == dict(mask_floor=0.6, align_factor=2.0)
+    assert "mask_band_unused" in record and "mask_check" not in record
+    assert summary["local_reg"]["mask_floor"] == 0.6 and "mask_band" not in summary["local_reg"]
+    assert not any("against the other half" in line for line in lines)

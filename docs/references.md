@@ -112,7 +112,7 @@ or, for those without a DOI, against the publisher's page.
 - Dempster AP, Laird NM, Rubin DB (1977) Maximum Likelihood from Incomplete Data via the EM Algorithm. *Journal of the Royal Statistical Society Series B* 39:1-22. [doi:10.1111/j.2517-6161.1977.tb01600.x](https://doi.org/10.1111/j.2517-6161.1977.tb01600.x)<br>
   The expectation-maximisation algorithm and its monotone likelihood (the wiki page on maximum likelihood).
 - Cappé O, Moulines E (2009) On-line expectation-maximization algorithm for latent data models. *Journal of the Royal Statistical Society Series B* 71:593-613. [doi:10.1111/j.1467-9868.2009.00698.x](https://doi.org/10.1111/j.1467-9868.2009.00698.x)<br>
-  Online expectation-maximisation on random subsets of particles (Class2D).
+  Online expectation-maximisation on random subsets of particles (Class2D); the averaging principle behind the running-map update of InitialModel's minibatch projection matching.
 
 **3D reconstruction and refinement**
 

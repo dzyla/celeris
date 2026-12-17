@@ -8,10 +8,10 @@ the live maps of a running refinement, class galleries, comparisons).
 
 The rule ("particle", the default): a map of a job that knows its particles is shown in a cube fixed in Å from the
 particle size the job used - its mask diameter (the setting diameter_a, else 1.25 x the extraction's particle size,
-as export.job_source gives the 3D jobs through jobs.session_3d), or the extent of a solvent mask the user gave
-(a MaskCreate job / .mrc), whichever is larger, times FRAME_MARGIN. The cube is the same for every iteration, every
-class and every run of the same particles: independent of max_res_a (which changes only the pixels per box) and of
-the map's noise. Helical / filament maps are shown whole (the density runs through the box along z).
+as export.job_source gives the 3D jobs through jobs.session_3d), the extent of a solvent mask the user gave,
+or the job's current 3D sphere, whichever is largest, times FRAME_MARGIN and capped at the map box. The frame can
+grow with the sphere but is independent of the map's noise and sampling. Helical / filament maps are shown whole
+(the density runs through the box along z).
 
 Cut to the reach of its own density at its noise level (gallery._coarse_look), every map
 would be framed differently in iterations and runs at another max_res_a (sometimes the whole box with a small particle,
@@ -23,13 +23,14 @@ frame_of(project, path) -> {"side_a": the cube's side (Å; inf = the whole box),
 None (no known size). Cached per job folder for CACHE_S seconds (a lineage walk reads the catalog)."""
 from __future__ import annotations
 
+import json
 import math
 import os
 import re
 import threading
 import time
 
-FRAME_MARGIN = 1.1          # the cube's side / the particle's mask diameter (the mask is already 1.25 x the particle)
+FRAME_MARGIN = 1.1          # margin on the larger of the mask diameter and the 3D sphere
 CACHE_S = 30.0
 FRAMES = ("particle", "tight", "box")
 
@@ -123,9 +124,24 @@ def _particle_size(project, job) -> tuple[float, str]:
     return 0.0, ""
 
 
+def _sphere(summary: dict) -> float:
+    """New reports give the diameter directly. Existing FSC reports state it in the spherical mask definition."""
+    d = _pos(summary.get("envelope_a"))
+    if d:
+        return d
+    fsc = summary.get("fsc_set")
+    masks = fsc.get("masks") if isinstance(fsc, dict) else None
+    if not isinstance(masks, dict):
+        return 0.0
+    m = re.match(r"soft sphere ([0-9.]+) A\b", str(masks.get("spherical")))
+    return _pos(m.group(1)) if m else 0.0
+
+
+def _particle_frame(d: float, source: str) -> dict:
+    return dict(side_a=round(FRAME_MARGIN * d, 1), diameter_a=round(d, 1), source=source)
+
+
 def _derive(project, job) -> dict | None:
-    if job.type not in PARTICLE_MAP_JOBS:
-        return None
     lineage = [project.job(n) for n in project.lineage(job)]
     for j in lineage:                                # helical / filament maps: the density runs through the box
         p = j.params
@@ -146,18 +162,53 @@ def _derive(project, job) -> dict | None:
             dm = 0.0
         if dm > d:
             d, src = dm, f"the extent of {owner.name}'s solvent mask ({os.path.basename(mk)})"
-    if not d:
-        return None
-    return dict(side_a=round(FRAME_MARGIN * d, 1), diameter_a=round(d, 1), source=src)
+    sources = (owner,) if owner.id == job.id else (owner, job)
+    for j in sources:
+        sphere = _sphere(project.summary_of(j))
+        if sphere > d:
+            d, src = sphere, f"the 3D sphere of {j.name}"
+    return _particle_frame(d, src) if d else None
 
 
 def frame_of(project, path: str, job=None) -> dict | None:
     """The particle frame for a map file of the project (see the module's docstring), or None. job: the job the map
     belongs to when its file is not in that job's folder (a volume explorer's map in data/NNN/)."""
     job = job or job_of_path(project, path)
-    if job is None:
+    if job is None or job.type not in PARTICLE_MAP_JOBS:
         return None
-    key = (project.root, job.name)
+    f = _job_frame(project, job)
+    if f and not math.isfinite(f["side_a"]):
+        return f
+    # A live step can grow inside the lineage cache's lifetime. Its file is reused on every iteration.
+    if os.path.basename(path).startswith("live3d_m"):
+        try:
+            with open(os.path.join(os.path.dirname(path), "live3d.json"), encoding="utf-8") as fh:
+                d = _pos(json.load(fh).get("envelope_a"))
+            if d > (f or {}).get("diameter_a", 0):
+                f = _particle_frame(d, f"the 3D sphere of {job.name}")
+        except (OSError, ValueError, AttributeError):
+            pass
+    if not f:
+        return None
+    # A derived or downsampled map may have its own grid. Cap per file, never in the shared job cache.
+    try:
+        import mrcfile
+        from .filesend import pinned
+        with pinned(project.root, path) as fp, mrcfile.open(fp, permissive=True, header_only=True) as m:
+            box = _pos(m.voxel_size.x) * int(m.header.nx)
+        if 0 < box < f["side_a"]:
+            return dict(f, side_a=box)
+    except Exception:                                # noqa: BLE001 - gallery also bounds every crop to the array
+        pass
+    return f
+
+
+def _job_frame(project, job):
+    try:
+        stamp = os.stat(os.path.join(job.path, "summary.json")).st_mtime_ns
+    except OSError:
+        stamp = None
+    key = (project.root, job.name, stamp)
     now = time.time()
     with _lock:
         hit = _cache.get(key)

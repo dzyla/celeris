@@ -1,5 +1,7 @@
 # Picking against cryoSPARC's Blob / Template Picker and Topaz
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 Question (2026-11-19): on every set of the picking panel (docs/picking-benchmark.md),
 what share of the reference particles does each picker recover after one fixed 2D classification and one fixed class
 selection, at the same precision? A measurement: no Celeris default is changed in this phase.

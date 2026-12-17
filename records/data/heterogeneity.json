@@ -7,6 +7,231 @@
   "rows": [
     {
       "case": "e10076",
+      "arm": "C-class3d",
+      "seed": 0,
+      "n": 80511,
+      "assigned": 80509,
+      "ari": 0.7199,
+      "states": [
+        {
+          "state": 0,
+          "cls": 2,
+          "size": 9262,
+          "true": 1449,
+          "precision": 0.004,
+          "recall": 0.0255,
+          "fsc_truth_0.5_a": 9.32,
+          "fsc_truth_20_8": 0.6136,
+          "fsc_truth_8_5": 0.3027
+        },
+        {
+          "state": 1,
+          "cls": 0,
+          "size": 10437,
+          "true": 9041,
+          "precision": 0.8387,
+          "recall": 0.9681,
+          "fsc_truth_0.5_a": 6.65,
+          "fsc_truth_20_8": 0.9847,
+          "fsc_truth_8_5": 0.9359
+        },
+        {
+          "state": 2,
+          "cls": 3,
+          "size": 20094,
+          "true": 19814,
+          "precision": 0.9317,
+          "recall": 0.9448,
+          "fsc_truth_0.5_a": 6.65,
+          "fsc_truth_20_8": 0.9965,
+          "fsc_truth_8_5": 0.9723
+        },
+        {
+          "state": 3,
+          "cls": 4,
+          "size": 13080,
+          "true": 20411,
+          "precision": 0.9208,
+          "recall": 0.5901,
+          "fsc_truth_0.5_a": 6.65,
+          "fsc_truth_20_8": 0.9565,
+          "fsc_truth_8_5": 0.8753
+        },
+        {
+          "state": 4,
+          "cls": 1,
+          "size": 27636,
+          "true": 29794,
+          "precision": 0.9396,
+          "recall": 0.8715,
+          "fsc_truth_0.5_a": 6.65,
+          "fsc_truth_20_8": 0.9942,
+          "fsc_truth_8_5": 0.9662
+        }
+      ],
+      "class_sizes": [
+        10437,
+        27636,
+        9262,
+        20094,
+        13080
+      ],
+      "seconds": 141.5,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "e10076",
+      "arm": "C-class3d",
+      "seed": 1,
+      "n": 80511,
+      "assigned": 80509,
+      "ari": 0.6831,
+      "states": [
+        {
+          "state": 0,
+          "cls": 3,
+          "size": 11289,
+          "true": 1449,
+          "precision": 0.1209,
+          "recall": 0.942,
+          "fsc_truth_0.5_a": 6.76,
+          "fsc_truth_20_8": 0.7962,
+          "fsc_truth_8_5": 0.5417
+        },
+        {
+          "state": 1,
+          "cls": 1,
+          "size": 10831,
+          "true": 9041,
+          "precision": 0.8109,
+          "recall": 0.9715,
+          "fsc_truth_0.5_a": 6.65,
+          "fsc_truth_20_8": 0.9807,
+          "fsc_truth_8_5": 0.9221
+        },
+        {
+          "state": 2,
+          "cls": 2,
+          "size": 19753,
+          "true": 19814,
+          "precision": 0.9454,
+          "recall": 0.9425,
+          "fsc_truth_0.5_a": 6.65,
+          "fsc_truth_20_8": 0.9959,
+          "fsc_truth_8_5": 0.9701
+        },
+        {
+          "state": 3,
+          "cls": 0,
+          "size": 20234,
+          "true": 20411,
+          "precision": 0.9327,
+          "recall": 0.9246,
+          "fsc_truth_0.5_a": 6.65,
+          "fsc_truth_20_8": 0.9941,
+          "fsc_truth_8_5": 0.9629
+        },
+        {
+          "state": 4,
+          "cls": 4,
+          "size": 18402,
+          "true": 29794,
+          "precision": 0.9705,
+          "recall": 0.5994,
+          "fsc_truth_0.5_a": 6.65,
+          "fsc_truth_20_8": 0.9823,
+          "fsc_truth_8_5": 0.9247
+        }
+      ],
+      "class_sizes": [
+        20234,
+        10831,
+        19753,
+        11289,
+        18402
+      ],
+      "seconds": 147.6,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "e10076",
+      "arm": "C-class3d",
+      "seed": 2,
+      "n": 80511,
+      "assigned": 80509,
+      "ari": 0.7248,
+      "states": [
+        {
+          "state": 0,
+          "cls": 1,
+          "size": 8753,
+          "true": 1449,
+          "precision": 0.0014,
+          "recall": 0.0083,
+          "fsc_truth_0.5_a": 10.48,
+          "fsc_truth_20_8": 0.5245,
+          "fsc_truth_8_5": 0.2326
+        },
+        {
+          "state": 1,
+          "cls": 3,
+          "size": 10421,
+          "true": 9041,
+          "precision": 0.8415,
+          "recall": 0.9699,
+          "fsc_truth_0.5_a": 6.65,
+          "fsc_truth_20_8": 0.9851,
+          "fsc_truth_8_5": 0.9375
+        },
+        {
+          "state": 2,
+          "cls": 0,
+          "size": 20082,
+          "true": 19814,
+          "precision": 0.9317,
+          "recall": 0.9443,
+          "fsc_truth_0.5_a": 6.65,
+          "fsc_truth_20_8": 0.9965,
+          "fsc_truth_8_5": 0.9724
+        },
+        {
+          "state": 3,
+          "cls": 4,
+          "size": 13473,
+          "true": 20411,
+          "precision": 0.9013,
+          "recall": 0.5949,
+          "fsc_truth_0.5_a": 6.65,
+          "fsc_truth_20_8": 0.9654,
+          "fsc_truth_8_5": 0.8851
+        },
+        {
+          "state": 4,
+          "cls": 2,
+          "size": 27780,
+          "true": 29794,
+          "precision": 0.9408,
+          "recall": 0.8772,
+          "fsc_truth_0.5_a": 6.65,
+          "fsc_truth_20_8": 0.9942,
+          "fsc_truth_8_5": 0.9665
+        }
+      ],
+      "class_sizes": [
+        20082,
+        8753,
+        27780,
+        10421,
+        13473
+      ],
+      "seconds": 142.0,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "e10076",
       "arm": "C-hetero",
       "seed": 0,
       "n": 80511,
@@ -226,6 +451,231 @@
       ],
       "seconds": 279.7,
       "hardware": "RTX PRO 4000 Blackwell"
+    },
+    {
+      "case": "e10076",
+      "arm": "C-hetero-041",
+      "seed": 0,
+      "n": 80511,
+      "assigned": 80509,
+      "ari": 0.7199,
+      "states": [
+        {
+          "state": 0,
+          "cls": 2,
+          "size": 9262,
+          "true": 1449,
+          "precision": 0.004,
+          "recall": 0.0255,
+          "fsc_truth_0.5_a": 9.32,
+          "fsc_truth_20_8": 0.6136,
+          "fsc_truth_8_5": 0.3027
+        },
+        {
+          "state": 1,
+          "cls": 0,
+          "size": 10437,
+          "true": 9041,
+          "precision": 0.8387,
+          "recall": 0.9681,
+          "fsc_truth_0.5_a": 6.65,
+          "fsc_truth_20_8": 0.9847,
+          "fsc_truth_8_5": 0.9359
+        },
+        {
+          "state": 2,
+          "cls": 3,
+          "size": 20094,
+          "true": 19814,
+          "precision": 0.9317,
+          "recall": 0.9448,
+          "fsc_truth_0.5_a": 6.65,
+          "fsc_truth_20_8": 0.9965,
+          "fsc_truth_8_5": 0.9723
+        },
+        {
+          "state": 3,
+          "cls": 4,
+          "size": 13080,
+          "true": 20411,
+          "precision": 0.9208,
+          "recall": 0.5901,
+          "fsc_truth_0.5_a": 6.65,
+          "fsc_truth_20_8": 0.9565,
+          "fsc_truth_8_5": 0.8753
+        },
+        {
+          "state": 4,
+          "cls": 1,
+          "size": 27636,
+          "true": 29794,
+          "precision": 0.9396,
+          "recall": 0.8715,
+          "fsc_truth_0.5_a": 6.65,
+          "fsc_truth_20_8": 0.9942,
+          "fsc_truth_8_5": 0.9662
+        }
+      ],
+      "class_sizes": [
+        10437,
+        27636,
+        9262,
+        20094,
+        13080
+      ],
+      "seconds": 421.3,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "e10076",
+      "arm": "C-hetero-041",
+      "seed": 1,
+      "n": 80511,
+      "assigned": 80509,
+      "ari": 0.6831,
+      "states": [
+        {
+          "state": 0,
+          "cls": 3,
+          "size": 11289,
+          "true": 1449,
+          "precision": 0.1209,
+          "recall": 0.942,
+          "fsc_truth_0.5_a": 6.76,
+          "fsc_truth_20_8": 0.7962,
+          "fsc_truth_8_5": 0.5417
+        },
+        {
+          "state": 1,
+          "cls": 1,
+          "size": 10831,
+          "true": 9041,
+          "precision": 0.8109,
+          "recall": 0.9715,
+          "fsc_truth_0.5_a": 6.65,
+          "fsc_truth_20_8": 0.9807,
+          "fsc_truth_8_5": 0.9221
+        },
+        {
+          "state": 2,
+          "cls": 2,
+          "size": 19753,
+          "true": 19814,
+          "precision": 0.9454,
+          "recall": 0.9425,
+          "fsc_truth_0.5_a": 6.65,
+          "fsc_truth_20_8": 0.9959,
+          "fsc_truth_8_5": 0.9701
+        },
+        {
+          "state": 3,
+          "cls": 0,
+          "size": 20234,
+          "true": 20411,
+          "precision": 0.9327,
+          "recall": 0.9246,
+          "fsc_truth_0.5_a": 6.65,
+          "fsc_truth_20_8": 0.9941,
+          "fsc_truth_8_5": 0.9629
+        },
+        {
+          "state": 4,
+          "cls": 4,
+          "size": 18402,
+          "true": 29794,
+          "precision": 0.9705,
+          "recall": 0.5994,
+          "fsc_truth_0.5_a": 6.65,
+          "fsc_truth_20_8": 0.9823,
+          "fsc_truth_8_5": 0.9247
+        }
+      ],
+      "class_sizes": [
+        20234,
+        10831,
+        19753,
+        11289,
+        18402
+      ],
+      "seconds": 429.1,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "e10076",
+      "arm": "C-hetero-041",
+      "seed": 2,
+      "n": 80511,
+      "assigned": 80509,
+      "ari": 0.7248,
+      "states": [
+        {
+          "state": 0,
+          "cls": 1,
+          "size": 8753,
+          "true": 1449,
+          "precision": 0.0014,
+          "recall": 0.0083,
+          "fsc_truth_0.5_a": 10.48,
+          "fsc_truth_20_8": 0.5245,
+          "fsc_truth_8_5": 0.2326
+        },
+        {
+          "state": 1,
+          "cls": 3,
+          "size": 10421,
+          "true": 9041,
+          "precision": 0.8415,
+          "recall": 0.9699,
+          "fsc_truth_0.5_a": 6.65,
+          "fsc_truth_20_8": 0.9851,
+          "fsc_truth_8_5": 0.9375
+        },
+        {
+          "state": 2,
+          "cls": 0,
+          "size": 20082,
+          "true": 19814,
+          "precision": 0.9317,
+          "recall": 0.9443,
+          "fsc_truth_0.5_a": 6.65,
+          "fsc_truth_20_8": 0.9965,
+          "fsc_truth_8_5": 0.9724
+        },
+        {
+          "state": 3,
+          "cls": 4,
+          "size": 13473,
+          "true": 20411,
+          "precision": 0.9013,
+          "recall": 0.5949,
+          "fsc_truth_0.5_a": 6.65,
+          "fsc_truth_20_8": 0.9654,
+          "fsc_truth_8_5": 0.8851
+        },
+        {
+          "state": 4,
+          "cls": 2,
+          "size": 27780,
+          "true": 29794,
+          "precision": 0.9408,
+          "recall": 0.8772,
+          "fsc_truth_0.5_a": 6.65,
+          "fsc_truth_20_8": 0.9942,
+          "fsc_truth_8_5": 0.9665
+        }
+      ],
+      "class_sizes": [
+        20082,
+        8753,
+        27780,
+        10421,
+        13473
+      ],
+      "seconds": 421.9,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
     },
     {
       "case": "e10076",
@@ -1117,6 +1567,123 @@
     },
     {
       "case": "h1",
+      "arm": "C-class3d",
+      "seed": 0,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.615,
+      "states": [
+        {
+          "state": 0,
+          "cls": 1,
+          "size": 36760,
+          "true": 36000,
+          "precision": 0.9591,
+          "recall": 0.9794,
+          "fsc_truth_0.5_a": 4.2,
+          "fsc_truth_20_8": 0.9862,
+          "fsc_truth_8_5": 0.8842
+        },
+        {
+          "state": 1,
+          "cls": 0,
+          "size": 3240,
+          "true": 4000,
+          "precision": 0.7707,
+          "recall": 0.6242,
+          "fsc_truth_0.5_a": 6.4,
+          "fsc_truth_20_8": 0.8798,
+          "fsc_truth_8_5": 0.478
+        }
+      ],
+      "class_sizes": [
+        3240,
+        36760
+      ],
+      "seconds": 38.4,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "h1",
+      "arm": "C-class3d",
+      "seed": 1,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.6133,
+      "states": [
+        {
+          "state": 0,
+          "cls": 1,
+          "size": 36718,
+          "true": 36000,
+          "precision": 0.9594,
+          "recall": 0.9785,
+          "fsc_truth_0.5_a": 4.2,
+          "fsc_truth_20_8": 0.9862,
+          "fsc_truth_8_5": 0.884
+        },
+        {
+          "state": 1,
+          "cls": 0,
+          "size": 3282,
+          "true": 4000,
+          "precision": 0.7642,
+          "recall": 0.627,
+          "fsc_truth_0.5_a": 6.4,
+          "fsc_truth_20_8": 0.8801,
+          "fsc_truth_8_5": 0.4815
+        }
+      ],
+      "class_sizes": [
+        3282,
+        36718
+      ],
+      "seconds": 44.2,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "h1",
+      "arm": "C-class3d",
+      "seed": 2,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.6073,
+      "states": [
+        {
+          "state": 0,
+          "cls": 0,
+          "size": 36703,
+          "true": 36000,
+          "precision": 0.959,
+          "recall": 0.9777,
+          "fsc_truth_0.5_a": 4.2,
+          "fsc_truth_20_8": 0.9863,
+          "fsc_truth_8_5": 0.884
+        },
+        {
+          "state": 1,
+          "cls": 1,
+          "size": 3297,
+          "true": 4000,
+          "precision": 0.7567,
+          "recall": 0.6238,
+          "fsc_truth_0.5_a": 6.4,
+          "fsc_truth_20_8": 0.8812,
+          "fsc_truth_8_5": 0.484
+        }
+      ],
+      "class_sizes": [
+        36703,
+        3297
+      ],
+      "seconds": 45.2,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "h1",
       "arm": "C-hetero",
       "seed": 0,
       "n": 40000,
@@ -1228,6 +1795,123 @@
       ],
       "seconds": 96.6,
       "hardware": "RTX 4500 Ada or RTX A5000 (cluster node)"
+    },
+    {
+      "case": "h1",
+      "arm": "C-hetero-041",
+      "seed": 0,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.6124,
+      "states": [
+        {
+          "state": 0,
+          "cls": 1,
+          "size": 36760,
+          "true": 36000,
+          "precision": 0.9589,
+          "recall": 0.9791,
+          "fsc_truth_0.5_a": 4.2,
+          "fsc_truth_20_8": 0.9862,
+          "fsc_truth_8_5": 0.8843
+        },
+        {
+          "state": 1,
+          "cls": 0,
+          "size": 3240,
+          "true": 4000,
+          "precision": 0.7682,
+          "recall": 0.6222,
+          "fsc_truth_0.5_a": 6.4,
+          "fsc_truth_20_8": 0.8794,
+          "fsc_truth_8_5": 0.4777
+        }
+      ],
+      "class_sizes": [
+        3240,
+        36760
+      ],
+      "seconds": 81.5,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "h1",
+      "arm": "C-hetero-041",
+      "seed": 1,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.6128,
+      "states": [
+        {
+          "state": 0,
+          "cls": 0,
+          "size": 36727,
+          "true": 36000,
+          "precision": 0.9592,
+          "recall": 0.9786,
+          "fsc_truth_0.5_a": 4.2,
+          "fsc_truth_20_8": 0.9862,
+          "fsc_truth_8_5": 0.884
+        },
+        {
+          "state": 1,
+          "cls": 1,
+          "size": 3273,
+          "true": 4000,
+          "precision": 0.7647,
+          "recall": 0.6258,
+          "fsc_truth_0.5_a": 6.4,
+          "fsc_truth_20_8": 0.8801,
+          "fsc_truth_8_5": 0.4815
+        }
+      ],
+      "class_sizes": [
+        36727,
+        3273
+      ],
+      "seconds": 81.8,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "h1",
+      "arm": "C-hetero-041",
+      "seed": 2,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.6073,
+      "states": [
+        {
+          "state": 0,
+          "cls": 0,
+          "size": 36703,
+          "true": 36000,
+          "precision": 0.959,
+          "recall": 0.9777,
+          "fsc_truth_0.5_a": 4.2,
+          "fsc_truth_20_8": 0.9863,
+          "fsc_truth_8_5": 0.884
+        },
+        {
+          "state": 1,
+          "cls": 1,
+          "size": 3297,
+          "true": 4000,
+          "precision": 0.7567,
+          "recall": 0.6238,
+          "fsc_truth_0.5_a": 6.4,
+          "fsc_truth_20_8": 0.8812,
+          "fsc_truth_8_5": 0.484
+        }
+      ],
+      "class_sizes": [
+        36703,
+        3297
+      ],
+      "seconds": 82.9,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
     },
     {
       "case": "h1",
@@ -1687,6 +2371,123 @@
     },
     {
       "case": "h2",
+      "arm": "C-class3d",
+      "seed": 0,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.7881,
+      "states": [
+        {
+          "state": 0,
+          "cls": 1,
+          "size": 38004,
+          "true": 38000,
+          "precision": 0.9902,
+          "recall": 0.9903,
+          "fsc_truth_0.5_a": 4.2,
+          "fsc_truth_20_8": 0.9868,
+          "fsc_truth_8_5": 0.8841
+        },
+        {
+          "state": 1,
+          "cls": 0,
+          "size": 1996,
+          "true": 2000,
+          "precision": 0.8151,
+          "recall": 0.8135,
+          "fsc_truth_0.5_a": 7.31,
+          "fsc_truth_20_8": 0.8385,
+          "fsc_truth_8_5": 0.4066
+        }
+      ],
+      "class_sizes": [
+        1996,
+        38004
+      ],
+      "seconds": 60.0,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "h2",
+      "arm": "C-class3d",
+      "seed": 1,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.7942,
+      "states": [
+        {
+          "state": 0,
+          "cls": 1,
+          "size": 38011,
+          "true": 38000,
+          "precision": 0.9904,
+          "recall": 0.9907,
+          "fsc_truth_0.5_a": 4.2,
+          "fsc_truth_20_8": 0.9868,
+          "fsc_truth_8_5": 0.8842
+        },
+        {
+          "state": 1,
+          "cls": 0,
+          "size": 1989,
+          "true": 2000,
+          "precision": 0.822,
+          "recall": 0.8175,
+          "fsc_truth_0.5_a": 7.53,
+          "fsc_truth_20_8": 0.8373,
+          "fsc_truth_8_5": 0.4047
+        }
+      ],
+      "class_sizes": [
+        1989,
+        38011
+      ],
+      "seconds": 50.0,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "h2",
+      "arm": "C-class3d",
+      "seed": 2,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.7936,
+      "states": [
+        {
+          "state": 0,
+          "cls": 0,
+          "size": 38011,
+          "true": 38000,
+          "precision": 0.9904,
+          "recall": 0.9907,
+          "fsc_truth_0.5_a": 4.2,
+          "fsc_truth_20_8": 0.9868,
+          "fsc_truth_8_5": 0.8842
+        },
+        {
+          "state": 1,
+          "cls": 1,
+          "size": 1989,
+          "true": 2000,
+          "precision": 0.8215,
+          "recall": 0.817,
+          "fsc_truth_0.5_a": 7.53,
+          "fsc_truth_20_8": 0.8375,
+          "fsc_truth_8_5": 0.4029
+        }
+      ],
+      "class_sizes": [
+        38011,
+        1989
+      ],
+      "seconds": 39.0,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "h2",
       "arm": "C-hetero",
       "seed": 0,
       "n": 40000,
@@ -1798,6 +2599,123 @@
       ],
       "seconds": 96.2,
       "hardware": "RTX 4500 Ada or RTX A5000 (cluster node)"
+    },
+    {
+      "case": "h2",
+      "arm": "C-hetero-041",
+      "seed": 0,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.7911,
+      "states": [
+        {
+          "state": 0,
+          "cls": 1,
+          "size": 38005,
+          "true": 38000,
+          "precision": 0.9903,
+          "recall": 0.9904,
+          "fsc_truth_0.5_a": 4.2,
+          "fsc_truth_20_8": 0.9868,
+          "fsc_truth_8_5": 0.8842
+        },
+        {
+          "state": 1,
+          "cls": 0,
+          "size": 1995,
+          "true": 2000,
+          "precision": 0.818,
+          "recall": 0.816,
+          "fsc_truth_0.5_a": 7.31,
+          "fsc_truth_20_8": 0.8376,
+          "fsc_truth_8_5": 0.4078
+        }
+      ],
+      "class_sizes": [
+        1995,
+        38005
+      ],
+      "seconds": 78.4,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "h2",
+      "arm": "C-hetero-041",
+      "seed": 1,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.7942,
+      "states": [
+        {
+          "state": 0,
+          "cls": 1,
+          "size": 38011,
+          "true": 38000,
+          "precision": 0.9904,
+          "recall": 0.9907,
+          "fsc_truth_0.5_a": 4.2,
+          "fsc_truth_20_8": 0.9868,
+          "fsc_truth_8_5": 0.8842
+        },
+        {
+          "state": 1,
+          "cls": 0,
+          "size": 1989,
+          "true": 2000,
+          "precision": 0.822,
+          "recall": 0.8175,
+          "fsc_truth_0.5_a": 7.53,
+          "fsc_truth_20_8": 0.8373,
+          "fsc_truth_8_5": 0.4047
+        }
+      ],
+      "class_sizes": [
+        1989,
+        38011
+      ],
+      "seconds": 78.2,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "h2",
+      "arm": "C-hetero-041",
+      "seed": 2,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.7936,
+      "states": [
+        {
+          "state": 0,
+          "cls": 0,
+          "size": 38011,
+          "true": 38000,
+          "precision": 0.9904,
+          "recall": 0.9907,
+          "fsc_truth_0.5_a": 4.2,
+          "fsc_truth_20_8": 0.9868,
+          "fsc_truth_8_5": 0.8842
+        },
+        {
+          "state": 1,
+          "cls": 1,
+          "size": 1989,
+          "true": 2000,
+          "precision": 0.8215,
+          "recall": 0.817,
+          "fsc_truth_0.5_a": 7.53,
+          "fsc_truth_20_8": 0.8375,
+          "fsc_truth_8_5": 0.4029
+        }
+      ],
+      "class_sizes": [
+        38011,
+        1989
+      ],
+      "seconds": 72.7,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
     },
     {
       "case": "h2",
@@ -2257,6 +3175,90 @@
     },
     {
       "case": "m0",
+      "arm": "C-class3d",
+      "seed": 0,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.0,
+      "states": [
+        {
+          "state": 0,
+          "cls": 1,
+          "size": 36632,
+          "true": 40000,
+          "precision": 1.0,
+          "recall": 0.9158,
+          "fsc_truth_0.5_a": 4.2,
+          "fsc_truth_20_8": 0.9864,
+          "fsc_truth_8_5": 0.8842
+        }
+      ],
+      "class_sizes": [
+        3368,
+        36632
+      ],
+      "seconds": 77.0,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m0",
+      "arm": "C-class3d",
+      "seed": 1,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.0,
+      "states": [
+        {
+          "state": 0,
+          "cls": 0,
+          "size": 35787,
+          "true": 40000,
+          "precision": 1.0,
+          "recall": 0.8947,
+          "fsc_truth_0.5_a": 4.2,
+          "fsc_truth_20_8": 0.9862,
+          "fsc_truth_8_5": 0.8818
+        }
+      ],
+      "class_sizes": [
+        35787,
+        4213
+      ],
+      "seconds": 81.1,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m0",
+      "arm": "C-class3d",
+      "seed": 2,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.0,
+      "states": [
+        {
+          "state": 0,
+          "cls": 1,
+          "size": 35337,
+          "true": 40000,
+          "precision": 1.0,
+          "recall": 0.8834,
+          "fsc_truth_0.5_a": 4.2,
+          "fsc_truth_20_8": 0.986,
+          "fsc_truth_8_5": 0.8805
+        }
+      ],
+      "class_sizes": [
+        4663,
+        35337
+      ],
+      "seconds": 80.7,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m0",
       "arm": "C-hetero",
       "seed": 0,
       "n": 40000,
@@ -2335,6 +3337,207 @@
       ],
       "seconds": 56.2,
       "hardware": "RTX PRO 4000 Blackwell"
+    },
+    {
+      "case": "m0",
+      "arm": "C-hetero-041",
+      "seed": 0,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.0,
+      "states": [
+        {
+          "state": 0,
+          "cls": 1,
+          "size": 36648,
+          "true": 40000,
+          "precision": 1.0,
+          "recall": 0.9162,
+          "fsc_truth_0.5_a": 4.2,
+          "fsc_truth_20_8": 0.9864,
+          "fsc_truth_8_5": 0.8844
+        }
+      ],
+      "class_sizes": [
+        3352,
+        36648
+      ],
+      "seconds": 105.8,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m0",
+      "arm": "C-hetero-041",
+      "seed": 1,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.0,
+      "states": [
+        {
+          "state": 0,
+          "cls": 0,
+          "size": 35464,
+          "true": 40000,
+          "precision": 1.0,
+          "recall": 0.8866,
+          "fsc_truth_0.5_a": 4.2,
+          "fsc_truth_20_8": 0.986,
+          "fsc_truth_8_5": 0.8809
+        }
+      ],
+      "class_sizes": [
+        35464,
+        4536
+      ],
+      "seconds": 107.4,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m0",
+      "arm": "C-hetero-041",
+      "seed": 2,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.0,
+      "states": [
+        {
+          "state": 0,
+          "cls": 1,
+          "size": 33831,
+          "true": 40000,
+          "precision": 1.0,
+          "recall": 0.8458,
+          "fsc_truth_0.5_a": 4.2,
+          "fsc_truth_20_8": 0.9853,
+          "fsc_truth_8_5": 0.8764
+        }
+      ],
+      "class_sizes": [
+        6169,
+        33831
+      ],
+      "seconds": 113.7,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m1",
+      "arm": "C-class3d",
+      "seed": 0,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.8094,
+      "states": [
+        {
+          "state": 0,
+          "cls": 1,
+          "size": 19305,
+          "true": 20000,
+          "precision": 0.966,
+          "recall": 0.9325,
+          "fsc_truth_0.5_a": 4.49,
+          "fsc_truth_20_8": 0.9729,
+          "fsc_truth_8_5": 0.7888
+        },
+        {
+          "state": 1,
+          "cls": 0,
+          "size": 20695,
+          "true": 20000,
+          "precision": 0.9347,
+          "recall": 0.9672,
+          "fsc_truth_0.5_a": 4.41,
+          "fsc_truth_20_8": 0.9754,
+          "fsc_truth_8_5": 0.8096
+        }
+      ],
+      "class_sizes": [
+        20695,
+        19305
+      ],
+      "seconds": 33.4,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m1",
+      "arm": "C-class3d",
+      "seed": 1,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.8106,
+      "states": [
+        {
+          "state": 0,
+          "cls": 0,
+          "size": 19325,
+          "true": 20000,
+          "precision": 0.9659,
+          "recall": 0.9333,
+          "fsc_truth_0.5_a": 4.49,
+          "fsc_truth_20_8": 0.9728,
+          "fsc_truth_8_5": 0.7888
+        },
+        {
+          "state": 1,
+          "cls": 1,
+          "size": 20675,
+          "true": 20000,
+          "precision": 0.9355,
+          "recall": 0.967,
+          "fsc_truth_0.5_a": 4.41,
+          "fsc_truth_20_8": 0.9755,
+          "fsc_truth_8_5": 0.8096
+        }
+      ],
+      "class_sizes": [
+        19325,
+        20675
+      ],
+      "seconds": 30.7,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m1",
+      "arm": "C-class3d",
+      "seed": 2,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.8118,
+      "states": [
+        {
+          "state": 0,
+          "cls": 1,
+          "size": 19330,
+          "true": 20000,
+          "precision": 0.9661,
+          "recall": 0.9337,
+          "fsc_truth_0.5_a": 4.49,
+          "fsc_truth_20_8": 0.9729,
+          "fsc_truth_8_5": 0.7893
+        },
+        {
+          "state": 1,
+          "cls": 0,
+          "size": 20670,
+          "true": 20000,
+          "precision": 0.9359,
+          "recall": 0.9673,
+          "fsc_truth_0.5_a": 4.41,
+          "fsc_truth_20_8": 0.9754,
+          "fsc_truth_8_5": 0.8093
+        }
+      ],
+      "class_sizes": [
+        20670,
+        19330
+      ],
+      "seconds": 31.5,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
     },
     {
       "case": "m1",
@@ -2449,6 +3652,123 @@
       ],
       "seconds": 59.1,
       "hardware": "RTX PRO 4000 Blackwell"
+    },
+    {
+      "case": "m1",
+      "arm": "C-hetero-041",
+      "seed": 0,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.8095,
+      "states": [
+        {
+          "state": 0,
+          "cls": 0,
+          "size": 19306,
+          "true": 20000,
+          "precision": 0.966,
+          "recall": 0.9325,
+          "fsc_truth_0.5_a": 4.49,
+          "fsc_truth_20_8": 0.9729,
+          "fsc_truth_8_5": 0.7888
+        },
+        {
+          "state": 1,
+          "cls": 1,
+          "size": 20694,
+          "true": 20000,
+          "precision": 0.9348,
+          "recall": 0.9672,
+          "fsc_truth_0.5_a": 4.41,
+          "fsc_truth_20_8": 0.9754,
+          "fsc_truth_8_5": 0.8096
+        }
+      ],
+      "class_sizes": [
+        19306,
+        20694
+      ],
+      "seconds": 106.6,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m1",
+      "arm": "C-hetero-041",
+      "seed": 1,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.8106,
+      "states": [
+        {
+          "state": 0,
+          "cls": 0,
+          "size": 19325,
+          "true": 20000,
+          "precision": 0.9659,
+          "recall": 0.9333,
+          "fsc_truth_0.5_a": 4.49,
+          "fsc_truth_20_8": 0.9728,
+          "fsc_truth_8_5": 0.7888
+        },
+        {
+          "state": 1,
+          "cls": 1,
+          "size": 20675,
+          "true": 20000,
+          "precision": 0.9355,
+          "recall": 0.967,
+          "fsc_truth_0.5_a": 4.41,
+          "fsc_truth_20_8": 0.9755,
+          "fsc_truth_8_5": 0.8096
+        }
+      ],
+      "class_sizes": [
+        19325,
+        20675
+      ],
+      "seconds": 99.6,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m1",
+      "arm": "C-hetero-041",
+      "seed": 2,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.8118,
+      "states": [
+        {
+          "state": 0,
+          "cls": 1,
+          "size": 19330,
+          "true": 20000,
+          "precision": 0.9661,
+          "recall": 0.9337,
+          "fsc_truth_0.5_a": 4.49,
+          "fsc_truth_20_8": 0.9729,
+          "fsc_truth_8_5": 0.7893
+        },
+        {
+          "state": 1,
+          "cls": 0,
+          "size": 20670,
+          "true": 20000,
+          "precision": 0.9359,
+          "recall": 0.9673,
+          "fsc_truth_0.5_a": 4.41,
+          "fsc_truth_20_8": 0.9754,
+          "fsc_truth_8_5": 0.8093
+        }
+      ],
+      "class_sizes": [
+        20670,
+        19330
+      ],
+      "seconds": 102.3,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
     },
     {
       "case": "m1",
@@ -2908,6 +4228,123 @@
     },
     {
       "case": "m2",
+      "arm": "C-class3d",
+      "seed": 0,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.8283,
+      "states": [
+        {
+          "state": 0,
+          "cls": 0,
+          "size": 31570,
+          "true": 32000,
+          "precision": 0.9819,
+          "recall": 0.9687,
+          "fsc_truth_0.5_a": 4.27,
+          "fsc_truth_20_8": 0.9831,
+          "fsc_truth_8_5": 0.8593
+        },
+        {
+          "state": 1,
+          "cls": 1,
+          "size": 8430,
+          "true": 8000,
+          "precision": 0.8813,
+          "recall": 0.9286,
+          "fsc_truth_0.5_a": 5.02,
+          "fsc_truth_20_8": 0.9464,
+          "fsc_truth_8_5": 0.6692
+        }
+      ],
+      "class_sizes": [
+        31570,
+        8430
+      ],
+      "seconds": 29.6,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m2",
+      "arm": "C-class3d",
+      "seed": 1,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.8264,
+      "states": [
+        {
+          "state": 0,
+          "cls": 1,
+          "size": 31564,
+          "true": 32000,
+          "precision": 0.9817,
+          "recall": 0.9683,
+          "fsc_truth_0.5_a": 4.27,
+          "fsc_truth_20_8": 0.9831,
+          "fsc_truth_8_5": 0.8592
+        },
+        {
+          "state": 1,
+          "cls": 0,
+          "size": 8436,
+          "true": 8000,
+          "precision": 0.8799,
+          "recall": 0.9279,
+          "fsc_truth_0.5_a": 5.02,
+          "fsc_truth_20_8": 0.9467,
+          "fsc_truth_8_5": 0.6695
+        }
+      ],
+      "class_sizes": [
+        8436,
+        31564
+      ],
+      "seconds": 33.4,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m2",
+      "arm": "C-class3d",
+      "seed": 2,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.8266,
+      "states": [
+        {
+          "state": 0,
+          "cls": 0,
+          "size": 31562,
+          "true": 32000,
+          "precision": 0.9818,
+          "recall": 0.9683,
+          "fsc_truth_0.5_a": 4.27,
+          "fsc_truth_20_8": 0.9832,
+          "fsc_truth_8_5": 0.8591
+        },
+        {
+          "state": 1,
+          "cls": 1,
+          "size": 8438,
+          "true": 8000,
+          "precision": 0.8799,
+          "recall": 0.9281,
+          "fsc_truth_0.5_a": 5.02,
+          "fsc_truth_20_8": 0.9464,
+          "fsc_truth_8_5": 0.6695
+        }
+      ],
+      "class_sizes": [
+        31562,
+        8438
+      ],
+      "seconds": 32.3,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m2",
       "arm": "C-hetero",
       "seed": 0,
       "n": 40000,
@@ -3019,6 +4456,123 @@
       ],
       "seconds": 73.0,
       "hardware": "RTX PRO 4000 Blackwell"
+    },
+    {
+      "case": "m2",
+      "arm": "C-hetero-041",
+      "seed": 0,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.8283,
+      "states": [
+        {
+          "state": 0,
+          "cls": 1,
+          "size": 31570,
+          "true": 32000,
+          "precision": 0.9819,
+          "recall": 0.9687,
+          "fsc_truth_0.5_a": 4.27,
+          "fsc_truth_20_8": 0.9831,
+          "fsc_truth_8_5": 0.8593
+        },
+        {
+          "state": 1,
+          "cls": 0,
+          "size": 8430,
+          "true": 8000,
+          "precision": 0.8813,
+          "recall": 0.9286,
+          "fsc_truth_0.5_a": 5.02,
+          "fsc_truth_20_8": 0.9464,
+          "fsc_truth_8_5": 0.6692
+        }
+      ],
+      "class_sizes": [
+        8430,
+        31570
+      ],
+      "seconds": 3374.1,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m2",
+      "arm": "C-hetero-041",
+      "seed": 1,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.8264,
+      "states": [
+        {
+          "state": 0,
+          "cls": 1,
+          "size": 31564,
+          "true": 32000,
+          "precision": 0.9817,
+          "recall": 0.9683,
+          "fsc_truth_0.5_a": 4.27,
+          "fsc_truth_20_8": 0.9831,
+          "fsc_truth_8_5": 0.8592
+        },
+        {
+          "state": 1,
+          "cls": 0,
+          "size": 8436,
+          "true": 8000,
+          "precision": 0.8799,
+          "recall": 0.9279,
+          "fsc_truth_0.5_a": 5.02,
+          "fsc_truth_20_8": 0.9467,
+          "fsc_truth_8_5": 0.6695
+        }
+      ],
+      "class_sizes": [
+        8436,
+        31564
+      ],
+      "seconds": 95.0,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m2",
+      "arm": "C-hetero-041",
+      "seed": 2,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.8263,
+      "states": [
+        {
+          "state": 0,
+          "cls": 0,
+          "size": 31563,
+          "true": 32000,
+          "precision": 0.9817,
+          "recall": 0.9683,
+          "fsc_truth_0.5_a": 4.27,
+          "fsc_truth_20_8": 0.9832,
+          "fsc_truth_8_5": 0.8591
+        },
+        {
+          "state": 1,
+          "cls": 1,
+          "size": 8437,
+          "true": 8000,
+          "precision": 0.8798,
+          "recall": 0.9279,
+          "fsc_truth_0.5_a": 5.02,
+          "fsc_truth_20_8": 0.9464,
+          "fsc_truth_8_5": 0.6696
+        }
+      ],
+      "class_sizes": [
+        31563,
+        8437
+      ],
+      "seconds": 90.0,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
     },
     {
       "case": "m2",
@@ -3478,6 +5032,123 @@
     },
     {
       "case": "m3",
+      "arm": "C-class3d",
+      "seed": 0,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.8248,
+      "states": [
+        {
+          "state": 0,
+          "cls": 1,
+          "size": 37915,
+          "true": 38000,
+          "precision": 0.9929,
+          "recall": 0.9907,
+          "fsc_truth_0.5_a": 4.2,
+          "fsc_truth_20_8": 0.9877,
+          "fsc_truth_8_5": 0.8937
+        },
+        {
+          "state": 1,
+          "cls": 0,
+          "size": 2085,
+          "true": 2000,
+          "precision": 0.8302,
+          "recall": 0.8655,
+          "fsc_truth_0.5_a": 6.56,
+          "fsc_truth_20_8": 0.8519,
+          "fsc_truth_8_5": 0.4237
+        }
+      ],
+      "class_sizes": [
+        2085,
+        37915
+      ],
+      "seconds": 43.1,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m3",
+      "arm": "C-class3d",
+      "seed": 1,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.8244,
+      "states": [
+        {
+          "state": 0,
+          "cls": 1,
+          "size": 37934,
+          "true": 38000,
+          "precision": 0.9927,
+          "recall": 0.9909,
+          "fsc_truth_0.5_a": 4.2,
+          "fsc_truth_20_8": 0.9877,
+          "fsc_truth_8_5": 0.8936
+        },
+        {
+          "state": 1,
+          "cls": 0,
+          "size": 2066,
+          "true": 2000,
+          "precision": 0.8335,
+          "recall": 0.861,
+          "fsc_truth_0.5_a": 6.56,
+          "fsc_truth_20_8": 0.8511,
+          "fsc_truth_8_5": 0.4242
+        }
+      ],
+      "class_sizes": [
+        2066,
+        37934
+      ],
+      "seconds": 47.8,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m3",
+      "arm": "C-class3d",
+      "seed": 2,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.8174,
+      "states": [
+        {
+          "state": 0,
+          "cls": 0,
+          "size": 37928,
+          "true": 38000,
+          "precision": 0.9924,
+          "recall": 0.9905,
+          "fsc_truth_0.5_a": 4.2,
+          "fsc_truth_20_8": 0.9877,
+          "fsc_truth_8_5": 0.8937
+        },
+        {
+          "state": 1,
+          "cls": 1,
+          "size": 2072,
+          "true": 2000,
+          "precision": 0.8263,
+          "recall": 0.856,
+          "fsc_truth_0.5_a": 6.74,
+          "fsc_truth_20_8": 0.8511,
+          "fsc_truth_8_5": 0.4223
+        }
+      ],
+      "class_sizes": [
+        37928,
+        2072
+      ],
+      "seconds": 46.0,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m3",
       "arm": "C-hetero",
       "seed": 0,
       "n": 40000,
@@ -3589,6 +5260,123 @@
       ],
       "seconds": 59.2,
       "hardware": "RTX PRO 4000 Blackwell"
+    },
+    {
+      "case": "m3",
+      "arm": "C-hetero-041",
+      "seed": 0,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.8248,
+      "states": [
+        {
+          "state": 0,
+          "cls": 1,
+          "size": 37915,
+          "true": 38000,
+          "precision": 0.9929,
+          "recall": 0.9907,
+          "fsc_truth_0.5_a": 4.2,
+          "fsc_truth_20_8": 0.9877,
+          "fsc_truth_8_5": 0.8937
+        },
+        {
+          "state": 1,
+          "cls": 0,
+          "size": 2085,
+          "true": 2000,
+          "precision": 0.8302,
+          "recall": 0.8655,
+          "fsc_truth_0.5_a": 6.56,
+          "fsc_truth_20_8": 0.8519,
+          "fsc_truth_8_5": 0.4237
+        }
+      ],
+      "class_sizes": [
+        2085,
+        37915
+      ],
+      "seconds": 78.4,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m3",
+      "arm": "C-hetero-041",
+      "seed": 1,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.8244,
+      "states": [
+        {
+          "state": 0,
+          "cls": 1,
+          "size": 37934,
+          "true": 38000,
+          "precision": 0.9927,
+          "recall": 0.9909,
+          "fsc_truth_0.5_a": 4.2,
+          "fsc_truth_20_8": 0.9877,
+          "fsc_truth_8_5": 0.8936
+        },
+        {
+          "state": 1,
+          "cls": 0,
+          "size": 2066,
+          "true": 2000,
+          "precision": 0.8335,
+          "recall": 0.861,
+          "fsc_truth_0.5_a": 6.56,
+          "fsc_truth_20_8": 0.8511,
+          "fsc_truth_8_5": 0.4242
+        }
+      ],
+      "class_sizes": [
+        2066,
+        37934
+      ],
+      "seconds": 75.4,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m3",
+      "arm": "C-hetero-041",
+      "seed": 2,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.8174,
+      "states": [
+        {
+          "state": 0,
+          "cls": 0,
+          "size": 37928,
+          "true": 38000,
+          "precision": 0.9924,
+          "recall": 0.9905,
+          "fsc_truth_0.5_a": 4.2,
+          "fsc_truth_20_8": 0.9877,
+          "fsc_truth_8_5": 0.8937
+        },
+        {
+          "state": 1,
+          "cls": 1,
+          "size": 2072,
+          "true": 2000,
+          "precision": 0.8263,
+          "recall": 0.856,
+          "fsc_truth_0.5_a": 6.74,
+          "fsc_truth_20_8": 0.8511,
+          "fsc_truth_8_5": 0.4223
+        }
+      ],
+      "class_sizes": [
+        37928,
+        2072
+      ],
+      "seconds": 78.3,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
     },
     {
       "case": "m3",
@@ -4048,6 +5836,159 @@
     },
     {
       "case": "m4",
+      "arm": "C-class3d",
+      "seed": 0,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.6408,
+      "states": [
+        {
+          "state": 0,
+          "cls": 2,
+          "size": 24337,
+          "true": 24000,
+          "precision": 0.9047,
+          "recall": 0.9174,
+          "fsc_truth_0.5_a": 4.34,
+          "fsc_truth_20_8": 0.9793,
+          "fsc_truth_8_5": 0.8391
+        },
+        {
+          "state": 1,
+          "cls": 0,
+          "size": 12323,
+          "true": 12000,
+          "precision": 0.8166,
+          "recall": 0.8386,
+          "fsc_truth_0.5_a": 4.65,
+          "fsc_truth_20_8": 0.9607,
+          "fsc_truth_8_5": 0.7398
+        },
+        {
+          "state": 2,
+          "cls": 1,
+          "size": 3340,
+          "true": 4000,
+          "precision": 0.9204,
+          "recall": 0.7685,
+          "fsc_truth_0.5_a": 6.4,
+          "fsc_truth_20_8": 0.8843,
+          "fsc_truth_8_5": 0.492
+        }
+      ],
+      "class_sizes": [
+        12323,
+        3340,
+        24337
+      ],
+      "seconds": 58.7,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m4",
+      "arm": "C-class3d",
+      "seed": 1,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.644,
+      "states": [
+        {
+          "state": 0,
+          "cls": 0,
+          "size": 24330,
+          "true": 24000,
+          "precision": 0.9057,
+          "recall": 0.9182,
+          "fsc_truth_0.5_a": 4.34,
+          "fsc_truth_20_8": 0.9793,
+          "fsc_truth_8_5": 0.8391
+        },
+        {
+          "state": 1,
+          "cls": 2,
+          "size": 12350,
+          "true": 12000,
+          "precision": 0.8176,
+          "recall": 0.8414,
+          "fsc_truth_0.5_a": 4.57,
+          "fsc_truth_20_8": 0.9608,
+          "fsc_truth_8_5": 0.7401
+        },
+        {
+          "state": 2,
+          "cls": 1,
+          "size": 3320,
+          "true": 4000,
+          "precision": 0.9247,
+          "recall": 0.7675,
+          "fsc_truth_0.5_a": 6.4,
+          "fsc_truth_20_8": 0.8848,
+          "fsc_truth_8_5": 0.491
+        }
+      ],
+      "class_sizes": [
+        24330,
+        3320,
+        12350
+      ],
+      "seconds": 55.7,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m4",
+      "arm": "C-class3d",
+      "seed": 2,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.6426,
+      "states": [
+        {
+          "state": 0,
+          "cls": 2,
+          "size": 24353,
+          "true": 24000,
+          "precision": 0.9048,
+          "recall": 0.9181,
+          "fsc_truth_0.5_a": 4.34,
+          "fsc_truth_20_8": 0.9794,
+          "fsc_truth_8_5": 0.8392
+        },
+        {
+          "state": 1,
+          "cls": 1,
+          "size": 12288,
+          "true": 12000,
+          "precision": 0.8188,
+          "recall": 0.8384,
+          "fsc_truth_0.5_a": 4.57,
+          "fsc_truth_20_8": 0.9608,
+          "fsc_truth_8_5": 0.7386
+        },
+        {
+          "state": 2,
+          "cls": 0,
+          "size": 3359,
+          "true": 4000,
+          "precision": 0.9193,
+          "recall": 0.772,
+          "fsc_truth_0.5_a": 6.4,
+          "fsc_truth_20_8": 0.8855,
+          "fsc_truth_8_5": 0.4934
+        }
+      ],
+      "class_sizes": [
+        3359,
+        12288,
+        24353
+      ],
+      "seconds": 58.1,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m4",
       "arm": "C-hetero",
       "seed": 0,
       "n": 40000,
@@ -4195,6 +6136,159 @@
       ],
       "seconds": 74.1,
       "hardware": "RTX PRO 4000 Blackwell"
+    },
+    {
+      "case": "m4",
+      "arm": "C-hetero-041",
+      "seed": 0,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.6436,
+      "states": [
+        {
+          "state": 0,
+          "cls": 2,
+          "size": 24380,
+          "true": 24000,
+          "precision": 0.9046,
+          "recall": 0.919,
+          "fsc_truth_0.5_a": 4.34,
+          "fsc_truth_20_8": 0.9794,
+          "fsc_truth_8_5": 0.8392
+        },
+        {
+          "state": 1,
+          "cls": 1,
+          "size": 12275,
+          "true": 12000,
+          "precision": 0.8199,
+          "recall": 0.8387,
+          "fsc_truth_0.5_a": 4.65,
+          "fsc_truth_20_8": 0.9606,
+          "fsc_truth_8_5": 0.7396
+        },
+        {
+          "state": 2,
+          "cls": 0,
+          "size": 3345,
+          "true": 4000,
+          "precision": 0.9211,
+          "recall": 0.7702,
+          "fsc_truth_0.5_a": 6.4,
+          "fsc_truth_20_8": 0.8844,
+          "fsc_truth_8_5": 0.4924
+        }
+      ],
+      "class_sizes": [
+        3345,
+        12275,
+        24380
+      ],
+      "seconds": 111.0,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m4",
+      "arm": "C-hetero-041",
+      "seed": 1,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.644,
+      "states": [
+        {
+          "state": 0,
+          "cls": 0,
+          "size": 24330,
+          "true": 24000,
+          "precision": 0.9057,
+          "recall": 0.9182,
+          "fsc_truth_0.5_a": 4.34,
+          "fsc_truth_20_8": 0.9793,
+          "fsc_truth_8_5": 0.8391
+        },
+        {
+          "state": 1,
+          "cls": 2,
+          "size": 12350,
+          "true": 12000,
+          "precision": 0.8176,
+          "recall": 0.8414,
+          "fsc_truth_0.5_a": 4.57,
+          "fsc_truth_20_8": 0.9608,
+          "fsc_truth_8_5": 0.7401
+        },
+        {
+          "state": 2,
+          "cls": 1,
+          "size": 3320,
+          "true": 4000,
+          "precision": 0.9247,
+          "recall": 0.7675,
+          "fsc_truth_0.5_a": 6.4,
+          "fsc_truth_20_8": 0.8848,
+          "fsc_truth_8_5": 0.491
+        }
+      ],
+      "class_sizes": [
+        24330,
+        3320,
+        12350
+      ],
+      "seconds": 109.8,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
+    },
+    {
+      "case": "m4",
+      "arm": "C-hetero-041",
+      "seed": 2,
+      "n": 40000,
+      "assigned": 40000,
+      "ari": 0.6436,
+      "states": [
+        {
+          "state": 0,
+          "cls": 0,
+          "size": 24359,
+          "true": 24000,
+          "precision": 0.905,
+          "recall": 0.9185,
+          "fsc_truth_0.5_a": 4.34,
+          "fsc_truth_20_8": 0.9794,
+          "fsc_truth_8_5": 0.8391
+        },
+        {
+          "state": 1,
+          "cls": 1,
+          "size": 12275,
+          "true": 12000,
+          "precision": 0.8193,
+          "recall": 0.8381,
+          "fsc_truth_0.5_a": 4.57,
+          "fsc_truth_20_8": 0.9608,
+          "fsc_truth_8_5": 0.7385
+        },
+        {
+          "state": 2,
+          "cls": 2,
+          "size": 3366,
+          "true": 4000,
+          "precision": 0.9201,
+          "recall": 0.7742,
+          "fsc_truth_0.5_a": 6.4,
+          "fsc_truth_20_8": 0.8856,
+          "fsc_truth_8_5": 0.4939
+        }
+      ],
+      "class_sizes": [
+        24359,
+        12275,
+        3366
+      ],
+      "seconds": 107.2,
+      "hardware": "NVIDIA RTX 4500 Ada Generation",
+      "version": "0.4.1"
     },
     {
       "case": "m4",
@@ -4800,6 +6894,25 @@
   "summary": [
     {
       "case": "e10076",
+      "arm": "C-class3d",
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "ari_mean": 0.7093,
+      "ari_min": 0.6831,
+      "ari_max": 0.7248,
+      "ari_spread": 0.0417,
+      "minority_state": 0,
+      "minority_recall_mean": 0.3253,
+      "minority_precision_mean": 0.0421,
+      "minority_fsc_8_5_mean": 0.359,
+      "seconds_mean": 143.7,
+      "version": "0.4.1"
+    },
+    {
+      "case": "e10076",
       "arm": "C-hetero",
       "seeds": [
         0,
@@ -4815,6 +6928,25 @@
       "minority_precision_mean": 0.0052,
       "minority_fsc_8_5_mean": 0.2943,
       "seconds_mean": 280.1
+    },
+    {
+      "case": "e10076",
+      "arm": "C-hetero-041",
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "ari_mean": 0.7093,
+      "ari_min": 0.6831,
+      "ari_max": 0.7248,
+      "ari_spread": 0.0417,
+      "minority_state": 0,
+      "minority_recall_mean": 0.3253,
+      "minority_precision_mean": 0.0421,
+      "minority_fsc_8_5_mean": 0.359,
+      "seconds_mean": 424.1,
+      "version": "0.4.1"
     },
     {
       "case": "e10076",
@@ -4890,6 +7022,25 @@
     },
     {
       "case": "h1",
+      "arm": "C-class3d",
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "ari_mean": 0.6119,
+      "ari_min": 0.6073,
+      "ari_max": 0.615,
+      "ari_spread": 0.0077,
+      "minority_state": 1,
+      "minority_recall_mean": 0.625,
+      "minority_precision_mean": 0.7639,
+      "minority_fsc_8_5_mean": 0.4812,
+      "seconds_mean": 42.6,
+      "version": "0.4.1"
+    },
+    {
+      "case": "h1",
       "arm": "C-hetero",
       "seeds": [
         0,
@@ -4905,6 +7056,25 @@
       "minority_precision_mean": 0.1015,
       "minority_fsc_8_5_mean": 0.6683,
       "seconds_mean": 97.6
+    },
+    {
+      "case": "h1",
+      "arm": "C-hetero-041",
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "ari_mean": 0.6108,
+      "ari_min": 0.6073,
+      "ari_max": 0.6128,
+      "ari_spread": 0.0055,
+      "minority_state": 1,
+      "minority_recall_mean": 0.6239,
+      "minority_precision_mean": 0.7632,
+      "minority_fsc_8_5_mean": 0.4811,
+      "seconds_mean": 82.1,
+      "version": "0.4.1"
     },
     {
       "case": "h1",
@@ -4980,6 +7150,25 @@
     },
     {
       "case": "h2",
+      "arm": "C-class3d",
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "ari_mean": 0.792,
+      "ari_min": 0.7881,
+      "ari_max": 0.7942,
+      "ari_spread": 0.0061,
+      "minority_state": 1,
+      "minority_recall_mean": 0.816,
+      "minority_precision_mean": 0.8195,
+      "minority_fsc_8_5_mean": 0.4047,
+      "seconds_mean": 49.7,
+      "version": "0.4.1"
+    },
+    {
+      "case": "h2",
       "arm": "C-hetero",
       "seeds": [
         0,
@@ -4995,6 +7184,25 @@
       "minority_precision_mean": 0.0556,
       "minority_fsc_8_5_mean": 0.6825,
       "seconds_mean": 94.4
+    },
+    {
+      "case": "h2",
+      "arm": "C-hetero-041",
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "ari_mean": 0.793,
+      "ari_min": 0.7911,
+      "ari_max": 0.7942,
+      "ari_spread": 0.0031,
+      "minority_state": 1,
+      "minority_recall_mean": 0.8168,
+      "minority_precision_mean": 0.8205,
+      "minority_fsc_8_5_mean": 0.4051,
+      "seconds_mean": 76.4,
+      "version": "0.4.1"
     },
     {
       "case": "h2",
@@ -5070,6 +7278,25 @@
     },
     {
       "case": "m0",
+      "arm": "C-class3d",
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "ari_mean": 0.0,
+      "ari_min": 0.0,
+      "ari_max": 0.0,
+      "ari_spread": 0.0,
+      "minority_state": 0,
+      "minority_recall_mean": 0.898,
+      "minority_precision_mean": 1.0,
+      "minority_fsc_8_5_mean": 0.8822,
+      "seconds_mean": 79.6,
+      "version": "0.4.1"
+    },
+    {
+      "case": "m0",
       "arm": "C-hetero",
       "seeds": [
         0,
@@ -5085,6 +7312,44 @@
       "minority_precision_mean": 1.0,
       "minority_fsc_8_5_mean": 0.7145,
       "seconds_mean": 60.9
+    },
+    {
+      "case": "m0",
+      "arm": "C-hetero-041",
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "ari_mean": 0.0,
+      "ari_min": 0.0,
+      "ari_max": 0.0,
+      "ari_spread": 0.0,
+      "minority_state": 0,
+      "minority_recall_mean": 0.8829,
+      "minority_precision_mean": 1.0,
+      "minority_fsc_8_5_mean": 0.8806,
+      "seconds_mean": 109.0,
+      "version": "0.4.1"
+    },
+    {
+      "case": "m1",
+      "arm": "C-class3d",
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "ari_mean": 0.8106,
+      "ari_min": 0.8094,
+      "ari_max": 0.8118,
+      "ari_spread": 0.0024,
+      "minority_state": 0,
+      "minority_recall_mean": 0.9332,
+      "minority_precision_mean": 0.966,
+      "minority_fsc_8_5_mean": 0.789,
+      "seconds_mean": 31.9,
+      "version": "0.4.1"
     },
     {
       "case": "m1",
@@ -5103,6 +7368,25 @@
       "minority_precision_mean": 0.5564,
       "minority_fsc_8_5_mean": 0.6518,
       "seconds_mean": 62.4
+    },
+    {
+      "case": "m1",
+      "arm": "C-hetero-041",
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "ari_mean": 0.8106,
+      "ari_min": 0.8095,
+      "ari_max": 0.8118,
+      "ari_spread": 0.0023,
+      "minority_state": 0,
+      "minority_recall_mean": 0.9332,
+      "minority_precision_mean": 0.966,
+      "minority_fsc_8_5_mean": 0.789,
+      "seconds_mean": 102.8,
+      "version": "0.4.1"
     },
     {
       "case": "m1",
@@ -5178,6 +7462,25 @@
     },
     {
       "case": "m2",
+      "arm": "C-class3d",
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "ari_mean": 0.8271,
+      "ari_min": 0.8264,
+      "ari_max": 0.8283,
+      "ari_spread": 0.0019,
+      "minority_state": 1,
+      "minority_recall_mean": 0.9282,
+      "minority_precision_mean": 0.8804,
+      "minority_fsc_8_5_mean": 0.6694,
+      "seconds_mean": 31.8,
+      "version": "0.4.1"
+    },
+    {
+      "case": "m2",
       "arm": "C-hetero",
       "seeds": [
         0,
@@ -5193,6 +7496,25 @@
       "minority_precision_mean": 0.224,
       "minority_fsc_8_5_mean": 0.6595,
       "seconds_mean": 67.5
+    },
+    {
+      "case": "m2",
+      "arm": "C-hetero-041",
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "ari_mean": 0.827,
+      "ari_min": 0.8263,
+      "ari_max": 0.8283,
+      "ari_spread": 0.002,
+      "minority_state": 1,
+      "minority_recall_mean": 0.9281,
+      "minority_precision_mean": 0.8803,
+      "minority_fsc_8_5_mean": 0.6694,
+      "seconds_mean": 1186.4,
+      "version": "0.4.1"
     },
     {
       "case": "m2",
@@ -5268,6 +7590,25 @@
     },
     {
       "case": "m3",
+      "arm": "C-class3d",
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "ari_mean": 0.8222,
+      "ari_min": 0.8174,
+      "ari_max": 0.8248,
+      "ari_spread": 0.0074,
+      "minority_state": 1,
+      "minority_recall_mean": 0.8608,
+      "minority_precision_mean": 0.83,
+      "minority_fsc_8_5_mean": 0.4234,
+      "seconds_mean": 45.6,
+      "version": "0.4.1"
+    },
+    {
+      "case": "m3",
       "arm": "C-hetero",
       "seeds": [
         0,
@@ -5283,6 +7624,25 @@
       "minority_precision_mean": 0.0525,
       "minority_fsc_8_5_mean": 0.7115,
       "seconds_mean": 59.7
+    },
+    {
+      "case": "m3",
+      "arm": "C-hetero-041",
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "ari_mean": 0.8222,
+      "ari_min": 0.8174,
+      "ari_max": 0.8248,
+      "ari_spread": 0.0074,
+      "minority_state": 1,
+      "minority_recall_mean": 0.8608,
+      "minority_precision_mean": 0.83,
+      "minority_fsc_8_5_mean": 0.4234,
+      "seconds_mean": 77.4,
+      "version": "0.4.1"
     },
     {
       "case": "m3",
@@ -5358,6 +7718,25 @@
     },
     {
       "case": "m4",
+      "arm": "C-class3d",
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "ari_mean": 0.6425,
+      "ari_min": 0.6408,
+      "ari_max": 0.644,
+      "ari_spread": 0.0032,
+      "minority_state": 2,
+      "minority_recall_mean": 0.7693,
+      "minority_precision_mean": 0.9215,
+      "minority_fsc_8_5_mean": 0.4921,
+      "seconds_mean": 57.5,
+      "version": "0.4.1"
+    },
+    {
+      "case": "m4",
       "arm": "C-hetero",
       "seeds": [
         0,
@@ -5373,6 +7752,25 @@
       "minority_precision_mean": 0.1044,
       "minority_fsc_8_5_mean": 0.5996,
       "seconds_mean": 74.9
+    },
+    {
+      "case": "m4",
+      "arm": "C-hetero-041",
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "ari_mean": 0.6437,
+      "ari_min": 0.6436,
+      "ari_max": 0.644,
+      "ari_spread": 0.0004,
+      "minority_state": 2,
+      "minority_recall_mean": 0.7706,
+      "minority_precision_mean": 0.922,
+      "minority_fsc_8_5_mean": 0.4924,
+      "seconds_mean": 109.3,
+      "version": "0.4.1"
     },
     {
       "case": "m4",
@@ -5450,6 +7848,54 @@
   "verdicts": [
     {
       "case": "e10076",
+      "arm": "C-class3d",
+      "metric": "ari",
+      "scope": "all",
+      "best": "R-noalign",
+      "celeris": 0.7093,
+      "external": 0.7786,
+      "diff": -0.0693,
+      "spread": 0.0969,
+      "verdict": "level"
+    },
+    {
+      "case": "e10076",
+      "arm": "C-class3d",
+      "metric": "ari",
+      "scope": "same_kind",
+      "best": "R-noalign",
+      "celeris": 0.7093,
+      "external": 0.7786,
+      "diff": -0.0693,
+      "spread": 0.0969,
+      "verdict": "level"
+    },
+    {
+      "case": "e10076",
+      "arm": "C-class3d",
+      "metric": "minority_recall",
+      "scope": "all",
+      "best": "S-class3d",
+      "celeris": 0.3253,
+      "external": 0.6184,
+      "diff": -0.2931,
+      "spread": 0.9337,
+      "verdict": "level"
+    },
+    {
+      "case": "e10076",
+      "arm": "C-class3d",
+      "metric": "minority_recall",
+      "scope": "same_kind",
+      "best": "S-class3d",
+      "celeris": 0.3253,
+      "external": 0.6184,
+      "diff": -0.2931,
+      "spread": 0.9337,
+      "verdict": "level"
+    },
+    {
+      "case": "e10076",
       "arm": "C-hetero",
       "metric": "ari",
       "scope": "all",
@@ -5494,6 +7940,102 @@
       "external": 0.4099,
       "diff": -0.3756,
       "spread": 0.2008,
+      "verdict": "behind"
+    },
+    {
+      "case": "e10076",
+      "arm": "C-hetero-041",
+      "metric": "ari",
+      "scope": "all",
+      "best": "R-noalign",
+      "celeris": 0.7093,
+      "external": 0.7786,
+      "diff": -0.0693,
+      "spread": 0.0969,
+      "verdict": "level"
+    },
+    {
+      "case": "e10076",
+      "arm": "C-hetero-041",
+      "metric": "ari",
+      "scope": "same_kind",
+      "best": "S-hetero",
+      "celeris": 0.7093,
+      "external": 0.7184,
+      "diff": -0.0091,
+      "spread": 0.1082,
+      "verdict": "level"
+    },
+    {
+      "case": "e10076",
+      "arm": "C-hetero-041",
+      "metric": "minority_recall",
+      "scope": "all",
+      "best": "S-class3d",
+      "celeris": 0.3253,
+      "external": 0.6184,
+      "diff": -0.2931,
+      "spread": 0.9337,
+      "verdict": "level"
+    },
+    {
+      "case": "e10076",
+      "arm": "C-hetero-041",
+      "metric": "minority_recall",
+      "scope": "same_kind",
+      "best": "R-align",
+      "celeris": 0.3253,
+      "external": 0.4099,
+      "diff": -0.0846,
+      "spread": 0.9337,
+      "verdict": "level"
+    },
+    {
+      "case": "h1",
+      "arm": "C-class3d",
+      "metric": "ari",
+      "scope": "all",
+      "best": "S-class3d",
+      "celeris": 0.6119,
+      "external": 0.0977,
+      "diff": 0.5142,
+      "spread": 0.0184,
+      "verdict": "ahead"
+    },
+    {
+      "case": "h1",
+      "arm": "C-class3d",
+      "metric": "ari",
+      "scope": "same_kind",
+      "best": "S-class3d",
+      "celeris": 0.6119,
+      "external": 0.0977,
+      "diff": 0.5142,
+      "spread": 0.0184,
+      "verdict": "ahead"
+    },
+    {
+      "case": "h1",
+      "arm": "C-class3d",
+      "metric": "minority_recall",
+      "scope": "all",
+      "best": "S-class3d",
+      "celeris": 0.625,
+      "external": 0.8621,
+      "diff": -0.2371,
+      "spread": 0.014,
+      "verdict": "behind"
+    },
+    {
+      "case": "h1",
+      "arm": "C-class3d",
+      "metric": "minority_recall",
+      "scope": "same_kind",
+      "best": "S-class3d",
+      "celeris": 0.625,
+      "external": 0.8621,
+      "diff": -0.2371,
+      "spread": 0.014,
       "verdict": "behind"
     },
     {
@@ -5545,6 +8087,102 @@
       "verdict": "level"
     },
     {
+      "case": "h1",
+      "arm": "C-hetero-041",
+      "metric": "ari",
+      "scope": "all",
+      "best": "S-class3d",
+      "celeris": 0.6108,
+      "external": 0.0977,
+      "diff": 0.5131,
+      "spread": 0.0184,
+      "verdict": "ahead"
+    },
+    {
+      "case": "h1",
+      "arm": "C-hetero-041",
+      "metric": "ari",
+      "scope": "same_kind",
+      "best": "S-hetero",
+      "celeris": 0.6108,
+      "external": 0.0013,
+      "diff": 0.6095,
+      "spread": 0.0055,
+      "verdict": "ahead"
+    },
+    {
+      "case": "h1",
+      "arm": "C-hetero-041",
+      "metric": "minority_recall",
+      "scope": "all",
+      "best": "S-class3d",
+      "celeris": 0.6239,
+      "external": 0.8621,
+      "diff": -0.2382,
+      "spread": 0.014,
+      "verdict": "behind"
+    },
+    {
+      "case": "h1",
+      "arm": "C-hetero-041",
+      "metric": "minority_recall",
+      "scope": "same_kind",
+      "best": "S-hetero",
+      "celeris": 0.6239,
+      "external": 0.5004,
+      "diff": 0.1235,
+      "spread": 0.0728,
+      "verdict": "ahead"
+    },
+    {
+      "case": "h2",
+      "arm": "C-class3d",
+      "metric": "ari",
+      "scope": "all",
+      "best": "S-hetero",
+      "celeris": 0.792,
+      "external": 0.0009,
+      "diff": 0.7911,
+      "spread": 0.0061,
+      "verdict": "ahead"
+    },
+    {
+      "case": "h2",
+      "arm": "C-class3d",
+      "metric": "ari",
+      "scope": "same_kind",
+      "best": "S-class3d",
+      "celeris": 0.792,
+      "external": -0.0001,
+      "diff": 0.7921,
+      "spread": 0.0061,
+      "verdict": "ahead"
+    },
+    {
+      "case": "h2",
+      "arm": "C-class3d",
+      "metric": "minority_recall",
+      "scope": "all",
+      "best": "S-hetero",
+      "celeris": 0.816,
+      "external": 0.5665,
+      "diff": 0.2495,
+      "spread": 0.25,
+      "verdict": "level"
+    },
+    {
+      "case": "h2",
+      "arm": "C-class3d",
+      "metric": "minority_recall",
+      "scope": "same_kind",
+      "best": "S-class3d",
+      "celeris": 0.816,
+      "external": 0.566,
+      "diff": 0.25,
+      "spread": 0.087,
+      "verdict": "ahead"
+    },
+    {
       "case": "h2",
       "arm": "C-hetero",
       "metric": "ari",
@@ -5590,6 +8228,78 @@
       "external": 0.5665,
       "diff": -0.019,
       "spread": 0.25,
+      "verdict": "level"
+    },
+    {
+      "case": "h2",
+      "arm": "C-hetero-041",
+      "metric": "ari",
+      "scope": "all",
+      "best": "S-hetero",
+      "celeris": 0.793,
+      "external": 0.0009,
+      "diff": 0.7921,
+      "spread": 0.0031,
+      "verdict": "ahead"
+    },
+    {
+      "case": "h2",
+      "arm": "C-hetero-041",
+      "metric": "ari",
+      "scope": "same_kind",
+      "best": "S-hetero",
+      "celeris": 0.793,
+      "external": 0.0009,
+      "diff": 0.7921,
+      "spread": 0.0031,
+      "verdict": "ahead"
+    },
+    {
+      "case": "h2",
+      "arm": "C-hetero-041",
+      "metric": "minority_recall",
+      "scope": "all",
+      "best": "S-hetero",
+      "celeris": 0.8168,
+      "external": 0.5665,
+      "diff": 0.2503,
+      "spread": 0.25,
+      "verdict": "ahead"
+    },
+    {
+      "case": "h2",
+      "arm": "C-hetero-041",
+      "metric": "minority_recall",
+      "scope": "same_kind",
+      "best": "S-hetero",
+      "celeris": 0.8168,
+      "external": 0.5665,
+      "diff": 0.2503,
+      "spread": 0.25,
+      "verdict": "ahead"
+    },
+    {
+      "case": "m1",
+      "arm": "C-class3d",
+      "metric": "ari",
+      "scope": "all",
+      "best": "S-class3d",
+      "celeris": 0.8106,
+      "external": 0.8072,
+      "diff": 0.0034,
+      "spread": 0.0043,
+      "verdict": "level"
+    },
+    {
+      "case": "m1",
+      "arm": "C-class3d",
+      "metric": "ari",
+      "scope": "same_kind",
+      "best": "S-class3d",
+      "celeris": 0.8106,
+      "external": 0.8072,
+      "diff": 0.0034,
+      "spread": 0.0043,
       "verdict": "level"
     },
     {
@@ -5614,6 +8324,78 @@
       "external": 0.5165,
       "diff": -0.4955,
       "spread": 0.091,
+      "verdict": "behind"
+    },
+    {
+      "case": "m1",
+      "arm": "C-hetero-041",
+      "metric": "ari",
+      "scope": "all",
+      "best": "S-class3d",
+      "celeris": 0.8106,
+      "external": 0.8072,
+      "diff": 0.0034,
+      "spread": 0.0043,
+      "verdict": "level"
+    },
+    {
+      "case": "m1",
+      "arm": "C-hetero-041",
+      "metric": "ari",
+      "scope": "same_kind",
+      "best": "S-hetero",
+      "celeris": 0.8106,
+      "external": 0.5165,
+      "diff": 0.2941,
+      "spread": 0.091,
+      "verdict": "ahead"
+    },
+    {
+      "case": "m2",
+      "arm": "C-class3d",
+      "metric": "ari",
+      "scope": "all",
+      "best": "R-noalign",
+      "celeris": 0.8271,
+      "external": 0.7654,
+      "diff": 0.0617,
+      "spread": 0.0112,
+      "verdict": "ahead"
+    },
+    {
+      "case": "m2",
+      "arm": "C-class3d",
+      "metric": "ari",
+      "scope": "same_kind",
+      "best": "R-noalign",
+      "celeris": 0.8271,
+      "external": 0.7654,
+      "diff": 0.0617,
+      "spread": 0.0112,
+      "verdict": "ahead"
+    },
+    {
+      "case": "m2",
+      "arm": "C-class3d",
+      "metric": "minority_recall",
+      "scope": "all",
+      "best": "S-class3d",
+      "celeris": 0.9282,
+      "external": 0.9524,
+      "diff": -0.0242,
+      "spread": 0.0031,
+      "verdict": "behind"
+    },
+    {
+      "case": "m2",
+      "arm": "C-class3d",
+      "metric": "minority_recall",
+      "scope": "same_kind",
+      "best": "S-class3d",
+      "celeris": 0.9282,
+      "external": 0.9524,
+      "diff": -0.0242,
+      "spread": 0.0031,
       "verdict": "behind"
     },
     {
@@ -5665,6 +8447,102 @@
       "verdict": "behind"
     },
     {
+      "case": "m2",
+      "arm": "C-hetero-041",
+      "metric": "ari",
+      "scope": "all",
+      "best": "R-noalign",
+      "celeris": 0.827,
+      "external": 0.7654,
+      "diff": 0.0616,
+      "spread": 0.0112,
+      "verdict": "ahead"
+    },
+    {
+      "case": "m2",
+      "arm": "C-hetero-041",
+      "metric": "ari",
+      "scope": "same_kind",
+      "best": "S-hetero",
+      "celeris": 0.827,
+      "external": 0.1233,
+      "diff": 0.7037,
+      "spread": 0.1152,
+      "verdict": "ahead"
+    },
+    {
+      "case": "m2",
+      "arm": "C-hetero-041",
+      "metric": "minority_recall",
+      "scope": "all",
+      "best": "S-class3d",
+      "celeris": 0.9281,
+      "external": 0.9524,
+      "diff": -0.0243,
+      "spread": 0.0031,
+      "verdict": "behind"
+    },
+    {
+      "case": "m2",
+      "arm": "C-hetero-041",
+      "metric": "minority_recall",
+      "scope": "same_kind",
+      "best": "S-hetero",
+      "celeris": 0.9281,
+      "external": 0.9101,
+      "diff": 0.018,
+      "spread": 0.0507,
+      "verdict": "level"
+    },
+    {
+      "case": "m3",
+      "arm": "C-class3d",
+      "metric": "ari",
+      "scope": "all",
+      "best": "R-noalign",
+      "celeris": 0.8222,
+      "external": 0.3366,
+      "diff": 0.4856,
+      "spread": 0.5189,
+      "verdict": "level"
+    },
+    {
+      "case": "m3",
+      "arm": "C-class3d",
+      "metric": "ari",
+      "scope": "same_kind",
+      "best": "R-noalign",
+      "celeris": 0.8222,
+      "external": 0.3366,
+      "diff": 0.4856,
+      "spread": 0.5189,
+      "verdict": "level"
+    },
+    {
+      "case": "m3",
+      "arm": "C-class3d",
+      "metric": "minority_recall",
+      "scope": "all",
+      "best": "S-hetero",
+      "celeris": 0.8608,
+      "external": 0.6593,
+      "diff": 0.2015,
+      "spread": 0.2035,
+      "verdict": "level"
+    },
+    {
+      "case": "m3",
+      "arm": "C-class3d",
+      "metric": "minority_recall",
+      "scope": "same_kind",
+      "best": "S-class3d",
+      "celeris": 0.8608,
+      "external": 0.6575,
+      "diff": 0.2033,
+      "spread": 0.0965,
+      "verdict": "ahead"
+    },
+    {
       "case": "m3",
       "arm": "C-hetero",
       "metric": "ari",
@@ -5710,6 +8588,102 @@
       "external": 0.6593,
       "diff": -0.142,
       "spread": 0.2035,
+      "verdict": "level"
+    },
+    {
+      "case": "m3",
+      "arm": "C-hetero-041",
+      "metric": "ari",
+      "scope": "all",
+      "best": "R-noalign",
+      "celeris": 0.8222,
+      "external": 0.3366,
+      "diff": 0.4856,
+      "spread": 0.5189,
+      "verdict": "level"
+    },
+    {
+      "case": "m3",
+      "arm": "C-hetero-041",
+      "metric": "ari",
+      "scope": "same_kind",
+      "best": "S-hetero",
+      "celeris": 0.8222,
+      "external": 0.0025,
+      "diff": 0.8197,
+      "spread": 0.0074,
+      "verdict": "ahead"
+    },
+    {
+      "case": "m3",
+      "arm": "C-hetero-041",
+      "metric": "minority_recall",
+      "scope": "all",
+      "best": "S-hetero",
+      "celeris": 0.8608,
+      "external": 0.6593,
+      "diff": 0.2015,
+      "spread": 0.2035,
+      "verdict": "level"
+    },
+    {
+      "case": "m3",
+      "arm": "C-hetero-041",
+      "metric": "minority_recall",
+      "scope": "same_kind",
+      "best": "S-hetero",
+      "celeris": 0.8608,
+      "external": 0.6593,
+      "diff": 0.2015,
+      "spread": 0.2035,
+      "verdict": "level"
+    },
+    {
+      "case": "m4",
+      "arm": "C-class3d",
+      "metric": "ari",
+      "scope": "all",
+      "best": "R-noalign",
+      "celeris": 0.6425,
+      "external": 0.3441,
+      "diff": 0.2984,
+      "spread": 0.3208,
+      "verdict": "level"
+    },
+    {
+      "case": "m4",
+      "arm": "C-class3d",
+      "metric": "ari",
+      "scope": "same_kind",
+      "best": "R-noalign",
+      "celeris": 0.6425,
+      "external": 0.3441,
+      "diff": 0.2984,
+      "spread": 0.3208,
+      "verdict": "level"
+    },
+    {
+      "case": "m4",
+      "arm": "C-class3d",
+      "metric": "minority_recall",
+      "scope": "all",
+      "best": "S-class3d",
+      "celeris": 0.7693,
+      "external": 0.5367,
+      "diff": 0.2326,
+      "spread": 0.4943,
+      "verdict": "level"
+    },
+    {
+      "case": "m4",
+      "arm": "C-class3d",
+      "metric": "minority_recall",
+      "scope": "same_kind",
+      "best": "S-class3d",
+      "celeris": 0.7693,
+      "external": 0.5367,
+      "diff": 0.2326,
+      "spread": 0.4943,
       "verdict": "level"
     },
     {
@@ -5759,6 +8733,54 @@
       "diff": -0.0301,
       "spread": 0.1563,
       "verdict": "level"
+    },
+    {
+      "case": "m4",
+      "arm": "C-hetero-041",
+      "metric": "ari",
+      "scope": "all",
+      "best": "R-noalign",
+      "celeris": 0.6437,
+      "external": 0.3441,
+      "diff": 0.2996,
+      "spread": 0.3208,
+      "verdict": "level"
+    },
+    {
+      "case": "m4",
+      "arm": "C-hetero-041",
+      "metric": "ari",
+      "scope": "same_kind",
+      "best": "R-align",
+      "celeris": 0.6437,
+      "external": 0.0483,
+      "diff": 0.5954,
+      "spread": 0.0162,
+      "verdict": "ahead"
+    },
+    {
+      "case": "m4",
+      "arm": "C-hetero-041",
+      "metric": "minority_recall",
+      "scope": "all",
+      "best": "S-class3d",
+      "celeris": 0.7706,
+      "external": 0.5367,
+      "diff": 0.2339,
+      "spread": 0.4943,
+      "verdict": "level"
+    },
+    {
+      "case": "m4",
+      "arm": "C-hetero-041",
+      "metric": "minority_recall",
+      "scope": "same_kind",
+      "best": "S-hetero",
+      "celeris": 0.7706,
+      "external": 0.3451,
+      "diff": 0.4255,
+      "spread": 0.1563,
+      "verdict": "ahead"
     }
   ],
   "protocol_commit": "52b3248d",

@@ -1069,7 +1069,9 @@ class Pictures:
         if key not in self.png:
             from .gallery import map_views
             try:
-                self.png[key] = map_views(self._abs(rel), px=220)
+                from .viewframe import choose
+                path = self._abs(rel)
+                self.png[key] = map_views(path, px=220, frame_a=choose(self.project, path)[0])
             except Exception as e:                      # noqa: BLE001
                 self.png[key], self.notes[key] = None, str(e)
         return self.png[key]
@@ -1079,7 +1081,9 @@ class Pictures:
         if key not in self.png:
             from .gallery import map_snapshot
             try:
-                self.png[key] = map_snapshot(self._abs(rel), px=300, theme="light")[0]
+                from .viewframe import choose
+                path = self._abs(rel)
+                self.png[key] = map_snapshot(path, px=300, theme="light", frame_a=choose(self.project, path)[0])[0]
             except Exception as e:                      # noqa: BLE001
                 self.png[key], self.notes[key] = None, str(e)
         return self.png[key]

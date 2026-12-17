@@ -69,14 +69,19 @@ one sample; the sections below add them.
 
 Each round takes a random batch of particles. Every particle is compared with projections of the current map $V$
 over a grid of orientations (and, in the particle route, shifts), its best $k$ = 8 orientations get posterior weights
-from the likelihood of [[likelihood]] (the noise from the batch's own power spectrum), and the particles are
+from the likelihood of [[likelihood]] (the noise spectrum estimated once from a sample of particles), and the particles are
 back-projected at those orientations into a batch map $V_{batch}$. The map moves part of the way towards it:
 
 $$V \leftarrow (1 - \eta)\, V + \eta\, V_{batch}, \qquad \eta = 0.5$$
 
-This is the stochastic gradient descent of Punjani et al. (2017) in its simplest form; Kimanius et al. (2021) describe
-a gradient-driven variant. The resolution rises over the rounds, and real-space constraints (inside the particle's
-sphere, centred, positive in the first rounds) keep the map physical.
+This is minibatch projection matching: the running map is updated by exponential averaging with the default step
+$\eta = 0.5$ throughout, which follows the averaging principle of online (stepwise) expectation maximisation (Cappé
+and Moulines, 2009), applied here to reconstructed maps rather than to sufficient statistics. With `band` high, the
+second stage instead solves each round's map from Fourier accumulators whose earlier contents are multiplied by 0.9
+before the new batch is added (step 4 below). Ab initio reconstruction from random batches of particles and a random
+start was described by Punjani et al. (2017);
+Kimanius et al. (2021) describe a gradient-driven variant. The resolution rises over the rounds, and real-space
+constraints (inside the particle's sphere, centred, positive in the first rounds) keep the map physical.
 
 ### The particle route (start particles)
 
@@ -280,4 +285,4 @@ the step.
 
 ## References
 
-{{refs punjani2017 kimanius2021 scheres2012b scheres_chen2012 rosenthal_henderson2003}}
+{{refs punjani2017 kimanius2021 cappe_moulines2009 scheres2012b scheres_chen2012 rosenthal_henderson2003}}

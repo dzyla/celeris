@@ -614,8 +614,13 @@ Each with its numbers and where it is recorded.
 - *Local regularisation is for maps with disordered parts.* HCN1 and CB1 gained most from it; on rigid beta-gal it
   equals High resolution (docs/local-regularisation.md).
 - *Class3D halves check.* A hard Class3D freezes any first partition: a one-state set can give equal classes with
-  confident posteriors. Only `check_halves` tells.
+  confident posteriors. Only `check_halves` tests it, and a low value is not proof of noise (a simulated 10 % state
+  read r 0.24).
 - *A smaller class is not a better class.* INX-6's best class alone was worse than all particles (guide-spa.md).
+- *Cleaning in 3D can pay, and depends on the seed.* INX-6 at version 0.4.1: Class3D K 4 at 6 Å, classes within 0.10 Å
+  of the best kept (63-92 % over three seeds); density-modified maps 6KFH FSC 0.5 3.46-3.50 Å vs 3.51 Å for all
+  particles and 3.51-3.54 Å for random subsets of the same size (benchmark-inx6.md). Always compare with a random subset
+  of the same size.
 - *Do not re-extract finely below ~5 Å maps, and do not repeat refinements on poor classes*; fix picking (four refinements of
   poor classes all stopped at 6.6 Å).
 - *Sharpening stays global.* Sharpening from locally filtered halves gives a locally filtered map, not a sharpened one; region-by-region filtering belongs only in the local-resolution-filtered map. Noise inside
@@ -629,6 +634,8 @@ Each with its numbers and where it is recorded.
 - *A deposited map may be masked.* EMDB maps can be zero outside a mask; compare masked vs masked.
 - *Hand.* The ab initio hand is arbitrary. A beta-gal Refine3D map (6CVM cc 0.906 vs 0.196) and an
   unpublished map (cc 0.73 vs 0.12) came out mirrored; only a model fit showed it.
+
+CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
 
 ## Quick reference: where to look
 
@@ -955,14 +962,15 @@ in `help(prj.<method>)` and in MCP `job_help`. It is generated from celeris/jobg
 - **3D classification** (`Class3D`)
   - *Use when:* A consensus map is blurred by states: sort particles at fixed poses (preset **See the diversity (K 5, 8
     Å)**), or focus on one region with a mask.
-  - *Skip when:* The halves do not reproduce the classes (`reproducibility` near 0): the split is noise. A smaller class
-    is not a better class by itself.
+  - *Skip when:* The halves do not reproduce the classes (`reproducibility` near 0): the split may be noise, though a
+    weak real state can also read low (a simulated 10 % state read r 0.24 in record heterogeneity). A smaller class is
+    not a better class by itself.
   - *Before:* Particles with consensus poses from a refinement; a Create mask job for focused work.
   - *After:* `reproducibility` (from `check_halves`), the class table and maps; then a Select and a refinement of the
     chosen class from another reference or without poses before reporting its resolution.
-  - *Pitfalls:* Equal sizes and confident posteriors do not show a real split: the halves' `reproducibility` does. A
-    difference confined to one region may not separate over the whole particle: classify that region with a focus mask.
-    Class FSCs are selection-biased (`validation` unknown).
+  - *Pitfalls:* Equal sizes and confident posteriors do not show a real split: the halves' `reproducibility` is the
+    evidence, and a low value is not proof of noise. A difference confined to one region may not separate over the whole
+    particle: classify that region with a focus mask. Class FSCs are selection-biased (`validation` unknown).
 - **Local refinement** (`LocalRefine`)
   - *Use when:* After a consensus refinement, one region (a flexible domain) should be refined on its own with a focus
     mask.
@@ -1098,7 +1106,8 @@ in `help(prj.<method>)` and in MCP `job_help`. It is generated from celeris/jobg
   - *Before:* A Variability maps & clusters job (or Modes3D) and a model placed in the consensus map (**Fit model into
     map** / **Refine model in map**).
   - *After:* Per-frame CC_mask, displacement per residue, rigid bodies and hinges; morph.cxc for ChimeraX.
-  - *Pitfalls:* Angles from a series along a mode are lower bounds (the series' frames cross-fade between the states).
+  - *Pitfalls:* A series along a mode can underestimate the span of a motion (its frames cross-fade between the states;
+    5.9 of 12.3 degrees on a simulated hinge; a path through bins read 7.7 of 12 degrees, version 0.4.2).
 - **Multi-body refinement** (`MultiBody`) (experimental)
   - *Use when:* Experimental: a consensus map with one sharp and one blurred domain that moves as a rigid body.
   - *Skip when:* The motion is not rigid-body, or one focused **Local refinement** of the blurred part answers the

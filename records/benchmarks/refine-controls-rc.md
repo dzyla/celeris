@@ -1,5 +1,7 @@
 # Refine3D controls at the 0.4.0 release candidate: parts A and B of refine-controls repeated at d69c56e0b
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 Repeat of the Celeris runs of records/benchmarks/refine-controls.md (amendment 7's run set, labels `rf_*`, code
 c354d7f1) with one code version, the 0.4.0 release candidate d69c56e0b009a0b13e8ae11ebfa6706830f0d465 (the 0.4.0 release
 candidate's refinement code), label prefix `rx`. Protocol, arms, seeds, starts, conditions, replaced stacks, project

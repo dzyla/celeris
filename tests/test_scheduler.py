@@ -945,3 +945,55 @@ def test_nvidia_jobs_keep_their_cuda_mask_beside_inherited_rocm_masks(tmp_path, 
     monkeypatch.setenv("ROCR_VISIBLE_DEVICES", "")
     monkeypatch.setenv("HIP_VISIBLE_DEVICES", "")
     assert not scheduler._rocm_mask_numbers()                           # (empty masks: none)
+
+
+@pytest.mark.parametrize("driver", ["dashboard", "api"])
+def test_ordinary_stream_cannot_borrow_a_live_extract_slot(tmp_path, monkeypatch, driver):
+    """Unlike its own Live stage, an ordinary stream would keep a forced
+    claim after Extract released the only slot needed to finish the chain."""
+    from celeris import api, scheduler
+    p = Project(str(tmp_path / "p"))
+    ex = _job(p, "Extract", status="running")
+    p.set_params(ex, live=True, run_gpus=[0], jobs_per_gpu=1)
+    c2 = p.new_job("Class2D", dict(stream=True, particles=ex.id), [ex])
+    p.set_status(c2, "queued")
+    attempted = []
+    if driver == "dashboard":
+        next_job(p, claim=lambda j: attempted.append(j.id))
+    else:
+        monkeypatch.setattr(scheduler, "queue_gpus", lambda: [0])
+        monkeypatch.setattr(scheduler, "claim_job", lambda p, j, *a, **kw: attempted.append(j.id))
+        api.Project(p.root)._drive(c2)
+    assert not attempted and p.job(c2.id).status == "queued"
+    p.set_status(ex, "finished")
+    assert next_job(p).id == c2.id
+
+
+def test_stream_after_live_extract_needs_an_available_slot(tmp_path, monkeypatch):
+    from celeris import gpulock, scheduler
+    p = Project(str(tmp_path / "p"))
+    ex = _job(p, "Extract")
+    p.set_params(ex, live=True)
+    c2 = p.new_job("Class2D", dict(stream=True, particles=ex.id), [ex])
+    p.set_status(c2, "queued")
+    monkeypatch.setattr(gpulock, "ledger", lambda: None)
+    monkeypatch.setattr(scheduler, "gpus_in_use", lambda *args: {0: 1})
+    assert scheduler.claim_job(p, c2, [0]) is None
+    assert p.summary_of(c2)["gpu_wait"]
+
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_ordinary_follower_waits_for_live_chain_even_with_higher_dashboard_limit(tmp_path, monkeypatch, nested):
+    from celeris import scheduler
+    p = Project(str(tmp_path / "p"))
+    pk = _job(p, "Pick", status="running")
+    p.set_params(pk, live=True, jobs_per_gpu=1, run_gpus=[0])
+    ex = p.new_job("Extract", dict(follow=True, picks=pk.id), [pk])
+    p.set_status(ex, "running" if nested else "queued")
+    monkeypatch.setattr(scheduler, "done_count", lambda p, j: 1)
+    # A running Extract can predate this queue, or have been started directly.
+    job = p.new_job("Class2D", dict(stream=True, particles=ex.id), [ex]) if nested else ex
+    p.set_status(job, "queued")
+    assert next_job(p) is None
+    p.set_status(pk, "finished")
+    assert next_job(p).id == job.id

@@ -24,6 +24,19 @@ def test_late_rescue_constants():
     assert "nu" not in sig and "nu_paper" not in sig
 
 
+def test_late_rescue_rules():
+    assert ab.LATE_RESCUE_DISTINCT == int(os.environ.get("CELERIS_LATE_RESCUE_DISTINCT") or 2)   # default 2
+    n = 4
+    A = ab.euler_to_matrix(torch.zeros(n), torch.zeros(n), torch.tensor([0.0, 0.0, 3.0, 92.0]))
+    I = torch.eye(3).expand(n, 3, 3)
+    t = torch.tensor([[0.0, 0.0], [5.0, 0.0], [0.0, 0.0], [0.0, 0.0]])
+    c4 = torch.stack([ab.euler_to_matrix(*torch.tensor([[0.0], [0.0], [90.0 * k]]))[0] for k in range(4)])
+    far = lambda ops: ab.rescue_distinct(I, torch.zeros(n, 2), A, t, ops).tolist()       # noqa: E731
+    assert far(torch.eye(3)[None]) == [False, True, False, True]
+    assert far(c4) == [False, True, False, False]                                        # 92 deg = 2 deg from a C4 copy
+    assert ab.kept_step_until(7, 0.5) == 10 and ab.kept_step_until(7, 0.25) == 11       # 1.5, 0.75, 0.5, 0.5
+
+
 def test_refine3d_defaults_and_retired_nu_settings():
     """Refine3D settings version 2: a job (or preset, script) of version 1 with nu=True runs with local_reg, every
     nu_* setting is dropped; coerce takes the old names too."""

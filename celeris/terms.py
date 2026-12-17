@@ -141,8 +141,8 @@ def acknowledge(flag: bool = False, out=None, ask=None) -> str:
     how = _given(flag)
     was = kept() if how is None else None
     if was is not None:                             # acknowledged at an earlier start: one line, no question
-        print(f"Celeris: {LICENCE}, noncommercial use; commercial use needs a licence ({COMMERCIAL_URL}). "
-              f"Terms of {VERSION} acknowledged on {str(was.get('time', ''))[:10]}.", file=out, flush=True)
+        print(f"Celeris: {LICENCE} (noncommercial use; commercial licences: {COMMERCIAL_URL})\n"
+              f"  terms of {VERSION} acknowledged on {str(was.get('time', ''))[:10]}", file=out, flush=True)
         os.environ[ACCEPT_ENV] = "1"
         return "kept"
     print(reminder(), file=out, flush=True)

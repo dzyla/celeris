@@ -115,10 +115,13 @@ low-resolution density that dominates the low shells of the alignment score. Wit
 by $m(x) [f + (1 - f)\, \sigma(x)]$, $\sigma(x)$ the mean gain of the bands between twice the resolution and the
 resolution, smoothed: regions without signal in those bands are attenuated in the alignment, not removed.
 
-In Refine3D, `membrane` auto (the default) decides this during the run: at the first iteration finer than 6 Å with a
-solvent mask it measures the share of the mask where $\sigma(x) < 0.25$, and at 20 % or more the rest of the run takes
-$f = 0.6$ and a wider alignment band (`align_res_factor` 2), the values of the **Membrane or flexible** preset, for each
-setting the job left at its default. HCN1 (EMPIAR-10081), CB1 (EMPIAR-10288) and INX-6 (EMPIAR-10291) were detected;
+Each graded reference uses the signal fraction of its own half. For detection, Refine3D's `membrane` auto (the
+default) averages the two fractions at each voxel at the first iteration finer than 6 Å with a solvent mask.
+If $(\sigma_1(x) + \sigma_2(x))/2 < 0.25$ in at least 20 % of the mask, the rest of the run uses $f = 0.6$ and a
+wider alignment band (`align_res_factor` 2) for settings left at their defaults. This decision does not score
+particles against the opposite half's reference.
+
+HCN1 (EMPIAR-10081), CB1 (EMPIAR-10288) and INX-6 (EMPIAR-10291) were detected;
 beta-galactosidase (EMPIAR-10204) and the T20S proteasome (EMPIAR-10025) were not ([[refine3d]] has the numbers).
 
 ## A worked example

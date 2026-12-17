@@ -22,7 +22,7 @@ const fs = require('fs'), vm = require('vm');
 const elements = {}, events = [];
 const context = vm.createContext({
   $: id => elements[id] || null, esc: s => String(s ?? ''), jobs: [], types: {},
-  icon: () => '', withProject: s => s, Event: class {constructor(type) {this.type = type;}},
+  icon: () => '', withProject: s => s, v3frame: () => 'particle', Event: class {constructor(type) {this.type = type;}},
   elements, events,
 });
 vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), context);

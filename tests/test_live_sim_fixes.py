@@ -345,6 +345,7 @@ def test_one_queued_job_stops_one_waiting_job(tmp_path, monkeypatch):
     """A Motion job queued for GPU 3, where 2D and the refinement both wait between rounds: one of them makes room in
     a tick, not both."""
     L, p, mc, ex, rf, c2 = _two_waiting(tmp_path, monkeypatch)
+    L.configure(p, gpu_yield=True)
     p.set_status(p.job(mc.id), "queued", dict(gpu_wait="GPU 3: project prj job %03d, {t:%d}" % (c2.id, time.time())))
     did = L.tick(p)
     stopped = [j.id for j in (rf, c2) if p.job(j.id).status == "cancelled"]
@@ -356,6 +357,7 @@ def test_2d_that_made_room_ends_after_the_collection(tmp_path, monkeypatch):
     after 2D's last round: 2D is queued again (to end - the refinement's last round waits for it to finish), not left
     stopped for particles that never come."""
     L, p, mc, ex, rf, c2 = _two_waiting(tmp_path, monkeypatch)
+    L.configure(p, gpu_yield=True)
     p.set_status(p.job(mc.id), "finished", {})
     p.set_params(p.job(c2.id), live_yield=True)
     p.set_status(p.job(c2.id), "cancelled", dict(p.summary_of(p.job(c2.id))))
@@ -366,3 +368,53 @@ def test_2d_that_made_room_ends_after_the_collection(tmp_path, monkeypatch):
     monkeypatch.setattr(pipeline, "input_done", lambda j: True)
     L.tick(p)
     assert p.job(c2.id).status == "queued" and not p.job(c2.id).params.get("live_yield")
+
+
+@pytest.mark.parametrize("yielded", [False, True])
+@pytest.mark.parametrize("particles", [55, 60, 61])
+def test_refinement_ends_on_last_automatic_selection(tmp_path, monkeypatch, yielded, particles):
+    """After a round on 60 particles, the last rule-based selection can shrink or stay level.
+    Finalize the best round in that case. Even one extra particle still warrants a last round."""
+    from pathlib import Path
+    from test_live_gate import _over
+    L, p, _, _, rf, c2 = _two_waiting(tmp_path, monkeypatch)
+    monkeypatch.setattr(L, "_free_gb", lambda *a: 32.)
+    previous = p.job(rf.id).params["live_round"]
+    if yielded:
+        p.set_params(rf, live_yield=True)
+        p.set_status(p.job(rf.id), "cancelled", p.summary_of(rf))
+    sel = p.new_job("Select", dict(source=c2.id, source_round=2), [c2], f"live_of{c2.id:03d}r2")
+    p.set_status(sel, "finished", dict(particles=particles))
+    L.set_stage(p, "select", job=sel.id)
+    _over(p)
+    p.write_summary(c2, dict(round=2))
+    L._t_refine(L._Tick(p, print))
+    assert not p.job(rf.id).params.get("live_end")
+    assert p.job(rf.id).status == ("cancelled" if yielded else "running")
+
+    # Class2D can finish a newer round before its selection is published.
+    p.set_status(c2, "finished", dict(round=3))
+    L._t_refine(L._Tick(p, print))
+    assert not p.job(rf.id).params.get("live_end")
+    assert p.job(rf.id).params["live_round"] == previous
+
+    last = p.new_job("Select", dict(source=c2.id, source_round=3), [c2], f"live_of{c2.id:03d}r3")
+    p.set_status(last, "finished", dict(particles=particles))
+    L.set_stage(p, "select", job=last.id)
+    if particles > 60:
+        with monkeypatch.context() as blocked:
+            blocked.setattr(L, "_chain_down", lambda t: "waiting for memory")
+            L._t_refine(L._Tick(p, print))
+            assert not p.job(rf.id).params.get("live_end")
+            assert p.job(rf.id).params["live_round"] == previous
+    L._t_refine(L._Tick(p, print))
+    job = p.job(rf.id)
+    assert job.status == ("queued" if yielded else "running")
+    assert job.params.get("live_end") and not job.params.get("live_yield")
+    if particles > 60:
+        assert job.params["live_round"]["select"] == last.id
+    else:
+        assert job.params["live_round"] == previous
+        Path(job.data_path, "live", "best").mkdir(parents=True)
+        summary = J._live_refine3d(p, job)
+        assert summary["live"]["state"] == "ended" and summary["live"]["best_round"] == 1

@@ -1,5 +1,7 @@
 # Local regularisation: the development arms
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 The measurements on which the settings of local regularisation (`local_reg`, `celeris/localreg.py`; method in
 [local-regularisation.md](../../docs/local-regularisation.md)) were chosen: window (`local_reg_window`, 1 or 1.5
 wavelengths), noise-fluctuation margin (`local_reg_kappa` κ, 2 or 3), gain power (`local_reg_power` p, 0.5 or 1),

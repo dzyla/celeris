@@ -29,8 +29,9 @@ def add_routes(app, *, _bad_request, _batched, _check_rev, _guard_change, _kick,
         old_kept = the old job's name when it was kept, cancelled (its queued jobs could not be moved); note (when set)
         = why a stopped / failed job's edit made a new job instead of running it again as itself."""
         from .scheduler import _KEEP, edit_job
+        from .livesession import form_stage
         prj = _prj()
-        with _bad_request(ValueError, TypeError, KeyError), _access.EDIT_LOCK:
+        with _bad_request(ValueError, TypeError, KeyError), _access.EDIT_LOCK, form_stage(prj, body.get("live_stage")) as assign:
             _check_rev(prj, body)
             _guard_change(prj, body["job"])
             problems = []                            # (made anyway: what failed after the old job left the queue)
@@ -38,6 +39,7 @@ def add_routes(app, *, _bad_request, _batched, _check_rev, _guard_change, _kick,
             j = edit_job(prj, body["job"], inputs=body.get("inputs") or None, settings=body.get("settings") or {},
                          lane=(body.get("lane") or None) if "lane" in body else _KEEP,
                          gpu_share=body.get("gpu_share") or None, problems=problems, notes=notes)
+            assign(j)
             kept = None                              # the old job kept (cancelled) when its queued jobs stayed on it
             if problems:
                 try:
@@ -194,6 +196,11 @@ def add_routes(app, *, _bad_request, _batched, _check_rev, _guard_change, _kick,
                 livesta.set_kind(_prj(), str(body["kind"]))
                 if "stage" not in body:
                     return livesession.status(_prj())
+            if "route" in body or "jobs_per_gpu" in body or "gpu_yield" in body:
+                livesession.configure(_prj(), route=body.get("route"), jobs_per_gpu=body.get("jobs_per_gpu"),
+                                      gpu_yield=body.get("gpu_yield"))
+                live_wake.set()
+                return livesession.status(_prj())
             livesession.set_stage(_prj(), body["stage"], job=body.get("job"), state=body.get("state"),
                                   auto=body.get("auto"), options=body.get("options"), once=bool(body.get("once")))
         except (ValueError, KeyError) as e:

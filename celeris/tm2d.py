@@ -1849,19 +1849,20 @@ def write_micrograph(project: Project, job, m: int, r: dict, log=None, *, record
                 pp = dict(pp, threshold_by="z")
             keep, th = keep_for(cur, pp, {k: v for k, v in z.items() if k not in ("movie", "x_a", "y_a")}, auto)
             r["threshold"] = th                        # (the record, live page and log line say what was applied)
-        # Resume skips completed micrographs, so save the sieve result before publishing the picks row.
+        # Resume skips completed micrographs. Save poses and any sieve result before publishing the picks row.
         record = mic_record(mv["stem"], r, keep, r["seconds"]["total"]) if record_before_done else None
 
         def save_result():
-            _save_mic_result(_mic_result_path(job, m), record)
+            project.table(job, "particles").append(m, dict(
+                uid=uid, x_a=xy[:, 0], y_a=xy[:, 1],
+                rot=r["rot"].astype(np.float32), tilt=r["tilt"].astype(np.float32), psi=r["psi"].astype(np.float32),
+                shift_x_a=np.zeros(n, np.float32), shift_y_a=np.zeros(n, np.float32), fit=r["z"].astype(np.float32),
+                keep=keep, defocus_u=(du + r["dz"]).astype(np.float32), defocus_v=(dv + r["dz"]).astype(np.float32),
+                defocus_angle=np.full(n, an, np.float32), snr=st["snr"], log_p=st["log_p"]))
+            if record is not None:
+                _save_mic_result(_mic_result_path(job, m), record)
 
-        project.add_picks(job, m, cols, keep, th, before_done=save_result if record is not None else None)
-        project.table(job, "particles").append(m, dict(
-            uid=uid, x_a=xy[:, 0], y_a=xy[:, 1],
-            rot=r["rot"].astype(np.float32), tilt=r["tilt"].astype(np.float32), psi=r["psi"].astype(np.float32),
-            shift_x_a=np.zeros(n, np.float32), shift_y_a=np.zeros(n, np.float32), fit=r["z"].astype(np.float32),
-            keep=keep, defocus_u=(du + r["dz"]).astype(np.float32), defocus_v=(dv + r["dz"]).astype(np.float32),
-            defocus_angle=np.full(n, an, np.float32), snr=st["snr"], log_p=st["log_p"]))
+        project.add_picks(job, m, cols, keep, th, before_done=save_result)
         if record is not None:
             try:
                 _append_mic_record(job, record)
@@ -1922,6 +1923,38 @@ def job_stage_cuts(project: Project, job, s: TemplateMatchSettings, vol: np.ndar
     return rule
 
 
+def _search_batches(project, job, mic_job, log, movie_ids, outcome):
+    """Yield the new micrographs of each pass. Keep the search plans across passes and finish FDR only once."""
+    from . import pipeline as pl
+    from .cluster import lane_of
+    from .deeppick import LiveGate, _follow_batches, _live_batches
+    gate = LiveGate(project, job, log, "[tm]")
+    if movie_ids is None and job.params.get("live"):
+        batches = _live_batches(project, job, mic_job, lambda: None, log, "[tm]", gate.now)
+    elif movie_ids is None and lane_of(job) is None and (up := pl.followed(project, [job])) is not None:
+        batches = _follow_batches(project, job, up, log, "[tm]")
+    else:
+        wanted = None if movie_ids is None else set(movie_ids)
+        yield [int(m) for m in project.micrographs(mic_job)["movie_id"]
+               if (wanted is None or int(m) in wanted) and gate.accepted(int(m))]
+        return
+    outcome["stream"] = True
+    count = None
+    while True:
+        try:
+            ids, _ = batches.send(count)
+        except StopIteration as end:
+            outcome["status"], error = end.value
+            if error:
+                outcome["error"] = error
+            return
+        done = pl._done_ids(project, job)
+        new = [m for m in ids if m not in done and gate.accepted(m)]
+        count = len(new)
+        if new:
+            yield new
+
+
 @logged
 def run_templatematch(project: Project, job, log=print, movie_ids=None) -> dict:
     """Search every micrograph of the MotionCtf job: candidates (z >= min_z) into the picks table (kept: z >= the
@@ -1937,14 +1970,28 @@ def run_templatematch(project: Project, job, log=print, movie_ids=None) -> dict:
         project.update_params(job, diameter_a=round(diam, 1), diameter_measured=round(diam, 1))
     if s.mode == "fast":
         s = replace(s, stage_cuts=job_stage_cuts(project, job, s, vol, vapix, log))
-    mics = project.micrographs(mic_job).set_index("movie_id")
-    movies = [int(m) for m in mics.index if movie_ids is None or int(m) in set(movie_ids)]
-    cur_id = int(s.curate) if str(s.curate).isdigit() else 0
-    if cur_id > 0:                                   # micrographs the Curate job rejects are not searched
-        from . import curate as cur
-        cj = project.job(cur_id)
-        movies = [m for m in movies if cur.accepted(project, cj, m)]
-    row0 = mics.iloc[0]
+    from . import pipeline as pl
+    outcome = {"status": "finished"}
+    batches = _search_batches(project, job, mic_job, log, movie_ids, outcome)
+    first = next(batches, [])
+    previous = pl._ids_of(project, job)
+    movies = previous + first if outcome.get("stream") else first
+
+    def partial():
+        # A cooperative yield can happen before any micrograph or between batches. Keep the catalog
+        # counts and defer the whole-job FDR cut until the session actually ends.
+        tab = project.pick_table(job)
+        summ = dict(project.summary_of(job), micrographs=len(tab),
+                    candidates=int(tab["n_candidates"].sum()) if len(tab) else 0,
+                    picks=int(tab["n_kept"].sum()) if len(tab) else 0)
+        if "error" in outcome:
+            summ["error"] = outcome["error"]
+        project.set_status(job, outcome["status"], summ)
+        return summ
+
+    if not movies or outcome["status"] != "finished":
+        return partial()
+    row0 = project.micrographs(mic_job).iloc[0]
     devs = _devices(s.gpus)
     t0 = time.time()
     from .engine import cap_memory
@@ -1970,7 +2017,8 @@ def run_templatematch(project: Project, job, log=print, movie_ids=None) -> dict:
     map_notes: list = []                              # the starting map of a Refine3D on the poses
     write_mrc(job.out("map.mrc"), _masked_input(vol, vapix, s, diam, log=log, notes=map_notes), vapix)
     write_mrc(job.out("template.mrc"), S0.map, S0.wa)                   # the search template (masked, low-passed)
-    todo = [m for m in movies if not project.done(job, m)]
+    done_before = set(previous)
+    todo = [m for m in first if m not in done_before]
     # A retry may fall back to the uncompressed sieve. Save its record too, so it replaces the earlier basis.
     basis_stems = {stem for stem, rec in mic_records(job).items() if any(k in rec for k in BASIS_KEYS)} if todo else set()
     micv = mic_values(project, mic_job)               # each pick's micrograph numbers (CTF fit, ice)
@@ -2049,9 +2097,13 @@ def run_templatematch(project: Project, job, log=print, movie_ids=None) -> dict:
     inflight: dict = {}                               # stem -> the micrograph a GPU is searching now, how far
     from .multigpu import warm_up
     warm_up(devs)                                     # torch's lazy linalg loader is not thread-safe: 2 GPUs failed
-    from . import bgthreads                           # (stopped and joined when the job ends early - and at exit: one
-    threads = [bgthreads.start(worker, args=(S,), name=f"tm-search-{k}", stop=halt.set)      # left in a search when
-               for k, S in enumerate(searches)]   # the process ended aborted it in torch's GIL release, exit 134)
+    from . import bgthreads
+
+    def start_workers():
+        return [bgthreads.start(worker, args=(S,), name=f"tm-search-{k}", stop=halt.set)
+                for k, S in enumerate(searches)]
+
+    threads = start_workers()
     live = None
     try:
         hist = np.zeros(len(Z_BINS) - 1)
@@ -2067,7 +2119,22 @@ def run_templatematch(project: Project, job, log=print, movie_ids=None) -> dict:
                          todo=len(todo), picks=0, mode=s.mode, gpus=len(devs), depth_sign=DEPTH_SIGN)
         from .progress import Steps                      # the rail's "12 of 40 micrographs searched" (progress.json)
         steps = Steps(len(todo), "micrographs searched") if todo else None
-        while done < len(todo):
+        while True:
+            if done == len(todo):
+                for t in threads:
+                    t.join()
+                more = next(batches, None)
+                if more is None:
+                    break
+                movies.extend(more)
+                todo.extend(more)
+                micv = mic_values(project, mic_job)
+                fig_ids = {movies[i] for i in _figure_movies(len(movies), s.figures)}
+                decoy_ids.update(tmfdr.decoy_movies(movies, s.decoy_share))
+                steps = Steps(len(todo), "micrographs searched")
+                for m in more:
+                    q.put(m)
+                threads = start_workers()
             try:
                 m, r = res.get(timeout=20.0)
             except queue.Empty:                           # micrographs being searched (exhaustive: hours each): how far
@@ -2183,8 +2250,6 @@ def run_templatematch(project: Project, job, log=print, movie_ids=None) -> dict:
                 + ", ".join(f"{k} {v:.1f}" for k, v in r["seconds"].items() if k != "total")
                 + (f"; GPU peak {r['peak_gb']:.1f} GB" if r.get("peak_gb") else "") + f"{dtxt}) ({clock.since(t0):.0f} s)")
         live.close()
-        for t in threads:
-            t.join()
     except BaseException as e:                        # (an error, or a signal's exception on a cluster node)
         halt.set()
         if bgthreads.interrupted(e):                  # a signal: no wait for the workers here - the caller's cleanup
@@ -2197,6 +2262,8 @@ def run_templatematch(project: Project, job, log=print, movie_ids=None) -> dict:
         bgthreads.join_all(threads, timeout=120)      # (one deadline for all)
         raise
     close_tables(project, job)
+    if outcome["status"] != "finished":
+        return partial()
     from .pickthreshold import catch_up
     try:                                             # a change not applied yet (the last write's re-flag failed, or
         if catch_up(project, job, log) is not None:  # it came after the last micrograph): this run's numbers follow it
@@ -2282,6 +2349,8 @@ def run_templatematch(project: Project, job, log=print, movie_ids=None) -> dict:
         summ["warnings"] = list(summ.get("warnings") or []) + [NOTE + x for x in map_notes]
     log(f"[tm] {n_keep:,} picks on {len(movies)} micrographs ({summ['picks_per_micrograph']} per micrograph), "
         f"{summ['seconds_per_micrograph']} s per micrograph on {len(devs)} GPU(s)")
+    old = project.summary_of(job)
+    summ.update({k: old[k] for k in pl.SUMMARY_KEEP if k in old})
     project.set_status(job, "finished", summ)
     from .pickthreshold import catch_up              # a threshold changed on its page while it ran: applied now
     if catch_up(project, job, log) is not None:

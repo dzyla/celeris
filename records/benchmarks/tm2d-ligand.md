@@ -100,8 +100,9 @@ comparison would need arm C rerun with the classes chosen by a person (not done)
 
 - The deposited map from all 1.25 M particles gives Dz 3.1-3.2 and L 1.01; the 37k-particle template-matched map
   reaches Dz 2.6 and L 1.02.
-- T1 and T2 share most of their particles (their maps align at score 0.996, FSC 0.5 at Nyquist): T2 is not an
-  independent replicate of T1.
+- T1 and T2 picked the same micrographs with templates that differ only at the cut-out sites; their maps align at
+  score 0.996 (FSC 0.5 at Nyquist): T2 is not an independent replicate of T1. Their pick lists were not matched, so
+  how many particles they share is not measured. (This line first said that T1 and T2 share most of their particles.)
 - One run per arm.
 
 ## Deviations during the run (details in PROTOCOL.md)

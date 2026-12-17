@@ -44,6 +44,8 @@ The job types run on MPS (test status below). Operations that Metal does not pro
   2.15, so the particle loader does not overlap transfers with computation on MPS. The Triton insertion kernel used
   on NVIDIA GPUs is CUDA only; 3D back-projection uses the PyTorch path.
 - **One GPU.** A Mac has a single GPU; settings that select several GPUs have no effect.
+- **GPU watchdog.** Celeris limits 3D refinement batches to keep the display responsive and, if macOS stops a long
+  operation, retries the search with smaller batches or computes the FSC report on the CPU.
 
 Test status (M4 Pro, MPS): the test files pass except those that need `git`, `/proc` or 4 KB memory pages (macOS, not
 the GPU), and one helical refinement test whose filament-polarity check (95 % of segments) read 92.5 % on MPS while

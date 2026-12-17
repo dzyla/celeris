@@ -216,3 +216,20 @@ def test_citation_file_names_the_package_version():
     assert cff["version"] == version and cff["license"] == tomllib.loads(_read("pyproject.toml"))["project"]["license"]
     bib = _read("README.md").split("### Citing Celeris", 1)[1].split("###", 1)[0]
     assert re.search(r"version\s*=\s*\{" + re.escape(version) + r"\}", bib)
+
+
+def test_modelmorph_hinge_record():
+    wiki = " ".join(_read("docs/wiki/modelmorph.md").split())
+    guide = " ".join(_read("docs/guide-spa.md").split())
+    assert "5.9° of 12.3° (version 0.4.2" in guide
+    assert "290 residues, domain 5" in wiki and "broke the model" not in wiki
+    assert "7.7° of 12°" in wiki.split("Reading a series as a movie")[-1]
+
+
+def test_live_release_defaults():
+    notes = " ".join(_read("docs/release-notes/v0.4.2.md").lower().split())
+    assert all(term in notes for term in ("gpu yielding", "off by default", "experimental", "16 gb",
+                                          "jobs per gpu", "stop a stage"))
+    for path in ("docs/guide-spa.md", "docs/wiki/live.md"):
+        live = " ".join(_read(path).split()).split("*GPU yielding*", 1)[1][:900]
+        assert all(term in live for term in ("experimental", "off by default", "retry", "retained output")), path

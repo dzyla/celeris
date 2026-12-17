@@ -1,5 +1,7 @@
 # Comparison with cryoSPARC on the same particles
 
+> CryoSPARC v5.0.6 (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 Every Celeris refinement and movies-to-map time on this page was measured before the release defaults; Refine3D at
 the release defaults takes about 1.6-2.1 times the time of the earlier defaults
 ([heldout-refine-current](../records/benchmarks/heldout-refine-current.md), "Time").
@@ -706,7 +708,7 @@ part of the comparison:
 | Class2D | K as given | at least 250 particles per class (`min_per_class`): β-gal 4,452 ran with 17 classes for K 20, T20S with 40 for K 50 |
 | Class2D | duplicates kept | duplicates removed before the half split (`keep_duplicates` off): T20S 10,074 of 10,113 particles |
 | Class2D | - | a noise null after the classification (each image and a phase-randomised copy scored against the other half's classes): 2-12 s |
-| InitialModel | grows from the 2D classes it is given | grows from the particles (`start` auto): 80 SGD rounds to 10 Å, three random starts, the best kept by held-out particles; the 2D classes it is given are not used |
+| InitialModel | grows from the 2D classes it is given | grows from the particles (`start` auto): 80 projection-matching rounds to 10 Å, three random starts, the best kept by held-out particles; the 2D classes it is given are not used |
 | Refine3D | no local regularisation | local regularisation of the references (`local_reg`), and the micelle / flexible-part check (`membrane` auto) |
 | Refine3D | the angular step may halve from iteration 2 | from a map alone, the starting step is held until iteration 4 ("The angular-step hold") |
 | High resolution | marginalisation over 4 poses, density-modified references, contrast scale per particle, MTF | in addition: a soft final iteration, noise spectra per micrograph, mask edges that tighten with the resolution, Ewald correction when a CtfRefine measured it |

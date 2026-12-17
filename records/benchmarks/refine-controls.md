@@ -1,5 +1,7 @@
 # Refine3D FSC-inflation controls and local regularisation against other methods
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 Protocol fixed before any run of this experiment and pushed on branch `records/refine-controls`
 (the commit that adds this file is the registration; its hash and time are in the branch history). Nothing below is
 changed after a result is seen. A change made later is an amendment: numbered in order, stating whether any result had

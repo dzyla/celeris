@@ -1375,8 +1375,7 @@ TYPES["MapScore"] = dict(
 TYPES["InitialModel"] = dict(
     name="Ab initio 3D",
     blurb="Builds a first 3D map from scratch, without a starting model: from 2D classes and their particles, or from "
-          "the particles alone (a random start and stochastic projection matching; Punjani et al. 2017, Kimanius et "
-          "al. 2021).",
+          "the particles alone (a random start and minibatch projection matching).",
     needs="A 2D classification (choose its classes), a Select classes job, or any particles (an extraction, a "
           "selection).",
     typical="After 2D selection; or straight after extraction, without 2D classes. Gives the starting map (and poses) "
@@ -1387,8 +1386,9 @@ TYPES["InitialModel"] = dict(
     fields={
         # (on the benchmark panel the particle start gave a correct map more often than the 2D classes)
         "start": B("Start from", "2D classes: a map from the class averages, then the particles. Particles: a random "
-                                 "map, refined against random batches of the particles (stochastic projection "
-                                 "matching; Punjani et al. 2017, Kimanius et al. 2021), no 2D run needed; junk in the "
+                                 "map, refined against random batches of the particles (minibatch projection "
+                                 "matching: each round the map moves towards the batch's reconstruction), no "
+                                 "2D run needed; junk in the "
                                  "stack goes into the map, so several maps or a cleaned stack help when it is dirty. "
                                  "Automatic: particles, which give a correct map more often; the 2D classes are safer "
                                  "at very low signal-to-noise.",
@@ -1435,7 +1435,7 @@ TYPES["InitialModel"] = dict(
                                                   "random, as a first map does not need more. A 3D refinement or "
                                                   "multi-model refinement from this job refines them all: those not "
                                                   "used here search all orientations first.", section="From particles"),
-        "sgd_rounds": F("Rounds", "Starting from particles: rounds of the stochastic search from the random map.",
+        "sgd_rounds": F("Rounds", "Starting from particles: rounds of minibatch projection matching from the random map.",
                         section="From particles"),
         "sgd_batch_start": F("Particles per round, first", "Starting from particles: particles in the first round. A small "
                                                            "batch is noisy, which lets the map leave a wrong start.",
@@ -2099,7 +2099,9 @@ TYPES["HeteroRefine"] = dict(
                                                             "half sets: each half's classes come from its own particles "
                                                             "and references, so their differences from the mean map "
                                                             "correlate between the halves only if they are in the "
-                                                            "data. No extra run.", section="Classification"),
+                                                            "data. No extra run, except with final classes: then each "
+                                                            "half set is classified again on its own, as Class3D's "
+                                                            "check does.", section="Classification"),
         "helical_rise_a": F("Helical rise per class (Å)", "One value, or one per class in the order of the reference "
                                                           "maps (\"4.75, 2.37\"). Above 0 the classes are helical: "
                                                           "each class map gets its own screw symmetry every iteration "
@@ -2793,7 +2795,9 @@ TYPES["Modes3D"] = dict(
           "position along them.",
     needs="Particles and a consensus 3D refinement.",
     typical="After a consensus refinement, to see flexibility; then Variability maps & clusters.",
-    inputs={"particles": I("Particles", "The particles (a Symmetry expansion: every copy, each image read once)."),
+    inputs={"particles": I("Particles", "The particles (a Symmetry expansion: every copy, each image read once; "
+                                        "subtomograms: a tomography refinement or a Select of one, every tilt image "
+                                        "of a particle with its own pose and CTF)."),
             "poses": I("Poses", "The poses, shifts and half sets: a consensus refinement, or a Local refinement - "
                                 "its region, in its frame, with its subtraction."),
             "mask": I("Mask", "Region the modes may use. Empty: the poses job's mask (a Local refinement's focus "
@@ -2828,6 +2832,12 @@ TYPES["Modes3D"] = dict(
                                                "along the mode.", section="Output"),
         "diameter_a": F("Particle diameter (Å)", "For the mean map's sphere mask. 0: from the extraction.",
                         section="Masking"),
+        "tilt_images": F("Tilt images per particle (tomography)", "For subtomogram particles (a tomography "
+                                                                  "refinement as the particles): every tilt image of "
+                                                                  "a particle shares its one coordinate. 0 = all its "
+                                                                  "tilt images; n = the n nearest 0° (1: the particles "
+                                                                  "as single images, for comparison). Not used on "
+                                                                  "single-particle images.", section="Modes"),
         "seed": SEED,
         "gpus": GPUS(),
     })
@@ -4655,9 +4665,9 @@ TYPES["ModelMorph"] = dict(
         "n_frames": F("Frames", "A Modes3D input: frames of the series made here.", section="Frames"),
         "series_range": F("Series range (SD)", "A Modes3D input: from minus to plus this many standard deviations along "
                                                "the mode.", section="Frames"),
-        "resolution_a": F("Resolution of the frames (Å)", "Sets the blur of the map target. 0: the modes' shown "
-                                                          "resolution (where their halves agree); bins: the coarsest "
-                                                          "bin's.", section="Frames"),
+        "resolution_a": F("Resolution of the frames (Å)", "Sets the blur of the map target. 0: the shown resolution "
+                                                          "(where their halves agree) of the modes the frames move "
+                                                          "along; bins: the coarsest bin's.", section="Frames"),
         "elastic_weight": B("Elastic network weight", "How strongly the model keeps its shape: residue pairs closer "
                                                       "than the cutoff keep their distance. 0: none (the model follows "
                                                       "noise where the density is weak); larger: domains move more as "
@@ -7064,6 +7074,10 @@ TYPES["TomoClass3D"] = dict(
         "mask": F("Mask", "Where the classes are compared: auto = the refinement's mask, none = the soft sphere, or a "
                           "Create mask job / .mrc (a focus mask on a part).", section="Masks"),
         "seed": F("Random seed", "The random first assignment of the particles to classes.", section="Search"),
+        "init": F("Start from", "Start from random classes (default) or choose Variability to group particles by "
+                                "their covariance coordinates, which can take about twice as long and leave a "
+                                "small class that does not recur in both half sets.",
+                  section="Search", choices=[["random", "Random classes"], ["variability", "Variability"]]),
         "check_halves": F("Check against the half sets", "Classify each half set alone too and compare the classes "
                                                          "(twice the time): classes of noise do not come back.",
                           section="Search"),

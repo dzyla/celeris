@@ -165,6 +165,44 @@ def is_gpu(dev) -> bool:
     return _tdev(dev).type in ("cuda", "xpu", "mps")
 
 
+# Unified memory can leave tens of GiB free while the GPU also drives the display. Bound a batch's estimated
+# temporaries independently of mem_get_info / engine.gpu_free (also used for box size and padding). 128 MiB
+# gives about 4M projected samples at 32 bytes each, the existing Volume.project chunk. This is a work estimate,
+# not a time guarantee. Apply it AFTER any throughput-oriented minimum batch size, down to one item.
+MPS_BATCH_BYTES = 128 * 2 ** 20
+
+
+def is_mps(dev) -> bool:
+    return dev is not None and _tdev(dev).type == "mps"
+
+
+def limit_batch(dev, count: int, item_bytes: int) -> int:
+    if not is_mps(dev):
+        return count
+    return min(count, max(1, MPS_BATCH_BYTES // max(1, item_bytes)))
+
+
+def large_mps_volume(dev, n: int) -> bool:
+    """Whole-map FSC and sharpening cannot split their FFTs into particle batches. Above 256 cubed even two
+    float32 half maps exceed the batch budget, before the FFTs and the reductions into a few hundred shells."""
+    return is_mps(dev) and 8 * n ** 3 > MPS_BATCH_BYTES
+
+
+def finish_mps_batch(dev):
+    """End the Metal command buffer here, while the batch can still be undone if macOS stopped it."""
+    if is_mps(dev):
+        synchronize(dev)
+
+
+def is_mps_watchdog(e: BaseException, dev) -> bool:
+    """macOS stopped a long command buffer. PyTorch's AcceleratorError is a RuntimeError and may surface
+    at the next synchronisation. Only retry on the device that submitted the work."""
+    if not is_mps(dev) or not isinstance(e, RuntimeError):
+        return False
+    msg = str(e)
+    return "Impacting Interactivity" in msg or "kIOGPUCommandBufferCallbackErrorImpactingInteractivity" in msg
+
+
 def _dtype_dev(dev) -> str:
     if isinstance(dev, torch.Tensor):
         return dev.device.type

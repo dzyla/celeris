@@ -162,7 +162,8 @@ ids-only list, 2 without half maps, 1 with UNK as its only non-standard monomer)
 
 By kind: 6 membrane proteins (4 + 21FJ, 9RHE; 9PU5 is a GPCR complex in the modified-residue slot), 7 entries with a
 point group of order >= 3 (C3 x 2, C6 x 2, D5, D2) plus one C2, 2 protein-DNA (one also with RNA), 2 protein-RNA, 2
-N-glycosylated, 2 with modified residues, ligands in 15. The drawn resolutions are 2.58 - 3.64 A: nothing finer than
+N-glycosylated, 2 with modified residues, ligands in 16 (first written as 15; the table above and the data file's
+`ligand` counts give 16). The drawn resolutions are 2.58 - 3.64 A: nothing finer than
 2.58 A came up, and nothing coarser than 3.64 A, so the ends of the 2 - 4.5 A range are not covered.
 
 

@@ -1,5 +1,7 @@
 # Refine3D on large sets: what cryoSPARC does differently, where Celeris spends its time (2026-11)
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 Post-fix status (2026-11-27): the quality numbers here predate the 2026-11-25 refinement mask fix (1767a42a); the lever
 arms were not rerun, the shipped default on an RTX PRO 4000 was: "Post-fix rerun (bf535b1b, 2026-11-27)" at the end
 (postfix-rerun.md). The Celeris times were not re-measured on current code.

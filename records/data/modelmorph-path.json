@@ -1,0 +1,451 @@
+{
+ "record": "modelmorph-path",
+ "description": "ModelMorph through simulated particles and Modes3D: a hinge of PDB 6CVM chain A (domain 5, residues 737 and above, turned 0-15 degrees about the C-alpha of residue 736); a straight series along mode 1 and a path through the mean mode coordinates of five bins of the true angle, each fitted from the unturned model",
+ "code": {
+  "commit": "13ac9d43c",
+  "release": "0.4.2",
+  "script": "scripts/modelmorph_eval.py (tier chain)"
+ },
+ "hardware": "one NVIDIA RTX 4500 Ada Generation (24 GB) on a cluster node, 6 CPU slots; Python 3.12.13, PyTorch 2.12.0 (CUDA 13.0 build), numpy 2.5.4",
+ "wall_seconds": {
+  "job": 777,
+  "modes3d_solve": 316
+ },
+ "arguments": {
+  "tier": "chain",
+  "model": "6CVM chain A (PDB entry, mmCIF)",
+  "n": 40000,
+  "filter": 8.0,
+  "weights": [
+   1.0
+  ],
+  "iters": 20,
+  "particle_noise": 3.0,
+  "seed": 0,
+  "frames": 11,
+  "step": 0.5
+ },
+ "results": {
+  "n": 40000,
+  "filter": 8.0,
+  "half_cc": [
+   0.9799,
+   0.8914,
+   0.5447
+  ],
+  "display_res_a": [
+   8.0,
+   8.0,
+   19.2
+  ],
+  "r_theta": [
+   -0.978,
+   0.007,
+   0.098
+  ],
+  "paths": {
+   "straight": {
+    "points": [
+     [
+      -1.424617350101471,
+      0.0,
+      0.0
+     ],
+     [
+      1.4944750249385832,
+      0.0,
+      0.0
+     ]
+    ],
+    "truth_theta": [
+     13.57090171913462,
+     12.345073476189231,
+     11.11924523324384,
+     9.89341699029845,
+     8.66758874735306,
+     7.44176050440767,
+     6.215932261462279,
+     4.990104018516888,
+     3.764275775571499,
+     2.538447532626109,
+     1.31261928968072
+    ],
+    "arms": [
+     {
+      "frames": [
+       {
+        "theta": 13.57,
+        "theta_true": 13.59,
+        "rmsd": 1.546,
+        "rmsd_d5": 2.484,
+        "rmsd_rest": 0.958,
+        "bent_rest": 0.949,
+        "bent_d5": 1.27,
+        "theta_fit": 8.63,
+        "axis_err": 6.0
+       },
+       {
+        "theta": 12.35,
+        "theta_true": 12.36,
+        "rmsd": 1.544,
+        "rmsd_d5": 2.49,
+        "rmsd_rest": 0.948,
+        "bent_rest": 0.939,
+        "bent_d5": 1.351,
+        "theta_fit": 7.49,
+        "axis_err": 8.3
+       },
+       {
+        "theta": 11.12,
+        "theta_true": 11.13,
+        "rmsd": 1.582,
+        "rmsd_d5": 2.587,
+        "rmsd_rest": 0.934,
+        "bent_rest": 0.925,
+        "bent_d5": 1.358,
+        "theta_fit": 6.05,
+        "axis_err": 11.0
+       },
+       {
+        "theta": 9.89,
+        "theta_true": 9.9,
+        "rmsd": 1.647,
+        "rmsd_d5": 2.74,
+        "rmsd_rest": 0.919,
+        "bent_rest": 0.91,
+        "bent_d5": 1.289,
+        "theta_fit": 4.46,
+        "axis_err": 13.7
+       },
+       {
+        "theta": 8.67,
+        "theta_true": 8.67,
+        "rmsd": 1.716,
+        "rmsd_d5": 2.89,
+        "rmsd_rest": 0.916,
+        "bent_rest": 0.904,
+        "bent_d5": 1.148,
+        "theta_fit": 2.99,
+        "axis_err": 14.6
+       },
+       {
+        "theta": 7.44,
+        "theta_true": 7.45,
+        "rmsd": 1.749,
+        "rmsd_d5": 2.953,
+        "rmsd_rest": 0.924,
+        "bent_rest": 0.899,
+        "bent_d5": 0.949,
+        "theta_fit": 2.05,
+        "axis_err": 19.1
+       },
+       {
+        "theta": 6.22,
+        "theta_true": 6.23,
+        "rmsd": 1.353,
+        "rmsd_d5": 2.056,
+        "rmsd_rest": 0.948,
+        "bent_rest": 0.935,
+        "bent_d5": 1.045,
+        "theta_fit": 2.56,
+        "axis_err": 12.9
+       },
+       {
+        "theta": 4.99,
+        "theta_true": 4.99,
+        "rmsd": 1.138,
+        "rmsd_d5": 1.469,
+        "rmsd_rest": 0.979,
+        "bent_rest": 0.968,
+        "bent_d5": 1.034,
+        "theta_fit": 2.84,
+        "axis_err": 9.4
+       },
+       {
+        "theta": 3.76,
+        "theta_true": 3.74,
+        "rmsd": 1.035,
+        "rmsd_d5": 1.14,
+        "rmsd_rest": 0.991,
+        "bent_rest": 0.981,
+        "bent_d5": 1.009,
+        "theta_fit": 2.91,
+        "axis_err": 7.0
+       },
+       {
+        "theta": 2.54,
+        "theta_true": 2.52,
+        "rmsd": 1.024,
+        "rmsd_d5": 1.069,
+        "rmsd_rest": 1.005,
+        "bent_rest": 0.994,
+        "bent_d5": 0.985,
+        "theta_fit": 2.86,
+        "axis_err": 5.2
+       },
+       {
+        "theta": 1.31,
+        "theta_true": 1.3,
+        "rmsd": 1.082,
+        "rmsd_d5": 1.24,
+        "rmsd_rest": 1.015,
+        "bent_rest": 1.001,
+        "bent_d5": 0.972,
+        "theta_fit": 2.78,
+        "axis_err": 4.1
+       }
+      ],
+      "w": 1.0,
+      "seconds": 182.3,
+      "cc_mask": [
+       0.8638,
+       0.862,
+       0.8584,
+       0.855,
+       0.8529,
+       0.8553,
+       0.8673,
+       0.8703,
+       0.8714,
+       0.8697,
+       0.8651
+      ],
+      "bodies": [
+       {
+        "domain": 1,
+        "residues": 731,
+        "angle": 0.04,
+        "ranges": [
+         "A:2-732"
+        ]
+       },
+       {
+        "domain": 2,
+        "residues": 290,
+        "angle": 5.92,
+        "ranges": [
+         "A:733-1022"
+        ]
+       }
+      ],
+      "hinges": [],
+      "resolution_a": 8.0,
+      "weight": 14.0,
+      "warnings": []
+     }
+    ],
+    "theta_fit_r": -0.9781804327334569
+   },
+   "binned": {
+    "points": [
+     [
+      1.3521702289581299,
+      -0.9553833603858948,
+      -0.3460683822631836
+     ],
+     [
+      0.8123573660850525,
+      0.36868733167648315,
+      0.4711737334728241
+     ],
+     [
+      0.009047811850905418,
+      1.0022761821746826,
+      -0.0266363974660635
+     ],
+     [
+      -0.7814521193504333,
+      0.3559113144874573,
+      -0.5049756169319153
+     ],
+     [
+      -1.28691565990448,
+      -0.9234628677368164,
+      0.3285956084728241
+     ]
+    ],
+    "truth_theta": [
+     1.5000718832015991,
+     2.5092171526245832,
+     3.5183624220475673,
+     4.534850296853177,
+     5.980448391395485,
+     7.426046485937793,
+     8.899179773577067,
+     10.37358296187489,
+     11.44266815781258,
+     12.473349669574015,
+     13.50403118133545
+    ],
+    "arms": [
+     {
+      "frames": [
+       {
+        "theta": 1.5,
+        "theta_true": 1.49,
+        "rmsd": 1.028,
+        "rmsd_d5": 1.094,
+        "rmsd_rest": 1.0,
+        "bent_rest": 0.988,
+        "bent_d5": 0.989,
+        "theta_fit": 2.53,
+        "axis_err": 1.4
+       },
+       {
+        "theta": 2.51,
+        "theta_true": 2.49,
+        "rmsd": 1.005,
+        "rmsd_d5": 1.044,
+        "rmsd_rest": 0.989,
+        "bent_rest": 0.977,
+        "bent_d5": 0.982,
+        "theta_fit": 3.22,
+        "axis_err": 2.8
+       },
+       {
+        "theta": 3.52,
+        "theta_true": 3.49,
+        "rmsd": 0.985,
+        "rmsd_d5": 1.013,
+        "rmsd_rest": 0.974,
+        "bent_rest": 0.964,
+        "bent_d5": 0.968,
+        "theta_fit": 3.94,
+        "axis_err": 3.8
+       },
+       {
+        "theta": 4.53,
+        "theta_true": 4.52,
+        "rmsd": 0.976,
+        "rmsd_d5": 1.016,
+        "rmsd_rest": 0.96,
+        "bent_rest": 0.95,
+        "bent_d5": 0.963,
+        "theta_fit": 4.55,
+        "axis_err": 4.1
+       },
+       {
+        "theta": 5.98,
+        "theta_true": 6.0,
+        "rmsd": 1.009,
+        "rmsd_d5": 1.151,
+        "rmsd_rest": 0.949,
+        "bent_rest": 0.938,
+        "bent_d5": 0.981,
+        "theta_fit": 4.91,
+        "axis_err": 4.7
+       },
+       {
+        "theta": 7.43,
+        "theta_true": 7.43,
+        "rmsd": 1.172,
+        "rmsd_d5": 1.638,
+        "rmsd_rest": 0.929,
+        "bent_rest": 0.913,
+        "bent_d5": 1.005,
+        "theta_fit": 4.7,
+        "axis_err": 7.3
+       },
+       {
+        "theta": 8.9,
+        "theta_true": 8.9,
+        "rmsd": 1.653,
+        "rmsd_d5": 2.781,
+        "rmsd_rest": 0.887,
+        "bent_rest": 0.849,
+        "bent_d5": 0.995,
+        "theta_fit": 3.55,
+        "axis_err": 12.0
+       },
+       {
+        "theta": 10.37,
+        "theta_true": 10.38,
+        "rmsd": 1.541,
+        "rmsd_d5": 2.528,
+        "rmsd_rest": 0.901,
+        "bent_rest": 0.886,
+        "bent_d5": 1.163,
+        "theta_fit": 5.4,
+        "axis_err": 9.2
+       },
+       {
+        "theta": 11.44,
+        "theta_true": 11.46,
+        "rmsd": 1.431,
+        "rmsd_d5": 2.265,
+        "rmsd_rest": 0.921,
+        "bent_rest": 0.91,
+        "bent_d5": 1.204,
+        "theta_fit": 7.13,
+        "axis_err": 7.1
+       },
+       {
+        "theta": 12.47,
+        "theta_true": 12.49,
+        "rmsd": 1.355,
+        "rmsd_d5": 2.077,
+        "rmsd_rest": 0.934,
+        "bent_rest": 0.924,
+        "bent_d5": 1.206,
+        "theta_fit": 8.71,
+        "axis_err": 6.1
+       },
+       {
+        "theta": 13.5,
+        "theta_true": 13.52,
+        "rmsd": 1.297,
+        "rmsd_d5": 1.929,
+        "rmsd_rest": 0.943,
+        "bent_rest": 0.934,
+        "bent_d5": 1.173,
+        "theta_fit": 10.2,
+        "axis_err": 4.4
+       }
+      ],
+      "w": 1.0,
+      "seconds": 183.1,
+      "cc_mask": [
+       0.8701,
+       0.8719,
+       0.8736,
+       0.875,
+       0.8767,
+       0.8775,
+       0.8626,
+       0.8685,
+       0.869,
+       0.8694,
+       0.8715
+      ],
+      "bodies": [
+       {
+        "domain": 1,
+        "residues": 731,
+        "angle": 0.11,
+        "ranges": [
+         "A:2-731",
+         "A:911-912"
+        ]
+       },
+       {
+        "domain": 2,
+        "residues": 290,
+        "angle": 7.7,
+        "ranges": [
+         "A:544",
+         "A:732-910",
+         "A:913-1022"
+        ]
+       }
+      ],
+      "hinges": [],
+      "resolution_a": 8.0,
+      "weight": 14.0,
+      "warnings": []
+     }
+    ],
+    "theta_fit_r": -0.9781804327334569
+   }
+  }
+ }
+}

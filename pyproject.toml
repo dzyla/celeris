@@ -9,7 +9,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "celeris"
-version = "0.4.1"
+version = "0.4.2"
 description = "Celeris: fast GPU cryo-EM processing, from movies to 2D classes and 3D maps (RELION / cryoSPARC compatible)"
 readme = "README.md"
 # the noncommercial terms of LICENSE section 1 (PolyForm Noncommercial 1.0.0); commercial use needs a licence (LICENSE

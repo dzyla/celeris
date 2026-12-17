@@ -1,5 +1,7 @@
 # Quality numbers at the benchmark tag bench-2026-11-27 (348ada74)
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 Why: the preprint revision cites every Celeris quality number from one frozen commit, tag **bench-2026-11-27**
 (348ada74), the commit of the night timing windows. This record reruns at the tag every quality row of the bf535b1b
 rerun (postfix-rerun.md: its protocols, harnesses and score configs), and reports old (bf535b1b) -> new

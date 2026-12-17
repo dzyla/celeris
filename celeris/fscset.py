@@ -668,6 +668,24 @@ def directional_device(n: int, dev) -> str:
 RESOLUTION_FROM_UNMASKED = "unmasked FSC (the mask is too tight for the mask correction: fsc_dip)"
 
 
+def _report_device(compute, dev, prefix, log, what, tag="fsc"):
+    """Retry an FSC calculation on the CPU after the failed frame and its tensors have gone. A Metal
+    watchdog stop needs no cache release (which would synchronise the same device again)."""
+    try:
+        return compute(dev), dev
+    except RuntimeError as e:
+        watchdog = gpu.is_mps_watchdog(e, dev)
+        if dev is None or str(dev) == "cpu" or not (watchdog or isinstance(e, gpu.OutOfMemoryError)):
+            raise
+    if watchdog:
+        log(f"[{tag}] {prefix or 'map'}: macOS stopped the GPU, retrying {what} on the CPU")
+    else:
+        detail = "" if tag == "3dfsc" else f" for {what}"
+        log(f"[{tag}] {prefix or 'map'}: no room on {dev}{detail}, on the CPU")
+        gpu.release_after_oom()
+    return compute("cpu"), "cpu"
+
+
 def report_halves(out, prefix: str, h1, h2, tight, apix: float, title: str = "", diameter_a: float | None = None,
                   corrected=None, resolution_a: float | None = None, directional: bool = True, device=None,
                   extra_curves: dict | None = None, k_end: int | None = None, helical: bool = False,
@@ -686,8 +704,9 @@ def report_halves(out, prefix: str, h1, h2, tight, apix: float, title: str = "",
     curve "regularised", resolution_regularised_a / resolution_regularised_interp_a, resolution_regularised_note.
     band_edge: also band_edge_curve about the corrected crossing (result key band_edge; validation.py requires it
     before a crossing past a shared band is verified), on the device the FSC set ran on, on the CPU after an
-    out-of-memory error there. mask_edge (default: mask_edge_on()): also the mask-edge check (mask_edge_check: the
-    corrected FSC in the tight mask's core and in its edge shell) - curves "core" / "edge_shell", resolution_mask_core_a
+    out-of-memory error or a Metal watchdog stop. mask_edge (default: mask_edge_on()): also the mask-edge check
+    (mask_edge_check: the corrected FSC in the tight mask's core and in its edge shell) - curves "core" / "edge_shell",
+    resolution_mask_core_a
     / _interp_a and resolution_mask_edge_a / _interp_a, mask_edge (its record; measured False with the reason when the
     mask has no core to measure), a warning when the edge shell's crossing is the finer one by MASK_EDGE_RATIO and
     MASK_EDGE_SHELLS."""
@@ -697,25 +716,20 @@ def report_halves(out, prefix: str, h1, h2, tight, apix: float, title: str = "",
     box_a = n * apix
     dev = device if device is not None else (h1.device if torch.is_tensor(h1) else None)
     diameter_a = diameter_a or mask_diameter(tight, apix)
-    curves = None
-    try:
-        curves = fsc_set(h1, h2, tight, apix, diameter_a, corrected=corrected, device=dev, k_end=k_end, helical=helical,
-                         bridge_note=True, bridged=bridged, corrected_info=corrected_info)
-    except gpu.OutOfMemoryError:            # the job still holds its volumes (AAV2, box 800 on 32 GB): on the CPU
-        if dev is None or str(dev) == "cpu":
-            raise
-    if curves is None:                      # (out of the except block: the failed attempt's tensors freed first)
-        log(f"[fsc] {prefix or 'map'}: no room on {dev} for the FSC set, on the CPU")
-        gpu.release_after_oom()
+    if gpu.large_mps_volume(dev, n):
+        dev = "cpu"
 
-        def host(x):
-            return x.detach().float().cpu() if torch.is_tensor(x) else x
-        from .abinitio import fsc_info_of
-        curves = fsc_set(host(h1), host(h2), host(tight), apix, diameter_a, corrected=host(corrected) if
-                         corrected is not None else None, device="cpu", k_end=k_end, helical=helical, bridge_note=True,
-                         bridged=bridged, corrected_info=corrected_info if corrected_info is not None else
-                         fsc_info_of(corrected))
-        dev = "cpu"                         # (the diagnostics below follow the device that succeeded)
+    def curves_on(dv):
+        a, b, m, c, info = h1, h2, tight, corrected, corrected_info
+        if dv != dev:                     # CPU retry: detach the inputs, keep the original curve's metadata
+            from .abinitio import fsc_info_of
+            if info is None:
+                info = fsc_info_of(c)
+            a, b, m, c = (x.detach().float().cpu() if torch.is_tensor(x) else x for x in (a, b, m, c))
+        return fsc_set(a, b, m, apix, diameter_a, corrected=c, device=dv, k_end=k_end, helical=helical,
+                       bridge_note=True, bridged=bridged, corrected_info=info)
+
+    curves, dev = _report_device(curves_on, dev, prefix, log, "the FSC set")
     bridged = curves.pop("_bridged", None)
     bridged_diag = curves.pop("_bridged_diagnostic", None)
     binfo = curves.pop("_bridge", None)
@@ -808,20 +822,11 @@ def report_halves(out, prefix: str, h1, h2, tight, apix: float, title: str = "",
             def arr(x):
                 return np.asarray(x.detach().float().cpu() if torch.is_tensor(x) else x, np.float32)
             dv = directional_device(n, dev)
-            d = None
-            try:
-                d = dg.write_directional_fsc(path, arr(h1), arr(h2), apix, arr(tight), title_=title,
-                                             name=prefix + "fsc_directional", device=dv,
-                                             axis=(0.0, 0.0, 1.0) if helical else None, log=log)
-            except gpu.OutOfMemoryError:
-                if dv == "cpu":
-                    raise
-            if d is None:                            # (out of the except block: the failed attempt's tensors freed)
-                log(f"[3dfsc] {prefix or 'map'}: no room on {dv}, on the CPU")
-                gpu.release_after_oom()
-                d = dg.write_directional_fsc(path, arr(h1), arr(h2), apix, arr(tight), title_=title,
-                                             name=prefix + "fsc_directional", device="cpu",
-                                             axis=(0.0, 0.0, 1.0) if helical else None, log=log)
+            def directional_on(d):
+                return dg.write_directional_fsc(path, arr(h1), arr(h2), apix, arr(tight), title_=title,
+                                                name=prefix + "fsc_directional", device=d,
+                                                axis=(0.0, 0.0, 1.0) if helical else None, log=log)
+            d, _ = _report_device(directional_on, dv, prefix, log, "the directional FSC", "3dfsc")
             rep["directional_fsc"] = d
             warnings += d.get("warnings", [])
         except Exception as e:                       # a diagnostic: never fails the job
@@ -860,17 +865,9 @@ def _band_edge_entry(h1, h2, tight, apix: float, box_a: float, res_a, dev, prefi
         return torch.as_tensor(np.asarray(x) if not torch.is_tensor(x) else x).float().to(d)
     dv = dev if dev is not None else "cpu"
     try:
-        be = None
-        try:
-            be = band_edge_curve(tt(h1, dv), tt(h2, dv), tt(tight, dv), apix, kc, device=dv)
-        except gpu.OutOfMemoryError:
-            if str(dv) == "cpu":
-                raise
-        if be is None:                           # (out of the except block: the failed attempt's tensors freed)
-            log(f"[fsc] {prefix or 'map'}: no room on {dv} for the band-edge check, on the CPU")
-            gpu.release_after_oom()
-            dv = "cpu"
-            be = band_edge_curve(tt(h1, dv), tt(h2, dv), tt(tight, dv), apix, kc, device=dv)
+        def band_on(d):
+            return band_edge_curve(tt(h1, d), tt(h2, d), tt(tight, d), apix, kc, device=d)
+        be, dv = _report_device(band_on, dv, prefix, log, "the band-edge check")
     except Exception as e:
         log(f"[fsc] {prefix or 'map'}: band-edge check skipped ({e!r})")
         return None
@@ -896,17 +893,9 @@ def _regularised_entry(h1, h2, tight, apix: float, corrected, dev, k_last: int, 
     t0 = time.perf_counter()
     dv = regularised_device(n, dev)
     try:
-        cur = None
-        try:
-            cur = regularised_fsc(h1, h2, tight, apix, corrected, device=dv, k_end=k_last, fsc_info=fsc_info)
-        except gpu.OutOfMemoryError:
-            if dv == "cpu":
-                raise
-        if cur is None:                          # (out of the except block: the failed attempt's tensors freed)
-            log(f"[fsc] {prefix or 'map'}: no room on {dv} for the regularised halves, on the CPU")
-            gpu.release_after_oom()
-            dv = "cpu"
-            cur = regularised_fsc(h1, h2, tight, apix, corrected, device=dv, k_end=k_last, fsc_info=fsc_info)
+        def regularised_on_device(d):
+            return regularised_fsc(h1, h2, tight, apix, corrected, device=d, k_end=k_last, fsc_info=fsc_info)
+        cur, dv = _report_device(regularised_on_device, dv, prefix, log, "the regularised halves")
     except Exception as e:
         log(f"[fsc] {prefix or 'map'}: regularised-halves FSC skipped ({e!r})")
         return None
@@ -1232,16 +1221,9 @@ def _mask_edge_entry(h1, h2, tight, apix: float, res_a, dev, k_last: int, prefix
     the job)."""
     dv = mask_edge_device(int(h1.shape[0]), dev)
     try:
-        out = None
-        try:
-            out = mask_edge_check(h1, h2, tight, apix, res_a=res_a, k_end=k_last, device=dv)
-        except gpu.OutOfMemoryError:
-            if str(dv) == "cpu":
-                raise
-        if out is None:                          # (out of the except block: the failed attempt's tensors freed)
-            log(f"[fsc] {prefix or 'map'}: no room on {dv} for the mask-edge check, on the CPU")
-            gpu.release_after_oom()
-            out = mask_edge_check(h1, h2, tight, apix, res_a=res_a, k_end=k_last, device="cpu")
+        def edge_on(d):
+            return mask_edge_check(h1, h2, tight, apix, res_a=res_a, k_end=k_last, device=d)
+        out, _ = _report_device(edge_on, dv, prefix, log, "the mask-edge check")
     except Exception as e:
         log(f"[fsc] {prefix or 'map'}: mask-edge check skipped ({e!r})")
         return None

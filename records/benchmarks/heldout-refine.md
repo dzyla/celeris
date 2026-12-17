@@ -1,5 +1,7 @@
 # Held-out refinement: Celeris vs cryoSPARC NU refinement vs RELION 5 Refine3D (E1, 2026-11)
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 Question: how does refinement compare on public data sets that neither Celeris nor cryoSPARC was developed on?
 Celeris at the frozen tag `bench-2026-11-27` (348ada74) for every run.
 Frozen list: records/data/heldout-refine-sets.json. Driver: scripts/heldout_refine.py. Results:

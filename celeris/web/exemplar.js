@@ -196,6 +196,11 @@ const STYLE = `
 .ex-seqline span { display: inline-block; width: 9px; text-align: center; cursor: pointer; color: rgba(0,0,0,.75); }
 .ex-seqline span.gap { width: 12px; color: var(--ink3); background: transparent; }
 .ex-seqline span.cur { outline: 2px solid var(--you); outline-offset: -1px; }
+.ex-seqline span.lig, .ex-aln .m > span.lig { width: auto; padding: 0 4px; margin-right: 3px; border-radius: 3px; color: rgba(0,0,0,.8); }
+.ex-seqline span.lig.pb::after, .ex-aln .m > span.lig.pb::after { content: '▲'; font-size: 8px; margin-left: 2px; color: var(--serious); vertical-align: 1px; }
+.ex-seqline span.lig.fold, .ex-aln .m > span.lig.fold { background: transparent; color: var(--ink2); box-shadow: inset 0 0 0 1px var(--ink3); }
+.ex-seqline span.tsep, .ex-aln .m > span.tsep { width: 13px; cursor: default; background: transparent; position: relative; }
+.ex-seqline span.tsep::before, .ex-aln .m > span.tsep::before { content: ''; position: absolute; left: 5px; top: 15%; bottom: 15%; border-left: 2px solid var(--ink3); }
 .ex-seqb { display: none; flex-direction: column; gap: 4px; padding: 0 10px 8px; min-height: 0; }
 .ex-seq.open .ex-seqb { display: flex; }
 .ex-seq.open .ex-seqline { display: none; }
@@ -936,7 +941,8 @@ function mount(st, c) {
         for (const x of ch.residues) { const k = `${ch.chain}:${x.num}:${x.name}`; x.ti = c.keyTi(k); ch._byKey.set(k, x); }
       }
       SQ = out;
-      if (!SQ.chains.some(ch => ch.chain === sqChain)) sqChain = SQ.chains.length ? SQ.chains[0].chain : '';
+      const all = seqChains();
+      if (!all.some(ch => ch.chain === sqChain)) sqChain = all.length ? all[0].chain : '';
       drawSeq(); if (rsel >= 0 && rtab === 'residue') drawResidue();
       if (scope === 'element') applyScope();       // (the helix / strand / loop needs the sequence's structure)
       drawDepositIfOn(); if (mode === 'build') drawBuild();
@@ -947,7 +953,48 @@ function mount(st, c) {
   };
   let sqT = 0;
   const seqSoon = () => { clearTimeout(sqT); sqT = setTimeout(loadSeq, 700); };
-  const chainOf = () => SQ ? SQ.chains.find(ch => ch.chain === sqChain) : null;
+  const chainOf = () => seqChains().find(ch => ch.chain === sqChain) || null;
+  // each chain's tail (modelgeom chainTail: its ligands, sugars, ions and waters, and any residue the polymer line does
+  // not show; made again when the trace or the sequence changes): cells after the chain's last polymer residue, behind
+  // a divider, ligands first, then ions, then waters (more than WATERS_GROUPED: one cell "HOH ×523" until clicked); a
+  // chain with a tail only gets its own line (seqChains). Q / CC / B / problems of a tail cell: the report's row.
+  const MG = () => window.CelerisModelGeom;
+  let tlT = null, tlN = -1, tlS = null, tlC = {}, tlX = [];
+  const wOpen = new Set();                     // (the chains whose waters are shown one by one)
+  const tails = () => {
+    const T = c.trace(); if (!T || !MG() || !MG().chainTail) return {};
+    const nk = ((T.residues || {}).key || []).length;
+    if (T !== tlT || nk !== tlN || SQ !== tlS) {
+      tlT = T; tlN = nk; tlS = SQ;
+      const shown = SQ ? new Set(SQ.chains.flatMap(ch => ch.residues.map(x => x.ti)).filter(t => t >= 0)) : null;
+      tlC = MG().chainTail(T, null, shown);
+      tlX = SQ ? MG().tailChains(tlC, SQ.chains.map(ch => ch.chain)).map(chain => ({chain, kind: 'other', length: 0, residues: [], sequence: '', tail_only: true})) : [];
+    }
+    return tlC;
+  };
+  const chainTail = chain => tails()[chain] || [];
+  const seqChains = () => SQ ? (tails(), SQ.chains.concat(tlX)) : [];
+  const tailRow = ti => {
+    const T = c.trace(), i = c.rIdx(String(T.residues.key[ti] || '')), at = a => i !== undefined && a ? a[i] : null;
+    const pr = i !== undefined && MG().residueProblems ? MG().residueProblems(R, i, RS.q_expected).filter(p => !MG().MINOR.has(p.kind)).map(p => p.kind) : [];
+    return {q: at(R.q), cc: at(R.cc), b: at(R.b) ?? (T.residues.b ? T.residues.b[ti] : null), problems: pr};
+  };
+  const TAIL_WORD = {0: 'not in the sequence line', 1: 'not in the sequence line', 2: 'water', 3: 'ion', 4: 'sugar', 5: 'ligand'};
+  const tailHtml = (chain, sep = true) => {
+    const L = chainTail(chain); if (!L.length) return '';
+    const mean = (rows, k) => { const v = rows.map(r => r[k]).filter(isNum); return v.length ? v.reduce((s, a) => s + a, 0) / v.length : null; };
+    const cells = MG().tailCells(L, wOpen.has(chain)).map(x => {
+      if (x.group) {
+        const rows = x.members.map(tailRow), np = rows.filter(r => r.problems.length).length;
+        const row = {q: mean(rows, 'q'), cc: mean(rows, 'cc'), b: mean(rows, 'b'), problems: np ? ['water'] : []};
+        return `<span data-exsw="${esc(chain)}" class="lig grp${x.members.includes(rsel) ? ' cur' : ''}${np ? ' pb' : ''}" style="background:${colourOf(row, sqColour)}" title="${esc(`${x.n} waters in chain ${chain}${isNum(row.q) ? ` · mean Q ${num(row.q, 2)}` : ''}${np ? ` · ${np} with problems` : ''} · click: show them one by one`)}">${esc(`${x.name} ×${x.n}`)}</span>`;
+      }
+      const row = tailRow(x.ti);
+      return `<span data-exsr="${x.ti}" class="lig${x.ti === rsel ? ' cur' : ''}${row.problems.length ? ' pb' : ''}" style="background:${colourOf(row, sqColour)}" title="${esc(`${chain} ${x.num} ${x.name} · ${TAIL_WORD[x.kind] || 'ligand'}${isNum(row.q) ? ` · Q ${num(row.q, 2)}` : ''}${isNum(row.cc) ? ` · CC ${num(row.cc, 2)}` : ''}${isNum(row.b) ? ` · B ${num(row.b, 0)}` : ''}${row.problems.length ? ' · ' + row.problems.join(', ') : ''}`)}">${esc(`${x.name} ${x.num}`)}</span>`;
+    });
+    const fold = wOpen.has(chain) && L.filter(x => x.kind === MG().WATER).length > MG().WATERS_GROUPED ? `<span data-exsw="${esc(chain)}" class="lig fold" title="the waters as one cell again">‹ fold waters</span>` : '';
+    return `${sep ? '<span class="tsep" title="after the polymer: the chain\'s ligands, ions and waters"></span>' : ''}${cells.join('')}${fold}`;
+  };
   const columns = ch => G().columns(ch);
   const findHits = ch => ch ? G().motifHits(ch.sequence || '', sqFind) : new Set();
   const drawSeq = () => {
@@ -955,7 +1002,7 @@ function mount(st, c) {
     const refs = SQ ? SQ.references || [] : [];
     seqEl.classList.toggle('open', sqOpen);
     const head = `<div class="ex-seqh"><b>Sequence</b>
-      <select id="exsqch" aria-label="chain">${(SQ ? SQ.chains : []).map(x => `<option value="${esc(x.chain)}" ${x.chain === sqChain ? 'selected' : ''}>chain ${esc(x.chain)}</option>`).join('')}</select>
+      <select id="exsqch" aria-label="chain">${seqChains().map(x => `<option value="${esc(x.chain)}" ${x.chain === sqChain ? 'selected' : ''}>chain ${esc(x.chain)}${x.tail_only ? ` · ${esc(MG().tailText(chainTail(x.chain), false))}` : ''}</option>`).join('')}</select>
       ${sqOpen ? `<span class="ex-muted">against</span><select id="exsqref" aria-label="sequences to compare with"><option value="">${refs.length ? `the sample's sequences (${refs.filter(r => r.source === 'sample').length})${sqFasta ? ' + pasted' : ''}` : 'no sequence: paste a FASTA'}</option><option value="paste">paste a FASTA…</option>${sqFasta ? '<option value="clear">forget the pasted FASTA</option>' : ''}</select>
         <span class="ex-muted">colour by</span><span class="seg" role="radiogroup" aria-label="colour by">${[['q', 'Q'], ['cc', 'CC'], ['problems', 'Problems'], ['b', 'B']].map(([k, l]) => `<button type="button" role="radio" data-exsc="${k}" aria-checked="${k === sqColour}" class="${k === sqColour ? 'on' : ''}">${l}</button>`).join('')}</span>
         <label class="ex-muted" for="exsqf">Find</label><input id="exsqf" value="${esc(sqFind)}" placeholder="NPxxY" title="a motif in the model's sequence (x: any residue); Enter goes to the next">` : ''}
@@ -963,11 +1010,15 @@ function mount(st, c) {
       <button type="button" id="exsqo" title="${sqOpen ? 'fold the sequence viewer' : 'the sequence viewer: the alignment with the sample\'s sequence, mismatches, unmodelled stretches, structure, problems'}">${sqOpen ? 'Collapse ▾' : 'Expand ▴'}</button></div>`;
     let body = '';
     if (sqOpen && SQ) {
-      const chips = SQ.chains.slice(0, 24).map(x => { const mm = (x.mismatches || []).length, un = (x.unmodelled || []).reduce((s, g) => s + g.length, 0);
-        return `<button type="button" data-exsqc="${esc(x.chain)}" class="${x.chain === sqChain ? 'on' : ''}" title="${esc(x.note || '')}">${esc(x.chain)}${x.reference ? ` · ${esc(x.reference)}` : ''} · ${x.length} aa${x.residues.length ? ` · ${esc(x.residues[0].num)}–${esc(x.residues[x.residues.length - 1].num)}` : ''}${x.reference ? ` · <span class="${mm ? 'bad' : ''}">${mm} mismatch${mm === 1 ? '' : 'es'}</span>${un ? ` · ${un} unmodelled` : ''}` : ''}</button>`; }).join('')
-        + (SQ.chains.length > 24 ? `<span class="ex-muted">+${SQ.chains.length - 24} chains in the menu</span>` : '');
+      const all = seqChains();
+      const chips = all.slice(0, 24).map(x => { if (x.tail_only) return `<button type="button" data-exsqc="${esc(x.chain)}" class="${x.chain === sqChain ? 'on' : ''}" title="no polymer residues">${esc(x.chain)} · ${esc(MG().tailText(chainTail(x.chain), false))}</button>`;
+        const mm = (x.mismatches || []).length, un = (x.unmodelled || []).reduce((s, g) => s + g.length, 0);
+        return `<button type="button" data-exsqc="${esc(x.chain)}" class="${x.chain === sqChain ? 'on' : ''}" title="${esc(x.note || '')}">${esc(x.chain)}${x.reference ? ` · ${esc(x.reference)}` : ''} · ${x.length} aa${x.residues.length ? ` · ${esc(x.residues[0].num)}–${esc(x.residues[x.residues.length - 1].num)}` : ''}${chainTail(x.chain).length ? ` + ${esc(MG().tailText(chainTail(x.chain)))}` : ''}${x.reference ? ` · <span class="${mm ? 'bad' : ''}">${mm} mismatch${mm === 1 ? '' : 'es'}</span>${un ? ` · ${un} unmodelled` : ''}` : ''}</button>`; }).join('')
+        + (all.length > 24 ? `<span class="ex-muted">+${all.length - 24} chains in the menu</span>` : '');
       let aln = '';
-      if (ch) {
+      if (ch && ch.tail_only) aln = `<div class="ex-aln" id="exaln"><div class="r m"><i>Model</i>${tailHtml(ch.chain, false)}</div></div>
+          <div class="ex-muted" style="font-size:11.5px">chain ${esc(ch.chain)} has no polymer residues: ${esc(MG().tailText(chainTail(ch.chain), false))}</div>`;
+      else if (ch) {
         const cols = columns(ch), hits = findHits(ch), ref = ch.reference_sequence || '';
         const idx = new Map(ch.residues.map((x, k) => [x, k]));
         const ruler = cols.map((cc, k) => { const n = cc.p ?? (cc.x ? +String(cc.x.num).replace(/\D/g, '') : null); return `<span>${n && n % 10 === 0 ? '|' : n && n % 10 === 5 ? '·' : ' '}</span>`; }).join('');
@@ -983,7 +1034,7 @@ function mount(st, c) {
           : cc.x && cc.x.match === '+' ? '<span class="ins" title="not in the sequence">+</span>' : '<span> </span>').join('') : '';
         aln = `<div class="ex-aln" id="exaln"><div class="r ruler"><i></i>${rnum}</div><div class="r ruler"><i></i>${ruler}</div>
           ${ref ? `<div class="r f"><i title="${esc(ch.reference)}">${esc(String(ch.reference).slice(0, 12))}</i>${fasta}</div>` : ''}
-          <div class="r m"><i>Model</i>${model}</div>${dif ? `<div class="r d"><i>Differs</i>${dif}</div>` : ''}<div class="r"><i>Structure</i>${ss}</div><div class="r p"><i>Problems</i>${pb}</div></div>
+          <div class="r m"><i>Model</i>${model}${tailHtml(ch.chain)}</div>${dif ? `<div class="r d"><i>Differs</i>${dif}</div>` : ''}<div class="r"><i>Structure</i>${ss}</div><div class="r p"><i>Problems</i>${pb}</div></div>
           <div class="ex-muted" style="font-size:11.5px">${ch.reference ? `${esc(ch.reference)}: identity ${num(100 * ch.identity, 1)} % · covers ${num(100 * ch.coverage, 0)} % of it${(ch.unmodelled || []).length ? ` · not modelled: ${ch.unmodelled.map(g => esc(`${g.start}–${g.end} (${g.where})`)).join(', ')}` : ''}${(ch.mismatches || []).length ? ` · differs: ${ch.mismatches.slice(0, 8).map(m => esc(`${m.ref}${m.num}${m.model}`)).join(' ')}${ch.mismatches.length > 8 ? ' …' : ''}` : ''}${(ch.insertions || []).length ? ` · not in the sequence: ${ch.insertions.map(g => esc(`${g.start}–${g.end}`)).join(', ')}` : ''}` : esc(ch.note || '')}</div>`;
       }
       body = `<div class="ex-seqb"><div class="ex-seqchains">${chips}</div>${aln}
@@ -993,7 +1044,7 @@ function mount(st, c) {
     if (!sqOpen && ch) {
       const line = seqEl.querySelector('#exsql');
       const rs = ch.reference_sequence || '';
-      line.innerHTML = ch.residues.map(x => `${x.gap_before || x.break_before ? '<span class="gap">·</span>' : ''}<span data-exsr="${x.ti ?? -1}" class="${x.ti === rsel ? 'cur' : ''}${x.match === 'x' ? ' x' : ''}" style="background:${colourOf(x, sqColour)}" title="${esc(`${ch.chain} ${x.num} ${x.name}${x.match === 'x' && x.ref_pos ? ` · differs: the sequence has ${rs[x.ref_pos - 1]}` : ''} · Q ${num(x.q, 2)}${x.problems.length ? ' · ' + x.problems.join(', ') : ''}`)}">${esc(x.one)}</span>`).join('');
+      line.innerHTML = ch.residues.map(x => `${x.gap_before || x.break_before ? '<span class="gap">·</span>' : ''}<span data-exsr="${x.ti ?? -1}" class="${x.ti === rsel ? 'cur' : ''}${x.match === 'x' ? ' x' : ''}" style="background:${colourOf(x, sqColour)}" title="${esc(`${ch.chain} ${x.num} ${x.name}${x.match === 'x' && x.ref_pos ? ` · differs: the sequence has ${rs[x.ref_pos - 1]}` : ''} · Q ${num(x.q, 2)}${x.problems.length ? ' · ' + x.problems.join(', ') : ''}`)}">${esc(x.one)}</span>`).join('') + tailHtml(ch.chain, ch.residues.length > 0);
     }
     const ch_ = seqEl.querySelector('#exsqch'); if (ch_) ch_.onchange = e => { sqChain = e.target.value; ls(`celeris-ex-seqch-${job}`, sqChain); drawSeq(); };
     seqEl.querySelector('#exsqo').onclick = () => { sqOpen = !sqOpen; ls('celeris-ex-seqopen', sqOpen ? '1' : '0'); drawSeq(); fitSoon(); };
@@ -1009,6 +1060,7 @@ function mount(st, c) {
     if (fi) { fi.oninput = () => { sqFind = fi.value; const k = fi.selectionStart; drawSeq(); const f2 = seqEl.querySelector('#exsqf'); f2.focus(); f2.setSelectionRange(k, k); };
       fi.onkeydown = e => { if (e.key !== 'Enter') return; e.preventDefault(); const chh = chainOf(), hits = [...findHits(chh)].sort((a, b) => a - b); if (!hits.length) return;
         const cur = chh.residues.findIndex(x => x.ti === rsel); const nx = hits.find(k => k > cur + 0) ?? hits[0]; const x = chh.residues[nx]; if (x && x.ti >= 0) c.goTi(x.ti, 'space'); }; }
+    seqEl.querySelectorAll('[data-exsw]').forEach(s => s.onclick = () => { const k = s.dataset.exsw; if (wOpen.has(k)) wOpen.delete(k); else wOpen.add(k); drawSeq(); });
     seqEl.querySelectorAll('[data-exsr]').forEach(s => s.onclick = e => {
       const ti = +s.dataset.exsr; if (ti < 0) return;
       if ((e.shiftKey || e.altKey) && rsel >= 0) return rangeTo(ti);
@@ -1020,8 +1072,16 @@ function mount(st, c) {
   const rangeTo = ti => {
     const T = c.trace(), ch = String(T.residues.key[rsel]).split(':')[0];
     if (String(T.residues.key[ti]).split(':')[0] !== ch) { msg(`A range is on one chain: Shift-click a residue of chain ${ch}`, true); return; }
-    const lo = Math.min(rsel, ti), hi = Math.max(rsel, ti), L = [];
-    for (let k = lo; k <= hi; k++) if (String(T.residues.key[k]).split(':')[0] === ch) L.push(k);
+    // The sequence puts ligands before ions and waters, even if the file interleaves them.
+    const line = seqChains().find(x => x.chain === ch), tail = MG().tailCells(chainTail(ch), true).map(x => x.ti);
+    const order = line ? line.residues.map(x => x.ti).filter(k => k >= 0 && chainOfR(k) === ch) : [];
+    if (!line) {  // A 3D selection before the sequence has loaded.
+      const others = new Set(tail);
+      for (const k of chainList(rsel)) if (!others.has(k)) order.push(k);
+    }
+    const ids = order.concat(tail), a = ids.indexOf(rsel), b = ids.indexOf(ti);
+    if (a < 0 || b < 0) { msg('Choose the range again when the sequence has loaded', true); return; }
+    const L = ids.slice(Math.min(a, b), Math.max(a, b) + 1);
     rangeSel = L;
     setScope('range');
     msg(`${L.length} residues chosen: Rigid fit, Morph and Refine act on them (R, D, Shift+J); Esc clears`);
@@ -1457,7 +1517,7 @@ function mount(st, c) {
     if (qcur !== ti) { const L = shown(), k = L.findIndex(e => e.r === ti); R_('#exlocn').textContent = k >= 0 ? `· ${k + 1} of ${L.length}` : ''; if (k >= 0) { qcur = ti; drawQueue(); } }
     if (rtab === 'residue') drawResidue();
     markSuggested();
-    if (SQ) { const ch = key.split(':')[0]; if (ch && ch !== sqChain && SQ.chains.some(x => x.chain === ch)) sqChain = ch; drawSeq(); }
+    if (SQ) { const ch = key.split(':')[0]; if (ch && ch !== sqChain && seqChains().some(x => x.chain === ch)) sqChain = ch; drawSeq(); }
   };
   const stats = (s, n) => {
     modelRev++;

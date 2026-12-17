@@ -62,15 +62,18 @@ What the sessions did, in plain words:
   with the docked model).
 - 10641: the disk-backed part of the particle store went to a node-local folder (the project's folder is on a network
   file system), and every refinement ran to the end. The maps are not streptavidin: the refined density reaches 185 A
-  across for a 50 A particle (picking diameter 50 A); 74,163 / 134,464 particles were refined, where the deposition
-  implies about 2,500 real particles in these 300 movies (the panel's diagnosis: blob picking has no power at 52 kDa).
+  across for a 50 A particle (picking diameter 50 A); 74,163 / 134,464 particles were refined. The deposition's final
+  set gives about 2,500 particles in these 300 movies, but that is a selection, not a count of the real particles:
+  processed by hand in Celeris, the same movies kept 75,219 particles after polishing and gave a correct map at 2.56 A
+  (e2-10641-expert.md). (This line first read "where the deposition implies about 2,500 real particles in these 300
+  movies (the panel's diagnosis: blob picking has no power at 52 kDa)".)
   The reported 2.88 / 2.95 A come from refinements without padding (pad 2 did not fit the 24 GB GPUs at box 546); the
   alignment references agreed more than the masked half maps in 2 - 16 shells up to 2.9 - 3.2 A, and the half-set
   record is "unknown" for that reason. No review reason was raised on either session.
-- 10269: refined maps at 6.8 / 7.0 A reported, 13.0 / 13.7 A against the model. The stated pixel size is the
-  super-resolution pixel, twice too small (panel amendment A10, kept as stated so that the run repeats the panel's
-  facts), and the data are phase-plate data the stated facts do not describe; every length in these sessions is off
-  by a factor of two, so this entry measures the stated facts rather than the route.
+- 10269: refined maps at 6.8 / 7.0 A reported, 13.0 / 13.7 A against the model, at the right pixel size (panel
+  amendment A11, which withdraws A10: the stated 0.5265 A is the movies' pixel). The data were recorded with a Volta
+  phase plate that the stated facts do not describe; the phase shift was not fitted and the CTF fit failed on 219 of
+  235 micrographs.
 
 ## Old and new panel rows
 

@@ -95,6 +95,16 @@ def test_builtin_presets_cover_the_main_jobs():
 
 
 # --------------------------------------------------------------------------------------------- user presets
+def test_tomoclass3d_default_and_saved_start():
+    job_type = "TomoClass3D"
+    cls = SPECS[job_type].settings
+    jp.save(job_type, "Covariance", dict(init="variability"))
+    for preset, explicit, expected in [(jp.DEFAULT, {}, "random"), ("Covariance", {}, "variability"),
+                                       ("Covariance", dict(init="random"), "random")]:
+        _, settings, _ = jp.apply(None, job_type, preset, {}, explicit)
+        assert cls(**settings).init == expected
+
+
 def test_save_load_rename_delete_user_presets(home):
     p = jp.save("Refine3D", "My C8", dict(sym="C8", local_reg=True, n_iter="12"), "INX-6 like")
     path = home / ".config" / "celeris" / "presets.yaml"

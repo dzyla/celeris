@@ -321,12 +321,20 @@ class Project:
             return k[type_or_kind]
         return (_spec_of(type_or_kind).type,)
 
+    def _job_rows(self):
+        from .scheduler import job_status
+        rows = self.store.jobs()
+        cancelled = rows["status"] == "cancelled"
+        if cancelled.any():
+            rows.loc[cancelled, "status"] = [job_status(r, self.store) for r in rows[cancelled].itertuples()]
+        return rows
+
     def jobs(self, type=None, status=None) -> pd.DataFrame:  # noqa: A002 - as Project.jobs
         """The job list: id, name, type, label, status, inputs (job numbers), key (the key numbers the job list
         shows), created, updated. type: a job type, a kind (KINDS: "map", "poses", "particles", ...) or a list;
         status: one status or a list."""
         from .jobspec import key_of
-        df = self.store.jobs()
+        df = self._job_rows()
         types = self._types(type)
         if types is not None:
             df = df[df["type"].isin(types)]
@@ -342,9 +350,9 @@ class Project:
 
     def latest(self, type_or_kind="any", finished: bool = True) -> "JobResult":
         """The newest job of a type ("Refine3D"), a kind ("map", "poses", "particles", "mask", ...: KINDS) or a list of
-        them; finished=False: also unfinished ones (queued, running, waiting), never failed / cancelled ones.
+        them; finished=False: also unfinished ones (queued, running, waiting, suspended), never failed / cancelled ones.
         LookupError when there is none."""
-        df = self.store.jobs()
+        df = self._job_rows()
         types = self._types(type_or_kind)
         if types is not None:
             df = df[df["type"].isin(types)]
@@ -637,7 +645,7 @@ class Project:
         from .cluster import lane_of, submit
         from .clearing import marked_ids
         from .scheduler import (DONE_OK, light, input_status, live_ready, beside, can_ever_start, claim_job, cleared_hold, gpus_in_use,
-                                machine_jobs_per_gpu, queue_gpus, start, streaming, tidy_tickets)
+                                machine_jobs_per_gpu, missing_live_snapshot, queue_gpus, start, tidy_tickets)
         from .review import check_queued, project_gate
         st = self.store
         gate = project_gate(st)                          # (read once per pass)
@@ -664,6 +672,8 @@ class Project:
             marked = marked_ids(jobs)                    # (as next_job: files it reads cleared - it waits while they
             if marked and cleared_hold(st, j, marked, status):    # are made again, else fails)
                 continue
+            if missing_live_snapshot(st, j, status):
+                continue
             live = live_ready(j, status, st)             # a Live session's job: starts whatever its input does
             bad = [] if live else [i for i in j.inputs if status.get(i, "deleted") in DONE_BAD]
             if bad:                                      # as scheduler.next_job
@@ -671,10 +681,7 @@ class Project:
                 st.set_status(j, "failed", dict(error=f"input {names or bad} did not finish"))
                 status[jid] = "failed"
                 continue
-            ready = live or all(status.get(i) in DONE_OK for i in j.inputs) or (
-                streaming(j) and all(status.get(i) in ("running", "finished") for i in j.inputs)
-                and any(status.get(i) == "running" for i in j.inputs)) or (
-                not streaming(j) and beside(st, j, status) is not None)      # follow: beside its running input
+            ready = live or all(status.get(i) in DONE_OK for i in j.inputs) or beside(st, j, status) is not None
             if not ready:
                 continue
             if not live and all(status.get(i) in DONE_OK for i in j.inputs) and not check_queued(st, j, gate):
@@ -710,7 +717,8 @@ class Project:
                 continue
             try:
                 proc = start(st, jid, auto_select=False, gpus=g, device=None if got is not None else "cpu",
-                             claimed=True, hold=got.hold if got is not None else None)
+                             claimed=True, hold=got.hold if got is not None else None,
+                             limit=got.limit if got is not None else None)
             except BaseException as e:                   # not started (a failure before its process existed: start()
                 if getattr(e, "started_pid", None) is None and st.job(jid).status == "running":   # raises nothing
                     st.set_status(st.job(jid), "queued")  # after it): back in the queue
@@ -1186,8 +1194,9 @@ class JobResult:
 
     @property
     def status(self) -> str:
-        """queued / waiting / running / finished / failed / cancelled (read now)."""
-        return self._job.status
+        """queued / waiting / running / suspended / finished / failed / cancelled (read now)."""
+        from .scheduler import job_status
+        return job_status(self._job)
 
     @property
     def done(self) -> bool:
@@ -1380,6 +1389,7 @@ class JobResult:
         log), JobWaiting (it, or an input it needs, waits for the user; on_waiting="wait" keeps waiting instead) or
         TimeoutError. drive: start the job and its queued inputs when they are ready and no one else does (as the
         dashboard's queue). log: True prints the job's run log as it grows, a callable gets each line."""
+        from .scheduler import job_status
         pr = _printer(log)
         t0, off = time.time(), 0
         while True:
@@ -1387,7 +1397,7 @@ class JobResult:
             off = self._stream(j, off, pr)
             if j.status == "finished":
                 return self
-            if j.status in DONE_BAD:
+            if job_status(j) in DONE_BAD:
                 raise JobFailed(self, self.summary.get("error", j.status), self._tail())
             if j.status == "waiting" and on_waiting == "raise":
                 raise JobWaiting(self, self, self.summary.get("waiting", ""))

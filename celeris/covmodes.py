@@ -419,6 +419,74 @@ def quartic_weighted(Bt, Ct, T, Yt):
     return out
 
 
+# ---------------------------------------------------------------------------- images grouped by particle (tilts)
+class Groups:
+    """Rows (images) grouped by particle: gid (n_rows,) non-decreasing, the rows of a group contiguous. Tilt stacks:
+    the T_p tilt images of particle p are T_p rows that share one density d_p (Cov(d_p) = Sigma), so the second-moment
+    model holds for the concatenation of the particle's whitened residuals, rho_p = (rho_p1; ...; rho_pT) with
+    E[rho_p rho_p^T] = B_p B_p^T + I, B_p = (B_p1; ...; B_pT). The fit takes each group's rows concatenated (the
+    batch's groups zero-padded to its largest: a zero coefficient with a zero row of B adds nothing), so the per-image
+    objective, its gradient and its quartic (target ... quartic_weighted) apply unchanged: B_p^T B_p = sum_t B_t^T
+    B_t and B_p^T rho_p = sum_t B_t^T rho_t, and the diagonal left out is the particle's own (p = q over the
+    concatenation: every cross-tilt product is kept, because the noise of two tilt images is independent)."""
+
+    def __init__(self, gid):
+        gid = np.asarray(gid, np.int64).reshape(-1)
+        if len(gid) and np.any(np.diff(gid) < 0):
+            raise ValueError("covmodes groups: the rows of a group must be contiguous, groups in order")
+        cut = np.flatnonzero(np.diff(gid)) + 1 if len(gid) else np.zeros(0, np.int64)
+        self.start = np.concatenate([[0], cut, [len(gid)]]).astype(np.int64) if len(gid) else np.zeros(1, np.int64)
+        self.T = np.diff(self.start)
+        self.n = len(self.T)
+        self.tmax = int(self.T.max()) if self.n else 1
+
+    def rows(self, u):
+        """The row positions of groups u (a slice: a slice; else a LongTensor)."""
+        if isinstance(u, slice):
+            return slice(int(self.start[u.start]), int(self.start[u.stop]))
+        u = np.asarray(u, np.int64)
+        return torch.as_tensor(np.concatenate([np.arange(self.start[g], self.start[g + 1]) for g in u])
+                               if len(u) else np.zeros(0, np.int64))
+
+    def layout(self, u, L0: int, dev) -> "_Layout":
+        T = self.T[u] if isinstance(u, slice) else self.T[np.asarray(u, np.int64)]
+        return _Layout(T, L0, dev)
+
+
+class _Layout:
+    """One batch of groups: row r is slot si[r] of group gi[r]; cat / split between rows (m, ..., L0) and the
+    groups' concatenations (g, ..., tmax L0)."""
+
+    def __init__(self, T: np.ndarray, L0: int, dev):
+        T = np.asarray(T, np.int64)
+        self.g, self.tmax, self.L0 = len(T), int(T.max()) if len(T) else 1, int(L0)
+        first = np.repeat(np.concatenate([[0], np.cumsum(T)[:-1]]), T)
+        self.gi = torch.as_tensor(np.repeat(np.arange(len(T)), T), device=dev)
+        self.si = torch.as_tensor(np.arange(int(T.sum())) - first, device=dev)
+        self.valid = self.cat(torch.ones((int(T.sum()), L0), device=dev))
+        self.observed = None            # (g, tmax L0) 1 / 0: the coefficients observed (images hook's valid), else None
+
+    def observe(self, ok: torch.Tensor) -> None:
+        """ok (m, L0 / 2) bool per image coefficient (the images hook's valid): those not observed count as padding."""
+        self.observed = self.cat(ok.repeat_interleave(2, dim=1).float())
+        self.valid = self.valid * self.observed
+
+    def cat(self, x: torch.Tensor) -> torch.Tensor:
+        out = x.new_zeros((self.g, self.tmax) + tuple(x.shape[1:]))
+        out[self.gi, self.si] = x
+        out = out.movedim(1, -2)
+        return out.reshape(out.shape[:-2] + (-1,))
+
+    def split(self, y: torch.Tensor) -> torch.Tensor:
+        return y.reshape(y.shape[:-1] + (self.tmax, self.L0)).movedim(-2, 1)[self.gi, self.si]
+
+    def tile(self, v: torch.Tensor) -> torch.Tensor:
+        return v.repeat(self.tmax)
+
+    def per_row(self, a: torch.Tensor) -> torch.Tensor:
+        return a[self.gi]
+
+
 # ------------------------------------------------------------------------------------------------------- solver
 def solve(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_comp: int = 3, filter_res_a: float = 8.0,
           n_iter: int = 12, lam: float = 0.01, sym: str = "C1", mask: torch.Tensor | None = None,
@@ -427,7 +495,8 @@ def solve(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_comp: int 
           tol: float = 1e-4, masked_images: bool = False, holdout: float = HOLDOUT, weighted: int = WEIGHTED,
           n_power: int = N_POWER, patience: int = PATIENCE, refit: bool = REFIT,
           pilot_weight: float = PILOT_WEIGHT, holdout_max: int = HOLDOUT_MAX, stage_tol: float = STAGE_TOL,
-          line_subset: int = LINE_SUBSET, patience_weighted: int | None = None) -> dict:
+          line_subset: int = LINE_SUBSET, patience_weighted: int | None = None, groups=None, images=None,
+          offset_steps: int = 0) -> dict:
     """The modes of particles idx (host indices of clf's loaded spectra) at orientations A (n, 3, 3) and model shifts
     t (n, 2) A by the low-rank moment fit (module docstring). Arguments and the returned dict as modes.solve (lam is
     the mean's regularisation there and not used here; n_iter: least-squares steps, each two passes; tol: stop when
@@ -435,15 +504,31 @@ def solve(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_comp: int 
     alignment sees them (clf._fetch_align) instead of as loaded. holdout / holdout_max: the share (and, > 0, the
     largest number) of particles held out to stop each stage; patience / stage_tol: a stage stops after `patience`
     steps without a held-out gain larger than stage_tol x its gain so far (patience_weighted: the weighted stages'); refit: the fit again on all particles with
-    the steps chosen; line_subset: particles of the line search's pass (0: all)."""
+    the steps chosen; line_subset: particles of the line search's pass (0: all). groups (n,): the particle of every
+    row (Groups: rows of one particle contiguous - a particle's tilt images share its coordinates; hold-out, scale,
+    line subset, z and z_var are then per particle, in group order). images: a function (host indices j, device,
+    box) -> (spectra, CTF) (m, b, b // 2 + 1) of those rows in place of clf's loaded spectra and ctf_2d (tilt
+    stacks: each image's own CTF x dose weight), or (spectra, CTF, valid) with valid (m, b, b // 2 + 1) bool: the
+    coefficients observed (needs groups; the hook sets spectra and CTF to 0 where valid is False - those count
+    nowhere: not in the noise, the likelihood or the scale). offset_steps: conjugate-gradient steps of a mean offset e in the
+    modes' parametrisation (whitened least squares on the residuals, before the start; 0: none)."""
     from .abinitio import Volume, envelope_diameter, sphere_mask, symmetry_ops
     from .masking import auto_mask
     from .modes import _finish_half, _free, _full_from_half, _splat, _symmetrize_half, stable_eigh, SYM_RESAMPLE
     from .progress import Steps
     dev, box_a = clf.dev, clf.box_a
     b = int(box or clf.bmax)
+    if b < 6:   # the first nonzero shell must fit below the two-shell Nyquist margin
+        raise ValueError(f"The {b}-pixel working box at {filter_res_a:g} A is too small for covariance modes, so "
+                         "choose a finer resolution or a larger extraction box.")
     apix = box_a / b
     K, n = int(n_comp), len(idx)
+    grp = Groups(groups) if groups is not None else None
+    n_img = n
+    if grp is not None:
+        if grp.start[-1] != n_img:
+            raise ValueError(f"covmodes groups: {grp.start[-1]} rows grouped, {n_img} given")
+        n = grp.n                     # (per-particle quantities: hold-out, scale, weights, coordinates)
     k_hi = box_a / filter_res_a
     if k_hi > b / 2 - 2:
         log(f"[modes] filter resolution {filter_res_a:.1f} A is beyond the working box's Nyquist "
@@ -480,22 +565,51 @@ def solve(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_comp: int 
     resample = len(ops) > 1 and pad >= 2 and SYM_RESAMPLE
     ops_i = torch.eye(3, device=dev)[None] if resample else ops
     # particles per batch: data, CTF, the projections of 1 + K' maps with their autograd copies
-    per = P * ((Kp + 1) * 8 * 10 + 160)
+    per = P * ((Kp + 1) * 8 * 10 + 160) + int(getattr(images, "row_bytes", 0) or 0)
     nb = int(max(32, min(8192, 0.2 * free / per)))
     A, t = A.float(), t.float()
-    fetch = clf._fetch_align if masked_images and hasattr(clf, "_fetch_align") else clf._fetch
+    fetch = None if images is not None else (clf._fetch_align if masked_images and hasattr(clf, "_fetch_align")
+                                             else clf._fetch)
     t0 = time.time()
 
-    def batches(sel=None):
-        """(rows, m, images, CTF, orientations) per batch of the particles (sel: of these positions only, sorted;
-        rows: a slice, or the positions, into the per-particle arrays)."""
-        for i in range(0, n if sel is None else len(sel), nb):
-            r = slice(i, min(i + nb, n)) if sel is None else sel[i:i + nb]
-            j = idx[r]
+    def load(r):
+        """Images (band, unshifted, volume frame), CTF and orientations of rows r."""
+        j = idx[r]
+        ok = None
+        if images is None:
             ctf = ctf_2d(clf.ctf_p[j].to(dev), clf.optics, fy, fx, box_a, bfactor=has_bfactor(clf.ctf_p))[:, band]
-            tt = t[r].to(dev)
-            sh_ = torch.exp(1j * ph * (fxb * tt[:, 0, None] + fyb * tt[:, 1, None])) * chk   # unshifted, volume frame
-            yield r, len(j), fetch(j, dev, b)[:, band] * sh_, ctf, A[r].to(dev)
+            xf = fetch(j, dev, b)
+        else:
+            out_ = images(j, dev, b)
+            xf, cf = out_[0], out_[1]
+            ctf = cf[:, band]
+            ok = out_[2][:, band] if len(out_) > 2 else None
+        tt = t[r].to(dev)
+        sh_ = torch.exp(1j * ph * (fxb * tt[:, 0, None] + fyb * tt[:, 1, None])) * chk   # unshifted, volume frame
+        load.ok = ok
+        return len(j), xf[:, band] * sh_, ctf, A[r].to(dev)
+
+    def batches(sel=None):
+        """(rows, m, images, CTF, orientations, layout) per batch of the particles (sel: of these positions only,
+        sorted; rows: a slice, or the positions, into the per-particle arrays). Grouped rows: whole particles per
+        batch, rows / m the particles' and layout their images' (_Layout); else layout None."""
+        if grp is None:
+            for i in range(0, n if sel is None else len(sel), nb):
+                r = slice(i, min(i + nb, n)) if sel is None else sel[i:i + nb]
+                m, x, ctf, AA = load(r)
+                if load.ok is not None:
+                    raise ValueError("covmodes: an images hook with a valid mask needs groups (one group per image is "
+                                     "allowed)")
+                yield r, m, x, ctf, AA, None
+            return
+        nbu = max(1, nb // grp.tmax)
+        for i in range(0, n if sel is None else len(sel), nbu):
+            u = slice(i, min(i + nbu, n)) if sel is None else sel[i:i + nbu]
+            _, x, ctf, AA = load(grp.rows(u))
+            lay = grp.layout(u, 2 * P, dev)
+            if load.ok is not None:
+                lay.observe(load.ok)
+            yield u, lay.g, x, ctf, AA, lay
 
     kxp, kyp = fxb.float() * pad, fyb.float() * pad      # the band's frequencies on the padded grid
 
@@ -519,7 +633,7 @@ def solve(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_comp: int 
         hold[torch.randperm(n, generator=torch.Generator().manual_seed(seed + 101))[:n_h]] = True
     w_all = (~hold).float()
     n_hold = int(hold.sum())
-    for i, m, x, ctf, AA in batches():
+    for i, m, x, ctf, AA, _ in batches():
         vals = torch.cat([torch.view_as_real(ctf * x), (ctf * ctf)[..., None]], 2)
         for S_ in ops_i:
             _splat(acc, V0, AA @ S_, vals, band, conj)
@@ -560,26 +674,57 @@ def solve(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_comp: int 
     # is the residual's projection coefficient on the whitened mean projection, so the residual is orthogonal to it)
     ftm = ft_half(mean_r[None], G, gc)
     shb2 = shb.repeat_interleave(2)
-    sw = None
-    with torch.no_grad():
-        for rnd in range(2):
-            res_pow = torch.zeros(nsh_b, device=dev)
-            res_cnt = torch.zeros(nsh_b, device=dev)
-            for i, m, x, ctf, AA in batches():
+
+    n_obs = [None]              # observed coefficients per shell (images hook with valid), from the scales' pass
+    acc_dt = gpu.wide(dev) if grp is not None else torch.float32      # (the shells' sums: SPA as before)
+    seen_all = torch.ones(n, dtype=torch.bool)     # particles with an observed coefficient (grouped, images hook)
+
+    def fit_scales(rounds, sw):
+        """rounds of the scales a (into a_all) and the noise per shell, the first whitened by sw (None: unit
+        weights); returns (sigma2, sw). Grouped rows: sums in acc_dt (float64: a shell's count of a large tilt-stack
+        set passes 2^24), a particle with no observed coefficient keeps scale 1 and stays out of the scales' mean."""
+        for rnd in range(rounds):
+            res_pow = torch.zeros(nsh_b, device=dev, dtype=acc_dt)
+            res_cnt = torch.zeros(nsh_b, device=dev, dtype=acc_dt)
+            obs2 = torch.zeros(nsh_b, device=dev, dtype=torch.int64)        # observed real components (grouped)
+            for i, m, x, ctf, AA, lay in batches():
                 CP0 = slc(ftm, AA, ctf)[:, 0]                                   # (m, 2P) real: CTF P mu
-                xr = torch.view_as_real(x).reshape(m, 2 * P)
+                mr = len(x)                                                     # (images: m particles' when grouped)
+                xr = torch.view_as_real(x).reshape(mr, 2 * P)
                 wq = 1.0 if sw is None else (sw * sw).repeat_interleave(2)
+                if lay is not None:     # one scale per particle, over its images' concatenation
+                    CP0, xr = lay.cat(CP0), lay.cat(xr)
+                    wq = wq if sw is None else lay.tile(wq)
                 a = torch.ones(m, device=dev)
                 if scale:
                     a = ((wq * CP0 * xr).sum(1) / (wq * CP0 * CP0).sum(1).clamp_min(1e-30)).clamp(0.2, 5.0)
+                if lay is not None and lay.observed is not None:
+                    seen_ = lay.observed.sum(1) > 0
+                    a = torch.where(seen_, a, torch.ones_like(a))
+                    seen_all[i] = seen_.cpu()
                 a_all[i] = a.cpu()
                 r = xr - a[:, None] * CP0
-                res_pow.index_add_(0, shb2, (r * r).sum(0))
-                res_cnt.index_add_(0, shb, torch.full_like(shb, m, dtype=torch.float32))
+                res_pow.index_add_(0, shb2 if lay is None else lay.tile(shb2), (r * r).sum(0).to(acc_dt))
+                if lay is not None and lay.observed is not None:      # (observed coefficients only)
+                    obs2.index_add_(0, lay.tile(shb2), lay.observed.sum(0).round().long())
+                    res_cnt = (obs2.cpu().double() / 2).to(acc_dt).to(dev)     # (exact integers; float64 off MPS)
+                    n_obs[0] = res_cnt
+                else:
+                    res_cnt.index_add_(0, shb, torch.full_like(shb, mr, dtype=acc_dt))
                 del x, ctf, CP0, r, xr
-            sigma2 = torch.where(res_cnt > 0, res_pow / res_cnt.clamp_min(1), torch.zeros_like(res_pow))
+            sigma2 = torch.where(res_cnt > 0, res_pow / res_cnt.clamp_min(1), torch.zeros_like(res_pow)).float()
             sw = torch.sqrt(2.0 / sigma2.clamp_min(1e-30)[shb])   # whitening of the real and imaginary parts (s^2 / 2)
-    abar = float(a_all.mean())
+        return sigma2, sw
+
+    with torch.no_grad():
+        sigma2, sw = fit_scales(2, None)
+    if n_obs[0] is not None and not bool(seen_all.all()):
+        log(f"[modes]{tag} {int((~seen_all).sum()):,} particles have no observed coefficient in the band: they "
+            "carry no information (scale 1, out of the scales' mean)")
+        abar = float(a_all[seen_all].mean()) if bool(seen_all.any()) else 1.0
+        a_all = torch.where(seen_all, a_all, torch.full_like(a_all, abar))
+    else:
+        abar = float(a_all.mean())
     mean_r = mean_r * abar
     a_all = a_all / abar
     ftm = ft_half(mean_r[None], G, gc)
@@ -591,43 +736,63 @@ def solve(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_comp: int 
     dens = (m_sh[:L] * wsh[:L])
     inband = torch.zeros(L, dtype=torch.bool, device=dev)
     inband[torch.unique(shb[shb < L])] = True
+    if grp is not None:                 # (a shell no image observes: no density, the floor's like the outside's; the
+        inband &= dens > 0              # single-particle path as it was)
+        if not bool(inband.any()):
+            raise ValueError("covmodes: no image observes any frequency of the band (every weight is zero there)")
     dfloor = float(dens[inband].min()) if bool(inband.any()) else 1.0
     Dinv = 1.0 / torch.where(inband, dens, torch.full_like(dens, dfloor)).clamp_min(1e-30 + 1e-6 * dfloor)
     Dinv_sqrt = Dinv.sqrt()
 
-    def residual(x, ctf, AA):
+    ftE = [None]                # the mean offset's half-grid spectrum (offset_steps), else None
+
+    def residual(x, ctf, AA, lay=None, a=None):
         """The whitened residual and c (m, 2P) each. With per-particle scales: rho = (I - c c^T) S x (c: the unit
         whitened projection of the mean, S the whitening) = S (x - a CTF P mu), a fitted in the whitened metric; without
-        them rho = S (x - CTF P mu) and c = 0 (nothing projected out: mean-like variation stays in the residual)."""
+        them rho = S (x - CTF P mu) and c = 0 (nothing projected out: mean-like variation stays in the residual).
+        lay: grouped rows - each particle's images concatenated (g, tmax 2P), c of unit norm over them all. With a
+        mean offset e (offset_steps) its projection B(e) is taken out too (a: the scales, then needed)."""
         cm = slc(ftm, AA, ctf * sw)[:, 0]
         y = torch.view_as_real(x * sw).reshape(len(x), 2 * P)
+        if lay is not None:
+            cm, y = lay.cat(cm), lay.cat(y)
         if not scale:
-            return y - cm, torch.zeros_like(cm)
-        c = cm / cm.norm(dim=1, keepdim=True).clamp_min(1e-30)
-        return y - (y * c).sum(1, keepdim=True) * c, c
+            rho, c = y - cm, torch.zeros_like(cm)
+        else:
+            c = cm / cm.norm(dim=1, keepdim=True).clamp_min(1e-30)
+            rho = y - (y * c).sum(1, keepdim=True) * c
+        if ftE[0] is not None:
+            rho = rho - mode_rows(ftE[0], AA, ctf, a, c, lay=lay)[:, 0]
+        return rho, c
 
-    def mode_rows(ftU, AA, ctf, a, c, raw=None):
+    def mode_rows(ftU, AA, ctf, a, c, raw=None, lay=None):
         """B_i^T: (m, Ch, 2P) real, the whitened projections of the stack's maps (ftU: their half-grid spectra), less
         their component along c (the fitted scale took the residual's: Cov(rho) = (I - c c^T)(Q Sigma Q^T + I)(I -
-        c c^T)). raw: the whitened projections already made (the gradient pass's leaf)."""
+        c c^T)). raw: the whitened projections already made (the gradient pass's leaf; grouped: concatenated). lay:
+        grouped rows, a per particle (B_p^T: (g, Ch, tmax 2P))."""
+        if raw is None and lay is not None:
+            raw = lay.cat(slc(ftU, AA, lay.per_row(a)[:, None] * ctf * sw))
         Bt = slc(ftU, AA, a[:, None] * ctf * sw) if raw is None else raw
         return Bt - (Bt @ c[:, :, None]) * c[:, None, :]
 
-    def loglik(Bt, rho, nu):
+    def loglik(Bt, rho, nu, valid=None):
         """Marginal log-likelihood per image (m,) under Cov(rho) = diag(nu) + B B^T (nu: the noise per real component
-        in whitened units), constants that do not depend on the model left out."""
+        in whitened units), constants that do not depend on the model left out. valid (m, L): grouped rows, the
+        coefficients that are not padding (the noise's log-determinant over these only)."""
         isn = torch.rsqrt(nu)
         r = rho * isn
         Bn = Bt * isn
         Gm = torch.eye(Bt.shape[1], device=dev) + Bn @ Bn.transpose(1, 2)
         bv = Bn @ r[:, :, None]
         quad = (r * r).sum(1) - (bv.transpose(1, 2) @ torch.linalg.solve(Gm, bv))[:, 0, 0]
+        if valid is not None:
+            return -0.5 * (quad + torch.logdet(Gm) + (torch.log(nu) * valid).sum(1))
         return -0.5 * (quad + torch.logdet(Gm) + torch.log(nu).sum())
 
-    def pilot_rows(wt, AA, ctf, a, c, isn):
+    def pilot_rows(wt, AA, ctf, a, c, isn, lay=None):
         """Y_i^T = (I + G0_i)^-1/2 B0_i^T (m, K, 2P) in noise-scaled units (isn = 1 / sqrt(noise)): Sigma0_i^-1 =
         I - Y Y^T there, for the pilot's modes U0 (wt: their stacked spectra)."""
-        Bt0 = mode_rows(wt, AA, ctf, a, c) * (isn * math.sqrt(pilot_weight))
+        Bt0 = mode_rows(wt, AA, ctf, a, c, lay=lay) * (isn * math.sqrt(pilot_weight))
         g, Vg = torch.linalg.eigh(Bt0 @ Bt0.transpose(1, 2))
         H = (Vg * torch.rsqrt(1 + g.clamp_min(0))[:, None, :]) @ Vg.transpose(1, 2)
         return H @ Bt0
@@ -646,32 +811,39 @@ def solve(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_comp: int 
         tot, ll, nh = torch.zeros((), device=dev, dtype=gpu.wide(dev)), 0.0, 0
         Gs = torch.zeros((V.shape[0], V.shape[0]), device=dev)
         nu_ = nu if nu is not None else torch.ones(2 * P, device=dev)
-        for i, m, x, ctf, AA in batches():
+        for i, m, x, ctf, AA, lay in batches():
             a = a_all[i].to(dev)
             wi = w_all[i].to(dev)
+            nuL, nu_L = (nu, nu_) if lay is None else (None if nu is None else lay.tile(nu), lay.tile(nu_))
             with torch.no_grad():
-                rho, c = residual(x, ctf, AA)
-                wB = a[:, None] * ctf * sw
+                rho, c = residual(x, ctf, AA, lay, a)
+                wB = (a if lay is None else lay.per_row(a))[:, None] * ctf * sw
                 raw = slc(fth, AA, wB)
+                if lay is not None:
+                    raw = lay.cat(raw)
             Bt = mode_rows(None, AA, ctf, a, c, raw=raw)                      # (m, C, 2P)
             if nu is not None and n_hold:
                 hi = torch.nonzero(hold[i]).flatten()                         # (host) the held-out rows
                 if len(hi):
                     with torch.no_grad():
                         hd = hi.to(dev)
-                        ll = ll + loglik(Bt[hd], rho[hd], nu).sum().to(tot.dtype)
+                        ll = ll + loglik(Bt[hd], rho[hd], nuL,
+                                         None if lay is None else lay.valid[hd]).sum().to(tot.dtype)
                     nh += len(hi)
             with torch.no_grad():   # the gradients written out: no autograd graph per batch
                 if wt is None:      # the plain objective and the start's operator
-                    fi, Gm, gB = plain_grad(Bt, target(rho, c, nu_), power=kind == "power")
+                    fi, Gm, gB = plain_grad(Bt, target(rho, c, nu_L), power=kind == "power")
                 else:               # the weighted objective, in noise-scaled units
-                    isn = torch.rsqrt(nu_)
-                    fi, Gm, gB = weighted_grad(Bt * isn, target(rho, c, nu_, isn), pilot_rows(wt, AA, ctf, a, c, isn))
+                    isn = torch.rsqrt(nu_L)
+                    fi, Gm, gB = weighted_grad(Bt * isn, target(rho, c, nu_L, isn),
+                                               pilot_rows(wt, AA, ctf, a, c, isn, lay))
                     gB = gB * isn
                 if Gm is not None:
                     Gs += (wi[:, None, None] * Gm).sum(0)
                 gB = gB * wi[:, None, None]
                 gB = gB - (gB @ c[:, :, None]) * c[:, None, :]                 # through B = (I - c c^T) raw
+                if lay is not None:
+                    gB = lay.split(gB)                                         # (each image's rows of B_p)
                 slices_adjoint(gacc, gB, AA, kxp, kyp, wB)
                 tot += (wi * fi).sum().to(tot.dtype)
             del Bt, rho, c, x, ctf, raw, gB, fi
@@ -687,10 +859,11 @@ def solve(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_comp: int 
         ll, nh = 0.0, 0
         with torch.no_grad():
             ftU = ft_half(shape_of(V), G, gc)
-            for i, m, x, ctf, AA in batches(torch.nonzero(hold).flatten()):
-                rho, c = residual(x, ctf, AA)
-                Bt = mode_rows(ftU, AA, ctf, a_all[i].to(dev), c)
-                ll += float(loglik(Bt, rho, nu).sum())
+            for i, m, x, ctf, AA, lay in batches(torch.nonzero(hold).flatten()):
+                rho, c = residual(x, ctf, AA, lay, a_all[i].to(dev))
+                Bt = mode_rows(ftU, AA, ctf, a_all[i].to(dev), c, lay=lay)
+                ll += float(loglik(Bt, rho, nu if lay is None else lay.tile(nu),
+                                   None if lay is None else lay.valid).sum())
                 nh += m
                 del Bt, rho, c, x, ctf
         return ll / nh if nh else float("nan")
@@ -702,40 +875,42 @@ def solve(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_comp: int 
         positions of a random subset - its sums scaled to all particles (the line search's coefficients and the
         shells' power are sums over particles: a subset of LINE_SUBSET estimates them)."""
         co = np.zeros(5)
-        mp = torch.zeros((3, nsh_b), device=dev)
-        dp = torch.zeros(nsh_b, device=dev)
+        mp = torch.zeros((3, nsh_b), device=dev, dtype=acc_dt)
+        dp = torch.zeros(nsh_b, device=dev, dtype=acc_dt)
         nu_ = noise_share(*out_now[0])[shb].repeat_interleave(2) if out_now[0] is not None else \
             torch.ones(2 * P, device=dev)
         isn = torch.rsqrt(nu_)
         with torch.no_grad():
             ftU, ftD = ft_half(shape_of(V), G, gc), ft_half(shape_of(D), G, gc)
-            for i, m, x, ctf, AA in batches(sub):
+            for i, m, x, ctf, AA, lay in batches(sub):
                 a = a_all[i].to(dev)
                 wi = gpu.exact(w_all[i].to(dev))          # (the quartic's device: the host for MPS)
-                rho, c = residual(x, ctf, AA)
-                Bt, Ct = mode_rows(ftU, AA, ctf, a, c), mode_rows(ftD, AA, ctf, a, c)
+                rho, c = residual(x, ctf, AA, lay, a)
+                Bt, Ct = mode_rows(ftU, AA, ctf, a, c, lay=lay), mode_rows(ftD, AA, ctf, a, c, lay=lay)
                 v = (Bt * Ct).sum(1)
                 s = (Ct * Ct).sum(1)
-                mp[0].index_add_(0, shb2, (Bt * Bt).sum((0, 1)))
-                mp[1].index_add_(0, shb2, v.sum(0))
-                mp[2].index_add_(0, shb2, s.sum(0))
-                dp.index_add_(0, shb2, (rho * rho).sum(0))
+                shL, nuL, isnL = (shb2, nu_, isn) if lay is None else (lay.tile(shb2), lay.tile(nu_), lay.tile(isn))
+                mp[0].index_add_(0, shL, (Bt * Bt).sum((0, 1)).to(acc_dt))
+                mp[1].index_add_(0, shL, v.sum(0).to(acc_dt))
+                mp[2].index_add_(0, shL, s.sum(0).to(acc_dt))
+                dp.index_add_(0, shL, (rho * rho).sum(0).to(acc_dt))
                 if wt is not None:
-                    Yt = pilot_rows(wt, AA, ctf, a, c, isn)
-                    qc = quartic_weighted(Bt * isn, Ct * isn, target(rho, c, nu_, isn), Yt)
+                    Yt = pilot_rows(wt, AA, ctf, a, c, isnL, lay)
+                    qc = quartic_weighted(Bt * isnL, Ct * isnL, target(rho, c, nuL, isnL), Yt)
                     del Yt
                 else:
-                    qc = quartic_plain(Bt, Ct, target(rho, c, nu_))
+                    qc = quartic_plain(Bt, Ct, target(rho, c, nuL))
                 co += (wi[:, None] * qc).sum(0).cpu().numpy()
                 del Bt, Ct, rho, c, x, ctf, qc
         if sub is not None:
             co *= float(w_all.sum()) / max(float(w_all[sub].sum()), 1e-30)
             mp *= n / len(sub)
             dp = dp_all[0]
-        return co, mp, dp
+        return co, mp.float(), dp.float()
 
     cnt2 = torch.zeros(nsh_b, device=dev).index_add_(0, shb.repeat_interleave(2),
-                                                      torch.full((2 * P,), float(n), device=dev))
+                                                      torch.full((2 * P,), float(n_img), device=dev)) \
+        if n_obs[0] is None else (2 * n_obs[0]).float()
 
     def noise_share(dp, model):
         """Per shell, the noise's share of the whitened power: data less model, within [0.3, 1] of the data's."""
@@ -913,7 +1088,67 @@ def solve(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_comp: int 
             del wt
         return V, out, kept
 
+    def offset_fit(steps):
+        """A mean offset e = Sym(lowpass(mask E)) (the modes' parametrisation) fitted to the residuals by least squares
+        in the whitened metric, sum_i w_i |rho_i - B_i(e)|^2, by preconditioned conjugate gradients with exact steps
+        (a quadratic): E[d_i] = e need not be 0 when the mean's back-projection and the images' model differ the same
+        way in every particle. The moment fit then works on rho_i - B_i(e); without it such a shared difference becomes
+        a mode whose coordinates are all alike (it is reproducible between the half sets)."""
+        E = torch.zeros((1, b, b, b), device=dev)
+        g_prev = pg_prev = D_prev = None
+        f0 = None
+        for it in range(int(steps)):
+            El = E.detach().requires_grad_(True)
+            fte = ft_half(shape_of(El), G, gc)
+            fth = fte.detach()
+            gacc = torch.zeros_like(fth)
+            f = 0.0
+            with torch.no_grad():
+                for i, m, x, ctf, AA, lay in batches():
+                    a = a_all[i].to(dev)
+                    wi = w_all[i].to(dev)
+                    rho, c = residual(x, ctf, AA, lay)
+                    wB = (a if lay is None else lay.per_row(a))[:, None] * ctf * sw
+                    raw = slc(fth, AA, wB)
+                    Be = mode_rows(None, AA, ctf, a, c, raw=raw if lay is None else lay.cat(raw))
+                    r = rho[:, None, :] - Be
+                    f += float((wi * (r * r).sum((1, 2))).sum())
+                    gB = -2 * r * wi[:, None, None]
+                    gB = gB - (gB @ c[:, :, None]) * c[:, None, :]
+                    slices_adjoint(gacc, gB if lay is None else lay.split(gB), AA, kxp, kyp, wB)
+                    del rho, c, raw, Be, r, gB, x, ctf
+            fte.backward(gacc)
+            g = El.grad.detach()
+            f0 = f if f0 is None else f0
+            pg = precond(g)
+            Dl = pg if g_prev is None else pg + max(0.0, float(((g - g_prev) * pg).sum())
+                                                     / max(float((g_prev * pg_prev).sum()), 1e-300)) * D_prev
+            if float((g * Dl).sum()) <= 0:
+                Dl = pg
+            g_prev, pg_prev, D_prev = g, pg, Dl
+            # exact step: f(E - al D) = f - al <g, D> + al^2 sum_i w_i |B_i(D)|^2
+            curv = 0.0
+            with torch.no_grad():
+                ftd = ft_half(shape_of(Dl), G, gc)
+                for i, m, x, ctf, AA, lay in batches():    # (all particles: the step is exact, never a subset's)
+                    a = a_all[i].to(dev)
+                    _, c = residual(x, ctf, AA, lay)
+                    Bd = mode_rows(ftd, AA, ctf, a, c, lay=lay)
+                    curv += float((w_all[i].to(dev) * (Bd * Bd).sum((1, 2))).sum())
+                    del Bd, c, x, ctf
+            al = float((g * Dl).sum()) / max(2 * curv, 1e-300)
+            E = E - al * Dl
+        with torch.no_grad():
+            e = shape_of(E)
+        log(f"[modes]{tag} mean offset: {steps} steps, |e| / |mean| {float(e.norm() / (mean_r * mask).norm()):.4f}, "
+            f"residual {f0:.6g} -> {f:.6g} (before the last step) ({since(t0):.1f}s)")
+        return e
+
     hold_n0 = n_hold
+    e_off = None
+    if offset_steps and offset_steps > 0:
+        e_off = offset_fit(offset_steps)
+        ftE[0] = ft_half(e_off, G, gc)
     V, out = start()
     V_start, out_start = V, out
     V, out, kept = stages(V, out)
@@ -941,16 +1176,18 @@ def solve(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_comp: int 
     Zv = torch.zeros((n, K))
     eye = torch.eye(K, device=dev)
     with torch.no_grad():
-        for i, m, x, ctf, AA in batches():
+        for i, m, x, ctf, AA, lay in batches():
             a = a_all[i].to(dev)
-            rho, c = residual(x, ctf, AA)
-            Bt = mode_rows(ftW, AA, ctf, a, c)
+            rho, c = residual(x, ctf, AA, lay, a)
+            Bt = mode_rows(ftW, AA, ctf, a, c, lay=lay)
             Sig = torch.linalg.inv(eye + Bt @ Bt.transpose(1, 2))
             Z[i] = (Sig @ (Bt @ rho[:, :, None]))[..., 0].cpu()
             Zv[i] = torch.diagonal(Sig, dim1=1, dim2=2).cpu()
             del Bt, rho, c, x, ctf, Sig
     steps(1 + n_iter * (1 + int(weighted)) * (1 + bool(refit)) + 1)
     release_cache()
+    if e_off is not None:
+        mean_r = mean_r + e_off[0]
     return dict(mean=mean_r, basis=basis, sd=sd.cpu(), z=Z, z_var=Zv, scale=a_all, mask=mask, b=b, apix=apix,
                 box_a=box_a, mean_norm=float((mean_r * mask).norm()), history=history, sigma2=sigma2.cpu(),
                 band_a=(box_a / k_lo, box_a / k_hi), seconds=round(time.time() - t0, 1), method="covariance",

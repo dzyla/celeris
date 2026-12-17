@@ -108,6 +108,14 @@ def test_every_served_doc_renders():
         assert mdpage.page(name), name
 
 
+def test_tomoclass3d_guide_reports_real_data_alongside_simulations():
+    """The guide should give the third-class and timing results for both starts from the wiki's real-data check."""
+    section = guide("guide-sta").split("## Subtomogram 3D classification\n")[1].split("\n## ")[0]
+    wiki = guide("wiki/tomoclass3d")
+    for result in ("EMPIAR-10164", "223 or 38", "413 or 922", "136 – 161 s", "80 – 83 s"):
+        assert result in wiki and result in section
+
+
 @pytest.mark.parametrize("name", GUIDES)
 def test_setting_names_exist(name):
     """`snake_case` words in the guide's prose are settings (or inputs) of some job type."""

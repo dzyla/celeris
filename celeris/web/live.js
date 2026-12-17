@@ -10,7 +10,7 @@ let liveTimer2 = null, liveFocus = null;
 const liveRefused = {};                    // stage -> why the session refused the job chosen for it (shown on its card)
 const LIVE_ICON = {running: '▶', paused: '❚❚', stopped: '■'};
 // a stage option's name on its card (the settings' own names stay in live.json and the tooltips say what they do)
-const LIVE_LABEL = {missing_s: 'Movies missing: take after (s)', free_micrographs: 'Free micrographs once picked and extracted', stable_s: 'Settled after (s)', end_after_s: 'End after (s)', min_particles: 'Start at (particles)', min_final: 'At the end, from', first_after_s: 'Or after a pause of (s)', min_first: '... with at least',
+const LIVE_LABEL = {min_fit: 'Minimum score (z)', pose_defocus: 'Use pick defocus', sym: 'Symmetry', missing_s: 'Movies missing: take after (s)', free_micrographs: 'Free micrographs once picked and extracted', stable_s: 'Settled after (s)', end_after_s: 'End after (s)', min_particles: 'Start at (particles)', min_final: 'At the end, from', first_after_s: 'Or after a pause of (s)', min_first: '... with at least',
   grow: 'Again when ×', continuous: 'Continuous', step: 'Next round after', every_s: 'Or every (s)', subset_cap: 'At most a round', max_res_a: 'Classes to (Å)',
   min_share: 'Smallest share', reextract_box_a: 'Re-extract box (Å)', rule: 'Rule', carry: 'Carry my choice on'};
 // a size in GB as people read it: 279777 GB -> 280 TB
@@ -18,7 +18,7 @@ const liveSize = g => g >= 1000 ? `${(g / 1000).toFixed(g >= 10000 ? 0 : 1)} TB`
 const liveLabel = k => LIVE_LABEL[k] || (k.charAt(0).toUpperCase() + k.slice(1)).replace(/_/g, ' ').replace(/ a$/, ' (Å)').replace(/ s$/, ' (s)');
 
 async function livePage(focus) {
-  current = null; liveReturn = null; renderList();
+  current = null; liveReturn = null; liveTemplate = false; renderList();
   if (focus) liveFocus = focus;
   $('#main').innerHTML = `<div id="livepage">
     <div class="jhead"><div class="title"><h1>Live session <span id="lkind"></span></h1>
@@ -26,6 +26,7 @@ async function livePage(focus) {
       again when its input has grown.</div></div>
       <div class="acts"><span id="lgpu" class="muted" style="font-size:12.5px"></span>
         <button class="lv-go" id="lstart">▶ Start all</button><button id="lpause">❚❚ Pause all</button><button class="lv-stop" id="lstop">■ Stop all</button></div></div>
+    <div class="lv-stats" id="lroute"></div>
     <div class="lv-stats" id="lstats"></div>
     <div id="lreview"></div>
     <div class="lv-grid" id="lgrid">${window.skeleton ? skeleton('Loading the stages', 'grid') : '<p class="muted">loading…</p>'}</div>
@@ -59,6 +60,7 @@ async function refresh() {
   if (!$('#livepage')) return;
   const open = document.activeElement && document.activeElement.closest && document.activeElement.closest('.lv-card');
   if (!open) liveHtml($('#lgrid'), d.stages.map(card).join(''));      // not while the user is typing in a card
+  if (!open) livePreviews($('#lgrid'), d.stages);
   // the session's kind: single particles (movies -> 2D -> 3D) or subtomogram averaging (tilt series -> tomograms ->
   // subtomograms -> a refined average: livesta.py); changed only while no stage runs
   liveHtml($('#lkind'), `<select id="lkindsel" aria-label="kind of session" title="${d.running ? 'stop the session to change its kind' : 'single particles: movies to 2D classes and maps; subtomogram averaging: tilt series to tomograms, picks, subtomograms and a refined average'}" ${d.running ? 'disabled' : ''}>
@@ -67,14 +69,45 @@ async function refresh() {
     try { await api('/api/project/session', {kind: e.target.value}); } catch (err) { alert(err.message); }
     refresh();
   };
+  const sta = d.kind === 'sta', template = d.route === 'template';
+  liveHtml($('#lroute'), sta ? '' : `<label>Route <select id="lroutesel" aria-label="Live route">
+    <option value="classical" ${template ? '' : 'selected'}>Classical</option>
+    <option value="template" ${template ? 'selected' : ''}>Template poses</option></select></label>
+    <span>${template ? 'TemplateMatch → Extract → Reconstruct → Refine' : 'Pick → Extract → Particle filter → 2D classes → Select → Ab initio → Refine'}</span>`);
+  if ($('#lroutesel')) $('#lroutesel').onchange = async e => {
+    try {
+      await api('/api/project/session', {route: e.target.value});
+      if (liveFocus) await focusStage(liveFocus);
+    } catch (err) { e.target.value = d.route; alert(err.message); }
+    refresh();
+  };
   if (liveHtml($('#lstats'), d.kind === 'sta' ? liveStatsSta(d) : liveStats(d)) && d.kind !== 'sta' && window.CelerisStars) CelerisStars.liveBadge($('#lstats'));     // web/stars.js: "★ N starred" opens them
-  if (liveHtml($('#lreview'), d.kind === 'sta' ? '' : liveReviewHtml(d))) wireReview(d);    // livereview.py
-  liveHtml($('#lgpu'), `${q.n_gpus || 1} GPU${(q.n_gpus || 1) > 1 ? 's' : ''} · jobs per GPU
-    <select id="ljpg" aria-label="jobs per GPU">${[1, 2, 3, 4, 6, 8].map(n => `<option ${n === q.jobs_per_gpu ? 'selected' : ''}>${n}</option>`).join('')}</select>`);
-  $('#ljpg').onchange = e => api('/api/project/queue', {jobs_per_gpu: +e.target.value});
+  if (liveHtml($('#lreview'), sta || template ? '' : liveReviewHtml(d))) wireReview(d);    // livereview.py
+  const share = sta ? q.jobs_per_gpu : d.jobs_per_gpu;
+  liveHtml($('#lgpu'), `${q.n_gpus || 1} GPU${(q.n_gpus || 1) > 1 ? 's' : ''} · Jobs per GPU
+    <select id="ljpg" aria-label="jobs per GPU" title="Applies when jobs start. A job’s own setting takes priority.">
+    ${sta ? '' : '<option value="0">Auto</option>'}
+    ${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option ${n === share ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    ${sta ? '' : `<label title="Experimental, off by default. Idle Live stages can release their GPU between passes and resume when needed.">
+      <input type="checkbox" id="lyield" ${d.gpu_yield ? 'checked' : ''}> GPU yielding (experimental)</label>`}
+    ${d.gpu_warning ? `<span class="warn">${esc(d.gpu_warning)}</span>` : ''}`);
+  if ($('#lyield')) $('#lyield').onchange = async e => {
+    try { await api('/api/project/session', {gpu_yield: e.target.checked}); }
+    catch (err) { e.target.checked = d.gpu_yield; alert(err.message); }
+    refresh();
+  };
+  $('#ljpg').onchange = async e => {
+    try { await api(sta ? '/api/project/queue' : '/api/project/session', {jobs_per_gpu: +e.target.value}); }
+    catch (err) { e.target.value = share; alert(err.message); }
+    refresh();
+  };
   liveHtml($('#levents'), d.events.length ? d.events.map(e => `<div class="lv-ev"><span class="muted">${new Date(e.t * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}</span> ${esc(e.text)}</div>`).join('')
     : '<p class="muted">Nothing yet: choose a job for each stage and start it.</p>');
   if (!open) wire(d);
+  // A focused picker may have been replaced or started since its page was drawn (a queued job has no panel poll).
+  const pick = liveFocus === 'pick' && d.stages.find(s => s.stage === 'pick');
+  if (pick && $('#stage')._jobStatus !== undefined &&
+      (pick.job !== current || pick.job_status !== $('#stage')._jobStatus)) focusStage('pick');
   // the header's Start / Pause / Stop all: greyed out when every stage is in that state already
   const every = st => d.stages.every(s => s.state === st);
   $('#lstart').disabled = every('running'); $('#lpause').disabled = every('paused'); $('#lstop').disabled = every('stopped');
@@ -158,7 +191,7 @@ const LIVE_STA = ['tomo_import', 'tomo_motion', 'tomo_align', 'tomo_reconstruct'
 // the pick stage's jobs by kind: a learned picker (DeepPick; FilamentNet for filaments) is chosen like a Pick job; one
 // made on other micrographs (where it was trained) gives a new job of its type with its network on the motion stage's
 // micrographs (livesession._learned_picker)
-const LIVE_GROUP = {Pick: 'Picker (Pick)', ManualPick: 'Picked by hand (ManualPick)', DeepPick: 'Learned picker (DeepPick)',
+const LIVE_GROUP = {TemplateMatch: 'Template matching (TemplateMatch)', Pick: 'Picker (Pick)', ManualPick: 'Picked by hand (ManualPick)', DeepPick: 'Learned picker (DeepPick)',
   FilamentNet: 'Learned filament picker (FilamentNet)'};
 const LIVE_LEARNED = ['DeepPick', 'FilamentNet'];
 function liveJobOptions(s, cands) {
@@ -170,12 +203,12 @@ function liveJobOptions(s, cands) {
 
 // the pick stage's new picker: blob, templates, traced filaments (their width and segment distance given here) or a
 // learned picker with a trained network - each opens the job form of its type, filled in; the job made is the stage's
-const LIVE_PICKERS = [['blob', 'blob (Pick)'], ['templates', 'templates (Pick)'], ['filament', 'traced filaments (Pick)'],
+const LIVE_PICKERS = [['blob', 'blob (Pick)'], ['templates', 'templates (Pick)'], ['tm', '3D map (TemplateMatch)'], ['filament', 'traced filaments (Pick)'],
   ['deep', 'learned: particles (DeepPick)'], ['fnet', 'learned: filaments (FilamentNet)']];
 const livePick = {kind: 'blob', width: '', step: ''};
-function pickerRow() {
-  const fil = livePick.kind === 'filament';
-  return `<div class="lv-opts lv-newpk"><label title="the kind of the stage's next picking job">New picker <select data-pk="kind" aria-label="kind of picker">${LIVE_PICKERS.map(([k, l]) => `<option value="${k}" ${k === livePick.kind ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+function pickerRow(template = false) {
+  const fil = !template && livePick.kind === 'filament';
+  return `<div class="lv-opts lv-newpk"><label title="the kind of the stage's next picking job">New picker <select data-pk="kind" aria-label="kind of picker">${LIVE_PICKERS.filter(([k]) => !template || k === 'tm').map(([k, l]) => `<option value="${k}" ${k === livePick.kind ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
     ${fil ? `<label title="the filament's outer diameter (Å): filaments are traced and segments placed along them">width (Å) <input type="number" step="any" min="0" data-pk="width" value="${esc(livePick.width)}"></label><label title="distance between segment centres along a filament (Å), usually a whole number of helical rises; empty: half the width">step (Å) <input type="number" step="any" min="0" data-pk="step" value="${esc(livePick.step)}"></label>` : ''}
     <button class="lv-small" data-pk="go" title="the job form of this picker, filled in: its job becomes the pick stage's">Set up…</button></div>`;
 }
@@ -194,7 +227,11 @@ function newPicker(d) {
   const mot = d.stages.find(x => x.stage === 'motion'), mj = mot && jobs.find(j => j.name === mot.job);
   const p = mj ? {micrographs: mj.id} : {};
   const newest = ts => jobs.filter(j => ts.includes(j.type) && j.status === 'finished').sort((a, b) => b.id - a.id)[0];
-  const k = livePick.kind;
+  const k = d.route === 'template' ? 'tm' : livePick.kind;
+  if (k === 'tm') {
+    liveReturn = 'pick';
+    return jobForm('TemplateMatch', p);
+  }
   if (k === 'filament') {
     const w = +livePick.width, st = +livePick.step;
     Object.assign(p, {templates: 0}, w > 0 ? {filament_width_a: w} : {}, st > 0 ? {filament_step_a: st} : {});   // (no width: given in the form, at its top)
@@ -236,7 +273,9 @@ function liveGateHtml(s) {
 }
 
 function card(s) {
-  const opts = Object.entries(s.options).filter(([k]) => !['rules', 'settings', 'rule', 'regions', 'invert'].includes(k));
+  const automatic = s.template_route && ['reconstruct', 'refine'].includes(s.stage);
+  const opts = Object.entries(s.options).filter(([k]) => !(automatic && ['reextract_box_a', 'continuous'].includes(k))
+    && !['rules', 'settings', 'rule', 'regions', 'invert'].includes(k));
   const tmpl = s.options.settings && Object.keys(s.options.settings).length
     ? `<div class="lv-key muted" title="the settings its first job gets (⚙)">settings: ${esc(Object.entries(s.options.settings).filter(([k, v]) => v !== '' && v != null).slice(0, 4).map(([k, v]) => k + ' ' + v).join(', '))}</div>` : '';
   const cands = jobs.filter(j => s.types.includes(j.type)).sort((a, b) => b.id - a.id);
@@ -244,6 +283,7 @@ function card(s) {
   const nums = s.done == null ? `<span class="muted">${s.job ? 'no result yet' : s.stage === 'gate' ? 'no job of its own: its rules are applied to each 2D round\'s particles' : 'no job yet'}</span>${last}`
     : `<b>${typeof s.done === 'number' ? s.done.toLocaleString() : esc(String(s.done))}</b> <span class="muted">${esc(s.unit || '')}</span>`
       + (s.picks != null ? ` <span class="muted">· ${(+s.picks).toLocaleString()} picks</span>` : '')
+      + (s.picks_per_mic != null ? ` <span class="muted">· ${s.picks_per_mic.toLocaleString()} per micrograph</span>` : '')
       + (s.particles != null && s.unit !== 'particles' ? ` <span class="muted">· ${(+s.particles).toLocaleString()} particles</span>` : '')
       + (s.tilts != null ? ` <span class="muted">· ${(+s.tilts).toLocaleString()} tilts</span>` : '')
       + (s.rounds ? ` <span class="muted">· round ${s.best_round || '–'} best of ${s.rounds}</span>` : '')
@@ -286,29 +326,43 @@ function card(s) {
     : s.stage === 'micgate' ? LiveDyn.gate(s) : s.stage === 'select' ? LiveDyn.select(s) : '');
   return `<div class="lv-card ${s.stage === liveFocus ? 'on' : ''} ${s.error ? 'lv-bad' : s.stall ? 'lv-stalled' : ''}" data-s="${s.stage}">
     <div class="lv-top"><b>${esc(s.name)}</b><span class="lv-pill ${s.state}">${LIVE_ICON[s.state]} ${s.state}</span></div>
-    <select class="lv-job" data-s="${s.stage}" aria-label="${esc(s.name)} job">
+    ${automatic ? `<div class="lv-key">${s.job ? esc(s.job) : 'Created when the input is ready'}</div>` : `<select class="lv-job" data-s="${s.stage}" aria-label="${esc(s.name)} job">
       <option value="">— choose a job —</option>
       ${liveJobOptions(s, cands)}
       ${s.stage === 'micgate' ? `<option value="+panel" title="a gate that follows the micrograph panel of the Motion & CTF job: its limits and the micrographs kept or left out there by hand, applied at once">+ the micrograph panel's limits${s.motion_job ? ' (' + esc(s.motion_job.slice(0, 3)) + ')' : ''}</option>` : ''}
-      <option value="+new">+ new ${esc(s.types.filter(t => !(s.stage === 'pick' && LIVE_LEARNED.includes(t))).map(t => (types[t] || {}).name || t).join(' / '))} job…</option>
-      ${s.stage === 'pick' ? '<option value="+fil" title="a Pick job that traces filaments (give their width) and places segments along them, each with its direction and filament number">+ new filament tracing (Pick) job…</option>' : ''}
+      <option value="+new">+ new ${esc((types[s.types[0]] || {}).name || s.types[0])} job…</option>
+      ${s.stage === 'pick' && !s.template_route && s.types.includes('TemplateMatch') ? '<option value="+tm">+ new template matching (TemplateMatch) job…</option>' : ''}
+      ${s.stage === 'pick' && !s.template_route ? '<option value="+fil" title="a Pick job that traces filaments (give their width) and places segments along them, each with its direction and filament number">+ new filament tracing (Pick) job…</option>' : ''}
       ${s.stage === 'pick' && s.types.includes('DeepPick') ? '<option value="+deep" title="a DeepPick job with the network of a DeepPick job trained before (nothing trained again): it picks the motion stage\'s micrographs as they come">+ new learned picker (DeepPick) from a trained network…</option>' : ''}
-      ${s.stage === 'pick' && s.types.includes('FilamentNet') ? '<option value="+fnet" title="a FilamentNet job with the network of a FilamentNet job trained before (nothing trained again): it traces the motion stage\'s micrographs as they come">+ new learned filament picker (FilamentNet) from a trained network…</option>' : ''}</select>
+      ${s.stage === 'pick' && s.types.includes('FilamentNet') ? '<option value="+fnet" title="a FilamentNet job with the network of a FilamentNet job trained before (nothing trained again): it traces the motion stage\'s micrographs as they come">+ new learned filament picker (FilamentNet) from a trained network…</option>' : ''}</select>`}
     <div class="lv-num">${nums}</div>
+    ${livePreviewHtml(s)}
     ${tmpl}<div class="lv-key muted" title="${esc(s.key || '')}">${s.job ? esc(s.job_status || '') + (s.key && !movie && tidyKey(s.key) ? ' · ' + esc(tidyKey(s.key)) : '') : ''}</div>
-    ${info}${rule}${gate}${dyn}${s.stage === 'pick' ? pickerRow() : ''}
+    ${info}${rule}${gate}${dyn}${s.stage === 'pick' ? pickerRow(s.template_route) : ''}
+    ${s.stage === 'reconstruct' ? '<div class="lv-why"><b>Template bias</b> · Density in the template is expected in maps at these poses. Test a feature with a baited template that omits a sphere around it (omit_sphere).</div>' : ''}
+    ${automatic && s.stage === 'refine' ? '<div class="lv-why">Continuous refinement starts from the best reconstruction. Later rounds use the best refinement so far.</div>' : ''}
     ${opts.length ? `<div class="lv-opts">${opts.map(([k, v]) => k === 'lane'
       ? `<label title="${esc(s.help[k] || '')}">Runs on <select data-s="${s.stage}" data-o="lane">${laneOptions(v)}</select></label>`
+      : k === 'sym' ? `<label title="${esc(s.help[k])}">Symmetry <input type="text" data-o="sym" data-s="reconstruct" value="${esc(v)}" placeholder="From picker"></label>`
       : typeof v === 'boolean' ? `<label class="lv-bool" title="${esc(s.help[k] || '')}"><input type="checkbox" ${v ? 'checked' : ''} data-s="${s.stage}" data-o="${k}" data-bool="1"> ${esc(liveLabel(k))}</label>`
       : `<label title="${esc(s.help[k] || '')}">${esc(liveLabel(k))}
       <input type="number" step="any" value="${v}" data-s="${s.stage}" data-o="${k}"></label>`).join('')}</div>` : ''}
     ${s.stage === 'gate' ? (typeof LiveDyn !== "undefined" ? LiveDyn.filter(s) : '') : ''}
     <div class="lv-ctl">
-      <button class="lv-b go" data-st="running" data-s="${s.stage}" aria-label="start" title="${s.state === 'running' ? 'running' : 'start: its job runs and takes new data as it comes (a stopped one is resumed)'}" ${s.state !== 'running' && (s.job || ['micgate', 'class2d', 'select', 'abinitio', 'refine', 'gate'].includes(s.stage) || LIVE_STA.includes(s.stage)) ? '' : 'disabled'}>▶</button>
+      <button class="lv-b go" data-st="running" data-s="${s.stage}" aria-label="start" title="${s.state === 'running' ? 'running' : 'start: its job runs and takes new data as it comes (a stopped one is resumed)'}" ${s.state !== 'running' && (s.job || ['micgate', 'class2d', 'select', 'abinitio', 'refine', 'reconstruct', 'gate'].includes(s.stage) || LIVE_STA.includes(s.stage)) ? '' : 'disabled'}>▶</button>
       <button class="lv-b" data-st="paused" data-s="${s.stage}" aria-label="pause" title="${s.state === 'paused' ? 'paused' : 'pause: its job takes nothing new until ▶ (it keeps what it has)'}" ${s.state === 'paused' ? 'disabled' : ''}>❚❚</button>
       <button class="lv-b stop" data-st="stopped" data-s="${s.stage}" aria-label="stop" title="${s.state === 'stopped' ? 'stopped' : 'stop: pause, and stop its running job'}" ${s.state === 'stopped' ? 'disabled' : ''}>■</button>
-      <button class="lv-b" data-cfg="${s.stage}" aria-label="settings" title="this job's settings (a new job with them, used from now on)">⚙</button>
+      ${s.stage === 'reconstruct' || (automatic && s.job) ? '' : `<button class="lv-b" data-cfg="${s.stage}" aria-label="settings" title="this job's settings (a new job with them, used from now on)">⚙</button>`}
       <label class="lv-auto" title="off: the stage waits for you instead of starting runs itself"><input type="checkbox" data-auto="${s.stage}" ${s.auto ? 'checked' : ''}> auto</label></div></div>`;
+}
+
+// A new movie job follows the input chosen on this page, even if another job finished more recently.
+function liveInputs(d, stage) {
+  const link = {motion: ['import', 'movies'], micgate: ['motion', 'micrographs'], pick: ['motion', 'micrographs'],
+    extract: ['pick', 'picks'], class2d: ['extract', 'particles']}[stage];
+  if (!link) return {};
+  const up = d.stages.find(x => x.stage === link[0]), j = up && jobs.find(j => j.name === up.job);
+  return j ? {[link[1]]: j.id} : {};
 }
 
 function wire(d) {
@@ -326,8 +380,9 @@ function wire(d) {
   document.querySelectorAll('.lv-card').forEach(c => c.onclick = ev => { if (ev.target.closest('button, select, input, label')) return; focusStage(c.dataset.s); });
   document.querySelectorAll('.lv-job').forEach(sel => sel.onchange = () => {
     const s = d.stages.find(x => x.stage === sel.dataset.s);
-    if (sel.value === '+new') { liveReturn = s.stage; return jobForm(s.types[0], s.stage === 'micgate' && s.motion_job ? {micrographs: (jobs.find(j => j.name === s.motion_job) || {}).id} : {}); }
+    if (sel.value === '+new') { liveReturn = s.stage; return jobForm(s.types[0], liveInputs(d, s.stage)); }
     if (sel.value === '+panel') return set({stage: s.stage, job: 'panel'});
+    if (sel.value === '+tm') { livePick.kind = 'tm'; return newPicker(d); }
     if (sel.value === '+fil') { livePick.kind = 'filament'; return newPicker(d); }
     if (sel.value === '+deep' || sel.value === '+fnet') {   // a learned picker: the motion stage's micrographs, the newest
       livePick.kind = sel.value === '+deep' ? 'deep' : 'fnet';   // finished DeepPick's / FilamentNet's network
@@ -337,7 +392,7 @@ function wire(d) {
   });
   document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => set({stage: b.dataset.s, state: b.dataset.st}));
   document.querySelectorAll('[data-auto]').forEach(c => c.onchange = () => set({stage: c.dataset.auto, auto: c.checked}));
-  document.querySelectorAll('.lv-opts input[data-o]').forEach(i => i.onchange = () => set({stage: i.dataset.s, options: {[i.dataset.o]: i.dataset.bool ? i.checked : +i.value}}));
+  document.querySelectorAll('.lv-opts input[data-o]').forEach(i => i.onchange = () => set({stage: i.dataset.s, options: {[i.dataset.o]: i.dataset.bool ? i.checked : i.type === 'text' ? i.value : +i.value}}));
   document.querySelectorAll('.lv-opts select[data-o]').forEach(i => i.onchange = () => set({stage: i.dataset.s, options: {[i.dataset.o]: i.value === 'local' ? '' : i.value}}));
   document.querySelectorAll('[data-rule]').forEach(r => r.onchange = () => set({stage: 'select', options: {rule: r.value}}));
   document.querySelectorAll('[data-once]').forEach(b => b.onclick = () => set({stage: b.dataset.once, once: true}));
@@ -346,7 +401,13 @@ function wire(d) {
     if (s.stage === 'gate') return openGate(d);
     if (!s.job) {                            // no job yet: the form's settings become the stage's (its first job's)
       liveReturn = s.stage; liveTemplate = s.options.settings !== undefined;
-      return jobForm(s.types[0], s.options.settings || {});
+      const params = liveInputs(d, s.stage);
+      if (s.template_route && s.stage === 'refine') {
+        const sym = d.stages.find(x => x.stage === 'reconstruct').options.sym;
+        const pick = d.stages.find(x => x.stage === 'pick').job;
+        params.sym = sym || (pick && (await api('/api/project/job?job=' + encodeURIComponent(pick))).params.sym) || 'C1';
+      }
+      return jobForm(s.types[0], {...params, ...s.options.settings});
     }
     const j = await api('/api/project/job?job=' + encodeURIComponent(s.job));      // its settings (params)
     if (j.type === 'Select') return showJob(j.name);
@@ -376,8 +437,10 @@ async function focusStage(stage) {
   liveFocus = stage;
   document.querySelectorAll('.lv-card').forEach(c => c.classList.toggle('on', c.dataset.s === stage));
   const d = await api('/api/project/session'), s = d.stages.find(x => x.stage === stage);
-  if (!$('#livepage')) return;
+  if (liveFocus !== stage || !$('#livepage')) return;
   if (!s || !s.job) {
+    current = null;
+    $('#stage')._jobStatus = null;
     $('#lfhead').innerHTML = `<h3>${esc(s ? s.name : stage)}</h3>`;
     $('#stage').innerHTML = `<p class="muted">No job for this stage yet: choose one in its card, or make a new one there.</p>`;
     return;
@@ -388,6 +451,82 @@ async function focusStage(stage) {
   try { j = await api('/api/project/job?job=' + encodeURIComponent(s.job)); } catch (e) { $('#stage').innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
   if (liveFocus !== stage || !$('#livepage')) return;
   current = j.name;                       // the job views watch `current` to keep updating
+  $('#stage')._jobStatus = j.status;
   renderStage(j);
   if (!$('#stage').innerHTML.trim()) $('#stage').innerHTML = '<p class="muted">This job has no live view; its figures are on its page.</p>';
+}
+
+// A card follows its own last completion. Picking may trail motion or skip a micrograph the gate left out.
+function livePreviewHtml(s) {
+  const p = s.preview;
+  if (!p) return '';
+  const label = s.stage === 'motion' ? 'CTF fit' + (p.ctf_fit_a > 0 ? ` ${p.ctf_fit_a.toFixed(2)} Å` : '')
+    : `${p.picks.toLocaleString()} picks` + (p.threshold != null ? ` · threshold ${+p.threshold.toPrecision(4)}` : '');
+  return `<div class="lv-preview"><div class="lv-key" title="${esc(p.stem)}">Latest · ${esc(p.stem)}</div>
+    <div data-preview="${s.stage}"></div><div>${label}</div></div>`;
+}
+
+// Keep the two rendered thumbnails across grid redraws (e.g. elapsed time changing on another card).
+// The raw picture's URL is shared across the stages. CelerisMicImg caches it and revalidates by ETag.
+function livePreviews(grid, stages) {
+  if (!grid || document.hidden) return;
+  const cache = grid._previews || (grid._previews = {});
+  for (const s of stages) {
+    const p = s.preview;
+    if (!p) continue;
+    const slot = grid.querySelector(`[data-preview="${s.stage}"]`);
+    if (!slot) continue;
+    const q = new URLSearchParams({job: p.mc, stem: p.stem, v: p.image_t});
+    const url = withProject('/api/project/micraw.png?' + q);
+    const key = JSON.stringify([url, s.job, p]);
+    let view = cache[s.stage];
+    if (!view || view.key !== key || view.retry <= Date.now()) {
+      const box = document.createElement('div');
+      box.className = 'lv-thumbs';
+      view = cache[s.stage] = {key, box};
+      const cv = document.createElement('canvas');
+      cv.setAttribute('role', 'img');
+      cv.setAttribute('aria-label', s.stage === 'motion' ? 'Latest micrograph' : 'Latest micrograph with kept picks');
+      box.append(cv);
+      const fail = (el, message) => {
+        el.replaceWith(message);
+        view.retry = Date.now() + 30000;
+      };
+      const im = new Image();
+      const raw = new Promise((resolve, reject) => {
+        im.onload = () => resolve(im);
+        im.onerror = reject;
+        CelerisMicImg.show(im, url, 'live-' + s.stage);
+      });
+      if (s.stage === 'motion') {
+        const ps = new Image();
+        ps.alt = 'Power spectrum and fitted CTF';
+        ps.onerror = () => fail(ps, 'CTF preview unavailable');
+        ps.src = withProject('/api/project/ps.png?' + q);
+        box.append(ps);
+      }
+      const picks = p.picks ? api('/api/project/micpicks?' + new URLSearchParams({job: s.job, stem: p.stem})) : null;
+      Promise.all([raw, picks]).then(([img, pk]) => {
+        if (cache[s.stage] === view) liveDrawPreview(cv, img, pk);
+      }).catch(() => fail(cv, 'Preview unavailable'));
+    }
+    if (slot.firstChild !== view.box) slot.replaceChildren(view.box);
+  }
+}
+
+function liveDrawPreview(cv, im, pk) {
+  const scale = Math.min(1, 420 / Math.max(im.naturalWidth, im.naturalHeight));
+  const width = Math.round(im.naturalWidth * scale), height = Math.round(im.naturalHeight * scale);
+  CelerisMicDisplay.draw(cv, im, {width, height});
+  if (!pk || !pk.shape || !pk.apix) return;
+  const sx = width / (pk.shape[1] * pk.apix), sy = height / (pk.shape[0] * pk.apix);
+  const radius = Math.max(2, (pk.diameter_a || 0) * sx / 2);
+  const g = cv.getContext('2d');
+  g.beginPath();
+  pk.xy.forEach(([x, y], i) => {
+    if (!pk.keep[i]) return;
+    g.moveTo(x * sx + radius, y * sy);
+    g.arc(x * sx, y * sy, radius, 0, 2 * Math.PI);
+  });
+  CelerisPickStyle.picks.stroke(g, 1);
 }

@@ -351,6 +351,59 @@ def _posed_project(tmp_path, two_objects, name):
     return prj, j, ex, refs
 
 
+@pytest.mark.parametrize("n", [60, 300])
+def test_hetero_refine_reports_final_classes_check(tmp_path, two_objects, n):
+    """Test the stored verdict and class table at the input poses, including an undersized half set."""
+    from celeris.jobs import HeteroRefineSettings, hetero_refine_job, run_hetero_refine
+    from celeris.star import read_star, write_star
+
+    d, star, maps, labels, t, A = two_objects
+    blocks = read_star(star)
+    blocks["particles"] = blocks["particles"].iloc[:n].copy()
+    path = str(d / f"particles_{n}.star")
+    write_star(path, blocks)
+    subset = d, path, maps, labels[:n], t[:n], A[:n]
+    prj, pj, ex, refs = _posed_project(tmp_path, subset, f"final_{n}")
+    st = HeteroRefineSettings(references=(refs[0], refs[0]), start="classes", start_res_a=12., n_iter=1,
+                              diameter_a=120, sharpen=False, local_res=False, scratch="off")
+    job = hetero_refine_job(prj, ex, pj.id, st)
+    run_hetero_refine(prj, job, log=lambda *a, **kw: None)
+    s = prj.summary_of(job.id)
+    assert s["final_classes"]["poses"] == "input" and s["particles"] == n
+    check = s["reproducibility"]
+    assert check["res_a"] == 12. and "split_reproduced" not in s
+    assert not any("split is not in the data" in w for w in s["warnings"])
+    if n == 60:
+        assert check["reproduced"] is None and check["note"] in s["warnings"]
+        assert all("reproducibility_r" not in r for r in s["class_table"])
+    else:
+        assert check["reproduced"] == 2, check
+        assert {r["cls"]: r["reproducibility_r"] for r in s["class_table"]} == {
+            p["cls"]: p["r"] for p in check["pairs"]}
+
+
+def test_hetero_refine_keeps_maps_after_half_check_oom(tmp_path, two_objects, monkeypatch):
+    """The final-class check is optional, even after the class maps and assignments are written."""
+    from celeris import gpu, jobs_hetero as h
+
+    def no_memory(*a, **kw):
+        raise gpu.OutOfMemoryError("simulated half-set allocation failure")
+
+    monkeypatch.setattr(h, "final_classes_check", no_memory)
+    prj, pj, ex, refs = _posed_project(tmp_path, two_objects, "check_oom")
+    st = h.HeteroRefineSettings(references=(refs[0], refs[0]), start="classes", start_res_a=12., n_iter=1,
+                               diameter_a=120, sharpen=False, local_res=False, scratch="off")
+    job = h.hetero_refine_job(prj, ex, pj.id, st)
+    h.run_hetero_refine(prj, job, log=lambda *a, **kw: None)
+    saved = prj.job(job.id)
+    assert saved.status == "finished" and all(saved.find(f"class{k:02d}_map.mrc") for k in (1, 2))
+    s = prj.summary_of(job.id)
+    check = s["reproducibility"]
+    assert check["reproduced"] is None and not check["pairs"]
+    assert "GPU memory" in check["note"] and check["note"] in s["warnings"]
+    assert not any("split is not in the data" in w for w in s["warnings"])
+
+
 def test_the_box_refusal_applies_only_when_a_global_search_runs(tmp_path, two_objects):
     """The coarse-search refusal is for searches that run: a posed Refine3D with global_iters 0 and
     search_new off (a stale global_res_a 200 A on the 144 A box), a posed HeteroRefine whose classes start from a 3D

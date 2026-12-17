@@ -1,5 +1,7 @@
 # E1 addendum at the 0.4.0 release candidate: Celeris Refine3D at the release defaults on the nine E1 sets (2026-12)
 
+> CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
+
 Question: the same as records/benchmarks/heldout-refine-current.md, repeated with the release candidate's code: how do
 the Refine3D defaults that Celeris 0.4.0 ships do on the nine sets of the held-out refinement test (E1)? Only the
 Celeris arm is run again; the RELION and cryoSPARC maps are E1's and the RELION-mask addendum's, reused as they are and

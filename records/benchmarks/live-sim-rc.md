@@ -117,5 +117,6 @@ mask and PDB 6N4B docked into the map.
 - The job's directional FSC gives sphericity 0.96, cFAR 0.125, 5.3 A along the worst direction and 2.8 A along the
   best; the scorer gives cFAR 0.131 and sphericity 0.94.
 - The map was obtained in the mirrored hand: the model was docked into the flipped map (cc 0.84, other hand 0.27).
-- In the solvent mask and in the mask common to map and model, the map-model FSC falls below 0.5 at 51.6 A. The band
-  mean in the common mask is 0.755.
+- Unmasked and in the mask common to map and model, the map-model FSC is last at or above 0.5 at shell 6 (51.6 A; first
+  below at shell 7, 44.2 A, of the 309.6 A box); in the model's mask it is 3.16 A. The band mean in the common mask is 0.755.
+  (This line first named the solvent mask.)

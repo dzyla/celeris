@@ -532,3 +532,20 @@ def test_drive_keeps_a_stopped_motionctf_usable_after_starting_a_job(tmp_path, m
     ap._drive(prj.job(pk.id))
     assert cur.id in started
     assert prj.job(pk.id).status in ("queued", "running"), prj.summary_of(prj.job(pk.id)).get("error")
+
+
+def test_suspended_motion_is_a_waiting_input(tmp_path):
+    from fastapi.testclient import TestClient
+    from celeris import jobinputs, webapp
+    p, mc, ids = _project(tmp_path, 2)
+    _add_mic(p, mc, ids[0], np.random.default_rng(3))
+    p.set_params(mc, live=True, live_yield=4)
+    p.set_status(mc, "cancelled")
+    cards = jobinputs.candidates(p, "Pick", "micrographs")
+    assert [(c["name"], c["status"]) for c in cards] == [(mc.name, "suspended")]
+    app = TestClient(webapp.create(str(tmp_path / "wd"), p.root))
+    row = next(r for r in app.get("/api/project").json()["jobs"] if r["name"] == mc.name)
+    assert row["status"] == "suspended" and not row.get("kept")
+    assert app.get("/api/project/job", params={"job": mc.id}).json()["status"] == "suspended"
+    pk = scheduler.queue_job(p, "Pick", {"micrographs": mc.id}, dict(diameter_a=str(DIAM)))
+    assert scheduler.next_job(p) is None and p.job(pk.id).status == "queued"

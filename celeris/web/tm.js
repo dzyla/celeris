@@ -3,13 +3,9 @@
 // Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
 // terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
-// The TemplateMatch job's page (tm2d.py), while it runs and after, in the movie pages' grammar:
-// the micrograph as the hero with its picks drawn here - coloured by z-score or by depth (each pick's defocus offset
-// from the micrograph's CTF fit) - beside it the micrograph's numbers, the z threshold (histogram, slider; Apply to all
-// makes a new TemplateMatch job on the same candidates, poses and depths kept) and the ice layer (side view, depth
-// histogram, the plane fitted to the depths: tilt and spread); every micrograph's numbers below. A running job's
-// live.json (written by the job as micrographs finish) drives the same page: the newest micrograph, the z histogram
-// growing, time per micrograph and the time left. The hero switches between the micrograph (2D) and a 3D view of it:
+// The TemplateMatch results page (tm2d.py). Running jobs use dash.js stageMicPanel, with drawPicks from here.
+// Beside the micrograph: the z threshold and the ice layer (side view, depth histogram, the plane fitted to the
+// depths). The hero switches between the micrograph (2D) and a 3D view of it:
 // the micrograph as a plane under its picks, each pick at its position and its height in the ice (-Δz), coloured as in
 // 2D, with stems down to the plane and the plane fitted to the depths (Plotly's WebGL scene: drag turns, wheel zooms).
 // Picks can also be coloured by orientation (the template's z axis in the micrograph: hue = its direction in the image
@@ -133,6 +129,54 @@ function plane(xy, dz) {
   const res = dz.map((z, i) => z - (p.a * xy[i][0] + p.b * xy[i][1] + p.c)).sort((x, y) => x - y);
   const q = f => res[Math.min(res.length - 1, Math.max(0, Math.round(f * (res.length - 1))))];
   return Object.assign(p, {tilt: Math.atan(Math.hypot(p.a, p.b)) * 180 / Math.PI, dir: Math.atan2(p.b, p.a) * 180 / Math.PI, spread: q(0.95) - q(0.05)});
+}
+
+// each kept pick's colour (a CSS colour, quantised: picks of one colour share a path): depth, z-score or orientation
+function pickColour(P, t, kept, colour, L) {
+  const zs = P.score || [], dz = P.dz || [], A = P.axis || [];
+  if (colour === 'pick') { const c = CelerisPickStyle.picks.get().color; return () => c; }
+  if (colour.startsWith('v:') && P.values && P.values[colour.slice(2)]) {        // one of the picks' values
+    const V = P.values[colour.slice(2)], kv = V.filter((v, i) => v != null && kept(i)).sort((a, b) => a - b);
+    const lo = kv.length ? kv[Math.floor(0.05 * (kv.length - 1))] : 0, hi = kv.length ? kv[Math.floor(0.95 * (kv.length - 1))] : 1;
+    return i => V[i] == null ? '#888' : rgb(ramp(SCORE, Math.round(Math.max(0, Math.min(1, (V[i] - lo) / Math.max(hi - lo, 1e-9))) * 31) / 31));
+  }
+  if (colour === 'angle' && A.length) return i => orientColour(A[i]);
+  if (colour === 'depth' && dz.length) return i => rgb(ramp(DEPTH, Math.round((0.5 + 0.5 * Math.max(-1, Math.min(1, dz[i] / L))) * 31) / 31));
+  let zmax = t + 1; P.xy.forEach((_, i) => { if (kept(i) && zs[i] > zmax) zmax = zs[i]; });
+  return i => rgb(ramp(SCORE, Math.round(Math.max(0, Math.min(1, (zs[i] - t) / Math.max(zmax - t, 1e-6))) * 31) / 31));
+}
+
+// The running Pick panel and the full TemplateMatch viewer draw the same rings and colour scales.
+function drawPicks(g, P, px, u, kept, t, colour, L, below, axes = false) {
+  const r = 0.5 * (P.diameter_a || 150) / px, PS = CelerisPickStyle.picks, lw = PS.get().width * u;   // the shared pick look
+  if (below) {                                      // below the threshold: grey dashes
+    g.beginPath();
+    P.xy.forEach((q, i) => { if (!kept(i)) { g.moveTo(q[0] / px + r, q[1] / px); g.arc(q[0] / px, q[1] / px, r, 0, 2 * Math.PI); } });
+    PS.dim(g, u);
+  }
+  const col = pickColour(P, t, kept, colour, L);
+  const bins = new Map();                                       // one path per colour (quantised)
+  P.xy.forEach((q, i) => {
+    if (!kept(i)) return;
+    const k = col(i);
+    if (!bins.has(k)) bins.set(k, []);
+    bins.get(k).push(i);
+  });
+  const ring = () => { g.beginPath(); bins.forEach(ii => ii.forEach(i => { const q = P.xy[i]; g.moveTo(q[0] / px + r, q[1] / px); g.arc(q[0] / px, q[1] / px, r, 0, 2 * Math.PI); })); };
+  const A = axes && P.axis && P.axis.length === P.xy.length ? P.axis : null;
+  const sticks = ii => ii.forEach(i => { const q = P.xy[i], v = A[i]; g.moveTo(q[0] / px, q[1] / px); g.lineTo(q[0] / px + 0.9 * r * v[0], q[1] / px + 0.9 * r * v[1]); });
+  const a0 = g.globalAlpha; g.globalAlpha = PS.get().opacity;
+  if (PS.get().outline) {                                       // a dark halo: every colour shows on grey
+    g.lineWidth = lw + 2.4 * u; g.strokeStyle = PS.HALO; ring(); g.stroke();
+    if (A) { g.beginPath(); bins.forEach(sticks); g.lineWidth = 2 * lw + 2.4 * u; g.stroke(); }
+  }
+  bins.forEach((ii, k) => {
+    g.strokeStyle = k; g.lineWidth = lw; g.beginPath();
+    ii.forEach(i => { const q = P.xy[i]; g.moveTo(q[0] / px + r, q[1] / px); g.arc(q[0] / px, q[1] / px, r, 0, 2 * Math.PI); });
+    g.stroke();
+    if (A) { g.lineWidth = 2 * lw; g.lineCap = 'round'; g.beginPath(); sticks(ii); g.stroke(); }
+  });
+  g.globalAlpha = a0;
 }
 
 async function mount(st, o) {
@@ -269,51 +313,9 @@ async function mount(st, o) {
     if (view === '3d') want3d();
     if (rg.on && rg.img && rg.img.naturalWidth) { g.imageSmoothingEnabled = false; g.drawImage(rg.img, 0, 0, W, H); g.imageSmoothingEnabled = true; }
     const P = micPicks; if (!P || !P.xy || !P.xy.length || !$('#tmk').checked || !(P.apix || micApix)) return;
-    const r = 0.5 * (P.diameter_a || 150) / px, t = th(), zs = P.score || [], dz = P.dz || [];
+    const t = th(), zs = P.score || [];
     const kept = i => (rg.on && rg.min > 0 && rg.ice && rg.ice[i] < rg.min) ? false : !ruleOK(P, i) ? false : t != null && zs.length ? zs[i] >= t : P.keep[i];
-    const PS = CelerisPickStyle.picks, u = CelerisPickStyle.unit(c, W / 900), lw = PS.get().width * u;   // the shared pick look
-    if ($('#tmb').checked) {                                      // below the threshold: grey dashes
-      g.beginPath();
-      P.xy.forEach((q, i) => { if (!kept(i)) { g.moveTo(q[0] / px + r, q[1] / px); g.arc(q[0] / px, q[1] / px, r, 0, 2 * Math.PI); } });
-      PS.dim(g, u);
-    }
-    const col = pickColour(P, t, kept);
-    const bins = new Map();                                       // one path per colour (quantised)
-    P.xy.forEach((q, i) => {
-      if (!kept(i)) return;
-      const k = col(i);
-      if (!bins.has(k)) bins.set(k, []);
-      bins.get(k).push(i);
-    });
-    const ring = () => { g.beginPath(); bins.forEach(ii => ii.forEach(i => { const q = P.xy[i]; g.moveTo(q[0] / px + r, q[1] / px); g.arc(q[0] / px, q[1] / px, r, 0, 2 * Math.PI); })); };
-    const A = axes && P.axis && P.axis.length === P.xy.length ? P.axis : null;
-    const sticks = ii => ii.forEach(i => { const q = P.xy[i], v = A[i]; g.moveTo(q[0] / px, q[1] / px); g.lineTo(q[0] / px + 0.9 * r * v[0], q[1] / px + 0.9 * r * v[1]); });
-    const a0 = g.globalAlpha; g.globalAlpha = PS.get().opacity;
-    if (PS.get().outline) {                                       // a dark halo: every colour shows on grey
-      g.lineWidth = lw + 2.4 * u; g.strokeStyle = PS.HALO; ring(); g.stroke();
-      if (A) { g.beginPath(); bins.forEach(sticks); g.lineWidth = 2 * lw + 2.4 * u; g.stroke(); }
-    }
-    bins.forEach((ii, k) => {
-      g.strokeStyle = k; g.lineWidth = lw; g.beginPath();
-      ii.forEach(i => { const q = P.xy[i]; g.moveTo(q[0] / px + r, q[1] / px); g.arc(q[0] / px, q[1] / px, r, 0, 2 * Math.PI); });
-      g.stroke();
-      if (A) { g.lineWidth = 2 * lw; g.lineCap = 'round'; g.beginPath(); sticks(ii); g.stroke(); }
-    });
-    g.globalAlpha = a0;
-  };
-  // each kept pick's colour (a CSS colour, quantised: picks of one colour share a path): depth, z-score or orientation
-  const pickColour = (P, t, kept) => {
-    const zs = P.score || [], dz = P.dz || [], A = P.axis || [];
-    if (colour === 'pick') { const c = CelerisPickStyle.picks.get().color; return () => c; }
-    if (colour.startsWith('v:') && P.values && P.values[colour.slice(2)]) {        // one of the picks' values
-      const V = P.values[colour.slice(2)], kv = V.filter((v, i) => v != null && kept(i)).sort((a, b) => a - b);
-      const lo = kv.length ? kv[Math.floor(0.05 * (kv.length - 1))] : 0, hi = kv.length ? kv[Math.floor(0.95 * (kv.length - 1))] : 1;
-      return i => V[i] == null ? '#888' : rgb(ramp(SCORE, Math.round(Math.max(0, Math.min(1, (V[i] - lo) / Math.max(hi - lo, 1e-9))) * 31) / 31));
-    }
-    if (colour === 'angle' && A.length) return i => orientColour(A[i]);
-    if (colour === 'depth' && dz.length) return i => rgb(ramp(DEPTH, Math.round((0.5 + 0.5 * Math.max(-1, Math.min(1, dz[i] / L))) * 31) / 31));
-    let zmax = t + 1; P.xy.forEach((_, i) => { if (kept(i) && zs[i] > zmax) zmax = zs[i]; });
-    return i => rgb(ramp(SCORE, Math.round(Math.max(0, Math.min(1, (zs[i] - t) / Math.max(zmax - t, 1e-6))) * 31) / 31));
+    drawPicks(g, P, px, CelerisPickStyle.unit(c, W / 900), kept, t, colour, L, $('#tmb').checked, axes);
   };
   // ---- the 3D scene: the micrograph as a plane under its picks, each pick at (x, y, height = -Δz); Plotly gl3d
   let surf = null, raf = 0, ro = null;
@@ -341,7 +343,7 @@ async function mount(st, o) {
     if (m && m.xy.length && $('#tmk').checked) {
       const X = m.xy.map(q => q[0] / 10), Y = m.xy.map(q => q[1] / 10);
       const Z = hts.length ? hts : m.xy.map(() => 0);
-      const set = new Set(m.idx), colOf = pickColour(P, t, i => set.has(i));
+      const set = new Set(m.idx), colOf = pickColour(P, t, i => set.has(i), colour, L);
       const cl = m.idx.map(i => colOf(i));
       if (stems3d) {
         const sx = [], sy = [], sz = [];
@@ -779,5 +781,5 @@ async function mount(st, o) {
   if (o.figs) o.figs([]);
   tick();
 }
-window.CelerisTM = {mount, plane, orientColour};
+window.CelerisTM = {mount, plane, orientColour, drawPicks};
 })();
