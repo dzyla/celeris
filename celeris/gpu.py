@@ -303,6 +303,21 @@ def exact(t: torch.Tensor) -> torch.Tensor:
     return t.to(torch.complex128) if t.is_complex() else t.double()
 
 
+def gather_patches(x: torch.Tensor, *axes: torch.Tensor) -> torch.Tensor:
+    """Gather square or cubic patches from batched, pre-wrapped or clamped axis vectors."""
+    if not x.is_cuda or not x.is_contiguous() or x.numel() >= 2**31 or x.requires_grad:
+        return x[axes]
+    # Below four million pixels the extra launches cost more than the saved traffic on H200.
+    if axes[0].size(0) * axes[-1].size(-1) ** x.ndim < 2**22:
+        return x[axes]
+    # Advanced indexing can materialize one dense int64 grid per axis on CUDA.
+    # Combine the narrow axis vectors first, using one int32 offset per pixel.
+    offsets = axes[0].int()
+    for size, axis in zip(x.shape[1:], axes[1:], strict=True):
+        offsets = torch.add(axis.int(), offsets, alpha=size)
+    return x.view(-1).index_select(0, offsets.flatten()).view(offsets.shape)
+
+
 SPREAD_MAX = 1024              # copies of each bin bin_add spreads over
 SPREAD_CELLS = 1 << 25         # at most this many accumulator cells (spread copies x the rest of out's shape)
 
@@ -1715,6 +1730,18 @@ def stream(dev):
     return m.Stream(dev) if is_gpu(dev) and m is not None and hasattr(m, "Stream") else None
 
 
+_capture_threads = threading.local()
+
+
+def capture_stream(dev: torch.device | str) -> torch.cuda.Stream | None:
+    """Reuse one side stream per worker to avoid a new cuBLAS workspace for every graph."""
+    device = current_stream(dev).device
+    side = getattr(_capture_threads, "side", None)
+    if side is None or side.device != device:
+        side = _capture_threads.side = stream(device)
+    return side
+
+
 def capture_tensor(
     dev: torch.device | str, fn: Callable[[], torch.Tensor],
     *, side: torch.cuda.Stream | None = None, pool: tuple[int, int] | None = None,
@@ -1726,7 +1753,7 @@ def capture_tensor(
     with use(dev):
         caller = current_stream(dev)
         if side is None:
-            side = stream(dev)
+            side = capture_stream(dev)
         side.wait_stream(caller)
         graph = torch.cuda.CUDAGraph()
         with on_stream(side):

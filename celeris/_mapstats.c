@@ -9,6 +9,86 @@
 #include <Python.h>
 #include <math.h>
 
+// Two surface dots at a time. Keep the distance expression and atom
+// order of scipy.cdist followed by numpy.argmin, including first ties.
+typedef double Pair __attribute__((vector_size(16)));
+#if defined(__aarch64__)
+#include <arm_neon.h>
+#define pair_sqrt vsqrtq_f64
+#else
+#include <emmintrin.h>
+#define pair_sqrt _mm_sqrt_pd
+#endif
+
+static void score(const double *dots, Py_ssize_t rows, const double *xyz, const double *radius,
+                  const uint8_t *bonded, const uint8_t *hb, const uint8_t *dummy, Py_ssize_t n,
+                  int acceptor, double limit, double reward, double penalty, double *out) {
+    for (Py_ssize_t i = 0; i < rows; i += 2) {
+        Py_ssize_t other = i+1 < rows ? i+1 : i;
+        Pair x = {dots[3*i], dots[3*other]};
+        Pair y = {dots[3*i+1], dots[3*other+1]};
+        Pair z = {dots[3*i+2], dots[3*other+2]};
+        double best[2] = {INFINITY, INFINITY};
+        int hydrogen[2] = {0, 0}, drop[2] = {0, 0};
+        for (Py_ssize_t j = 0; j < n; ++j) {
+            if (dummy[j] && (bonded[j] || !acceptor)) continue;
+            Pair dx = x - xyz[3*j], dy = y - xyz[3*j+1], dz = z - xyz[3*j+2];
+            Pair d = pair_sqrt(dx*dx + dy*dy + dz*dz);
+            if (bonded[j]) {
+                drop[0] |= d[0] < radius[j];
+                drop[1] |= d[1] < radius[j];
+                if (drop[0] && drop[1]) break;
+            } else {
+                Pair gap = d - radius[j];
+                for (int k = 0; k < 2; ++k) {
+                    if (gap[k] < best[k] || isnan(gap[k])) {
+                        best[k] = gap[k];
+                        hydrogen[k] = hb[j];
+                    }
+                }
+            }
+        }
+        for (int k = 0; k < 2 && i+k < rows; ++k) {
+            double g = best[k];
+            int close = hydrogen[k] && g < -limit;
+            double overlap = -0.5 * (close ? g + limit : g);
+            out[i+k] = drop[k] ? NAN : !(g <= 0 && isfinite(g)) ? 0.0 :
+                       (hydrogen[k] && !close ? reward : -penalty) * overlap;
+        }
+    }
+}
+
+static PyObject *scores(PyObject *self, PyObject *args) {
+    Py_buffer dots, xyz, radius, bonded, hb, dummy;
+    int acceptor;
+    double limit, reward, penalty;
+    if (!PyArg_ParseTuple(args, "y*y*y*y*y*y*pddd", &dots, &xyz, &radius, &bonded, &hb,
+                          &dummy, &acceptor, &limit, &reward, &penalty)) return NULL;
+    Py_ssize_t rows = dots.len / 24, n = xyz.len / 24;
+    PyObject *result = NULL;
+    if (dots.len % 24 || xyz.len % 24 || radius.len != n*8 || bonded.len != n ||
+        hb.len != n || dummy.len != n ||
+        (((uintptr_t)dots.buf | (uintptr_t)xyz.buf | (uintptr_t)radius.buf) & 7)) {
+        PyErr_SetString(PyExc_ValueError, "invalid contact buffers");
+    } else {
+        result = PyBytes_FromStringAndSize(NULL, rows*8);
+        if (result) {
+            double *out = (double *)PyBytes_AS_STRING(result);
+            score(dots.buf, rows, xyz.buf, radius.buf, bonded.buf, hb.buf, dummy.buf, n,
+                  acceptor, limit, reward, penalty, out);
+        }
+    }
+    PyBuffer_Release(&dots);
+    PyBuffer_Release(&xyz);
+    PyBuffer_Release(&radius);
+    PyBuffer_Release(&bonded);
+    PyBuffer_Release(&hb);
+    PyBuffer_Release(&dummy);
+    return result;
+}
+
+// Fuse the extrema and squared deviations in one pass. Leave the final
+// pairwise sum to NumPy so that its reduction order is unchanged.
 // A fixed lane count lets the compiler vectorize across independent
 // accumulators. Keep the lane order identical for in-place writes and ties.
 static inline __attribute__((always_inline))
@@ -187,6 +267,7 @@ static PyObject *checkpoints(PyObject *self, PyObject *args) {
 }
 
 static PyMethodDef methods[] = {
+    {"scores", scores, METH_VARARGS, "FP64 surface contact scores, NaN inside bonded atoms."},
     {"stats", stats, METH_VARARGS, "Extrema and squared deviations for finite float32 data."},
     {"checkpoints", checkpoints, METH_VARARGS, "MT19937 states for independent CUDA blocks."},
     {"twist", twist, METH_VARARGS, "Advance a packed MT19937 state by whole twists."},

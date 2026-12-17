@@ -61,6 +61,11 @@ import numpy as np
 from . import pathmap
 from .modelrecheck import checkpoint as _checkpoint
 
+try:
+    from . import _mapstats as _contacts
+except ImportError:
+    _contacts = None
+
 # --------------------------------------------------------------------------------------------- Probe's atom table
 # radii (electron cloud) and covalent radii from Probe's atomprops.h; "M" metal (charged +), "I" halide ion (charged -)
 _PROBE = {
@@ -1633,6 +1638,16 @@ def _group_scores(parent, confs, polar, ex, ep, tree, env, hops, parent_acceptor
 
     def dot_scores(D, max_hop, donor, acceptor):
         """Per-dot scores against the atoms more than max_hop bonds away; NaN where a dot lies inside a bonded one."""
+        if _contacts is not None:
+            # Stream neighbours in tree order. The native result owns its
+            # storage, and the remaining reductions still use numpy.
+            hb = (donor & acc_k) | (acceptor & don_k)
+            raw = _contacts.scores(np.require(D, np.float64, ["C", "A"]),
+                                   np.require(xk, np.float64, ["C", "A"]),
+                                   np.require(rk, np.float64, ["C", "A"]),
+                                   hop <= max_hop, hb, dum_k, acceptor, HB_MAX,
+                                   -BUMP_W if bumps_only else HB_W, BUMP_W)
+            return np.frombuffer(raw, dtype=np.float64)
         out = np.zeros(len(D))
         inter = hop > max_hop
         if not acceptor:

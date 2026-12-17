@@ -3,7 +3,7 @@
 # Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
 # terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
-"""Build optional CPU helpers for particle spectra and MRC statistics."""
+"""Build optional generator, MRC statistics, contact and projection helpers on supported hosts."""
 import platform
 import sys
 

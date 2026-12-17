@@ -1000,36 +1000,47 @@ def _writable_pixels(data: np.ndarray, dtype: np.dtype | type | None) -> np.ndar
 _READ_TILE_BYTES = 32 << 20
 
 
-def _parallel_pixels(f: MrcObject) -> np.ndarray | None:
-    """Read disjoint byte ranges from the same open file into owned RAM."""
+def _read_pixels(
+    f: MrcObject,
+    *, alloc: Callable | None = None, workers: int = 8, buffer_size: int | None = None,
+) -> np.ndarray | None:
+    """Read plain MRC pixels into owned RAM or a movie worker's output buffer.
+
+    The library handles compression, padding and malformed headers. A sequential
+    movie reader already has the file in memory and needs only one readinto.
+    """
     import mrcfile
     from mrcfile.mrcfile import MrcFile
 
-    # Compressed streams and malformed or padded files need the library's
-    # own decoder, size checks and warnings. Positional reads never move
-    # the stream, so a short read can fall back to that same decoder.
-    if type(f) is not MrcFile or int(f.header.mode) != 2:
+    if buffer_size is None and type(f) is not MrcFile:
         return None
     stream = getattr(f, "_iostream", None)
     if stream is None or stream.tell() != f.header.nbytes + int(f.header.nsymbt):
         return None
     start = stream.tell()
-    fd = stream.fileno()
-    size = os.fstat(fd).st_size - start
-    if size < 2 * _READ_TILE_BYTES:
+    if buffer_size is None:
+        fd = stream.fileno()
+        buffer_size = os.fstat(fd).st_size
+    else:
+        workers = 1
+    size = buffer_size - start
+    if alloc is None and (size < 2 * _READ_TILE_BYTES or int(f.header.mode) != 2):
         return None
-    shape = mrcfile.utils.data_shape_from_header(f.header)
-    if len(shape) != 3 or min(shape) <= 0 or 4 * math.prod(map(int, shape)) != size:
+    try:
+        dtype = mrcfile.utils.data_dtype_from_header(f.header)
+        shape = mrcfile.utils.data_shape_from_header(f.header)
+    except ValueError:
         return None
-    dtype = mrcfile.utils.data_dtype_from_header(f.header)
-    if dtype != np.float32:
+    if len(shape) != 3 or min(shape) <= 0 or dtype.itemsize * math.prod(map(int, shape)) != size:
         return None
-    workers = min(8, size // _READ_TILE_BYTES)
+    if alloc is None and dtype != np.float32:
+        return None
+    workers = min(workers, size // _READ_TILE_BYTES) if hasattr(os, "preadv") else 1
     if hasattr(os, "sched_getaffinity"):
         workers = min(workers, len(os.sched_getaffinity(0)))
-    if workers < 2:
+    if workers < 2 and alloc is None:
         return None
-    data = np.empty(shape, dtype=dtype)
+    data = (np.empty if alloc is None else alloc)(shape, dtype)
     raw = memoryview(data).cast("B")
 
     def read_part(i: int) -> bool:
@@ -1040,10 +1051,16 @@ def _parallel_pixels(f: MrcObject) -> np.ndarray | None:
             # Some filesystems only support ordinary sequential reads.
             return False
 
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        if all(pool.map(read_part, range(workers))):
-            return data
-    return None
+    if workers >= 2:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            if all(pool.map(read_part, range(workers))):
+                return data
+        if alloc is None:
+            return None
+    # Positional reads leave the stream at the start of the pixels.
+    if stream.readinto(raw) != size:
+        raise EOFError("short MRC movie data block")
+    return data
 
 
 def read_mrc(path: str, cubic: bool = False):
@@ -1058,7 +1075,7 @@ def read_mrc(path: str, cubic: bool = False):
     delayed = hasattr(os, "preadv") and hasattr(MrcFile, "_read_data")
     with mrcfile.open(pathmap.native(path), permissive=True, header_only=delayed) as f:
         axes = mrc_axes(f.header)
-        raw = _parallel_pixels(f) if delayed else None
+        raw = _read_pixels(f) if delayed else None
         if raw is None:
             if delayed:
                 f._read_data()
