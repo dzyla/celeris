@@ -237,6 +237,20 @@ def register(kernel: Callable, multiply: Callable) -> None:
     except ImportError:
         libdevice = None
 
+    @kernel(do_not_specialize=["width", "count"])
+    def class_add_rows(
+        dst: 'tl.tensor', ids: 'tl.tensor', src: 'tl.tensor', width: 'tl.tensor', count: 'tl.tensor',
+        BLOCK: tl.constexpr,
+    ) -> None:
+        # The compact denominator visits each row once. Keep the FP32
+        # addition and avoid both an atomic and a full gathered copy.
+        i = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
+        valid = i < count
+        row = tl.load(ids + i // width, valid, 0)
+        pos = row * width + i % width
+        value = tl.load(src + i, valid, 0.).to(tl.float32)
+        tl.store(dst + pos, tl.load(dst + pos, valid, 0.) + value, valid)
+
     @kernel(do_not_specialize=["n", "count"])
     def class_group_max(
         scores: 'tl.tensor', out: 'tl.tensor', n: 'tl.tensor', count: 'tl.tensor', G: tl.constexpr,

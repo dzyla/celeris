@@ -1862,6 +1862,9 @@ def _class_rows(y: torch.Tensor, phase: torch.Tensor, dtype: torch.dtype) -> tup
 
 def _add_class_rows(dst: torch.Tensor, dim: int, rows: torch.Tensor, update: torch.Tensor) -> None:
     """Gather only after the product finishes. Packed row indices are unique."""
+    if dim == 0 and gpu.uses_cuda(dst.device):
+        if splat.class_add_rows(dst, rows, update):
+            return
     dst.index_copy_(dim, rows, dst.index_select(dim, rows).add_(update))
 
 

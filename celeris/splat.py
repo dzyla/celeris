@@ -2020,6 +2020,20 @@ def holdout_update(
        subtract, 256, enable_fp_fusion=False)
 
 
+def class_add_rows(dst: torch.Tensor, rows: torch.Tensor, update: torch.Tensor) -> bool:
+    """Add packed denominator rows to unique destinations."""
+    if not (dst.ndim == 2 and rows.ndim == 1 and update.shape == (len(rows), dst.size(1))
+            and 2**23 <= update.numel() < 2**31 and _raw_inputs(dst, rows, update)
+            and dst.dtype == torch.float32 and rows.dtype == torch.long
+            and update.dtype in (torch.float16, torch.float32)
+            and gpu.sm80_or_newer(dst.device) and enabled(dst)):
+        return False
+    with gpu.optional_kernel("Class2D denominator accumulation"):
+        _launch_1d("class_add_rows", update.numel(), dst, rows, update, dst.size(1), update.numel(), block=512)
+        return True
+    return False
+
+
 def class_group_max(groups: torch.Tensor) -> torch.Tensor:
     """Maxima for the Class2D shortlist, preserving group and particle order."""
     rows, width, n, t = groups.shape
