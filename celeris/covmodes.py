@@ -115,43 +115,35 @@ def _kernel(b: int, G: int, dev) -> torch.Tensor:
     return torch.special.sinc(x) ** 2
 
 
+def _spectrum(U: torch.Tensor, G: int, grid_correct: bool, *, half: bool) -> torch.Tensor:
+    """Pad once in FFT order. Keep the nonnegative x axis unshifted for a real FFT."""
+    C, b = U.shape[:2]
+    if grid_correct:
+        k = _kernel(b, G, U.device)
+        U = U / (k[:, None, None] * k[None, :, None] * k[None, None, :])
+    pos = (torch.arange(b, device=U.device) - b // 2) % G
+    padded = U.new_zeros((C, G, G, G))
+    padded[:, pos[:, None, None], pos[None, :, None], pos[None, None, :]] = U
+    transform = torch.fft.rfftn if half else torch.fft.fftn
+    f = transform(padded, dim=(1, 2, 3), norm="forward")
+    del padded
+    return torch.fft.fftshift(f, dim=(1, 2) if half else (1, 2, 3)).mul_(b * (G // b) ** 3)
+
+
 def ft_stack(U: torch.Tensor, G: int, grid_correct: bool = True) -> torch.Tensor:
     """Real maps U (C, b, b, b) -> their spectra on the padded, centred grid as (2C, G, G, G) real / imaginary channels:
     abinitio.Volume.set_real for a stack, written with differentiable operations (the gradient of the moment fit is
     the adjoint of this and of the projection)."""
-    C, b = U.shape[0], U.shape[1]
-    dev = U.device
-    pad = G // b
-    if grid_correct:
-        k = _kernel(b, G, dev)
-        U = U / (k[:, None, None] * k[None, :, None] * k[None, None, :])
-    pos = (torch.arange(b, device=dev) - b // 2) % G
-    t = U.new_zeros((C, G, G, G))
-    t = t.index_put((torch.arange(C, device=dev)[:, None, None, None], pos[None, :, None, None],
-                     pos[None, None, :, None], pos[None, None, None, :]), U)
-    f = torch.fft.fftn(t, dim=(1, 2, 3), norm="forward")
-    f = torch.fft.fftshift(f, dim=(1, 2, 3)) * (b * pad ** 3)
-    return torch.stack([f.real, f.imag], 1).reshape(2 * C, G, G, G)
+    f = _spectrum(U, G, grid_correct, half=False)
+    return torch.stack([f.real, f.imag], 1).flatten(0, 1)
 
 
 def ft_half(U: torch.Tensor, G: int, grid_correct: bool = True) -> torch.Tensor:
     """ft_stack's spectra as the Hermitian half grid, channels last: (G, G, G // 2 + 1, 2C) float32, x >= 0 (index
     kx), y / z centred (index k + G / 2), the re / im of each map adjacent - half the memory, and each grid point's
     channels in one read (slices). Differentiable."""
-    C, b = U.shape[0], U.shape[1]
-    dev = U.device
-    pad = G // b
-    if grid_correct:
-        k = _kernel(b, G, dev)
-        U = U / (k[:, None, None] * k[None, :, None] * k[None, None, :])
-    pos = (torch.arange(b, device=dev) - b // 2) % G
-    t = U.new_zeros((C, G, G, G))
-    t = t.index_put((torch.arange(C, device=dev)[:, None, None, None], pos[None, :, None, None],
-                     pos[None, None, :, None], pos[None, None, None, :]), U)
-    f = torch.fft.rfftn(t, dim=(1, 2, 3), norm="forward")
-    del t
-    f = torch.fft.fftshift(f, dim=(1, 2)) * (b * pad ** 3)
-    return torch.view_as_real(f.permute(1, 2, 3, 0)).reshape(G, G, G // 2 + 1, 2 * C)
+    f = _spectrum(U, G, grid_correct, half=True)
+    return torch.view_as_real(f.movedim(0, -1)).flatten(-2)
 
 
 def _slices_torch(fth: torch.Tensor, A: torch.Tensor, kx: torch.Tensor, ky: torch.Tensor,
