@@ -152,3 +152,80 @@ def test_search_from_map_candidates_report_progress(tmp_path, monkeypatch):
     assert calls == [10, 10, 10, 5] and A.shape == (n, 3, 3) and t.shape == (n, 2)
     assert d["loop"]["label"].startswith("global search") and d["loop"]["it"] == n and d["loop"]["n"] == n
     assert any("10 of 35 done" in x and "left" in x for x in lines), lines
+
+
+def test_working_beats_a_log_line_and_counts_the_time_left_down(tmp_path, monkeypatch):
+    """A stretch without a loop (progress.working) logs every beat and rewrites progress.json; the loop's time left
+    in the file counts down with the beats, not back to the value it had when the loop last reported."""
+    path = str(tmp_path / "progress.json")
+    progress.begin(path)
+    try:
+        progress.stages([("fit", "Fit")])
+        progress.stage("fit")
+        st = progress.Steps(10, "steps")
+        st.t0 -= 40.0
+        st(4)                                               # 60 s left as of now
+        lines = []
+        stamps = []
+        with progress.working(lines.append, "fitting the gain", "[gain]", every=0.05) as w:
+            w.text = "making the gain"
+            time.sleep(0.4)
+            d = json.load(open(path, encoding="utf-8"))
+            stamps.append((d["t"], d["loop"]["left"]))
+        assert len(lines) >= 3 and all(x.startswith("[gain] still making the gain") for x in lines)
+        assert stamps[0][1] < 60 and "at" not in d["loop"]
+        assert progress.current() == "fit" and progress.has_stage("fit") and not progress.has_stage("x")
+    finally:
+        progress.end()
+
+
+def test_prior_and_rebase_give_the_whole_job_time_left(tmp_path):
+    """The micrograph stage's prior (earlier jobs' seconds a movie) counts in the whole job's time left while the
+    gain is read and fitted, and replaces the loop's pace until it is known; a loop's pace counts from rebase (the
+    first step carried the start-up)."""
+    progress.begin(str(tmp_path / "progress.json"))
+    try:
+        progress.stages([("read", "Read"), ("fit", "Fit", ("read", 0.1)), ("movies", "Micrographs")])
+        progress.stage("read")
+        st = progress.Steps(10, "movies read", last=True)
+        st.t0 -= 40.0
+        st(4)                                               # 60 s left in the reading
+        assert progress.estimate() is None                  # the micrographs' cost is not known
+        progress.prior("movies", 200.0)
+        tot = progress.estimate()                           # 60 s + fit 0.1 x 100 s + 200 s
+        assert tot is not None and 265 < tot < 275
+        progress._st["t_stage"] -= 100.0                    # (the reading took 100 s of the stage's time)
+        progress.stage("fit")                               # no loop yet: the fit's share of the reading's time
+        d0 = progress.estimate()
+        assert d0 is not None and 205 < d0 < 215            # 0.1 x ~100 s + the micrographs' 200 s
+        st2 = progress.Steps(3, "fitting", last=True)       # pace not known yet: still that
+        assert st2.left is None and progress.estimate() is not None
+        progress.stage("movies")                            # no loop yet, a prior: the stage's expected time
+        d = progress.estimate()
+        assert d is not None and 195 < d <= 200
+        mic = progress.Steps(20, "micrographs", last=True)
+        mic.t0 -= 49.0
+        mic(1)
+        assert mic.left is not None and mic.left > 500      # (the start-up read into the pace: 47 s a movie)
+        mic.rebase(1)
+        mic(2)
+        assert mic.left is None or mic.left < 500           # counts from the rebase: nothing slow to extrapolate
+        assert mic.left is None or mic.base == 1
+    finally:
+        progress.end()
+    progress.prior("x", None)                               # outside a job: nothing happens
+
+
+def test_motion_prior_from_earlier_jobs_with_the_same_settings(tmp_path):
+    from celeris import pipeline as pl
+    from celeris.project import Project
+    prj = Project(str(tmp_path / "p"))
+    prm = dict(patches=0, ctf="none", bin=1.0, dose_weight=True, gpus="auto", junk_mask="off", figures="none")
+    old = prj.new_job("MotionCtf", dict(prm), [], "a")
+    other = prj.new_job("MotionCtf", dict(prm, patches=5), [], "b")
+    new = prj.new_job("MotionCtf", dict(prm), [], "c")
+    prj.set_status(old, "finished", {"per_movie_s": 4.0})
+    prj.set_status(other, "finished", {"per_movie_s": 40.0})   # (patches differ: not a basis)
+    assert pl.motion_prior(prj, new, list(range(100))) == 400.0
+    alone = Project(str(tmp_path / "q"))
+    assert pl.motion_prior(alone, alone.new_job("MotionCtf", dict(prm), [], "x"), list(range(10))) is None

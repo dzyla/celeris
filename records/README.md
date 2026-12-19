@@ -79,6 +79,7 @@ The page large-refine-speed holds its values itself.
 | abinitio-robust | initial-model start on 17 held-out cases | abinitio-robust |
 | e4-matched-geometry | model refinement against Phenix at matched geometry; from predictions | e4-matched-geometry, e4-matched-geometry-armA, e4-matched-geometry-prereg |
 | e4-matched-geometry-rc2 | the same at this release's RefineModel defaults (restraint sigmas the measured spread, trial angle limit 0.8°), Phenix arms as above | e4-matched-geometry-rc2-2026-12-14, e4-matched-geometry-rc2-calibration-2026-12-14 |
+| e4-servalcat-matched-geometry | the same 16 half-map cases against Servalcat 0.4.142 at both programs' defaults and at Servalcat's geometry (post hoc) | e4-servalcat-matched-geometry |
 | interop-roundtrip | import and export round trips (RELION, cryoSPARC) | interop-roundtrip-c03, interop-roundtrip-i01-2d, interop-roundtrip-i01-3d |
 | multigpu-determinism | one GPU against two | multigpu-determinism-case_A, -case_B, -case_A-ref_g1b, -case_B-ref_g1b |
 | gpu-scaling | GPU set-ups and backends | gpu-scaling, arm64-gb10 |

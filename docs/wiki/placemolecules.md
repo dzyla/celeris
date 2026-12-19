@@ -65,8 +65,9 @@ tomogram's and the map's voxel sizes) and sampled at $M_i^{T}(x - X_i)$:
 $$\rho_i = \mathrm{corr}\left(-T(x),\ V(M_i^{T}(x - X_i))\right)$$
 
 with the tomogram $T$ inverted (dense matter is dark in it) and $V$ the map. The controls use the same positions with
-uniformly random rotations, and the same rotations at random positions at the particles' depths. The job reports the
-median $\rho$ at the poses and in each control, and $z = (\bar\rho - \bar\rho_{rot}) / \sigma_{rot}$, the difference of
+uniformly random rotations, the same rotations at random positions at the particles' depths, and the same positions
+with each rotation transposed (a convention error that still draws a plausible picture). The job reports the median $\rho$ at the poses and
+in each control, the share of poses above the 95th percentile of the random-rotation values, and $z = (\bar\rho - \bar\rho_{rot}) / \sigma_{rot}$, the difference of
 the mean correlations at the poses and at random rotations in units of the spread $\sigma_{rot}$ of single
 random-rotation values. $z$ is an effect size per pose, not a significance level. A type with $z < 2$ is flagged as not
 better than random rotations.

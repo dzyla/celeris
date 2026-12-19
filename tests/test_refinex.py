@@ -118,14 +118,18 @@ def test_one_half_reference_never_reaches_the_other(setup):
     _close_fsc(f1[0], f_ref)
 
 
-@pytest.mark.parametrize('center_a', [0.0, 16.0])
-def test_denmod_references_run_and_fsc_is_the_images(setup, center_a):
+def test_denmod_references_run_and_fsc_is_the_images(setup):
     """RefineX in a refinement: the hook runs every iteration below from_a (from the second: the first aligns against
-    the start map), and the FSC returned is the half reconstructions' (not the modified references')."""
-    from celeris.denmod import DensityModifySettings, reference_prior
-    hook = reference_prior(DensityModifySettings(local_center_a=center_a), from_a=100.0, log=lambda *a: None)
+    the start map), each half modified from its own map (its own noise sample at the global per-shell level), and the
+    FSC returned is the half reconstructions' (not the modified references')."""
+    from celeris.denmod import reference_prior
+    hook = reference_prior(from_a=100.0, log=lambda *a: None)
     (maps, A, t, _, f, res, vols), _ = _run(setup, n_iter=2, ref_prior=hook)
-    assert len(hook.history) == 1 and all(h["cross_validated_a"] > 0 for h in hook.history)
+    assert len(hook.history) == 1
+    rec = hook.history[0]
+    assert rec["estimator"] == "within-half (fscadd)" and "cross_validated_a" not in rec and len(rec["halves"]) == 2
+    assert all(h["applied"] and h["own_resolution_a"] > 0 and h["noise"] == "own particles split"
+               and h.get("noise_level_window") == "sphere" for h in rec["halves"]), rec
     clf = setup[0]
     b = clf.bmax
     sphere = ab.fsc_sphere(b, ab.mask_diameter(clf), clf.box_a / b, gpu.default())     # no solvent mask: the corrected sphere
@@ -159,9 +163,21 @@ def test_local_reg_each_half_from_its_own_map(setup, monkeypatch):
     _close_fsc(f[0], f_ref)
 
 
+def test_reference_prior_takes_only_the_measured_settings():
+    from dataclasses import replace
+
+    from celeris.denmod import REFERENCE_SETTINGS, DensityModifySettings, reference_prior
+    reference_prior(REFERENCE_SETTINGS, log=lambda *a: None)
+    for bad in (DensityModifySettings(), replace(REFERENCE_SETTINGS, local_center_a=16.0),
+                replace(REFERENCE_SETTINGS, prior="library")):
+        with pytest.raises(ValueError):
+            reference_prior(bad, log=lambda *a: None)
+
+
 def test_denmod_references_with_local_reg(setup, monkeypatch):
     """RefineX with local_reg: the gains measured on the raw half (h) and applied to the modified map (x), with the
-    modified map's per-shell weights; the mask-weighted references run; the FSC is the half reconstructions'."""
+    modified map's per-shell weights (the images' SNR + its own gain); the mask-weighted references run; the FSC is the
+    half reconstructions'."""
     from celeris import localreg
     from celeris.denmod import reference_prior
     seen = []

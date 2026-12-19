@@ -85,6 +85,7 @@ class DeepPickSettings:
     min_dist_frac: float = 0.5          # x diameter: picks closer than this keep only the best (as Pick)
     max_std: float = 2.0                # contamination filters (picking.select): local standard deviation ...
     max_mean: float = 3.0               # ... and large-scale mean, in micrograph standard deviations
+    pick_on_carbon: bool = False        # keep picks on the carbon film (a sample that adsorbs to it), as Pick's
     region_filter: bool = True          # regions.py: leave out candidates off pickable ice, as Pick's (column "region")
     dark: bool = True                   # particles darker than the background (cryo); False for negative stain
     seed: int = 0                       # random seed of the training (same seed, same picker)
@@ -174,8 +175,12 @@ UI = dict(
         "carry_negatives": dict(label="Keep earlier rejected classes", help="Retraining a picker from a 2D selection of "
                                 "its picks: the particles of classes rejected in its earlier rounds stay examples of what "
                                 "to avoid, not only those of this selection.", level="advanced", section="Training"),
+        "pick_on_carbon": dict(label="Keep picks on carbon", help="For a sample that sticks to the carbon film. Off: "
+                               "picks on the carbon beyond the edge of a hole are left out.", level="advanced",
+                               section="Picks"),
         "region_filter": dict(label="Leave out picks off ice", help="Use the region map (ice, film, thick, edge, "
-                              "contamination) to leave out picks on non-ice.", level="advanced", section="Picks"),
+                              "contamination) to leave out picks on ice crystals, edges, the carbon beyond a hole and "
+                              "other non-ice.", level="advanced", section="Picks"),
         "train_micrographs": dict(label="Training micrographs", help="Train on at most this many of the micrographs "
                                   "that hold good particles. 0: all.", level="advanced", section="Training"),
         "steps": dict(label="Training steps", help="More steps fit the particles more closely (and take longer); 0 = "
@@ -949,7 +954,8 @@ def run_deeppick(project: Project, job, log=print) -> dict:
         cols = dict(xy_a=c.xy_a, score=c.score, local_std=c.local_std, local_mean=c.local_mean, inside=inside,
                     auto_th=np.full(len(c.score), auto, np.float32))
         rm = rg.region_map(raw.to(dev_), apix, dark=dark)          # the region map for the page's overlay, always
-        cols["region"] = rm.ice_margin(c.xy_a, 0.5 * diam)
+        from .junkpicks import region_column         # (P(ice), 0 on a crystal, an edge or the carbon film: as Pick's)
+        cols["region"] = region_column(rm, raw.to(dev_), apix, c.xy_a, c.score, keep, diam, dark, on_carbon=s.pick_on_carbon)
         save_regions(job.per_movie("Regions", project.movie(m), ".npz"), rm.compact())
         if lim > 0:                                  # the job's limit (region_min; default regions.MIN_ICE)
             keep &= cols["region"] >= lim

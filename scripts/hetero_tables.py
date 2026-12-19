@@ -10,7 +10,7 @@
 import json
 import sys
 
-ORDER = ("C-class3d", "C-class3d-v20", "R-noalign", "S-class3d", "C-hetero", "C-hetero-041", "C-hetero-from-v20", "R-align", "S-hetero")
+ORDER = ("C-class3d", "C-class3d-v20", "R-noalign", "S-class3d", "C-hetero", "C-hetero-auto", "C-hetero-from-v20", "R-align", "S-hetero")
 CASES = ("m1", "m2", "m3", "m4", "e10076", "h1", "h2", "m0")
 
 

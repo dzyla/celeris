@@ -375,7 +375,9 @@ def test_dashboard_preset_endpoints(tmp_path):
     assert d["last"] is None and "CTF better than 6 Å" in [p["name"] for p in d["presets"]]
     v = c.post("/api/project/presets/values", headers=H, json=dict(type="Curate", name="CTF better than 6 Å")).json()
     assert v["values"] == dict(max_ctf_fit_a=6.0, mode="auto")
-    form = {f["name"]: str(f["default"]) for f in jobspec.schema(SPECS["Curate"].settings)}
+    # Empty optional numeric limits are blank in the form, not the literal text "None".
+    form = {f["name"]: "" if f["default"] is None else str(f["default"])
+            for f in jobspec.schema(SPECS["Curate"].settings)}
     form.update(max_ctf_fit_a="5", motion_outliers=True)
     r = c.post("/api/project/presets/save", headers=H, json=dict(type="Curate", name="tight", description="d",
                                                                     settings=form, scope="user"))

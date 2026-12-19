@@ -41,7 +41,7 @@ from .jobinputs_core import (  # noqa: F401
     _check_alignment, _check_tilt_link, _check_tomogram_copy, STATE_CHECKS, _a, _instead, PREMULTIPLIED_READERS,
     _premultiply_refusal, input_refusal, LEGACY_REFERENCE_KEYS, REFERENCE_SETTINGS, _REF_KEYS, reference_keys,
     names_job, parse_ref, subset_ref, ref_list, images_of, poses_of, DRAW_FIXED, ab_drew, _im_class_filter,
-    _drawn_fixed, drawn_uids, drawn_from, drawn_select, make_drawn, refinement_behind, resolve_particles, join_list,
+    _drawn_fixed, drawn_uids, model_input_scope, drawn_from, drawn_select, make_drawn, refinement_behind, resolve_particles, join_list,
     _fields, _truthy, _class_list, _f, resolution, _geometry, _ang, _empty, _uids, _filaments, selection_origin
 )
 from .jobinputs_apply import (  # noqa: F401
@@ -562,7 +562,8 @@ def suggest_next(project: Project, ref, summaries: dict | None = None, limit: in
         add("DeepPick", {"micrographs": j.id}, "pick with the general learned model, nothing to train: give the particle "
             "diameter")
         add("ManualPick", {"micrographs": j.id}, "pick a few micrographs by hand to train a picker on")
-        if s.get("phase_plate_hint") or j.params.get("phase_shift"):     # (failed fits that a phase shift fits:
+        from .pipeline_settings import given_phase
+        if s.get("phase_plate_hint") or given_phase(j.params):     # (failed fits that a phase shift fits:
             add("RefitCtf", {"micrographs": j.id}, "fit the CTF again with each micrograph's phase-plate shift "   # a hint;
                 "(phase_plate fit): motion correction is kept, no movie is read",    # imported shifts: refit only so)
                 settings={"phase_plate": "fit"})

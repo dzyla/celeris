@@ -73,7 +73,10 @@ beta 0.33 / 0.38 / 0.46, scFv 0.32 / 0.38 / 0.44, receptor 0.11 / 0.22 / 0.21: t
 well-ordered soluble chains.
 Time per call on an idle RTX 4500 Ada (median of 5): box 256 (HCN1) 1.36 -> 1.61 s, the refinement hook's lean call
 1.04 -> 1.28 s; box 240 (CB1) 1.06 -> 1.29 s, lean 0.79 -> 1.02 s; peak GPU memory 1.74 -> 1.92 / 1.43 -> 1.58 GiB.
-In refinement (reference_prior, Refine3D preset Membrane or flexible = nu + ref_denmod + particle_scale + marginalize 4,
+In refinement (reference_prior) the estimator is refdenmod.refine_half: each half from its own data, the noise level
+from the global per-shell FSC, no combination against the other half (its numbers in refdenmod's docstring). The
+measurements in this paragraph are of this module's density_modify run inside the refinement on both halves, the
+estimator used there before (Refine3D preset Membrane or flexible = nu + ref_denmod + particle_scale + marginalize 4,
 from a map alone, pad 2; map-model FSC in the model mask after FitModel docking, scripts/mapquality_eval.py): HCN1 39k
 (5U6O, 4.5-3.6 A) 0.6107 / 0.6106 (two runs) -> 0.6211 / 0.6228, 3.983 -> 3.944 / 3.940 A (interpolated); CB1 91k
 (6N4B, 4.5-3.6 A) 0.5378 / 0.5379 -> 0.5582 / 0.5567, 3.893 -> 3.888 / 3.857 A; beta-gal 153k (EMPIAR-10204, 6CVM,
@@ -129,7 +132,8 @@ aldolase / AcrB / Hb / GroEL / catalase 0.342 -> 0.499 / 0.437 -> 0.444 / 0.179 
 -> 0.427 (Phenix 0.474 / 0.474 / 0.203 / 0.270 / 0.427); 15 dev entries all >= before. Neutral or worse: cycles 2 / 3,
 target_gain > 1, target_local / band_levels (+-0.005), local_scale_a 4 / 6 (one entry down), protein_extend_a 3 (phantom
 0.869 -> 0.754), fixed +-5 / +-10 smoothing. Hb Q stays -0.011 vs the input map (before -0.015, Phenix -0.013).
-reference_prior keeps REFERENCE_SETTINGS (the measured fast path); 3 candidates cost ~3x one call.
+reference_prior accepts only the measured REFERENCE_SETTINGS (refdenmod.MEASURED_SETTINGS); its estimator is
+refdenmod.refine_half (one half, its own data), not density_modify. 3 candidates cost ~3x one call.
 """
 from __future__ import annotations
 
@@ -642,9 +646,9 @@ def _place_target(target, z: torch.Tensor, inside: torch.Tensor, sz, k: int = 3)
 MIN_PROTEIN_VOXELS = 1000    # modify(): fewer voxels in a half's protein mask -> that half is left unmodified
 
 
-def modify(x: torch.Tensor, noise: torch.Tensor, mask: torch.Tensor, k: int = 3, apix: float = 1.0,
+def modify(x: torch.Tensor, noise: torch.Tensor | None, mask: torch.Tensor, k: int = 3, apix: float = 1.0,
            scale_a: float = 0.0, scale_floor: float = 0.1, center_a: float = 0.0,
-           target=None) -> tuple[torch.Tensor, dict]:
+           target=None, sigma: tuple | None = None) -> tuple[torch.Tensor, dict]:
     """The modified map of x (one half map, filtered): posterior means under a protein prior inside the mask and a
     solvent prior outside, blended by the soft mask. noise: a map of x's noise (to measure its spread). scale_a > 0:
     inside the protein the prior is on x / s, s = local_scale (window sd scale_a A), with each voxel's noise sp / s,
@@ -653,7 +657,9 @@ def modify(x: torch.Tensor, noise: torch.Tensor, mask: torch.Tensor, k: int = 3,
     that mean. Measure residual noise after the same linear subtraction; the solvent prior stays on x.
     target: a standardised (mean 0, sd 1) noise-free mixture (pi, mu, v) for the protein (library_prior): put on the
     half's own deconvolved signal mean and sd instead of a mixture fitted to the half's values; or a list of
-    (mixture, weight map) pairs: each region's posterior mean under its own mixture, blended by the weights."""
+    (mixture, weight map) pairs: each region's posterior mean under its own mixture, blended by the weights.
+    sigma: (protein, solvent) noise sd given instead of measured from `noise` (None then; refdenmod: the half's own
+    noise model; not with center_a)."""
     inside, outside = mask >= 0.5, mask <= 0.02
     if int(inside.sum()) < MIN_PROTEIN_VOXELS:     # no protein found in this half (e.g. no signal at all): nothing to
         # fit a protein prior to - the half is left as it is, so its cross-validated FSC is the input's
@@ -661,8 +667,13 @@ def modify(x: torch.Tensor, noise: torch.Tensor, mask: torch.Tensor, k: int = 3,
                                sigma_signal_protein=float("nan"), prior=[],
                                unmodified=f"no protein region ({int(inside.sum())} voxels in the half's protein "
                                           f"mask, fewer than {MIN_PROTEIN_VOXELS}): left unmodified")
-    sp = float(noise[inside].std())
-    ss = float(noise[outside].std()) if bool(outside.any()) else sp
+    if sigma is not None:
+        if center_a > 0:
+            raise ValueError("modify: sigma with center_a > 0 (the residual's noise needs the noise map)")
+        sp, ss = float(sigma[0]), float(sigma[1])
+    else:
+        sp = float(noise[inside].std())
+        ss = float(noise[outside].std()) if bool(outside.any()) else sp
     center, xp = None, x
     if center_a > 0:
         den = _gauss(mask, apix, center_a).clamp_min(1e-3)
@@ -1350,65 +1361,232 @@ REFERENCE_SETTINGS = DensityModifySettings(prior="self", adaptive_stats=False, r
                                            extrapolate=False, extrapolate_filter=False, final_filter_extend=False,
                                            protein_mass_kda=0.0, aniso_prior=False, box_margin_a=0.0,
                                            target_envelope_a=2.5)
-# (the hook keeps the settings measured in refinement; the job's defaults differ from them)
+# (the settings the in-loop hook was measured with; refdenmod.MEASURED_SETTINGS holds them field by field: the only
+# DensityModifySettings reference_prior accepts)
+REFERENCE_CONTEXT = ("stage", "res", "apix", "box_a", "k_al", "diameter_a", "fixed_mask", "within", "level_window",
+                     "var_map", "body", "cls", "round", "noise")   # what the in-loop estimator of one half may read of the caller's context
+                                                # (noise: h -> half h's own noise realisation, its particles split)
+
+
 def reference_prior(s: DensityModifySettings | None = None, from_a: float = 6.0, stage: str = "half",
-                    strength: float = 1.0, weight: str = "cv", log=print):
-    """A refine_particles ref_prior hook ("RefineX", Refine3D ref_denmod): every iteration once the refinement is finer
-    than from_a, the two maps of `stage` ("half": the solved half maps) density-
-    modified by density_modify in the refinement's mask, each half from its own map (the per-shell weights and noise
-    levels from both, as the FSC weighting's), and each half's reference = its modified map (moved `strength` of the
-    way from the input), weighted by the cross-validated FSC instead of the images' FSC (weight "images": by the
-    images' FSC, as the input would be). Only the references change:
-    the reconstructions, their FSC and the reported resolution are the images' as always. hook.history: per iteration
-    the input / cross-validated FSC 0.143 and the seconds. Default settings: REFERENCE_SETTINGS (the fast path as it
-    was measured in refinement; the job's library / auto prior is not tested there yet)."""
-    if s is None:
-        s = REFERENCE_SETTINGS
+                    strength: float = 1.0, log=print):
+    """A refine_particles ref_prior hook ("RefineX", ref_denmod of Refine3D / LocalRefine / HeteroRefine / MultiBody /
+    TomoRefine3D): every application once the refinement is finer than from_a (the images' FSC 0.143), each half's map
+    of `stage` ("half": the solved half maps) density-modified from that half's own data (refdenmod.refine_half: its
+    own noise sample from two groups of its own particles, its own masks, prefilter and Stein-corrected combination),
+    the sample's level per Fourier shell raised to the global gold-standard noise level of that half, (1 - FSC_k) x its
+    own power in the particle sphere (a focus job: its focus region; refdenmod.fsc_noise_levels - one number per shell
+    from the two halves' FSC, never a fit of one half's map against the other), and each half's reference = its
+    modified map (moved `strength` of the way from the input), weighted per shell by the images' SNR plus the
+    modification's own additive SNR gain (refdenmod: odds(q) - odds(q_in)). Only the references change: the
+    reconstructions, their FSC and the reported resolution are the images' as always.
+    hook.apply(maps, it, ctx) (abinitio._apply_ref_prior uses it): both halves of one application, each from its own
+    map and REFERENCE_CONTEXT, one hook.history record per application (iteration, labels, per half: applied or the
+    reason it was not, its own resolution, B, combined shells, the noise level's per-shell factor, seconds); nothing is
+    kept between applications. hook(x, h, it, ctx): one half the same way without the global level (direct callers).
+    s: None or the measured settings (refdenmod.MEASURED_SETTINGS) - anything else raises ValueError here, before any
+    refinement runs."""
+    import os
+    from . import refdenmod as rdm
+    rdm.check_settings(s)
+    if os.environ.get("CELERIS_REF_DENMOD_PRIOR", "").strip():
+        raise ValueError("CELERIS_REF_DENMOD_PRIOR is retired: the in-loop density modification has one measured "
+                         "configuration (unset the variable)")
+    if stage != "half":
+        raise ValueError(f"ref_denmod stage {stage!r}: only 'half'")
+    from_a, strength = float(from_a), float(strength)
+    if not (math.isfinite(from_a) and from_a > 0):
+        raise ValueError(f"ref_denmod_from_a {from_a!r} must be a positive resolution (A)")
+    if not (math.isfinite(strength) and 0.0 <= strength <= 1.0):
+        raise ValueError(f"ref_denmod_strength {strength!r} must be within 0 - 1")
+
+    def gate(ctx) -> bool:
+        return ctx.get("stage") == stage and float(ctx["res"]) <= from_a
+
+    def own(ctx) -> dict:
+        return {k: ctx[k] for k in REFERENCE_CONTEXT if k in ctx}
+
+    def sample(h, c):
+        """Half h's own noise sample at the global level: (z or None, why not, the level's factor)."""
+        z, why = None, None
+        if callable(c.get("noise")):
+            try:
+                z = c["noise"](h)
+            except rdm.Bypass as e:
+                why = str(e)
+            except gpu.OutOfMemoryError:
+                gpu.empty_cache()
+                why = "out of GPU memory for the half's own noise sample"
+        level = None
+        if torch.is_tensor(z) and c.get("_levels") is not None:
+            lv_, win_ = c["_levels"]
+            fs_ = getattr(z, "filled_share", None)
+            z, level = rdm.scale_sample_to_level(z, lv_[h], win_)
+            if fs_ is not None:
+                z.filled_share = fs_
+        return z, why, level
+
+    def one(x, h, it, c, pre=None):
+        seed = rdm.stream_seed(stage, int(it), int(h), c.get("body"), c.get("cls"), c.get("round"))
+        if isinstance(pre, BaseException):
+            raise pre
+        z, why, level = sample(h, c) if pre is None else pre
+        u, info = rdm.refine_half(x, float(c["apix"]), c.get("diameter_a"), fixed_mask=c.get("fixed_mask"),
+                                  within=c.get("within"), var_map=c.get("var_map"), strength=strength, seed=seed,
+                                  noise_sample=z, log=log)
+        if level is not None:
+            info["noise_level_factor"] = level
+            info["noise_level_window"] = c.get("_lsrc")
+        if torch.is_tensor(z) and getattr(z, "filled_share", None) is not None:
+            info["noise_one_group_share"] = round(float(z.filled_share), 4)     # (refdenmod.combine_groups' fill)
+        if why:
+            info["noise_sample"] = f"not made ({why}): the half's noise outside the particle"
+        return u, info
+
+    def curve(fsc, add):
+        """The weight of a modified half per shell: SNR = the images' f / (1 - f) + `strength` x the modification's
+        additive own SNR gain, where f > 0.02 (elsewhere the images' value as it is); never below the images' own value
+        (f above the 0.999 clamp of the odds stays as it is)."""
+        if fsc is None or add is None:
+            return fsc
+        f = torch.as_tensor(fsc).float()
+        a_ = torch.zeros_like(f)
+        k = min(len(f), len(add))
+        a_[:k] = strength * torch.as_tensor(add[:k], dtype=f.dtype, device=f.device)
+        fc = f.clamp(0, 0.999)
+        s_ = fc / (1 - fc) + a_
+        out = torch.where((f > 0.02) & (a_ > 0), torch.maximum(s_ / (1 + s_), f), f)
+        from .abinitio import keep_fsc_info
+        return keep_fsc_info(out, fsc)
+
+    def _record(h, u, info):
+        add = info.pop("snr_add", None)
+        if add:
+            info["snr_add_max"] = round(max(add), 4)
+        return u, dict(half=h + 1, applied=True, _add=add, **info)
+
+    def attempt(x, h, it, c, pre=None) -> tuple:
+        try:
+            u, info = one(x, h, it, c, pre)
+            return _record(h, u, info)
+        except rdm.Bypass as e:
+            reason = str(e)
+        except gpu.OutOfMemoryError:
+            gpu.empty_cache()
+            reason = "out of GPU memory"
+        return None, dict(half=h + 1, applied=False, reason=reason)
+
+    def _both_at_once(maps, it, c):
+        """Both halves' estimates at once (each its own data, its own side stream; the noise samples first, one
+        after the other, as they would be made): [(u, record)] per half, or None when not both fit on the GPU (then
+        one after the other). The same numbers either way."""
         import os
-        if os.environ.get("CELERIS_REF_DENMOD_PRIOR", "").strip().lower() == "library":     # research knob (in-loop
-            from dataclasses import replace     # test of the library prior; no job records it): one candidate
-            s = replace(REFERENCE_SETTINGS, prior="library", target_ratio=0.8, target_envelope_a=3.5,
-                        adaptive_stats=True, reach_ratio=0.8)
-            log("[3d] density-modified references: library prior (CELERIS_REF_DENMOD_PRIOR, research)")
-    memo = {}
+        from concurrent.futures import ThreadPoolExecutor
+        dev = maps[0].device
+        if os.environ.get("CELERIS_REFDENMOD_PARALLEL", "1") == "0" or len(maps) != 2 or not gpu.is_gpu(dev):
+            return None
+        from .abinitio import _free
+        need = 2 * (rdm.BYTES_PER_VOXEL * float(maps[0].shape[0]) ** 3 + rdm.BYTES_FIXED)
+        if _free(dev) < need:
+            return None
+        pre = []
+        for h in (0, 1):
+            try:
+                pre.append(sample(h, c))
+            except (rdm.Bypass, gpu.OutOfMemoryError) as e:
+                pre.append(e)
+        streams = [gpu.stream(dev), gpu.stream(dev)]
+        main = gpu.current_stream(dev)
+
+        def run(h):
+            with gpu.use(dev), gpu.on_stream(streams[h]):
+                if main is not None and streams[h] is not None:
+                    streams[h].wait_stream(main)
+                try:
+                    r = ("ok", one(maps[h], h, it, c, pre[h]))
+                except rdm.Bypass as e:
+                    r = ("bypass", str(e))
+                except gpu.OutOfMemoryError:
+                    r = ("oom", None)
+                if streams[h] is not None:
+                    streams[h].synchronize()
+                return r
+        from . import abinitio as ab_
+        ab_._PARALLEL[0] += 1           # (no cached block released while the other half's kernels may use it)
+        try:
+            with ThreadPoolExecutor(2) as ex:
+                got = list(ex.map(run, (0, 1)))
+        finally:
+            ab_._PARALLEL[0] -= 1
+        res = []
+        for h, (k, v) in enumerate(got):
+            if k == "ok":
+                res.append(_record(h, *v))
+            elif k == "bypass":
+                res.append((None, dict(half=h + 1, applied=False, reason=v)))
+            else:                       # out of memory beside the other half: this half again alone, as before
+                gpu.empty_cache()       # (its noise sample made again when the one made before was an out-of-memory)
+                res.append(attempt(maps[h], h, it, c, None if isinstance(pre[h], BaseException) else pre[h]))
+        hook.parallel_runs += 1
+        return res
+
+    def apply(maps, it, ctx):
+        """(abinitio._apply_ref_prior) -> (maps, weights, changed): each half from its own map and own(ctx), the noise
+        level from the two halves' global per-shell FSC; weights the curve above for a modified half, None for one left
+        as it is."""
+        if not gate(ctx):
+            return list(maps), [None, None], False
+        t0 = time.perf_counter()
+        c = own(ctx)
+        if c.get("diameter_a"):
+            # the window of the per-shell level: the caller's level window (LocalRefine: its focus mask, in both mask
+            # modes), else a dynamic focus (`within`), else the particle sphere
+            w_ = c.get("level_window") if torch.is_tensor(c.get("level_window")) else c.get("within")
+            focus = torch.is_tensor(w_) and tuple(w_.shape) == tuple(maps[0].shape)
+            try:
+                lv_ = rdm.fsc_noise_levels(maps, float(c["diameter_a"]) / float(c["apix"]), window=w_ if focus else None)
+            except gpu.OutOfMemoryError:        # (both halves left as they are, as a half's own step that runs out)
+                gpu.empty_cache()
+                halves = [dict(half=h + 1, applied=False, reason="out of GPU memory for the noise level") for h in (0, 1)]
+                hook.history.append(dict(it=int(it), stage=stage, res_a=round(float(ctx["res"]), 3),
+                                         estimator="within-half (fscadd)", halves=halves,
+                                         seconds=round(time.perf_counter() - t0, 2)))
+                log("[3d] density-modified references: out of GPU memory for the noise level - both halves as they are")
+                return list(maps), [None, None], False
+            c = dict(c, _levels=lv_, _lsrc="focus" if focus else "sphere")
+        done = _both_at_once(maps, it, c)
+        out, wts, halves = [], [], []
+        for h, x in enumerate(maps):
+            u, r = done[h] if done else attempt(x, h, it, c)
+            out.append(x if u is None else u)
+            wts.append(None if u is None else curve(ctx.get("fsc"), r.pop("_add", None)))
+            halves.append(r)
+        rec = dict(it=int(it), stage=stage, res_a=round(float(ctx["res"]), 3), estimator="within-half (fscadd)",
+                   halves=halves, seconds=round(time.perf_counter() - t0, 2))
+        rec.update({k: ctx[k] for k in ("body", "cls", "round") if ctx.get(k) is not None})
+        hook.history.append(rec)
+        lab = "".join(f" {k} {ctx[k]}" for k in ("body", "cls") if ctx.get(k) is not None)
+        log(f"[3d] density-modified references ({stage}{lab}, each half from its own map): " + "; ".join(
+            (f"half {r['half']} own resolution {r['own_resolution_a']:.2f} A, {sum(r['shells_combined'].values())} "
+             f"shells combined" if r["applied"] else f"half {r['half']} as it is ({r['reason']})") for r in halves)
+            + f" ({rec['seconds']:.1f} s)")
+        return out, wts, any(o is not x for o, x in zip(out, maps))
 
     def hook(x, h, it, ctx):
-        if ctx["stage"] != stage or ctx["res"] > from_a:
+        if not gate(ctx):
             return None
-        if memo.get("it") != it:
-            memo.clear()
-            memo["it"] = it
-            hv = ctx["halves"]
-            try:
-                r = density_modify(hv[0], hv[1], ctx["mask"], ctx["apix"], s, dev=x.device, log=lambda *a: None,
-                                   lean=True)
-            except Exception as e:                  # e.g. a mask the prior cannot use: this iteration as it is
-                log(f"[3d] density-modified references skipped this iteration ({e!r})")
-                memo["out"] = None
-                return None
-            f_img = torch.as_tensor(ctx["fsc"], dtype=torch.float32, device=x.device).nan_to_num(0)
-            cv = torch.as_tensor(np.nan_to_num(r["fsc"]["cv"], nan=0.0), dtype=torch.float32, device=x.device)
-            k = min(len(cv), len(f_img))
-            w = f_img.clone()
-            w[:k] = torch.where(f_img[:k] > 0.02, cv[:k], f_img[:k])     # beyond the images' signal: as the images
-            if weight != "cv":                      # "images": the modified map weighted as the input would be
-                w = f_img
-            if strength < 1:
-                w = f_img + strength * (w - f_img)
-            memo["out"] = ([torch.as_tensor(r[f"half{i + 1}"], device=x.device) for i in (0, 1)], w)
-            hook.history.append(dict(it=it, stage=stage, input_a=round(r["resolution_input_a"], 3),
-                                     cross_validated_a=round(r["resolution_a"], 3), seconds=r["seconds"]))
-            log(f"[3d] density-modified references ({stage}): FSC 0.143 {r['resolution_input_a']:.2f} A -> "
-                f"cross-validated {r['resolution_a']:.2f} A ({r['seconds']:.1f} s"
-                f"{', on the CPU: too little GPU memory' if r.get('device') == 'cpu' else ''})")
-        if memo.get("out") is None:
-            return None
-        u, w = memo["out"][0][h], memo["out"][1]
-        if strength < 1:
-            u = x + strength * (u - x)
-        return u, w
+        u, r = attempt(x, h, it, own(ctx))
+        w_ = None if u is None else curve(ctx.get("fsc"), r.get("_add"))
+        r.pop("_add", None)
+        hook.history.append(dict(it=int(it), stage=stage, res_a=round(float(ctx["res"]), 3),
+                                 estimator="within-half (fscadd)", halves=[r]))
+        return None if u is None else (u, w_)
 
+    hook.apply = apply
+    hook.single_half = True
+    hook.from_a = from_a        # (refine_particles: the iterations whose back-projection also inserts the noise groups)
     hook.history = []
+    hook.parallel_runs = 0      # (both halves at once on side streams: how many times)
     return hook
 
 

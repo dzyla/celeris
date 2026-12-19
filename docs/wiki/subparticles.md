@@ -73,10 +73,13 @@ a turn about $v$, and each sub-particle takes a random one of those n copies (`r
 kept in one asymmetric unit, as RELION writes them, then still cover every viewing direction of the part; always
 taking the first copy covered 27 % of the directions of the vertices of EMPIAR-10455.
 
-The rest of the particle is subtracted as in [[subtract]]: the map's projection at the particle's pose, with the CTF,
-scaled to the data shell by shell and particle by particle (a per-particle scale shrunk toward the mean by its noise),
-minus the part inside a sphere of the sub-particle's diameter about $v$ (or inside the part's mask). What is left in
-each window is the part alone, plus noise.
+The rest of the particle is subtracted with the scale model of [[subtract]]: the map's projection at the particle's
+pose, with the CTF, scaled to the data shell by shell and particle by particle (a per-particle scale shrunk toward the
+median by its noise, fitted from 40 Å to the subtraction's resolution), minus the part inside a sphere of the
+sub-particle's diameter about $v$ (or inside the part's mask). The map is each particle's own half map when the map
+job has half maps (else the one map), times its solvent mask, and low-passed with a raised-cosine edge at
+`subtract_res_a`; unlike Subtract it is not weighted by the FSC. What is left in each window is the part alone, plus
+noise.
 
 ## A worked example
 
@@ -104,8 +107,9 @@ the refinement (0.84 and 0.70).
 3. For every particle, centre and operator: pose $A_k$, centre $c_k$, height $h_k$, angle between $p_k$ and the beam.
    Drop sub-particles by that angle, by overlap with another sub-particle of the same particle in projection, and
    when their box leaves the micrograph (or the particle box).
-4. Fit the subtraction's scales on a subset of micrographs: the per-shell scale of the map to the data, the noise per
-   shell, the spread of the per-particle scales.
+4. Fit the subtraction's scales on the particles of randomly chosen whole micrographs (100 to 600 particles, fewer for
+   large boxes): the per-shell scale of the map to the data, the noise per shell, the spread of the per-particle
+   scales.
 5. Micrograph by micrograph: the particle images (normalised on their own background), the model of the whole
    particle and of the part, each sub-particle's window cut at an integer pixel position (the remaining sub-pixel
    shift goes into its pose), the rest subtracted; written with the pose, the half set and the defocus $\Delta f_k$.
@@ -139,10 +143,10 @@ The localized reconstruction and its half-set record.
 | `random_copy` | on | Each such sub-particle takes a random one of its equivalent copies, so the views cover every direction. |
 | `align_z` | on | The part's direction is the sub-particle's z axis: a local n-fold axis can then be imposed as Cn. |
 | `diameter_a` | 0 | The part's diameter (Å): its mask, the region kept by the subtraction and the automatic box; 0: the mask input's size, else a quarter of the particle. |
-| `box` | 0 | The sub-particle box (px at the particles' pixel size, even); 0: 1.5 × `diameter_a`. |
-| `source` | auto | micrographs (cut again from them, no wrap-around near the particle's edge), particles (from the particle images, for imported stacks), auto (the micrographs when their files are in the project). |
+| `box` | 0 | The sub-particle box (px at the particles' pixel size, even); 0: 1.5 × `diameter_a`, moved to the nearest even size of the form $2^a 3^b 5^c$ (fast Fourier transforms). |
+| `source` | auto | micrographs (cut again from them, no wrap-around near the particle's edge), particles (from the particle images, for imported stacks), auto (the micrographs when their files are in the project and no optics are applied to the particle images as they are read, as after a CtfRefine; else the particle images). |
 | `subtract` | on | Remove the rest of the particle (the map's projection outside the part). |
-| `subtract_res_a` | 0 | The map is low-passed to this resolution (Å) for the subtraction; 0: the map job's resolution, at least 2.5 pixels and 4 Å. |
+| `subtract_res_a` | 0 | The map is low-passed to this resolution (Å) for the subtraction; 0: the map job's resolution, at least 2.5 pixels and 4 Å. For a large particle whose map does not fit in GPU memory at that resolution, a coarser one is used and logged. |
 | `height_defocus` | on | Correct each sub-particle's defocus by its height along the beam. |
 | `height_sign` | 1 | The sign $s$ of that correction (measured: worked example). |
 | `min_angle_deg` | 0 | Keep sub-particles whose direction makes at least this angle with the beam (0: seen along $v$, at the top or bottom of the particle; 90: at its side). |

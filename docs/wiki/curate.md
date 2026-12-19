@@ -41,6 +41,7 @@ Each micrograph $m$ is a vector of statistics $v_m = (v_{m,1}, \ldots)$, read fr
 | defocus (Å) | $(\Delta f_U + \Delta f_V) / 2$ |
 | astigmatism (Å) | the absolute difference between the two defoci, $\Delta f_U$ and $\Delta f_V$ |
 | CTF fit score | the fraction of the spectrum's variance the CTF model explains |
+| phase shift (°) | the phase plate shift fitted for the micrograph or read from its imported CTF |
 | Thon rings | the number of rings in the CTF fit band |
 | CTF fit failed | no ring agrees with the fit, or its defocus is at a bound of the search ([[motionctf]]) |
 | local-defocus tilt (°) | the tilt of the plane fitted to the $3 \times 3$ regions' defocus |
@@ -55,6 +56,10 @@ $$\ell_c \leq v_{m,c} \leq u_c \quad \mathrm{for\ every}\ c \ \mathrm{where}\ v_
 
 A missing value (no counts for the ice thickness, a job with `ctf` none, a micrograph without patches) never rejects.
 Your own verdict on a micrograph, when you gave one, overrides the limits.
+
+**Phase shift.** On the *Every micrograph* panel, choose *Phase shift* under *+ limit* or select a range on the
+phase shift plot. The limits use the recorded degrees, including negative values and zero. Leave either end blank
+to keep that side open. A micrograph without a recorded phase shift passes this check.
 
 **Flags.** Three values are flags by default: an astigmatism over 2,000 Å, a defocus under 3,000 Å, and a CTF fit
 worse than 8 Å but within the CTF-fit limit (10 Å). A flagged micrograph is kept, and counted and named in the
@@ -202,6 +207,7 @@ What a picking job asks for every micrograph, including ones that arrived after 
 | `drop_failed_ctf` | on | Reject a micrograph whose CTF fit failed with no Thon ring agreeing or its defocus at a bound of the search. With `ctf` flip such a micrograph is also left out (it is not phase-flipped either), except on negative stain, where it is kept. Each one is listed with the reason its fit failed. Off on negative stain. |
 | `min_ctf_rings` | 0 | Fewest Thon rings in the CTF fit band; 2 leaves out the fits MotionCtf warns about (close to focus, the defocus is not constrained). |
 | `min_ctf_score` | 0 | Lowest CTF fit score (0: no limit). |
+| `min_phase_shift_deg`, `max_phase_shift_deg` | blank, blank | Keep fitted or imported phase shifts within this inclusive range in degrees. |
 | `max_ctf_tilt_deg` | 0 | Steepest local-defocus plane (°; 0: no limit). |
 | `max_drift_a`, `max_local_rms_a` | 0, 0 | Fixed motion limits (Å; 0: none, or automatic with `motion_outliers`). |
 | `motion_outliers`, `outlier_mad` | off, 5 | Automatic motion limits at the median plus `outlier_mad` robust standard deviations. |
@@ -227,11 +233,10 @@ What a picking job asks for every micrograph, including ones that arrived after 
   another session means nothing here.
 - **Motion limits** reject micrographs whose CTF fit shows the motion did not matter; leave `motion_outliers` off
   unless the CTF fit misses something you can see.
-- **A job keeps the limits it was made with.** Curate and Extract jobs from an earlier version of Celeris can hold
-  hard limits where the defaults above only flag: an astigmatism of 2,000 Å, a defocus of 3,000 Å, a CTF fit of 8 Å,
-  and `drop_failed_ctf` off. Such a job leaves those micrographs out, and an Extract job keeps its micrograph gate's
-  limits through *Change settings*. The summary lists the limits a job used; make a new Curate or Extract job to use
-  the current defaults.
+- **A job keeps the limits it was made with.** A Curate or Extract job given hard limits where the defaults only flag
+  (an astigmatism, a defocus close to focus, a CTF fit of 8 Å) leaves those micrographs out, and an Extract job keeps
+  its micrograph gate's limits through *Change settings*. The summary lists the limits a job used; make a new Curate
+  or Extract job to use other limits.
 - **Negative stain** has rings only to about 15 Å: use the stain defaults (no CTF-fit limit, `drop_failed_ctf` off).
 
 ## References

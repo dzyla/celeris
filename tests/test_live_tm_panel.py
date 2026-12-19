@@ -124,7 +124,7 @@ const file = null, css = null, THEME = null, plotLayout = null, chartSpec = null
   assert.deepEqual(shown, ['finished', job.name]);
 })().catch(e => {console.error(e); process.exitCode = 1;});
 """
-    subprocess.run(["node"], input=script, text=True, check=True)
+    subprocess.run(["node"], input=script, text=True, encoding="utf-8", check=True)
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
@@ -154,4 +154,4 @@ assert.notEqual(z[0][1], z[1][1]);
 assert.notEqual(depth[0][1], depth[1][1]);
 assert.notDeepEqual(z, depth);
 """
-    subprocess.run(["node"], input=script, text=True, check=True)
+    subprocess.run(["node"], input=script, text=True, encoding="utf-8", check=True)

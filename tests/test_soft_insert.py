@@ -56,9 +56,9 @@ def _run(monkeypatch, n_iter=1, **kw):
     inserted = []
     ins = ab.Volume.insert
 
-    def rec(self, x_, w_, A_, kmax, ops=None):
+    def rec(self, x_, w_, A_, kmax, ops=None, **kw):
         inserted.append((x_.detach().clone(), w_.detach().clone(), A_.detach().clone()))
-        return ins(self, x_, w_, A_, kmax, ops)
+        return ins(self, x_, w_, A_, kmax, ops, **kw)
 
     monkeypatch.setattr(ab.Volume, "insert", rec)
     try:
@@ -137,6 +137,33 @@ def test_soft_final_adds_soft_iterations_after_the_hard_ones(monkeypatch):
     n_h, n_s = (sum(len(A_) for _, _, A_ in ins) for ins in (ins_h, ins_s))
     assert n_h == 2 * N and n_s == 2 * N + rows, (n_h, n_s, rows)    # back-projections at it 1, 2 (+ 3: soft)
     assert not torch.allclose(m_h, m_s)
+
+
+def test_soft_final_from_the_last_hard_pass(monkeypatch):
+    """SOFT_FROM_LAST: the last hard pass (the second at the finest step) keeps the soft support, the last
+    reconstruction is made from it and no soft iteration follows; the map is the soft iteration's to within the
+    poses' last move."""
+    monkeypatch.setattr(ab, "SOFT_FROM_LAST", False)
+    _, m_o, ins_o, _, _, sup_o, hist_o = _run(monkeypatch, n_iter=4, soft_final=1)
+    info_o = ab.refine_particles.last_soft_final
+    monkeypatch.setattr(ab, "SOFT_FROM_LAST", True)
+    _, m_n, ins_n, _, _, sup_n, hist_n = _run(monkeypatch, n_iter=4, soft_final=1)
+    info_n = ab.refine_particles.last_soft_final
+    assert "from_last_pass" not in info_o and len(hist_o) == 5 and hist_o[4]["soft_final"]
+    assert info_n["from_last_pass"] and info_n["after_iteration"] == 3 and info_n["iterations"] == 1
+    assert len(hist_n) == 4 and hist_n[3]["soft_final"] and "soft" in hist_n[3]
+    assert info_n["step_deg"] == info_o["step_deg"] == hist_n[3]["step"] == hist_n[2]["step"]
+    # the hard passes before it as without the option
+    for a, b in zip(hist_o[:3], hist_n[:3]):
+        assert (a["change_deg"], a["shift_change_a"], a["step"]) == (b["change_deg"], b["shift_change_a"], b["step"])
+    # one back-projection less (the hard one before the soft iteration), the soft one from the last pass's support
+    Sh = len(sup_n["sg"])
+    rows = sum(len({int(j) // Sh for j, w in zip(sup_n["j"][p], sup_n["w"][p]) if w > 0}) for p in range(N))
+    n_o, n_n = (sum(len(A_) for _, _, A_ in ins) for ins in (ins_o, ins_n))
+    assert n_n == 3 * N + rows and n_o > n_n
+    a, b = m_o.flatten().double(), m_n.flatten().double()
+    cc = float((a - a.mean()) @ (b - b.mean()) / ((a - a.mean()).norm() * (b - b.mean()).norm()))
+    assert cc > 0.995, cc
 
 
 def test_soft_final_after_convergence_replaces_marginalisation():

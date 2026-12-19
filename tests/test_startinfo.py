@@ -134,3 +134,22 @@ def test_wsl_interop_opens_the_windows_browser_without_display(monkeypatch, laun
     (cmd, kwargs), = calls
     assert cmd[0] == launcher and not kwargs.get("shell")
     assert base + page in cmd or kwargs.get("input", "").strip() == base + page
+
+
+def test_login_node_is_recognised_and_only_warned_about(tmp_path):
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    (bin_ / "sbatch").write_text("#!/bin/sh\n")
+    (bin_ / "sbatch").chmod(0o755)
+    (bin_ / "sbatch.bat").write_text("@echo off\n")             # (Windows finds a command by its extension)
+    env = {"PATH": str(bin_)}
+    for host in ("login1", "login-ci2.site.example", "hpc-login10", "submit", "head01", "mycluster-headnode"):
+        assert S.login_node(env, host) == host.split(".")[0], host
+    for host in ("lab-workstation", "gpu-node7", "headphones", "ahead", "node-12"):
+        assert S.login_node(env, host) is None, host
+    assert S.login_node({"PATH": str(tmp_path)}, "login1") is None                      # no scheduler here
+    assert S.login_node(dict(env, SLURM_JOB_ID="12"), "login1") is None                 # inside a job
+    assert S.login_node(dict(env, CELERIS_LOGIN_NODE="off"), "login1") is None
+    assert S.login_node({"PATH": "", "CELERIS_LOGIN_NODE": "on"}, "hpc2") == "hpc2"     # a name nobody can guess
+    text = " ".join(S.login_warning("login1"))
+    assert "login1" in text and "check your site's rules" in text and "compute node" in text

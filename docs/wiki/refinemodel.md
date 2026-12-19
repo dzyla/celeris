@@ -90,7 +90,8 @@ PDB (proteins at 1.0 Å or finer, one entry per 30 % sequence-identity cluster; 
 scripts/make_monomer_restraints.py; the peptide's ω at 180° or 0°). Each bond, angle and plane standard deviation is the spread
 measured there (with a floor). At 1.5 times the spread, side-chain angles drifted by 1–1.5° from their targets during
 refinement against a cryo-EM map; at the measured spread a model at the same MolProbity angle deviation took a higher map
-weight and fitted the half map left out of refinement better on the development maps. Against Engh and Huber's tables the measured backbone bonds and angles differ
+weight and fitted the half map left out of refinement better (aldolase, EMD-8743, and TRPV1, EMD-5778, refined against
+half map 1 and scored against half map 2). Against Engh and Huber's tables the measured backbone bonds and angles differ
 by at most 0.005 Å and 0.5°. The RNA nucleotides, PSU, 2MG, AMP, ADP and BCL are measured the same way, in RNA
 structures at 1.5 Å or finer and in entries holding each residue; the RNA nucleotides' standard deviations are the
 measured spread itself as well (at 1.5 times it RNA moved away from the deposited models in two held-out cryo-EM
@@ -148,9 +149,15 @@ $$E_{rot} = -\ln\left(e^{-9} + \sum_r f_r \exp\left(\sum_{\chi} \frac{\cos(p(\ch
 The $e^{-9}$ floor makes the term flat far from every rotamer, so that it never drags a side chain through a barrier.
 The discrete rotamer search (below) moves those.
 
-**Other chemistry.** A residue with no library entry (a ligand) is restrained to its own input geometry (bond lengths,
-1-3 distances, the hand of each pyramidal centre, planes of flat centres and rings) and listed in the summary as
-self-restrained, unless `ligand_restraints` gives a dictionary for it. Sugars are linked to their parent residue
+**Other chemistry.** A ligand the library lacks, and that no dictionary in `ligand_restraints` describes, is
+restrained to the ideal geometry of its entry in the PDB Chemical Component Dictionary (Westbrook et al. 2015),
+fetched from the RCSB once and kept in the project (models/ccd/): its bonds (standard deviation 0.02 Å), every
+angle of its bond graph (1.5° in rings of up to six atoms, 2.0° between heavy atoms, 3.0° with a hydrogen), the hand
+of each centre the entry marks R or S, and a plane for each aromatic ring and each double bond with its neighbours;
+it has no torsion restraints. A residue without such an entry (offline, an unknown code, a compound that links into a
+polymer) or whose atom names are mostly not the entry's is restrained to its own input geometry instead (bond
+lengths, 1-3 distances, the hand of each pyramidal centre, planes of flat centres and rings) and listed in the
+summary as self-restrained. Sugars are linked to their parent residue
 (Asn ND2, Ser OG, Thr OG1 or another sugar's hydroxyl) when the anomeric carbon lies within 2.4 Å of it, with the
 bond, the angle at the parent atom, the anomeric chirality and the exo-anomeric torsion restrained. Disulfides are
 restrained as bonds (SG-SG 2.050 Å, both CB-SG-SG angles 103.5°, the CB-SG-SG-CB torsion two-fold at −85° and +95°; measured in
@@ -366,7 +373,7 @@ holding the model, such as a Fit model job (or `model`).
 | `cdl` | on | Backbone angle and bond targets from the conformation-dependent library; off: the library's fixed targets. |
 | `b_max` | 999 Å² | The upper bound of the B-factors. The summary counts residues near it: a weak or misplaced part at a large B adds little to CC_mask. |
 | `final_blur` | 0.15 | The last level's blur as a fraction of $d$ (the other levels: 0.225). |
-| `restraint_sigma_scale` | 1.0 | The standard deviations of Celeris's own restraint entries as a multiple of the measured spread. Jobs made before this setting existed refined at 1.5 and keep it when run again or opened in the editor. |
+| `restraint_sigma_scale` | 1.0 | The standard deviations of Celeris's own restraint entries (amino acids, MSE, SEP, PSU, 2MG, AMP, ADP, BCL, links and modifications; not the RNA nucleotides, geostd's entries or CCD ligands) as a multiple of the measured spread. |
 | `adp` | on | One B per residue after the coordinates. |
 | `morph` | auto | The morph before the refinement: auto (when its test finds displaced parts), on, off. |
 | `morph_resolution_a` | 0 | The morph's resolution $d_m$; 0: the larger of 8 Å and $2d$. |
@@ -384,7 +391,7 @@ holding the model, such as a Fit model job (or `model`).
 | `side_chain_sequence` | (empty) | A FASTA sequence naming UNK residues and poly-Ala runs; empty: the sample's sequences. |
 | `truncate` | off | After refining and building: cb (side chains removed past C-beta) or ca (a C-alpha trace). |
 | `truncate_res_a` | 0 | Truncate only residues whose local resolution is coarser than this; 0: every residue. |
-| `ligand_restraints` | (empty) | Restraint dictionaries (monomer-library mmCIF) for ligands the library lacks or whose entry they replace; empty: such ligands are restrained to their own input geometry. |
+| `ligand_restraints` | (empty) | Restraint dictionaries (monomer-library mmCIF) for ligands the library lacks or whose entry they replace; empty: such ligands take their CCD entry's ideal geometry, or their own input geometry when there is no entry (above). |
 | `disulfides` | auto | Which cysteine pairs are bonded: auto (the model's disulfide records, plus pairs with SG-SG below 3 Å), keep (the records only), off. Pairs that could close are reported, never bonded. |
 | `prior` | off | A structure prediction as a prior: auto (when the model is recognised as a prediction), prediction (the B column holds pLDDT), rigid (the domain stage alone), off. |
 | `prior_pae` | (empty) | The prediction's PAE file (AlphaFold DB, AlphaFold, ColabFold or AlphaFold 3 JSON, Boltz .npz), or one per chain (A=a.json, B=b.json); empty: the file beside the model, else the pLDDT alone. |
@@ -394,7 +401,8 @@ holding the model, such as a Fit model job (or `model`).
 
 The default of `target_bonds_a` is the rms bond deviation phenix.real_space_refine aims for by default; that of
 `target_angles_deg` is 0.8°, measured against the restraints' own targets, so that models refined at the defaults on
-the development maps reach MolProbity angle deviations of 0.83–0.91° (Phenix's own models: 0.81–1.07°). The defaults
+EMD-8743 and EMD-5778 (above) reach MolProbity angle deviations of 0.83–0.91° (phenix.real_space_refine's models of
+the same maps: 0.81–1.07°). The defaults
 of `prior` and `global_fit` are off because neither met its test without a regression on public maps (above).
 
 ## Reading the results
@@ -405,11 +413,15 @@ of `prior` and `global_fit` are off because neither met its test without a regre
   line (Q, CC_mask, clashscore). A good refinement raises CC_mask and Q while the bond and angle deviations stay near
   their targets.
 - **Two sets of geometry numbers.** The job's own Ramachandran, rotamer and contact numbers come from the restraints'
-  Top8000 grids and their contact term with riding hydrogens (a contact count, not a clashscore); the report's are
+  Top8000 grids and their contact term with riding hydrogens (a contact count, not a clashscore); its rotamers are
+  rated with the same choice of the first methyl of Leu and Val as the report's. The report's numbers are
   [[modelvalidate]]'s, whose clashscore is MolProbity's. They differ. MolProbity itself remains the reference before deposition. The reported bond and
   angle deviations are against the library's fixed targets, as MolProbity reports them against its own, also when `cdl` is on; the weight
   trials judge against the targets the refinement uses, so with the CDL the deviations from the fixed targets can exceed
   `target_angles_deg`.
+- **Ligands.** The report lists, for each ligand, the root-mean-square Z of its bonds and angles and the number more
+  than 5 standard deviations from its dictionary (the library, a dictionary of `ligand_restraints` or the CCD entry);
+  the summary names the ligands restrained to their own input geometry, whose geometry nothing checks.
 - **map_weight** in the summary is the weight chosen at the last level. A very small one means the geometry targets
   could not be held with more map: a strained start, or a map weaker than its stated resolution.
 - **Overfitting.** Run once with `use_half` 1: if FSC_work rises clearly above FSC_free in the report, the weight is
@@ -420,6 +432,14 @@ of `prior` and `global_fit` are off because neither met its test without a regre
   95 % interval +0.024 to +0.081), at median MolProbity angle and bond deviations of 0.86° and 0.0047 Å against 0.83°
   and 0.0037 Å, clashscore 3.2 against 9.9; with the geometry matched to Phenix's within pre-specified tolerances (15 of
   16 entries) the difference was +0.021 (+0.011 to +0.079) ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/e4-matched-geometry-rc2.md)).
+- **Performance against Servalcat.** On the same 16 cases, refined against half map 1 by both programs (a comparison
+  designed after the one above), Servalcat 0.4.142 fitted the half map not used in refinement better: median paired
+  FSC difference -0.030 (95 % interval -0.039 to -0.023, RefineModel higher on 3 of 16) at both programs' defaults, and
+  -0.026 (-0.032 to -0.016, 3 of 16) with RefineModel's map weight raised until its MolProbity geometry reached
+  Servalcat's. At that point RefineModel's work - free FSC gap was smaller on all 16 cases (0.034 against 0.059), its
+  CC_mask and Q-score against the free half did not differ resolvably (-0.001 each, intervals spanning 0), and it had
+  fewer Ramachandran outliers and clashes on all 16; no Servalcat map weight reached RefineModel's default angle
+  deviation ([record](https://github.com/dzyla/celeris/blob/main/records/benchmarks/e4-servalcat-matched-geometry.md)).
   On the 58 full-map runs that both programs finished, from 30
   public EMDB / PDB pairs at 1.8 - 4.5 Å (28 refined from both the deposited model and a start perturbed by about
   1 Å, two from one of these starts), RefineModel reached a higher median CC_mask than
@@ -451,4 +471,4 @@ of `prior` and `global_fit` are off because neither met its test without a regre
 
 ## References
 
-{{refs afonine2018rsr yamashita2021 croll2018 emsley2010 emsley_crispin2018 moriarty2009 moriarty2026 williams2018 hintze2016 engh_huber2006 word1999 berkholz2009 moriarty2014 peng1996 oeffner2022 hiranuma2021 terwilliger2012morph fadini2026 raghu2025 nicholls2014 croll_read2021 cuturi2013 chizat2018 feydy2019 pintilie2020 parsons2005 canutescu2003}}
+{{refs afonine2018rsr yamashita2021 croll2018 emsley2010 emsley_crispin2018 westbrook2015 moriarty2009 moriarty2026 williams2018 hintze2016 engh_huber2006 word1999 berkholz2009 moriarty2014 peng1996 oeffner2022 hiranuma2021 terwilliger2012morph fadini2026 raghu2025 nicholls2014 croll_read2021 cuturi2013 chizat2018 feydy2019 pintilie2020 parsons2005 canutescu2003}}

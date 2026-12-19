@@ -1045,6 +1045,11 @@ def run_ctf_refine(project: Project, job, log=print) -> dict:
     du = du + np.nan_to_num(d_all)
     dv = dv + np.nan_to_num(d_all)
     cols = {k: v for k, v in tab.items() if k != "movie"}
+    # In a mixed extraction a plain micrograph lacks the optional phase column.
+    # A shard represents this as NaN. Preserve the engine's zero even without a local fit.
+    if "phase_shift" in cols:
+        ph = cols["phase_shift"]
+        cols["phase_shift"] = np.where(np.isfinite(ph), ph, 0.)
     if loc is not None and loc["report"]["applied"]:      # the local terms into the defocus and CTF columns
         du, dv, an, lc = _local_columns(project, ex, tab, hit, umov, loc, lp, P0.cpu().numpy(), du, dv, an)
         cols.update(lc)

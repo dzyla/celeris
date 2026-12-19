@@ -553,7 +553,7 @@ def multibody_refine(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, h
             out.append(P * ctf * shift_ph(tb_[:, k]))
         return out
 
-    def make_refs(maps_k, k, res_k, f_k, start=False, it=0, improve=False, mask=None, vpad=2):
+    def make_refs(maps_k, k, res_k, f_k, start=False, it=0, improve=False, mask=None, vpad=2, rnd=None):
         """Body-frame references [half0, half1]: masked (start: partition-of-unity weights), FSC-weighted, low-passed
         at res_k. improve (the references a body's own poses are scored against; never the ones subtracted for the
         other bodies, which stay the plain maps - density-modified maps there broke the subtraction: simulated hinge
@@ -580,15 +580,20 @@ def multibody_refine(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, h
         hr, hp, hw = list(maps_k), list(maps_k), [None, None]
         improve = improve and not start and f_k is not None
         if improve and ref_prior is not None:
+            # (body / round: the application's labels - each call is computed afresh from this body's maps; the
+            # body's mask is fixed geometry, the particle diameter the configured one)
             hp, hw, _ = _apply_ref_prior(ref_prior, hr, it, dict(stage="half", mask=masks[k], fsc=f_k, res=res_k,
-                                                                 apix=apix, box_a=box_a, k_al=kc))
+                                                                 apix=apix, box_a=box_a, k_al=kc, body=k + 1,
+                                                                 round=rnd, fixed_mask=masks[k],
+                                                                 diameter_a=float(mask_diameter(clf))))
         refs = []
         for h in (0, 1):
             x, flt = hp[h], weight(hw[h] if hw[h] is not None else f_k)
             if improve and local_reg:
                 from . import localreg as lreg
                 lro = {k_: v_ for k_, v_ in (local_reg_opts or {}).items() if k_ not in ("noise_region", "stats", "mask_floor")}
-                x = lreg.local_regularise(hp[h], apix, res_k, h=hr[h], mask=None, fsc=f_k, weights=hw[h],
+                x = lreg.local_regularise(hp[h], apix, res_k, h=hr[h], mask=None, fsc=f_k,
+                                          weights=None if hw[h] is f_k else hw[h],
                                           k_top=min(b / 2, 1.25 * kc), diameter_a=mask_diameter(clf), **lro)
                 flt = low                                   # (its gains replace the FSC weight)
             V = Volume(b, dev, pad=vpad, grid_correct=vpad == 1)
@@ -815,9 +820,9 @@ def multibody_refine(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, h
     cap_a = torch.full((B,), float(sigma_ang), device=dev)        # the widest prior each body may still take
     cap_s = torch.full((B,), float(sigma_shift), device=dev)
     res_low = [min(res)]                # the finest body's resolution (the references' low-pass, make_refs)
-    def mstep(marg, it):
+    def mstep(marg, it, rnd=None):
         """Each body rebuilt from the particles minus the others (at the poses Ab, tb, last references), then its FSC,
-        resolution and the new references."""
+        resolution and the new references (rnd: the class-seeded start's round, a label of the scoring references)."""
         nonlocal fscs, res, refs, subrefs, arefs
         bodies = reconstruct(Ab, tb, refs, fscs, marg=marg)
         fscs, res, kept = [], [], []
@@ -837,7 +842,7 @@ def multibody_refine(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, h
         subrefs = make_sub(maps, res, fscs)
         arefs = None                    # the references each body is scored against, when they differ from refs
         if ref_prior is not None or local_reg:
-            arefs = [make_refs(maps[k], k, res[k], fscs[k], it=it, improve=True) for k in range(B)]
+            arefs = [make_refs(maps[k], k, res[k], fscs[k], it=it, improve=True, rnd=rnd) for k in range(B)]
         return kept
 
     # ---- class-seeded start: each body fitted into the maps of conformational groups
@@ -912,7 +917,7 @@ def multibody_refine(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, h
             Ab = A[:, None] @ Qp
             tb = t[:, None] + (A[:, None] @ cnew[..., None])[..., :2, 0]
             Ab, tb = regauge(Ab, tb)
-            mstep(None, 0)
+            mstep(None, 0, rnd=rnd + 1)
             rounds.append(dict(round=rnd + 1, fits_kept=kept_n, group_turns_deg=turns,
                                res_a=[round(r_, 2) for r_ in res]))
             log(f"[multibody] class-seeded start, round {rnd + 1}: {len(gids)} groups x 2 half sets fitted at "
@@ -1285,15 +1290,17 @@ _NOT_HERE = ("sym", "drop_frac", "limit_tilt_deg", "limit_tilt_min_deg", "limit_
 
 @dataclass
 class MultiBodySettings(RefineCore):
+    VERSION: ClassVar[int] = 2      # 2: the within-half ref_denmod (refdenmod.old_job_note: older jobs say so in their
+                                    # summary)
     UNSUPPORTED: ClassVar[dict] = {k: "not in MultiBody's joint search of the bodies" for k in _NOT_HERE}
     particle_scale: bool = False    # one contrast scale per particle for all its bodies, fitted every iteration against
                                     # the sum of the bodies' models. Off by default: not yet validated on real
                                     # multi-body data
     ref_denmod: bool = False        # EXPERIMENTAL here: each body's scoring references density-modified (its mask the
-                                    # envelope), below ref_denmod_from_a; the maps subtracted for the other bodies stay
-                                    # plain. Simulated hinge (blobs, ~8 A): local_reg r 0.980 (off 0.980), median error
-                                    # 1.43 vs 1.46 deg; particle_scale 0.979, 1.49 deg; ref_denmod forced on at 12 A
-                                    # r 0.49 - not a protein map; not yet measured on a real multi-body set
+                                    # envelope; each half from its own map, its noise from outside the particle -
+                                    # refdenmod.refine_half; every application computed afresh, labelled by body and
+                                    # seed round), below ref_denmod_from_a; the maps subtracted for the other bodies stay
+                                    # plain. Not yet measured on a real multi-body set
     subpixel: bool = False          # (UNSUPPORTED here: the bodies' shifts are searched on a 5 x 5 grid)
     marginalize: int = 8            # each body's half maps from every particle at its this many most probable
                                     # rotations of the search, weighted (Nakane et al. 2018's marginalised update);
@@ -1437,10 +1444,11 @@ def run_multibody(project: Project, job, log=print) -> dict:
         if int((seed_lab >= 0).sum()) < 0.5 * len(seed_lab):
             raise ValueError(f"MultiBody seed latent: {seed_src['job']} holds only {int((seed_lab >= 0).sum()):,} of "
                              f"these {len(seed_lab):,} particles - give a latent job of the same particles")
+    ref_prior = _ref_denmod_prior(s, log)      # (one hook: its history - per application, body - in the summary)
     r = multibody_refine(clf, torch.arange(clf.N), A.float(), torch.as_tensor(t_start).float(), torch.as_tensor(half),
                          masks, n_iter=s.n_iter, res_start=res0, step_start=s.step_deg, step_min=s.min_step_deg,
                          n_local=s.n_local, sigma_ang=s.sigma_ang_deg, sigma_shift_a=s.sigma_shift_a,
-                         motion_check=s.motion_check, ref_prior=_ref_denmod_prior(s, log), local_reg=bool(s.local_reg),
+                         motion_check=s.motion_check, ref_prior=ref_prior, local_reg=bool(s.local_reg),
                          local_reg_opts=local_reg_opts(s), particle_scale=bool(s.particle_scale),
                          pose=str(s.pose), marginalize=int(s.marginalize), prior=str(s.prior), accept=str(s.accept), overlap=str(s.overlap),
                          pivot=str(s.pivot), boot_iters=int(s.boot_iters), boot_res_a=float(s.boot_res_a),
@@ -1564,6 +1572,11 @@ def run_multibody(project: Project, job, log=print) -> dict:
         json.dump(dict(features=pca["names"], share=summ["motion_share"], components=summ["motion_components"],
                        sd=[round(float(x), 4) for x in pca["sd"][:K]], split_r=summ["motion_split_r"],
                        status=summ["motion_status"]), f)
+    if ref_prior is not None:
+        summ["ref_denmod"] = ref_prior.history
+        from .refdenmod import old_job_note
+        if old_job_note(job):
+            summ["ref_denmod_note"] = old_job_note(job)
     project.set_status(job, "finished", summ)
     return summ
 

@@ -27,8 +27,7 @@ Three things to try:
 back-projection (Radermacher 1988), and even and odd half tomograms from the even and odd frame sums. The tomograms are
 for looking at, segmenting and picking; subtomogram averages are not cut from them but computed from the tilt images
 directly ([[tomoextract]], [[tomorefine]]). Optionally each tilt is phase-flipped or deconvolved for contrast at the
-local defocus of the tilted specimen. Like every tomography job, TomoReconstruct is marked experimental in the
-dashboard.
+local defocus of the tilted specimen. TomoReconstruct is marked experimental in the dashboard.
 
 ## The problem
 
@@ -117,11 +116,13 @@ cuts particles from the tilt images, so the filter does not change averages made
 cuts its cubes from the tomograms, which keep the filter (not measured for subtomogram averaging).
 
 **Dose weighting between tilts.** Tilt $t$ was recorded after a pre-exposure $N_t$ (e/Å²); radiation damage has taken
-its high-frequency signal. When the tilts carry their exposures, each tilt's spectrum is weighted by
+its high-frequency signal. When the tilts carry their pre-exposures and these differ, each tilt's spectrum is
+weighted by
 
 $$q_t(k) = \frac{\exp(-N_t / 2N_e(k))}{\frac{1}{T} \sum_{t'} \exp(-N_{t'} / 2N_e(k))}$$
 
-with $N_e(k)$ the critical exposure of Grant and Grigorieff (2015) ([[tomo-preprocess]]). The weights average 1 over
+with $N_e(k)$ the critical exposure of Grant and Grigorieff (2015) ([[tomo-preprocess]]), scaled for the voltage as
+in [[tomoextract]]. The weights average 1 over
 the tilts at every frequency: the tomogram's overall spectrum stays as it was, but late tilts count less where they
 have little signal left.
 
@@ -267,7 +268,7 @@ The gold test of a 3D blob:
 | `apix` | 10.0 | Voxel size (Å). Tomograms for looking and picking are binned; memory grows as the cube of 1 / voxel. |
 | `thickness_a` | 3000 | Slab thickness (Å), centred on the alignment's centre (the landmarks' mean height). Thicker than the ice wastes memory; thinner cuts the specimen off. Also the ramp's floor $1/D$. |
 | `size_a` | (empty) | Extent (Å) in $x$ and $y$; empty: the tilt images' field of view. |
-| `field` | axis | With `size_a` empty: axis lays the tilt images' extents out in the tomogram's frame, in which the tilt axis runs along $y$ (width and height are swapped when the axis lies nearer the images' $x$); image takes the images' $x$ and $y$ as they are (jobs made before the setting). |
+| `field` | axis | With `size_a` empty: axis lays the tilt images' extents out in the tomogram's frame, in which the tilt axis runs along $y$ (width and height are swapped when the axis lies nearer the images' $x$); image takes the images' $x$ and $y$ as they are. |
 | `z_offset_a` | 0 | Moves the slab's centre in $z$ (Å). |
 | `halves` | on | Also the even and odd half tomograms, for denoising and a quality check. |
 | `half_split` | frames | frames: halves from the even and odd frame sums; tilts: from the even and odd tilts in angle order. Tilt halves have the same missing wedge but share signal only at low resolution, roughly below 1 / (thickness × twice the tilt step); beyond it they hold different planes, not one signal with independent noise. |

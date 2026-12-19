@@ -38,6 +38,7 @@ def test_fallback_schedule_is_finer():
     ("C4", (0.625, 0.661), True, True, (9.3, 8.9), "c1_first"),     # the held-out particles prefer the first route
     ("C8", (0.931, 0.930), False, False, None, None),               # off (jobs before settings version 4)
     ("C3", (0.944, 0.782), True, False, None, None),                # EMPIAR-10097: the C1 map shows the group
+    ("D2", (0.919, 0.834, 0.863, 0.835), True, False, None, None),
     ("D7", (0.571, 0.728), True, False, None, None),                # Dn never (T20S guard reads below the control)
 ])
 def test_symmetric_start_fallback_rule(monkeypatch, sym, scores, fallback, triggered, fits, kept):
@@ -62,14 +63,23 @@ def test_symmetric_start_fallback_rule(monkeypatch, sym, scores, fallback, trigg
 
     monkeypatch.setattr(sgd3d, "_best_of_starts", fake_best)
     sgd3d._best_of_starts.last = None
+    frame_scores = dict(zip(("C" + sym[1:] + " about its axis", "control: rotation",
+                             "2-fold perpendicular", "2-fold perpendicular, median over directions"), scores))
     monkeypatch.setattr(symalign, "sym_frame", lambda v, apix, s, res_a=0, log=print: (
-        torch.eye(3), dict(scores={"n-fold": scores[0], "control": scores[1]})))
+        torch.eye(3), dict(scores=frame_scores)))
     monkeypatch.setattr(symalign, "apply_frame", lambda v, A, R: (v, A))
     monkeypatch.setattr(sgd3d, "sgd_from_random", fake_continue)
     monkeypatch.setattr(sgd3d, "_heldout_fit", lambda clf, held, V, rs, views=None, sym="C1": (
         fits[0] if V.tag == "c1_first" else fits[1]))
     rs = sgd3d.RandomStart(res_end=10.0, sym_fallback=fallback, holdout=100, n_starts=3)
-    out = sgd3d._symmetric_start(_clf(), torch.arange(1000), sym, rs, seed=0, log=lambda *a: None)
+    lines = []
+    out = sgd3d._symmetric_start(_clf(), torch.arange(1000), sym, rs, seed=0, log=lines.append)
+    warning = sgd3d._best_of_starts.last.get("frame_warning")
+    if sym == "C3":
+        assert not warning
+    else:
+        assert warning and f"{sym} frame check" in warning and all(str(x) in warning for x in scores)
+        assert any(warning in line for line in lines)
     assert calls[0][0] == "C1"                                # the C1 stage always runs first
     can_fall = fallback and sym[0] == "C"
     if can_fall:                     # the judging particles drawn once, before the C1 stage, and left out of it

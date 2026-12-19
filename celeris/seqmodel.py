@@ -68,7 +68,7 @@ class ModelFromSequenceSettings:
     find: bool = True               # components without a chosen structure: look one up now (AlphaFold DB by sequence,
                                     # the RCSB sequence search; a network call) and take the best hit
     email: str = ""                 # your e-mail address: also search the whole AlphaFold DB by BLAST at the EBI (its
-                                    # terms ask for one) when the other lookups find nothing identical
+                                    # terms ask for one); the BLAST search runs whenever an address is given
     cls: int = 0                    # the map input has classes: the class (1-based); 0: the class with most particles
     map_path: str = ""              # an .mrc file instead of the map input (absolute, or relative to the project)
     resolution_a: float = 0.0       # the map's resolution (A); 0: the map job's (else 4 A)

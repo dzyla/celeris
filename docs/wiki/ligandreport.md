@@ -191,7 +191,7 @@ The verdict from the measured numbers:
 ## Settings
 
 The map comes from the *map* input (with its half maps and local-resolution map) together with the `model` setting,
-or from the *models* input: model jobs (Fit model, Model from sequence, Refine model, Validate model), each with the
+or from the *models* input: model jobs (Fit model, Model from sequence, Structor, Refine model, Validate model), each with the
 map it was made in, reported in one table (a batch of complexes of one target).
 
 | Setting | Default | What it changes |
@@ -203,7 +203,7 @@ map it was made in, reported in one table (a batch of complexes of one target).
 | `pocket_a` | 5 | The pocket: polymer residues with a heavy atom within this distance (Å) of the ligand. |
 | `cls` | 0 | For a map input with classes: the class (1-based); 0: the class with most particles. |
 | `use_sharpened` | off | Use the map job's sharpened map, where it has one, for Q, CC, inclusion, map ratio and pictures. |
-| `resolution_a` | 0 | The map's resolution (Å); 0: the map job's (the EMDB's for an imported entry). |
+| `resolution_a` | 0 | The map's resolution (Å); 0: the map job's (the EMDB's for an imported entry), else one measured from its half maps; a map with neither is refused. |
 | `contour` | 0 | The contour for inclusion and the pictures; 0: the EMDB's recommended level of an imported EMDB map, else the level enclosing the model's volume. |
 | `dictionary` | empty | A chem_comp restraint file (.cif) for ligands Celeris has no dictionary for. |
 | `fetch_ccd` | on | Fetch the PDB Chemical Component Dictionary entry of a ligand without a dictionary (a network call; cached in the project) for its ideal geometry and chirality. |

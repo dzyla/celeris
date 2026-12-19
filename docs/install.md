@@ -124,7 +124,7 @@ image. Both images require the NVIDIA Container Toolkit with Docker.
 doctor` names the other image when the GPU or the driver needs it.
 
 ```bash
-VERSION=0.4.2                                   # the version of the source tree (pyproject.toml)
+VERSION=0.4.3                                   # the version of the source tree (pyproject.toml)
 pip install build                               # the package build_dist.py builds with
 python scripts/build_dist.py --out dist         # dist/ then holds this build's sdist and wheel only (a release zip works too)
 docker build --build-arg WHEEL="celeris-$VERSION-py3-none-any.whl" -t celeris .
@@ -138,7 +138,7 @@ and results it writes into the mounted folder belong to root on the host, and th
 writable folders for its settings and caches (the image has no home folder for another user):
 
 ```bash
-VERSION=0.4.2                                   # the release to run
+VERSION=0.4.3                                   # the release to run
 mkdir -p "$HOME/.celeris-container/config" "$HOME/.celeris-container/home"
 docker run --rm --gpus all --user "$(id -u):$(id -g)" -p 127.0.0.1:8765:8765 -v "$PWD":/data \
     -v "$HOME/.celeris-container/config":/config -e CELERIS_CONFIG_DIR=/config \
@@ -163,7 +163,7 @@ attestations (Sigstore) cover both container images and three uploaded files,
 `celeris-<version>-py3-none-any.whl`, `celeris-<version>.tar.gz` and `celeris-<version>-source.zip`.
 
 ```bash
-VERSION=0.4.2                                   # the release downloaded
+VERSION=0.4.3                                   # the release downloaded
 sha256sum -c SHA256SUMS --ignore-missing
 gh attestation verify "celeris-$VERSION-py3-none-any.whl" --repo dzyla/celeris
 gh attestation verify "oci://ghcr.io/dzyla/celeris:$VERSION" --repo dzyla/celeris

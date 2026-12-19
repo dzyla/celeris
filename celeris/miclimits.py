@@ -34,12 +34,12 @@ import pandas as pd
 
 from . import pathmap
 from . import curate as cu
-from .project import Job, Project
+from .project import PARTICLE_JOBS, Job, Project
 
 # the panel's column -> the Curate statistic it limits (the panel's tilt_deg is the local-defocus plane's tilt)
 COLUMNS = {"defocus_a": "defocus_a", "astigmatism_a": "astigmatism_a", "ctf_fit_a": "ctf_fit_a",
            "ctf_score": "ctf_score", "drift_a": "drift_a", "local_rms_a": "local_rms_a", "tilt_deg": "ctf_tilt_deg",
-           "ice_a": "ice_a", "ice_ring": "ice_ring", "ctf_rings": "ctf_rings"}
+           "ice_a": "ice_a", "ice_ring": "ice_ring", "ctf_rings": "ctf_rings", "phase_shift_deg": "phase_shift_deg"}
 _NAME = "miclimits.json"
 _SOURCES = ("typed", "selection")       # set on the page (saved); the others are where an unsaved value came from
 FORMER = "former default"               # a "default" value that is no longer the default (curate.LEGACY_LIMITS: the
@@ -76,7 +76,7 @@ def _sides(v) -> list:
 
 
 def _from_settings(params: dict) -> dict:
-    """{column: [lo, hi]} of a Curate job's settings (0 = no limit), migrated from its settings version as the job
+    """{column: [lo, hi]} of a Curate job's settings, migrated from its settings version as the job
     itself reads them (jobspec.settings_of: a version-1 job without an astigmatism value has the 2,000 A limit)."""
     from types import SimpleNamespace
 
@@ -365,7 +365,7 @@ def stamp(project: Project, mc) -> tuple:
 def _entry(project: Project, mc: Job) -> dict:
     """The cached judgement of a MotionCtf job's panel, started again when its file changed or FULL_S passed."""
     key = (os.path.realpath(project.root), mc.id)
-    mt, now = stamp(project, mc), time.time()
+    mt, now = stamp(project, mc), time.monotonic()
     with _vlk:
         e = _verdicts.get(key)
         if e is not None and e["mtime"] == mt and now - e["full"] < FULL_S:
@@ -376,6 +376,7 @@ def _entry(project: Project, mc: Job) -> dict:
     ids = dict(zip(mv["stem"].astype(str), mv["id"].astype(int)))
     e = dict(mtime=mt, lim=lim, ice=any(v is not None for v in lim.get("ice_a") or []),
              hand={int(ids[s_]): bool(k) for s_, k in st["hand"].items() if s_ in ids}, seen={}, flag={}, ctf_why={},
+             revisions={},
              full=now)
     with _vlk:
         if len(_verdicts) > 16:
@@ -384,7 +385,7 @@ def _entry(project: Project, mc: Job) -> dict:
     return e
 
 
-def _judge(project: Project, mc: Job, e: dict, movies=None):
+def _judge(project: Project, mc: Job, e: dict, revisions: dict, movies=None):
     df = cu.micrograph_table(project, mc, movies, job_ice=e["ice"] or movies is None)
     if not len(df):
         return
@@ -401,6 +402,7 @@ def _judge(project: Project, mc: Job, e: dict, movies=None):
         got[int(i)] = (bool(k), s_, w)
     with _vlk:
         e["seen"].update(got)
+        e["revisions"].update({mid: revisions.get(mid) for mid in got})
         e["flag"].update({int(i): f for i, f in zip(df["movie_id"].astype(int), fl)})
         e["ctf_why"].update(cw)
 
@@ -420,7 +422,7 @@ def failed_reasons(project: Project, mc) -> list[str]:
 def verdicts(project: Project, mc, need: int | None = None) -> dict:
     """{movie_id: (keep, stem, why)} by the panel's limits and hand verdicts now - why: the limits failed
     ("ctf_fit_a, defocus_a"), HAND, KEPT_BY_HAND or "". need (a movie id): only that micrograph is made sure of (one
-    catalog read when it is new - a picking job asks per micrograph); else every micrograph of the job (rows this
+    indexed revision check per movie, rejudging changed rows; with an ice limit the whole job, as without need). Otherwise check the whole job (rows this
     process has not written yet included). Judged by curate.judge; kept until the saved file changes (limits, hand
     verdicts), every micrograph judged again after FULL_S."""
     return _judged_entry(project, mc, need)["seen"]
@@ -430,15 +432,36 @@ def _judged_entry(project: Project, mc, need: int | None = None) -> dict:
     """verdicts()' cache entry, judged as verdicts() asks (one entry: its seen and flag belong together)."""
     mc = project.job(mc) if not isinstance(mc, Job) else mc
     e = _entry(project, mc)
-    if need is not None:
-        if int(need) not in e["seen"]:
-            _judge(project, mc, e, [int(need)])
-        return e
+    # A rebuild can replace a row under the same movie id in a different worker.
+    # Check the write timestamp before reusing a decision, also for the single-movie gate.
+    # A writer removes a pending row only after committing. Snapshot first so
+    # a commit between these reads cannot hide a new or replaced measurement.
+    # With an ice limit (thickness above the job's thinnest ice) every row counts: the revisions of the whole job are
+    # checked, also for one micrograph, and any change judges the whole job again (as curate._live_rejected).
+    pending = cu.pending_ids(mc)
+    whole = need is None or e["ice"]
+    query = "SELECT movie_id, created FROM micrographs WHERE job_id=?"
+    args = (mc.id,)
+    if not whole:
+        query += " AND movie_id=?"
+        args += (int(need),)
     with project._db() as c:
-        have = {int(r[0]) for r in c.execute("SELECT movie_id FROM micrographs WHERE job_id=?", (mc.id,))}
-    missing = [i for i in have if i not in e["seen"]]
-    if missing or cu.pending_count(mc.id):
-        _judge(project, mc, e, None if len(missing) > 2000 or len(missing) == len(have) else missing or None)
+        current = dict(c.execute(query, args))
+    if not whole:
+        pending.intersection_update([int(need)])
+    for mid in pending:
+        current[mid] = None
+    with _vlk:
+        old = e["revisions"]
+        stale = set(e["seen"]) - current.keys() if whole else {int(need)} - current.keys()
+        for mid in stale:
+            for column in ("seen", "flag", "ctf_why", "revisions"):
+                e[column].pop(mid, None)
+        changed = [mid for mid, rev in current.items()
+                   if rev is None or mid not in e["seen"] or rev != old.get(mid)]
+    if changed or (e["ice"] and stale):
+        full = e["ice"] or (need is None and (len(changed) > 2000 or len(changed) == len(current)))
+        _judge(project, mc, e, current, None if full else changed)
     return e
 
 
@@ -673,8 +696,12 @@ def panel_report(project: Project, mc) -> dict | None:
 
 def no_particles_message(project: Project, job, micrographs: int | None = None) -> str:
     """Why an Extract job (or a particle job made from one) holds no particles, and what to change: the panel's limits
-    when they left out every micrograph, else the picks. micrographs: how many it extracted (else its summary's)."""
+    when they left out every micrograph, else the picks. micrographs: how many it extracted (else its summary's). A
+    finished job whose summary counts particles while its table reads none is named as such (table_problem)."""
     job = project.job(job)
+    lost = table_problem(project, job)
+    if lost:
+        return lost
     ex = job if job.type == "Extract" else project.ancestor(job, "Extract")
     if ex is not None and ex.id != job.id and project.summary_of(ex).get("particles"):
         ex = None                                    # (its Extract has particles: this job's own selection kept none)
@@ -691,6 +718,42 @@ def no_particles_message(project: Project, job, micrographs: int | None = None) 
                 + (f" ({lo['n']:,} more left out by the micrograph panel's limits)" if lo else "")
                 + ". Check the picking job's threshold, then extract again")
     return f"{job.name} holds 0 particles"
+
+
+def table_problem(project: Project, job) -> str | None:
+    """Why a finished job whose summary counts particles reads none from its particle table, or None (the summary
+    counts none - a real empty result - or the table and the catalog give rows). A project copied without a job's
+    particles/ folder read as "the picks kept none", although the summary counted particles."""
+    job = project.job(job)
+    if job.status != "finished":
+        return None
+    try:
+        n = int(project.summary_of(job).get("particles") or 0)
+    except (TypeError, ValueError):
+        return None
+    if n <= 0:
+        return None
+    t = project.table(job, "particles")
+    if not os.path.exists(os.path.join(t.path, "index.json")):
+        return (f"{job.name} finished with {n:,} particles, but its particle table is missing ({t.path} has no "
+                f"index.json): that folder was removed, or this project (or the job's folder) was copied without it. "
+                f"Copy the folder back from the project the job ran in, or run the job again")
+    movies, rows = t.segments()
+    if not int(rows.sum()):
+        return (f"{job.name} finished with {n:,} particles, but its particle table ({t.path}) holds no rows: it was "
+                f"emptied or replaced after the job ended. Copy the folder back from the project the job ran in, or run "
+                f"the job again")
+    if job.type not in PARTICLE_JOBS:                # (a selection's rows name the stacks of its extraction)
+        return None
+    with project._db() as c:
+        have = {int(m) for (m,) in c.execute("SELECT movie_id FROM chunks WHERE job_id=?", (job.id,))}
+    if not have.intersection(int(m) for m in movies):
+        return (f"{job.name} finished with {n:,} particles and its particle table ({t.path}) holds {int(rows.sum()):,} "
+                f"rows, but the project's catalog (project.db) lists no particle stacks of this job for their "
+                f"micrographs: the catalog is not the one these files were written with (a copy of the project made at "
+                f"another time, or a catalog restored from a backup). Use the catalog the job ran with, or run the job "
+                f"again")
+    return None
 
 
 def _doc_limits(job: Job) -> tuple[dict, dict]:

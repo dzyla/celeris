@@ -49,7 +49,7 @@ def markers(m) -> dict:
         if T.n == len(idx):
             tt = rs.Tensors(T, torch.device("cpu"))
             with torch.no_grad():
-                rot = rs.rotamer_values(tt, torch.as_tensor(np.asarray(sub.xyz)[idx], dtype=torch.float32))
+                rot = rs.rotamer_values(mg.validation_tensors(tt, T.x0), torch.from_numpy(T.x0))
             first = {}
             for a, r in enumerate(np.asarray(T.atom_res).tolist()):
                 first.setdefault(int(r), int(idx[a]))
@@ -140,7 +140,7 @@ def _read_cache_newer(cache: str, stamp):
         with open(cache, encoding="utf-8") as f:
             d = json.load(f)
         s = d.get("stamp") or []
-        if len(s) == 2 and s[0] == stamp[0] and float(s[1]) >= float(stamp[1]):
+        if len(s) >= 2 and s[2:] == stamp[2:] and s[0] == stamp[0] and float(s[1]) >= float(stamp[1]):
             return d
     except (OSError, ValueError, TypeError):
         pass
@@ -165,7 +165,8 @@ def _source(project, j):
         _, files = committed_model_files(os.path.dirname(cur))
         if "cif" in files:
             src = cur
-    stamp = [os.path.abspath(src), os.path.getmtime(src)]
+    from .modelgeom import ROTAMER_DEFINITION
+    stamp = [os.path.abspath(src), os.path.getmtime(src), ROTAMER_DEFINITION]
     return src, os.path.join(j.data_path, "model_markers.json"), stamp, src == cur
 
 

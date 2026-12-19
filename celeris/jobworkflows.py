@@ -392,7 +392,10 @@ def _edges_of(project, job, spec) -> dict:
             continue
         try:
             pj = project.job(parse_ref(out[poses_in.name])[0])
-            same = images_of(project, pj).id == project.job(parse_ref(out[i.name])[0]).id
+            im_ = project.job(parse_ref(out[i.name])[0])
+            # the poses job's own images, or the Select made for a refinement of a capped InitialModel (params
+            # drawn_for: jobinputs.make_drawn makes it again when the workflow is applied)
+            same = images_of(project, pj).id == im_.id or im_.params.get("drawn_for") == pj.id
         except (KeyError, ValueError):
             same = False
         if same and pj.type in i.types:
@@ -560,7 +563,11 @@ def capture(project, refs, name: str = "", description: str = "") -> dict:
                 if xid in keep:
                     lst.append(dict({"job": keys[xid]}, **({"cls": k} if k else {})))
                 else:
-                    inner = False if (nm in names_in and names_in[nm].kind in ("particles", "poses", "map")) else inner
+                    # (an InitialModel's input of any particle job: classes of a 3D classification are a class of that
+                    # job, so they go with the slot; a Class2D's 2D classes stay a choice, as they always were)
+                    inner = False if (nm in names_in and (names_in[nm].kind in ("particles", "poses", "map")
+                                                          or getattr(names_in[nm], "any_particles", False)
+                                                          and project.job(xr).type != "Class2D")) else inner
                     lst.append({"slot": slot_for(x, nm, k)})
             if lst:
                 e_out[nm] = lst if many else lst[0]

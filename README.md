@@ -265,7 +265,7 @@ where each version's own DOI is listed; also in [CITATION.cff](CITATION.cff), Gi
   author  = {Zyla, Dawid S.},
   title   = {Celeris: GPU cryo-EM processing in PyTorch},
   year    = {2026},
-  version = {0.4.2},
+  version = {0.4.3},
   doi     = {10.5281/zenodo.25214788},
   url     = {https://github.com/dzyla/celeris}
 }

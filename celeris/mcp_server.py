@@ -281,7 +281,7 @@ def process_movies(movies_job: str, apix: float, dose_total: float, diameter_a: 
                    bin: float = 1.0, gain: str = "", kv: float = 300.0, cs_mm: float = 2.7, amp_contrast: float = 0.1,
                    dark: bool = True, raw_box: int = 0, box_px: int = 0, dtype: str = "float16",
                    export: list[str] | None = None, figures: str = "sample", flip_y: bool = False,
-                   region_filter: bool = False) -> str:
+                   region_filter: bool = False, phase_shift: str = "auto") -> str:
     """Motion correction + CTF, blob picking and extraction of an Import job's movies, as three new jobs
     (MotionCtf, Pick, Extract) run together in the background; poll job_status. apix: movie pixel size (bin 2 for
     super-resolution); dose_total e/A^2 over all frames; diameter_a: blob for picking; particle_a: longest particle
@@ -293,12 +293,14 @@ def process_movies(movies_job: str, apix: float, dose_total: float, diameter_a: 
     processed, + the outliers at the end) - any figure can be drawn later by job_report. flip_y: mirror frames in y
     (RELION's orientation of TIFF movies: its micrographs, coordinates and map hand). region_filter: the region
     network (regions.py) drops candidates on film / thick ice / edges / contamination (~2 ms per micrograph; the
-    region map of each micrograph is stored with the Pick job for an overlay, pick column "region")."""
+    region map of each micrograph is stored with the Pick job for an overlay, pick column "region").
+    phase_shift: the user states whether a phase plate was used - fit fits its shift on every micrograph, auto only
+    where the movie's acquisition metadata state a plate, off never; a plate is never inferred from the images."""
     from .pipeline import (ExtractSettings, MotionSettings, PickSettings, extract_job, motion_job, pick_job)
     prj = _p()
     imp = prj.job(movies_job)
     mc = motion_job(prj, imp, MotionSettings(apix, dose_total, bin, gain, kv, cs_mm, amp_contrast, dtype=dtype,
-                                             figures=figures, flip_y=flip_y))
+                                             figures=figures, flip_y=flip_y, phase_shift=phase_shift))
     pj = pick_job(prj, mc, PickSettings(diameter_a, dark=dark, figures=figures, region_filter=region_filter))
     ej = extract_job(prj, pj, ExtractSettings(particle_a or 1.3 * diameter_a, raw_box=raw_box, box_px=box_px,
                                               dtype=dtype, dark=dark, export=tuple(export or ())))
@@ -554,7 +556,8 @@ def new_job(job_type: str, inputs: dict, settings: dict | None = None, label: st
     input also takes a list of finished particle jobs with the same box and pixel size, e.g. {"particles": ["12", "15"]}:
     they are joined first (a ParticleSets job, each particle once; poses kept when all come from one job).
     lane: a compute lane's name (compute_lanes) to submit it to that cluster instead of running it here; resources:
-    that job's own {queue, gpus, cpus, mem_gb, time, extra, hosts} over the lane's (job_status follows it). hosts: the
+    that job's own {queue, gpus, cpus, mem_gb, mem_per_cpu_gb, time, extra, hosts} over the lane's (job_status
+    follows it). hosts: the
     nodes it may run on, any one of them (compute_lanes lists each lane's surveyed nodes and their GPUs), e.g.
     {"hosts": ["node07", "node08"]}; [] any node. lane may also be {"name": ..., <resources>}.
     preset: a settings preset of the job type by name (job_presets): its settings first, `settings` over them; what
@@ -588,13 +591,16 @@ def new_job(job_type: str, inputs: dict, settings: dict | None = None, label: st
                                                                         cluster_id=j.params.get("cluster_id"))
                                                                    if on_lane else {})) for j in made],
                         **({"preset_notes": notes} if notes is not None else {})))
-    if lane and lane != "local":
+    from .livesession import queue_user_job, running_live_extract
+    on_lane = bool(lane and lane != "local")
+    if on_lane or job_type == "Class2D" and running_live_extract(prj, inputs):
         from .cluster import submit_ready
-        from .scheduler import queue_job
         from . import audit
         with audit.making(preset=preset):
-            j = queue_job(prj, job_type, inputs, settings or {}, label, lane=dict(resources or {}, name=lane))
-        submit_ready(prj)                              # now, if its inputs have finished (else at the next check)
+            j = queue_user_job(prj, job_type, inputs, settings or {}, label,
+                                lane=dict(resources or {}, name=lane) if on_lane else None)
+        if on_lane:
+            submit_ready(prj)                              # now, if its inputs have finished (else at the next check)
         j = prj.job(j.id)
         return _js(dict(job=j.name, status=j.status, lane=j.params.get("lane"), cluster_id=j.params.get("cluster_id"),
                         **({"preset_notes": notes} if notes is not None else {})))
@@ -894,6 +900,10 @@ def classify_job(particles_job: str, n_classes: int = 50, max_res_a: float = 0.0
     if clash:                       # (else the keyword's value would silently replace the one in settings)
         return _js(dict(error=f"{', '.join(clash)} given twice with different values (argument and settings)"))
     kw = {k: v for k, v in kw.items() if k not in given or v != defaults[k]}     # settings win over a default argument
+    from .livesession import running_live_extract
+    inputs = dict(particles=particles_job)
+    if running_live_extract(prj, inputs):
+        return new_job("Class2D", inputs, dict(given, **kw), label)
     c = jobs.class2d_job(prj, particles_job, jobs.Class2DSettings(**dict(given, **kw)), label)
     _background_job(c, lambda: jobs.run_class2d(prj, c, log=lambda *a: None), prj)
     return _js(dict(job=c.name))
@@ -915,13 +925,18 @@ def select_classes(class2d_job: str, classes: list[int], label: str = "", note: 
 def initial_model(class2d_job: str, sym: str = "C1", classes: list[int] | None = None, n_models: int = 1,
                   label: str = "", start: str = "auto") -> str:
     """Ab initio 3D (InitialModel job) from a Class2D job's classes (1-based; default all) and their particles, or from
-    any particle job (Extract, a Select) alone from a random start, no 2D run, in the background. start: auto (the
-    particles), classes (the 2D classes; safer at very low signal-to-noise) or particles. sym: the user's choice (C1, Cn, Dn, T, O, I) - never
-    guessed."""
+    any particle job alone from a random start, no 2D run, in the background: an Extract, a Select, a refinement, a 3D
+    classification or one of its classes as "job:class" (its particles only; their poses are not used; symmetry copies
+    of poses - a SymExpand and jobs on it - give each particle once). Not images that are copies of one particle
+    (expanded Subtract, SubParticles), nor a class of a classification still to run.
+    start: auto (the particles; the 2D classes for filament segments and for n_models > 1 with 2D classes), classes
+    (the 2D classes; safer at very low signal-to-noise) or particles. sym: the user's choice (C1, Cn, Dn, T, O, I) -
+    never guessed."""
     from . import jobs
     prj = _p()
-    m = jobs.initial_model_job(prj, class2d_job, jobs.InitialModelSettings(sym, tuple(classes or ()), n_models, start=start),
-                               label)
+    st = dict(sym=sym, n_models=n_models, start=start, **({"classes": list(classes)} if classes else {}))
+    m = jobs.new_job(prj, "InitialModel", {"class2d": class2d_job}, st, label)   # (new_job: "job:class", any particles
+    #                                                                              job, checks - as new_job / the form)
     _background_job(m, lambda: jobs.run_initial_model(prj, m, log=lambda *a: None), prj)
     return _js(dict(job=m.name))
 
@@ -1110,7 +1125,8 @@ def compute_lanes() -> str:
     prj = _p()
     out = {"local": dict(kind="local", **lanes.local_settings())}
     for n, ln in lanes.load(prj).items():
-        out[n] = {k: ln[k] for k in ("kind", "queue", "account", "gpus", "cpus", "mem_gb", "time", "scope", "hosts")}
+        out[n] = {k: ln[k] for k in ("kind", "queue", "account", "gpus", "cpus", "mem_gb", "mem_per_cpu_gb", "time", "scope",
+                                 "hosts")}
         sv = lanes.survey_summary(ln)                    # the nodes a job may be kept to (resources hosts)
         if sv.get("node_list"):
             out[n]["nodes"] = {x["host"]: x["label"] + (" (down)" if x["down"] else "") for x in sv["node_list"]}

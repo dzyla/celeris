@@ -1207,13 +1207,16 @@ def _symmetric_start(clf, idx: torch.Tensor, sym: str, rs: RandomStart, seed: in
     R, info = symalign.sym_frame(v1, clf.box_a / V1.b, sym, res_a=max(res_end, 12.0), log=log)
     sc = list(info.get("scores", {}).values())
     shown = None if len(sc) < 2 or sc[0] != sc[0] or sc[1] != sc[1] else float(sc[0]) - float(sc[1])
-    if shown is not None and shown <= 0:          # the n-fold no better than the control
-        log(f"[3d] warning: the C1 map does not show the {sym} you chose (n-fold {sc[0]} vs control {sc[1]}): the map may be "
-            f"smeared by junk in the stack, or the symmetry is not there; check the map, or clean the particles first")
+    weak = can_fall and shown is not None and shown < SYM_SHOWN_MARGIN
+    # Check both axes independently of the Cn-only choice between two symmetric starts below.
+    if not symalign.holds(info):
+        warning = symalign.frame_warning(info, sym)
+        if not weak:        # with two trials the warning also names the winner, known below
+            log(f"[3d] warning: {warning}")
+        _best_of_starts.last["frame_warning"] = warning
     v2, _ = symalign.apply_frame(v1, torch.eye(3)[None], R)
     if getattr(V1, "halves", None) is not None:      # (split_a: each half turned into the group's frame on its own)
         v2 = tuple(symalign.apply_frame(h.real(), torch.eye(3)[None], R)[0] for h in V1.halves)
-    weak = can_fall and shown is not None and shown < SYM_SHOWN_MARGIN
     if not weak:
         return sgd_from_random(clf, idx, sym, rs, seed + 5, init=v2, rounds=max(4, rs.rounds // 2), tag=f" {sym}", log=log)
     # the C1 map shows no group: the route as before (that map, continued with the group) and a second projection-matching run with the group
@@ -1230,15 +1233,17 @@ def _symmetric_start(clf, idx: torch.Tensor, sym: str, rs: RandomStart, seed: in
     fb_rec = dict(group=sym, n_fold=sc[0], control=sc[1], margin=SYM_SHOWN_MARGIN, held=int(len(held)),
                   trained_on=int(len(rest)), memory=mem)
     if rs2 is None:
-        w = (f"the C1 map does not show the {sym} you chose (n-fold {sc[0]} vs control {sc[1]}) and the symmetry fallback "
+        w = (f"the C1 trial has a small {sym} score margin (n-fold {sc[0]} vs control {sc[1]}) and the symmetry fallback "
              f"(the projection matching with {sym} from the first round) was skipped: it {mem['skipped']}; check the map")
         log(f"[3d] warning: {w}")
         rec = dict(c1 or {})
+        if "frame_warning" in rec:
+            log(f"[3d] warning: {rec['frame_warning']}")
         rec["sym_fallback"] = dict(fb_rec, kept="c1_first", warning=w)
         _best_of_starts.last = rec
         return Va
     r0, r1 = schedule(clf.p.diameter_a, clf.box_a / clf.bmax, rs2)
-    log(f"[3d] the C1 map does not show the {sym} you chose (n-fold {sc[0]} vs control {sc[1]}, less than {SYM_SHOWN_MARGIN} "
+    log(f"[3d] the C1 trial has a small {sym} score margin (n-fold {sc[0]} vs control {sc[1]}, less than {SYM_SHOWN_MARGIN} "
         f"above it): also projection matching with {sym} imposed from the first round, {r0:.0f} -> {r1:.0f} A, {rs2.n_starts} random "
         f"start{'s' if rs2.n_starts > 1 else ''} on the same {len(rest):,} particles; {len(held):,} held-out particles "
         f"choose")
@@ -1256,6 +1261,10 @@ def _symmetric_start(clf, idx: torch.Tensor, sym: str, rs: RandomStart, seed: in
         f"round {ff:.2f} ({fb.get('executed', 1)} start{'s' if fb.get('executed', 1) != 1 else ''} run): the "
         f"{'second' if keep == 'fallback' else 'first'} kept")
     rec = dict(fb if keep == "fallback" else (c1 or {}))
+    if "frame_warning" in c1:
+        winner = f"the alternate with {sym} imposed from the first round" if keep == "fallback" else "the C1-first trial"
+        rec["frame_warning"] = f"{c1['frame_warning']} The held-out particles chose {winner}."
+        log(f"[3d] warning: {rec['frame_warning']}")
     rec["sym_fallback"] = dict(fb_rec, res_start_a=round(r0, 2), res_end_a=round(r1, 2), starts_run=fb.get("executed", 1),
                                fit_c1_first=round(fa, 4), fit_fallback=round(ff, 4), kept=keep, c1_stage=c1,
                                fallback_starts=fb)

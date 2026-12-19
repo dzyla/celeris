@@ -285,6 +285,9 @@ def _measure(rj: Job, mask, band, dev, source: str | None = None) -> dict:
     if source == "unmasked":
         f, src = fsc_maps(t1, t2), "unmasked"
     else:
+        if mask.get("transforms"):
+            from .symalign import move_volume
+            m = move_volume(torch.as_tensor(m), apix, mask["transforms"]).numpy()
         f = corrected_masked_fsc(t1, t2, torch.as_tensor(np.clip(m, 0, 1), device=dev))
         src = "unmasked" if (fsc_info_of(f) or {}).get("source") == "unmasked" else "masked"
     f = f.cpu().numpy() if torch.is_tensor(f) else np.asarray(f)
@@ -332,6 +335,7 @@ def _start_mask(project: Project, rj: Job, log=print) -> dict:
 @logged
 def run_refine_chain(project: Project, job, log=print) -> dict:
     from .jobinputs import resolution
+    from .symalign import weak_frame, weak_moves
     job = project.job(job)
     p = job.params
     from .jobspec import settings_of
@@ -348,6 +352,9 @@ def run_refine_chain(project: Project, job, log=print) -> dict:
     hel = f", helical {base['helical_rise_a']:g} A / {base['helical_twist_deg']:g} deg" if st["helical"] else ""
     rows = [dict(round=0, refine=start.name, ctf=None, polish=None, **_measure(start, mask, band, dev),
                  reported_a=res0, seconds=0.0, validation=_status(project, start))]
+    checked = {}                                    # round -> its own symmetry_frame record
+    if frame := weak_frame(project.summary_of(start)):
+        rows[0]["symmetry_frame"] = checked[0] = frame   # already in the starting mask's frame
     log(f"[chain] start {start.name}: mean FSC {band[0]}-{band[1]} A {rows[0]['mean_fsc']}, {rows[0]['res_a']} A "
         f"(starting mask, corrected), symmetry {sym}{hel}")
     cur, made = start, {0: start}                   # each round's refinement
@@ -376,7 +383,14 @@ def run_refine_chain(project: Project, job, log=print) -> dict:
             cur_poses = cur
         rj = _child(project, job, "Refine3D", {"particles": src.id, "poses": cur_poses.id, "reference": cur_poses.id},
                     base, f"{tag}_r{r}", log)
-        row.update(refine=rj.name, reported_a=resolution(project.summary_of(rj)), **_measure(rj, mask, band, dev),
+        child = project.summary_of(rj)
+        if frame := child.get("symmetry_frame"):
+            checked[r] = frame                      # (a later check supersedes an earlier weak one)
+            if weak_frame(child):                   # (only a weak record goes into the round's row)
+                row["symmetry_frame"] = frame
+            if moves := weak_moves(child):
+                mask.setdefault("transforms", []).extend(moves)
+        row.update(refine=rj.name, reported_a=resolution(child), **_measure(rj, mask, band, dev),
                    seconds=round(time.perf_counter() - t1, 1), validation=_status(project, rj))
         row["gain"] = round(row["mean_fsc"] - rows[-1]["mean_fsc"], 4)
         rows.append(row)
@@ -401,6 +415,11 @@ def run_refine_chain(project: Project, job, log=print) -> dict:
     log(f"[chain] best: round {best} ({win.name}; {best_by}); {status_text(summ['validation'])}")
     if summ["validation"]["status"] == "compromised":
         summ["warnings"] = [summ["validation"]["summary"]]
+    for row in reversed(rows[:best + 1]):
+        if frame := checked.get(row["round"]):
+            if w := frame.get("warning"):
+                summ.setdefault("warnings", []).append(f"Round {row['round']}. {w}")
+            break
     if s.attribute and best > 0:
         summ["attribution"] = _attribute(project, job, start, win, band, s, tag, log)
         if summ["attribution"].get("error"):

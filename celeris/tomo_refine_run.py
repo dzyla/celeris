@@ -354,6 +354,45 @@ def refine(S: TomoSet, start, sym: str = "C1", n_iter: int = 10, res_start: floa
     full_final = FINAL_TO_NYQUIST and not wiener
     res_fsc = res
     used = None
+    noise_pre = support_last = kmax_last = used_last = None
+
+    def noise_groups(support_, kmax_, b_, into=None):
+        """(ref_denmod) each half's particles in two fixed groups (refdenmod.group_of of their uids), back-projected by
+        the half maps' operator (support, weights, band) with unit particle scales (the scales are fitted per image
+        against the half's own reference: on noise they weight up what resembles it, noise a split weighted by them
+        cannot see - as refine_particles' groups); into (only without particle scales): the two half Volumes, which then
+        hold the sum of their groups (the same insertions; each group's rows read in a traversal of its own, not one
+        pass over the particles). Returns per half its combined groups (refdenmod.combine_groups) or the Bypass that
+        raised."""
+        from . import refdenmod as rdm_
+        grp_ = rdm_.group_of(torch.as_tensor(np.asarray(S.uid, dtype=np.int64))).numpy()
+        use_ = used if into is not None else used_last
+        base_ = np.ones(n, bool) if use_ is None else np.asarray(use_, bool)
+        sw_ = {"weight": pweight} if pweight is not None else {}
+        q_ = [[ab.Volume(b_, dev, pad=pad, grid_correct=grid_correct, spectrum=False) for _ in (0, 1)] for _ in (0, 1)]
+        for qq_ in q_:
+            for v_ in qq_:
+                v_.nch = 4          # (+ the numerator's noise variance: refdenmod.combine_groups)
+        for g_ in (0, 1):                   # q_[group][half]
+            backproject(S, q_[g_], b_, kmax_, dev, sym_ops=None if sym_after or len(ops) < 2 else ops,
+                        use=base_ & (grp_ == g_), support=support_, **sw_)
+        if into is not None:
+            for h_ in (0, 1):
+                into[h_].add_acc(q_[0][h_])
+                into[h_].add_acc(q_[1][h_])
+        out = []
+        for h_ in (0, 1):
+            if sym_after:
+                q_[0][h_].symmetrize(ops)
+                q_[1][h_].symmetrize(ops)
+            try:
+                out.append(rdm_.combine_groups(q_[0][h_], q_[1][h_], seed=rdm_.stream_seed("noise", int(it), h_)))
+            except rdm_.Bypass as e:
+                q_[0][h_].free_acc()
+                q_[1][h_].free_acc()
+                e.__traceback__ = None              # (a kept traceback keeps the groups' accumulators alive)
+                out.append(e)
+        return out
     lr_first = True
     for it in range(n_iter + 1):
         if it > 0:
@@ -385,9 +424,23 @@ def refine(S: TomoSet, start, sym: str = "C1", n_iter: int = 10, res_start: floa
             last = full_final and (it == n_iter or converged)        # the last reconstruction: every shell (data, noise)
             kmax_used = b / 2 - 1 if last else k_band
             vols = [ab.Volume(b, dev, pad=pad, grid_correct=grid_correct, spectrum=False) for _ in (0, 1)]
-            backproject(S, vols, b, kmax_used, dev, sym_ops=None if sym_after or len(ops) < 2 else ops, use=used,
-                        support=support,
-                        **({"scale": pscale, "weight": pweight} if pscale is not None or pweight is not None else {}))
+            sw_ = {"scale": pscale, "weight": pweight} if pscale is not None or pweight is not None else {}
+            noise_pre = None                    # (ref_denmod) each half's combined noise groups, made in this pass
+            grp_want = (ref_prior is not None and getattr(ref_prior, "single_half", False) and not last
+                        and getattr(ref_prior, "from_a", None) is not None
+                        and res <= float(ref_prior.from_a) * ab.NOISE_GROUPS_PREDICT and ab._noise_groups_in_pass())
+            if grp_want:
+                try:
+                    noise_pre = noise_groups(support, kmax_used, b, into=vols if pscale is None else None)
+                except gpu.OutOfMemoryError:
+                    gpu.empty_cache()
+                    noise_pre = None
+                    for v in vols:
+                        v.clear()
+            if noise_pre is None or pscale is not None:     # (with scales the half maps are not their groups' sum)
+                backproject(S, vols, b, kmax_used, dev, sym_ops=None if sym_after or len(ops) < 2 else ops, use=used,
+                            support=support, **sw_)
+            support_last, kmax_last, used_last = support, kmax_used, used
             support = None                      # (inserted: the search builds the next one)
             for v in vols:
                 if sym_after:
@@ -460,10 +513,56 @@ def refine(S: TomoSet, start, sym: str = "C1", n_iter: int = 10, res_start: floa
         if fsc is not None and (ref_prior is not None or use_lr):
             hr = [v.real() for v in vols]
             if ref_prior is not None:
-                pri = ab._apply_ref_prior(ref_prior, hr, it, dict(mask=msk, fsc=fsc, res=res, apix=apix, box_a=box_a,
-                                                                  k_al=k_al, stage="half"))
+                pctx = dict(mask=msk, fsc=fsc, res=res, apix=apix, box_a=box_a, k_al=k_al, stage="half",
+                            diameter_a=float(diam),             # (fixed geometry for a one-half prior: the job's
+                            fixed_mask=cur_mask if isinstance(solvent_mask, torch.Tensor) else None)  # diameter / mask)
+                if grid_correct:
+                    k1p = vols[0]._kernel()
+                    pctx["var_map"] = 1.0 / (k1p[:, None, None] * k1p[None, :, None] * k1p[None, None, :]) ** 2
+
+                noise_z = {}            # (each half's sample, once made: the parallel halves' retry asks again)
+
+                def own_noise(h_):
+                    """Half h_'s own noise realisation (refdenmod.noise_from_groups): its particles in two fixed groups,
+                    back-projected by the half map's own operator (the same supports and weights, unit particle scales),
+                    solved with the half's own regulariser (noise_reg). Made once per half and iteration; a second call
+                    gets a copy."""
+                    from . import refdenmod as rdm_
+                    nonlocal noise_pre
+                    if h_ in noise_z:               # (kept in host memory)
+                        z0_, fs_ = noise_z[h_]
+                        z1_ = z0_.to(dev)
+                        z1_.filled_share = fs_
+                        return z1_
+                    keep_ = (S.half.cpu() == h_) & (torch.ones(n, dtype=torch.bool) if used_last is None
+                                                    else torch.as_tensor(used_last, dtype=torch.bool).cpu())
+                    grp_ = rdm_.group_of(torch.as_tensor(np.asarray(S.uid, dtype=np.int64)))
+                    if min(int((keep_ & (grp_ == 0)).sum()), int((keep_ & (grp_ == 1)).sum())) < 10:
+                        raise rdm_.Bypass(f"{int(keep_.sum())} particles in the half: too few for its own noise estimate")
+                    if noise_pre is None:       # (not made with the half maps: the groups alone, by their operator)
+                        noise_pre = noise_groups(support_last, kmax_last, b)
+                    pre_, noise_pre[h_] = noise_pre[h_], None
+                    if isinstance(pre_, rdm_.Bypass):
+                        raise pre_
+                    if pre_ is None:
+                        raise rdm_.Bypass("the noise groups were used already")
+                    z_ = rdm_.solve_noise(pre_, getattr(vols[h_], "noise_reg", None), kmax=kmax_last)
+                    if hel is not None:     # the screw the half map got (helical_impose: its rise / twist, 2-fold axis)
+                        from . import helical as hx_
+                        ax_ = hel.dihedral_axes[h_]
+                        if hx_.parse_point_group(hel.sym)[1] and ax_ is None:
+                            raise rdm_.Bypass("the half map's dihedral axis is not known: no noise sample by its screw")
+                        z_ = torch.as_tensor(hx_.symmetrize_reported(z_, apix, *hel.halves_sym[h_], hel.sym,
+                                                                     hel.z_percentage, final=False, log=None,
+                                                                     outer_a=None, dihedral_axis=ax_), device=z_.device)
+                    z_.filled_share = getattr(pre_, "filled_share", 0.0)
+                    noise_z[h_] = (z_.detach().cpu(), z_.filled_share)
+                    return z_
+                pctx["noise"] = own_noise
+                pri = ab._apply_ref_prior(ref_prior, hr, it, pctx)
                 if not pri[2] and all(w_ is None for w_ in pri[1]):
                     pri = None
+        noise_pre = None                # (the noise groups of this reconstruction: used, or not needed)
         if use_lr:
             from . import localreg as lreg
             lro = dict(local_reg)
@@ -477,13 +576,14 @@ def refine(S: TomoSet, start, sym: str = "C1", n_iter: int = 10, res_start: floa
             infos = [{}, {}]
         for h, v in enumerate(vols):
             w_ = fsc
-            if pri is not None and pri[1][h] is not None:
+            if pri is not None and pri[1][h] is not None and pri[1][h] is not fsc:
                 w_ = torch.as_tensor(pri[1][h], dtype=torch.float32, device=dev)
             if use_lr:
                 x_ = hr[h] if pri is None else pri[0][h]
                 mod_ = own and pri is not None and pri[1][h] is not None
                 f_ = lreg.local_regularise(x_, apix, res, h=None if mod_ else hr[h], mask=cur_mask,
-                                           fsc=w_ if mod_ else fsc, weights=None if mod_ or pri is None else pri[1][h],
+                                           fsc=w_ if mod_ else fsc,
+                                           weights=None if mod_ or pri is None or pri[1][h] is fsc else pri[1][h],
                                            k_top=min(b / 2, 1.25 * k_al), diameter_a=diam, var_map=var_,
                                            info=infos[h], **lro)
                 r = ab.Volume(b, dev, pad=pad, grid_correct=grid_correct, spectrum=False)

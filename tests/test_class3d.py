@@ -252,6 +252,501 @@ def test_symmetry_expansion(tmp_path):
     assert hr0["reproduced"] == 0, hr0
 
 
+def test_copies_start_first_components_only(tmp_path):
+    """Symmetry copies as rows: the variability start clusters the first min(K - 1, 4) components only (the copies
+    share their image's noise; the later components' skewness screen counted rows). One row per particle: up to
+    VAR_COMPONENTS are computed and screened as before."""
+    n = 400
+    rng = np.random.default_rng(5)
+    labels = (rng.random(n) < 0.4).astype(int)
+    base = _c2(BASE[:8])
+    A = _simulate(str(tmp_path / "c2c.mrcs"), [_volume(base), _volume(base + DOMAIN)], labels, seed=6)
+    s = Session(str(tmp_path / "work"), log=lambda *a: None)
+    s.load(str(tmp_path / "c2c.mrcs"), diameter=200, max_res=8, gpus="0")
+    s.clf._wait_loaded(n)
+    X = ab.symmetry_ops("C2")
+    rows = torch.arange(n).repeat_interleave(2)
+    A_r = (A[:, None] @ X[None]).reshape(-1, 3, 3)
+    lines = []
+    c3.classify(s.clf, torch.arange(n), A_r, torch.zeros(2 * n, 2), 2, 12.0, rows=rows, n_iter=1, log=lines.append)
+    assert c3.classify.last_components["coef"].shape[1] == 1
+    assert not any("variability component 2:" in str(x) for x in lines)
+    lines = []
+    c3.classify(s.clf, torch.arange(n), A, torch.zeros(n, 2), 2, 12.0, n_iter=1, log=lines.append)
+    assert any(f"variability component {c3.VAR_COMPONENTS}:" in str(x) for x in lines)
+
+
+def test_copies_loglik_marginal_vs_best():
+    """The copy marginalised (log of the mean of the copies' likelihoods) and the best copy choose different classes
+    for one row: class 0 fits one copy well and the other badly, class 1 fits both a little worse."""
+    ll0 = torch.tensor([[0.0, -100.0]])
+    ll1 = torch.tensor([[-0.3, -0.3]])
+    (m0, s0), (m1, _) = c3.copies_loglik(ll0, True), c3.copies_loglik(ll1, True)
+    (b0, _), (b1, _) = c3.copies_loglik(ll0, False), c3.copies_loglik(ll1, False)
+    assert float(m1) > float(m0) and abs(float(m0) - np.log(0.5)) < 1e-6 and int(s0) == 0
+    assert float(b0) > float(b1)
+
+
+def _simulate_shifted(path, vols, labels, shifts_a, seed):
+    """_simulate with each image shifted by shifts_a (n, 2) A (x, y), the shift classify's poses carry."""
+    from celeris.engine import TWO_PI
+    from celeris.engine import freqs
+    dev = gpu.default()
+    g = torch.Generator().manual_seed(seed)
+    n = len(labels)
+    rot, psi = torch.rand(n, generator=g) * 360 - 180, torch.rand(n, generator=g) * 360 - 180
+    tilt = torch.rad2deg(torch.arccos(torch.rand(n, generator=g) * 2 - 1))
+    A = ab.euler_to_matrix(rot, tilt, psi)
+    fy, fx = freqs(BOX, dev)
+    t = torch.as_tensor(shifts_a, dtype=torch.float32, device=dev)
+    img = torch.empty((n, BOX, BOX), device=dev)
+    for k, v in enumerate(vols):
+        V = ab.Volume(BOX, dev)
+        V.set_real(v.to(dev))
+        sel = torch.nonzero(torch.as_tensor(labels) == k).squeeze(1).to(dev)
+        ph = torch.exp(-1j * TWO_PI / (BOX * APIX) * (fx[None, None, :] * t[sel, 0, None, None]
+                                                       + fy[None, :, None] * t[sel, 1, None, None]))
+        img[sel] = torch.fft.irfft2(V.project(A[sel.cpu()].to(dev)) * ph, s=(BOX, BOX), norm="forward")
+    img = img / img.std() + NOISE * torch.randn(img.shape, generator=g).to(dev)
+    with mrcfile.new(path) as m:
+        m.set_data(img.cpu().numpy().astype(np.float32))
+        m.voxel_size = APIX
+    return A
+
+
+def test_relaxed_symmetry(tmp_path):
+    """relax_sym's copy marginalisation on a C2 particle whose domain sits on one subunit in 40 % of the particles,
+    shifted images (up to 6 A), at poses that put each particle at a random C2 copy (as a consensus refined with the
+    symmetry, or a C1 one that cannot tell the copies apart, leaves them). The plain classification sees the domain on
+    the wrong subunit in half of its particles (accuracy 0.78 on the CPU); with the copy marginalised > 0.9, with the
+    held-out folds too. The poses returned put every domain particle at one and the same copy relative to its true
+    pose (the class map holds the domain at one site)."""
+    n = 1500
+    rng = np.random.default_rng(5)
+    labels = (rng.random(n) < 0.4).astype(int)
+    base = _c2(BASE[:8])
+    shifts = rng.uniform(-6, 6, (n, 2))
+    A = _simulate_shifted(str(tmp_path / "c2r.mrcs"), [_volume(base), _volume(base + DOMAIN)], labels, shifts, seed=6)
+    X = ab.symmetry_ops("C2")
+    Ag = A @ X[torch.as_tensor(rng.integers(0, 2, n))]
+    s = Session(str(tmp_path / "work"), log=lambda *a: None)
+    s.load(str(tmp_path / "c2r.mrcs"), diameter=200, max_res=8, gpus="0")
+    s.clf._wait_loaded(n)
+    t = torch.as_tensor(shifts, dtype=torch.float32)
+    kw = dict(n_iter=10, log=lambda *a: None)
+    plain = c3.classify(s.clf, torch.arange(n), Ag, t, 2, 12.0, **kw)
+    rel = c3.classify(s.clf, torch.arange(n), Ag, t, 2, 12.0, relax_ops=X, relax_sum=True, **kw)
+    loo = c3.classify(s.clf, torch.arange(n), Ag, t, 2, 12.0, relax_ops=X, relax_sum=True, loo_folds=4,
+                      diff_filter=True, **kw)
+    a_p, a_r, a_l = (_accuracy(r.z.numpy(), labels, 2) for r in (plain, rel, loo))
+    print(f"\n[class3d] C2 domain at a random copy: plain {a_p:.3f}, relax_sym {a_r:.3f}, with folds {a_l:.3f}")
+    assert a_r > 0.9 and a_r > a_p + 0.05 and a_l > 0.9, (a_p, a_r, a_l)
+    # the domain class's map holds the domain at one subunit's site, not half at each (reconstructed at the copies)
+    k_dom = int(np.bincount(rel.z.numpy()[labels == 1], minlength=2).argmax())
+    b = rel.box
+    m_ = rel.maps[k_dom]
+    site = _focus_mask(b) > 0.5
+    mate = torch.flip(site, dims=(1, 2))                                       # the C2 copy of the site (x, y -> -x, -y)
+    d_site, d_mate = float(m_[site].mean()), float(m_[mate].mean())
+    assert max(d_site, d_mate) > 2 * min(d_site, d_mate) and max(d_site, d_mate) > 0, (d_site, d_mate)
+    # K 1: every particle in one class, the copies still move after the first iterations - convergence counts them
+    one = c3.classify(s.clf, torch.arange(n), Ag, t, 1, 12.0, relax_ops=X, relax_sum=True, **kw)
+    assert one.history[1]["changed"] > 0, one.history[:3]
+    soft = c3.classify(s.clf, torch.arange(n), Ag, t, 2, 12.0, relax_ops=X, relax_sum=True, soft=True, **kw)
+    assert _accuracy(soft.z.numpy(), labels, 2) > 0.85
+    for r in (rel, loo):
+        k_dom = int(np.bincount(r.z.numpy()[labels == 1], minlength=2).argmax())
+        dom = np.flatnonzero((labels == 1) & (r.z.numpy() == k_dom))
+        rel_ = A[dom].transpose(1, 2) @ r.A[dom]                      # true pose -> returned pose: I or the C2 operator
+        which = torch.stack([(rel_ - X_).abs().amax((1, 2)) for X_ in X], 1).argmin(1)
+        share = float(torch.bincount(which, minlength=2).max()) / len(dom)
+        assert share > 0.9, share
+
+
+def _fake_runs(maps_by_half, shares_by_half, live_by_half=None):
+    from types import SimpleNamespace
+    live_by_half = live_by_half or [list(range(len(m))) for m in maps_by_half]
+    return [(SimpleNamespace(maps=list(m)), torch.tensor(w, dtype=torch.float32), list(lv))
+            for m, w, lv in zip(maps_by_half, shares_by_half, live_by_half)]
+
+
+def test_half_class_r_without_classes():
+    """The half-set comparison with no class left in a half set (every class under REPRO_MIN_ROWS) or one: no
+    comparison, no crash."""
+    b = 16
+    m = [torch.randn(b, b, b) for _ in range(3)]
+    kw = dict(box_a=2.0 * b, res_a=4.0, bi=b, sph=torch.ones(b, b, b))
+    for live in ([[], []], [[0], []], [[0], [1]], [[], [0, 1]]):
+        C, out = c3.half_class_r(_fake_runs([m, m], [[0.3, 0.3, 0.4]] * 2, live), **kw)
+        assert C is None and out["reproduced"] == 0 and out["pairs"] == [], (live, out)
+    C, out = c3.half_class_r(_fake_runs([m, m], [[0.3, 0.3, 0.4]] * 2), **kw)
+    assert C.shape == (3, 3) and np.allclose(np.diag(C), 1.0, atol=1e-5)
+
+
+def test_moved_share_counts_diffuse_copies():
+    """relax_sym's convergence: a diffuse soft row (K 12, its winning posterior 0.09) whose chosen copies all move
+    counts as moved; a hard row whose copy in its own class moves too; an unchanged row not."""
+    K = 12
+    z = torch.zeros(3, dtype=torch.long)
+    W = torch.full((3, K), 1.0 / K)
+    W[1] = torch.nn.functional.one_hot(torch.tensor(0), K).float()
+    sb_prev = torch.zeros(3, K, dtype=torch.long)
+    sb = sb_prev.clone()
+    sb[0] = 1                                        # row 0: every class's copy moved (diffuse posteriors)
+    sb[1, 0] = 1                                     # row 1: its class's copy moved (hard)
+    sb[2, 5] = 1                                     # row 2: hard in class 0, a copy moved in another class only
+    W[2] = torch.nn.functional.one_hot(torch.tensor(0), K).float()
+    assert abs(c3.moved_share(z, z, sb, sb_prev, W) - 2.0 / 3.0) < 1e-6
+
+
+def test_copies_halves_by_particle():
+    """Copies written as images (a particle key repeated): given halves that split a particle's copies are made one
+    (the first copy's), and the fallback split draws per particle."""
+    h, moved = c3.key_halves([0, 1, 1, 0, 1], [7, 7, 3, 3, 9])
+    assert h.tolist() == [0, 0, 1, 1, 1] and moved == 2
+    f = c3.fallback_halves(8, [1, 1, 2, 2, 3, 3, 4, 4], 0)
+    assert all(int(f[i]) == int(f[i + 1]) for i in range(0, 8, 2))
+    assert torch.equal(c3.fallback_halves(8, None, 3), torch.randperm(8, generator=torch.Generator().manual_seed(10)) % 2)
+
+
+def test_fallback_halves_keep_the_generator_sequence():
+    """classify's half split without halves is drawn from its own generator, so its later draws (a random start, the
+    consensus start's noise) are those of the earlier version: randperm(n) % 2, then the next randperm. A new generator
+    with the same seed made the random start equal to the halves (each starting class one half set)."""
+    for seed in (0, 5):
+        g1 = torch.Generator().manual_seed(seed + 7)
+        h1 = c3.fallback_halves(40, None, seed, g1)
+        nxt1 = torch.randperm(40, generator=g1)
+        g2 = torch.Generator().manual_seed(seed + 7)
+        h2 = torch.randperm(40, generator=g2) % 2
+        nxt2 = torch.randperm(40, generator=g2)
+        assert torch.equal(h1, h2) and torch.equal(nxt1, nxt2)
+        assert not torch.equal(nxt1 % 2, h1)
+
+
+def test_copies_halves_never_empty_a_half():
+    """Materialised copies whose given halves split every particle: first copies all in half 0 would leave half 1
+    empty - split again by particle instead (rule copies_resplit); a partial correction is copies_redone; nothing to
+    do: no rule; copies of one particle: refused (no two half sets)."""
+    key = [1, 1, 2, 2, 3, 3]
+    h, rule, moved = c3.copies_halves([0, 1, 0, 1, 0, 1], key, 0)
+    assert rule == "copies_resplit" and moved == 3 and set(h.tolist()) == {0, 1}
+    assert all(h[i] == h[i + 1] for i in range(0, 6, 2))
+    h, rule, moved = c3.copies_halves([0, 1, 1, 1, 0, 0], key, 0)
+    assert rule == "copies_redone" and moved == 1 and h.tolist() == [0, 0, 1, 1, 0, 0]
+    h, rule, moved = c3.copies_halves([0, 0, 1, 1, 0, 0], key, 0)
+    assert rule is None and moved == 0
+    with pytest.raises(ValueError, match="two half sets need two particles"):    # copies of one particle only
+        c3.copies_halves([0, 1], [4, 4], 0)
+    with pytest.raises(ValueError, match="two half sets need two particles"):    # ... also when nothing would move
+        c3.copies_halves([0, 0], [7, 7], 0)
+    from celeris import validation as vl
+    assert "copies_resplit" in vl.RESPLITS
+
+
+def test_ended_empty_note_without_half_runs():
+    """relax_sym: no half set was classified on its own, so a class that ended empty is not reported with the half
+    sets' class counts."""
+    rec = dict(pairs=[], reproduced=None, not_assessed=True, note=c3.RELAX_NOT_ASSESSED)
+    ended, warns = c3.classes_ended_empty([200, 0], 200, 200, rec)
+    assert ended == [2] and "half sets" not in rec["ended_empty_note"]
+    rec2 = dict(pairs=[], reproduced=0, classes_half1=1, classes_half2=1)
+    c3.classes_ended_empty([200, 0], 200, 200, rec2)
+    assert "half sets classified on their own kept 1 / 1" in rec2["ended_empty_note"]
+
+
+def _fake_project(jobs_):
+    from types import SimpleNamespace
+
+    class P:
+        def job(self, r):
+            import re
+            m_ = re.search(r"id=(\d+)", str(r))         # (a job object passed on as a reference: frames.frame_of)
+            return jobs_[int(r.id if hasattr(r, "id") else m_.group(1) if m_ else str(r).split(":")[0])]
+
+        def summary_of(self, j):
+            return getattr(j, "summary", {})
+
+        def table(self, j, name):
+            if getattr(j, "columns", None) is None:
+                raise KeyError(name)
+            return SimpleNamespace(columns=list(j.columns))
+    return P()
+
+
+def _refuse_warn(J, particles, poses):
+    s = c3.Class3DSettings(relax_sym="C2")
+    P = _fake_project(J)
+    return c3.relax_input_refusal(P, particles, poses, s), c3.relax_ancestry_warning(P, particles, poses)
+
+
+def test_relax_input_refusal_direct_ancestry_warns():
+    """relax_sym refuses only on the particles / poses jobs themselves (copies, re-centred images, a region frame, a
+    copy column); jobs further up warn: an expansion nine jobs up, a re-centring Subtract (queued too) behind a
+    Select, a re-centred refinement behind a VolumeTools. A Select's particle count that equals the id of an
+    unrelated SymExpand job is not a reference."""
+    from types import SimpleNamespace as N
+    J = {}
+    J[1] = N(id=1, name="001_symexpand", type="SymExpand", params={}, inputs=[], status="finished")
+    J[2] = N(id=2, name="002_extract", type="Extract", params={}, inputs=[], status="finished")
+    for i in range(3, 13):                                  # a chain of ten refinements on the SymExpand poses
+        J[i] = N(id=i, name=f"{i:03d}_refine3d", type="Refine3D", params={"particles": 2, "poses": i - 1 if i > 3 else 1},
+                 inputs=[2, i - 1 if i > 3 else 1], status="finished")
+    why, warn = _refuse_warn(J, 2, 12)
+    assert why is None and "001_symexpand" in warn and "symmetry-expanded" in warn, (why, warn)
+    assert "001_symexpand" in _refuse_warn(J, 2, 1)[0]                      # the SymExpand's poses themselves
+    J[12].columns = ["uid", "copy", "rot"]                                  # (its own rows are copies: a copy column)
+    assert "copy column" in _refuse_warn(J, 2, 12)[0]
+    J[12].columns = None
+    J[100] = N(id=100, name="100_symexpand", type="SymExpand", params={}, inputs=[], status="finished")
+    J[101] = N(id=101, name="101_select", type="Select", params={"particles": 100, "source": 2}, inputs=[2],
+               status="finished")
+    assert _refuse_warn(J, 101, 101) == (None, None)
+    J[102] = N(id=102, name="102_subtract", type="Subtract", params={"particles": 2, "recentre": True}, inputs=[2],
+               status="queued")
+    J[103] = N(id=103, name="103_select", type="Select", params={"source": 102}, inputs=[102], status="finished")
+    assert "re-centred" in _refuse_warn(J, 102, 2)[0]                       # the re-centred images themselves
+    why, warn = _refuse_warn(J, 103, 103)
+    assert why is None and "102_subtract" in warn, (why, warn)
+    assert c3.relax_input_refusal(_fake_project(J), 102, 102, c3.Class3DSettings()) is None   # relax off
+    J[104] = N(id=104, name="104_refine3d", type="Refine3D", params={"particles": 102, "poses": 102}, inputs=[102],
+               status="finished")
+    J[105] = N(id=105, name="105_volumetools", type="VolumeTools",
+               params={"map": 104, "particles": 102, "aligned_to": 104, "move_poses": True}, inputs=[104],
+               status="finished")
+    why, warn = _refuse_warn(J, 2, 105)
+    assert why is None and "102_subtract" in warn, (why, warn)
+    # a region frame recorded on the poses used: refused (frames.frame_of)
+    J[106] = N(id=106, name="106_localrefine", type="LocalRefine", params={"particles": 2}, inputs=[2],
+               status="finished", summary={"frame": {"kind": "region", "centre_a": [10.0, 0.0, 0.0]}})
+    assert "region's frame" in _refuse_warn(J, 2, 106)[0]
+
+
+def test_relax_review_chains():
+    """The chains of the seventh review: SubParticles -> ParticleSets (stacks written) -> Extract warns; imported copy
+    numbers refuse the import's particles and warn behind a Select; a reverted re-centring Subtract (the original
+    images and frame) neither refuses nor warns, and one that kept every copy refuses; a join of a clean selection and
+    a re-centred one warns; the original extraction and refinement pass."""
+    from types import SimpleNamespace as N
+    J = {1: N(id=1, name="001_extract", type="Extract", params={}, inputs=[], status="finished"),
+         2: N(id=2, name="002_refine3d", type="Refine3D", params={"particles": 1}, inputs=[1], status="finished")}
+    assert _refuse_warn(J, 1, 2) == (None, None)
+    # 1. Refine3D -> SubParticles -> ParticleSets(write) -> its Extract
+    J[3] = N(id=3, name="003_subparticles", type="SubParticles", params={"poses": 2, "particles": 1}, inputs=[2, 1],
+             status="finished")
+    J[4] = N(id=4, name="004_particlesets", type="ParticleSets", params={"particles": [3], "stacks": "write"},
+             inputs=[3], status="finished")
+    J[5] = N(id=5, name="005_stacks", type="Extract", params={"joined": 4, "made_by": 4, "micrographs": 1},
+             inputs=[1, 3], status="finished")
+    assert "003_subparticles" in _refuse_warn(J, 3, 2)[0]                   # SubParticles' own images
+    why, warn = _refuse_warn(J, 5, 2)
+    assert why is None and "003_subparticles" in warn, (why, warn)
+    # 2. an expanded, re-centred Subtract exported and imported: the import keeps the copy numbers' count
+    J[6] = N(id=6, name="006_extract_imported", type="Extract", params={"imported": True, "imported_copies": 120},
+             inputs=[], status="finished")
+    J[7] = N(id=7, name="007_select", type="Select", params={"source": 6}, inputs=[6], status="finished")
+    assert "symmetry copies" in _refuse_warn(J, 6, 2)[0]
+    why, warn = _refuse_warn(J, 7, 2)
+    assert why is None and "006_extract_imported" in warn, (why, warn)
+    # ... through a Class2D and a Select of it (warns); the ImportParticles job holding the poses (refused)
+    J[20] = N(id=20, name="020_importparticles", type="ImportParticles", params={"imported_copies": 120}, inputs=[],
+              status="finished")
+    J[21] = N(id=21, name="021_class2d", type="Class2D", params={"particles": 6}, inputs=[6], status="finished")
+    J[22] = N(id=22, name="022_select", type="Select", params={"source": 21}, inputs=[21], status="finished")
+    why, warn = _refuse_warn(J, 22, 2)
+    assert why is None and "006_extract_imported" in warn, (why, warn)
+    assert "020_importparticles" in _refuse_warn(J, 22, 20)[0]
+    # 3. Subtract(recentre) -> Subtract(revert, copies best): the original images in the original frame
+    J[8] = N(id=8, name="008_subtract", type="Subtract", params={"particles": 1, "poses": 2, "recentre": True},
+             inputs=[1, 2], status="finished", summary={"recentred": True, "mask_centre_a": [12.0, 0.0, 0.0]})
+    J[9] = N(id=9, name="009_refine3d", type="Refine3D", params={"particles": 8, "poses": 8}, inputs=[8],
+             status="finished", summary={"frame": {"kind": "region", "centre_a": [12.0, 0.0, 0.0]}})
+    J[10] = N(id=10, name="010_revert", type="Subtract", params={"particles": 8, "poses": 9, "source": 1,
+                                                                 "subtracted": 8, "revert": True, "copies": "best",
+                                                                 "recentre": True, "sym_expand": "C2"},
+              inputs=[8, 9], status="finished", summary={"reverted": True, "recentred": False, "copies": 1})
+    assert _refuse_warn(J, 10, 10) == (None, None)
+    J[10].summary = {"reverted": True, "recentred": False, "copies": 2}      # copies "all": every copy a row
+    assert "symmetry copies" in _refuse_warn(J, 10, 10)[0]
+    # 4. a join of a clean selection and a re-centred Subtract's selection, poses of the original refinement
+    J[11] = N(id=11, name="011_select", type="Select", params={"source": 2}, inputs=[2], status="finished")
+    J[12] = N(id=12, name="012_select", type="Select", params={"source": 9}, inputs=[9], status="finished")
+    J[13] = N(id=13, name="013_particlesets", type="ParticleSets", params={"particles": [11, 12]}, inputs=[11, 12],
+              status="finished")
+    why, warn = _refuse_warn(J, 13, 2)
+    assert why is None and ("008_subtract" in warn or "009_refine3d" in warn), (why, warn)
+    # Job objects as references (class3d_job's callers): the same refusals
+    assert "symmetry copies" in _refuse_warn(J, J[6], J[2])[0]
+    assert c3._job_ids([J[6], "7:2", 3, None, ""]) == [6, 7, 3]
+
+
+def test_relax_ancestry_walk_visits_each_job_once():
+    """One walk for both roots, each job read once: a clean chain of 1,001 jobs with the two roots on it."""
+    from types import SimpleNamespace as N
+    J = {1: N(id=1, name="001_extract", type="Extract", params={}, inputs=[], status="finished")}
+    for i in range(2, 1002):
+        J[i] = N(id=i, name=f"{i:04d}_refine3d", type="Refine3D", params={"particles": 1, "poses": i - 1},
+                 inputs=[1, i - 1], status="finished")
+    for j_ in J.values():
+        j_.path = f"/fake/jobs/{j_.id:04d}"
+    P = _fake_project(J)
+    calls = {"job": 0, "summary": 0}
+    job0 = P.job
+
+    def job(r):
+        calls["job"] += 1
+        return job0(r)
+
+    def summary_of(j):                      # (as Project.summary_of: the job looked up again)
+        calls["summary"] += 1
+        return getattr(job(j), "summary", {})
+
+    def summary_file(path):
+        calls["summary"] += 1
+        return getattr(J[int(path.split("/")[-2])], "summary", {})
+    P.job, P.summary_of, P._summary_file = job, summary_of, summary_file
+    assert c3.relax_ancestry_warning(P, 1000, 1001) is None
+    assert calls["summary"] <= 1001 and calls["job"] <= 1001 + 2, calls
+
+
+def test_relax_refusal_through_map_processing():
+    """The sixth review's chain: a re-centring Subtract -> Refine3D -> VolumeTools (move_poses) -> Refine3D on the
+    original extraction -> Sharpen (refine) -> VolumeTools (poses_from a record): the re-centred ancestry is found
+    through every kind of reference (catalog inputs, a type's inputs, settings that name jobs) and warns."""
+    from types import SimpleNamespace as N
+    J = {1: N(id=1, name="001_extract", type="Extract", params={}, inputs=[], status="finished"),
+         2: N(id=2, name="002_subtract", type="Subtract", params={"particles": 1, "recentre": True}, inputs=[1],
+              status="queued"),
+         3: N(id=3, name="003_refine3d", type="Refine3D", params={"particles": 2}, inputs=[2], status="finished"),
+         4: N(id=4, name="004_volumetools", type="VolumeTools",
+              params={"map": 3, "particles": 2, "aligned_to": 3, "poses_from": 3, "move_poses": True}, inputs=[3],
+              status="finished"),
+         5: N(id=5, name="005_refine3d", type="Refine3D", params={"particles": 1, "poses": 4}, inputs=[1],
+              status="finished"),
+         6: N(id=6, name="006_sharpen", type="Sharpen", params={"refine": 5}, inputs=[], status="finished"),
+         7: N(id=7, name="007_volumetools", type="VolumeTools", params={"map": 6, "poses_from": 5, "op": "shift"},
+              inputs=[], status="finished")}
+    why, warn = _refuse_warn(J, 1, 7)
+    assert why is None and "002_subtract" in warn, (why, warn)
+    J[2].params["recentre"] = False                     # the same chain on plain (not re-centred) Subtract images
+    assert _refuse_warn(J, 1, 7) == (None, None)
+
+
+def test_relax_refusal_random_chains():
+    """Random chains of jobs that carry poses or maps, each referring to the one before by a catalog input, its type's
+    input setting (without a catalog input too) or a run-time record beside the catalog input: a re-centring Subtract
+    or a SymExpand at the start warns from the end (no refusal: the end job holds neither); a plain extraction at the
+    start passes."""
+    import random
+    from types import SimpleNamespace as N
+    from celeris.jobinputs_core import _reg
+    reg = _reg()
+    kinds = ["Refine3D", "LocalRefine", "Reconstruct", "VolumeTools", "Sharpen", "Select", "Class3D", "HeteroRefine",
+             "CtfRefine", "DensityModify"]
+    rnd = random.Random(11)
+    for trial in range(60):
+        for start in ("Subtract", "SymExpand", "Extract"):
+            J = {1: N(id=1, name="001_extract", type="Extract", params={}, inputs=[], status="finished")}
+            p0 = {"Subtract": {"particles": 1, "recentre": True}, "SymExpand": {"poses": 1, "sym": "C2"},
+                  "Extract": {}}[start]
+            J[2] = N(id=2, name=f"002_{start.lower()}", type=start, params=dict(p0), inputs=[1], status="finished"
+                     if start != "Subtract" else "queued")
+            for i in range(3, 3 + rnd.randint(1, 8)):
+                t = rnd.choice(kinds)
+                prev = J[i - 1]
+                spec = reg.get(t)
+                key = spec.inputs[0].name if spec is not None and spec.inputs else "source"
+                how = rnd.choice(["input", "setting", "setting_input", "record_input"])
+                params = {}
+                if how in ("setting", "setting_input"):
+                    params[key] = prev.id
+                if how == "record_input":       # (a run-time record beside the catalog input: VolumeTools' kind)
+                    params["poses_from"] = prev.id
+                    params["particles"] = 100   # (and a count under a name another type uses for a job)
+                ins = [prev.id] if how in ("input", "setting_input", "record_input") else []
+                J[i] = N(id=i, name=f"{i:03d}_{t.lower()}", type=t, params=params, inputs=ins, status="finished")
+            end = max(J)
+            why, warn = _refuse_warn(J, 1, end)
+            assert why is None, (trial, start, why)
+            if start == "Extract":
+                assert warn is None, (trial, [(j.type, j.params, j.inputs) for j in J.values()], warn)
+            else:
+                assert warn and "002_" in warn, (trial, start, warn)
+
+
+def test_turned_anchor_composes_with_the_copy():
+    """A LocalRefine anchor turned with the copy a particle was given: anchor S when the pose went from A to A S, with
+    rotations that do not commute."""
+    g = torch.Generator().manual_seed(1)
+    n = 20
+    ang = lambda: torch.rand(n, generator=g) * 360 - 180       # noqa: E731
+    A = ab.euler_to_matrix(ang(), torch.rand(n, generator=g) * 180, ang())
+    An = ab.euler_to_matrix(ang(), torch.rand(n, generator=g) * 180, ang())
+    X = ab.symmetry_ops("D2")
+    k = torch.randint(0, 4, (n,), generator=g)
+    rot, tilt, psi = ab.matrix_to_euler(An)
+    out = c3.turned_anchor(dict(anchor_rot=rot.numpy(), anchor_tilt=tilt.numpy(), anchor_psi=psi.numpy()),
+                           A, A @ X[k], X)
+    got = ab.euler_to_matrix(torch.as_tensor(out["anchor_rot"]), torch.as_tensor(out["anchor_tilt"]),
+                             torch.as_tensor(out["anchor_psi"]))
+    assert float((got - An @ X[k]).abs().max()) < 1e-4
+
+
+def test_relax_sym_memory_and_region_refusals(mixture, monkeypatch):
+    """A group whose one particle at its copies does not fit the E-step's budget is refused (the batch is bounded by
+    the budget, no minimum over it); images in a re-centred region's frame are refused, also when the poses only
+    carry the frame record and the centre lies on an axis of the group (the poses may have been turned since)."""
+    clf, A, labels, d = mixture
+    t = torch.zeros(N, 2)
+    monkeypatch.setattr(c3, "_free", lambda dev: 1e5)
+    with pytest.raises(ValueError, match="relaxed symmetry"):
+        c3.classify(clf, torch.arange(300), A[:300], t[:300], 2, 12.0, relax_ops=ab.symmetry_ops("I"),
+                    relax_sum=True, n_iter=1, log=lambda *a: None)
+    monkeypatch.undo()
+    from types import SimpleNamespace
+    from celeris import frames
+    q = SimpleNamespace(name="q")
+    monkeypatch.setattr(frames, "frame_of", lambda project, j: {"kind": "region", "centre_a": [40.0, 0.0, 0.0]})
+    assert "re-centred" in c3.relax_region_refusal(None, q, q, None, ab.symmetry_ops("C2"), 2.0, "C2")
+    monkeypatch.setattr(frames, "frame_of", lambda project, j: {"kind": "region", "centre_a": [0.0, 0.0, 40.0]})
+    # (on the C2 axis in the consensus frame, but a refinement can have turned the poses: no region frame is taken)
+    assert "re-centred" in c3.relax_region_refusal(None, q, q, None, ab.symmetry_ops("C2"), 2.0, "C2")
+    monkeypatch.setattr(frames, "frame_of", lambda project, j: None)
+    assert c3.relax_region_refusal(None, q, q, None, ab.symmetry_ops("C2"), 2.0, "C2") is None
+
+
+def test_copies_start_cap_four_components(mixture):
+    """Symmetry copies as rows with K 5: the first min(K - 1, 4) = 4 components only; repeated indices in idx (copies
+    of one image without rows) likewise."""
+    clf, A, labels, d = mixture
+    n = 400
+    X = ab.symmetry_ops("C2")
+    rows = torch.arange(n).repeat_interleave(2)
+    A_r = (A[:n, None] @ X[None]).reshape(-1, 3, 3)
+    c3.classify(clf, torch.arange(n), A_r, torch.zeros(2 * n, 2), 5, 12.0, rows=rows, n_iter=1, log=lambda *a: None)
+    assert c3.classify.last_components["coef"].shape[1] == 4
+    lines = []
+    c3.classify(clf, torch.arange(n).repeat(2), A_r, torch.zeros(2 * n, 2), 2, 12.0, n_iter=1, log=lines.append)
+    assert c3.classify.last_components["coef"].shape[1] == 1
+    assert not any("variability component 2:" in str(x) for x in lines)
+
+
+def test_relax_sym_refusals():
+    """relax_sym with sym_expand, a symmetry imposed on the maps, helical classes or an unknown group is refused by the
+    settings check (make, check_job, an edit of a queued job); C1 or empty is off."""
+    for kw in (dict(sym_expand="C2"), dict(sym="C2"), dict(helical_rise_a=4.75, helical_twist_deg=-1.0)):
+        with pytest.raises(ValueError):
+            c3.check_class3d(c3.Class3DSettings(relax_sym="C2", **kw))
+    with pytest.raises(ValueError):
+        c3.check_class3d(c3.Class3DSettings(relax_sym="Q7"))
+    for off in ("", "C1"):
+        c3.check_class3d(c3.Class3DSettings(relax_sym=off, sym_expand="C2"))
+        assert not c3.relax_on(c3.Class3DSettings(relax_sym=off))
+    from celeris.jobspec import coerce
+    assert coerce(c3.Class3DSettings, {"relax_sym": " d 2"})["relax_sym"] == "D2"
+    assert coerce(c3.Class3DSettings, {"relax_sym": " "})["relax_sym"] == ""
+
+
 def test_low_snr_start(tmp_path):
     """Check recovery of the simulated domain split with the variability start at noise level 5.
     Reference accuracies are 0.90 with the true maps and 0.51-0.71 with random-subset starts."""

@@ -24,7 +24,8 @@ GPU); cryosparc - a Patch CTF / CTFFIND / Import / Curate Exposures job's exposu
 micrograph_blob/path, ctf/df1_A, df2_A, df_angle_rad (RELION's U, V, angle), phase_shift_rad, ctf_stats/ctf_fit_to_A,
 micrograph_blob/psize_A, the optics; relion - a micrographs_ctf.star (rlnMicrographName, rlnDefocusU / V / Angle,
 rlnCtfMaxResolution, rlnCtfFigureOfMerit, rlnPhaseShift; voltage, Cs, amplitude contrast and pixel size from its optics
-table); none - no CTF (stain, CTF = 1 in every particle job). A phase shift in the file becomes every particle's
+table); none - no CTF (stain, CTF = 1 in every particle job). The catalog keeps each finite phase, including
+zero. Only a file with a nonzero measurement needs a particle
 phase_shift column (pipeline._phase_columns: written as rlnPhaseShift / ctf/phase_shift_rad).
 
 Files: `micrographs` (a folder or a pattern; Windows paths work), or, empty, the files the CTF file names (relative
@@ -223,11 +224,14 @@ def read_cryosparc(path: str, project_dir: str = "") -> tuple[pd.DataFrame, dict
     res = next((col(k) for k in ("ctf_stats/ctf_fit_to_A", "ctf_stats/fit_res_A") if k in f), np.full(n, np.nan))
     score = next((col(k) for k in ("ctf_stats/cross_corr_ctffind4", "ctf_stats/cross_corr") if k in f),
                  np.full(n, np.nan))                 # (no score: missing, never 0 - Curate's min_ctf_score read 0)
+    # Match the precision of Extract's degree column. Promoting a float32 radian
+    # measurement to double leaves e.g. pi/4 just above an inclusive 45 degree limit.
+    phase = col("ctf/phase_shift_rad", conv=np.degrees).astype(np.float32)
     shape = cs["micrograph_blob/shape"] if "micrograph_blob/shape" in f else np.zeros((n, 2), np.int64)
     df = pd.DataFrame(dict(name=names, path=[os.path.normpath(os.path.join(root, x)) for x in names],
                            defocus_u=col("ctf/df1_A"), defocus_v=col("ctf/df2_A"),
                            angle=col("ctf/df_angle_rad", 0.0, np.degrees) % 180.0,
-                           phase_shift_deg=col("ctf/phase_shift_rad", 0.0, np.degrees), fit_res_a=res, score=score,
+                           phase_shift_deg=phase, fit_res_a=res, score=score,
                            apix=col("micrograph_blob/psize_A"), ny=np.asarray(shape)[:, 0], nx=np.asarray(shape)[:, 1],
                            uid=[int(u) for u in cs["uid"]]))
     opt = {}
@@ -282,7 +286,7 @@ def read_relion(path: str, project_dir: str = "") -> tuple[pd.DataFrame, dict]:
     num = lambda c, d=np.nan: pd.to_numeric(mic[c], errors="coerce").to_numpy(np.float64) if c in mic else np.full(n, d)
     df = pd.DataFrame(dict(name=names, path=[os.path.normpath(pathmap.join(root, x)) for x in names],
                            defocus_u=num("rlnDefocusU"), defocus_v=num("rlnDefocusV"), angle=num("rlnDefocusAngle", 0.0) % 180.0,
-                           phase_shift_deg=num("rlnPhaseShift", 0.0), fit_res_a=num("rlnCtfMaxResolution"),
+                           phase_shift_deg=num("rlnPhaseShift"), fit_res_a=num("rlnCtfMaxResolution"),
                            score=num("rlnCtfFigureOfMerit"), apix=apix, ny=np.zeros(n, np.int64),
                            nx=np.zeros(n, np.int64), uid=[None] * n))
     opt = {}
@@ -496,7 +500,9 @@ def run_import_micrographs(project: Project, job, log=print) -> dict:
         if not s.copy_micrographs:
             mc_params["imported"] = True             # files outside the project: never purged
         from .pipeline import MotionSettings
-        base = {k: f.default for k, f in MotionSettings.__dataclass_fields__.items() if k != "apix"}
+        base = {k: f.default for k, f in MotionSettings.__dataclass_fields__.items() if k not in ("apix", "phase_plate")}
+        if table is not None:
+            base.pop("phase_shift", None)            # a supplied CTF has no fitting mode
         mc = project.new_job("MotionCtf", dict(base, **mc_params), [imp], f"{job.label or 'micrographs'}_{src}")
         made.append(mc.id)
         project.update_params(job, import_job=imp.id, micrographs_job=mc.id)
@@ -505,16 +511,16 @@ def run_import_micrographs(project: Project, job, log=print) -> dict:
             given, phase = {}, False
             for p in files:
                 r = table.iloc[pos[p]]
-                ph = _num(r["phase_shift_deg"]) or 0.0
-                phase |= abs(ph) > 1e-3
+                ph = _num(r["phase_shift_deg"])
+                phase |= ph is not None and ph != 0.0
                 given[str(int(mv[os.path.abspath(p)]))] = dict(
                     defocus_u=float(r["defocus_u"]), defocus_v=float(r["defocus_v"]), angle=float(r["angle"]),
-                    phase_shift_deg=round(ph, 4), fit_res_a=_num(r["fit_res_a"]), score=_num(r["score"]),
+                    phase_shift_deg=ph, fit_res_a=_num(r["fit_res_a"]), score=_num(r["score"]),
                     source_name=str(r["name"]), source_uid=None if r["uid"] is None else str(r["uid"]))
             gpath = os.path.join(mc.path, "given_ctf.json")
             with open(gpath, "w", encoding="utf-8") as fh:
                 json.dump(given, fh)
-            project.update_params(mc, given_ctf=project.rel(gpath), phase_shift=bool(phase), source=s.ctf_file)
+            project.update_params(mc, given_ctf=project.rel(gpath), given_phase=bool(phase), source=s.ctf_file)
             if phase:
                 log(f"[import] phase shifts in {os.path.basename(s.ctf_file)}: kept for every particle (phase_shift)")
         log(f"[import] {len(files):,} micrographs at {apix:g} A/px, {kv:g} kV, Cs {cs_mm:g} mm, CTF {src}"
@@ -543,7 +549,8 @@ def run_import_micrographs(project: Project, job, log=print) -> dict:
         summ.update(ctf_file=s.ctf_file, ctf_file_rows=int(len(table)), matched=len(files))
     if dose:
         summ["dose_total"] = dose
-    if mc.params.get("phase_shift"):
+    from .pipeline_settings import given_phase
+    if given_phase(mc.params):
         summ["phase_shift"] = True
     w = warn + list(ms.get("warnings") or [])
     if w:

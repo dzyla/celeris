@@ -22,7 +22,9 @@ extraction), a map of the filament, or both. The job proposes; the user chooses 
 then on the job is the `helix` input of a helical refinement. Several lattices explain the same lines (lattices of
 the same pitch whose Bessel orders differ by one; the two hands), so the answer is a ranked list of candidates to
 test, not a determination: on the data below, the true symmetry was not always ranked first, and sometimes not among
-the first ten. Helical work is experimental in Celeris.
+the first ten. Helical work is experimental in Celeris. In the dashboard this index runs as the layer-line method of
+[[helicalsymmetry]], with the same settings; the HelicalIndex job type itself is not offered in the New job list and is
+made from the Python API or MCP.
 
 ## The idea in simple terms
 
@@ -101,7 +103,8 @@ Indexing, the same for segments and maps:
    high orders imply. A candidate whose orders of 8 and above imply a radius other than 0.92 $r_{\mathrm{out}}$ loses
    the median weight per 5 % of difference, at most 1.5 times. Candidates of the same pitch are marked "same lines as
    #k, orders shifted by d".
-4. **Consensus.** Lines are found in all segments and in the largest four classes. Candidates are generated on each
+4. **Consensus.** Lines are found in all segments and in the largest four classes (each holding at least 3 % of the
+   segments). Candidates are generated on each
    set and ranked by the mean over the classes of score / line weight, each value clipped at 0. Summing classes that
    are turned slightly differently smears the near-meridian peaks across $R$: for MAVS (EMPIAR-10031), the 18 Å line
    read $|n|$ 3 to 8 in all segments and 1 in its individual classes.

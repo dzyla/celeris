@@ -498,7 +498,7 @@ def job_sentence(j: Job, s: dict | None = None) -> str:
 
 _CURATE_WORDS = dict(ctf_fit_a="CTF fit resolution", defocus_a="defocus", astigmatism_a="astigmatism",
                      ctf_score="CTF fit score", ctf_rings="Thon rings", ctf_tilt_deg="ice tilt", drift_a="drift",
-                     local_rms_a="local motion", ice_a="ice thickness", ice_ring="water ring")
+                     phase_shift_deg="phase shift", local_rms_a="local motion", ice_a="ice thickness", ice_ring="water ring")
 
 
 def _curate_sentence(summary: dict) -> str:

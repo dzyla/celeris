@@ -171,7 +171,8 @@ def _poses_job(project: Project, j: Job, k: int, q: Job, particles, s: ClassAver
 
 
 def _positions(project: Project, job: Job):
-    """uid -> (x_a, y_a) of the particles a job's images come from (None when the table has no positions)."""
+    """(uid, (x_a, y_a), copy or None) of the particles a job's images come from - copy where its images are copies of
+    their own (an expanded Subtract: each copy's own box) -, None when the table has no positions."""
     from .jobinputs import images_of
     from .project import PARTICLE_JOBS
     im = images_of(project, job)
@@ -181,8 +182,9 @@ def _positions(project: Project, job: Job):
     t = project.table(ex, "particles")
     if not {"uid", "x_a", "y_a"} <= set(t.columns):
         return None
-    e = t.read(["uid", "x_a", "y_a"])
-    return np.asarray(e["uid"], np.int64), np.stack([np.asarray(e["x_a"], np.float64), np.asarray(e["y_a"], np.float64)], 1)
+    e = t.read(["uid", "x_a", "y_a"] + (["copy"] if "copy" in t.columns else []))
+    return (np.asarray(e["uid"], np.int64), np.stack([np.asarray(e["x_a"], np.float64), np.asarray(e["y_a"], np.float64)], 1),
+            np.asarray(e["copy"], np.int64) if "copy" in e else None)
 
 
 def _lookup(keys: np.ndarray, uid: np.ndarray) -> np.ndarray:
@@ -491,12 +493,15 @@ def start_select_size(project: Project, select) -> None:
                          stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
 
 
-def _shift_moves(project: Project, a: Job, b: Job, uid: np.ndarray, t: np.ndarray, found: np.ndarray):
-    """t less the move of each box centre from a's images to b's (shifts auto); (t, note)."""
+def _shift_moves(project: Project, a: Job, b: Job, uid: np.ndarray, t: np.ndarray, found: np.ndarray, copy=None):
+    """t less the move of each box centre from a's images to b's (shifts auto); (t, note). copy: the copy each pose is
+    of, where a's or b's images are copies of their own (each copy's own box centre)."""
+    from .jobs_sources import match_rows
     old, new = _positions(project, a), _positions(project, b)
     if old is None or new is None:
         return t, "shifts as aligned"
-    io, inew = _lookup(old[0], uid), _lookup(new[0], uid)
+    io, inew = (match_rows(x[0], x[2] if copy is not None else None, uid, copy if x[2] is not None else None)
+                for x in (old, new))
     ok = (io >= 0) & (inew >= 0)
     move = np.zeros_like(t)
     move[ok] = new[1][inew[ok]] - old[1][io[ok]]
@@ -529,7 +534,13 @@ def _run_views(project: Project, job: Job, s: ClassAveragesSettings, log) -> dic
     K = len(order)
     cls = rank[bins]
     src = particle_source(project, pj)
-    gi = _lookup(src.parts["celUid"].to_numpy(np.int64), p["uid"])
+    if p.get("copy") is not None and "celCopy" in src.parts:
+        # images that are copies of their own (an expanded Subtract): the copy whose pose was kept, not the first one
+        from .jobs_sources import match_rows
+        gi = match_rows(src.parts["celUid"].to_numpy(np.int64), src.parts["celCopy"].to_numpy(np.int64),
+                        p["uid"], p["copy"])
+    else:
+        gi = _lookup(src.parts["celUid"].to_numpy(np.int64), p["uid"])
     keep = cls >= 0
     found = keep & (gi >= 0)
     n_missing = int((keep & (gi < 0)).sum())
@@ -543,7 +554,7 @@ def _run_views(project: Project, job: Job, s: ClassAveragesSettings, log) -> dic
     if s.shifts == "zero":
         t, note = np.zeros_like(t), "no shifts"
     elif s.shifts == "auto":
-        t, note = _shift_moves(project, q, pj, p["uid"], t, found)
+        t, note = _shift_moves(project, q, pj, p["uid"], t, found, copy=p.get("copy"))
     if s.shifts != "zero":
         # a re-centring Subtract's images at consensus-frame poses: the shifts put the consensus centre at each class's
         # centre, the region (A c)_xy away from it - at the edge of the cut box, and smeared over a view bin's width.
@@ -616,7 +627,8 @@ def spec():
                    "alignments (no new classification): after CTF refinement, polishing or an unbinned re-extraction; or "
                    "2D classes by viewing direction from 3D poses",
                    ClassAveragesSettings,
-                   (Input("class2d", ("Class2D", "Select", "ParticleSets") + _POSES_CLS + _IMPORTED, kind="job",
+                   (Input("class2d", ("Class2D", "Select", "ParticleSets") + _POSES_CLS + _IMPORTED
+                          + ("Reconstruct", "Sieve"), kind="job",       # (poses with their half sets, as a refinement's)
                           classes=True,
                           doc="the alignments: a 2D classification (a Select of its classes: only those particles), or "
                               "particles with 3D poses (a refinement, one class of a 3D classification \"job:class\", "

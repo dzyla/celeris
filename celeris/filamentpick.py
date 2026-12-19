@@ -305,7 +305,7 @@ def state(project: Project, job) -> dict:
     if job.params.get("curate"):
         from . import curate as cur
         cj = project.job(job.params["curate"])
-        mics = mics[[cur.accepted(project, cj, int(x)) for x in mics["movie_id"]]]
+        mics = mics[~mics["movie_id"].astype(int).isin(cur.rejected(project, cj, mics["movie_id"], strict=True))]
     th = st.get("threshold")
     rows = []
     for r in mics.itertuples():
@@ -459,7 +459,7 @@ def _finish(project: Project, job: Job, log=print) -> dict:
     if job.params.get("curate"):
         from . import curate as cur
         cj = project.job(job.params["curate"])
-        mics = mics[[cur.accepted(project, cj, int(x)) for x in mics["movie_id"]]]
+        mics = mics[~mics["movie_id"].astype(int).isin(cur.rejected(project, cj, mics["movie_id"], strict=True))]
     parts, movies, rows = [], [], []
     n_hand = n_traced = n_fil = 0
     top = float(np.nanmax(tr.score)) if tr is not None and tr.n and np.isfinite(tr.score).any() else 1.0

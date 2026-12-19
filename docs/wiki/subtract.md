@@ -85,6 +85,8 @@ $$\hat{a}_i = \frac{\sum_k w\, \mathrm{Re}(\bar{X}_i\, g\, m_i)}{d_i} \qquad d_i
 
 $$a_i = \bar{a} + \frac{\tau^2}{\tau^2 + 1/d_i}\,(\hat{a}_i - \bar{a})$$
 
+  and a negative result is set to 0. With `scale` shell every $a_i$ is 1.
+
 **The model's box.** An image is cut from a micrograph: the CTF spreads the signal of density near the box edge
 beyond the edge, and a shift moves density across it; both are lost from the image. A model made in the particle's own
 box (CTF and shift as products of spectra) wraps them round to the opposite edge instead, and subtracts density there
@@ -200,8 +202,8 @@ How a downstream job works in the region's frame: maps rolled by $-c$ before the
 | `box` | 0 | The new box (px, even, at most the particles'); 0 keeps it. Large enough for the region plus its CTF delocalisation. |
 | `res_a` | 0 | The map is low-passed to this resolution (Å) before projection; 0: the refinement's resolution. |
 | `scale` | particle | particle: per-shell and per-particle scales; shell: the per-shell curve only. |
-| `res_lo_a` | 40 | Low end of the band the scales are fitted in (Å). |
-| `pad` | 2 | The box each image's model is made in, as a multiple of the particle box (then cut to it); 1: the particle box, where the CTF's spread and the shift wrap round the edge. |
+| `res_lo_a` | 40 | Low end of the band the scales are fitted in (Å); it must be coarser than `res_a`. |
+| `pad` | 2 | The box each image's model is made in, as a multiple of the particle box (then cut to it), from 1 to 4; 1: the particle box, where the CTF's spread and the shift wrap round the edge. |
 | `revert` | off | Give back the original images of the particles input (a subtracted set or a refinement, classification or selection of one) with the poses input's poses carried back to the original boxes. No image is written; the mask and the other settings are not used. |
 | `copies` | best | Revert of symmetry-expanded rows: best (one pose per particle, the best copy turned back by its operator) or all (every copy as a pose of the original image). |
 | `dtype` | float16 | Precision of new MRC stacks: float16 (half the disk of float32) or float32. |
@@ -224,9 +226,9 @@ image was 1.000. With `pad` 1 1.6 % was left. A revert gave back the original im
 2e-7 (matrices) and 0.0001 Å (shifts), also from a refinement in a region's frame; a reconstruction at the reverted
 poses differed from the one at the original poses by 2e-5 of its peak.
 
-On a membrane protein complex in a detergent micelle (a public EMPIAR set, 90,992 particles, 240-pixel box at
-1.032 Å; one RTX 5090), removing the micelle (`mask_marks` remove; the mask from the consensus map's density near the
-receptor, at least 2 Å from every atom of the deposited model) took 20 - 26 s (4,000 - 5,000 images per second, stacks in
+On the CB1–Gi complex in a detergent micelle (EMPIAR-10288, 90,992 particles, 240-pixel box at 1.032 Å, deposited
+model PDB 6N4B; one RTX 5090), removing the micelle (`mask_marks` remove; the mask from the consensus map's density
+near the receptor, at least 2 Å from every atom of the deposited model) took 20 - 26 s (4,000 - 5,000 images per second, stacks in
 the compact int8 format, encoded and written on threads beside the GPU work; 21 - 47 s for float16 MRC stacks, bound
 by writing 9.9 GB) and left the background statistics of the images unchanged (sd 0.9996 against
 0.9995). In 2D classes (50 classes) the micelle was gone and the protein's domains stood out; the classes' own

@@ -32,15 +32,15 @@ domain at its neck, fill cavities or invert the mask.
 
 **Low-pass and working grid.** The map (the average of the half maps where there are two, unsharpened) is low-passed
 to `lowpass_a` (by default 1.5 times its resolution, at least 8 Å, and at most a quarter of the box but never less
-than 15 Å) with a cosine edge from 0.9 to 1.1 of the cut-off. A mask
+than 15 Å; a map with no recorded resolution is taken as 8 Å) with a cosine edge from 0.9 to 1.1 of the cut-off. A mask
 has no finer detail than that, so it is built on a grid of about lowpass / 4 per voxel (at least 32 voxels) and
 interpolated back to the map's grid: cheap enough to remake every refinement iteration. The working grid is a Fourier
 crop of the map, which keeps voxel 0 in place: working voxel $j$ of an $n_b$ grid holds the map at $j\,n/n_b$ map
 voxels. The interpolation back reads map voxel $i$ at working coordinate $i\,n_b/n$ in that frame, so the mask sits on
 the density it was made from. (Interpolation in the frame of cell centres, $(i + 0.5)\,n_b/n - 0.5$, moves the mask
 by $0.5\,(n/n_b - 1)$ map voxels along each axis, about (lowpass / 4 - pixel size) / 2 in Å: 0.34 - 0.55 Å for an 8 Å
-low-pass on beta-galactosidase and HCN1 half maps at 0.89 - 1.3 Å per pixel, 1.25 Å for a 15 Å low-pass at 1.24 Å per
-pixel.)
+low-pass on half maps of beta-galactosidase (EMPIAR-10204, 0.885 Å per pixel) and HCN1 (EMPIAR-10081, 1.3 Å per
+pixel), 1.25 Å for a 15 Å low-pass on beta-galactosidase at 1.24 Å per pixel.)
 
 **Threshold.** The level that separates density from noise is set by the noise itself. With two half maps,
 $(h_1 - h_2)/2$ is pure noise with the statistics of their average (everywhere, also inside the particle); its
@@ -143,8 +143,9 @@ by 3 Å, and the edge falls from 1 to 0 over the next 6 Å, so the mask reaches 
 **Masks made elsewhere.** The dynamic masks inside refinements (`mask` auto) and Sharpen's automatic mask are made by
 the same procedure with their own parameters. A refinement's dynamic mask is low-passed to 1.5 times the map's
 resolution, at least 8 Å and at most 15 Å, at 5 noise standard deviations, with the same 3 Å growth and 6 Å edge as
-here (`mask_tighten` can narrow it at high resolution). Sharpen's mask is low-passed to 15 Å, with a soft edge of
-max(8 Å, 6 pixels).
+here (`mask_tighten` can narrow it at high resolution; for a small particle the extension grows while the mask
+correction decides the FSC's crossing, [[masks-sharpening]]). Sharpen's mask (`mask` halves) is low-passed to 15 Å,
+with a floor of 5 % of the peak instead of 3 % and a soft edge of max(8 Å, 6 pixels).
 
 ## The algorithm
 
@@ -228,8 +229,9 @@ The checks that say whether a mask is right:
 - `volume_a3` and `box_share`; when the project records the sample's mass, `sample_volume` compares the mask with the
   sample's expected volume. A mask several times that volume holds a lot of solvent; one smaller than it cuts
   density.
-- `density_outside` above 2 % warns that the mask cuts the particle (unless you cut it on purpose with segments,
-  regions or markers): lower the threshold, extend it, or check the low-pass.
+- `density_outside` above 2 % warns that the mask cuts the particle: lower the threshold, extend it, or check the
+  low-pass. The warning is not given when the mask was cut on purpose (segments, `exclude` or `within` regions,
+  `max_pieces`, markers, strokes, `erase`, `invert`, or a core or variable mask from the local resolution).
 - `randomised_fsc_at_res` above 0.2 warns that the mask alone correlates phase-randomised halves: its edge is too
   sharp, widen `soft_a`. The corrected FSC accounts for it, but a softer mask is safer.
 - `resolution_corrected_a`: the corrected FSC of the source's halves in this mask - for a focused mask, the

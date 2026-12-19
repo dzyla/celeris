@@ -92,6 +92,34 @@ def test_class_averages_align():
     assert best > 0.9, best
 
 
+def _align_fft(X, refs, angles, mask, smax):
+    """The search as correlations by FFT: every image, reference and angle at every shift, the allowed ones kept."""
+    K, A, b = len(refs), len(angles), X.shape[-1]
+    R = mp._rot(refs.repeat_interleave(A, 0), angles.repeat(K)) * mask
+    R = R - (R.sum((1, 2), keepdim=True) / mask.sum()) * mask
+    R = R / R.flatten(1).norm(dim=1)[:, None, None]
+    circ = (torch.arange(b) + b // 2) % b - b // 2
+    cc = torch.fft.irfft2(torch.fft.rfft2(X)[:, None] * torch.fft.rfft2(R).conj()[None], s=(b, b))
+    cc = cc.masked_fill((circ[:, None] ** 2 + circ[None, :] ** 2) > smax * smax, -float("inf"))
+    v, j = cc.flatten(1).max(1)
+    r, p = j // (b * b), j % (b * b)
+    return r // A, angles[r % A], circ[p // b].float(), circ[p % b].float(), v
+
+
+@pytest.mark.parametrize("b,smax", [(33, 4.0), (21, 2.5), (33, 1.0)])
+def test_align_is_the_correlation_search(b, smax):
+    """The matrix product finds the reference, angle and shift a correlation by FFT finds, with its score."""
+    g = torch.Generator().manual_seed(3)
+    X, refs = torch.randn(90, b, b, generator=g), mp._lowpass(torch.randn(5, b, b, generator=g), 1.5)
+    c = torch.arange(b) - b // 2
+    mask = torch.sigmoid(0.36 * b - torch.sqrt((c[:, None] ** 2 + c[None, :] ** 2).float()))
+    for angles in (torch.arange(0, 360, 7.5), torch.zeros(1)):
+        new, old = mp._align(X, refs, angles, mask, smax), _align_fft(X, refs, angles, mask, smax)
+        assert torch.allclose(new[4], old[4], atol=2e-5)
+        same = torch.stack([a == o for a, o in zip(new[:4], old[:4])]).all(0)
+        assert same.float().mean() >= 0.98                              # (two equal scores may swap by rounding)
+
+
 @needs_gpu
 def test_manualpick_flow(tmp_path):
     from celeris import pipeline as pl
@@ -175,6 +203,12 @@ def test_manualpick_flow(tmp_path):
         a = {k: z[k] for k in z.files if k != "zone_carbon"}
     np.savez(sp, **a)
     assert mp.suggestions(prj, j, row)["zones"]["carbon"] is not None and "zone_carbon" in np.load(sp).files
+    with np.load(sp) as z:                               # ... and one before the junk network's cells
+        a = {k: z[k] for k in z.files if k != "zone_junk"}
+    np.savez(sp, **a)
+    assert isinstance(mp.suggestions(prj, j, row)["zones"]["junk"], list) and "zone_junk" in np.load(sp).files
+    assert mp.set_threshold(prj, j, zone_junk=False)["zone_junk"] is False
+    assert mp.set_threshold(prj, j, zone_junk=True)["zone_junk"] is True
     assert mp.set_threshold(prj, j, power_lo=0.5, power_hi=None)["power_hi"] is None
     tr = mp.load_state(j)["train"]                       # one defocus on the synthetic micrographs: no calibration
     assert mp.load_state(j)["calib"] is None and tr["pos"] == tr["pos_raw"] and sg["scale"] == 1.0
@@ -223,6 +257,31 @@ def test_zones():
 
 
 
+def test_junk_zones(monkeypatch):
+    """The junk network's cells: where it calls junk, not grown (the object itself); off with zone_junk; none when it
+    calls most of the micrograph junk, or when the best candidates lie on it (it took the particles for junk)."""
+    import torch
+    from celeris import junknet
+    prob = torch.zeros(50, 50)                                        # the map at 16 A/px over 800 A
+    prob[30:34, 30:34] = 0.9                                          # a crystal 480 - 544 A
+    monkeypatch.setattr(junknet, "junk_prob", lambda img, apix, dark=True, model=None: junknet.JunkMap(prob, 16.0, 16.0))
+    rng = np.random.default_rng(0)
+    img = torch.as_tensor(rng.normal(size=(400, 400)).astype(np.float32))
+    s = mp.ManualPickSettings(diameter_a=40.0)
+    zm = mp.zone_maps(img, 2.0, s, junk=True)
+    assert "junk" not in mp.zone_maps(img, 2.0, s)
+    bad = mp.zone_mask(zm, None, None)
+    at = lambda x, y, b=bad: bool(mp.in_zones(np.array([[x, y]]), zm, b)[0])   # noqa: E731
+    assert at(500, 500) and at(540, 490) and not at(560, 500) and not at(470, 500) and not at(200, 200)
+    assert not mp.zone_mask(zm, None, None, junk=False).any()
+    xy = np.array([[500.0 + 5 * i, 500.0] for i in range(8)] + [[100.0 + 30 * i, 100.0] for i in range(12)])
+    score = np.r_[np.full(8, 0.9), np.full(12, 0.5)]                  # the best candidates on the "junk"
+    mp.junk_guard(zm, xy, score)
+    assert not zm["junk"].any()
+    prob[:] = 0.9                                                     # most of the micrograph: not trusted
+    assert not mp.zone_maps(img, 2.0, s, junk=True)["junk"].any()
+
+
 def test_carbon_cells():
     """The carbon past a hole edge: the denser side of a sharp edge is found; a smooth gradient of the same size and
     a micrograph of plain ice are not carbon."""
@@ -265,6 +324,21 @@ def test_threshold():
     t = mp.choose_threshold(pos, [0.3, 0.35, 0.4, 0.55])           # one reject among the picks: above it
     assert 0.55 < t < 0.6
     assert mp.choose_threshold(np.array([-np.inf]), []) is None
+
+
+def test_threshold_follows_the_share_of_rejections():
+    """With the picks of checked micrographs the threshold weighs wrong suggestions by how many there are: few of them
+    barely raise it, many raise it; too few checked picks leave the rule without proportions."""
+    rng = np.random.default_rng(5)
+    p, few, many = rng.normal(0.6, 0.1, 200), rng.normal(0.5, 0.1, 20), rng.normal(0.5, 0.1, 2000)
+    on = np.ones(200, bool)
+    f1 = lambda t, n: 2 * (p >= t).sum() / ((p >= t).sum() + (n >= t).sum() + 200)      # noqa: E731
+    a, b = mp.choose_threshold(p, few, on), mp.choose_threshold(p, many, on)
+    assert (p >= a).mean() > 0.95 and b > a + 0.1
+    for t, n in ((a, few), (b, many)):
+        assert f1(t, n) >= max(f1(x, n) for x in np.r_[p, n]) - 1e-9
+    off = np.arange(200) < mp.MIN_CHECKED - 1
+    assert mp.choose_threshold(p, few, off) == mp.choose_threshold(p, few)
 
 
 def test_threshold_matches_exhaustive_counts():

@@ -52,6 +52,59 @@ def _both(fn, monkeypatch):
     return a, fn()
 
 
+@pytest.mark.parametrize("sym,odd,nch", [("D2", False, 3), ("C4", False, 3), ("D7", False, 3), ("I", False, 3),
+                                         ("D2", True, 3), ("C4", True, 4), ("D7", False, 4)])
+def test_symmetrize_matches_torch(kernels, monkeypatch, sym, odd, nch):
+    """Volume.symmetrize by splat.symmetrize = the torch loop (points within the reach; the x = 0 plane completed;
+    Friedel reads conjugated), on accumulators filled by a real insertion and on random ones; even and odd boxes, 3
+    channels and 4 (a noise-group Volume: + the variance channel). The kernel must have run (no silent fallback to the
+    loop on either side of the comparison). Compiled on a GPU, its float arithmetic (fused multiply-add) may differ
+    from the loop's within the tolerance; a whole refinement with it is compared in tests/test_refdenmod.py."""
+    dev = kernels
+    b = (32 if gpu.is_gpu(dev) else 16) + (1 if odd else 0)
+    torch.manual_seed(2)
+    ops = ab.symmetry_ops(sym).to(dev)
+    n = 7
+    A = ab.euler_to_matrix(torch.rand(n) * 360, torch.rand(n) * 180, torch.rand(n) * 360).to(dev)
+    x = torch.randn(n, b, b // 2 + 1, dtype=torch.complex64, device=dev)
+    w = torch.rand(n, b, b // 2 + 1, device=dev)
+    V0 = ab.Volume(b, dev, pad=2, spectrum=False)
+    if nch == 4:
+        V0.nch = 4
+        V0.clear()
+        V0.insert(x, w, A, kmax=b / 2 - 3, v2=w * w)
+    else:
+        V0.insert(x, w, A, kmax=b / 2 - 3)
+    V0._finish()
+    acc_ins = V0.acc.clone()
+    assert acc_ins.shape[1] == nch
+    acc_rnd = torch.randn_like(acc_ins) * (acc_ins != 0).any(1, keepdim=True)
+    calls = []
+    real_ = splat.symmetrize
+
+    def spy(*a, **k):
+        calls.append(1)
+        return real_(*a, **k)
+    monkeypatch.setattr(splat, "symmetrize", spy)
+    monkeypatch.setitem(ab._SYM_KERNEL_STATE, "on", True)
+
+    def run(acc, open_):
+        def go():
+            W = ab.Volume(b, dev, pad=2, spectrum=False)
+            W.nch = nch
+            W.acc, W._open = acc.clone(), open_
+            W.symmetrize(ops)
+            return W.acc.clone()
+        return go
+    # (random values: their x = 0 plane completed first, as symmetrize does for inserted ones - a point read a
+    # rounding error either side of x = 0 is read at itself or at its conjugate mate, the same value only then)
+    for acc, open_ in ((acc_ins, False), (acc_rnd, True)):
+        n0 = len(calls)
+        a0, a1 = _both(run(acc, open_), monkeypatch)
+        assert len(calls) == n0 + 1 and ab._SYM_KERNEL_STATE["on"], "the kernel did not run (fallback)"
+        assert float((a0 - a1).abs().max() / a0.abs().max()) < 1e-5, sym
+
+
 @pytest.mark.parametrize("pad,layout,mag", [(2, False, False), (1, True, False), (2, True, True)])
 def test_project_matches_torch(kernels, monkeypatch, pad, layout, mag):
     dev = kernels
@@ -395,3 +448,57 @@ def test_grid_adding_kernels_are_not_built_below_sm70(monkeypatch):
     assert splat.enabled(t[0], scatter=True) is False and splat._STATE["ok"] and len(built) == 1
     monkeypatch.setenv("CELERIS_SPLAT_SCATTER", "1")
     assert splat.enabled(t[0], scatter=True) is False                      # cannot be built there at all
+
+
+@pytest.mark.parametrize("sym", ["C1", "D2"])
+def test_noise_variance_channel_matches_torch(kernels, monkeypatch, sym):
+    """A noise-group Volume (nch 4: + each point's squared value weight x trilinear weight^2, refdenmod.combine_groups)
+    filled by the support kernel (weighted, shifted points) = the torch path's insert(v2=); and insert()'s kernel =
+    its torch path; symmetrised by the kernel = by the loop."""
+    _need_scatter(kernels)
+    dev = kernels
+    b = 32 if gpu.is_gpu(dev) else 16
+    torch.manual_seed(3)
+    n, K, box_a = 6, 2, 40.0
+    ph = 2 * torch.pi / box_a
+    A = ab.euler_to_matrix(torch.rand(n) * 360, torch.rand(n) * 180, torch.rand(n) * 360).to(dev)
+    D = ab.euler_to_matrix(torch.rand(n * K) * 4, torch.rand(n * K) * 4, torch.rand(n * K) * 4).to(dev).reshape(n, K, 3, 3)
+    Ak = D @ A[:, None]
+    tk = (torch.rand(n, K, 2, device=dev) - 0.5) * 6
+    wv, wd = torch.rand(n, K, device=dev), torch.rand(n, K, device=dev)
+    x = torch.randn(n, b, b // 2 + 1, dtype=torch.complex64, device=dev)
+    ctf = torch.randn(n, b, b // 2 + 1, device=dev)
+    rows = torch.arange(n, device=dev)
+    ops = ab.symmetry_ops(sym).to(dev)
+    kmax = b / 2 - 3
+
+    def vol():
+        W = ab.Volume(b, dev, pad=2, spectrum=False)
+        W.nch = 4
+        W.clear()
+        return W
+
+    def fused():
+        W = vol()
+        assert W.insert_support(x, ctf, rows, Ak, tk, wv, wd, kmax, ph, None)
+        W.symmetrize(ops)
+        return W.acc.clone()
+
+    def plain():
+        W = vol()
+        fy, fx = W.fy, W.fx
+        for k in range(K):
+            t_ = tk[:, k]
+            e = torch.exp(1j * ph * (fx[None, None, :] * t_[:, 0, None, None] + fy[None, :, None] * t_[:, 1, None, None]))
+            W.insert(x * e * ctf * wv[:, k, None, None], ctf ** 2 * wd[:, k, None, None], Ak[:, k], kmax=kmax,
+                     v2=(ctf * wv[:, k, None, None]) ** 2)
+        W.symmetrize(ops)
+        return W.acc.clone()
+    monkeypatch.setenv("CELERIS_SPLAT", "0")
+    a0 = plain()
+    monkeypatch.setenv("CELERIS_SPLAT", "1")
+    monkeypatch.setenv("CELERIS_SPLAT_SCATTER", "1")
+    a1, a2 = fused(), plain()
+    assert a0.shape[1] == 4 and float(a0[:, 3].abs().max()) > 0
+    for a in (a1, a2):
+        assert float((a0 - a).abs().max() / a0.abs().max()) < 1e-5

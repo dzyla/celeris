@@ -69,9 +69,12 @@ micrograph's real area less half a width, or where it runs into an already trace
 (within half a width and 15° of that filament's own direction). A filament crossing at 30° or more, or running beside
 another a width away, is therefore free to be traced on its own. The ends are then continued to the filament's real
 end: where the trace stopped, the half bar ahead still overlaps the filament, and its score is linear in that overlap.
-Spurs within half a width of earlier traces are trimmed, traces shorter than 3 widths dropped, side lobes (traces
+Spurs within half a width of earlier traces are trimmed, traces shorter than the minimum length (3 widths, or 2
+segment steps when that is longer) dropped, and so is a trace with less than half a width of its length outside the
+filaments already traced (a seed across a filament's own width, which then turned along it: the same filament
+again; a filament crossing a dense bundle keeps more than that and stays). Side lobes (traces
 within 2 widths of a stronger one, parallel, at under 0.6 of its score: the CTF-filtered image rings beside a strong
-filament) dropped, and the rest smoothed along their length (Gaussian, sigma one width).
+filament) are dropped, and the rest smoothed along their length (Gaussian, sigma one width).
 
 **Edges.** A carbon or ice edge scores like a filament on its bright side. On an image without CTF correction or
 high-pass, a filament has the same background on both sides; at a step edge the two flanks (0.65 - 1.0 width either
@@ -206,6 +209,7 @@ Pick in filament mode (the other Pick settings are described in [[pick]]):
 | `filament_step_a` | 0 | Distance between segment centres along a filament (Å), usually a whole number of helical rises; 0: half the width. |
 | `threshold` | (empty: 4) | The filament score kept (robust $z$ of the bar score); empty: 4. Every traced filament is stored, so the Pick page's slider keeps more or fewer whole filaments without tracing again. |
 | `max_mean` | 3.0 | Drops segments in very dark or bright regions (thick ice, carbon): the largest local mean, in micrograph standard deviations. |
+| `region_filter` | on | Cuts traces where they lie on contamination of the micrograph's region map (step 5 below); off on negative stain. |
 
 FilamentPick:
 
@@ -228,6 +232,7 @@ FilamentNet:
 | `train_micrographs` | 0 | Use at most this many micrographs with positives (0: all). |
 | `steps` | 1000 | Training steps (8 crops of 128 pixels each). |
 | `max_mean` | 3.0 | Contamination filter: the largest local mean, in micrograph standard deviations. |
+| `region_filter` | on | Cuts traces where they lie on contamination of the micrograph's region map (the motion correction job's map, else one made by the job), as for Pick; off on negative stain. |
 | `dark` | on | Protein darker than the background (cryo); off for negative stain. |
 | `curate` | 0 | A Curate job: only the micrographs it accepts are picked. |
 | `seed`, `gpus` | 0, auto | Random seed of the training (runs vary: recall 0.86 to 0.92 on TMV over ten seeds); the GPU used. |

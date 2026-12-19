@@ -385,6 +385,13 @@ def validate_geostd(tt, x: torch.Tensor) -> dict:
         return validate_fast(tt, x)
 
 
+def rated(tt, x):
+    """tt for the rotamer numbers a summary shows: Leu / Val chis ending at the IUPAC first methyl at x
+    (modelgeom.validation_tensors, ModelValidate's rating); the restraints keep tt's named atom."""
+    from . import modelgeom as mg
+    return mg.validation_tensors(tt, x.detach().cpu().numpy() if torch.is_tensor(x) else np.asarray(x))
+
+
 def validate_fast(tt, x: torch.Tensor) -> dict:
     """restraints.validate with its clash pairs from contact_pairs (the same pairs, without the all-pairs search)."""
     from .restraints import ride, validate
@@ -1673,8 +1680,8 @@ def refine_model(model, map, apix, resolution, origin_a=(0.0, 0.0, 0.0), levels=
         rs.cdl_update(energy.tt, x)
     t_map = dict(bond=TARGET_BOND, angle=TARGET_ANGLE, rama_loss=RAMA_LOSS)
     t_map.update(targets or {})
-    start = validate_geostd(energy.tt, x)
-    start_cdl = validate_fast(energy.tt, x) if getattr(energy.tt, "cdl", None) is not None else None
+    start = validate_geostd(rated(energy.tt, x), x)
+    start_cdl = validate_fast(rated(energy.tt, x), x) if getattr(energy.tt, "cdl", None) is not None else None
     log(f"[refine] start: bonds {start['bond_rmsd']:.4f} A, angles {start['angle_rmsd']:.2f} deg, Rama out {start['rama_outliers_pct']:.2f} %, "
         f"rotamer out {start['rotamer_outliers_pct']:.2f} %, contacts (riding H) {start['contact_score_riding']:.1f} per 1000")
     if levels is None:
@@ -1802,11 +1809,11 @@ def refine_model(model, map, apix, resolution, origin_a=(0.0, 0.0, 0.0), levels=
     m.ss = list(T.ss)                               # the disulfides bonded (written as struct_conn / SSBOND)
     if B is not None:
         m.b = np.asarray(B, np.float32)
-    final = validate_geostd(energy.tt, x)           # bonds and angles against the library's fixed targets, comparable across jobs
+    final = validate_geostd(rated(energy.tt, x), x)  # bonds and angles against the library's fixed targets, comparable across jobs
     final_cdl = None
     if getattr(energy.tt, "cdl", None) is not None:
         rs.cdl_update(energy.tt, x)                 # (the targets of the coordinates kept: a back-off may keep a trial's)
-        final_cdl = validate_fast(energy.tt, x)
+        final_cdl = validate_fast(rated(energy.tt, x), x)
     if morph_rec is not None:
         from . import morphfit
         shift = morph_rec.pop("residue_shift", None)
@@ -2145,9 +2152,9 @@ def _setup(project: Project, job: Job, s: RefineModelSettings, log=print, chains
 
 # ------------------------------------------------------------------------------------------------- the input model's report
 INPUT_FILES = ("report_input.json", "residues_input.csv", "compare_input.json")
-# the restraints' own numbers (restraints.validate: riding hydrogens in the contacts, rotamers) beside the report's
+# the restraints' own numbers (restraints.validate: riding hydrogens in the contacts) beside the report's
 RESTRAINT_KEYS = (("bond_rmsd", "bond_rmsd", 4), ("angle_rmsd", "angle_rmsd", 2),
-                  ("rotamer_outliers_pct", "rotamer_outliers_pct", 2), ("clash_score_riding", "contact_score_riding", 2))
+                  ("clash_score_riding", "contact_score_riding", 2))
 # the one-line summary of what the refinement changed: (key, label, digits, unit)
 IMPROVEMENT = (("q_mean", "Q", 2, ""), ("cc_mask", "CC_mask", 2, ""), ("clash_score", "clashscore", 1, ""),
                ("rama_outliers_pct", "Rama outliers", 2, " %"))
@@ -2475,7 +2482,7 @@ def _run_refine_model(project: Project, job, log=print, ligand_restraints=None) 
                 self_restrained=sr["self_restrained"], map_weight=sr["map_weight"], refine_seconds=sr["seconds"],
                 start_geometry=sr["start"], final_geometry=fin, bond_rmsd=round(fin["bond_rmsd"], 4), angle_rmsd=round(fin["angle_rmsd"], 2),
                 rama_favoured_pct=round(fin["rama_favoured_pct"], 2), rama_outliers_pct=round(fin["rama_outliers_pct"], 2),
-                rotamer_outliers_pct=round(fin["rotamer_outliers_pct"], 2), clash_score_riding=round(fin["contact_score_riding"], 2),
+                clash_score_riding=round(fin["contact_score_riding"], 2),
                 use_half=s.use_half, origin_a=[float(x) for x in tg["origin"]], apix=round(apix, 5), box=int(tg["map"].shape[0]),
                 restraints=sr.get("restraints", "geostd"), geometry_against="geostd")
     for k in ("final_cdl", "peptide_flips", "b_bound", "b_max", "final_blur", "disulfides"):
@@ -2505,6 +2512,8 @@ def _run_refine_model(project: Project, job, log=print, ligand_restraints=None) 
         got = write_input_report(project, X, s, mv._jsonable(payload), sr["start"], fin, job.out, log=log,
                                  same=mv._jsonable(payload) if same else None)
         summ.update(input=got["input"], improvement=got["improvement"])
+    else:
+        summ["rotamer_outliers_pct"] = round(fin["rotamer_outliers_pct"], 2)
     if r.get("prior_rows") is not None:
         summ["prior"] = prior_report(job, r, mv._jsonable(payload) if s.validate else None, log=log)
     if X.get("plddt_b"):
@@ -2621,7 +2630,7 @@ def side_chain_stage(project: Project, job: Job, s: RefineModelSettings, X: dict
         Bs = refine_adp(T, np.asarray(T.x0, np.float64), target, X["apix"], tg["origin"], dev, res=X["res"], log=log, b_max=b_max)
         m.b = np.asarray(Bs, np.float32)
         r["summary"]["b_bound"] = b_bound(T, np.asarray(Bs), b_max, log=log)   # the B the job writes (refine_model ran adp off)
-    r["summary"].update(final=validate_fast(rs.Tensors(T, dev), torch.as_tensor(T.x0, device=dev)), atoms=int(T.n),
+    r["summary"].update(final=validate_fast(rated(rs.Tensors(T, dev), T.x0), torch.as_tensor(T.x0, device=dev)), atoms=int(T.n),
                         riding_hydrogens=int(T.n_h))
     sc.write_csv(job.out("side_chains.csv"), out["table"])
     with open(job.out("side_chains.json"), "w", encoding="utf-8") as f:
@@ -2660,12 +2669,12 @@ def edited_result(project: Project, job: Job, s: RefineModelSettings, source, lo
     if isinstance(info.get("disulfides"), list):     # the editor's own list (modelzone.save_as_job): exactly those
         m.ss, ss_mode = [tuple(p) for p in info["disulfides"]], "list"
     T = rs.build(m, disulfides=ss_mode)
-    final = rs.validate(rs.Tensors(T, dev), torch.as_tensor(T.x0, device=dev))
+    final = rs.validate(rated(rs.Tensors(T, dev), T.x0), torch.as_tensor(T.x0, device=dev))
     if given and ss_mode == "auto":            # score_only: the model it was made from is this model (built once)
         T0, start = T, final
     else:
         T0 = rs.build(base)
-        start = rs.validate(rs.Tensors(T0, dev), torch.as_tensor(T0.x0, device=dev))
+        start = rs.validate(rated(rs.Tensors(T0, dev), T0.x0), torch.as_tensor(T0.x0, device=dev))
     mj = job.params.get("model_job")
     w = (project.summary_of(project.job(mj)) or {}).get("map_weight") if mj not in (None, "", 0) else None
     # atoms matched by chain, residue number, residue and atom name (the edits may add, remove or rename atoms)

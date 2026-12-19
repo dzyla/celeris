@@ -80,8 +80,10 @@ Where the modes are correlated in a particle's image, the coordinates and their 
 Modes3D stores $s_i$ (columns `mode_k_sd`); where a Modes3D job lacks them, the job computes the posterior once more with that
 job's own mean and modes and checks that the recomputed coordinates agree with the stored ones (`pass_check` in the
 summary). Particles whose posterior variance exceeds 0.9 of the prior carry almost no information and are left out.
-Only reproducible coordinates are used: Modes3D modes whose half-set maps correlate below 0.5 are left out (listed in
-the summary as `left_out`) unless `allow_unreproducible` is set.
+Only reproducible coordinates are used: by default the landscape spans the Modes3D modes whose half-set correlation
+is at least 0.5 (at most three). A mode named in `modes` that does not reproduce is refused unless
+`allow_unreproducible` is set, and then carries a warning; the modes not used are listed with the reason in the
+summary's `left_out`.
 
 **Removing the noise.** The density of the true coordinates is estimated on a grid by expectation-maximisation with
 Gaussian noise of a different size per particle (the noisy-measurement model of Bovy et al. 2011). The particles are
@@ -149,12 +151,13 @@ second state's dip insignificant.
     (its own reconstruction, else the latent model's map at its centre), low-passed to the latent maps' resolution so
     that a chain which moves by a few Å stays in its zone. When the model fits the mirrored map better, the mirrored
     maps are measured ([[symmetry]], "The hand").
-11. **Models of the states**: the job queues a [[modelmorph]] job on its own states (their reconstructions in the
-    route's order, with `elastic_weight`, `iters` and `rigid_bodies`), which runs when the pathway has finished. That
-    job fits the model into each state's half map 1 with half map 2 free, measures what fitting alone changes (its
-    noise floor) and reports bodies, hinges, interfaces and the bonds and contacts that change from state to state.
-    It is the one place where models are fitted to states; a pathway that fitted its own models along the
-    route keeps them.
+11. **Models of the states**: with a model and two states or more, the job queues a [[modelmorph]] job on its own
+    states (their reconstructions in the route's order, with `elastic_weight`, `iters` and `rigid_bodies`), which runs
+    when the pathway has finished. That job fits the model into each state's half map 1 with half map 2 free, measures
+    what fitting alone changes (its noise floor) and reports bodies, hinges, interfaces and the bonds and contacts that
+    change from state to state. It is the one place where models are fitted to states; the pathway itself keeps only
+    the input model as docked into the mean map. A pathway run without a model gets that job from *Models of the
+    states* on its page.
 12. **Direction**, only from `anchor_state` or `anchor_chain`.
 
 ## What changes from state to state
@@ -284,29 +287,29 @@ number; "How to read this page" (folded) explains the quantities below.
   linear latent model's map at the point under the pointer: moving along the coordinate shows what it changes (By
   change colours the surface by the change from the mean). A click pins the point; a click inside a basin also shows
   that state below.
-- States: each state's map (its core reconstruction, else the latent map at its centre) with the model that sits in
-  it in the 3D viewer, shown mirrored when the model fits the other hand; its population, core particles, resolution,
+- States: each state's map (its core reconstruction, else the latent map at its centre) with the input model as
+  docked into the mean map in the 3D viewer, shown mirrored when the model fits the other hand; its population, core particles, resolution,
   files, and a Select job of its core particles (two states or more). The table lists every state's population with
   the half-set values and the bootstrap's 5 to 95 % range, $\Delta G$, core particles, map and model.
 - With one state there is no route, order or comparison between states: the page says so, and the sensitivity table
   shows whether any dip floor or smoothing width tried would have split it.
-- Order and anchor, the models of the states (a Model along a motion job), what changes (rigid bodies, chains moving
-  within their body, chains whose density changes, each state-to-state step against the fit alone), route.png ($G$
-  along the route with the bodies' turns and a linear model's chain densities, two states or more), how reliable it is
-  (half sets, bootstrap, sensitivity, the 3D classes), symmetry copies, assumptions, details and files.
-- Each state's model is validated (CC_mask, Q-score) and labelled with the level its map defines: domains above 7 Å,
-  the backbone from 7 to 4.5 Å, side chains below. A model refined against half map 1 is also scored against the free
-  half map 2 (`cross_validation`), so overfitting shows as a difference between the halves.
-- Files: report.json, landscape.json (the grid, $G$, its standard deviation, the path), path.cxc (the frames in
-  ChimeraX), pathway.cxc (models and maps along the path), models/docked.cif (the input model docked into the mean
-  map), and the figures landscape.png, states.png and route.png (the last two only with two states or more).
+- Order and anchor, the models of the states (the queued Model along a motion job), chains whose density changes,
+  route.png ($G$ along the route and, for a linear latent model, the chains' densities; two states or more), how
+  reliable it is (half sets, bootstrap, sensitivity, the 3D classes), symmetry copies, assumptions, details and files.
+- The models of the states, their validation (CC_mask and Q-score against each state's half map 1 and the free half
+  map 2, so overfitting shows as a difference between the halves) and the changes from state to state (bodies,
+  hinges, interfaces, bonds, each step against the fit alone) are results of that [[modelmorph]] job and are read on
+  its page.
+- Files: report.json, landscape.json (the grid, $G$, its standard deviation, the path), path.cxc (the latent model's
+  maps along the route in ChimeraX), models/docked.cif (the input model docked into the mean map), and the figures
+  landscape.png, states.png and route.png (the last two only with two states or more).
 
 ## Pitfalls
 
-- **The hand of the frames in ChimeraX**: when the model fits the mirrored map, the page shows mirrored frames. In a
-  job whose models sit in mirrored frames but whose folder holds no frame_NN_mirrored.mrc files, the page makes the
-  mirrored frames when it is first opened, but pathway.cxc still opens the unmirrored ones, so models and maps there
-  have opposite hands. Flip those maps' hand ([[volumetools]]) before comparing them with the models.
+- **The hand of the maps in ChimeraX**: when the docked model fits the mirrored map, the chains' density is measured
+  in the mirrored states' maps and the page shows them mirrored (a warning says so), but the files keep their own
+  hand: the reconstructions, the frames and path.cxc. Flip those maps' hand ([[volumetools]]) before comparing them
+  with models/docked.cif.
 - **States from a choice, not the data**: read the sensitivity line first. A state that disappears at the next dip
   floor or smoothing width, or that one half set does not find, is not established.
 - **Models lag large motions**: the restrained fit into maps at the latent model's resolution follows a motion only

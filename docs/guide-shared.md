@@ -311,7 +311,11 @@ phase-randomisation correction applied from the resolution at which the mask beg
 Density modification improves a map with what is known about protein maps in general: the solvent is flat, and protein
 density has a typical distribution of values. **Density modification** (`DensityModify`) runs on the half maps of a
 refinement or a Sharpen job. Each half map is solvent-flattened and given a density-histogram prior independently, and
-is then combined with the unmodified input half map by maximum likelihood. Because the modified half maps share what
+is then combined with the unmodified input half map by maximum likelihood. The weights of that combination are
+measured per Fourier shell from products of each half's input and modified maps with the other half's input map: a few
+numbers per shell, and no voxel of one half enters the other half's modified map. This estimator belongs to this job;
+inside a refinement (`ref_denmod`) each half is modified from its own data alone, and the other half enters only through
+the global per-shell FSC. Because the modified half maps share what
 the prior derives from the common signal, the FSC between them overestimates the resolution. The job therefore reports
 a cross-validated FSC, in which each modified half map is compared with the other, unmodified half map.
 

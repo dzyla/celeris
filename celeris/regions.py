@@ -98,7 +98,9 @@ def load_model(path: str | None = None, device=None) -> RegionNet:
     key = (path, device)
     if key not in _models:
         if not os.path.exists(path):
-            raise FileNotFoundError(f"region network weights not found: {path}")
+            raise FileNotFoundError(
+                f"The region network file {os.path.basename(path)} is not in this installation (expected at {path}). "
+                "Install Celeris again (pip install --force-reinstall --no-deps celeris, or the installer) to restore it.")
         from .safeload import torch_load    # (safeload.check_checkpoint first: an allowlist of its own)
         sd = torch_load(path, map_location="cpu")
         m = RegionNet(sd.get("widths", (10, 20, 32, 40)))

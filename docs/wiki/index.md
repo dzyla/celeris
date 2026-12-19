@@ -5,8 +5,8 @@ the geometry of a projection, a probability for each possible pose. This wiki ex
 follows from them and the code that runs it, so that what a job does with the data can be checked instead of its
 numbers being taken on trust.
 
-You do not need the math to start. Every page opens with a part **in plain words**, and 24 interactive
-figures run the methods in small, in your browser.
+You do not need the math to start. Every page opens with a part **in plain words**, and the interactive
+figures run small examples in the browser.
 
 ## Learn by trying
 
@@ -16,6 +16,7 @@ below each is a list of things to try.
 1. [[overview]]: why thousands of noisy pictures are averaged.
 2. [[motionctf]]: the sample moves while it is filmed; line up the frames.
 3. [[ctf]]: why a picture in focus shows almost nothing, and what defocus costs.
+   In [[phase-contrast]], move the phase shift and follow the first dark ring.
 4. [[pick]]: slide a disc over a micrograph, and see how scores become picks.
 5. [[class2d]]: turn a guess until it fits a picture, and see blurs become views of the protein.
 6. [[fourier]]: take a picture apart into waves; most of what follows happens there.
@@ -53,9 +54,11 @@ Readers who want the math should read the concept pages first, in order: they bu
 
 ## Concepts
 
-- [[overview]]: the whole route, from movies on the detector to a map and a model.
+- [[overview]]: the whole route, from movies on the detector to a map and a model, and how jobs connect (the
+  [job connection page](/docs/job-connections): which jobs each input takes).
 - [[fourier]]: why most of the processing happens in Fourier space; sampling, binning, filters.
 - [[ctf]]: what the microscope does to the image, and how it is fitted and corrected.
+- [[phase-contrast]] explains how a phase plate changes the visibility of coarse detail and the position of the rings.
 - [[projection]]: each image is a projection of the 3D map; the central slice theorem.
 - [[likelihood]]: how poses and classes are decided from noisy images; expectation-maximisation.
 - [[fsc]]: how resolution is measured, and why half sets have to stay apart.
@@ -64,6 +67,7 @@ Readers who want the math should read the concept pages first, in order: they bu
   localized reconstruction, and which to use when.
 - [[masks-sharpening]]: solvent masks, B-factors, sharpening and local resolution.
 - [[localreg]]: how the references of a refinement are regularised region by region, from each half alone.
+- [[map-to-model]]: how an atomic model is built from a map, step by step, and how each step is checked.
 
 ## Job pages
 

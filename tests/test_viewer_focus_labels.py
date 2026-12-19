@@ -105,7 +105,7 @@ def test_focus_and_labels_in_a_browser(tmp_path):
             assert old == 0
             # an older look's focus offset (box units) moves into the A slider once the box is known; the plane stays
             mig = pg.evaluate("""async () => { const v = window.celerisView.viewer, ka = v.focusLens.ka; v.setGraphics({focus: 0.1, focusA: 0});
-                await new Promise(r => setTimeout(r, 300)); const g = v.graphics; const out = {focus: g.focus, focusA: g.focusA, y: v.focusLens.y, ka};
+                for (let i = 0; i < 100 && v.graphics.focus !== 0; i++) await new Promise(r => setTimeout(r, 100)); const g = v.graphics; const out = {focus: g.focus, focusA: g.focusA, y: v.focusLens.y, ka};
                 v.setGraphics({focusA: 0}); return out; }""")
             assert mig["focus"] == 0 and abs(mig["focusA"] - 0.1 / mig["ka"]) < 1e-6 and abs(mig["y"] - 0.1) < 1e-6, mig
             # 2. Ctrl + click on an atom: the focus there (not a pick); the picture sharpest about it

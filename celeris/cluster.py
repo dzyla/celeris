@@ -2377,17 +2377,26 @@ def _current(project: Project, group: list[Job]) -> list[int]:
     return [] if now is None else [c for c in segs[now] if project.job(c).status == "running"]
 
 
-def stop(project: Project, job) -> Job:
-    """Stop a job on a cluster: cancelled there (scancel / bkill / qdel), its chain marked cancelled here."""
+def stop(project: Project, job, keep=None) -> Job:
+    """Stop a job on a cluster: cancelled there (scancel / bkill / qdel), its chain marked cancelled here. keep (the
+    Live session's stop of a replaced 2D job): asked once the cancel went through; True leaves the jobs unmarked (the
+    job was chosen again meanwhile: it ends when the cluster reports it)."""
     j = project.job(job)
     head = project.job(j.params.get("cluster_head") or j.id)
-    group = [project.job(i) for i in (head.params.get("cluster_chain") or [head.id])]
-    cid = head.params.get("cluster_id")
+    src = head
+    if j.params.get("cluster_id") and str(j.params["cluster_id"]) != str(head.params.get("cluster_id")):
+        src = j     # (left in an older submission, its head submitted again without it: that older one is cancelled -
+                    # the head's newer one is not this job's; with any lane, the user's lanes.yaml or project.json's)
+    group = [project.job(i) for i in (src.params.get("cluster_chain") or [src.id])]
+    if src is not head:
+        group = [g for g in group if int(g.params.get("cluster_head") or g.id) == head.id
+                 and str(g.params.get("cluster_id")) == str(j.params["cluster_id"])]
+    cid = src.params.get("cluster_id")
     msg = "stopped by the user"
     if cid:
         try:
-            lane = lanes.get(project, head.params.get("cluster_lane"))
-            cids = [str(c) for c in head.params.get("cluster_ids") or [cid]]
+            lane = lanes.get(project, src.params.get("cluster_lane"))
+            cids = [str(c) for c in src.params.get("cluster_ids") or [cid]]
             for c in cids:
                 try:
                     lanes.cancel(lane, c)
@@ -2400,6 +2409,8 @@ def stop(project: Project, job) -> Job:
             if "no compute lane" not in str(e):
                 raise ValueError(str(e)) from None
             msg += f" (the lane is gone: cancel cluster job {cid} there yourself)"
+    if keep is not None and keep():
+        return project.job(j.id)
     for g in group:
         if g.status == "running":
             e = msg if g.id == j.id else f"stopped with {j.name}"

@@ -69,9 +69,47 @@ def refine_accept(eng, residues):
     return eng.accept()
 
 
+def test_standard_ideals_across_caches(tmp_path, monkeypatch):
+    from celeris import restraints as rs, sidechains
+
+    def fresh(folder):
+        monkeypatch.setenv("CELERIS_CACHE_DIR", str(folder))
+        monkeypatch.setattr(mb, "_DISK", None)
+        mb._ideal.cache_clear()
+        mb._amino_ideals.cache_clear()
+        return {aa: mb.ideal(aa) for aa in mb.AMINO}
+
+    first = fresh(tmp_path / "a")
+    second = fresh(tmp_path / "b")
+    for aa, d in first.items():
+        np.testing.assert_equal(d, second[aa])
+    for aa, atoms in (("LEU", "CG CB CD1 CD2"), ("VAL", "CB CA CG1 CG2")):
+        d = first[aa]
+        bb = mb._make(["N", "CA", "C"], list("NCC"), [d[k] for k in ("N", "CA", "C")], aa, "A", 1, 30)
+        built, _ = sidechains.complete(bb, [dict(r=0, target=aa, chain="A", num=1, buildable=True)])
+        for pos in (d, dict(zip(built.name, built.xyz))):
+            c, a, b, e = (pos[k] for k in atoms.split())
+            assert np.linalg.det([a - c, b - c, e - c]) < 0, aa
+    for aa, axis, pair in (("ARG", "CD NE CZ", "NH"), ("ASP", "CA CB CG", "OD"), ("GLU", "CB CG CD", "OE"),
+                           ("PHE", "CA CB CG", "CD"), ("TYR", "CA CB CG", "CD")):
+        d = first[aa]
+        t1, t2 = (mb.dihedral(*(d[k] for k in axis.split()), d[pair + i]) for i in "12")
+        assert abs(t1) < 90 < abs(t2), aa
+        if aa in ("PHE", "TYR"):
+            for i in "12":
+                assert np.linalg.norm(d["CD" + i] - d["CE" + i]) < 1.5
+    st = os.stat(os.path.join(rs._DATA, "monomers.json.gz"))
+    (tmp_path / f"ideal_{st.st_size}_{int(st.st_mtime)}.json").write_text('{"LEU": {}}')
+    np.testing.assert_equal(fresh(tmp_path)["LEU"], first["LEU"])
+
+
 def test_ideal_residues_follow_the_library():
+    import gzip
+    import hashlib
     from celeris import restraints as rs
-    for name in ("TRP", "NAG", "MAN"):
+    with gzip.open(os.path.join(rs._DATA, "monomers.json.gz")) as f:
+        assert mb._amino_ideals()["_source"]["sha256"] == hashlib.sha256(f.read()).hexdigest()
+    for name in (*mb.AMINO, "NAG", "MAN"):
         d = mb.ideal(name)
         mon = rs.library()["monomers"][name]
         pos = {a: d[a] for a in d if not a.startswith("_")}
@@ -85,6 +123,41 @@ def test_ideal_residues_follow_the_library():
             vol = np.dot(P[1] - P[0], np.cross(P[2] - P[0], P[3] - P[0]))
             assert np.sign(vol) == np.sign(sg), (name, mon["atoms"][c])
     assert "O1" in mb.ideal("NAG")
+
+
+# (centre, neighbour, first, second): (neighbour - centre) . (first - centre) x (second - centre) < 0 in the PDB's naming
+PAIR_NAMES = {"LEU": ("CG", "CB", "CD1", "CD2"), "VAL": ("CB", "CA", "CG1", "CG2")}
+
+
+def _pair_names_right(name, d):
+    """Leu, Val, a phosphate: the PDB's hand (a 5'-terminal phosphate with OP3 the other); Arg: NH1 on CD's side."""
+    if name == "ARG":
+        return np.linalg.norm(d["CD"] - d["NH1"]) < np.linalg.norm(d["CD"] - d["NH2"]) - 0.5
+    c, n, a, b = PAIR_NAMES.get(name, mb.PHOSPHATE_NAMES)
+    sign = -1.0 if "OP3" in d else 1.0
+    return sign * np.dot(d[n] - d[c], np.cross(d[a] - d[c], d[b] - d[c])) < -1.5
+
+
+@pytest.mark.parametrize("name", ["LEU", "VAL", "ARG", "A", "DT", "DA"])
+def test_ideal_residues_name_like_atoms_as_the_pdb(name, tmp_path, monkeypatch):
+    """Whatever start the minimisation ran from, and from a cache file written with the names the other way round (a
+    stale cache never gives the other names: amino acids do not read it, a phosphate's OP1 / OP2 are put right)."""
+    for seed in range(4):
+        names, els, x, e = mb._ideal.__wrapped__(name, 1, seed)
+        assert _pair_names_right(name, dict(zip(names, x))), seed
+    a, b = ("NH1", "NH2") if name == "ARG" else PAIR_NAMES.get(name, mb.PHOSPHATE_NAMES)[2:]
+    i, j = names.index(a), names.index(b)
+    bad = np.array(x)
+    bad[[i, j]] = bad[[j, i]]
+    assert not _pair_names_right(name, dict(zip(names, bad)))
+    monkeypatch.setenv("CELERIS_CACHE_DIR", str(tmp_path))
+    monkeypatch.setattr(mb, "_DISK", None)
+    with open(mb._cache_path(), "w", encoding="utf-8") as f:
+        json.dump({name: dict(names=names, els=els, x=bad.tolist(), e=e)}, f)
+    d = mb.ideal(name)
+    assert _pair_names_right(name, d)
+    for u, v in ((a, b), (names[0], names[1])):                              # its shape is the same
+        assert abs(np.linalg.norm(d[u] - d[v]) - np.linalg.norm(x[names.index(u)] - x[names.index(v)])) < 1e-3
 
 
 def test_mutate_undo_redo_and_saved_state_exact(prot, tmp_path):

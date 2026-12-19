@@ -75,8 +75,9 @@ cover the sphere evenly.
    $\mathcal{U}$ kept, and copies across the unit's edges thinned (no kept direction within 0.4 steps of a symmetry
    copy of another, the directions nearest $\mathbf{p}_0$ kept first); each at psi 0 or at `psi_step_deg` steps.
    The six axis views, or the list of angles, otherwise. A job holds at most 100,000 projections.
-3. Fourier transform of the map on a 2x padded grid. Central slices are sampled trilinearly in batches sized from the
-   free GPU memory. For oblique views the map is first divided by the trilinear kernel's transform (the gridding
+3. Fourier transform of the map on a 2x padded grid (unpadded when the padded spectrum does not fit in the free GPU
+   memory, or above box 320 on the CPU). Central slices are sampled trilinearly in batches sized from the free GPU
+   memory. For oblique views the map is first divided by the trilinear kernel's transform (the gridding
    correction); for views whose slice lies on the grid's nodes (signed permutations of the axes: the axis views, psi
    in steps of 90°) sampling is exact and the correction is left out.
 4. Per image: an optional raised-cosine low-pass (from $0.85/d$ to $1.15/d$ Å⁻¹), an optional CTF, normalisation

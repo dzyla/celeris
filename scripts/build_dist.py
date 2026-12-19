@@ -72,6 +72,15 @@ def add_docs(src: str) -> int:
                 if os.path.isfile(q) and not os.path.islink(q) and (sub or f.endswith(".md")):
                     shutil.copy2(os.path.join(d, f), out)
                     n += 1
+    explain = os.path.join(docs, "explain")                          # interactive explainers (wiki.explain_path)
+    if os.path.isdir(explain):
+        out = os.path.join(dest, "explain")
+        os.makedirs(out, exist_ok=True)
+        for f in sorted(os.listdir(explain)):
+            q = os.path.join(explain, f)
+            if f.endswith(".html") and os.path.isfile(q) and not os.path.islink(q):
+                shutil.copy2(q, out)
+                n += 1
     return n
 
 

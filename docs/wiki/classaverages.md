@@ -15,8 +15,9 @@ corrected since, without sorting again. It takes little time and gives sharper a
 particle keeps the class, in-plane angle and shift a 2D classification gave it; only the images change. Use it after
 CTF refinement or polishing, on an unbinned re-extraction of the binned particles the classification ran on (sharper
 classes at the finer pixel, e.g. as picking templates), for a subset (a Select of the Class2D's classes), or with
-another mask or Wiener constant. Given particles with 3D poses instead, it makes 2D classes by viewing direction. These
-are class averages recomputed from stored 2D alignments with the averaging step of [[class2d]].
+another mask or Wiener constant. Given particles with 3D poses instead (a refinement, one class of a 3D
+classification, a Reconstruct or Sieve job, or a selection of one), it makes 2D classes by viewing direction. These
+are class averages recomputed from stored 2D alignments with the averaging function of the 2D engine of [[class2d]].
 
 A 2D classification is run on small, binned images because the search over classes, angles and shifts is expensive.
 Its averages are therefore limited by the binned pixel size, and by the images as they were then (before CTF
@@ -48,8 +49,12 @@ The numerator turns each CTF-weighted, re-centred image back by $-\psi_i$ (in re
 image, so the bilinear interpolation of the rotation costs little); the denominator turns each image's $c_i^2$ by the
 same angle (an astigmatic CTF turns with its image). $\bar{D}_k$ is the mean of the denominator over all frequencies
 of class $k$ and $w$ the Wiener constant (`wiener`, 0.1): the regulariser is relative, so it means the same at any
-particle count. The result is masked with a soft circle of the particle diameter. It is the averaging step of the 2D
-engine that Class2D uses, so the two sets of averages are comparable.
+particle count. The result is masked with a soft circle of the mask diameter. The averaging function belongs to the
+2D engine, but it is not the M-step that makes the classes of a Class2D run: there each class has its own Wiener term
+per shell, $\sigma^2(k) / \tau_j^2(k)$, from the agreement of its two half sets ([[class2d]]), while here one constant
+$w$ holds for all frequencies. Both are CTF-corrected averages of the same particles at the same poses, so they look
+alike. Where a class's signal is weak (fine detail, small classes), the per-shell term suppresses more than the
+constant one, so the new averages can show more noise there.
 
 **Moved box centres.** If the new extraction re-centred the particles, each box centre moved by $x_{new} - x_{old}$
 on the micrograph, and the stored shift must lose that move:
@@ -70,7 +75,10 @@ $$M = A_i\, S_g\, A_b^T \approx \mathrm{rotz}(\phi_i) \qquad \phi_i = \mathrm{at
 with rotz the active in-plane rotation of [[projection]] ($\mathrm{rotz}(\phi) = R_z(-\phi)$ in that page's passive
 notation). $\phi_i$ is the in-plane angle that puts the particle onto its bin's reference view, and the 3D shift is used as the 2D one
 (the same convention). A direction and its opposite are mirror images, not rotations of each other, so they stay
-separate classes. The `max_classes` fullest bins become the classes, numbered by population.
+separate classes. The `max_classes` fullest bins become the classes, numbered by population. Images that are copies
+of their own (the expanded particles of a Subtract job) are matched by particle and copy; for the images of a
+re-centring Subtract, the shifts are taken about the centre of the subtracted region, as in the 3D jobs
+([[subtract]]).
 
 ## A worked example
 
@@ -90,12 +98,13 @@ ones stopped at 8.48 Å.
    set are counted and left out.
 3. Correct the shifts (`shifts` auto: less the box-centre move; keep; zero).
 4. Load the images through the 2D engine at the new pixel size, up to `max_res_a` (default: the images' Nyquist),
-   with the contrast the classification used.
+   with the contrast the classification used (only the particles to be averaged are read).
 5. Accumulate numerator and denominator per class in batches on the GPU, divide, transform back, mask.
 6. If the engine's working box stopped short of the full box, pad the averages back in Fourier space to the particles'
    own grid (an exact Fourier pad of the same field of view).
 7. Correlate each new average with the Class2D's own (resampled to the new grid) inside the mask, write classes.mrcs
-   (every class number of the Class2D, empty classes zero) and the gallery.
+   (every class number of the Class2D, empty classes zero) and the gallery, and measure the particle size on the
+   averages (below). Classes by viewing direction write classes.mrcs, the gallery and each bin's (rot, tilt).
 
 ## In the code
 
@@ -125,8 +134,8 @@ the comparison with the Class2D's averages):
 | `shifts` | auto | auto: shifts less each box centre's move between the two extractions (exact for re-centred ones); keep: as classified (wrong after re-centring: blurred averages); zero: particles already centred. |
 | `wiener` | 0.1 | The Wiener constant relative to the mean CTF$^2$ weight. Lower: sharper but noisier for small classes; higher: smoother, CTF zeros less amplified. |
 | `max_res_a` | 0 | The finest resolution in the averages (Å); 0 = the new particles' Nyquist. |
-| `diameter_a` | 0 | Circular mask of the averages (Å); 0 = the Class2D's mask. |
-| `invert` | class | class: the contrast the classification decided; auto / no / yes as in Class2D. |
+| `diameter_a` | 0 | Circular mask of the averages (Å); 0 = the Class2D's mask (with 3D poses: the particle diameter of the job that holds the poses). |
+| `invert` | class | class: the contrast the classification decided (with 3D poses: the contrast the 3D jobs use, a project's stack as written); auto / no / yes as in Class2D. |
 | `view_deg` | 10 | 3D poses: bin spacing of the viewing directions (2° to 45°). Finer bins give sharper views with fewer particles each. |
 | `sym` | C1 | 3D poses: the point group; symmetry-related views become one class. |
 | `max_classes` | 50 | 3D poses: the number of fullest view bins kept as classes (0: every occupied bin); particles in other bins are left out, with a warning. |

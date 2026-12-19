@@ -84,7 +84,7 @@ async function refresh() {
   if (liveHtml($('#lstats'), d.kind === 'sta' ? liveStatsSta(d) : liveStats(d)) && d.kind !== 'sta' && window.CelerisStars) CelerisStars.liveBadge($('#lstats'));     // web/stars.js: "★ N starred" opens them
   if (liveHtml($('#lreview'), sta || template ? '' : liveReviewHtml(d))) wireReview(d);    // livereview.py
   const share = sta ? q.jobs_per_gpu : d.jobs_per_gpu;
-  liveHtml($('#lgpu'), `${q.n_gpus || 1} GPU${(q.n_gpus || 1) > 1 ? 's' : ''} · Jobs per GPU
+  liveHtml($('#lgpu'), `${q.no_gpu ? 'No GPU here' : `${q.n_gpus || 1} GPU${(q.n_gpus || 1) > 1 ? 's' : ''}`} · Jobs per GPU
     <select id="ljpg" aria-label="jobs per GPU" title="Applies when jobs start. A job’s own setting takes priority.">
     ${sta ? '' : '<option value="0">Auto</option>'}
     ${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option ${n === share ? 'selected' : ''}>${n}</option>`).join('')}</select>
@@ -226,6 +226,7 @@ function wirePicker(d) {
 function newPicker(d) {
   const mot = d.stages.find(x => x.stage === 'motion'), mj = mot && jobs.find(j => j.name === mot.job);
   const p = mj ? {micrographs: mj.id} : {};
+  Object.assign(p, newJobDefaults(d.stages.find(x => x.stage === 'pick')));
   const newest = ts => jobs.filter(j => ts.includes(j.type) && j.status === 'finished').sort((a, b) => b.id - a.id)[0];
   const k = d.route === 'template' ? 'tm' : livePick.kind;
   if (k === 'tm') {
@@ -254,7 +255,7 @@ const LIVE_RULES = [['resolution', 'resolution', 'classes at least as good as "C
 
 // the micrograph gate's card: what it passes, the limits it judges by (the Motion & CTF page's micrograph panel),
 // what was picked before the limits left it out
-const LIMIT_NAMES = {ctf_fit_a: 'CTF fit', defocus_a: 'defocus', astigmatism_a: 'astigmatism', ctf_score: 'CTF score',
+const LIMIT_NAMES = {ctf_fit_a: 'CTF fit', defocus_a: 'defocus', astigmatism_a: 'astigmatism', ctf_score: 'CTF score', phase_shift_deg: 'phase shift',
   ctf_tilt_deg: 'CTF tilt', drift_a: 'drift', local_rms_a: 'local motion', ice_a: 'ice', ice_ring: 'water ring', ctf_failed: 'CTF fit failed'};   // = livesession.LIMIT_TEXT
 function liveGateHtml(s) {
   const by = s.rejected_by || {}, hand = s.by_hand || {};
@@ -342,7 +343,7 @@ function card(s) {
     ${s.stage === 'reconstruct' ? '<div class="lv-why"><b>Template bias</b> · Density in the template is expected in maps at these poses. Test a feature with a baited template that omits a sphere around it (omit_sphere).</div>' : ''}
     ${automatic && s.stage === 'refine' ? '<div class="lv-why">Continuous refinement starts from the best reconstruction. Later rounds use the best refinement so far.</div>' : ''}
     ${opts.length ? `<div class="lv-opts">${opts.map(([k, v]) => k === 'lane'
-      ? `<label title="${esc(s.help[k] || '')}">Runs on <select data-s="${s.stage}" data-o="lane">${laneOptions(v)}</select></label>`
+      ? `<label title="${esc(s.help[k] || '')}">Runs on <select data-s="${s.stage}" data-o="lane">${s.form ? `<option value="" ${v ? '' : 'selected'}>Automatic</option>${laneOptions(v || ' ')}` : laneOptions(v)}</select></label>`
       : k === 'sym' ? `<label title="${esc(s.help[k])}">Symmetry <input type="text" data-o="sym" data-s="reconstruct" value="${esc(v)}" placeholder="From picker"></label>`
       : typeof v === 'boolean' ? `<label class="lv-bool" title="${esc(s.help[k] || '')}"><input type="checkbox" ${v ? 'checked' : ''} data-s="${s.stage}" data-o="${k}" data-bool="1"> ${esc(liveLabel(k))}</label>`
       : `<label title="${esc(s.help[k] || '')}">${esc(liveLabel(k))}
@@ -365,6 +366,37 @@ function liveInputs(d, stage) {
   return j ? {[link[1]]: j.id} : {};
 }
 
+// The session's prefill for a stage's forms (livesession._status "form": stage input, continuous 2D, lane). The server
+// sends it only when the user has cluster lanes (lanes.user_clusters); without it every form opens as before.
+let liveTemplateForm = null;                 // the form of the stage whose template (first job's settings) is being edited
+function newJobDefaults(s) {
+  if (!s?.form) return undefined;
+  // A new GPU picker has its own Run on choice even when the previous picker was manual.
+  return s.job_type === 'ManualPick' ? {...s.form, lane: {name: LANES?.default_lane || 'local'}} : s.form;
+}
+
+function openLiveForm(d, s, j) {
+  liveReturn = s.stage;
+  const form = newJobDefaults(s);
+  if (['queued', 'waiting'].includes(j.status)) {
+    // A settings edit keeps the physical inputs (including gated snapshots), lane and resources.
+    const params = {...j.params};
+    if (s.stage === 'class2d' && params.particles === form.particles) params.stream = form.stream;
+    return jobForm(j.type, params, j.name);
+  }
+  jobForm(j.type, {...j.params, ...form}, null);
+}
+
+function liveTemplateRequest(stage, settings, lane) {
+  if (!liveTemplateForm || stage.startsWith('tomo_')) return {stage, options: {settings}};
+  const options = {settings, ...(lane === undefined ? {} : {lane: lane || 'local'})};
+  if (stage === 'class2d') {
+    const {stream, ...rest} = settings;
+    Object.assign(options, {continuous: stream, settings: rest});
+  }
+  return {stage, options};
+}
+
 function wire(d) {
   document.querySelectorAll('[data-helsym]').forEach(b => b.onclick = ev => { ev.stopPropagation();
     const idx = b.dataset.helidx ? jobs.find(x => x.name === b.dataset.helidx || String(x.id) === b.dataset.helidx) : null;
@@ -380,7 +412,7 @@ function wire(d) {
   document.querySelectorAll('.lv-card').forEach(c => c.onclick = ev => { if (ev.target.closest('button, select, input, label')) return; focusStage(c.dataset.s); });
   document.querySelectorAll('.lv-job').forEach(sel => sel.onchange = () => {
     const s = d.stages.find(x => x.stage === sel.dataset.s);
-    if (sel.value === '+new') { liveReturn = s.stage; return jobForm(s.types[0], liveInputs(d, s.stage)); }
+    if (sel.value === '+new') { liveReturn = s.stage; return jobForm(s.types[0], {...liveInputs(d, s.stage), ...newJobDefaults(s)}); }
     if (sel.value === '+panel') return set({stage: s.stage, job: 'panel'});
     if (sel.value === '+tm') { livePick.kind = 'tm'; return newPicker(d); }
     if (sel.value === '+fil') { livePick.kind = 'filament'; return newPicker(d); }
@@ -393,24 +425,27 @@ function wire(d) {
   document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => set({stage: b.dataset.s, state: b.dataset.st}));
   document.querySelectorAll('[data-auto]').forEach(c => c.onchange = () => set({stage: c.dataset.auto, auto: c.checked}));
   document.querySelectorAll('.lv-opts input[data-o]').forEach(i => i.onchange = () => set({stage: i.dataset.s, options: {[i.dataset.o]: i.dataset.bool ? i.checked : i.type === 'text' ? i.value : +i.value}}));
-  document.querySelectorAll('.lv-opts select[data-o]').forEach(i => i.onchange = () => set({stage: i.dataset.s, options: {[i.dataset.o]: i.value === 'local' ? '' : i.value}}));
+  document.querySelectorAll('.lv-opts select[data-o]').forEach(i => i.onchange = () => set({stage: i.dataset.s, options: {[i.dataset.o]: i.value === 'local' && !d.stages.find(x => x.stage === i.dataset.s)?.form ? '' : i.value}}));
   document.querySelectorAll('[data-rule]').forEach(r => r.onchange = () => set({stage: 'select', options: {rule: r.value}}));
   document.querySelectorAll('[data-once]').forEach(b => b.onclick = () => set({stage: b.dataset.once, once: true}));
   document.querySelectorAll('[data-cfg]').forEach(b => b.onclick = async () => {
     const s = d.stages.find(x => x.stage === b.dataset.cfg);
     if (s.stage === 'gate') return openGate(d);
     if (!s.job) {                            // no job yet: the form's settings become the stage's (its first job's)
-      liveReturn = s.stage; liveTemplate = s.options.settings !== undefined;
+      liveReturn = s.stage; liveTemplateForm = s.form || null;
+      // with an Extract running, the 2D form makes the stage's first job (continuous: beside the extraction)
+      liveTemplate = s.options.settings !== undefined && !(s.stage === 'class2d' && s.form?.particles);
       const params = liveInputs(d, s.stage);
       if (s.template_route && s.stage === 'refine') {
         const sym = d.stages.find(x => x.stage === 'reconstruct').options.sym;
         const pick = d.stages.find(x => x.stage === 'pick').job;
         params.sym = sym || (pick && (await api('/api/project/job?job=' + encodeURIComponent(pick))).params.sym) || 'C1';
       }
-      return jobForm(s.types[0], {...params, ...s.options.settings});
+      return jobForm(s.types[0], {...params, ...s.options.settings, ...newJobDefaults(s)});
     }
     const j = await api('/api/project/job?job=' + encodeURIComponent(s.job));      // its settings (params)
     if (j.type === 'Select') return showJob(j.name);
+    if (s.form) return openLiveForm(d, s, j);
     liveReturn = s.stage;
     jobForm(j.type, j.params || {}, ['queued', 'waiting'].includes(j.status) ? j.name : null);
   });

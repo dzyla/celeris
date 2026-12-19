@@ -202,7 +202,7 @@ How a small class is reseeded by splitting the largest one along its first princ
 
 ## Subtomogram particles
 
-A TomoExtract job (or a tomography refinement, or a selection of either) can be the *Particles* of a 2D
+A TomoExtract job (or a tomography refinement, TomoReconstructParticle or TomoClass3D job, or a selection of one) can be the *Particles* of a 2D
 classification. Each particle then enters as one 2D image: its tilt image nearest 0° (the lowest $|\mathrm{tilt}|$;
 among equal tilts the first acquired, so the least dose), with that image's own CTF at the particle's depth. With
 `tilt_images` $n > 1$ the $n$ tilt images nearest 0° (within 10° of the nearest one) are summed.
@@ -282,9 +282,9 @@ celeris/engine.py); the job type does not expose them.
   spot, size and centring at the mask, power at fine detail). Each feature is compared with the run's other classes.
   It was trained on 13,041 labelled classes. 10,006 classes came from 258 Class2D runs, where a class was good when
   enough of its particles lay on reference particle coordinates: 37 sets, public EMPIAR / CryoPPP entries and one
-  of our data sets. 3,035 classes came from 75 runs that we labelled by hand, on public sets and on our own; the two
-  sources weigh half each. Trained the same way with each set left out of both sources, it ranks the classes we
-  labelled good above those we labelled bad with an AUC of 0.97 (the median over 29 sets of each set's mean per-run AUC). Sorting by
+  unpublished set. 3,035 classes came from 75 runs labelled by hand, on public and unpublished sets; the two
+  sources weigh half each. Trained the same way with each set left out of both sources, it ranks the classes
+  labelled good by hand above those labelled bad with an AUC of 0.97 (the median over 29 sets of each set's mean per-run AUC). Sorting by
   it, the user needs a median of 2 changes (90th percentile 7) to reach their own selection from the best cut through the
   sorted gallery, against 4 (90th percentile 14) from the automatic Select's classes (66 runs). It is an order to look at,
   not a decision. The cut is the user's, and the Select job's automatic mode does not use it. A class of real

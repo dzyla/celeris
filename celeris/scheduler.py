@@ -59,7 +59,7 @@ import sys
 import threading
 import time
 
-from . import pathmap
+from . import lanes, pathmap
 from .project import SET_JOBS, Job, Project, has_classes, proc_record
 
 AUTO_SELECT = ("Class2D", "HeteroRefine", "Class3D")    # and an InitialModel with several classes (has_classes)
@@ -184,7 +184,7 @@ def _making_on_lane(lane):
 def queue_job(project: Project, job_type: str, inputs: dict, settings: dict | None = None, label: str = "",
               lane=None, params: dict | None = None, *, queue: bool = True, made: list | None = None) -> Job:
     """A new job of any registered type, queued (inputs may themselves be queued or waiting). lane: where it runs -
-    None / "local" this machine, a lane's name, or {name, queue, gpus, cpus, mem_gb, time, extra, hosts} (lanes.py). params:
+    None / "local" this machine, a lane's name, or {name, queue, gpus, cpus, mem_gb, mem_per_cpu_gb, time, extra, hosts} (lanes.py). params:
     more parameters of the job, written before it is queued (written after, they could overwrite what the queue's
     start() has just recorded: its process, its GPUs). queue=False: made with its lane and params but not queued (it
     stays as a new row is - running, by this process - until queue_made; jobeach makes a set this way first). made: a
@@ -408,9 +408,11 @@ def queue_rerun(project: Project, ref, queue: bool = True) -> Job:
     j = spec.make(project, *input_refs(spec, old.params), settings_as_stored(old, spec.settings),
                   old.label)                                   # the user's label stays
     from .maputil import job_bridge_rule, job_fsc_leakage, job_fsc_relion   # the FSC bridge rule it ran
+    from .jobspec import retired_carry
     project.update_params(j, fsc_bridge_rule=job_bridge_rule(old.params),     # with (not a setting: settings_of drops
                           fsc_leakage=job_fsc_leakage(old.params),            # it; none = 1), its leakage correction
-                          fsc_relion=job_fsc_relion(old.params))   # and the RELION curve (0)
+                          fsc_relion=job_fsc_relion(old.params),   # and the RELION curve (0); a removed setting value's
+                          **retired_carry(old.params))             # note (jobspec.RETIRED_VALUES)
     from .tomo_io import CTF_ANGLE_READERS                    # the frame it read astigmatism angles in (none = 1:
     if j.type in CTF_ANGLE_READERS:                           # as stored; tomo_io.image_frame_angles)
         project.update_params(j, ctf_angle_read=int(old.params.get("ctf_angle_read", 1)))
@@ -485,6 +487,12 @@ def _process_ending(project: Project, j: Job) -> bool:
     pid = j.params.get("run_pid")
     if pid is None or j.params.get("run_host") != socket.gethostname() or int(pid) == os.getpid():
         return False
+    rel = j.params.get("live_released")
+    if j.status == "cancelled" and isinstance(rel, dict) and rel.get("pid") == pid and \
+            rel.get("started") == j.params.get("run_started"):
+        return False                            # one live job of a shared movie chain stopped (live_stop): that run's
+                                                # process let it go (pipeline._live) and goes on with the others - it
+                                                # was read as ending, and ▶ on its Live stage waited for ever
     return project._process_lives(j)            # (with its start time checked: a pid used again by a later job's
                                                 # process of this project is not this job's)
 
@@ -825,6 +833,55 @@ def _drop_inputs(project: Project, j, ids: set) -> None:
     project._write_job_json(project.job(j.id))
 
 
+def _initial_model_classes(project: Project, j, spec, s):
+    """An InitialModel's classes changed in place, checked as make checks them: whole numbers from 1, in range of its
+    input's 2D or 3D classes (none for an input without classes), the start that goes with them; stored as numbers."""
+    from dataclasses import replace
+    from .jobinputs_apply import check_class_range, classes_2d, pending_class
+    from .jobinputs_core import _class_list
+    from .jobs_initial import check_start
+    from .project import has_classes
+    ks = _class_list(s.classes)
+    src = j.params.get("select") or j.params.get("class2d")
+    if not src:                                     # (a record without its input: nothing to check them against)
+        return replace(s, classes=tuple(ks))
+    c = project.job(src)
+    if ks and c.type == "Select":                   # (a selection's own classes are used: as make, other classes are
+        own = sorted(int(k) for k in c.params.get("classes") or [])     # refused, the same ones dropped)
+        if own and sorted(ks) != own:
+            raise ValueError(f"InitialModel: classes {', '.join(map(str, ks))}, but {c.name} is a selection of "
+                             f"classes {', '.join(map(str, own))}: its classes are used. Leave it empty, or choose "
+                             f"the classified job itself with the classes listed")
+        ks = []
+    if ks and c.type != "Select":
+        pending_class(c, ks)                        # (a 3D class of a classification still to run: as make)
+        if c.type == "Class2D":
+            check_class_range(project, spec, "classes", ks, c, classes_2d(project, c)[0], two_d=True)
+        elif has_classes(c):
+            check_class_range(project, spec, "classes", ks, c)
+        else:
+            raise ValueError(f"InitialModel: classes {', '.join(map(str, ks))}, but {c.name} has no classes: leave "
+                             "them empty (all of its particles)")
+    s = replace(s, classes=tuple(ks))
+    check_start(project, c, s)
+    return s
+
+
+def _follow_classes(project: Project, was, now) -> None:
+    """InitialModel `was` -> `now` (the same job, other classes): the refinements queued on it take the particles of
+    its new classes (_implicit_particles)."""
+    plans = []
+    for r in project.jobs().itertuples():
+        k = project.job(int(r.id))
+        if k.status in ("queued", "waiting") and k.params.get("poses") == now.id \
+                and k.params.get("particles") not in (None, "", 0):
+            pid, ins = _implicit_particles(project, was, now, k.params["particles"], list(k.inputs))
+            if pid != k.params["particles"]:
+                plans.append((k.id, ins, dict(k.params, particles=pid)))
+    _repoint_apply(project, plans)
+    _write_job_files(project, plans)
+
+
 def _settings_checks(project: Project, j, type_: str, s) -> None:
     """The make functions' refusals that read only the settings (and at most the job's own catalog row): run on an
     edit in place, which never calls make (scheduler.change_settings). A type without one: coerce and WHEN decide."""
@@ -835,7 +892,8 @@ def _settings_checks(project: Project, j, type_: str, s) -> None:
         pl.check_pick(s)
     elif type_ == "MotionCtf":
         from .pipeline_jobs import check_motion
-        check_motion(s)
+        from .pipeline_settings import legacy_phase
+        check_motion(s, legacy_phase=legacy_phase(j.params, s))
     elif type_ == "Refine3D":
         from .jobs import check_refine3d
         check_refine3d(s)
@@ -847,6 +905,11 @@ def _settings_checks(project: Project, j, type_: str, s) -> None:
     elif type_ == "Reconstruct":
         from .reconstruct import check_reconstruct
         check_reconstruct(s)
+    elif type_ == "Class3D":
+        from .class3d import check_class3d, relax_input_refusal
+        check_class3d(s)
+        if why := relax_input_refusal(project, j.params.get("particles") or None, j.params.get("poses") or None, s):
+            raise ValueError(why)
     elif type_ == "HeteroRefine":
         from .jobs import check_hetero_refine
         check_hetero_refine(s)
@@ -973,6 +1036,8 @@ def change_settings(project: Project, job, values: dict) -> Job:
         raise ValueError(f"region_filter: {j.name} has traced filaments on {project.pick_table(j).shape[0]} "
                          "micrographs with the traces cut at contamination "
                          f"{'on' if old.region_filter else 'off'} - make a new job to trace them the other way")
+    if made.type == "InitialModel":             # its classes as make checks them (1-based, whole, in range), stored
+        new = _initial_model_classes(project, j, spec, new)     # as numbers
     _settings_checks(project, j, made.type, new)    # (make's own refusals that read only the settings: no make)
     if j.type == "Extract":                     # (make's box and refocus refusals: the box as it would be written)
         from .pipeline_jobs import check_extract
@@ -985,8 +1050,11 @@ def change_settings(project: Project, job, values: dict) -> Job:
         if why:
             raise ValueError(why)
     if not ended:
-        return _change_settings_now(project, j, spec, made, refit, old, new, dn_fix=dn_fix,
-                                    cleared=cleared, own_ctf=own_ctf, ended=False)
+        out = _change_settings_now(project, j, spec, made, refit, old, new, dn_fix=dn_fix,
+                                   cleared=cleared, own_ctf=own_ctf, ended=False)
+        if made.type == "InitialModel" and tuple(old.classes) != tuple(new.classes):
+            _follow_classes(project, j, project.job(j.id))      # (its queued refinements' particles follow)
+        return out
     # checked: the old run's files go (restart_in_place's steps), then the new settings - any failure from here on puts
     # the row and the run back (as _remake_in_place does): before, a refused catalog write left the job with its run
     # in the Trash and, past the settings write, new settings beside no run. All of it, undo included, under one
@@ -1028,6 +1096,12 @@ def _change_settings_now(project: Project, j, spec, made, refit, old, new, dn_fi
     if refit:                                   # empty values: the source's, as when it was made (ctfrefit)
         from .ctfrefit import settings_params
         vals = settings_params(project, j, new)
+    elif j.type == "MotionCtf":
+        from .pipeline_settings import legacy_phase
+        # An unrelated edit must neither migrate a saved phase search to the new
+        # sign convention nor replace an old import's Boolean provenance marker.
+        if j.params.get("given_ctf") or legacy_phase(j.params, new):
+            vals.pop("phase_shift", None)
     thr = None
     if j.type == "Pick" and project.pick_table(j).shape[0]:       # a Pick queued again with picks already made: a new
         from . import pickthreshold as pt                          # threshold re-flags those too (pickthreshold)
@@ -1170,6 +1244,26 @@ def _derived_from(project: Project, j: Job, want: dict | None = None) -> list[Jo
     return out
 
 
+def _implicit_particles(project: Project, was: Job, now: Job, pid, ins: list) -> tuple:
+    """A refinement's particles made on InitialModel `was` (jobinputs.make_drawn: its drawn Select, or what its input
+    gives) as they follow the InitialModel `now` (another input or class): (particles, inputs). Particles chosen apart
+    are kept."""
+    from .jobinputs import drawn_from, drawn_select, images_of
+    try:
+        pj = project.job(pid)
+        implicit = {images_of(project, was).id}
+        d = drawn_from(project, was)
+        if d is not None:
+            implicit.add(d.id)
+    except (KeyError, ValueError):
+        return pid, ins
+    if pj.params.get("drawn_for") != was.id and pj.id not in implicit:
+        return pid, ins
+    sel, _ = drawn_select(project, now)
+    new_pid = sel.id if sel is not None else images_of(project, now).id
+    return new_pid, [new_pid if i == pj.id else i for i in ins]
+
+
 def _repoint_plan(project: Project, job: Job, old: int, new: int, old_pick=None) -> tuple:
     """A queued job's input `old` becomes `new` (its inputs list and the parameters naming it), computed and not
     written: (job id, inputs, parameters) for _repoint_apply. Everything that can fail is here (what its make function
@@ -1198,6 +1292,11 @@ def _repoint_plan(project: Project, job: Job, old: int, new: int, old_pick=None)
         params["micrographs"] = now.params["micrographs"]
     if job.type == "InitialModel" and params.get("select") == new:
         params["class2d"] = now.params["source"]
+    if was.type == "InitialModel" and params.get("poses") == new and params.get("particles") not in (None, "", 0):
+        # a refinement queued on the InitialModel whose input changed: particles that came with the old one (its drawn
+        # Select, params drawn_for; the fixed set or images job behind its input) follow the new one's input - its
+        # class -, a particle job the user chose apart stays
+        params["particles"], ins = _implicit_particles(project, was, now, params["particles"], ins)
     if job.type == "MotionCtf" and params.get("refit_from") == new:     # a CTF refit: the new source's motion
         from .ctfrefit import RefitCtfSettings, form_view, refit_params    # settings, its own CTF settings
         from .jobspec import settings_of
@@ -1327,6 +1426,17 @@ def _input_plan(project: Project, job, inputs: dict, ended: bool = False) -> dic
     from .jobspec import input_refs, make_inputs, settings_as_stored
     stored = dict(zip([i.name for i in make_inputs(spec)], input_refs(spec, j.params)))   # (InitialModel: its Select)
     now = {i.name: norm(i, stored.get(i.name, j.params.get(i.name))) for i in spec.inputs}
+    for i in spec.inputs:               # an input kept as its job with the classes it took in a setting (InitialModel
+        v = now.get(i.name)             # from "job:2" of a 3D classification): that scope, so the same job given whole
+        if getattr(i, "any_particles", False) and v not in (None, "none") and not isinstance(v, list) \
+                and ":" not in str(v) and j.params.get("classes"):      # is a change (its class goes)
+            try:
+                src = project.job(int(v))
+            except (KeyError, ValueError):
+                continue
+            from .project import has_classes
+            if has_classes(src):
+                now[i.name] = f"{src.id}:{','.join(str(int(k)) for k in j.params['classes'])}"
     want = {i.name: (norm(i, inputs[i.name]) if i.name in inputs else now[i.name]) for i in spec.inputs}
     if want == now:
         return dict(old_job=old_job, j=j, spec=spec, now=now, want=want, settings=None, label=j.label)
@@ -1968,6 +2078,9 @@ def next_job(project: Project, stream_only: bool = False, light_only: bool = Fal
         if missing_live_snapshot(project, j, status):
             continue
         live = live_ready(j, status, project)
+        if live and j.type == "Class2D" and not j.params.get("stream") and lanes.user_clusters() \
+                and not all(status.get(i) in DONE_OK for i in j.inputs):
+            live = False                         # (streaming unchecked on its page: a regular job, after its input)
         bad = [] if live else [i for i in j.inputs if status.get(i, "deleted") in DONE_BAD]
         if bad and _live_any(j, project):           # a stream can resume, but a deleted input cannot
             need = {int(j.params[k]) for k in LIVE_NEEDS.get(j.type, ()) if str(j.params.get(k)).isdigit()}
@@ -1980,6 +2093,8 @@ def next_job(project: Project, stream_only: bool = False, light_only: bool = Fal
         if where is not None and (lane_of(j) is not None) != (where == "cluster"):
             continue
         if streaming(j) and beside(project, j, status) is not None:
+            if light_only and lanes.user_clusters() and not queue_gpus():
+                continue  # the dashboard's CPU pass cannot take this GPU stream
             if claim is not None and not claim(j):
                 continue
             return j
@@ -2306,6 +2421,12 @@ def queue_gpus() -> list[int]:
     sees them as its 0, 1, 2, but its jobs are started with physical numbers), else every GPU. A list naming a GPU
     nvidia-smi does not know raises ValueError (before UUIDs were read, int() of one ended the dashboard's queue
     thread without a word)."""
+    if lanes.user_clusters():
+        from . import gpu
+        from .gpulock import gpu_table
+        # Numeric masks and the legacy synthetic slot are not devices on a login node.
+        if not (table := gpu_table()) and gpu.machine_count(table) == 0:
+            return []
     env = (os.environ.get("CELERIS_QUEUE_GPUS") or os.environ.get("CELERIS_GPUS")
            or "").replace(" ", "")
     if env:
@@ -2355,6 +2476,8 @@ class QueueGpuList:
 
     def now(self) -> list[int]:
         from .gpulock import gpu_table
+        if not self.gpus and lanes.user_clusters():
+            self.gpus = queue_gpus()
         if not self.with_smi and gpu_table():
             _nvidia_index.cache_clear()          # (its answer without nvidia-smi, None, was kept)
             self.gpus, self.with_smi = queue_gpus(), True
@@ -2610,7 +2733,7 @@ def can_ever_start(job: Job, use: dict[int, int]) -> bool:
     reason; it waited in the queue for ever, without a word)."""
     if (job.type in GPU_OPTIONAL and not wants_gpu(job)) or _table_only(job):
         return True                            # (gpus "cpu": no GPU asked for; a revert asks for none)
-    if not use and light(job):
+    if not use and (light(job) or lanes.user_clusters()):
         return True                            # (a queue without GPUs, CUDA_VISIBLE_DEVICES=-1: the CPU takes it)
     want = job_gpus(job)
     if want is not None and not all(g in use for g in want):
@@ -2802,6 +2925,10 @@ def claim_job(project: Project, job: Job, pool: list[int], others: int = 0, per:
     from . import gpulock
     if (job.type in GPU_OPTIONAL and not wants_gpu(job)) or _table_only(job):
         return None                            # (gpus "cpu" or a revert: the CPU takes it)
+    if not pool and lanes.user_clusters():
+        if not light(job):
+            note_wait(project, job, "this machine has no GPU: choose a cluster lane under Run on")
+        return None
     led = gpulock.ledger()
     stream = streaming(job) and beside(project, job) is not None
     catalog = catalog_gpu_use(project, pool, also)

@@ -686,18 +686,24 @@ def backproject(S: TomoSet, vols, b: int, kmax: float, dev, sym_ops=None, Mp=Non
                 del x, w
                 continue
             C = S.composite(a, e, dev, Mp)
+            # (a noise-group Volume, nch 4: each point's squared value weight - the premultiplied stack's noise is
+            # w n, so (scale x w)^2)
+            v4 = getattr(vols[h], "nch", 3) > 3
             if fa is not None:                   # (scales / weights: an image's weights its particle's)
                 pi_ = S.pid[a:e]
-                x = x * fa[pi_].to(dev)[:, None, None]
+                fa_ = fa[pi_].to(dev)[:, None, None]
+                x = x * fa_
+                v2 = (w * fa_) ** 2 if v4 else None
                 w = w * w * fd[pi_].to(dev)[:, None, None]
                 if sel is not None:
                     x, w, C = x[sel], w[sel], C[sel]
-                vols[h].insert(x, w, C, kmax=kmax, ops=sym_ops)
-                del x, w, C
+                    v2 = None if v2 is None else v2[sel]
+                vols[h].insert(x, w, C, kmax=kmax, ops=sym_ops, v2=v2)
+                del x, w, C, v2
                 continue
             if sel is not None:
                 x, w, C = x[sel], w[sel], C[sel]
-            vols[h].insert(x, w * w, C, kmax=kmax, ops=sym_ops)
+            vols[h].insert(x, w * w, C, kmax=kmax, ops=sym_ops, v2=w * w if v4 else None)
             del x, w, C
 
 
@@ -713,8 +719,11 @@ def _insert_support(S: TomoSet, vol, x, w, a: int, e: int, dev, b: int, kmax: fl
     ex = torch.exp(1j * ph * fx[None, None, :] * d[:, :, 0, None])          # (m, S, b // 2 + 1)
     del d
     w2 = w * w
+    v4 = getattr(vol, "nch", 3) > 3          # (a noise-group Volume: each point's squared value weight)
+    n2 = w * w
     if fa is not None:
         x = x * fa[pi_].to(dev)[:, None, None]
+        n2 = n2 * (fa[pi_].to(dev) ** 2)[:, None, None]
         w2 = w2 * fd[pi_].to(dev)[:, None, None]
     Bd = B.to(dev)
     D = support["D"][pi_]
@@ -727,11 +736,13 @@ def _insert_support(S: TomoSet, vol, x, w, a: int, e: int, dev, b: int, kmax: fl
         G = (ey * wk[:, :, None].to(ey.dtype)).transpose(1, 2) @ ex         # (m, b, b // 2 + 1): sum_s w e^(i ph k d_s)
         C = Bd @ (D[:, k] @ Mp_).to(dev)
         xk, dk = x * G, w2 * Wk[:, None, None]
+        vk = n2 * G.abs() ** 2 if v4 else None
         del G
         if sel is not None:
             xk, dk, C = xk[sel], dk[sel], C[sel]
-        vol.insert(xk, dk, C, kmax=kmax, ops=sym_ops)
-        del xk, dk, C
+            vk = None if vk is None else vk[sel]
+        vol.insert(xk, dk, C, kmax=kmax, ops=sym_ops, v2=vk)
+        del xk, dk, C, vk
 
 
 def reconstruct_halves(S: TomoSet, b: int, sym: str = "C1", res_a: float = 0.0, pad: int = 2, Mp=None, off=None,

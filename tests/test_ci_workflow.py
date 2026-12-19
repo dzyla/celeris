@@ -21,8 +21,9 @@ WORKFLOWS = os.path.join(ROOT, ".github", "workflows")
 WORKFLOW = os.path.join(WORKFLOWS, "tests.yml")
 SELF_HOSTED = os.path.join(WORKFLOWS, "tests-self-hosted.yml")
 SANDBOX = "./.github/actions/job-sandbox"
-PUBLIC_ONLY = ("github.event.repository.visibility == 'public' || "    # (a schedule event has no repository object:
-               "github.repository == 'dzyla/celeris'")                 # the public repository by name too)
+PUBLIC_ONLY = ("!startsWith(github.ref, 'refs/tags/') && "           # (a tag's commit was tested by its push to main)
+               "(github.event.repository.visibility == 'public' || "    # (a schedule event has no repository object:
+               "github.repository == 'dzyla/celeris')")                # the public repository by name too)
 RELEASE = os.path.join(WORKFLOWS, "release.yml")
 GUARD = ("github.event_name != 'pull_request' || "
          "github.event.pull_request.head.repo.full_name == github.repository")
@@ -91,8 +92,11 @@ def test_released_workflow_names_no_self_hosted_runner():
     jobs = _workflow()["jobs"]
     assert not [n for n, j in jobs.items() if _self_hosted(j)]
     assert not [n for n, j in jobs.items() if _steps_use(j, SANDBOX)]
-    linux = [n for n, j in jobs.items() if j.get("runs-on") == "ubuntu-latest"]
+    linux = [n for n, j in jobs.items() if j.get("runs-on") == "ubuntu-latest" and n != "tag-commit-tested"]
     assert linux and all(_flat(jobs[n].get("if")) == PUBLIC_ONLY for n in linux), linux
+    # (a tag skips them: one job then checks that the push of its commit to main ran them)
+    assert _flat(jobs["tag-commit-tested"]["if"]) == PUBLIC_ONLY.replace("!startsWith(github.ref, 'refs/tags/')",
+                                                                         "startsWith(github.ref, 'refs/tags/v')")
 
 
 def test_self_hosted_workflow_and_its_action_stay_out_of_a_release():

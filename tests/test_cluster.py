@@ -151,6 +151,34 @@ def test_builtin_scripts():
     assert lanes.to_node(dict(path_map=[["/data/prj", "/cluster/prj"]]), "/data/prj2/x") == "/data/prj2/x"
 
 
+def test_memory_per_core(tmp_path):
+    """mem_per_cpu_gb: --mem-per-cpu instead of --mem on Slurm, the cores' total for a script without that line, per slot
+    on SGE; a job's own total goes over the lane's value per core."""
+    def script(lane):
+        lane = lanes.validate(lane)
+        return lanes.render(lanes.template_of(lane), lanes.values(lane, "run", "j", "/p/l.log", "/p"))
+    s = script(_lane(cpus=8, mem_gb=64, mem_per_cpu_gb=3.75))
+    assert "#SBATCH --mem-per-cpu=3840M\n" in s and "--mem=" not in s
+    s = script(_lane(cpus=8, mem_gb=64))
+    assert "#SBATCH --mem=64G\n" in s and "--mem-per-cpu" not in s
+    own = lanes.SLURM.replace("#SBATCH --mem-per-cpu={mem_per_cpu_mb}M\n", "")      # a lane's script from before the setting
+    assert "#SBATCH --mem=30G\n" in script(_lane(cpus=8, mem_per_cpu_gb=3.75, template=own))
+    assert "#SBATCH --mem=12G\n" in script(_lane(cpus=3, mem_per_cpu_gb=3.75, template=own))      # whole GB, rounded up
+    assert "#BSUB -M 32G\n" in script(_lane(kind="lsf", cpus=8, mem_per_cpu_gb=4))
+    assert "#PBS -l mem=32gb\n" in script(_lane(kind="pbs", cpus=8, mem_per_cpu_gb=4))
+    assert "#$ -l h_vmem=4G\n" in script(_lane(kind="sge", cpus=8, mem_per_cpu_gb=4))
+    with pytest.raises(lanes.LaneError, match="mem_per_cpu_gb: not negative"):
+        lanes.validate(_lane(mem_per_cpu_gb=-1))
+    p = Project(str(tmp_path / "p"))
+    lanes.save(p, _lane(name="percore", cpus=8, mem_gb=64, mem_per_cpu_gb=4), scope="project")
+    if lanes.pending(lanes.get(p, "percore"), p.root):
+        lanes.approve(p, "percore")
+    for own_, want in (({}, "--mem-per-cpu=4096M"), (dict(mem_gb=100), "--mem=100G"), (dict(cpus=2), "--mem-per-cpu=4096M"),
+                       (dict(mem_per_cpu_gb=6), "--mem-per-cpu=6144M")):
+        s = script(lanes.resolved(p, lanes.job_lane(p, dict(name="percore", **own_))))
+        assert want in s and s.count("#SBATCH --mem") == 1, own_
+
+
 def test_status_parsers():
     sq = "101|PENDING|(Priority)\n102|RUNNING|gpu-node07\n"
     sa = "103|TIMEOUT|0:0|gpu-node02\n104|OUT_OF_MEMORY|0:125|gpu-node03\n105|COMPLETED|0:0|n1\n106|CANCELLED by 1000|0:15|n1\n107|FAILED|2:0|n1"

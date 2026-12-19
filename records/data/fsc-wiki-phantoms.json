@@ -1,0 +1,1547 @@
+{
+ "focus": {
+  "params": {
+   "n": 256,
+   "apix": 1.32,
+   "body_atoms": 6944,
+   "body_sd": 20.0,
+   "body_b": 60.0,
+   "domain_atoms": 2314,
+   "domain_sd": 11.6,
+   "domain_offset": 51.0,
+   "domain_lowpass": 12.0,
+   "noise": 3.0,
+   "noise_conc": 0.0,
+   "mask_lowpass": 8.0,
+   "mask_thr": 0.05,
+   "mask_ones": 3.0,
+   "mask_edge": 2.0,
+   "mask_of": "body"
+  },
+  "seed0": {
+   "k_r": 12,
+   "k_r_a": 28.16,
+   "k_l": 52,
+   "k_l_a": 6.5,
+   "source": "masked",
+   "first_fill": {
+    "start": 13,
+    "filled": [
+     13,
+     14,
+     15,
+     16,
+     17,
+     18
+    ],
+    "before": [
+     0.784,
+     0.8331,
+     0.862,
+     0.8693,
+     0.8747,
+     0.8884
+    ],
+    "after": [
+     0.9004,
+     0.9004,
+     0.9004,
+     0.9004,
+     0.9004,
+     0.9004
+    ]
+   },
+   "second_fill": {
+    "start": 52,
+    "filled": [
+     52,
+     53
+    ],
+    "before": [
+     0.7313,
+     0.8222
+    ],
+    "after": [
+     0.8327,
+     0.8327
+    ]
+   },
+   "resolution_a": 3.9293023255813955,
+   "resolution_fill_a": 3.9293023255813955,
+   "interp_a": 3.885,
+   "interp_fill_a": 3.885,
+   "unmasked_a": 6.625882352941177,
+   "relion_a": 3.884137931034483,
+   "relion_interp_a": 3.88,
+   "relion_curve": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    0.9999,
+    0.9997,
+    0.9996,
+    0.9995,
+    0.9992,
+    0.9984,
+    0.9973,
+    0.9959,
+    0.9946,
+    0.8265,
+    0.8606,
+    0.8671,
+    0.873,
+    0.8872,
+    0.8988,
+    0.8986,
+    0.8987,
+    0.8996,
+    0.9032,
+    0.9092,
+    0.9122,
+    0.9084,
+    0.9029,
+    0.9009,
+    0.9037,
+    0.9064,
+    0.905,
+    0.9039,
+    0.9039,
+    0.9041,
+    0.9088,
+    0.9119,
+    0.915,
+    0.9138,
+    0.9113,
+    0.912,
+    0.9122,
+    0.9109,
+    0.9062,
+    0.901,
+    0.8929,
+    0.8893,
+    0.887,
+    0.8825,
+    0.8793,
+    0.8752,
+    0.8682,
+    0.8605,
+    0.8505,
+    0.8426,
+    0.8329,
+    0.8199,
+    0.8068,
+    0.788,
+    0.7744,
+    0.7639,
+    0.7571,
+    0.7559,
+    0.7435,
+    0.7251,
+    0.7011,
+    0.6749,
+    0.6489,
+    0.6277,
+    0.6054,
+    0.5768,
+    0.5503,
+    0.5235,
+    0.4913,
+    0.4511,
+    0.4105,
+    0.3933,
+    0.3845,
+    0.3594,
+    0.3189,
+    0.2795,
+    0.2491,
+    0.2276,
+    0.2179,
+    0.2091,
+    0.1892,
+    0.1627,
+    0.1435,
+    0.1381,
+    0.1414,
+    0.1409,
+    0.1238,
+    0.107,
+    0.0859,
+    0.0714,
+    0.0517,
+    0.042,
+    0.0417,
+    0.0503,
+    0.0491,
+    0.0357,
+    0.0226,
+    0.021,
+    0.0109,
+    -0.006,
+    -0.0129,
+    -0.0012,
+    0.011,
+    0.0126,
+    0.01,
+    0.0137,
+    0.0127,
+    0.0079,
+    0.0015,
+    -0.0019,
+    -0.0005,
+    0.0055,
+    0.0049,
+    0.0048,
+    0.0022,
+    -0.0003,
+    0.0011,
+    0.0037,
+    -0.0015,
+    -0.0122,
+    -0.0181,
+    -0.0108,
+    -0.0026,
+    -0.0014
+   ],
+   "truth_interp_a": 3.737,
+   "shells": [
+    {
+     "shell": 11,
+     "res_a": 30.72,
+     "unmasked": 0.8051,
+     "masked": 0.9973,
+     "randomised": 0.9945,
+     "corrected": 0.9973,
+     "filled": 0.9973,
+     "relion_curve": 0.9973,
+     "truth": 0.996
+    },
+    {
+     "shell": 12,
+     "res_a": 28.16,
+     "unmasked": 0.666,
+     "masked": 0.9959,
+     "randomised": 0.9871,
+     "corrected": 0.9959,
+     "filled": 0.9959,
+     "relion_curve": 0.9959,
+     "truth": 0.996
+    },
+    {
+     "shell": 13,
+     "res_a": 25.99,
+     "unmasked": 0.6142,
+     "masked": 0.9946,
+     "randomised": 0.975,
+     "corrected": 0.784,
+     "filled": 0.9004,
+     "relion_curve": 0.9946,
+     "truth": 0.9945
+    },
+    {
+     "shell": 14,
+     "res_a": 24.14,
+     "unmasked": 0.588,
+     "masked": 0.9936,
+     "randomised": 0.9618,
+     "corrected": 0.8331,
+     "filled": 0.9004,
+     "relion_curve": 0.8265,
+     "truth": 0.9932
+    },
+    {
+     "shell": 15,
+     "res_a": 22.53,
+     "unmasked": 0.588,
+     "masked": 0.993,
+     "randomised": 0.9496,
+     "corrected": 0.862,
+     "filled": 0.9004,
+     "relion_curve": 0.8606,
+     "truth": 0.9923
+    },
+    {
+     "shell": 16,
+     "res_a": 21.12,
+     "unmasked": 0.6245,
+     "masked": 0.9917,
+     "randomised": 0.9361,
+     "corrected": 0.8693,
+     "filled": 0.9004,
+     "relion_curve": 0.8671,
+     "truth": 0.9914
+    },
+    {
+     "shell": 17,
+     "res_a": 19.88,
+     "unmasked": 0.5911,
+     "masked": 0.9901,
+     "randomised": 0.9208,
+     "corrected": 0.8747,
+     "filled": 0.9004,
+     "relion_curve": 0.873,
+     "truth": 0.9896
+    },
+    {
+     "shell": 18,
+     "res_a": 18.77,
+     "unmasked": 0.5754,
+     "masked": 0.989,
+     "randomised": 0.9016,
+     "corrected": 0.8884,
+     "filled": 0.9004,
+     "relion_curve": 0.8872,
+     "truth": 0.9887
+    },
+    {
+     "shell": 19,
+     "res_a": 17.79,
+     "unmasked": 0.5753,
+     "masked": 0.9881,
+     "randomised": 0.88,
+     "corrected": 0.9004,
+     "filled": 0.9004,
+     "relion_curve": 0.8988,
+     "truth": 0.9876
+    },
+    {
+     "shell": 20,
+     "res_a": 16.9,
+     "unmasked": 0.5629,
+     "masked": 0.9862,
+     "randomised": 0.8626,
+     "corrected": 0.8998,
+     "filled": 0.8998,
+     "relion_curve": 0.8986,
+     "truth": 0.9857
+    },
+    {
+     "shell": 21,
+     "res_a": 16.09,
+     "unmasked": 0.5441,
+     "masked": 0.9848,
+     "randomised": 0.8495,
+     "corrected": 0.8993,
+     "filled": 0.8993,
+     "relion_curve": 0.8987,
+     "truth": 0.9843
+    },
+    {
+     "shell": 22,
+     "res_a": 15.36,
+     "unmasked": 0.5195,
+     "masked": 0.9836,
+     "randomised": 0.8355,
+     "corrected": 0.9001,
+     "filled": 0.9001,
+     "relion_curve": 0.8996,
+     "truth": 0.9836
+    },
+    {
+     "shell": 51,
+     "res_a": 6.63,
+     "unmasked": 0.1517,
+     "masked": 0.9043,
+     "randomised": 0.2725,
+     "corrected": 0.8685,
+     "filled": 0.8685,
+     "relion_curve": 0.8682,
+     "truth": 0.8947
+    },
+    {
+     "shell": 52,
+     "res_a": 6.5,
+     "unmasked": 0.129,
+     "masked": 0.8969,
+     "randomised": 0.2591,
+     "corrected": 0.7313,
+     "filled": 0.8327,
+     "relion_curve": 0.8605,
+     "truth": 0.8889
+    },
+    {
+     "shell": 53,
+     "res_a": 6.38,
+     "unmasked": 0.1353,
+     "masked": 0.888,
+     "randomised": 0.2491,
+     "corrected": 0.8222,
+     "filled": 0.8327,
+     "relion_curve": 0.8505,
+     "truth": 0.8836
+    },
+    {
+     "shell": 54,
+     "res_a": 6.26,
+     "unmasked": 0.1164,
+     "masked": 0.881,
+     "randomised": 0.2429,
+     "corrected": 0.8327,
+     "filled": 0.8327,
+     "relion_curve": 0.8426,
+     "truth": 0.8767
+    },
+    {
+     "shell": 55,
+     "res_a": 6.14,
+     "unmasked": 0.1151,
+     "masked": 0.8724,
+     "randomised": 0.2355,
+     "corrected": 0.8223,
+     "filled": 0.8223,
+     "relion_curve": 0.8329,
+     "truth": 0.8677
+    }
+   ],
+   "mask_share": 0.0193,
+   "density_outside": 0.2616,
+   "noise_centre_over_solvent": 1.0,
+   "dips": {
+    "first": {
+     "shells": [
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "span": 6,
+     "depth": 0.1164,
+     "before": [
+      0.784,
+      0.8331,
+      0.862,
+      0.8693,
+      0.8747,
+      0.8884
+     ],
+     "after": [
+      0.9004,
+      0.9004,
+      0.9004,
+      0.9004,
+      0.9004,
+      0.9004
+     ]
+    },
+    "second": {
+     "shells": [
+      52,
+      53
+     ],
+     "span": 2,
+     "depth": 0.1014,
+     "before": [
+      0.7313,
+      0.8222
+     ],
+     "after": [
+      0.8327,
+      0.8327
+     ]
+    }
+   }
+  },
+  "noise_seeds": [
+   {
+    "seed": 0,
+    "k_r": 12,
+    "resolution_a": 3.9293023255813955,
+    "resolution_fill_a": 3.9293023255813955,
+    "interp_a": 3.885,
+    "dips": {
+     "first": {
+      "shells": [
+       13,
+       14,
+       15,
+       16,
+       17,
+       18
+      ],
+      "span": 6,
+      "depth": 0.1164,
+      "before": [
+       0.784,
+       0.8331,
+       0.862,
+       0.8693,
+       0.8747,
+       0.8884
+      ],
+      "after": [
+       0.9004,
+       0.9004,
+       0.9004,
+       0.9004,
+       0.9004,
+       0.9004
+      ]
+     },
+     "second": {
+      "shells": [
+       52,
+       53
+      ],
+      "span": 2,
+      "depth": 0.1014,
+      "before": [
+       0.7313,
+       0.8222
+      ],
+      "after": [
+       0.8327,
+       0.8327
+      ]
+     }
+    }
+   },
+   {
+    "seed": 1,
+    "k_r": 12,
+    "resolution_a": 3.9293023255813955,
+    "resolution_fill_a": 3.9293023255813955,
+    "interp_a": 3.903,
+    "dips": {
+     "first": {
+      "shells": [
+       13,
+       14,
+       15,
+       16,
+       17,
+       18,
+       19,
+       20,
+       21
+      ],
+      "span": 9,
+      "depth": 0.14,
+      "before": [
+       0.7701,
+       0.8159,
+       0.8468,
+       0.8655,
+       0.8747,
+       0.8878,
+       0.8975,
+       0.9032,
+       0.9077
+      ],
+      "after": [
+       0.9101,
+       0.9101,
+       0.9101,
+       0.9101,
+       0.9101,
+       0.9101,
+       0.9101,
+       0.9101,
+       0.9101
+      ]
+     },
+     "second": {
+      "shells": [
+       52,
+       53
+      ],
+      "span": 2,
+      "depth": 0.0989,
+      "before": [
+       0.7263,
+       0.8192
+      ],
+      "after": [
+       0.8252,
+       0.8252
+      ]
+     }
+    }
+   },
+   {
+    "seed": 2,
+    "k_r": 12,
+    "resolution_a": 3.8400000000000003,
+    "resolution_fill_a": 3.8400000000000003,
+    "interp_a": 3.829,
+    "dips": {
+     "first": {
+      "shells": [
+       13,
+       14,
+       15,
+       16,
+       17,
+       18
+      ],
+      "span": 6,
+      "depth": 0.1644,
+      "before": [
+       0.7325,
+       0.788,
+       0.8305,
+       0.8517,
+       0.8635,
+       0.884
+      ],
+      "after": [
+       0.8969,
+       0.8969,
+       0.8969,
+       0.8969,
+       0.8969,
+       0.8969
+      ]
+     },
+     "second": {
+      "shells": [
+       51,
+       52
+      ],
+      "span": 2,
+      "depth": 0.1001,
+      "before": [
+       0.7344,
+       0.8278
+      ],
+      "after": [
+       0.8345,
+       0.8345
+      ]
+     }
+    }
+   },
+   {
+    "seed": 3,
+    "k_r": 12,
+    "resolution_a": 3.8400000000000003,
+    "resolution_fill_a": 3.8400000000000003,
+    "interp_a": 3.817,
+    "dips": {
+     "first": {
+      "shells": [
+       13,
+       14,
+       15
+      ],
+      "span": 3,
+      "depth": 0.0782,
+      "before": [
+       0.8049,
+       0.851,
+       0.8695
+      ],
+      "after": [
+       0.8831,
+       0.8831,
+       0.8831
+      ]
+     },
+     "second": {
+      "shells": [
+       52,
+       53
+      ],
+      "span": 2,
+      "depth": 0.1044,
+      "before": [
+       0.7264,
+       0.822
+      ],
+      "after": [
+       0.8308,
+       0.8308
+      ]
+     }
+    }
+   }
+  ],
+  "edges": [
+   {
+    "edge_px": 2,
+    "edge_a": 2.64,
+    "mask_share": 0.0209,
+    "resolution_a": 3.9293023255813955,
+    "interp_a": 3.899,
+    "k_r": 12,
+    "dips": {
+     "first": {
+      "shells": [
+       13,
+       14,
+       15,
+       16,
+       17,
+       18,
+       19,
+       20,
+       21,
+       22,
+       23,
+       24
+      ],
+      "span": 12,
+      "depth": 0.1348,
+      "before": [
+       0.7933,
+       0.8278,
+       0.8549,
+       0.8684,
+       0.8754,
+       0.8916,
+       0.9053,
+       0.9055,
+       0.9085,
+       0.9124,
+       0.9167,
+       0.923
+      ],
+      "after": [
+       0.9281,
+       0.9281,
+       0.9281,
+       0.9281,
+       0.9281,
+       0.9281,
+       0.9281,
+       0.9281,
+       0.9281,
+       0.9281,
+       0.9281,
+       0.9281
+      ]
+     },
+     "second": {
+      "shells": [
+       52,
+       53
+      ],
+      "span": 2,
+      "depth": 0.1016,
+      "before": [
+       0.738,
+       0.8317
+      ],
+      "after": [
+       0.8396,
+       0.8396
+      ]
+     }
+    }
+   },
+   {
+    "edge_px": 4,
+    "edge_a": 5.28,
+    "mask_share": 0.0234,
+    "resolution_a": 3.9293023255813955,
+    "interp_a": 3.916,
+    "k_r": 12,
+    "dips": {
+     "first": {
+      "shells": [
+       13,
+       14,
+       15,
+       16,
+       17,
+       18,
+       19,
+       20,
+       21,
+       22,
+       23,
+       24
+      ],
+      "span": 12,
+      "depth": 0.1322,
+      "before": [
+       0.8156,
+       0.8377,
+       0.8618,
+       0.8785,
+       0.8896,
+       0.911,
+       0.9245,
+       0.9248,
+       0.929,
+       0.9337,
+       0.9367,
+       0.9425
+      ],
+      "after": [
+       0.9478,
+       0.9478,
+       0.9478,
+       0.9478,
+       0.9478,
+       0.9478,
+       0.9478,
+       0.9478,
+       0.9478,
+       0.9478,
+       0.9478,
+       0.9478
+      ]
+     },
+     "second": {
+      "shells": [
+       52,
+       53
+      ],
+      "span": 2,
+      "depth": 0.0935,
+      "before": [
+       0.7466,
+       0.8385
+      ],
+      "after": [
+       0.8401,
+       0.8401
+      ]
+     }
+    }
+   },
+   {
+    "edge_px": 8,
+    "edge_a": 10.56,
+    "mask_share": 0.0281,
+    "resolution_a": 3.975529411764706,
+    "interp_a": 3.973,
+    "k_r": 12,
+    "dips": {
+     "first": {
+      "shells": [
+       13,
+       14,
+       15,
+       16,
+       17,
+       18,
+       19,
+       20,
+       21,
+       22,
+       23,
+       24
+      ],
+      "span": 12,
+      "depth": 0.1014,
+      "before": [
+       0.8628,
+       0.8782,
+       0.9022,
+       0.9215,
+       0.9324,
+       0.9467,
+       0.952,
+       0.9528,
+       0.9569,
+       0.9584,
+       0.9604,
+       0.9638
+      ],
+      "after": [
+       0.9642,
+       0.9642,
+       0.9642,
+       0.9642,
+       0.9642,
+       0.9642,
+       0.9642,
+       0.9642,
+       0.9642,
+       0.9642,
+       0.9642,
+       0.9642
+      ]
+     },
+     "second": {
+      "shells": [
+       52
+      ],
+      "span": 1,
+      "depth": 0.0866,
+      "before": [
+       0.745
+      ],
+      "after": [
+       0.8316
+      ]
+     }
+    }
+   },
+   {
+    "edge_px": 12,
+    "edge_a": 15.84,
+    "mask_share": 0.0329,
+    "resolution_a": 4.022857142857143,
+    "interp_a": 4.009,
+    "k_r": 12,
+    "dips": {
+     "first": {
+      "shells": [
+       13,
+       14,
+       15,
+       16,
+       17,
+       18
+      ],
+      "span": 6,
+      "depth": 0.0583,
+      "before": [
+       0.9084,
+       0.9201,
+       0.94,
+       0.954,
+       0.9594,
+       0.9653
+      ],
+      "after": [
+       0.9667,
+       0.9667,
+       0.9667,
+       0.9667,
+       0.9667,
+       0.9667
+      ]
+     },
+     "second": {
+      "shells": [
+       52
+      ],
+      "span": 1,
+      "depth": 0.0804,
+      "before": [
+       0.7391
+      ],
+      "after": [
+       0.8195
+      ]
+     }
+    }
+   },
+   {
+    "edge_px": 16,
+    "edge_a": 21.12,
+    "mask_share": 0.038,
+    "resolution_a": 4.071325301204819,
+    "interp_a": 4.064,
+    "k_r": 12,
+    "dips": {
+     "first": {
+      "shells": [
+       13,
+       14,
+       15,
+       16,
+       17
+      ],
+      "span": 5,
+      "depth": 0.0326,
+      "before": [
+       0.9384,
+       0.9457,
+       0.9592,
+       0.9678,
+       0.9689
+      ],
+      "after": [
+       0.971,
+       0.971,
+       0.971,
+       0.971,
+       0.971
+      ]
+     },
+     "second": {
+      "shells": [
+       52
+      ],
+      "span": 1,
+      "depth": 0.0738,
+      "before": [
+       0.7316
+      ],
+      "after": [
+       0.8054
+      ]
+     }
+    }
+   }
+  ],
+  "variants": {
+   "noise 3x at the particle": {
+    "change": {
+     "noise_conc": 2.0
+    },
+    "mask_share": 0.0193,
+    "density_outside": 0.2616,
+    "noise_centre_over_solvent": 3.0,
+    "resolution_a": 4.171851851851852,
+    "interp_a": 4.152,
+    "truth_interp_a": 3.914,
+    "k_r": 12,
+    "dips": {
+     "first": {
+      "shells": [
+       13,
+       14,
+       15,
+       16,
+       17,
+       18
+      ],
+      "span": 6,
+      "depth": 0.1637,
+      "before": [
+       0.685,
+       0.7525,
+       0.7894,
+       0.7989,
+       0.806,
+       0.8278
+      ],
+      "after": [
+       0.8487,
+       0.8487,
+       0.8487,
+       0.8487,
+       0.8487,
+       0.8487
+      ]
+     },
+     "second": {
+      "shells": [
+       52,
+       53
+      ],
+      "span": 2,
+      "depth": 0.1342,
+      "before": [
+       0.626,
+       0.7448
+      ],
+      "after": [
+       0.7602,
+       0.7602
+      ]
+     }
+    },
+    "shells": [
+     {
+      "shell": 12,
+      "res_a": 28.16,
+      "unmasked": 0.6663,
+      "masked": 0.9938,
+      "randomised": 0.9865,
+      "corrected": 0.9938,
+      "filled": 0.9938,
+      "relion_curve": 0.9938,
+      "truth": 0.9941
+     },
+     {
+      "shell": 13,
+      "res_a": 25.99,
+      "unmasked": 0.616,
+      "masked": 0.992,
+      "randomised": 0.9746,
+      "corrected": 0.685,
+      "filled": 0.8487,
+      "relion_curve": 0.992,
+      "truth": 0.9914
+     },
+     {
+      "shell": 14,
+      "res_a": 24.14,
+      "unmasked": 0.5893,
+      "masked": 0.9904,
+      "randomised": 0.9614,
+      "corrected": 0.7525,
+      "filled": 0.8487,
+      "relion_curve": 0.7428,
+      "truth": 0.9892
+     },
+     {
+      "shell": 15,
+      "res_a": 22.53,
+      "unmasked": 0.5896,
+      "masked": 0.9893,
+      "randomised": 0.9492,
+      "corrected": 0.7894,
+      "filled": 0.8487,
+      "relion_curve": 0.7873,
+      "truth": 0.9877
+     },
+     {
+      "shell": 16,
+      "res_a": 21.12,
+      "unmasked": 0.6265,
+      "masked": 0.9871,
+      "randomised": 0.9357,
+      "corrected": 0.7989,
+      "filled": 0.8487,
+      "relion_curve": 0.7957,
+      "truth": 0.9861
+     },
+     {
+      "shell": 17,
+      "res_a": 19.88,
+      "unmasked": 0.5925,
+      "masked": 0.9845,
+      "randomised": 0.9202,
+      "corrected": 0.806,
+      "filled": 0.8487,
+      "relion_curve": 0.8034,
+      "truth": 0.9833
+     },
+     {
+      "shell": 18,
+      "res_a": 18.77,
+      "unmasked": 0.5777,
+      "masked": 0.9829,
+      "randomised": 0.9008,
+      "corrected": 0.8278,
+      "filled": 0.8487,
+      "relion_curve": 0.826,
+      "truth": 0.9817
+     },
+     {
+      "shell": 19,
+      "res_a": 17.79,
+      "unmasked": 0.5774,
+      "masked": 0.9817,
+      "randomised": 0.8791,
+      "corrected": 0.8487,
+      "filled": 0.8487,
+      "relion_curve": 0.8463,
+      "truth": 0.9801
+     },
+     {
+      "shell": 20,
+      "res_a": 16.9,
+      "unmasked": 0.5651,
+      "masked": 0.979,
+      "randomised": 0.8618,
+      "corrected": 0.8482,
+      "filled": 0.8482,
+      "relion_curve": 0.8464,
+      "truth": 0.9778
+     }
+    ]
+   },
+   "mask on body and domain": {
+    "change": {
+     "mask_of": "all"
+    },
+    "mask_share": 0.0195,
+    "density_outside": 0.1847,
+    "noise_centre_over_solvent": 1.0,
+    "resolution_a": 3.884137931034483,
+    "interp_a": 3.846,
+    "truth_interp_a": 3.822,
+    "k_r": 12,
+    "dips": {
+     "first": {
+      "shells": [
+       13,
+       14,
+       15,
+       16,
+       17
+      ],
+      "span": 5,
+      "depth": 0.0142,
+      "before": [
+       0.9685,
+       0.9786,
+       0.9806,
+       0.9817,
+       0.9822
+      ],
+      "after": [
+       0.9827,
+       0.9827,
+       0.9827,
+       0.9827,
+       0.9827
+      ]
+     },
+     "second": {
+      "shells": [
+       52,
+       53
+      ],
+      "span": 2,
+      "depth": 0.1029,
+      "before": [
+       0.7577,
+       0.8515
+      ],
+      "after": [
+       0.8606,
+       0.8606
+      ]
+     }
+    },
+    "shells": [
+     {
+      "shell": 12,
+      "res_a": 28.16,
+      "unmasked": 0.666,
+      "masked": 0.9913,
+      "randomised": 0.9184,
+      "corrected": 0.9913,
+      "filled": 0.9913,
+      "relion_curve": 0.9913,
+      "truth": 0.992
+     },
+     {
+      "shell": 13,
+      "res_a": 25.99,
+      "unmasked": 0.6142,
+      "masked": 0.989,
+      "randomised": 0.6506,
+      "corrected": 0.9685,
+      "filled": 0.9827,
+      "relion_curve": 0.989,
+      "truth": 0.9874
+     },
+     {
+      "shell": 14,
+      "res_a": 24.14,
+      "unmasked": 0.588,
+      "masked": 0.9886,
+      "randomised": 0.4648,
+      "corrected": 0.9786,
+      "filled": 0.9827,
+      "relion_curve": 0.9781,
+      "truth": 0.9872
+     },
+     {
+      "shell": 15,
+      "res_a": 22.53,
+      "unmasked": 0.588,
+      "masked": 0.9886,
+      "randomised": 0.4143,
+      "corrected": 0.9806,
+      "filled": 0.9827,
+      "relion_curve": 0.9809,
+      "truth": 0.9881
+     },
+     {
+      "shell": 16,
+      "res_a": 21.12,
+      "unmasked": 0.6245,
+      "masked": 0.9884,
+      "randomised": 0.3647,
+      "corrected": 0.9817,
+      "filled": 0.9827,
+      "relion_curve": 0.9814,
+      "truth": 0.9881
+     },
+     {
+      "shell": 17,
+      "res_a": 19.88,
+      "unmasked": 0.5911,
+      "masked": 0.9876,
+      "randomised": 0.3039,
+      "corrected": 0.9822,
+      "filled": 0.9827,
+      "relion_curve": 0.9817,
+      "truth": 0.9868
+     },
+     {
+      "shell": 18,
+      "res_a": 18.77,
+      "unmasked": 0.5754,
+      "masked": 0.9873,
+      "randomised": 0.2669,
+      "corrected": 0.9827,
+      "filled": 0.9827,
+      "relion_curve": 0.9824,
+      "truth": 0.9864
+     },
+     {
+      "shell": 19,
+      "res_a": 17.79,
+      "unmasked": 0.5753,
+      "masked": 0.9868,
+      "randomised": 0.2424,
+      "corrected": 0.9825,
+      "filled": 0.9825,
+      "relion_curve": 0.9824,
+      "truth": 0.986
+     },
+     {
+      "shell": 20,
+      "res_a": 16.9,
+      "unmasked": 0.5629,
+      "masked": 0.9857,
+      "randomised": 0.2237,
+      "corrected": 0.9816,
+      "filled": 0.9816,
+      "relion_curve": 0.9815,
+      "truth": 0.9851
+     }
+    ]
+   }
+  },
+  "relion_postprocess": {
+   "version": "RELION version: 5.1.0-commit-fe1361 ",
+   "phase_randomisation_only_dip": [
+    0.9959,
+    0.9946,
+    0.8265,
+    0.8606,
+    0.8671,
+    0.873,
+    0.8872,
+    0.8988
+   ],
+   "phase_randomisation_only_a": 3.884137931034483,
+   "runs": [
+    {
+     "seed": 1,
+     "final_resolution_a": 3.796854,
+     "largest_shell_difference": 0.0326,
+     "at_shell": 14,
+     "dip": [
+      0.9959,
+      0.9946,
+      0.8591,
+      0.8737,
+      0.8711,
+      0.8691,
+      0.8732,
+      0.8809
+     ]
+    },
+    {
+     "seed": 2,
+     "final_resolution_a": 3.754667,
+     "largest_shell_difference": 0.0601,
+     "at_shell": 14,
+     "dip": [
+      0.9959,
+      0.9946,
+      0.7664,
+      0.8285,
+      0.8538,
+      0.8726,
+      0.8879,
+      0.8927
+     ]
+    },
+    {
+     "seed": 3,
+     "final_resolution_a": 3.754667,
+     "largest_shell_difference": 0.0421,
+     "at_shell": 14,
+     "dip": [
+      0.9959,
+      0.9946,
+      0.7844,
+      0.845,
+      0.8696,
+      0.8729,
+      0.8799,
+      0.8904
+     ]
+    },
+    {
+     "seed": 4,
+     "final_resolution_a": 3.929302,
+     "largest_shell_difference": 0.0228,
+     "at_shell": 14,
+     "dip": [
+      0.9959,
+      0.9946,
+      0.8037,
+      0.8575,
+      0.8731,
+      0.8725,
+      0.8772,
+      0.8878
+     ]
+    }
+   ]
+  }
+ },
+ "edge_box80": {
+  "params": {
+   "n": 80,
+   "apix": 2.0,
+   "r_particle": 34.0,
+   "atoms": 1200,
+   "mask_r": 39.0,
+   "mask_edge": 6.0,
+   "shared_lowpass": 15.0,
+   "imprint_band": 6.0,
+   "imprint_res": 6.0,
+   "imprint_amp": 1.5,
+   "noise": 1.0,
+   "decoy_lowpass": 20.0,
+   "decoy_amp": 0.5
+  },
+  "rows": [
+   {
+    "reported_a": 5.93,
+    "mask_share": 0.0609,
+    "measured": true,
+    "reason": null,
+    "warn": true,
+    "resolution_core_a": 10.667,
+    "resolution_edge_a": 5.161,
+    "band_z": 7.77,
+    "core_share": 0.3451,
+    "depth_a": 12.0,
+    "ratio": 2.067,
+    "shells_apart": 16,
+    "case": "imprint",
+    "shared": "the particle to 15 A and the imprint shared"
+   },
+   {
+    "reported_a": 5.93,
+    "mask_share": 0.0609,
+    "measured": true,
+    "reason": null,
+    "warn": true,
+    "resolution_core_a": 8.889,
+    "resolution_edge_a": 5.0,
+    "band_z": 13.83,
+    "core_share": 0.3451,
+    "depth_a": 12.0,
+    "ratio": 1.778,
+    "shells_apart": 14,
+    "case": "decoy",
+    "shared": "no particle: its 20 A low-pass at half amplitude and the imprint shared"
+   },
+   {
+    "reported_a": 14.55,
+    "mask_share": 0.0609,
+    "measured": false,
+    "reason": "the core is too small to measure an FSC there: the half maps' own noise reads an FSC rms of 0.16 in the core at 14.55 A (at most 0.15)",
+    "warn": false,
+    "resolution_core_a": 14.545,
+    "resolution_edge_a": 14.545,
+    "band_z": null,
+    "core_share": 0.15,
+    "depth_a": 18.55,
+    "ratio": 1.0,
+    "shells_apart": 0,
+    "case": "no imprint",
+    "shared": "the particle to 15 A shared, no imprint"
+   },
+   {
+    "reported_a": 4.0,
+    "mask_share": 0.0609,
+    "measured": true,
+    "reason": null,
+    "warn": false,
+    "resolution_core_a": 4.0,
+    "resolution_edge_a": 4.0,
+    "band_z": null,
+    "core_share": 0.3451,
+    "depth_a": 12.0,
+    "ratio": 1.0,
+    "shells_apart": 0,
+    "case": "full detail",
+    "shared": "the particle at full detail shared, no imprint"
+   }
+  ]
+ },
+ "edge_box360": {
+  "params": {
+   "n": 360,
+   "apix": 1.0,
+   "layers": [
+    [
+     0,
+     40,
+     30.0,
+     9000
+    ],
+    [
+     40,
+     70,
+     80.0,
+     26000
+    ],
+    [
+     70,
+     90,
+     200.0,
+     30000
+    ]
+   ],
+   "belt": [
+    85.0,
+    150.0,
+    60.0,
+    20.0,
+    60000
+   ],
+   "belt_mask": [
+    0.0,
+    5.0,
+    3.0,
+    6.0
+   ],
+   "noise": 1.5,
+   "seeds": [
+    0,
+    1
+   ]
+  },
+  "rows": [
+   {
+    "reported_a": 3.64,
+    "mask_share": 0.0837,
+    "measured": true,
+    "reason": null,
+    "warn": false,
+    "resolution_core_a": 3.462,
+    "resolution_edge_a": 4.865,
+    "band_z": null,
+    "core_share": 0.6333,
+    "depth_a": 13.66,
+    "ratio": 0.712,
+    "shells_apart": -30,
+    "case": "automatic mask, noise seed 0"
+   },
+   {
+    "reported_a": 3.64,
+    "mask_share": 0.0836,
+    "measured": true,
+    "reason": null,
+    "warn": false,
+    "resolution_core_a": 3.495,
+    "resolution_edge_a": 4.8,
+    "band_z": null,
+    "core_share": 0.6335,
+    "depth_a": 13.66,
+    "ratio": 0.728,
+    "shells_apart": -28,
+    "case": "automatic mask, noise seed 1"
+   },
+   {
+    "reported_a": 6.32,
+    "mask_share": 0.0748,
+    "measured": true,
+    "reason": null,
+    "warn": false,
+    "resolution_core_a": 7.5,
+    "resolution_edge_a": 5.625,
+    "band_z": 34.88,
+    "core_share": 0.4491,
+    "depth_a": 12.0,
+    "ratio": 1.333,
+    "shells_apart": 16,
+    "case": "focus mask on the belt"
+   }
+  ]
+ }
+}

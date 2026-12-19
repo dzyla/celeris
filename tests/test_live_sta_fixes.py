@@ -240,9 +240,11 @@ def test_failed_round_retried_after_its_back_off(tmp_path, monkeypatch):
     P, j, tries, tf = _refine_harness(tmp_path, monkeypatch, [1200] * 6, fail_rounds={1}, end_at=10 ** 6)
     monkeypatch.setattr(tf, "LIVE_RETRY_S", 3600.0)
     seen = []
-    real_sleep = tf.time.sleep
+    real_sleep, me = tf.time.sleep, threading.get_ident()
 
     def sleep(s):
+        if threading.get_ident() != me:                     # (time.sleep of the whole process: a thread left by another
+            return real_sleep(s)                            # test added its looks to seen, after the job had ended)
         lv = P.summary_of(P.job(j.id)).get("live") or {}
         seen.append((lv.get("state"), lv.get("retry_in")))
         if len(seen) >= 3:
@@ -520,8 +522,11 @@ def test_failed_round_frees_its_set_before_the_back_off(tmp_path, monkeypatch):
         return S
     monkeypatch.setattr(tf.TomoSet, "load", classmethod(load))
     seen = []
+    real_sleep, me = tf.time.sleep, threading.get_ident()
 
     def sleep(s):
+        if threading.get_ident() != me:                     # (another thread's)
+            return real_sleep(s)
         import gc
         gc.collect()
         seen.append((sets[0]() is None, dict(held)))
@@ -845,8 +850,11 @@ def test_back_off_holds_across_new_inputs(tmp_path, monkeypatch):
     with open(f, "w", encoding="utf-8") as fh:
         json.dump(dict(series=[dict(name="TS_a")]), fh)
     seen = []
+    real_sleep, me = tf.time.sleep, threading.get_ident()
 
     def sleep(s):
+        if threading.get_ident() != me:                     # (another thread's)
+            return real_sleep(s)
         t = time.time() + 10 * (len(seen) + 1)
         os.utime(f, (t, t))                                  # each look: the extraction made another pass
         lv = P.summary_of(P.job(j.id)).get("live") or {}

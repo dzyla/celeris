@@ -104,7 +104,7 @@ def test_review_flow(tmp_path):
     assert family(prj, ex)["pick"].id == rv.id and family(prj, rv)["pick"].id == rv.id
     with pytest.raises(ValueError, match="already used"):
         rp.reopen(prj, rv)
-    # a second review, confirmed and opened again: edits kept, editable again
+    # a later review, confirmed and opened again: edits kept, editable again
     rv2 = new_job(prj, "ReviewPicks", {"picks": pk.id}, {"threshold": "0.9"})
     assert rp.review(prj, rv2)["picks"] == 3 * 3                 # 0.9 .. 0.95 (0.975 is off the filter)
     rp.confirm(prj, rv2)

@@ -432,6 +432,8 @@ def test_the_sweep_and_the_queue_look_again_under_the_lock(tmp_path, monkeypatch
     bare = _client(app)
     assert bare.post("/api/project/open", json={"root": b.root}).status_code == 200
     t = time.monotonic()
+    while time.monotonic() == t:                    # (Windows' clock moves every 16 ms: the request must read a later time)
+        time.sleep(0.001)
     assert _client(app, a.root).get("/api/project").status_code == 200          # A asked about after t
     assert not app.state.leave(a.root, "sweep", if_asked_before=t)
     assert not app.state.leave(b.root, "sweep", if_asked_before=time.monotonic())   # (the most recent: stays)

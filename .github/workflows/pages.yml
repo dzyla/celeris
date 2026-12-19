@@ -11,6 +11,7 @@ on:
     paths:
       - "docs/*.html"
       - "docs/assets/**"
+      - "docs/explain/**"
       - "pyproject.toml"
       - "docs/wiki/**"
       - "celeris/**"
@@ -42,6 +43,7 @@ jobs:
           mkdir -p _site
           cp docs/*.html _site/
           cp -r docs/assets _site/
+          cp -r docs/explain _site/
           python3 - <<'PY'
           from html import escape
           from pathlib import Path

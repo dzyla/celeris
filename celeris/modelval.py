@@ -2828,6 +2828,10 @@ def compare_reports(a: dict, b: dict) -> dict:
                          b=vb if kb == "all-atom" else None, kind="all-atom",
                          note="one report has no all-atom clashscore (a quick report, or written before the clash "
                               "score was MolProbity's): its heavy-atom contacts are not compared with a clashscore")
+        # rotamers: a report from before Leu / Val were rated by their methyls' positions (modelgeom.ROTAMER_DEFINITION)
+        if r["key"] == "rotamer_outliers_pct" and sa.get("rotamer_definition") != sb.get("rotamer_definition"):
+            r.update(dir=0, a_raw=r["a"], a=None, note="not compared: the two reports rate Leu / Val rotamers by different "
+                                                       "definitions (one was written by an older version)")
     rows = [r for r in rows if not (r["key"] == "clashscore" and ka == kb == "all-atom")]   # (the same number twice)
     same_cc = cc_definition(sa) == cc_definition(sb)
     if not same_cc:                     # one report from before the CCs became phenix.map_model_cc's: not comparable

@@ -9,7 +9,7 @@ Moved from pipeline.py; celeris.pipeline re-exports every name.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import InitVar, dataclass
 from typing import ClassVar
 
 from . import picking as pk
@@ -124,15 +124,12 @@ class MotionSettings:
                                         # Off: not measured (seconds per micrograph)
     defocus_min_a: float = 1000.0       # CTF fit: defocus search range (A), nearest to focus
     defocus_max_a: float = 50000.0      # CTF fit: defocus search range (A), furthest from focus
-    phase_plate: str = "off"            # off: no phase shift in the CTF (the amplitude contrast's only); fit: a phase
-                                        # plate's shift (Volta: 30 - 120 deg, drifting from micrograph to micrograph) is
-                                        # fitted per micrograph with the defocus (preprocess.estimate_ctf phase; ~2x the
-                                        # fit's time) and every particle extracted from it gets it (column phase_shift,
-                                        # rlnPhaseShift). A phase plate's spectrum without it: the rings sit a fraction
-                                        # of a period off any plain CTF, and most fits fail or take a wrong defocus
+    phase_shift: str = "auto"           # auto fits a phase shift with defocus and astigmatism when acquisition
+                                        # metadata indicate a phase plate. Without that evidence auto is off.
+                                        # fit searches every micrograph, off keeps the phase shift at zero.
     phase_min_deg: float = 0.0          # phase plate fit: the phase shift searched from (deg) ...
-    phase_max_deg: float = 180.0        # ... to (deg); at most 180 deg wide: the CTF's power repeats every 180 deg with
-                                        # the opposite sign, so the range states the sign (a Volta shift: 0 - 180)
+    phase_max_deg: float = 180.0        # ... to (deg) within the positive half-cycle. A shift + 180 deg has the
+                                        # same power but opposite sign.
     stain: bool = False                 # negative-stain sample: the jobs after this one start from stain defaults
                                         # (stain.py: particles brighter than the background, no CTF-fit limit in Curate,
                                         # no automatic class choice, the live session's 2D rule) - the forms show them
@@ -152,18 +149,66 @@ class MotionSettings:
                                         # micrograph's own file): what a Denoise job trains on (Noise2Noise). -1: every
                                         # micrograph; 0: none (a Denoise job then reads its training movies again)
 
+    VERSION = 2
+    phase_plate: InitVar[str | None] = None    # old Python callers, absent from the form and stored settings
+
+    def __post_init__(self, phase_plate):
+        if phase_plate is not None:
+            self.phase_shift = phase_plate
+
+    @classmethod
+    def renamed(cls, values: dict) -> dict:
+        if "phase_plate" in values:
+            values.setdefault("phase_shift", values.pop("phase_plate"))
+        return values
+
+    @classmethod
+    def migrate(cls, params: dict, from_version: int) -> dict:
+        # Presets and workflow steps are partial. Only rename fields they supplied.
+        return cls.renamed(dict(params))
+
+    @classmethod
+    def migrate_job(cls, job, params: dict, from_version: int) -> dict:
+        # A stored job with no setting used zero phase. A Boolean is an import marker.
+        return dict(cls.migrate(params, from_version), phase_shift=phase_mode(params))
+
 
 CTF_MODES = ("fit", "flip", "none")
-PHASE_PLATE_MODES = ("off", "fit")
+PHASE_PLATE_MODES = ("auto", "fit", "off")
+
+
+def legacy_phase(params: dict, settings=None) -> bool:
+    """A saved pre-guard search keeps its convention until the user changes its phase settings."""
+    if params.get("phase_plate") != "fit" or "phase_shift" in params:
+        return False
+    if settings is None:
+        return True
+    return (getattr(settings, "phase_shift", settings.phase_plate) == "fit" and
+            all(getattr(settings, k) == params.get(k, getattr(MotionSettings, k))
+                for k in ("phase_min_deg", "phase_max_deg")))
+
+
+def given_phase(params: dict) -> bool:
+    """Imported nonzero phases, independent of the editable MotionCtf mode.
+    Earlier imports used a Boolean in the field now reserved for the mode."""
+    return params.get("given_phase", params.get("phase_shift") is True)
+
+
+def phase_mode(params: dict) -> str:
+    """Stored MotionCtf mode. A Boolean phase_shift marks imported values, never a fit request.
+    Jobs without the setting keep the original zero phase or their explicit phase_plate search."""
+    value = params.get("phase_shift")
+    if not isinstance(value, str):
+        value = params.get("phase_plate") or "off"
+    m = value.lower()
+    if m not in PHASE_PLATE_MODES:
+        raise ValueError(f"phase_shift (phase_plate) {m!r}: one of {', '.join(PHASE_PLATE_MODES)}")
+    return m
 
 
 def phase_range(params: dict) -> tuple[float, float] | None:
-    """The phase-shift search range (deg) of a MotionCtf job that fits a phase plate's shift (phase_plate "fit"),
-    None for every other job (off, and jobs made before the setting)."""
-    m = str(params.get("phase_plate") or "off").lower()
-    if m not in PHASE_PLATE_MODES:
-        raise ValueError(f"phase_plate {m!r}: one of {', '.join(PHASE_PLATE_MODES)}")
-    if m == "off":
+    """Phase search range (degrees) for fit or auto, None when no phase can be fitted."""
+    if phase_mode(params) == "off" or ctf_mode(params) == "none":
         return None
     lo = params.get("phase_min_deg")
     hi = params.get("phase_max_deg")
@@ -234,6 +279,8 @@ class PickSettings:
     curate: int = 0                     # a Curate job: only the micrographs it accepts are picked (and extracted)
     region_min: float = 0.05            # the region filter's limit: lowest P(ice) of a kept pick (regions.MIN_ICE); the
                                         # Pick page's overlay and slider change it without picking again
+    pick_on_carbon: bool = False        # keep picks on the carbon film beyond a hole edge (a sample that adsorbs to it);
+                                        # off: the region filter leaves them out (junkpicks.py)
     region_filter: bool = True          # regions.py: drop candidates in film / thick ice / edges / contamination (the
                                         # region map of every micrograph is kept in data/NNN/Regions/<stem>.npz; the
                                         # candidate's region value is the pick column "region"). On by default: at 0.05

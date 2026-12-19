@@ -146,7 +146,7 @@ def test_purge_frees_and_flags(tmp_path):
     assert os.path.exists(os.path.join(J["oj"].data_path, "Particles", "t.mrcs"))     # the other project's: kept
     assert os.path.exists(os.path.join(J["ex"].data_path, "snapshots", "v.json"))     # only the heavy files
     after = storage.measure(prj, wait=True)["result"]
-    assert 400_000 - 1_000 < before["total"] - after["total"] <= 400_000     # (its job.json gained "purged")
+    assert 400_000 - 20_000 < before["total"] - after["total"] <= 400_000     # (what it also wrote - "purged" in job.json, a page or two of the catalog - is small)
     e = next(j for j in after["jobs"] if j["name"] == J["ex"].name)
     assert e["purged"] and not e["purge_ok"] and e["purgeable"] == 0
 

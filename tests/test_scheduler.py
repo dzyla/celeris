@@ -997,3 +997,27 @@ def test_ordinary_follower_waits_for_live_chain_even_with_higher_dashboard_limit
     assert next_job(p) is None
     p.set_status(pk, "finished")
     assert next_job(p).id == job.id
+
+
+@pytest.mark.parametrize("mask", ["", "0"])
+def test_no_accelerator_waits_even_for_pinned_and_streaming_jobs(tmp_path, monkeypatch, mask):
+    from celeris import gpu, gpulock, lanes, scheduler as q
+    monkeypatch.setenv("CELERIS_LANES", str(tmp_path / "lanes.yaml"))
+    for key in ("CELERIS_DEVICE", "CELERIS_QUEUE_GPUS", "CELERIS_GPUS", "HIP_VISIBLE_DEVICES", "ROCR_VISIBLE_DEVICES"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", mask)
+    monkeypatch.setattr(gpulock, "gpu_table", lambda: [])
+    monkeypatch.setattr(gpu, "machine_count", lambda table: 0)
+    assert q.queue_gpus() == [0]  # unchanged without lanes.yaml
+    p = Project(str(tmp_path / "p"))
+    lanes.save(p, dict(name="hpc-gpu", kind="lsf", queue="gpu", gpus=1))
+    assert q.queue_gpus() == []
+    ex = p.new_job("Extract", dict(lane=dict(name="remote")), [])
+    stream = q.queue_job(p, "Class2D", dict(particles=ex.id), dict(stream=True))
+    pinned = p.new_job("Refine3D", dict(gpus="0"), [])
+    p.set_status(pinned, "queued")
+    assert q.next_job(p, accept=lambda j: q.can_ever_start(j, {}), claim=lambda j: q.claim_job(p, j, [])) is None
+    for job in (stream, pinned):
+        assert p.job(job).status == "queued"
+        assert p.summary_of(job)["gpu_wait"] == "this machine has no GPU: choose a cluster lane under Run on"
+    assert q.next_job(p, light_only=True) is None

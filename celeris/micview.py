@@ -80,7 +80,15 @@ def _ctf_row(s: dict) -> dict:
              ctf_unflipped=bool(s.get("ctf_failed_fit")) and du is not None and float(du) + float(dv) == 0,
              ctf_warning=s.get("ctf_warning") or None, ctf_rings=s.get("ctf_rings"),
              ice_share=s.get("ice_share"), phase_shift_deg=s.get("phase_shift_deg"))
-    from .curate import defocus_spread_a             # a tilted micrograph's defocus spread: its CTF-fit limit's floor
+    if (s.get("ctf_phase_test") or {}).get("reason") == "ambiguous_sign":
+        r["phase_ambiguous"] = True
+    if s.get("ctf_phase_unresolved"):
+        r["phase_unresolved"] = True     # (pipeline_movie.phase_unresolved: defocus and phase not resolved)
+        from .pipeline_movie import PHASE_MIN_WINDOWS
+        r["phase_min_windows"] = PHASE_MIN_WINDOWS                # (the page's tip says the number)
+    from .curate import defocus_spread_a, supported_phase_fit
+    if supported_phase_fit(s):
+        r["ctf_rings_exempt"] = True   # plot the measured ring count but apply the same limit as Curate
     dz = defocus_spread_a(s.get("ctf_patch"))        # (_build_rows: ctf_fit_floor_a, as curate.judge)
     if dz is not None:
         r["ctf_dz_a"] = round(dz, 1)
@@ -121,8 +129,9 @@ def family(project: Project, job) -> dict:
 # only its head parsed; after a restart the sidecar), a chain's rows made again only when its signature changed
 # (_chain), and mic_rows_since (a poll carries the rows changed since the last one).
 _HEAD = 16384                     # MotionCtf's numbers come before the motion paths, which are most of the file
-_ROWS_VERSION = 4                 # of _ctf_row: the sidecars of another version are not read (2: ctf_dz_a,
-                                  # 3: ctf_failed_defocus_a, 4: ctf_unflipped)
+_ROWS_VERSION = 7                 # of _ctf_row: the sidecars of another version are not read (2: ctf_dz_a,
+                                  # 3: ctf_failed_defocus_a, 4: ctf_unflipped, 5: phase_ambiguous, 6: ctf_rings_exempt,
+                                  # 7: phase_unresolved)
 _SIDECAR_S = 60.0                 # a sidecar written at most this often while files change
 _FULL_S = 30.0                    # every file looked at again this often, folder changed or not (a file written in place)
 _RACY_S = 2.0                     # a folder changed this recently may change again within its mtime's resolution
@@ -370,26 +379,34 @@ def _build_rows(project: Project, fam: dict, files: dict) -> list[dict]:
     return out
 
 
+def _catalog_stats(row) -> dict:
+    """Catalog-only micrographs have the same CTF in the list, detail and spectrum overlay."""
+    du, dv, angle, res = (float(row[k]) if row[k] is not None else math.nan
+                          for k in ("defocus_u", "defocus_v", "defocus_angle", "ctf_fit_res"))
+    have = math.isfinite(du) and math.isfinite(dv) and (du or dv)
+    s = json.loads(row["meta"] or "{}") or {}
+    s.update(micrograph=row["path"], apix=float(row["apix"]), defocus_u=du if have else None,
+             defocus_v=dv if have else None, angle=angle if have and math.isfinite(angle) else None,
+             fit_res_a=res if math.isfinite(res) else None)
+    return s
+
+
 def _catalog_rows(project: Project, mc) -> dict:
     """The rows of a MotionCtf job an import made (ImportParticles, a ParticleSets join: importinfo.py), which has no
     stats files: each micrograph's catalog row - its pixel size, shape and the defocus the import gave it (an
     ImportParticles: the median of its particles'; nothing was fitted, so no fit resolution, motion or ice)."""
-    m = project.micrographs(mc)
-    out = {}
-    for r in m.itertuples():
-        du, dv = float(r.defocus_u), float(r.defocus_v)
-        have = math.isfinite(du) and math.isfinite(dv) and (du or dv)
-        out[r.stem] = dict(stem=r.stem, t=float(r.created or 0), **_ctf_row(dict(
-            defocus_u=du if have else None, defocus_v=dv if have else None,
-            angle=float(r.defocus_angle) if have and math.isfinite(float(r.defocus_angle)) else None)))
-    return out
+    return {r.stem: dict(stem=r.stem, t=float(r.created or 0), **_ctf_row(_catalog_stats(r._asdict())))
+            for r in project.micrographs(mc).itertuples()}
 
 
 def _signature(project: Project, fam: dict, rev: int) -> tuple:
     """Everything the rows are made from, in one catalog read: unchanged, the rows are too."""
     mc, pick, ex = fam["mc"], fam["pick"], fam["extract"]
-    picks = chunks = None
+    picks = chunks = catalog = None
     with project._db() as c:
+        if mc.params.get("imported") and not mc.params.get("from_micrographs"):
+            # Catalog-only joins have no Stats files to advance the panel revision.
+            catalog = c.execute("SELECT COUNT(*), MAX(created) FROM micrographs WHERE job_id=?", (mc.id,)).fetchone()
         if pick is not None:
             picks = c.execute("SELECT COUNT(*), MAX(created), SUM(n_candidates), SUM(n_kept) FROM picks WHERE job_id=?",
                               (pick.id,)).fetchone()
@@ -402,7 +419,7 @@ def _signature(project: Project, fam: dict, rev: int) -> tuple:
         p = pick.find("noise_picks.jsonl")
         tm = _mtime_ns(p) if p else None
     thr = None if pick is None else (pick.params.get("threshold_rev"), str(pick.params.get("threshold_applied")))
-    return (rev, mc.id, mc.params.get("ice_mfp_a"), None if pick is None else pick.id, picks,
+    return (rev, catalog, mc.id, mc.params.get("ice_mfp_a"), None if pick is None else pick.id, picks,
             None if ex is None else ex.id, chunks, tm, thr)
 
 
@@ -570,7 +587,7 @@ def _micrograph(project: Project, mc, stem: str):
             r = project.micrograph(mc, stem=stem)
         except KeyError:
             raise FileNotFoundError(f"no micrograph {stem} in {mc.name}") from None
-        s = dict(micrograph=r["path"], apix=float(r["apix"]))
+        s = _catalog_stats(r)
     from .maputil import read_micrograph
     try:
         img = read_micrograph(project.abs(s["micrograph"]), np.float32)
@@ -1118,7 +1135,8 @@ def mic_detail(root: str, job_id: int, stem: str, tile: int = 512) -> dict:
     loc = s.get("local") or None
     out = dict(stem=stem, res_a=[round(1 / x, 3) for x in k], measured=np.round(meas, 5).tolist(),
                fit_res_a=s.get("fit_res_a"), defocus_u=s.get("defocus_u"), defocus_v=s.get("defocus_v"),
-               angle=s.get("angle"), phase_shift_deg=s.get("phase_shift_deg"), frames=s.get("frames"),
+               angle=s.get("angle"), phase_shift_deg=s.get("phase_shift_deg"), ctf_band_hi_a=s.get("ctf_band_hi_a"),
+               frames=s.get("frames"),
                shifts=s.get("shifts"), apix=apix,
                shape=s.get("shape"), local=loc, ctf_patch=s.get("ctf_patch"),
                drift_a=s.get("motion_path_a"), local_rms_a=s.get("local_rms_a"))

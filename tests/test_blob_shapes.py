@@ -98,6 +98,40 @@ def test_a_job_chooses_after_shape_votes_micrographs_by_the_sums():
     assert pl.votes_in(dict(shape_votes={"disk 0.4": 3, "ring 0.5": 2})) == 5     # a job voting before shape_voted
 
 
+# EMPIAR-11377 (70S ribosomes, 270 A, packed densely): the shape evidence of every shape on the first 8 micrographs of
+# the E2 panel's 200 (picking.shape_choice, 8 noise copies). The panel's Live session voted by counts: a 2 / 2 / 2 / 2
+# tie that ring 0.75 won by dict order; the phase-randomised copies, which keep these particles' power, peak as high as
+# the micrograph with that ring, so its threshold climbed to the top scores: 2,774 picks on 200 micrographs, recall
+# 0.107 / precision 0.714 of the deposited particles within d/2. The evidence sums choose disk 0.6: a Pick job on the
+# same micrographs kept 11,666, recall 0.564 / precision 0.892.
+E11377_EVIDENCE = [
+    {"disk 1.0": 1.06, "disk 0.8": 1.28, "disk 0.6": 1.57, "disk 0.4": 1.51, "ring 0.75": 0.71, "ring 0.5": 1.45},
+    {"disk 1.0": 1.83, "disk 0.8": 1.68, "disk 0.6": 2.51, "disk 0.4": 2.82, "ring 0.75": 0.77, "ring 0.5": 2.06},
+    {"disk 1.0": 0.90, "disk 0.8": 1.56, "disk 0.6": 2.84, "disk 0.4": 2.71, "ring 0.75": 0.71, "ring 0.5": 1.76},
+    {"disk 1.0": 1.54, "disk 0.8": 1.78, "disk 0.6": 2.16, "disk 0.4": 2.02, "ring 0.75": 2.00, "ring 0.5": 2.03},
+    {"disk 1.0": 1.28, "disk 0.8": 1.89, "disk 0.6": 2.25, "disk 0.4": 2.23, "ring 0.75": 1.50, "ring 0.5": 1.64},
+    {"disk 1.0": 1.01, "disk 0.8": 2.15, "disk 0.6": 2.32, "disk 0.4": 2.01, "ring 0.75": 0.91, "ring 0.5": 2.43},
+    {"disk 1.0": 1.48, "disk 0.8": 2.08, "disk 0.6": 2.30, "disk 0.4": 2.01, "ring 0.75": 1.06, "ring 0.5": 2.37},
+    {"disk 1.0": 1.16, "disk 0.8": 2.73, "disk 0.6": 3.06, "disk 0.4": 3.10, "ring 0.75": 0.24, "ring 0.5": 2.62},
+]
+
+
+def test_dense_large_particles_vote_for_a_shape_that_stands_above_the_copies():
+    """The automatic blob keeps too few particles when its shape's peaks do not stand above the noise copies' (the
+    threshold then climbs to the top scores); the evidence vote does not take such a shape over ones that do. On the
+    EMPIAR-11377 numbers: disk 0.6, in either order of arrival, and ring 0.75 has the lowest sum."""
+    assert pl.SHAPE_VOTES == len(E11377_EVIDENCE)
+    assert pk.shape_voted(E11377_EVIDENCE) == "disk 0.6"
+    sums = {}
+    for counts in E11377_EVIDENCE:
+        sums = pk.shape_vote(sums, counts)
+    assert min(sums, key=sums.get) == "ring 0.75"
+    p = _Project()
+    for counts in reversed(E11377_EVIDENCE):                               # the same micrographs in another order
+        pl._vote_shape(p, p.j, counts)
+    assert p.j.params["blob_shape"] == "disk 0.6"
+
+
 def _lobed(rng, n=36, size=768, apix=4.0, d=200.0, noise=1.2):
     """Particles of two lobes 0.45 d apart at random angles: a disk much smaller than the particle sits on a lobe."""
     yy, xx = np.mgrid[:size, :size]

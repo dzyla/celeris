@@ -96,12 +96,13 @@ const LiveDyn = (() => {
   // [setting, label, unit, scale (shown = stored / scale)] - the Curate page's LIMS (dash.js stageCurate)
   const GATE_FIELDS = [['max_ctf_fit_a', 'CTF fit worse than', 'Å', 1], ['min_defocus_a', 'defocus from', 'µm', 1e4],
     ['max_defocus_a', 'defocus to', 'µm', 1e4], ['max_astigmatism_a', 'astigmatism over', 'Å', 1], ['min_ctf_score', 'CTF score under', '', 1],
+    ['min_phase_shift_deg', 'phase shift under', '°', 1], ['max_phase_shift_deg', 'phase shift over', '°', 1],
     ['min_ctf_rings', 'Thon rings under', '', 1], ['max_ctf_tilt_deg', 'ice tilt over', '°', 1], ['max_drift_a', 'drift over', 'Å', 1],
     ['max_local_rms_a', 'local motion over', 'Å', 1], ['min_ice_a', 'ice thinner than', 'Å', 1], ['max_ice_a', 'ice thicker than', 'Å', 1],
     ['max_ice_ring', 'water ring over', '%', 1]];
   function gate(s) {
     if (!s.job || !s.editable || !s.settings) return '';
-    const v = k => { const x = s.settings[k]; return x == null || +x === 0 ? '' : +(x / GATE_FIELDS.find(f => f[0] === k)[3]).toPrecision(4); };
+    const v = k => { const x = s.settings[k]; return x == null || +x === emptyCurateLimit(k) ? '' : +(x / GATE_FIELDS.find(f => f[0] === k)[3]).toPrecision(4); };
     return det('micgate', `Limits${s.live ? ' <span class="lv-beside">● live</span>' : ''}`,
       `<div class="lv-why muted">${s.panel ? 'saved on the Motion & CTF page\'s micrograph panel' : 'kept by ' + esc(s.job)}; applied at once to every micrograph (empty: no limit) - your own verdicts win</div>
       <div class="lv-opts">${GATE_FIELDS.filter(([k]) => k in s.settings).map(([k, lab, u, sc]) => `<label title="reject micrographs with ${esc(lab)} this${u ? ' (' + u + ')' : ''}">${esc(lab)}${u ? ' (' + u + ')' : ''}<input type="number" step="any" data-gl="${k}" data-sc="${sc}" value="${esc(String(v(k)))}" placeholder="none"></label>`).join('')}</div>
@@ -109,7 +110,7 @@ const LiveDyn = (() => {
   }
   async function setGate(d, inp) {
     const s = d.stages.find(x => x.stage === 'micgate');
-    const v = inp.value === '' ? 0 : +inp.value * +inp.dataset.sc;
+    const v = inp.value === '' ? emptyCurateLimit(inp.dataset.gl) : +inp.value * +inp.dataset.sc;
     try { await api('/api/project/curate/limits', {job: s.job, settings: {[inp.dataset.gl]: v}}); }
     catch (er) { alert(er.message); }
     inp.blur(); refresh();

@@ -61,9 +61,10 @@ only reliable while the mask's own correlation stays well below 1, so the soft m
 ### The automatic mask
 
 The default mask of Refine3D, HeteroRefine and InitialModel (`mask` auto) is made from the current half maps, every
-iteration once the map is better than 15 Å (a dynamic mask). LocalRefine's default is a static mask, made once.
-`static` makes it once from the starting map; `none` refines in the particle sphere and measures the final resolution
-in a mask made from the final map. The automatic mask is made in five steps:
+iteration once the map is better than 15 Å (a dynamic mask). `static` makes it once from the starting map; `none`
+refines in the particle sphere and measures the final resolution in a mask made from the final map. LocalRefine's
+default (`mask` static) is its focus mask as given; its `dynamic` makes the mask from the region's map every iteration
+below 15 Å, within the focus mask. The automatic mask is made in five steps:
 
 1. Low-pass the map, on a coarse working grid of voxels about a quarter of the low-pass (a mask has no finer detail;
    this keeps it cheap enough to make every iteration). There are two rules. The alignment masks a refinement makes
@@ -88,11 +89,25 @@ in a mask made from the final map. The automatic mask is made in five steps:
    resolution is measured in the soft sphere. The job's summary and warnings record the outcome. A mask the user gave
    is not replaced (sharpening warns when density lies outside it).
 
+During a refinement each half's alignment reference is masked by a mask made in the same way from that half's own map
+(the threshold from the noise of the average, its cosine edge at least 1.5 times the current resolution wide), while
+the FSC, the weights and the final map use the mask of the average. A small particle in a large box needs one more
+rule. When the mask holds only a few per cent of the box, the phase-randomised halves correlate strongly inside it,
+and the 0.143 crossing of the corrected FSC can be set by the correction rather than by the data (the crossing falls
+where the randomised-phase FSC is still 0.2 or more, or the curve falls back to the unmasked FSC, [[fsc]]). When that
+happens and the mask's bias shows, the automatic mask is made again with its extension $e$ raised in steps of 3 Å, up
+to 18 Å more, and the first extension whose crossing the correction does not decide is used for that iteration (and
+for the final and report masks). Masks of `mask_tighten` modes other than off, focused and helical masks are not
+grown. On haemoglobin (EMPIAR-10250, 64 kDa, 20,000 particles, box 192 at 1.117 Å per pixel, C1; Refine3D at its
+defaults from the deposited model PDB 6NBC low-passed to 20 Å), whose automatic mask holds about 2 % of the box, the
+mask grew by 9 Å; the reported resolution was 7.94 Å instead of 11.29 Å, and the map's FSC against the model map
+crossed 0.143 at 6.68 Å instead of 8.52 Å (0.5 at 10.07 Å instead of 10.23 Å).
+
 In a refinement these choices are the same at every resolution below 5.3 Å (the low-pass stays at 8 Å, the edges at 3
 and 6 Å). The setting `mask_tighten` (off by default) of Refine3D, HeteroRefine and LocalRefine changes them with the
 resolution $r$ of the previous iteration, linearly in $f = \mathrm{clip}((8 - r)/(8 - 3), 0, 1)$: *edges* takes $e$
-from 3 to 1.5 Å and $w$ from 6 to 4.5 Å; *peak* is cryoSPARC's dynamic mask (a low-pass to $r$ itself, a threshold of
-at least 20 % of the peak, $e$ = 6 Å, $w$ = 8 Å at every resolution), whose threshold rises against weak and
+from 3 to 1.5 Å and $w$ from 6 to 4.5 Å; *peak* sets the threshold by the peak (a low-pass to $r$ itself, a threshold
+of at least 20 % of the peak, $e$ = 6 Å, $w$ = 8 Å at every resolution), so that the threshold rises against weak and
 disordered density as the map sharpens; *peak_edges* is *peak* with $e$ from 6 to 3 Å and $w$ from 8 to 5 Å. Each
 iteration's mask volume and settings are kept in the job's history; the measurements are on [[refine3d]].
 
@@ -129,14 +144,15 @@ lifted as much as the signal.
 [[sharpen]], and the `sharpen` option of the refinement jobs (which runs the same code on their own half maps and
 mask), follows the post-processing of RELION (Scheres 2012):
 
-1. **The FSC** of the half maps in the mask, corrected by phase randomisation; its 0.143 crossing sets the resolution
-   and the low-pass ([[fsc]]).
+1. **The FSC** of the half maps in the mask, corrected by phase randomisation and for the leakage of the shells the
+   halves share ([[fsc]]); its 0.143 crossing sets the resolution and the low-pass. Shells past the last one the half
+   maps hold data in (a band-limited reconstruction) get no FSC, and the low-pass is never finer than that shell.
 2. **The amplitudes**: `fit_method` empirical (the default) takes the masked map's RMS amplitude per shell; relion takes
    the mean amplitude of the unmasked map, weighted by the FSC. A detector MTF (`mtf`) is divided out first.
 3. **The Guinier fit**: a straight line through ln amplitude against $s^2$ from `fit_from_a` (10 Å) to `fit_to_a` (by
    default the resolution; Nyquist for relion). The applied B is 4 times the slope. The fit is also made on each half
-   of the range: if the two slopes differ by more than 50 Å² (or 30 %), the plot is curved and one B over- or
-   under-sharpens part of the range, and a warning says which.
+   of the range: if the two B-factors differ by more than 50 Å² or 30 % of the fitted B, whichever is larger, the plot
+   is curved and one B over- or under-sharpens part of the range, and a warning (for an automatic B) says which.
 4. **The filter**:
 
 $$f(s) = \frac{1}{\mathrm{MTF}(s)}\; e^{-B s^2 / 4}\; \sqrt{\frac{2\,\mathrm{FSC}(s)}{1 + \mathrm{FSC}(s)}}\; \mathrm{edge}(s)$$
@@ -155,8 +171,8 @@ INX-6 (EMPIAR-10291).
 
 Resolution varies across a map: a rigid core is better resolved than flexible loops or a detergent belt. The local
 resolution (Sharpen's `local_res`, after blocres, Cardone et al. 2013) is a windowed FSC. At the points of a grid inside
-the mask, both half maps are cut out in a cube of `local_window_a` (about 7 times the global resolution, at least 20
-pixels and 20 Å) times a smooth sphere, and the FSC of the two windows crosses 0.143 at the local resolution (linear
+the mask, both half maps are cut out in a cube of `local_window_a` (by default about 7 times the global resolution, at
+least 20 pixels and 20 Å, at most half the box) times a smooth sphere, and the FSC of the two windows crosses 0.143 at the local resolution (linear
 between shells). The crossing is counted from shell 2 and needs two shells in a row below 0.143: each window's mean is
 removed, so its first shell (13 Fourier voxels of a 20-pixel window) is mostly noise and can fall below 0.143 in
 well-resolved density. Each measured point then takes the median of its 3 × 3 × 3 neighbours on the grid, and the
@@ -174,13 +190,16 @@ local statistical tests instead of windowed FSCs (ResMap; Kucukelbir et al. 2014
 The **locally filtered map** (localres_filtered.mrc) low-passes every voxel to its own local resolution, blending maps
 filtered at a ladder of resolutions; sharpened with the global B, each level is also weighted by the FSC shape shifted
 to its resolution, so that sharpening does not lift the noise inside each voxel's limit. The windows are measured
-outside the mask too, wherever the average of the halves (low-passed to 15 Å) stands above the solvent's noise; the
-solvent itself reads the window's size, so it is low-passed the most. A refinement's automatic mask often leaves out
+outside the mask too, wherever the average of the halves (low-passed to 15 Å, or to 3 times the global resolution if
+that is coarser) stands 4 robust standard deviations above the solvent outside the mask, and within 8 Å of such
+density; the solvent itself reads the window's size, so it is low-passed the most. A refinement's automatic mask often leaves out
 the weakest, most flexible density, and this keeps that density from being sharpened at the resolution of the core.
 Before the levels are chosen, the logarithm of the local resolution is smoothed with a Gaussian whose standard deviation
 equals the global resolution, then clamped at it. Other programs sharpen locally from an atomic model (LocScale;
 Jakobi et al. 2017) or with a trained network (DeepEMhancer; Sanchez-Garcia et al. 2021). A locally filtered or locally
-sharpened map is for interpretation only: its FSC is not a resolution, and the half maps remain the evidence.
+sharpened map is for interpretation only: its FSC is not a resolution, and the half maps remain the evidence. The
+locally filtered map is made once, from the final half maps; during a refinement the references can be regularised
+region by region instead, each half from its own local power ([[localreg]], the `local_reg` setting).
 
 ## Density modification
 

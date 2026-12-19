@@ -122,6 +122,7 @@ import socket
 import threading
 import time
 from contextlib import contextmanager, nullcontext
+from types import SimpleNamespace
 
 from . import flocks as fcntl
 from . import pathmap
@@ -541,7 +542,7 @@ def _stage_job(project: Project, s: dict) -> Job | None:
     return None if j is None or j.status == "deleted" else j
 
 
-def _set_stage(project: Project, stage: str, job, state, auto, options, once=False) -> dict:
+def _set_stage(project: Project, stage: str, job, state, auto, options, once=False, retire=None) -> dict:
     d = load(project)
     if stage not in _stages(d):
         raise ValueError(f"{NAMES[stage]} is not on this Live route")
@@ -578,6 +579,9 @@ def _set_stage(project: Project, stage: str, job, state, auto, options, once=Fal
             if s["job"] != j.id:
                 for f in ("why", "pending", "eta_at", "fails", "gave_up", "idle"):  # (about the old one)
                     s.pop(f, None)
+            if stage == "class2d" and old not in (None, j.id) and _cluster_forms() and \
+                    (why := _shares_submission(project, _stage_job(project, s))):
+                raise ValueError(why)               # (refused before anything is written: the chosen job keeps its mark)
             s["job"] = j.id
             s["assigned"] = time.time()             # (a stop before this is not "stopped on its page": _user_stopped)
             if j.params.get("live_replaced"):        # (chosen again after the session replaced it)
@@ -596,7 +600,10 @@ def _set_stage(project: Project, stage: str, job, state, auto, options, once=Fal
             elif old not in (None, j.id) and stage in ("class2d", "refine"):
                 if stage == "refine":
                     s["replaced"] = old             # (its best round: the start of the job that replaces it)
-                _retire(project, old)               # a continuous 2D / refinement replaced (⚙: a new job from its
+                if stage == "class2d" and _cluster_forms():   # (cluster lanes: a failed stop said; the tick's sweep
+                    retire = retire or _replace_here(d)       # stops the jobs listed here that are still at work)
+                    s["retired"] = sorted({*(int(x) for x in s.get("retired") or []), int(old)})
+                (retire or _retire)(project, old)   # a continuous 2D / refinement replaced (⚙: a new job from its
                                                     # settings): stopped, its rounds' results kept - else
                                                     # it would wait for rounds that never come, holding its GPU
             if state is None and (s["state"] == "stopped" and j.status in ("running", "queued")
@@ -651,6 +658,11 @@ def _set_stage(project: Project, stage: str, job, state, auto, options, once=Fal
         s["state"] = state
         if j is not None:                        # a live job: paused takes nothing new, ▶ goes on (no Resume)
             _pause_live(project, j, state == "paused")
+        if state == "running" and j is not None and j.params.get("live_stop") and _local(j):
+            try:                                 # ▶ before its chain's process let it go (it reads live_stop between
+                project.set_params(j, live_stop=False, _when=("running",))   # passes): the stop taken back, it runs
+            except ValueError:                   # on - else it ended after the ▶, read as stopped on its page, and the
+                pass                             # stage paused again. (Ended by then: resumed by the tick.)
         event(d, f"{NAMES[stage]} {state}")
     if auto is not None:
         s["auto"] = bool(auto)
@@ -662,6 +674,10 @@ def _set_stage(project: Project, stage: str, job, state, auto, options, once=Fal
             if k not in OPTIONS[stage]:
                 raise ValueError(f"{stage} has no option {k!r}")
             d0 = OPTIONS[stage][k]
+            if k == "lane" and isinstance(v, dict) and _cluster_forms():   # Run on of a Live form, with its resources
+                from .lanes import job_lane
+                s["options"][k] = job_lane(project, v) or "local"
+                continue
             s["options"][k] = list(v) if isinstance(d0, list) else dict(v) if isinstance(d0, dict) else \
                 (str(v).lower() not in ("false", "0", "no", "off", "") if isinstance(d0, bool) else type(d0)(v))
         if stage == "reconstruct" and (s["options"]["step"] < 1 or s["options"]["every_s"] < 0):
@@ -901,10 +917,11 @@ def _learned_picker(project: Project, d: dict, j: Job) -> Job:
                      params=dict(gpu_busy_ok=bool(j.params.get("gpu_busy_ok")), **_share_params(project, j, "movies", new=True)))
 
 
-def _retire(project: Project, jid, any_job: bool = False):
+def _retire(project: Project, jid, any_job: bool = False, keep=None):
     """A stage's former job (the stage given another one): a live job of the session (any_job: any) is stopped
     (queued: cancelled), so it does not go on picking or extracting beside its successor; what it made is kept. Marked
-    live_replaced first: the session's own stop, never read as the user's (_user_stopped)."""
+    live_replaced first: the session's own stop, never read as the user's (_user_stopped). keep (cluster lanes, a
+    replaced 2D job checked as marked by _stop_replaced): its cluster stop asks it after the bkill (cluster.stop)."""
     try:
         j = project.job(jid)
     except (KeyError, ValueError, LookupError):
@@ -912,6 +929,14 @@ def _retire(project: Project, jid, any_job: bool = False):
     if not _is_live(j) and not any_job:
         return
     from .scheduler import cancel, stop
+    if keep is not None and j.status == "running" and j.params.get("run_device") == "cluster" and \
+            not j.params.get("live_yield"):
+        from .cluster import stop as cluster_stop   # (= scheduler.stop for it; not marked again: a choice made since
+        try:                                        # would be undone)
+            cluster_stop(project, j, keep=keep)
+        except (ValueError, PermissionError) as e:
+            return str(e)
+        return None
     if j.params.get("live_yield"):
         project.set_params(j, live_yield=False, live_replaced=True)
     elif j.status in ("running", "queued", "waiting"):
@@ -921,8 +946,8 @@ def _retire(project: Project, jid, any_job: bool = False):
             stop(project, j)
         elif j.status in ("queued", "waiting"):
             cancel(project, j)
-    except (ValueError, PermissionError):
-        pass
+    except (ValueError, PermissionError) as e:
+        return str(e)                               # (why it was not stopped: said only with cluster lanes)
 
 
 def _rewire_extract(t, ex: Job, pick: Job) -> Job | None:
@@ -1527,6 +1552,14 @@ def _status(project: Project) -> dict:
     d = load(project)
     jobs = project.jobs()
     status = input_status(project, jobs)
+    from . import lanes
+    cluster_forms = _cluster_forms()           # the forms' prefill: only with cluster lanes in the user's lanes.yaml
+    if cluster_forms:
+        from .cluster import long_lane
+        default = lanes.default_lane(project) or lanes.LOCAL
+        view = SimpleNamespace(p=project, st=d["stages"])
+        view.job = lambda k: _Tick.job(view, k)
+        selected = _selection(view) if d.get("route") != "template" else None
     out = []
     prev = None
     gate: dict = {}
@@ -1543,6 +1576,22 @@ def _status(project: Project) -> dict:
                    job=j.name if j else None, job_type=j.type if j else None, job_status=j.status if j else None,
                    key=None, why=s.get("why"), eta_s=s.get("eta_at") and max(0.0, s["eta_at"] - now),
                    pending=s.get("pending") if not s["auto"] else None, error=s.get("error"), stall=None, **c)
+        if cluster_forms:
+            lane = s["options"].get("lane") or default
+            if (j.type if j else TYPES[k][0]) in lanes.LOCAL_ONLY:
+                lane = lanes.LOCAL
+            form = row["form"] = dict(lane=lane if isinstance(lane, dict) else dict(name=lane))
+            if k == "class2d":
+                form["stream"] = s["options"]["continuous"] and long_lane(project, form["lane"])  # (batches: no)
+                if (ex := d["stages"]["extract"]["job"]) and running_live_extract(project, dict(particles=ex)):
+                    form["particles"] = ex      # (else the stage's settings: its first continuous job's, as before)
+            elif k in ("pick", "extract"):
+                form["follow"] = True
+            elif selected and k in ("abinitio", "refine"):
+                form["class2d" if k == "abinitio" else "particles"] = selected.id
+                start = s.get("best") or d["stages"]["abinitio"]["job"]
+                if k == "refine" and status.get(start) == "finished":
+                    form.update(poses=start, reference=start)
         if d.get("route") == "template":
             row["template_route"] = True
             if k == "pick":
@@ -1591,6 +1640,10 @@ def _status(project: Project) -> dict:
                 row["key"] = (f"made room {where} for a job of the session: goes on from its best round when the "
                               "next round is due" if j.type == "Refine3D" else
                               f"made room {where} for a job of the session: goes on once particles come")
+            if k in ("abinitio", "refine", "reconstruct") and not row.get("warn"):
+                from .symalign import frame_warning_of   # (a group imposed in a weak symmetry frame: the job's
+                if w := frame_warning_of(js):            # warning on the card too)
+                    row["warn"] = w
             if j.type == "MotionCtf":                # the fixed-pattern check / estimated gain (gainest.py)
                 from .pipeline import gain_line
                 row["gain"] = gain_line(js, j.params)
@@ -1815,6 +1868,7 @@ def _select_row(project: Project, d: dict, row: dict, sel: Job | None):
 
 
 LIMIT_TEXT = {"ctf_fit_a": ("CTF fit", "Å"), "defocus_a": ("defocus", "Å"), "astigmatism_a": ("astigmatism", "Å"),
+              "phase_shift_deg": ("phase shift", "°"),
               "ctf_score": ("CTF score", ""), "ctf_tilt_deg": ("CTF tilt", "°"), "drift_a": ("drift", "Å"),
               "local_rms_a": ("local motion", "Å"), "ice_a": ("ice", "Å"), "ice_ring": ("water ring", "%")}
 
@@ -2096,6 +2150,21 @@ def _spec(type_: str):
     return registry().get(type_) or movie_registry()[type_]
 
 
+def _login_lane(project):
+    """The first automatic GPU job may use a compatible long lane on a GPU-less login node."""
+    from . import cluster, lanes, scheduler
+    name = lanes.default_lane(project)
+    if not name or scheduler.queue_gpus():
+        return None
+    try:
+        lane = lanes.job_lane(project, name)
+        if lanes.resolved(project, lane)["gpus"] > 0 and cluster.long_lane(project, lane) and not cluster.lane_code_problem(project, lane):
+            return lane
+    except lanes.LaneError:
+        pass  # not usable by this account
+    return None
+
+
 def _make(project: Project, type_: str, template: Job | None, overrides: dict | None, lane=None, params=None,
           **inputs) -> Job:
     """A new job of this type, queued: the template job's settings (if any) with the stage's settings on top; its
@@ -2103,6 +2172,8 @@ def _make(project: Project, type_: str, template: Job | None, overrides: dict | 
     else on the stage's lane option. params: session numbers kept with the job, there before it can start."""
     from .scheduler import queue_job
     spec = _spec(type_)
+    if lane == "" and template is None and _cluster_forms():   # automatic: a GPU-less host may use a GPU long lane
+        lane = _login_lane(project)
     lane = (template.params.get("lane") if template is not None else None) or lane or None
     if template is not None and template.params.get("gpu_busy_ok"):   # the user's "GPU in use by another program" on
         params = dict(params or {}, gpu_busy_ok=True)                  # the job it follows (a rerun keeps it too)
@@ -3482,6 +3553,17 @@ def _t_class2d(t: _Tick):
     of micrographs the micrograph gate leaves out now (picked before it did: _gated). The particle filter (rules on any particle / micrograph value) makes that Select job when it has rules, so each round has one
     gate job and the rules may change between rounds; a gate with rules that is not running holds 2D back."""
     ex, c2 = t.job("extract"), t.job("class2d")
+    if _cluster_forms():
+        try:
+            _sweep_replaced(t)              # (a replaced 2D job still at work: stopped)
+            _sweep_errors.pop(t.p.root, None)
+        except _Halted:
+            raise
+        except Exception as e:  # noqa: BLE001 - a cleanup's error never holds the 2D stage back; said once
+            why = f"2D classes: the stop of replaced 2D jobs failed ({type(e).__name__}: {e}); the next tick tries again"
+            if _sweep_errors.get(t.p.root) != why:
+                _sweep_errors[t.p.root] = why
+                t.note(why)
     _adopt(t, "class2d", c2)
     if t.st["class2d"]["state"] != "running":
         t.why("class2d", None)              # (stopped / paused: no stale "round N ..." line)
@@ -3613,14 +3695,308 @@ def _queue_live_round(project, job, remove, **params):
     return True
 
 
-def _class2d_live(t: _Tick, ex: Job, c2: Job | None, n: int, o: dict):
-    """Continuous 2D: one Class2D job (live, stream) on the Extract job itself, classifying round after round: the first
-    at min_particles, the next once `step` new particles have come or `every_s` has passed with any, each from the last
-    round's classes, the gate's rules and regions applied to every round (params live_rules / live_regions /
-    live_invert); every round's classes, table and
-    gallery are the job's results as it goes (the Select stage takes each round). It ends when the collection is over
-    and the extraction has ended (live_end: one more round on what came last), or when stopped. The session only keeps
-    its params in step with the stage: options, gate, pause, end."""
+def _cluster_forms() -> bool:
+    """The Live 2D additions (a requested stream on the running Live extraction, the forms' prefill, automatic lanes)
+    are on only with cluster lanes in the user's lanes.yaml; without them everything is as before."""
+    from .lanes import user_clusters
+    return user_clusters()
+
+
+def running_live_extract(project, inputs):
+    """Only a direct Extract input that is running Live now (None without cluster lanes: _cluster_forms)."""
+    from .jobinputs import join_list, parse_ref
+    if not _cluster_forms():
+        return None
+    ref = inputs.get("particles")
+    refs = join_list(ref)
+    if refs is not None:
+        if len(refs) != 1:
+            return None
+        ref = refs[0]
+    try:
+        ex = project.job(parse_ref(ref)[0])
+    except (LookupError, ValueError):
+        return None
+    return ex if ex.type == "Extract" and ex.status == "running" and _is_live(ex) else None
+
+
+def requested_stream(project, job_type, inputs, settings):
+    """Use the same boolean spellings as jobspec.coerce."""
+    from .jobspec import TRUE_WORDS
+    return (job_type == "Class2D" and str((settings or {}).get("stream")).strip().lower() in TRUE_WORDS
+            and running_live_extract(project, inputs) is not None)
+
+
+def queue_user_job(project, job_type, inputs, settings, label, lane=None, params=None):
+    """queue_job, and a requested stream on the running Live extraction (requested_stream) made the 2D stage's job."""
+    from .scheduler import queue_job
+    if not requested_stream(project, job_type, inputs, settings):
+        return queue_job(project, job_type, inputs, settings, label, lane=lane, params=params)
+    settings = dict(settings, stream=True)
+    with stream_stage(project, job_type, inputs, settings, lane, params) as (extra, assign), project.transaction():
+        return assign(queue_job(project, job_type, inputs, settings, label, lane=lane, params=extra))
+
+
+@contextmanager
+def stream_stage(project, job_type, inputs, settings, lane, params):
+    """A requested stream: checked (its lane, the current Live extraction) under the queue's
+    hold and the session's lock; yields (params with the stage's controls, assign): assign(job) gives it the stage
+    before a queue sees it. A stage job still at work (the running continuous 2D, ⚙ on its card) is replaced as the
+    Live page's stage assignment replaces it: retired by assign once the new job is committed, never before it exists."""
+    from .cluster import check_queueable, lane_code_problem
+    from .scheduler import HOLD
+    if why := lane_code_problem(project, check_queueable(project, job_type, lane, settings)):
+        raise ValueError(why)
+    later: list = []                                  # (run once the queue's hold and the session's lock are free)
+    with HOLD, _locked(project):
+        t = _Tick(project, None)
+        ex = running_live_extract(project, inputs)
+        if not ex or t.st["extract"]["job"] != ex.id or "class2d" not in _stages(t.d):
+            raise ValueError("Choose the current Live extraction for continuous 2D")
+        s = t.st["class2d"]
+        if why := _shares_submission(project, _stage_job(project, s)):
+            raise ValueError(why)
+        n = _so_far(project, ex)[1]
+        controls, hold, *_ = _class2d_controls(t, ex, None, n, s["options"])
+        extra = {**_share_params(project, None, "class2d"), **(params or {}), **controls,
+                 "live": True, "live_extracted": n, "live_paused": hold or s["state"] == "paused"}
+
+        def assign(j):        # (the former job marked in the transaction, stopped after the commit: _replace_later)
+            d = _set_stage(project, "class2d", j.id, None, None, dict(continuous=True),
+                           retire=lambda p, old: _replace_later(p, old, later))
+            if "first_at" in t.put["class2d"]:          # (an early first round earned now stays earned)
+                d["stages"]["class2d"]["first_at"] = s["first_at"]
+                save(project, d)
+            return project.job(j.id)
+        yield extra, assign
+    for f in later:
+        f()
+
+
+_retiring: dict = {}     # (project root, job id) -> (since, failed stops, why): a replaced 2D job being stopped here
+_sweep_errors: dict = {}  # project root -> the last error of _sweep_replaced said on the Live card (said once)
+RETIRE_BUSY_S = 300.0    # a stop under way (or one its request never reached): the tick's sweep leaves it so long
+RETIRE_RETRY_S = 60.0    # a stop that failed: tried again by the sweep after 1, 2, 4 ... min, at most 30 min apart
+STOP_WARNING = "Replaced by the Live session but not stopped"
+
+
+def _shares_submission(project, j) -> str | None:
+    """Cluster lanes: why a running 2D job is not replaced - it runs in one cluster submission with other jobs still at
+    work there (a lane's chain), and cancelling it (cluster.stop) would end them too. None otherwise."""
+    if j is None or j.status != "running" or j.params.get("run_device") != "cluster":
+        return None
+    hid, cid = int(j.params.get("cluster_head") or j.id), j.params.get("cluster_id")
+    try:                    # (its own submission's jobs only: a head submitted again without it is in another one -
+        busy = [o.name for o in (project.job(int(c)) for c in j.params.get("cluster_chain") or [])   # cluster.py's
+                if o.id != j.id and o.status == "running" and int(o.params.get("cluster_head") or o.id) == hid  # `own`)
+                and o.params.get("cluster_id") == cid]
+    except (KeyError, ValueError, LookupError):
+        return None
+    if not busy:
+        return None
+    one = len(busy) == 1
+    return (f"{j.name} runs in one cluster submission{f' ({cid})' if cid else ''} with {', '.join(busy)}: replacing it "
+            f"would stop {'that job' if one else 'those jobs'} too. To replace it: stop {j.name} on its page - that "
+            f"cancels the whole submission, {'that job stops' if one else 'those jobs stop'} with it (the Live session "
+            f"submits {'it' if one else 'them'} again) and the 2D stage pauses; once {', '.join(busy)} "
+            f"{'runs' if one else 'run'} again, make the new 2D job with ⚙ on the 2D card: the stage goes on with it")
+
+
+def _mark_replaced(project, jid):
+    """Cluster lanes: the 2D stage's former job marked live_replaced where its successor is given the stage (in that
+    transaction): if this process ends before the stop, the tick's sweep (_sweep_replaced) still stops it."""
+    try:
+        j = project.job(jid)
+    except (KeyError, ValueError, LookupError):
+        return
+    if not _is_live(j):
+        return
+    if j.params.get("live_yield"):
+        project.set_params(j, live_yield=False, live_replaced=True)
+    elif j.status in ("running", "queued", "waiting"):
+        project.set_params(j, live_replaced=True)
+    _retiring[(project.root, int(jid))] = (time.time(), 0, None)
+
+
+def _still_replaced(project, jid) -> bool:
+    """A replaced 2D job neither chosen again for the stage nor unmarked: read under the session's lock (the caller
+    holds no lock)."""
+    with _locked(project):
+        if load(project)["stages"].get("class2d", {}).get("job") == int(jid):
+            return False
+        try:
+            return bool(project.job(jid).params.get("live_replaced"))
+        except (KeyError, ValueError, LookupError):
+            return False
+
+
+def _stop_replaced(project, jid, check=False) -> str | None:
+    """Cluster lanes: _retire of a replaced 2D job; a stop that failed (bkill / scancel without an answer, a job on
+    another host) is written on the job's page and returned as the Live card's event (None when it stopped). check (a
+    caller outside the session's lock - the tick's sweep, ⚙'s stop after the commit): the job chosen again on the Live
+    page before the stop is left alone, and one chosen during its bkill is not marked stopped (it ends with its cluster
+    job; the card says so and Live 2D starts it again)."""
+    key = (project.root, int(jid))
+    tries = _retiring.get(key, (0.0, 0, None))[1]
+    if check and not _still_replaced(project, jid):
+        _retiring.pop(key, None)
+        try:
+            _stop_warning(project, project.job(jid), None)
+        except (KeyError, ValueError, LookupError):
+            pass
+        return None
+    _retiring[key] = (time.time(), tries, None)
+    j0, chosen = project.job(jid), []
+
+    def keep():                                     # (asked after the bkill went through)
+        if _still_replaced(project, jid):
+            return False
+        chosen.append(1)
+        return True
+    why = _retire(project, jid, keep=keep if check else None)
+    try:
+        j = project.job(jid)
+    except (KeyError, ValueError, LookupError):
+        _retiring.pop(key, None)
+        return None
+    if chosen:
+        _retiring.pop(key, None)
+        _stop_warning(project, j, None)
+        cid = j0.params.get("cluster_id")
+        if not cid:                                 # (still being submitted: nothing was cancelled, it goes on)
+            return None
+        return (f"2D classes: {j.name} was chosen again while the session was stopping it, after its cluster job "
+                f"{cid} had been cancelled: it ends when the cluster reports that, and Live 2D then starts it again "
+                "from its last round's classes, as after a crash")
+    if why is None or j.status not in ("running", "queued", "waiting"):
+        _retiring.pop(key, None)
+        _stop_warning(project, j, None)
+        return None
+    _retiring[key] = (time.time(), tries + 1, why)
+    cid, lane = j.params.get("cluster_id"), j.params.get("cluster_lane")
+    yourself = f"; cancel cluster job {cid}{f' on {lane}' if lane else ''} yourself if it still runs" if cid else ""
+    _stop_warning(project, j, f"{STOP_WARNING}: {why}{yourself}. The session tries again.")
+    return f"2D classes: {j.name} (replaced) could not be stopped - {why}{yourself}; the session tries again"
+
+
+def _stop_warning(project, j, text):
+    """The replaced job's page: the failed stop's warning put in (text) or taken out (None)."""
+    sm = project.summary_of(j)
+    old = list(sm.get("warnings") or [])
+    w = [x for x in old if not (isinstance(x, str) and x.startswith(STOP_WARNING))] + ([text] if text else [])
+    if w != old:
+        project.write_summary(j, dict(sm, warnings=w))
+
+
+def _say(project, text):
+    if text:
+        with _locked(project):
+            d = load(project)
+            event(d, text)
+            save(project, d)
+
+
+def _replace_later(project, old, later):
+    """stream_stage's retire: marked now (in the transaction), stopped once committed - a queued / local job under
+    the queue's hold (never started in between), a cluster job's bkill / scancel after the hold and the session's lock
+    (later); a failed stop said on the Live card."""
+    _mark_replaced(project, old)
+
+    def go():
+        try:
+            j = project.job(old)
+        except (KeyError, ValueError, LookupError):
+            return
+        if j.status == "running" and j.params.get("run_device") == "cluster":
+            later.append(lambda: _say(project, _stop_replaced(project, old, check=True)))
+        else:
+            text = _stop_replaced(project, old)
+            if text:
+                later.append(lambda: _say(project, text))
+    project.after_commit(go)
+
+
+def _replace_here(d):
+    """_set_stage's retire of a 2D job with cluster lanes (the Live page's stage assignment): not a job sharing its
+    cluster submission with others; a failed stop said in d's events."""
+    def f(project, old):
+        try:
+            oj = project.job(old)
+        except (KeyError, ValueError, LookupError):
+            oj = None
+        if why := _shares_submission(project, oj):
+            raise ValueError(why)
+        _mark_replaced(project, old)
+        text = _stop_replaced(project, old)
+        if text:
+            event(d, text)
+    return f
+
+
+def _sweep_replaced(t):
+    """Cluster lanes, every tick: a 2D job the stage replaced (its list `retired`, written with the new job's number)
+    that is still marked live_replaced and at work is stopped - the dashboard ended before its stop, or the stop failed
+    (tried again after a pause that doubles, said once per reason); one sharing its cluster submission with other jobs
+    is only named. A job chosen again, or ended, leaves the list."""
+    s = t.st["class2d"]
+    stage, now, gone = s.get("job"), time.time(), []
+    for jid in s.get("retired") or []:
+        try:
+            j = t.p.job(int(jid))
+        except (KeyError, ValueError, LookupError):
+            gone.append(jid)
+            continue
+        if j.id == stage or not j.params.get("live_replaced") or j.status not in ("running", "queued", "waiting"):
+            gone.append(jid)
+            continue
+        key = (t.p.root, j.id)
+        since, tries, err = _retiring.get(key, (0.0, 0, None))
+        if since and now - since < (RETIRE_BUSY_S if not tries else min(RETIRE_RETRY_S * 2 ** (tries - 1), 1800.0)):
+            continue
+        shared = _shares_submission(t.p, j)
+        if shared:
+            _retiring[key] = (now, tries + 1, shared)
+            if shared != err:
+                t.note(f"2D classes: {j.name} (replaced) still runs: {shared}")
+            continue
+        text = _stop_replaced(t.p, j.id, check=True)
+        if text is None:
+            if t.p.job(j.id).status not in ("running", "queued", "waiting"):   # (else chosen again: left alone)
+                t.note(f"2D classes: {j.name} (replaced) stopped")
+        elif key not in _retiring or _retiring[key][2] != err:   # (chosen during its bkill: said; a failed stop: said
+            t.note(text)                                         # once per reason)
+    if gone:
+        dropped = []
+        with _locked(t.p):                  # (decided again on the file and the catalog read now, not the tick's copy:
+            d = load(t.p)                   # a job listed again since - replaced once more - stays listed)
+            c = d["stages"]["class2d"]
+            left = []
+            for x in c.get("retired") or []:
+                (dropped if x in gone and _off_list(t.p, x, c.get("job")) else left).append(x)
+            c["retired"] = left
+            if not left:
+                c.pop("retired", None)
+            save(t.p, d)
+        s["retired"] = left
+        for x in dropped:                   # (chosen again, or ended on its own: no "not stopped" warning left)
+            _retiring.pop((t.p.root, int(x)), None)
+            try:
+                _stop_warning(t.p, t.p.job(int(x)), None)
+            except (KeyError, ValueError, LookupError):
+                pass
+
+
+def _off_list(project, jid, stage) -> bool:
+    """A listed replaced 2D job the sweep no longer follows: gone, the stage's job, unmarked or ended."""
+    try:
+        j = project.job(int(jid))
+    except (KeyError, ValueError, LookupError):
+        return True
+    return j.id == stage or not j.params.get("live_replaced") or j.status not in ("running", "queued", "waiting")
+
+
+def _class2d_controls(t, ex, c2, n, o):
+    """The same first round, gates and timing for a requested stream and the controller's own job."""
     go = t.st["gate"]["options"]
     rules, regions = go["rules"], go.get("regions") or []
     hold = bool(rules or regions) and t.st["gate"]["state"] != "running"   # a gate with rules not running holds 2D
@@ -3632,6 +4008,18 @@ def _class2d_live(t: _Tick, ex: Job, c2: Job | None, n: int, o: dict):
                 live_cap=int(o.get("subset_cap", 0) or 0))
     if regions or c2 is not None and (c2.params.get("live_regions") or c2.params.get("live_invert")):
         want.update(live_regions=list(regions), live_invert=bool(go.get("invert")) and bool(regions))
+    return want, hold, g, first, early
+
+
+def _class2d_live(t: _Tick, ex: Job, c2: Job | None, n: int, o: dict):
+    """Continuous 2D: one Class2D job (live, stream) on the Extract job itself, classifying round after round: the first
+    at min_particles, the next once `step` new particles have come or `every_s` has passed with any, each from the last
+    round's classes, the gate's rules and regions applied to every round (params live_rules / live_regions /
+    live_invert); every round's classes, table and
+    gallery are the job's results as it goes (the Select stage takes each round). It ends when the collection is over
+    and the extraction has ended (live_end: one more round on what came last), or when stopped. The session only keeps
+    its params in step with the stage: options, gate, pause, end."""
+    want, hold, g, first, early = _class2d_controls(t, ex, c2, n, o)
     from .pipeline import input_done
     over = _collection_over(t)
     if _is_live(c2) and c2.status in ("running", "queued") and not _on_extract(t.p, c2, ex):
@@ -4659,7 +5047,9 @@ def _t_reconstruct(t: _Tick):
             t.mem_for = j
         t.why(k, f"Reconstruction waits for memory: {down}")
         return
-    new = _make(t.p, "Reconstruct", None, settings, o["lane"], particles=ex.id, poses=pk.id,
+    # (Automatic on the card: later rounds where the first one ran - its automatic lane; a lane chosen there wins)
+    lane = (j.params.get("lane") if j is not None and not o["lane"] and _cluster_forms() else None) or o["lane"]
+    new = _make(t.p, "Reconstruct", None, settings, lane, particles=ex.id, poses=pk.id,
                 params=dict(live_snapshot=True, live_extracted=n, live_at=now,
                             **_share_params(t.p, None, "reconstruct", new=True)))
     t.set(k, since=None)

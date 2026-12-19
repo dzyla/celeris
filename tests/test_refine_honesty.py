@@ -71,10 +71,20 @@ class _Loaded:
         self.X = torch.fft.rfft2(x, norm="forward")
         self.N = len(x)
 
+    align_circle = 0.0      # > 0: _fetch_align applies the alignment circle as engine.Classifier2D does (x the radius)
+
     def _fetch(self, idx, dev, b, kmax=None):
         return ft_resize(self.X[torch.as_tensor(idx, device=self.X.device)], b).to(dev)
 
-    _fetch_align = _fetch
+    def _fetch_align(self, idx, dev, b, kmax=None, keep=None):
+        """As engine.Classifier2D._fetch_align: keep (held-out sectors) zeroed first, then the circle if one is set."""
+        from celeris.engine import apply_keep
+        x = apply_keep(self._fetch(idx, dev, b, kmax), keep)
+        if self.align_circle <= 0:
+            return x
+        from celeris.engine import soft_circle
+        m = soft_circle(b, self.align_circle * self.radius_a / (self.box_a / b), 0.05 * b, x.device)
+        return torch.fft.rfft2(torch.fft.irfft2(x, s=(b, b), norm="forward") * m, norm="forward")
 
 
 def _particle(n, seed=0, n_blobs=200, spread=5.5):
@@ -110,7 +120,8 @@ def _cross(c, th, b=B):
     return b * APIX / (k - 1 + (c[k - 1] - th) / max(1e-9, c[k - 1] - c[k]))
 
 
-def _run(noise, signal=True, perturb=3.0, res_start=15.0, b=B, n=N, seed=0, phantom=0, spread=5.5, **kw):
+def _run(noise, signal=True, perturb=3.0, res_start=15.0, b=B, n=N, seed=0, phantom=0, spread=5.5, align_circle=0.0,
+         **kw):
     """One refinement of n simulated particles at box b (B, N: the GPU tests; tests/test_refine_honesty_cpu.py runs a
     smaller case); seed > 0: other poses, noise and start errors (seed 0: the seeds every test was measured with);
     phantom > 0: another lumpy map (_particle's seed); spread: the phantom's blob spread (px), its size in the box."""
@@ -142,6 +153,7 @@ def _run(noise, signal=True, perturb=3.0, res_start=15.0, b=B, n=N, seed=0, phan
     x = (x if signal else torch.zeros_like(x)) / sd
     x = x + noise * torch.randn(x.shape, generator=torch.Generator().manual_seed(6 + 100 * seed)).to(dev)
     clf = _Loaded(x, ctf_p, optics, 0.75 * box_a, dev)
+    clf.align_circle = float(align_circle)      # (the held-out arms: LocalRefine's alignment circle, ALIGN_CIRCLE)
     start = torch.fft.irfftn(torch.fft.rfftn(truth) * (kgrid3(B, dev) <= box_a / res_start), s=truth.shape)
     gv = torch.Generator().manual_seed(9 + 100 * seed)
     v = torch.randn(N, 3, generator=gv)
@@ -246,14 +258,16 @@ def test_signal_with_local_regularisation():
 #     CELERIS_HONESTY_PRIOR=/path/prior.py:factory pytest -q tests/test_refine_honesty.py -k prior
 # factory(diameter_a) returns the ref_prior hook; without the variable the "external" cases are skipped.
 PRIOR_ENV = "CELERIS_HONESTY_PRIOR"
-PRIOR_ARMS = ("none", "local_reg", "ref_denmod", "external")
+PRIOR_ARMS = ("none", "local_reg", "ref_denmod", "local_reg_heldout", "ref_denmod_heldout", "external")
 
 
 # ref_denmod's arm starts the hook at REF_DENMOD_FROM_A, not Refine3D's 6 A: these maps reach ~8 A (Nyquist 5 A), so
 # from 6 A the hook was never applied (hook.history empty on both phantoms, reported / true 8.05 / 8.27 and 8.41 / 8.16 A
 # = the "none" arm's) and the arm tested nothing. From 20 A it runs in 9 of the 10 iterations: 7.74 / 7.65 and 7.45 /
-# 7.68 A (RTX). On pure noise the hook from 20 A reported 13.5 / 13.7 / 14.9 / 13.6 A from the 15 A start
-# (seeds 0-3), finer than the 14 A the noise tests ask of the external arm: no noise test for it here.
+# 7.68 A (RTX). On pure noise (from 20 A, the within-half estimator) the halves report no resolution past the 15 A start
+# without a solvent mask (seeds 0-4 on an RTX PRO 4000: 15.6-18.1 A) and 14.8-15.0 A with the default dynamic mask, where
+# no prior and local_reg read about the same (14.81 / 14.88 A, seed 0): the noise case runs it. (The estimator that
+# combined each half against the other reported 13.5 / 13.7 / 14.9 / 13.6 A, seeds 0-3, and was left out of it.)
 REF_DENMOD_FROM_A = 20.0
 
 
@@ -267,6 +281,14 @@ def prior_kwargs(arm: str, diameter_a: float) -> dict:
     if arm == "ref_denmod":
         from celeris.denmod import reference_prior
         return dict(ref_prior=reference_prior(from_a=REF_DENMOD_FROM_A, log=lambda *a: None))
+    # (LocalRefine's local_reg_choose "heldout": the power by held-out particles; local searches only, as LocalRefine:
+    # the rescue searches would read the held-out sectors)
+    if arm == "local_reg_heldout":
+        return dict(local_reg=True, local_reg_heldout={}, rescue_frac=0.0, rescue_at=(), align_circle=1.5)
+    if arm == "ref_denmod_heldout":
+        from celeris.denmod import reference_prior
+        return dict(ref_prior=reference_prior(from_a=REF_DENMOD_FROM_A, log=lambda *a: None), local_reg=True,
+                    local_reg_heldout={}, rescue_frac=0.0, rescue_at=(), align_circle=1.5)
     spec = os.environ.get(PRIOR_ENV, "")
     if not spec:
         pytest.skip(f"no prior under test ({PRIOR_ENV}=file.py:factory)")
@@ -281,12 +303,20 @@ def prior_kwargs(arm: str, diameter_a: float) -> dict:
 def test_prior_off_distribution_signal_is_reported_as_it_is(arm, phantom):
     kw = prior_kwargs(arm, 0.75 * B * APIX)
     r = _run(6.0, phantom=phantom, **kw)
-    if arm == "ref_denmod":                         # (the arm must have run its prior: it did not, from 6 A)
+    if arm.startswith("ref_denmod"):                # (the arm must have run its prior: it did not, from 6 A)
         assert len(kw["ref_prior"].history) >= 5, len(kw["ref_prior"].history)
+    if arm.endswith("heldout"):                     # (and its held-out choice)
+        assert ab.refine_particles.last_heldout and ab.refine_particles.last_heldout["choices"]
     assert r["true"] * 0.92 < r["reported"] < r["true"] * 1.06, r
 
 
-@pytest.mark.parametrize("arm", ["external"])
+@pytest.mark.parametrize("arm", ["ref_denmod", "local_reg_heldout",
+                                 pytest.param("ref_denmod_heldout", marks=pytest.mark.xfail(
+                                     reason="open: with local searches only, ref_denmod (the within-half estimator) "
+                                            "and the held-out local_reg together read pure noise at 14.8 A "
+                                            "(seeds 0-2: 8 of 12 cases pass); LocalRefine keeps ref_denmod off by "
+                                            "default", strict=False, raises=AssertionError)),
+                                 "external"])
 def test_prior_noise_reports_nothing_past_the_start(arm):
     r = _run(6.0, signal=False, solvent_mask=None, **prior_kwargs(arm, 0.75 * B * APIX))
     assert r["reported"] > 15.0, r

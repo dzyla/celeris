@@ -85,8 +85,13 @@ where a perpendicular 2-fold correlates best) and the poses with it. When the $n
 does not beat its control (the same axis turned by 5/12 of the angle: not a turn a particle with a 2$n$-fold has, so
 a correct subgroup such as C4 of a C8 map passes) by a quarter of the control's shortfall from 1, or for $D_n$ the
 2-fold found does not beat the median perpendicular direction by the same rule, the job refines two iterations
-without symmetry, frames that map, and refines without symmetry, with a warning, if it still finds no such axes. On
-the T20S picks the three failed refinements then reached 2.69 - 2.76 Å (map-model FSC 0.5 at 2.79 - 2.85 Å, as the
+without symmetry and searches that map again. Refine3D imposes the requested group in the best frame found.
+If an axis still fails, the log and summary give the axis scores, controls and failed threshold. A low score
+means the search found weak evidence for that axis. Compare with another ab initio start or refine in C1.
+D1 has only the 2-fold on $x$. Its control is a 75° turn about that axis. When that check fails in Refine3D's second
+search, the search takes the shortest turn to either direction of the axis; every other D1 search turns as before.
+
+On the T20S picks the three failed refinements then reached 2.69 - 2.76 Å (map-model FSC 0.5 at 2.79 - 2.85 Å, as the
 good ones); on 13 maps known to be good (D2, D7, C4, C8, C3), each also turned and moved off centre three times, the
 check never fired (52 trials; 44 more on 11 maps of other benchmark projects).
 
@@ -142,7 +147,7 @@ set of top and side views covers the sphere as its symmetric map does.
 
 A complex can be nearly symmetric: a ligand bound to one subunit, a subunit in a different state. Imposing the group
 averages the odd subunit away; refining in C1 from a symmetric start leaves it where the start put it, because the
-symmetric copies of each pose fit equally well. Celeris has four tools ([[symmetry-relaxation]] compares them and
+symmetric copies of each pose fit equally well. Celeris has these tools ([[symmetry-relaxation]] compares them and
 says which to use when):
 
 - **Symmetry expansion** ([[symexpand]]): every particle becomes $|G|$ rows, copy $k$ at pose $A_i S_k$, each copy
@@ -156,12 +161,19 @@ says which to use when):
   mask, in C1, without a SymExpand job first. The class table has one row per copy, so a particle whose odd subunit
   sits at any copy shows it in one of its rows ([[class3d]]). This is the tool for a pseudo-symmetric particle whose
   C1 refinement may have put the odd subunit at the wrong copy.
+- **Classification with the copy marginalised**: Class3D with `relax_sym` (a group the particle nearly has, the
+  user's choice) compares each particle with every class at each of its symmetry-related poses and averages the
+  copies' likelihoods, so each particle stays one row and gets one class, while the class maps stay in C1. It does not
+  go with `sym_expand` (which classifies every copy on its own) or with a `sym` above C1. The classes of the two half
+  sets can sit in different symmetry frames, so the job does not assess their half-set reproducibility and says so.
 - **Relaxation in a refinement**: Refine3D with `sym` set to the group the particle nearly has and `sym_relax`
   on first refines with the group imposed, then runs `relax_iters` (6) more iterations that reconstruct without it
   (or with the subgroup `relax_to`, e.g. C2 of D2) while each particle's local search also covers every copy
   $A S$ of its pose, one per coset of the kept subgroup. A particle whose images show the odd subunit in another
   copy than its pose says moves to that copy; iterating, the odd feature grows in the map and the choice sharpens.
-  This is RELION's `--relax_sym` and cryoSPARC's symmetry relaxation (maximization) in one job.
+  This is RELION's `--relax_sym` and cryoSPARC's symmetry relaxation (maximization) in one job. HeteroRefine has
+  `relax_sym` instead: every iteration's local search also covers each copy of every pose under the named group, the
+  maps stay in `sym`.
 - **Relaxation in ab initio**: the interactive session's ab initio (the Python `Session` and its form, not the
   InitialModel job) has `relax_from`: a C1 run solves the model in the group you name, then refines it in C1, and for
   the first `relax_iters` (4) iterations searches every symmetry-related copy of each pose. The InitialModel job
@@ -244,7 +256,7 @@ Symmetry has no job of its own; these settings of other job types use it:
 |---|---|---|
 | `sym` (Refine3D, Reconstruct, Class3D, HeteroRefine, InitialModel, ...) | C1 | The point group imposed on the maps and used to restrict searches. |
 | `align_symmetry` (Refine3D) | on | When `sym` differs from the start map's group, first rotate the map and the poses so the group's axes ($n$-fold on $z$, 2-fold on $x$) lie on the map's. |
-| `symmetry_check` (Refine3D) | on | With `align_symmetry`: move the start map's symmetry centre to the box centre first, and when no $n$-fold is found, refine two iterations without symmetry and frame that map (still none: refined without symmetry, with a warning). |
+| `symmetry_check` (Refine3D) | on | With `align_symmetry`, centre the start map and check the axes. If an axis fails, repeat the search after two C1 iterations. Impose the chosen group in the best frame found and warn if the check still fails. |
 | `sym_relax`, `relax_iters`, `relax_to` (Refine3D) | off, 6, C1 | Relax `sym` after the symmetric refinement in the same job: copies of every pose searched, maps with `relax_to` only. |
 | `sym` (SymExpand) | (none) | The group the poses are expanded by; required. |
 | `sym_expand` (Class3D) | (none) | Classify every symmetry copy of every particle in C1, one table row per copy. |

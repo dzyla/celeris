@@ -15,7 +15,10 @@ The comparison at this release's defaults is records/benchmarks/e4-matched-geome
 refined against one half map and scored against the other, a median paired free-half-map FSC difference of +0.041
 (95 % interval +0.024 to +0.081, higher on 16 of 16) against phenix.real_space_refine 2.1 at both programs' defaults,
 at median MolProbity angle and bond deviations of 0.86° and 0.0047 Å against 0.83° and 0.0037 Å, and +0.021 (+0.011 to
-+0.079) with the geometry matched to Phenix's (15 of 16 entries). The runs below used the restraint library and
++0.079) with the geometry matched to Phenix's (15 of 16 entries). On the same 16 entries Servalcat 0.4.142, run on the
+same half map, fitted the free half map better (records/benchmarks/e4-servalcat-matched-geometry.md: -0.030, 95 %
+interval -0.039 to -0.023, at both programs' defaults; -0.026, -0.032 to -0.016, at Servalcat's geometry), with a larger
+work - free gap on all 16 entries and looser geometry (median Rama-Z -5.99 against -0.27 at the defaults). The runs below used the restraint library and
 weight-trial limits RefineModel had when they ran (geostd's restraints, an angle limit of 1.0°); their geometry
 numbers describe those settings.
 

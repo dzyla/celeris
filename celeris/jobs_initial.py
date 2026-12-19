@@ -40,7 +40,9 @@ class InitialModelSettings:
                                     # 4: sgd_sym_fallback (migrate: older jobs off, as they ran);
                                     # 5: band (migrate: older jobs "standard", as they ran)
     sym: str = "C1"                 # the user's choice; never applied unless the user states it
-    classes: tuple = ()             # 1-based classes of the Class2D job (empty: all populated classes)
+    classes: tuple = ()             # 1-based classes of the Class2D job (empty: all populated classes); for an input
+                                    # with 3D classes (a HeteroRefine / Class3D / ModeMaps ... chosen as "job:class"):
+                                    # the particles of those classes
     n_models: int = 1               # > 1: that many maps, particles classified among them (3D classes)
     seeds: str = "independent"      # n_models > 1: "independent" - every map from its own share of the 2D classes,
                                     # then the particles refined against all (heterogeneous data); "consensus" - one map,
@@ -263,11 +265,10 @@ def check_start_classes(project: Project, c: Job, classes=()):
                         "particles (a map from the particles alone)")
 
 
-def initial_model_job(project: Project, class2d, s: InitialModelSettings, label: str = "") -> Job:
-    """class2d: a Class2D job (classes from s.classes), or a Select job of one (its classes, read when the job runs:
-    the Select may still be waiting for the choice - scheduler.py); or, with s.start "particles" (what "auto" means for
-    any other job), the job holding the particles (Extract, Polish, a Select ...): a map from a random start, no 2D run
-    (the parameter's name stays class2d: the jobs that read it go through images_of)."""
+def check_start(project: Project, class2d, s: InitialModelSettings) -> tuple:
+    """The start an InitialModel of this input would take and the settings that go with it, refused in words where
+    they do not fit (start classes / start_check without 2D classes, band high on the class route, ...): make's
+    checks, shared by jobs.check_job (jobinputs.check_made). Returns (the input job - an import's extraction -, start)."""
     from .jobspec import refuse
     seeds_refusal(s.seeds)
     if s.start_check and int(s.n_models) > 1:       # (skipped in the run, unsaid)
@@ -289,11 +290,21 @@ def initial_model_job(project: Project, class2d, s: InitialModelSettings, label:
     if s.start_check and st != "classes":
         refuse("start_check checks a map grown from the 2D classes against one from the particles: it "
                "needs start classes (this input starts from the particles)")
+    if st == "classes" or str(s.start or "auto").lower() == "auto" and _has_2d_classes(project, c):
+        # the class start, or auto left with a choice of 2D classes: one or two classes are one or two views, which
+        # the particles alone do not make up for either - refused as the class start is (start "particles" says it
+        # is meant)
+        check_start_classes(project, c, () if c.type == "Select" else s.classes)
+    return c, st
+
+
+def initial_model_job(project: Project, class2d, s: InitialModelSettings, label: str = "") -> Job:
+    """class2d: a Class2D job (classes from s.classes), or a Select job of one (its classes, read when the job runs:
+    the Select may still be waiting for the choice - scheduler.py); or, with s.start "particles" (what "auto" means for
+    any other job), the job holding the particles (Extract, Polish, a Select ...): a map from a random start, no 2D run
+    (the parameter's name stays class2d: the jobs that read it go through images_of)."""
+    c, st = check_start(project, class2d, s)       # (its start checks, the 2D classes' count included)
     if st == "particles":
-        if str(s.start or "auto").lower() == "auto" and _has_2d_classes(project, c):
-            # left on auto with a choice of 2D classes: one or two classes are one or two views, which the particles
-            # alone do not make up for either - refused as the class start is (start "particles" says it is meant)
-            check_start_classes(project, c, () if c.type == "Select" else s.classes)
         if c.type == "Select" and _has_2d_classes(project, c):     # as the class start records it: select= the Select
             src = project.job(c.params["source"])                  # (its particles, read when the job runs), class2d=
             return project.new_job("InitialModel", dict(params_of(s), class2d=src.id, select=c.id, start="particles"),
@@ -301,7 +312,6 @@ def initial_model_job(project: Project, class2d, s: InitialModelSettings, label:
         return project.new_job("InitialModel", dict(params_of(s), class2d=c.id, start="particles"), [c],
                                label or f"{s.sym}_sgd_from{c.id:03d}")
     s = dataclasses.replace(s, start="classes")
-    check_start_classes(project, c, () if c.type == "Select" else s.classes)
     if c.type == "Select":
         src = project.job(c.params["source"])
         return project.new_job("InitialModel", dict(params_of(s), class2d=src.id, select=c.id), [c],
@@ -406,11 +416,13 @@ def filament_half_of(src, log=print):
     return half_of
 
 
-INPUT_UIDS = "input_uids.npy"   # an InitialModel that drew max_particles: the uids of its whole input
+INPUT_UIDS = "input_uids.npy"   # an InitialModel from particles: the uids of its whole input (drawn from or not)
+INPUT_RECORD = "input_record"   # summary key: "all" = INPUT_UIDS records every run's whole input (absent: an older model)
 
 
 def input_uids_of(job: Job):
-    """The uids an InitialModel recorded of its whole input when it drew max_particles of them (INPUT_UIDS), or None."""
+    """The uids an InitialModel recorded of its whole input (INPUT_UIDS: every run from particles; before, only one that
+    drew max_particles of them), or None."""
     f = job.find(INPUT_UIDS)
     if not f:
         return None
@@ -426,6 +438,49 @@ def band_high_models(n_models) -> str:
             "or band standard for several models")
 
 
+def class_particle_uids(project: Project, c: Job, classes) -> np.ndarray | None:
+    """The uids of the particles of job c (an InitialModel's input) in its 1-based classes: a Class2D's 2D classes, or
+    the 3D classes of a job with classes (HeteroRefine, Class3D, ModeMaps, a multi-model InitialModel ...; cls is
+    0-based in their particle tables; a ModeMaps job written before cls_base may be 1-based: read as its page reads it,
+    latent.page_classes). None: every particle (no classes chosen, or c has none)."""
+    from .project import has_classes
+    if not classes or not (c.type == "Class2D" or has_classes(c)):
+        return None
+    t = project.table(c, "particles").read(["uid", "cls"])
+    uid, ks = np.asarray(t["uid"], np.int64), np.asarray([int(k) for k in classes])
+    if c.type == "ModeMaps":
+        from .latent import _modemaps_legacy, page_classes
+        s = project.summary_of(c)
+        return np.unique(uid[np.isin(page_classes(np.asarray(t["cls"]), s, lambda x: _modemaps_legacy(x, s)), ks)])
+    return np.unique(uid[np.isin(t["cls"], ks - 1)])
+
+
+def input_particle_uids(project: Project, c: Job, classes=()) -> np.ndarray | None:
+    """Every particle uid an InitialModel reads from input c (its classes chosen): those classes' uids, else c's own
+    particle table (an alignment job); None for a job holding images whose set may still grow."""
+    u = class_particle_uids(project, c, classes)
+    if u is not None:
+        return u
+    from .jobinputs import type_holds
+    if "images" in type_holds(c.type) and c.type not in ("Select", "ParticleSets"):
+        return None
+    try:
+        return np.unique(np.asarray(project.table(c, "particles").read(["uid"])["uid"], np.int64))
+    except Exception:                               # noqa: BLE001 - not known: the caller waits for the run
+        return None
+
+
+def input_rows(project: Project, c: Job, classes, parts) -> np.ndarray:
+    """Rows of the source (parts: celUid) an InitialModel takes from input c: its particles in the classes chosen (a
+    Class2D's 2D classes, a 3D classification's classes), all rows otherwise. Inputs whose images are copies of one
+    particle never get here (jobinputs: _check_one_image); rows that are symmetry copies of poses of one image give
+    each particle once (the source holds one row per uid)."""
+    uids = class_particle_uids(project, c, classes)
+    if uids is None:
+        return np.arange(len(parts))
+    return np.flatnonzero(np.isin(parts["celUid"].to_numpy(np.int64), uids))
+
+
 def _initial_model_from_particles(project: Project, job: Job, s: InitialModelSettings, log):
     """start "particles": the input's particles (at most s.max_particles, at random) loaded as for a 3D job, the map from
     a random start. Returns what _finish_initial_model needs: (session, source, summary, duplicates removed, their
@@ -433,19 +488,25 @@ def _initial_model_from_particles(project: Project, job: Job, s: InitialModelSet
     from . import abinitio as ab
     from . import sgd3d
     c = project.job(job.params.get("select") or job.params["class2d"])     # (a Select of 2D classes: its particles)
-    src = particle_source(project, c)
-    if c.type == "Class2D" and s.classes:           # its particles in the chosen classes
-        t = project.table(c, "particles").read(["uid", "cls"])
-        uids = t["uid"][np.isin(t["cls"], np.asarray(s.classes, int) - 1)]
-        src.subset(np.flatnonzero(np.isin(src.parts["celUid"].to_numpy(np.int64), uids)))
+    from .jobinputs_core import _check_one_image    # (made on a job still to run - a Subtract at expanded poses -:
+    why = _check_one_image(project, c)              # what its images are is known now)
+    if why:
+        raise ValueError(f"InitialModel: {why}")
+    src = particle_source(project, c)               # (an alignment job: its own particles, from its images' extraction)
+    rows = input_rows(project, c, s.classes, src.parts)  # its particles in the chosen classes (2D, or 3D of a
+    if len(rows) < src.N:                           # classification)
+        src.subset(rows)
     n_in = src.N
     if n_in < 200:
         raise ValueError(f"{c.name}: {n_in} particles are too few for an ab initio map without a starting model")
     extra = dict(particles_input=int(n_in), band=str(s.band or "standard").lower())
+    # every particle it was given, kept (drawn or not): a refinement from it takes them all (jobinputs.drawn_uids),
+    # exactly these even when the extraction grows later; one made while this job or its input was still queued, bound
+    # to the images job behind it, takes no others (jobinputs.model_input_scope)
+    np.save(job.out(INPUT_UIDS), np.unique(src.parts["celUid"].to_numpy(np.int64)))
+    extra[INPUT_RECORD] = "all"                     # (marks this record: models of earlier versions wrote INPUT_UIDS
+    #                                                 only when they drew, and model_input_scope leaves them as they were)
     if s.max_particles and n_in > s.max_particles:
-        # every particle it was given, kept: a refinement from it takes them all (jobinputs.drawn_uids), exactly these
-        # even when the extraction grows later
-        np.save(job.out(INPUT_UIDS), np.unique(src.parts["celUid"].to_numpy(np.int64)))
         src.subset(np.sort(np.random.default_rng(s.seed).permutation(n_in)[:s.max_particles]))
         log(f"[3d] {n_in:,} particles in the input: {src.N:,} of them at random are used (max_particles); a first map "
             f"does not need more. A Refine3D or HeteroRefine from this job refines all {n_in:,} (search_new, on by "
@@ -519,9 +580,6 @@ def _initial_model_from_particles(project: Project, job: Job, s: InitialModelSet
                  refine_res_start_a=round(float(prm.res_start), 2))
     if summ.get("starts"):                          # random starts asked for / run, and whether one was chosen
         extra["starts"] = summ["starts"]
-        fbw = (summ["starts"].get("sym_fallback") or {}).get("warning")
-        if fbw:                                     # (the symmetry fallback skipped for memory: a job warning)
-            extra["sgd_warnings"] = [fbw]
     return ses, src, summ, n_dup[0], dist, extra
 
 
@@ -551,7 +609,10 @@ def _finish_initial_model(project: Project, job: Job, s: InitialModelSettings, s
                 envelope_a=ab.mask_diameter(ses.clf),
                 seconds=summ["seconds_total"], sym=s.sym, duplicates_removed=n_dup, duplicate_distance_a=round(dist, 1),
                 start=summ.get("start", "classes"), **extra)
-    dup_w = duplicates_warning(n_dup, summ["particles"], dist) + list(keep.pop("sgd_warnings", None) or [])
+    from .symalign import initial_frame_warning
+    fbw = ((keep.get("starts") or {}).get("sym_fallback") or {}).get("warning")   # (the fallback skipped for memory)
+    dup_w = [w for w in (initial_frame_warning(keep),) if w] + duplicates_warning(n_dup, summ["particles"], dist) + (
+        [fbw] if fbw else [])
     if dup_w:
         keep["warnings"] = dup_w
     if M == 1:

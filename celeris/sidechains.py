@@ -67,6 +67,11 @@ POLY_ALA_RUN = 5                 # identities: an ALA in a run of this many ALA 
 MIN_KNOWN = 10                   # identities: residues of known identity needed to place a chain on a sequence by numbering
 MIN_IDENTITY = 0.9               # ... and the share of them that must agree
 BACKBONE = ("N", "CA", "C", "O", "OXT")
+# atoms of a side chain that the restraints treat alike (_keep_sites: a partly built residue's surviving one keeps its site)
+EQUIVALENT = dict(LEU=("CD1", "CD2"), VAL=("CG1", "CG2"), ARG=("NH1", "NH2"), ASP=("OD1", "OD2"), GLU=("OE1", "OE2"))
+# an input atom's site counts as kept when the rotamer search put one of the pair within this of it (kept sites were
+# 0.3 - 0.6 A off before the local refinement in tests/test_leumin_review*.py; a moved side chain left both >= 2 A away)
+KEEP_SITE_A = 1.0
 THREE = dict(A="ALA", R="ARG", N="ASN", D="ASP", C="CYS", Q="GLN", E="GLU", G="GLY", H="HIS", I="ILE", L="LEU", K="LYS",
              M="MET", F="PHE", P="PRO", S="SER", T="THR", W="TRP", Y="TYR", V="VAL")
 
@@ -269,6 +274,44 @@ def complete(model, cands: list) -> tuple:
         rows_of[k] = (n + np.arange(len(nm_)), n + np.asarray(side, np.int64))
         n += len(nm_)
     return _cat(parts), rows_of
+
+
+def _keep_sites(model, full, rows_of: dict, x: np.ndarray) -> int:
+    """After the rotamer search on complete()'s model `full` (coordinates x, changed in place): a residue that had atoms
+    of an EQUIVALENT pair (a Leu with CD1 and no CD2, or with both methyls and no CG) gets the pair's two fitted
+    positions exchanged when that puts each input atom's name back on its own site: with one atom, when the other name
+    landed within KEEP_SITE_A of that atom's site and nearer than its own name; with both, when the exchange lowers
+    the summed distance to the two sites and leaves each within KEEP_SITE_A. When the rotamer search moved the side
+    chain away no site is kept and the ideal residue's (PDB) names stay. B, occupancy, pins, restraints, holds and NCS
+    copies follow the name: the site is matched, the name is never changed. Returns the number exchanged."""
+    from . import modelgeom as mg
+    from . import restraints as rs
+    r = mg.residues(model)
+    an, fn, user = model.name.astype(str), full.name.astype(str), rs.user_monomers()
+    n = 0
+    for k, (rows, _side) in rows_of.items():
+        res = str(r["name"][k])
+        pair = EQUIVALENT.get(res)
+        if pair is None or res in user or str(full.resname[rows[0]]) != res:
+            continue
+        old = np.arange(r["start"][k], r["end"][k])
+        have = [a for a in pair if a in an[old]]
+        if not have:
+            continue
+        i, j = (int(rows[fn[rows] == a][0]) for a in pair)
+        s = {a: model.xyz[old[an[old] == a][0]] for a in have}
+        d = lambda p, a: float(np.linalg.norm(x[p] - s[a]))
+        if len(have) == 1:
+            a = have[0]
+            own, other = (i, j) if a == pair[0] else (j, i)
+            swap = d(other, a) < KEEP_SITE_A and d(other, a) < d(own, a)
+        else:
+            swap = (d(j, pair[0]) + d(i, pair[1]) < d(i, pair[0]) + d(j, pair[1])
+                    and max(d(j, pair[0]), d(i, pair[1])) < KEEP_SITE_A)
+        if swap:
+            x[[i, j]] = x[[j, i]]
+            n += 1
+    return n
 
 
 # ------------------------------------------------------------------------------------------------- the density test
@@ -510,6 +553,9 @@ def build_side_chains(model, vol, apix: float, origin, res: float, half1=None, h
         X, st2 = mr.rotamer_search(E, X, level, w_map=w, top_k=3, residues=res_idx, margin=0.0)
     log(f"[sidechains] rotamers: {st1['tried']} placed, {st2['moved']} changed with all in place "
         f"({time.perf_counter() - t1:.1f} s)")
+    xs = _np(X).copy()
+    if _keep_sites(model, full, rows_of, xs):
+        X = torch.as_tensor(xs, device=wdev)
     moving = np.unique(np.concatenate([rows[np.isin(full.name[rows].astype(str), BACKBONE, invert=True)]
                                        for rows, _s in rows_of.values()]))
     t1 = time.perf_counter()

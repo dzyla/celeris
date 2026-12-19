@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import ipaddress
 import os
+import re
 import shutil
 import socket
 import sys
@@ -169,6 +170,35 @@ def banner(*, scheme: str, port: int, listen_host: str, local_base: str, addr: d
         add("text", f"    2. Then open {scheme}://localhost:{port}{page} in the laptop's browser.")
         add("dim", "    (Use the same name or address you use for ssh if it differs; keep that window open.)")
     return L
+
+
+SUBMIT = ("sbatch", "bsub", "qsub")
+_LOGIN_NAME = re.compile(r"(^|[-_])(login|logon|submit|frontend|headnode|head)(node)?[-_]?[a-z]{0,3}\d*($|[-_])", re.I)
+
+
+def login_node(env=None, host: str | None = None) -> str | None:
+    """The host name when this machine looks like a cluster's login node, else None: a scheduler's submit command on
+    PATH, no batch job around this process, and a host name like login1, hpc-login2, submit, head01. CELERIS_LOGIN_NODE
+    on / off says it instead (login nodes have other names too). Only for a warning: nothing is refused by it."""
+    from .gpulock import BATCH_ENV, _OFF, _ON
+    env = os.environ if env is None else env
+    host = (socket.gethostname() if host is None else host).split(".")[0]
+    said = str(env.get("CELERIS_LOGIN_NODE") or "").strip().lower()
+    if said in _ON:
+        return host or "this computer"
+    if said and said in _OFF or any(env.get(k) for k in BATCH_ENV):
+        return None
+    if not _LOGIN_NAME.search(host):
+        return None
+    return host if any(shutil.which(c, path=env.get("PATH", os.defpath)) for c in SUBMIT) else None
+
+
+def login_warning(host: str) -> list[str]:
+    """What the start-up text and the page say on a login node: what may be forbidden, what runs here, what to do."""
+    return [f"{host} looks like a cluster's login node. Some sites allow a dashboard there, others allow no computation "
+            "or long-running programs: check your site's rules.",
+            "The dashboard itself computes a little (previews, training the hand picker). Where that is not allowed, "
+            "start it inside a job on a compute node, and send jobs to the cluster (Project > Compute & storage)."]
 
 
 def closing(*, listen_host: str, tls: bool, prefix: str, local_base: str = "") -> list[tuple[str, str]]:

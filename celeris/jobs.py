@@ -72,7 +72,7 @@ from .jobs_report import (  # noqa: F401
 )
 from .jobs_initial import (  # noqa: F401
     InitialModelSettings, _has_2d_classes, _start_of, _as_classified, TooFewClasses, start_classes,
-    check_start_classes, initial_model_job, run_initial_model, filament_half_of, INPUT_UIDS, input_uids_of,
+    check_start_classes, initial_model_job, run_initial_model, filament_half_of, INPUT_UIDS, INPUT_RECORD, input_uids_of,
     band_high_models, _initial_model_from_particles, _finish_initial_model, _initial_model_sign,
     _initial_model_class_files, initial_model_halves, write_model_maps, report_mask, solvent_mask_summary,
     write_class_fsc, _job_halves, initial_model_resolutions, _initial_model_class_fsc, _initial_model_class_figures,
@@ -182,7 +182,11 @@ def registry() -> dict[str, JobSpec]:
                 DeepPickSettings,
                 (Input("micrographs", ("MotionCtf", "Curate", "Starred", "BestMicrographs"), doc="the motion-corrected, CTF-fitted micrographs, all, those a Curate job kept or the starred ones"),
                  Input("positives", ("Select", "Extract", "Class2D", "Refine3D", "Polish", "CtfRefine", "Pick", "ManualPick",
-                                     "ReviewPicks", "DeepPick", "TemplateMatch", "ImportPicks"), optional=True,
+                                     "ReviewPicks", "DeepPick", "TemplateMatch", "ImportPicks",
+                                     # any refinement or classification: its particles' positions by uid
+                                     # (deeppick.positive_positions), as a Refine3D's
+                                     "HeteroRefine", "Class3D", "LocalRefine", "Reconstruct", "Sieve", "InitialModel",
+                                     "SymExpand", "ModeMaps"), optional=True,
                        doc="particles you trust; their micrographs fine-tune the picker (none: the general model)")),
                 deeppick_job, run_deeppick,
                 key=lambda s: f"{_n(s.get('picks'))} picks · {_n(s.get('picks_per_micrograph'))} / mic" if s.get("picks") else ""),
@@ -252,9 +256,11 @@ def registry() -> dict[str, JobSpec]:
                 figures=("gallery.png",)),
         JobSpec("InitialModel", "ab initio 3D from 2D classes and their particles, or from particles alone (a random "
                                 "start, no 2D run)", InitialModelSettings,
-                (Input("class2d", ("Class2D",) + _PARTICLES + _IMPORTED,
+                (Input("class2d", ("Class2D",) + _PARTICLES + _IMPORTED, classes=True, any_particles=True,
                        doc="the 2D classification (classes chosen in settings) or a selection of its classes; or any "
-                           "particles (an extraction, a selection, an import): the map then grows from a random start"),),
+                           "particles (an extraction, a selection, an import, a refinement or classification - "
+                           "\"job:class\" for one class -, ...): the map then grows from a random start, the poses "
+                           "of an alignment job are not used"),),
                 initial_model_job, run_initial_model, key=lambda s: _class3d_key(s) if class_table(s) else _res_key(s),
                 figures=("map_views.png", "class_history.png", "fsc.png", "views.png", "views_classes.png",
                          "reprojections.png")),
@@ -513,6 +519,7 @@ def check_job(project: Project, job_type: str, inputs: dict | None = None, setti
         with project.batch():
             inputs, settings = validate_connections(project, spec, inputs, settings or {})
             from .jobinputs import join_list, joinable, plan_join
+            joined = set()
             for i in spec.inputs:                # several particle jobs for one input: new_job joins them first
                 L = None if i.name not in inputs or i.many or i.setting else join_list(inputs[i.name])
                 if L is None:
@@ -525,11 +532,20 @@ def check_job(project: Project, job_type: str, inputs: dict | None = None, setti
                 plan = plan_join(project, spec, i, L, settings, {**mreg, **reg})    # (raises with what to do instead)
                 out["join"][i.name] = {k: plan.get(k) for k in ("kind", "refs", "box", "apix", "particles", "overlap",
                                                                 "text")}
-                inputs[i.name] = plan["refs"][0]  # (the rest is checked on the first: the join has its box and kind)
+                # (the rest is checked on the first, as the job new_job makes: on the join, a whole particle job - a
+                # class of it is the join's, not the job's; or the Class2D of joined 2D selections with their classes)
+                if plan.get("kind") == "classes":       # (other classes in the settings: refused as make_join does)
+                    from .jobinputs_join import join_classes
+                    settings = dict(settings or {}, classes=join_classes(spec, i, plan, settings))
+                    inputs[i.name] = plan["class2d"].id
+                else:
+                    from .jobinputs import parse_ref
+                    inputs[i.name] = parse_ref(plan["refs"][0])[0]
+                joined.add(i.name)
             from .jobinputs import make_drawn          # (as new_job: an InitialModel's whole input; not made here)
             drawn = {}
             inputs, _ = make_drawn(project, spec, inputs, settings or {}, {**mreg, **reg}, plan=drawn)
-            args, s, inputs = _checked_job(project, spec, job_type, inputs, settings, reg, mreg)
+            args, s, inputs = _checked_job(project, spec, job_type, inputs, settings, reg, mreg, joined=joined)
         out.update(ok=True, inputs={k: v for k, v in inputs.items() if v not in (None, "", 0, "0", "none")},
                    settings=_dc.asdict(s) if _dc.is_dataclass(s) else dict(s))
         if drawn:                                # new_job makes a Select of them and turns search_new on
@@ -556,7 +572,8 @@ def _new_job(project: Project, spec, job_type: str, inputs: dict, settings: dict
         into["armed"] = was
 
 
-def _checked_job(project: Project, spec, job_type: str, inputs: dict, settings: dict, reg: dict, mreg: dict) -> tuple:
+def _checked_job(project: Project, spec, job_type: str, inputs: dict, settings: dict, reg: dict, mreg: dict,
+                 joined=()) -> tuple:
     """Every check of a new job, nothing made: (the arguments of spec.make, the settings object, the inputs as
     resolved). new_job makes the job from it; check_job stops here."""
     from .jobinputs import apply, check_made
@@ -606,6 +623,14 @@ def _checked_job(project: Project, spec, job_type: str, inputs: dict, settings: 
         raise ValueError(f"{job_type}: set {', '.join(need)} (no default: "
                          f"{'it is' if len(need) == 1 else 'they are'} read from your data collection)")
     s = spec.settings(**vals)
+    if job_type == "Class3D":                       # (make's settings refusals here too: check_job says what make says)
+        from .class3d import check_class3d, relax_input_refusal
+        check_class3d(s)
+        # (an input check_job stands in for by the first job of a join: new_job checks the join itself, whose rows
+        # are its inputs' rows by uid, first input first - no member's own evidence is the join's)
+        if why := relax_input_refusal(project, None if "particles" in joined else inputs.get("particles") or None,
+                                      None if "poses" in joined else inputs.get("poses") or None, s):
+            raise ValueError(why)
     from .jobspec import when_refusal                # a value where it does nothing (uimeta.WHEN): refused
     if why := when_refusal(job_type, s):
         raise ValueError(f"{job_type}: {why}")
@@ -672,8 +697,10 @@ def rerun(project: Project, ref, log=print):
     j = spec.make(project, *input_refs(spec, old.params), settings_as_stored(old, spec.settings),
                   old.label)                                   # the user's label stays
     from .maputil import job_bridge_rule, job_fsc_leakage, job_fsc_relion   # the FSC bridge rule it ran
+    from .jobspec import retired_carry
     project.update_params(j, fsc_bridge_rule=job_bridge_rule(old.params),     # with (not a setting: settings_of drops
                           fsc_leakage=job_fsc_leakage(old.params),            # it; none = 1), its leakage correction
-                          fsc_relion=job_fsc_relion(old.params))   # and the RELION curve (0)
+                          fsc_relion=job_fsc_relion(old.params),   # and the RELION curve (0); a removed setting value's
+                          **retired_carry(old.params))             # note (jobspec.RETIRED_VALUES)
     j = project.job(j.id)
     return j, lambda: spec.run(project, j, log=log)

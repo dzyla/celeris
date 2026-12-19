@@ -67,6 +67,9 @@ def test_dashboard_links_and_routes(tmp_path, monkeypatch):
     assert c.get("/docs/wiki/reconstruct").status_code == 200
     assert c.get("/docs/wiki/no-such-page").status_code == 404
     assert c.get("/docs/wiki/..%2Fpyproject").status_code == 404
+    r = c.get("/docs/explain/modes3d")                        # an interactive explainer of docs/explain
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
+    assert c.get("/docs/explain/no-such").status_code == 404 and c.get("/docs/explain/..%2Fwiki%2Ffsc").status_code == 404
 
 
 def test_figures_exist_are_used_and_fit_the_budget():

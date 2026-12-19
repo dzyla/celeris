@@ -594,10 +594,12 @@ def log_candidates(mic: torch.Tensor, apix: float, diameter_a: float, diameter_m
 
 
 def _candidates(img, Fi, ncc, var, rr, wa, diameter_a, min_dist_frac, keep_maps, extra=None,
-                exclude=None) -> Candidates:
+                exclude=None, rescored=None) -> Candidates:
     """Peaks of a score map (sub-pixel, min_dist_frac x diameter apart) with their features. extra: a map whose value
     at each peak is returned as .template. exclude: pixels where no peak is taken (an artefact set to the background:
-    its flat score would be a grid of peaks)."""
+    its flat score would be a grid of peaks). rescored: a map of corrected scores: the candidates are found and spaced
+    on ncc, where the correction's examples were measured, and returned with their corrected scores, best first (peaks of
+    the corrected map itself lay beside the particles and displaced them: AP 0.48 against 0.69 on a crowded set)."""
     dev, (h, w) = img.device, img.shape
     r = diameter_a / 2
     big = (rr <= diameter_a).float()                                # ~2 diameters across
@@ -629,9 +631,14 @@ def _candidates(img, Fi, ncc, var, rr, wa, diameter_a, min_dist_frac, keep_maps,
     xy = torch.stack([(x.float() + ox) * getattr(wa, "x", wa), (y.float() + oy) * wa], 1)
     keep = torch.as_tensor(dedup(xy.cpu().numpy(), -np.arange(len(xy)), md), device=dev)   # xy is best first
     xy, y, x, s = xy[keep], y[keep], x[keep], s[keep]
+    if rescored is not None:
+        s = rescored[y, x]
+        o = torch.argsort(s, descending=True, stable=True)
+        xy, y, x, s = xy[o], y[o], x[o], s[o]
     inner = sd[e:-e, e:-e] if h > 2 * e and w > 2 * e else sd
     med = inner.median().clamp_min(1e-6)
-    work = dict(image=img.cpu().numpy(), score=ncc.cpu().numpy(), apix=wa) if keep_maps else {}
+    work = dict(image=img.cpu().numpy(), score=(ncc if rescored is None else rescored).cpu().numpy(),
+                apix=wa) if keep_maps else {}
     return Candidates(xy.cpu().numpy(), s.cpu().numpy(), (sd[y, x] / med).cpu().numpy(),
                       mean_big[y, x].cpu().numpy(), work, None if extra is None else extra[y, x].cpu().numpy())
 
@@ -738,22 +745,23 @@ def template_candidates(mic: torch.Tensor, apix: float, diameter_a: float, templ
     """Candidates scored by the best normalised cross-correlation with any template at any in-plane angle.
     templates: (n, b, b) white protein (2D class averages or map projections) at template_apix; angle_step 0: the
     arc of one working pixel at the particle's edge (~6 deg). template_ctf: the templates multiplied by |CTF| of the
-    micrograph (which is phase-flipped), so they carry its CTF's amplitude as the particles do."""
+    micrograph (which is phase-flipped), so they carry its CTF's amplitude as the particles do. score_transform: the
+    corrected scores of the candidates, as a map (_candidates rescored; it may not change the map it is given)."""
     img, wa = prepare(mic, apix, diameter_a, ctf, optics, dark, work_apix=diameter_a / 20)
     cf = (ctf, optics) if template_ctf and ctf is not None and optics is not None else None
     ncc, var, rr, Fi, template = template_score_maps(img, wa, diameter_a, templates, template_apix, angle_step, batch,
                                                      ctf_filter=cf)
-    if score_transform is not None:
-        ncc = score_transform(img, wa, ncc, var, rr, Fi)
-    return _candidates(img, Fi, ncc, var, rr, wa, diameter_a, min_dist_frac, keep_maps, extra=template)
+    new = score_transform(img, wa, ncc, var, rr, Fi) if score_transform is not None else None
+    return _candidates(img, Fi, ncc, var, rr, wa, diameter_a, min_dist_frac, keep_maps, extra=template, rescored=new)
 
 
 def template_score_maps(img: torch.Tensor, wa: float, diameter_a: float, templates, template_apix: float,
-                        angle_step: float = 0.0, batch: int = 96, shared_stats=None, ctf_filter=None):
+                        angle_step: float = 0.0, batch: int = 96, shared_stats=None, ctf_filter=None, at=None):
     """Match an already prepared image: score, variance, radius, image spectrum and winning template maps.
 
     Shared by template picking and the boxer so multiple banks use the same prepared image. A discriminative
     score can be applied before peak selection, allowing a particle beside a stronger rejected object to survive.
+    at: (h, w) bool, the pixels whose score is wanted; the others are -inf (a few positions: much less work).
     """
     dev, (h, w) = img.device, img.shape
     t = _resample(torch.as_tensor(np.asarray(templates), dtype=torch.float32, device=dev), template_apix, wa)
@@ -794,13 +802,47 @@ def template_score_maps(img: torch.Tensor, wa: float, diameter_a: float, templat
         var = (_conv(torch.fft.rfft2(img * img), win, (h, w)) / nwin - mu * mu).clamp_min(1e-6)
     else:
         var, rr, Fi = shared_stats     # banks with the same box, pixel size and circular window
-    best, arg = _template_match(img, t, batch)
+    best, arg = _template_match(img, t, batch) if at is None else _template_match_at(img, t, at)
     ncc = best / torch.sqrt(var * nwin)
     n_rot = len(torch.arange(0, 360, step))
     return ncc, var, rr, Fi, arg // n_rot
 
 
+def _template_match_at(img: torch.Tensor, templates: torch.Tensor, at: torch.Tensor | None = None):
+    """_template_match at the pixels `at` only, -inf elsewhere (None: at every pixel): their windows against the
+    templates, one matrix product. Same values (circular at the micrograph's edges)."""
+    (h, w), tb, dev = img.shape, templates.shape[-1], img.device
+    best = img.new_full((h * w,), -float("inf"))
+    arg = torch.zeros(h * w, dtype=torch.long, device=dev)
+    iy, ix = torch.nonzero((templates != 0).any(0), as_tuple=True)   # (zero outside the circular window)
+    px = torch.arange(h * w, device=dev) if at is None else torch.nonzero(at.reshape(-1)).flatten()
+    if not len(iy):
+        best[px] = 0.0
+        return best.view(h, w), arg.view(h, w)
+    c, e = tb // 2, tb - 1 - tb // 2                                 # the micrograph with its wrapped border
+    pad = img[torch.arange(-c, h + e, device=dev) % h][:, torch.arange(-c, w + e, device=dev) % w]
+    W, flat = pad.shape[1], pad.reshape(-1)
+    # identical templates once, each answer the first one's number (a matrix product can score equal columns apart)
+    U, inv = torch.unique(templates[:, iy, ix], dim=0, return_inverse=True)
+    first = torch.full((len(U),), len(inv), dtype=torch.long, device=dev).scatter_reduce_(
+        0, inv, torch.arange(len(inv), device=dev), "amin")
+    T, off = U.T.contiguous(), iy * W + ix
+    # windows at a time: what stays in a processor's cache; on a GPU 32 MiB
+    chunk = max(1, (32 << 20) // (4 * max(T.shape))) if gpu.is_gpu(dev) else 2048
+    for i in range(0, len(px), chunk):
+        p = px[i:i + chunk]
+        m, k = (flat[(p // w * W + p % w)[:, None] + off] @ T).max(1)
+        best[p], arg[p] = m, first[k]
+    return best.view(h, w), arg.view(h, w)
+
+
 def _template_match(img: torch.Tensor, templates: torch.Tensor, batch: int = 96):
+    """Best circular correlation and template index at every pixel: FFT tiles on a GPU, one matrix product on a
+    processor (same values; 2 cores of a Threadripper 9955WX, four real sets: 1.8 - 2.9 times faster)."""
+    return _template_match_fft(img, templates, batch) if gpu.is_gpu(img.device) else _template_match_at(img, templates)
+
+
+def _template_match_fft(img: torch.Tensor, templates: torch.Tensor, batch: int = 96):
     """Best circular correlation and template index, using overlapping FFT tiles.
 
     Only the valid part of each tile is kept; the halo wraps at the micrograph's edges, matching the full-image

@@ -59,6 +59,8 @@ def site_url(url: str, blob: str, figures: set[str]) -> str:
     path = path.split("?", 1)[0]
     if path in ("/docs/wiki", "/docs/wiki/", "/docs/wiki/index"):
         return f"index.html{frag}"
+    if path.startswith("/docs/explain/"):              # an interactive explainer (docs/explain/*.html, copied to the site)
+        return f'../explain/{path.rsplit("/", 1)[1]}.html{frag}'
     if path.startswith("/docs/wiki/figures/"):
         f = path.rsplit("/", 1)[1]
         figures.add(f)
@@ -67,6 +69,8 @@ def site_url(url: str, blob: str, figures: set[str]) -> str:
         return f'{path.rsplit("/", 1)[1]}.html{frag}'
     if path.startswith("/web/") and path[5:] in JS:
         return f"js/{path[5:]}{frag}"
+    if path == "/docs/job-connections":                # a page the site has too (scripts/job_connections_diagram.py)
+        return f"../job-connections.html{frag}"
     if path.startswith("/docs/"):                      # another document of docs/: its file on GitHub
         rel = path[len("/docs/"):]
         return f'{blob}docs/{rel if rel.endswith(".md") else rel + ".md"}{frag}'

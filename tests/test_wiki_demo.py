@@ -47,6 +47,38 @@ def test_ctf_is_the_programs(kv, df):
 
 
 @needs_node
+@pytest.mark.parametrize("kv, df, cs, q, phase, b", [
+    (300, 10000, 2.7, .1, 0, 0), (300, 10000, 2.7, .1, 90, 40),
+    (200, 40000, .01, .07, 120, 80), (120, 2000, 5, 0, 180, 0),
+    (300, 2000, 0, 0, 0, 100), (200, 8500, 2, .15, 179, 10),
+])
+def test_phase_contrast_matches_engine(kv, df, cs, q, phase, b):
+    import torch
+    from celeris.engine import Optics, ctf_2d
+    args = f"{df}, {kv}, {cs}, {q}, {phase}, {b}"
+    zero, values = node(f"[D.firstZero({args}), [0, .012, .037, .08, .147, .2].map(s => D.ctf(s, {args}))]")
+    assert 0 < zero < .2
+    f = torch.tensor([0, .012, .037, .08, .147, .2, zero], dtype=torch.float64)
+    row = torch.tensor([[df, df, 0., phase, b, 1.]], dtype=torch.float64)
+    want = ctf_2d(row, Optics(kv, cs, q), f[:1], f, 1.)[0, 0].numpy()
+    np.testing.assert_allclose(values, want[:-1], atol=1e-9)
+    assert abs(want[-1]) < 1e-9
+    # The marker is on the first positive zero, even when the origin itself is a zero.
+    inside = torch.linspace(zero / 1000, zero * .999, 1000, dtype=torch.float64)
+    band = ctf_2d(row, Optics(kv, cs, q), f[:1], inside, 1.)[0, 0]
+    assert (band > 0).all() or (band < 0).all()
+
+
+@needs_node
+def test_phase_contrast_worked_example():
+    values = node("[0, 60, 90, 180].map(p => {const a = [10000, 300, 2.7, .1, p];"
+                  "const z = D.firstZero(...a); return [D.ctf(0, ...a, 30), z, 1/z];})")
+    expected = [[.100, .0702, 14.2], [.912, .0568, 17.6], [.995, .0488, 20.5], [-.100, .0702, 14.2]]
+    for i, digits in enumerate((3, 4, 1)):
+        assert np.round(np.array(values)[:, i], digits).tolist() == [row[i] for row in expected]
+
+
+@needs_node
 def test_fft_and_projection():
     """The FFT is numpy's, and the projection holds the whole tetramer, centred."""
     got = node("(() => { const re = Float64Array.from({length: 256}, (_, i) => Math.sin(i * i) ), im = new Float64Array(256);"

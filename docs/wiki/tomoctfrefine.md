@@ -61,7 +61,7 @@ $$\ell(d) = \frac{C(d)^2}{2 P(d)} \qquad C = \sum_p \sum_k \frac{\mathrm{Re}(\ba
 
 for $C > 0$; the scale is $a = C/P$ at the best $d$.
 
-**The references** (settings version 3; jobs made earlier run as they ran). Any difference in shape between the data's
+**The references.** Any difference in shape between the data's
 amplitude spectrum and the model's is partly absorbed by the defocus, because $a$ absorbs only a constant factor, and
 which frequencies carry a tilt's information changes with its dose. Three choices keep the model's spectrum that of the
 data:
@@ -112,9 +112,9 @@ confirmed by the half sets: each half's best offset lies inside the range, score
 half with $z = C/\sqrt{V/2} \geq 3$, and the two agree within $\max(4\,\delta,\ R/4)$, with $\delta$ = `defocus_step_a`
 and $R$ = `defocus_range_a`. $V/2$ is the variance of $C$ under noise. With `signal_power` halves, $C$ correlates the
 particles with the other half's map weighted by the maps' filter $c_k = \sqrt{2F_k/(1+F_k)}$, and $V = \sum_k w_k^2 c_k^2 |m_k|^2/\sigma_k^2$
-holds that map's noise, which $P$ (a product of the two half maps) does not; $z = C/\sqrt{P/2}$, used by jobs made
-before settings version 6, had a standard deviation of $\sqrt{2/(1+\mathrm{FSC})}$ on noise (1.22 at an FSC of 0.2 in
-a simulation), so its bar of 3 acted as about 2.5. A tilt that fails keeps
+holds that map's noise, which $P$ (a product of the two half maps) does not. On noise, $C/\sqrt{P/2}$ would have a
+standard deviation of $\sqrt{2/(1+\mathrm{FSC})}$ (1.22 at an FSC of 0.2 in a simulation), and a bar of 3 on it would
+act as about 2.5. A tilt that fails keeps
 its input defocus and scale, and the summary counts these tilts. The offset is added to $U$ and $V$; the particles'
 depths stay. Scales are made relative (median 1 in each series) and, with `scale_norm` all, multiplied by each series'
 level over the median of all series, so that a series with weaker signal weighs less.
@@ -125,7 +125,7 @@ $$\Delta f(\varphi) = z_0 + A_1 \cos 2\varphi + A_2 \sin 2\varphi$$
 
 with $z_0 = (U+V)/2$, $A_1 = \frac{U-V}{2}\cos 2\alpha$, $A_2 = \frac{U-V}{2}\sin 2\alpha$ and $\varphi$ the frequency's
 direction. $(z_0, A_1, A_2)$ are fitted per tilt by L-BFGS on 80 % of each half set's particles and kept only when the
-held-out 20 % gain likelihood.
+held-out 20 % gain likelihood; a kept fit is then repeated on all the particles.
 
 **Dose B-factor** (`dose_bfactor`): per tilt and shell the ratio of data to model is modelled as
 $c(k)\, s_t\, e^{-B_t k^2/4}$, relative within each series. With `dose_bfactor_model` dose (default) $B_t = \beta\,
@@ -244,8 +244,7 @@ tilt, 200 draws) 21.5 % of tilts pass, against 50 % for the uncrossed peak; a 3 
 of 0.3 passed in every draw.
 
 **Applying only confirmed tilts** (`confirm_shifts`). With it, a tilt keeps its input shift and warp unless the test
-on a random split of its particles confirms the correction (jobs made before settings version 4 used the half-set
-test; the tilts kept are in `polish_applied`). It is off by default because applying every fitted correction gave
+on a random split of its particles confirms the correction (the tilts kept are in `polish_applied`). It is off by default because applying every fitted correction gave
 the better maps. Measured with `max_grid` 3 and `motion` on, the map reconstructed at fixed poses and then refined,
 scored in one fixed mask (mean FSC in a band) and, for EMPIAR-13735, against EMD-5592:
 
@@ -261,6 +260,11 @@ the image fails across them. Its pass rate did not rise with the number of parti
 EMPIAR-13735). In the second round the corrections were small (0.2 Å median) and a random split confirmed fewer than
 half of them, yet applying them all was best: corrections too small for one tilt's test to show still add up over
 the tilts.
+
+The EMPIAR-10164 numbers after refinement in the table above and in the `motion` row below come from refinements at
+bin 1 with density-modified references (`ref_denmod`, [[tomorefine]]) made by another estimator than the one
+[[tomorefine]] describes; they have not been measured again with it. The full chain's 3.51 Å under Reading the results
+was measured with the refinement as described, and the numbers at fixed poses do not depend on the refinement.
 
 **Tilt rotation** (`tilt_rotation`). With the warp, a small rotation $w$ (three components) of the tilt's projection
 matrix, $A_t \leftarrow R(w) A_t$. A particle at $Y = A_t X$ then moves in the image by $[w \times Y]_{xy}$: unlike a
@@ -455,7 +459,7 @@ TomoCtfRefine:
 | `local_shifts` | on | Cut at the refinement's per-image shifts too. |
 | `holdout` | 0.2 | The held-out share for the astigmatism check. |
 | `scratch` | auto | Not used: the job reads the tilt-series images directly, so nothing is copied to the scratch disk. The setting is not on the form, and values other than auto are refused. |
-| `gpus` | auto | The GPU the queue runs it on. |
+| `gpus` | auto | auto: one free GPU; "all", "any:n" or a list share the tilt series among GPUs for the per-tilt fits (each GPU makes its own references; the fits are the same). |
 
 TomoPolish:
 
@@ -483,15 +487,15 @@ TomoPolish:
 | `frame_sigma_a` | 2.0 | Its prior's standard deviation (Å). |
 | `frame_range_a` | 5.0 | Largest frame displacement looked for (Å). |
 | `motion_job` | 0 | The TomoMotionCtf job whose movies are read (0: up the inputs, else by the tilt-image files). |
-| `motion` | on | Each particle's trajectory over the dose-ordered tilts (off for jobs made before settings version 3). |
+| `motion` | on | Each particle's trajectory over the dose-ordered tilts. |
 | `motion_sigma_vel` | 0 | Velocity prior (Å per e/Å²); 0: chosen by held-out tilts. |
 | `motion_sigma_div_a` | 0 | Distance (Å) over which neighbours move alike; 0: chosen by held-out tilts. |
 | `motion_sigma_acc` | 0 | Prior on the change of velocity; 0: chosen by held-out tilts. |
 | `motion_range_a` | 6.0 | Largest displacement of a particle in one tilt (Å), for the per-particle motion and the volume warp. |
-| `volume_warp` | off | A deformation of each series' sample over the exposure: `auto` (grids up to 5×5×3×6), a grid such as `4x4x3x5`, or empty (off). |
+| `volume_warp` | (empty) | A deformation of each series' sample over the exposure: `auto` (grids up to 5×5×3×6), a grid such as `4x4x3x5`, or empty (off). |
 | `volume_warp_sigma_a` | 5.0 | Prior standard deviation of the volume warp's control values (Å). |
 | `scratch` | auto | Not used, as for TomoCtfRefine. |
-| `gpus` | auto | The GPU the queue runs it on. |
+| `gpus` | auto | auto: one free GPU; "all", "any:n" or a list share the tilt series among GPUs for the per-tilt shifts; the image warp and the motion run on one GPU. |
 
 The options other than `motion` are off by default because none improved the map clearly on the test sets: EMPIAR-10164 (HIV-1 capsid at
 bin 1) and the *E. coli* lamellae of EMPIAR-11983 (12,703 ribosomes; Powell et al. 2025), judged by the map-model FSC
@@ -519,7 +523,7 @@ differs by row, as stated:
 - **Measured.** On EMPIAR-10164 (21,346 particles at bin 1, the tutorial's FSC mask), after the first round of
   TomoCtfRefine the map at fixed poses reached 3.80 Å with one shift per tilt and 3.78 Å with the warp (map-model FSC
   against 5L93 between 4.5 and 3.5 Å, 0.395 to 0.406); the warp fields stay small (rms 0.35 Å in the first round, 0.05
-  Å in the second). The full chain of two rounds and refinement reached 3.37 Å in the same mask, where RELION 5's final
+  Å in the second). The full chain of two rounds and refinement reached 3.51 Å in the same mask, where RELION 5's final
   map reads 3.28 Å (the tutorial reports 3.32 Å); [[tomorefine]] gives the same comparison.
 - **Against RELION 5's own refinements** on the same data: per-tilt defocus changes correlate with RELION's at r 0.83 in
   round 1 and 0.96 cumulatively over two rounds (slope 0.91); relative scales at r 0.84; per-tilt shifts at r 0.99 to
@@ -531,7 +535,7 @@ differs by row, as stated:
   2.1 Å), and particles that did not move got no motion. On EMPIAR-10164 (HIV CA, 20,795 particles at bin 1, after
   two rounds of tilt fits and the image warp, the tutorial's FSC mask) the held-out choice (0.05 Å per e/Å², 10,000 Å,
   z 8.1; displacements 0.1 Å rms) moved the map at fixed poses from 3.397 to 3.394 Å, the mean FSC between 4.5 and 3.5
-  Å from 0.467 to 0.473 and the mean map-model FSC against 5L93 from 0.518 to 0.519; after refinement 3.385 to 3.373 Å.
+  Å from 0.467 to 0.473 and the mean map-model FSC against 5L93 from 0.518 to 0.519.
   RELION's tutorial prior in these units (0.141 Å per e/Å², 15,000 Å) gave the same map (3.398 Å, 0.474, 0.520) with
   a held-out z of 1.6 only. On EMPIAR-13735 (ribosomes, 11,716 particles at 2.4 Å per pixel, after the
   tilt fits and the image warp) the held-out choice (0.2 Å per e/Å², 1,000 Å, z 45; displacements 1.1 Å rms) moved
@@ -546,18 +550,11 @@ differs by row, as stated:
   depends on depth and grows with dose, the image displacements were recovered to within a fifth of one image's error,
   a grid with depth nodes was chosen, and a sample that did not deform, or that only drifted and rotated as a whole,
   got no field; series of 10 and 150 particles that did not move, beside a deforming series of 300, got none (with
-  one grid chosen for all series together, the 10-particle series received 0.42 Å rms of noise). On one of our data
-  sets of 19,280 particles in 25 tilt series (33 series half sets of 1 to 2,575 particles; 2.94 Å pixels, already
-  corrected by per-tilt warps), at fixed poses: 15 half sets kept a field (5×5×3×6 in the ten largest; 16,431
-  particles; held-out gain 3,780 nats, z 24.3; image displacements 0.91 Å rms about each tilt's mean), and the mean FSC
-  between 15 and 12 Å rose from 0.491 to 0.511 (0.143 crossing 10.15 to 10.07 Å), and to 0.520 (10.04 Å) with the
-  per-particle motion fitted on top of the field (held-out gain 1,030 nats, z 15.7); the per-particle motion alone gave
-  0.512 and 10.05 Å. On EMPIAR-10164 (24,598 particles at 1.35 Å, C6, after one round of TomoCtfRefine and
+  one grid chosen for all series together, the 10-particle series received 0.42 Å rms of noise). On EMPIAR-10164 (24,598 particles at 1.35 Å, C6, after one round of TomoCtfRefine and
   TomoPolish), at fixed poses: 9 of the 10 half sets kept a field (2×2×2×2 to 5×5×3×6, z 4.0 to 7.1 each; held-out
   gain 1,640 nats, z 15.6; 0.37 Å rms in the images), the 0.143 crossing moved from 4.44 to 4.35 Å and the mean FSC
   between 6 and 5 Å rose from 0.263 to 0.274; the per-particle motion alone gave 4.34 Å and 0.279, and on top of the
-  field it was not kept. One grid chosen for all half sets together had given 4.31 Å and 0.279 there (and 0.515 at
-  15 to 12 Å on our set): each half set's own held-out particles test less data than all of them together,
+  field it was not kept. One grid chosen for all half sets together had given 4.31 Å and 0.279 there: each half set's own held-out particles test less data than all of them together,
   so a half set with a weak gain keeps a coarser grid or none. Each frame is a single tilt image, which shows a displacement only in its own image plane: the
   part along that tilt's beam is determined only through the field's smoothness over the neighbouring frames, which
   were recorded at other angles, and the prior keeps what remains undetermined small. The arrows of volume_warp.png

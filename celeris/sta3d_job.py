@@ -122,8 +122,8 @@ AUTO_SHIFT_MIN_PX = 4.0     # shift_limit_px "auto" (the default global round): 
                             # the particle's radius, and a global round decides the orientation in its first iterations:
                             # with 4 px per iteration, particles whose true centre lay ~9 px (80 A at 8.68 A/px) from the
                             # pick ended ~140 deg off (EMPIAR-10045, 2,974 ribosomes in 7 tomograms at bin 4, 8.68 A/px,
-                            # against RELION's orientations: within 10 deg 90.4 % with 4 px, 98.2 % with "auto" (14.6 px;
-                            # Dynamo 93.9 %), at +37 % time per global iteration). Local rounds keep their fixed limits.
+                            # against RELION's orientations: within 10 deg 90.3 % with 4 px, 98.2 % with "auto" (14.6 px;
+                            # Dynamo 93.8 %), at +37 % time per global iteration). Local rounds keep their fixed limits.
 SAME_HALF_FRAC = 0.3        # particles of one half set closer than this x the particle's diameter: counted and warned
 AUTO_SEPARATION_FRAC = 0.3  # an "auto" round without a separation_px (its own or the job's): separation at this x the
                             # particle's diameter. EMPIAR-10045 (default rounds, 14.65 px radius: 8.79 px): 337 of 2,974

@@ -45,6 +45,7 @@ abinitio.classify3d (the 3D classes of an ab initio run) is this function with t
 from __future__ import annotations
 
 import math
+import os
 import time
 from dataclasses import dataclass
 from typing import ClassVar
@@ -143,6 +144,39 @@ def kmeans_starts(Z: torch.Tensor, K: int, seed: int, n_starts: int = 8, log=pri
         log(f"[class3d] the variability coordinates have only {degenerate} distinct position(s) for {K} classes: "
             "the starting classes beyond those are not structural differences")
     return lab.to(dev), best_cen
+
+
+VAR_COMPONENTS = 12             # variability start: components computed (variability_components)
+VAR_SKEW_Z = 5.0                # ... a component past the first min(K - 1, 4) is clustered when the skewness of its
+                                # coefficients is above this many standard errors (sqrt(6 / rows))
+
+
+def variability_components(K: int) -> tuple[int, int]:
+    """(components computed, components always clustered) of the variability start for K classes. The first
+    min(K - 1, 4) are always clustered; the start computes VAR_COMPONENTS and clusters the later ones whose
+    coefficients are skewed (|skewness| > VAR_SKEW_Z standard errors). Past the first two or three components the
+    residuals' covariance has many directions of nearly equal variance, and a state held by few particles is one of
+    them, not necessarily among the first K - 1 (EMPIAR-10076, K 5: its 1.8 % state on the 7th of 12 components,
+    skewness -54 standard errors). With the first K - 1 only, that state was split over the other classes in every
+    seed; more components clustered unconditionally put noise directions into the clustering (a simulated 95 / 5
+    set, K 2: components 2 - 12 had |skewness| <= 2.6 standard errors, and with 3 components one seed of three
+    classified at chance). Heterogeneity benchmark cases (records/benchmarks/heterogeneity.md), seeds 0 / 1 / 2,
+    ARI with the first min(K - 1, 4) components -> with this selection: EMPIAR-10076 0.720 / 0.683 / 0.725 -> 0.829 /
+    0.830 / 0.830 (its 1.8 % state: recall 0.03 / 0.94 / 0.01 at precision 0.004 / 0.12 / 0.001 -> 0.91 - 0.92 at
+    0.95 - 0.97); h2 0.788 / 0.794 / 0.794 -> 0.794 / 0.794 / 0.794 (its second component, skewness -31 standard
+    errors, joins); m1, m2, m3, m4, h1 within 0.004 of before (no component added: every later one at most 3.8
+    standard errors); m0 (one state) ARI 0 either way. The threshold is a screen, not a significance test:
+    sqrt(6 / R) is the standard error of the skewness for coefficients of one variance, and each row's coefficient has
+    its own noise. Components without a state passed it on simulated sets with a focus mask (one-state control: z 10.9
+    in one seed of three) and at a real data set's spread of defocus (a 90 / 10 set: one to four components of |z|
+    5.3 - 9.9 in every seed), and on EMPIAR-10076 9 - 12 of the 12 components pass: on real data the start clusters
+    nearly all of the 12 components, and the measurements above (EMPIAR-10076, the held-out sets) are of that start;
+    the classifications there were not worse than with the first components only. With symmetry copies as rows
+    (sym_expand, SymExpand poses) classify clusters the first min(K - 1, 4) only: with the later ones the copies'
+    start moved (D2 test bed, mask + subtract + sym_expand D2, 3 seeds, ARI: o50 0.149 -> 0.131, h15 0.604 -> 0.560). The extra components cost ~1.2 s each per classification on
+    80k particles (RTX PRO 6000), the job classifies three times (all particles and each half set)."""
+    base = max(1, min(K - 1, 4))
+    return max(base, VAR_COMPONENTS), base
 
 
 TIE_NATS = 10.0                 # mixture_starts: a later start must beat k-means' by this much log-likelihood
@@ -286,6 +320,17 @@ class Class3DResult:
     envelope: torch.Tensor | None = None   # the final maps' real-space envelope (soft sphere / helical cylinder, cpu)
 
 
+def copies_loglik(ll: torch.Tensor, marginal: bool) -> tuple:
+    """A class's log-likelihood per row from its copies' (rows, copies) and each row's best copy: the log of the mean of
+    the copies' likelihoods (marginal: the copy a nuisance, each copy equally likely before the data) or the best
+    copy's. Marginal, a row fitting one copy well and the others badly ([0, -100]: -0.69) loses to a class all its
+    copies fit a little worse ([-0.3, -0.3]: -0.3); by the best copy it wins."""
+    v, s = ll.max(1)
+    if marginal and ll.shape[1] > 1:
+        v = torch.logsumexp(ll, 1) - math.log(ll.shape[1])
+    return v, s
+
+
 def report_band(res_a: float, box_a: float, b: int) -> float:
     """The last shell a reported class map keeps: Refine3D's band (refine_particles' insert_kmax: 1.3 x box_a / res + 6
     shells, at most b / 2 - 1), past which its final map's FSC weights are 0. In a tight solvent mask the corrected FSC
@@ -358,9 +403,63 @@ def class_files(job, r: Class3DResult, k: int, report: bool, apix: float, diamet
     return mk, h1, h2, smask, f_c, r_c
 
 
+RELAX_NOT_ASSESSED = ("half-set reproducibility not assessed with relax_sym (classes can sit in different symmetry "
+                      "frames)")
 REPRO_MIN = 0.3           # a class whose difference from the mean correlates less than this between the half sets'
                           # own classifications is not reproduced
 REPRO_MIN_ROWS = 20       # minimum per class within each half set
+
+
+def classes_ended_empty(sizes, n_rows: int, n: int, repro: dict | None = None) -> tuple[list[int], list[str]]:
+    """The classes (1-based) of a finished classification that ended empty or nearly so - under max(20, 1 %) of the
+    rows - and a warning for each: the classification found no state of its own for them. On particles without
+    discrete states (a continuum or one state) the variability start can give K 2 one populated class; the job says
+    so per class, and the half-set record (repro, changed in place) lists them (ended_empty, ended_empty_note)."""
+    K = len(sizes)
+    end_min = max(20, int(math.ceil(0.01 * n_rows)))
+    ended = [k + 1 for k in range(K) if sizes[k] < end_min] if K > 1 else []
+    warns = []
+    for c in ended:
+        nk = int(sizes[c - 1])
+        what = ("ended empty" if nk == 0 else
+                f"ended with {nk:,} {'copies' if n_rows != n else 'particles'} (under {end_min:,})")
+        warns.append(f"class {c} {what}: no {'second state' if K == 2 else 'state of its own'} found in these particles")
+    if repro is not None and ended:
+        repro["ended_empty"] = ended
+        repro["ended_empty_note"] = (f"class{'es' if len(ended) > 1 else ''} {', '.join(map(str, ended))} of the job "
+                                     f"ended empty or under {end_min:,} rows (no state of its own)")
+        if not repro.get("not_assessed"):   # (relax_sym: no half set was classified on its own)
+            repro["ended_empty_note"] += (f"; the half sets classified on their own kept "
+                                          f"{repro.get('classes_half1', 0)} / {repro.get('classes_half2', 0)} classes")
+    return ended, warns
+
+
+def half_class_r(runs, box_a: float, res_a: float, bi: int, sph: torch.Tensor) -> tuple:
+    """half_reproducibility's comparison: runs = per half (classification result with .maps, class shares, live
+    classes); each half's class maps (times sph) less that half's mean, correlated with the other half's on the band
+    to res_a. Returns (C: r of every class pair, half 1 x half 2 - None when a half kept fewer than two classes, also
+    none -, out: the record's start)."""
+    dev = sph.device
+    band = (kgrid3(bi, dev) <= box_a / res_a).float()
+    band[..., 0] *= 0.5 ** 0.5           # (applied to both factors: the kx = 0 column counts once, the others twice)
+    (r0, w0, l0), (r1, w1, l1) = runs
+    out = dict(pairs=[], reproduced=0, classes_half1=len(l0), classes_half2=len(l1))
+    if len(l0) < 2 or len(l1) < 2:
+        return None, out
+    diffs = []
+    for r, w, live in runs:
+        ms = {k: r.maps[k].to(dev) * sph for k in live}
+        mean = sum(float(w[k]) * ms[k] for k in live) / max(sum(float(w[k]) for k in live), 1e-12)
+        diffs.append({k: torch.fft.rfftn(ms[k] - mean) * band for k in live})
+
+    def corr(a, b):
+        nrm = ((a.abs() ** 2).sum().sqrt() * (b.abs() ** 2).sum().sqrt()).clamp_min(1e-30)
+        return float((a.conj() * b).real.sum() / nrm)
+    C = np.zeros((len(l0), len(l1)))
+    for i, k in enumerate(l0):
+        for j, l in enumerate(l1):
+            C[i, j] = corr(diffs[0][k], diffs[1][l])
+    return C, out
 
 
 def half_reproducibility(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, K: int, res_a: float,
@@ -415,6 +514,8 @@ def half_reproducibility(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tenso
         kw_h = kw
         if isinstance(kw.get("subtract"), (list, tuple)):     # each half set subtracts its own consensus
             kw_h = dict(kw, subtract=kw["subtract"][h])
+        if kw.get("particle_key") is not None:                 # (per particle: this half's)
+            kw_h = dict(kw_h, particle_key=torch.as_tensor(kw["particle_key"])[sel])
         # (live False: a check's iterations, FSC curves and sphere resolutions are not the job's history)
         r = classify(clf, idx[sel], A[rsel], t[rsel], K, res_a, rows=rows_h, seed=seed + 1000 + h, final_box=bi,
                      log=quiet, helical=hh, **dict(kw_h, live=False))
@@ -429,24 +530,11 @@ def half_reproducibility(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tenso
     if hel is not None:                     # the part of a filament's box the screw was imposed from
         from .helical import helical_masks
         sph = helical_masks(bi, clf.box_a / bi, hel.outer_a, hel.inner_a, hel.z_percentage, dev)[1]
-    band = (kgrid3(bi, dev) <= clf.box_a / res_a).float()
-    band[..., 0] *= 0.5 ** 0.5           # (applied to both factors: the kx = 0 column counts once, the others twice)
-    diffs = []
-    for r, w, live in runs:
-        ms = {k: r.maps[k].to(dev) * sph for k in live}
-        mean = sum(float(w[k]) * ms[k] for k in live) / max(sum(float(w[k]) for k in live), 1e-12)
-        diffs.append({k: torch.fft.rfftn(ms[k] - mean) * band for k in live})
     (r0, w0, l0), (r1, w1, l1) = runs
-    out = dict(pairs=[], reproduced=0, classes_half1=len(l0), classes_half2=len(l1))
-    if len(l0) < 2 or len(l1) < 2:
+    C, out = half_class_r(runs, clf.box_a, res_a, bi, sph)
+    if C is None:
         log(f"[class3d] the half sets on their own kept {len(l0)} / {len(l1)} classes: no class difference to compare")
         return out
-    C = np.zeros((len(l0), len(l1)))
-    for i, k in enumerate(l0):
-        for j, l in enumerate(l1):
-            a, b = diffs[0][k], diffs[1][l]
-            nrm = ((a.abs() ** 2).sum().sqrt() * (b.abs() ** 2).sum().sqrt()).clamp_min(1e-30)
-            C[i, j] = float((a.conj() * b).real.sum() / nrm)
     ii, jj = linear_sum_assignment(-C)
     pairs = [dict(r=round(float(C[i, j]), 3), share_half1=round(float(w0[l0[i]]), 4),
                   share_half2=round(float(w1[l1[j]]), 4)) for i, j in zip(ii, jj)]
@@ -480,12 +568,14 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
              z0: torch.Tensor | None = None, init: str = "variability", init_maps: list | None = None,
              init_noise: float = 0.05, reg_t: float | None = 4.0, focus: torch.Tensor | None = None,
              subtract: torch.Tensor | None = None, soft: bool = False, priors: bool = True,
-             relax_ops: torch.Tensor | None = None, box: int | None = None, final_box: int | None = None,
+             relax_ops: torch.Tensor | None = None, relax_sum: bool = False, box: int | None = None,
+             final_box: int | None = None,
              min_change: float | None = None, seed: int = 0, anneal: bool | None = None, cross_half: bool = False,
              ll_scale: float | None = None, start_cluster: str = "mixture", var_starts: int = 4, var_probe: int = 3,
              var_res_a: float | None = None, helical=None, loo_folds: int = 0,
              estep_mask: bool = True, init_lowpass: bool = True, diff_filter: bool = False, diff_t: float = 1.0, split_merge: int = 0, split_merge_iters: int = 8,
-             pi_from_z0: bool = False, start_core: float = 0.0, live: bool = True, log=print) -> Class3DResult:
+             pi_from_z0: bool = False, start_core: float = 0.0, copies: bool = False,
+             particle_key: torch.Tensor | None = None, live: bool = True, log=print) -> Class3DResult:
     """3D classification of particles idx (host indices into clf) at fixed poses.
 
     rows: particle (index into idx) of each row (symmetry expansion: every particle several times, with A and t
@@ -505,7 +595,11 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
     self-attraction; the smaller class's reference is noisier). ll_scale: log-likelihood factor (None: the share of the box inside the particles' soft circular mask -
     masked images have that share of independent Fourier coefficients, so the posteriors are calibrated). relax_ops:
     (S, 3, 3) operators of a (pseudo-)symmetry: each row is also tried at A @ R and keeps its best per class (the
-    first reconstruction puts every row at all of them). box: box of the iterations (default: Nyquist just beyond
+    first reconstruction puts every row at all of them). relax_sum (with relax_ops): the copy is a nuisance of the
+    E-step - each class's log-likelihood is the log of the mean of its copies' likelihoods (each copy equally likely
+    before the data), not the best copy's; the reconstruction puts each row at its best copy of its class; the first
+    reconstruction puts every row at its pose as given (copy 1: the start's asymmetry is kept); the variability start
+    works at the poses as given. box: box of the iterations (default: Nyquist just beyond
     res_a); final_box: box of the final maps (default clf.bmax). start_cluster (init "variability"): "mixture"
     (mixture_starts: the classes keep the sizes the coordinates hold) or "kmeans" (equal pieces of a
     unimodal cloud). var_starts / var_probe: each variability component starts from var_starts random directions,
@@ -544,6 +638,10 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
     with the edge of a large state makes a reference partly like the large state, which then gathers more of it every
     iteration. Not a default. START_CORE_MIN keeps the cores of spare classes (more classes than states) from being
     empty.
+    copies: the particles are symmetry copies written as images of their own (a symmetry-expanding Subtract: one
+    image per copy, sharing the original particle's noise) - the variability start as with copies as rows (also
+    when idx repeats an index). particle_key (per particle of idx, e.g. its uid): the physical particle each image is a
+    copy of - the held-out folds and the random half split (half not given) keep one key's images together.
     estep_mask / init_lowpass (RESEARCH): the E-step's images with the alignment circle (default) or as loaded;
     init_maps low-passed to res_a (default) or not.
 
@@ -574,11 +672,18 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
     box_a, diam = clf.box_a, mask_diameter(clf)       # the 3D sphere (the map's envelope, >= the 2D particle mask)
     n, K = len(idx), int(n_classes)
     idx = torch.as_tensor(idx).long().cpu()
+    if rows is None and not copies and len(torch.unique(idx)) < n:
+        copies = True           # (a caller's repeated indices: copies of one image)
     rows = torch.arange(n) if rows is None else torch.as_tensor(rows).long().cpu()
     R = len(rows)
     g = torch.Generator().manual_seed(seed + 7)
-    if half is None:
-        half = torch.randperm(n, generator=g) % 2
+    if half is None:        # (drawn from g: the generator's later draws - random starts - as before)
+        half = fallback_halves(n, particle_key, seed, g)
+    elif particle_key is not None:              # (copies of one particle in one half: the first copy's)
+        half, n_moved = key_halves(half, particle_key)
+        if n_moved:
+            log(f"[class3d] {n_moved:,} images put in the half set of the other copies of their particle (the given "
+                f"halves had split them)")
     half_r = torch.as_tensor(half).long().cpu()[rows].to(dev)
     NF = int(loo_folds or 0)
     if NF == 1 or NF < 0:
@@ -587,7 +692,7 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
         min_change = 0.01 if NF else 0.005
     fold_r = None
     if NF:              # every row of one physical image (symmetry copies, repeated indices) in one fold: they share its noise
-        key_ = idx
+        key_ = idx if particle_key is None else torch.as_tensor(particle_key).long().cpu()
         if helical is not None and getattr(helical, "filament", None) is not None:
             # (filament segments overlap: a filament's segments share noise, so one fold per filament, as the
             # refinement's helical folds)
@@ -691,9 +796,11 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
         2 only, as refine_particles: an |S| x shorter back-projection)."""
         return None if len(ops) > 1 and pad >= 2 and SYM_RESAMPLE else ops
 
-    def backproject(W, classes, b, kmax, pad, gc, first=False, final=False, solve=True, rows_sel=None):
+    def backproject(W, classes, b, kmax, pad, gc, first=False, final=False, solve=True, rows_sel=None, sb=None):
         """Half reconstructions (num / den accumulated, then solved) of these classes from weights W (R, K). solve
-        False: the accumulators, not solved. rows_sel: only these rows (index tensor, ascending)."""
+        False: the accumulators, not solved. rows_sel: only these rows (index tensor, ascending). sb: the copy of
+        each row per class (relax_ops; default the current s_best)."""
+        sb = s_best if sb is None else sb
         vols = {k: [Volume(b, dev, pad=pad, grid_correct=gc, spectrum=False) for _ in (0, 1)] for k in classes}
         ops_i = ins_ops(pad)
         fyy, fxx = freqs(b, dev)
@@ -717,12 +824,13 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
                     if not len(sel):
                         continue
                     ww = w[sel][:, None, None]
-                    if first and S > 1:     # every row at all its related poses, so no copy is favoured at the start
+                    if first and S > 1 and not relax_sum:   # every row at all its related poses, so no copy is
+                                                            # favoured at the start
                         Ain = (A[sld][sel][:, None] @ X[None]).reshape(-1, 3, 3)
                         vols[k][h].insert((xc[sel] * ww / S).repeat_interleave(S, 0),
                                           (c2[sel] * ww / S).repeat_interleave(S, 0), Ain, kmax=kmax, ops=ops_i)
                     else:
-                        Ain = A[sld][sel] if S == 1 else A[sld][sel] @ X[s_best[sld][sel, k]]
+                        Ain = A[sld][sel] if S == 1 else A[sld][sel] @ X[sb[sld][sel, k]]
                         vols[k][h].insert(xc[sel] * ww, c2[sel] * ww, Ain, kmax=kmax, ops=ops_i)
         if not solve:
             return vols
@@ -758,6 +866,9 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
             # a fold taken out of a class's sums: where (nearly) all of a voxel's weight was the fold's, the float32
             # difference is rounding (weight <= 0, or ~1e-7 / ~1e-7): that voxel holds nothing
             d_ = v.acc[:, 2]
+            if DIAG is not None:        # (research) the share of voxels a fold took more weight from than they held
+                DIAG.setdefault("fold_negative", []).append(
+                    float((d_ < -1e-3 * float(d_.abs().max().clamp_min(1e-30))).float().mean()))
             v.acc[d_ <= 1e-5 * float(d_.abs().max().clamp_min(1e-30))] = 0
         v._open = False
         if sym_ and ins_ops(pad_e) is None:
@@ -875,7 +986,8 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
             refs[k] = [r_, r_]
         del mean_all
         if NF:
-            fold_ctx = dict(W=W.clone(), first=first, accs=accs_s, hv=hv_s, pw=pw, compose=compose, put=put, get=get,
+            # (sb: the copies the accumulators were made at - the E-steps move s_best before a fold is taken out)
+            fold_ctx = dict(W=W.clone(), sb=s_best.clone() if S > 1 else None, first=first, accs=accs_s, hv=hv_s, pw=pw, compose=compose, put=put, get=get,
                             Mh=[put(m) for m in Mh] if diff_filter else None, per=3 * acc_b + 3 * ft_b)
         del Mh
         return refs, res
@@ -888,7 +1000,8 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
         Kl = list(range(K))
         lo_ft, mean_num = {}, [None, None]
         for grp in _groups(K, c["per"], 0.5 * _free(dev)):
-            out_ = backproject(c["W"], grp, be, be / 2 - 1, pad_e, False, c["first"], solve=False, rows_sel=sel)
+            out_ = backproject(c["W"], grp, be, be / 2 - 1, pad_e, False, c["first"], solve=False, rows_sel=sel,
+                               sb=c["sb"])
             for k in grp:
                 for h in (0, 1):
                     v = solved([(c["accs"][k][h], 1.0), (acc_of(out_[k][h]), -1.0)])
@@ -939,7 +1052,7 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
             del vols
         return refs, res
 
-    def variability_labels(n_comp: int, n_it: int = 10) -> torch.Tensor:
+    def variability_labels(n_comp: int, n_base: int, n_it: int = 10) -> torch.Tensor:
         """Starting labels from the main directions of variability: every row's residual against the consensus
         (scaled per row), r_i = x_i - s_i CTF P_C, and components D found one at a time by a power iteration on the
         debiased covariance of the whitened residuals (power: the second-moment operator without its diagonal,
@@ -949,7 +1062,8 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
         difference all particles share, where EM from random subsets has to amplify noise first: 30/70 mixture at
         noise 5, 3 seeds: 0.54-0.85 from random subsets, see tests/test_class3d.py. The residuals are computed once
         (band only, fp16) and deflated by each component as it is found, so the images are read twice whatever
-        n_comp and n_it."""
+        n_comp and n_it. The first n_base components are always clustered; the others (to n_comp) only when their
+        coefficients are skewed (variability_components)."""
         # var_res_a coarser than res_a: the components see the frequencies to var_res_a only, so the start works at
         # its own small box (Nyquist just beyond var_res_a, as be is for res_a): the same frequencies on the same
         # Fourier grid (a volume's grid step is 1 / (pad box_a) at any box), only the real-space masks are sampled
@@ -1094,7 +1208,7 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
                 V.set_real(Dr * rmask_v)
                 V.filter_shells(filt)
                 Dr = V.real() * rmask_v
-                for Q in [Cr] + [q.real() for q in comps]:
+                for Q in [Cr] + comps:
                     Dr = Dr - (Dr * Q).sum() / (Q * Q).sum().clamp_min(1e-30) * Q
                 Dr = Dr / Dr.norm().clamp_min(1e-30)
                 D = Volume(bv, dev)
@@ -1159,10 +1273,23 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
             if len(lams) > 1:
                 log(f"[class3d] variability component {c + 1}: {len(lams)} starts, variance beyond the noise after {n_probe} "
                     f"passes " + " / ".join(f"{l_:.4g}" for l_ in lams) + f" -> {lam:.4g}")
-            comps.append(D)
+            comps.append(D.real())              # (real maps: only these are used, by the Gram-Schmidt step)
             sd = float(coef[:, c].std())
             log(f"[class3d] variability component {c + 1}: coefficient spread {sd:.3g} ({since(t0):.1f}s)")
         del store, ctf_keep                         # (free the GPU before the clustering)
+        if n_comp > n_base:
+            # the components past the first n_base are clustered only when their coefficients are skewed: a state
+            # held by few particles puts its rows on one side of the coefficients' centre, while a direction without a
+            # state is close to symmetric. A screen, not a test: sqrt(6 / R) is the standard error for coefficients of
+            # one variance, and each row's has its own noise (CTF, view), so some components without a state pass it
+            # (on real data most of them: variability_components)
+            cz = coef - coef.mean(0)
+            sk = (cz ** 3).mean(0) / (cz ** 2).mean(0).clamp_min(1e-30) ** 1.5 / math.sqrt(6.0 / R)
+            keep = list(range(n_base)) + [c for c in range(n_base, n_comp) if abs(float(sk[c])) > VAR_SKEW_Z]
+            log(f"[class3d] variability components clustered: {len(keep)} of {n_comp} (skewness / its standard "
+                f"error " + " ".join(f"{float(v):.1f}" for v in sk) + f"; past the first {n_base}: above "
+                f"{VAR_SKEW_Z:g})")
+            coef, prec = coef[:, keep].contiguous(), prec[:, keep].contiguous()
         sd_ = coef.std(0).clamp_min(1e-12)
         Z = coef / sd_
         classify.last_components = dict(coef=coef.cpu(), prec=prec.cpu())             # (diagnostics, tests)
@@ -1195,10 +1322,16 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
 
     # ---- starting references
     if anneal is None:
-        anneal = z0 is None and (init_maps is not None or init != "variability" or S > 1)
+        anneal = z0 is None and (init_maps is not None or init != "variability" or (S > 1 and not relax_sum))
     start_w = [None]                    # start_core: per row 1 / 0, in / out of the first reconstruction
-    if init_maps is None and z0 is None and init == "variability" and K > 1 and S == 1:
-        z0 = variability_labels(min(K - 1, 4))
+    if init_maps is None and z0 is None and init == "variability" and K > 1 and (S == 1 or relax_sum):
+        # symmetry copies as rows (sym_expand, SymExpand poses) or as images (copies): the first min(K - 1, 4)
+        # components only. A copy shares
+        # its image's noise with the particle's other copies, so the skewness screen over rows passes components
+        # without a state, and the later components moved the copies' start (D2 test bed, mask + subtract +
+        # sym_expand, 3 seeds: o50 0.149 -> 0.131, h15 0.604 -> 0.560 with them; o20 / d10 -0.005)
+        nc_, nb_ = variability_components(K)
+        z0 = variability_labels(nc_ if R == n and not copies else nb_, nb_)
         log(f"[class3d] starting labels from the variability components: {torch.bincount(z0, minlength=K).tolist()}")
         if start_w[0] is not None:
             core_n = torch.bincount(z0[start_w[0] > 0], minlength=K).tolist()
@@ -1250,7 +1383,14 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
         fit = torch.empty(R, device=dev)
         rp = torch.zeros(nsh, device=dev)
         rc = torch.zeros(nsh, device=dev)
-        B = int(max(16, min(8192, 0.25 * _free(dev) / (S * Fb * 8 * (6 + (Vsub is not None))))))
+        per_row = S * Fb * 8 * (6 + (Vsub is not None))
+        B = int(max(16, min(8192, 0.25 * _free(dev) / per_row)))
+        if S > 1 and relax_sum:         # (relax_sym: the budget bounds the batch; no row of S copies past it)
+            B = int(min(8192, 0.25 * _free(dev) // per_row))
+            if B < 1:
+                raise ValueError(f"relaxed symmetry: one particle at its {S} symmetry copies needs "
+                                 f"{per_row / 1e9:.2f} GB in the E-step, more than a quarter of the GPU's free memory: "
+                                 f"use a coarser res_a or a smaller group")
 
         def run_rows(rsel, refs_):
             n_sel = R if rsel is None else len(rsel)
@@ -1305,7 +1445,7 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
                         d2 = xx_ - 2 * a_ * cr_ + a_ * a_ * pw_
                     else:
                         d2 = ((xs - mdl).abs() ** 2 * isig).sum(-1)                    # (nb, S)
-                    v, s = (-ll_scale * d2).max(1)
+                    v, s = copies_loglik(-ll_scale * d2, relax_sum)
                     ll[sld, k] = v
                     if DIAG is not None and sigma2 is not None:   # (research) the terms at the best copy
                         rows_ = torch.arange(sl.start, sl.stop) if rsel is None else sl.cpu()
@@ -1344,7 +1484,7 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
     _, _, sigma2 = estep(refs, None)
     history = []
     T0, T, converged, it = None, 1.0, False, 0
-    z_prev = None
+    z_prev = c_prev = None
     fit = torch.zeros(R, device=dev)
     ll = torch.zeros((R, K), device=dev)
     for it in range(1, n_iter + 1):
@@ -1367,6 +1507,10 @@ def classify(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, n_classes
             pi = (W.mean(0) + 1e-4 / K)
             pi = pi / pi.sum()
         moved = float((z != z_prev).float().mean()) if z_prev is not None else 1.0
+        if S > 1 and relax_sum:         # the copy a row is reconstructed at moves too
+            if z_prev is not None:
+                moved = moved_share(z, z_prev, s_best, c_prev, W)
+            c_prev = s_best.clone()
         z_prev = z
         pops = torch.bincount(z, minlength=K).tolist()
         mp = float(post.max(1).values.mean())
@@ -1462,8 +1606,9 @@ def _split_merge(args: dict, log) -> Class3DResult:
 
     def run(**over):
         a_ = dict(args, **over)
+        A_ = a_.pop("poses_", A)            # (relax_ops: the poses at each row's chosen copy, so a move keeps them)
         try:
-            return classify(clf, idx, A, t, a_.pop("n_classes", K), res_a, split_merge=0, log=log, **a_)
+            return classify(clf, idx, A_, t, a_.pop("n_classes", K), res_a, split_merge=0, log=log, **a_)
         finally:
             classify.on_iteration = hook
 
@@ -1480,8 +1625,8 @@ def _split_merge_moves(run, cv, clf, idx, A, t, K, res_a, args, n_moves, log, sm
     best = run()
     n = len(idx)
     half = args.get("half")
-    if half is None:
-        half = torch.randperm(n, generator=torch.Generator().manual_seed(int(args.get("seed", 0)) + 7)) % 2
+    if half is None:                    # (as classify draws them: by particle for copies written as images)
+        half = fallback_halves(n, args.get("particle_key"), int(args.get("seed", 0)))
     half = torch.as_tensor(half).long().cpu()
     moves = []
     for mv in range(n_moves):
@@ -1500,11 +1645,15 @@ def _split_merge_moves(run, cv, clf, idx, A, t, K, res_a, args, n_moves, log, sm
             if c in (a, b) or len(sel) < max(100, 0.01 * n):
                 continue
             classify.last_components = None
-            sub = classify(clf, torch.as_tensor(idx)[sel], A[sel], t[sel], 2, res_a, split_merge=0, half=half[sel],
+            sub = classify(clf, torch.as_tensor(idx)[sel], best.A[sel], t[sel], 2, res_a, split_merge=0, half=half[sel],
                            n_iter=5, seed=int(args.get("seed", 0)) + 31 + c, var_res_a=args.get("var_res_a"),
                            reg_t=args.get("reg_t", 4.0), loo_folds=args.get("loo_folds", 0),
                            diff_filter=args.get("diff_filter", False), focus=args.get("focus"),
                            subtract=args.get("subtract"), sym=args.get("sym", "C1"), priors=args.get("priors", True),
+                           relax_ops=args.get("relax_ops"), relax_sum=args.get("relax_sum", False),
+                           copies=args.get("copies", False),
+                           particle_key=None if args.get("particle_key") is None else
+                           torch.as_tensor(args.get("particle_key"))[sel],
                            final_box=min(2 * math.ceil(clf.box_a / res_a + 6), int(args.get("final_box") or clf.bmax)),
                            live=False, log=lambda *x: None)
             mix = (getattr(classify, "last_components", None) or {}).get("mixture") or {}
@@ -1520,7 +1669,7 @@ def _split_merge_moves(run, cv, clf, idx, A, t, K, res_a, args, n_moves, log, sm
         z2[sel[zs == 1]] = b
         log(f"[class3d] split / merge {mv + 1}: classes {a + 1} + {b + 1} merged ({int(cnt[a])} + {int(cnt[b])}), class "
             f"{c + 1} ({int(cnt[c])}) split {int((zs == 0).sum())} / {int((zs == 1).sum())} (its mixture gain {g_:.0f})")
-        r2 = run(z0=z2, n_iter=min(int(args.get("n_iter", 25)), sm_iters))
+        r2 = run(z0=z2, n_iter=min(int(args.get("n_iter", 25)), sm_iters), poses_=best.A)
         d_ = cv(r2) - cv(best)
         keep = d_ > 0
         moves.append(dict(merged=[a + 1, b + 1], split=c + 1, split_gain=round(g_, 1), cv_change=round(d_, 1), kept=keep))
@@ -1603,6 +1752,12 @@ class Class3DSettings:
                                     # kept only when the particles fit better held out. 0: none
     soft: bool = False              # soft: every particle in every class weighted by its posterior; hard: in
                                     # its best class only (posteriors are written either way)
+    relax_sym: str = ""             # a pseudo-symmetry of the particle, the user's choice (e.g. "D2", "C4"): each particle
+                                    # is compared with every class at each of its symmetry-related poses and the copy
+                                    # is marginalised (the mean of the copies' likelihoods), the class maps stay C1 -
+                                    # for a symmetric particle whose state is asymmetric (one bound partner, one subunit
+                                    # changed) when the consensus was refined with the symmetry or puts the state at a
+                                    # random copy. Not with sym_expand (that classifies every copy on its own)
     class_priors: str = "auto"      # the classes' populations as priors in the E-step (updated every iteration): "on";
                                     # "off": every class equally likely before the data; "auto": off for symmetry
                                     # copies (SymExpand poses, sym_expand), on otherwise. Copies of a partner at one of
@@ -1691,6 +1846,272 @@ def sym_expand_hint(mask, sym_expand, sym, poses_sym, poses_type=""):
 def check_class3d(s) -> None:
     """Class3D's settings-only refusals checked here (class3d_job)."""
     use_priors(s.class_priors, False)
+    if relax_on(s):
+        symmetry_ops(s.relax_sym)           # (an unknown group raises here, at make)
+        if str(s.sym_expand or "").strip():
+            raise ValueError("relax_sym and sym_expand do not go together: relax_sym marginalises the copy of each "
+                             "particle, sym_expand classifies every copy on its own")
+        if float(s.helical_rise_a or 0) > 0:
+            raise ValueError("relax_sym: not with helical classes")
+        if str(s.sym or "C1").strip().upper() != "C1":
+            raise ValueError("relax_sym keeps the class maps in C1: set sym to C1 (the copies of the stated symmetry are "
+                             "compared, not imposed)")
+
+
+def turned_anchor(poses: dict, A_in: torch.Tensor, A_out: torch.Tensor, ops: torch.Tensor) -> dict:
+    """relax_sym: each row's LocalRefine anchor turned by the symmetry operator its pose was turned by (A_out = A_in
+    S): anchor -> anchor S, so a LocalRefine of the classes centres its prior on the copy the particle was given."""
+    from .abinitio import euler_to_matrix, matrix_to_euler
+    rel = A_in.float().transpose(1, 2) @ A_out.float()
+    k_ = torch.stack([(rel - S_).abs().amax((1, 2)) for S_ in ops.float()], 1).argmin(1)
+    An = euler_to_matrix(torch.as_tensor(poses["anchor_rot"]), torch.as_tensor(poses["anchor_tilt"]),
+                         torch.as_tensor(poses["anchor_psi"])).float() @ ops.float()[k_]
+    r_, t_, p_ = matrix_to_euler(An)
+    return dict(anchor_rot=r_.numpy().astype(np.float32), anchor_tilt=t_.numpy().astype(np.float32),
+                anchor_psi=p_.numpy().astype(np.float32))
+
+
+def pd_codes(col) -> np.ndarray:
+    """Integer codes of a column's values (equal values, equal codes)."""
+    return np.unique(np.asarray(col), return_inverse=True)[1].astype(np.int64)
+
+
+def relax_region_refusal(project, qj, pj, rf, ops: torch.Tensor, apix: float, group: str) -> str | None:
+    """Why relax_sym cannot classify these images, or None: they are in a re-centred region's frame (rf: re-centred
+    now; or the poses / particles already in a region's frame, frames.frame_of - recentred_frame gives None for
+    those). Copy S of such an image needs the shift t + (A S c)_xy about the region's centre c, in the frame the
+    operators are given in; a region frame records c in the consensus frame and not how a later refinement turned the
+    poses, so no region frame is taken (even with c on an axis of the group in the consensus frame)."""
+    from .frames import frame_of
+    where_ = rf.describe() if rf is not None else None
+    if where_ is None:
+        for j_ in (qj, pj):
+            f_ = frame_of(project, j_) if j_ is not None else None
+            if f_ and f_.get("centre_a") is not None:
+                where_ = "({:.1f}, {:.1f}, {:.1f}) A".format(*[float(x) for x in f_["centre_a"]])
+                break
+    if where_ is None:
+        return None
+    return (f"relax_sym: {qj.name}'s images are in the frame of a region re-centred at {where_}: the {group.upper()} "
+            f"copies of a re-centred image need shifts of their own; classify the whole particle's images, or this "
+            f"region with sym_expand")
+
+
+def fallback_halves(n: int, particle_key, seed: int, g=None) -> torch.Tensor:
+    """classify's random half split when none is given: drawn from g (classify's generator, seed + 7, which its later
+    draws continue - a new generator here made the random start equal the halves), or from a new one seeded so (the
+    split / merge probes, which repeat classify's first draw); per particle of particle_key (copies written as images
+    in one half), else per row (randperm(n) % 2, as before)."""
+    if g is None:
+        g = torch.Generator().manual_seed(int(seed) + 7)
+    if particle_key is None:
+        return torch.randperm(n, generator=g) % 2
+    u_, inv_ = torch.unique(torch.as_tensor(particle_key).long().cpu(), return_inverse=True)
+    return (torch.randperm(len(u_), generator=g) % 2)[inv_]
+
+
+def copies_halves(half, key, seed: int) -> tuple:
+    """The poses' halves (n,) for images that are copies of particles (key): each particle's copies in its first
+    copy's half; when that leaves one half set empty, a random split by particle (seed + 1). Returns (halves as numpy,
+    the validation rule - "copies_redone" / "copies_resplit" - or None when nothing moved, images moved). Copies of
+    one particle only: ValueError (no two half sets)."""
+    n_key = len(torch.unique(torch.as_tensor(np.asarray(key)).long()))
+    if n_key < 2:
+        raise ValueError(f"these {len(np.asarray(key))} images are symmetry copies of {n_key} particle: two half sets "
+                         f"need two particles")
+    h_, moved = key_halves(half, key)
+    h_ = h_.numpy()
+    if not moved:
+        return h_, None, 0
+    if len(np.unique(h_)) < 2:
+        u_, inv_ = torch.unique(torch.as_tensor(np.asarray(key)).long(), return_inverse=True)
+        if len(u_) < 2:
+            raise ValueError(f"these {len(h_)} images are symmetry copies of {len(u_)} particle: two half sets need two "
+                             f"particles")
+        h_ = ((torch.randperm(len(u_), generator=torch.Generator().manual_seed(int(seed) + 1)) % 2)[inv_]).numpy()
+        return h_, "copies_resplit", moved
+    return h_, "copies_redone", moved
+
+
+def key_halves(half, key) -> tuple:
+    """Halves (n,) with every image of one key (a particle's copies) in the half of its first image; (halves, number
+    of images moved)."""
+    h_ = torch.as_tensor(np.asarray(half)).long().cpu()
+    k_ = torch.as_tensor(np.asarray(key)).long().cpu()
+    u_, inv_ = torch.unique(k_, return_inverse=True)
+    first = torch.full((len(u_),), len(k_), dtype=torch.long)
+    first.scatter_reduce_(0, inv_, torch.arange(len(k_)), reduce="amin", include_self=True)
+    want = h_[first[inv_]]
+    return want, int((want != h_).sum())
+
+
+def moved_share(z, z_prev, sb, sb_prev, W) -> float:
+    """relax_sym's convergence measure: per row the larger of a class change (1) and the weight W (its reconstruction
+    weights: one-hot when hard, the posteriors when soft) of the classes whose chosen copy moved; the mean over rows.
+    A diffuse soft row whose copies all move counts fully however its weight is spread."""
+    cls_ = (z != z_prev).float()
+    copy_ = ((sb != sb_prev).float() * W).sum(1)
+    return float(torch.maximum(cls_, copy_).mean())
+
+
+def relax_on(s) -> bool:
+    """relax_sym names a group above C1."""
+    return str(getattr(s, "relax_sym", "") or "").strip().upper() not in ("", "C1")
+
+
+def _job_ids(v) -> list:
+    """Job ids a setting value names: an int, "N" or "N:k", a Job, or a list of them."""
+    out = []
+    for x_ in (v if isinstance(v, (list, tuple)) else [v]):
+        if isinstance(x_, bool) or x_ is None or (isinstance(x_, str) and x_ == ""):
+            continue
+        if not isinstance(x_, (int, str)) and isinstance(getattr(x_, "id", None), int):
+            out.append(int(x_.id))              # (a Job object: class3d_job is called with them)
+            continue
+        head_ = str(x_).strip().split(":")[0]
+        if head_.isdigit():
+            out.append(int(head_))
+    return out
+
+
+def referenced_jobs(project, j, reg=None) -> list:
+    """Every job a job refers to: its catalog inputs, and the jobs named by its type's inputs (JobSpec.inputs: a
+    refinement's particles / poses / reference, Sharpen's refine, VolumeTools' map ...) and by its settings that name
+    jobs (uimeta job_types: masks, references ...). Generic over job types, no per-type list. Other parameters are not
+    read as jobs: some are counts (a Select's particles), and a job's run-time records (VolumeTools' particles /
+    aligned_to / poses_from) name jobs behind its inputs."""
+    from .jobinputs_core import _reg
+    from .uimeta import TYPES
+    reg = reg or _reg()
+    spec = reg.get(j.type)
+    named = {i_.name for i_ in (spec.inputs if spec is not None else ())}
+    named |= {k for k, e in TYPES.get(j.type, {}).get("fields", {}).items() if e.get("job_types")}
+    out = [int(x) for x in (j.inputs or []) if str(x).lstrip("-").isdigit()]
+    for k in named:
+        out += _job_ids((j.params or {}).get(k))
+    return list(dict.fromkeys(out))
+
+
+def _expanding(project, j_, sm=None) -> bool:
+    """A job whose rows are symmetry copies of particles: SymExpand, SubParticles (a part's copies, each its own
+    image), a job expanding its own (sym_expand: Subtract, Class3D), images imported with copy numbers
+    (ImportParticles: imported_copies). A revert keeps copies only with copies "all" (its summary's count)."""
+    p_ = j_.params or {}
+    if j_.type in ("SymExpand", "SubParticles") or int(p_.get("imported_copies") or 0) > 0:
+        return True
+    if j_.type == "Subtract" and p_.get("revert"):
+        sm = sm if sm is not None else (project.summary_of(j_) or {}) if j_.status == "finished" else {}
+        return int(sm.get("copies") or 1) > 1
+    return str(p_.get("sym_expand") or "").strip().upper() not in ("", "C1")
+
+
+def _recentred(project, j_, sm=None) -> bool:
+    """A job whose images are re-centred off the particle's centre: a re-centring Subtract (finished: its summary;
+    queued: its settings; never a revert - it restores the original images and frame) or SubParticles."""
+    if j_.type == "SubParticles":
+        return True
+    if j_.type != "Subtract" or (j_.params or {}).get("revert"):
+        return False
+    if j_.status == "finished":
+        sm = sm if sm is not None else (project.summary_of(j_) or {})
+        return bool(sm.get("recentred")) and sm.get("mask_centre_a") is not None
+    return bool((j_.params or {}).get("recentre", True))
+
+
+def relax_input_refusal(project, particles, poses, s) -> str | None:
+    """Why relax_sym cannot run on these inputs, or None - only from direct evidence about the particles and poses
+    it will use (the two jobs themselves; at make, in check_job, on an edit and at run time): their rows are symmetry
+    copies (a SymExpand / SubParticles job, a job expanding its own copies, a copy column in its table, imported copy
+    numbers), their images are re-centred (a re-centring Subtract, SubParticles), or the poses are in a re-centred
+    region's frame (frames.frame_of). relax_sym compares each whole particle at its copies, once, about its own
+    centre. Jobs further up the chain only warn (relax_ancestry_warning): the chain cannot be followed to the end in
+    every case (exports and imports, joins), and a revert restores the original frame. The run checks the rows it
+    loads again (copies, repeated uids)."""
+    if not relax_on(s):
+        return None
+    from .frames import frame_of
+    for role_, ref_ in (("particles", particles), ("poses", poses)):
+        for r_ in (_job_ids(ref_) if ref_ not in (None, "", "none") else []):
+            try:
+                j_ = project.job(r_)
+            except (KeyError, ValueError):
+                continue
+            why_ = None
+            if _expanding(project, j_):
+                why_ = f"{j_.name}'s rows are symmetry copies of the particles"
+            elif _recentred(project, j_):
+                why_ = f"{j_.name}'s images are re-centred on a region"
+            else:
+                f_ = frame_of(project, j_)
+                if f_ and f_.get("centre_a") is not None:
+                    why_ = f"{j_.name} is in a re-centred region's frame"
+                else:
+                    try:
+                        if "copy" in list(project.table(j_, "particles").columns):
+                            why_ = f"{j_.name}'s rows are symmetry copies of the particles (a copy column)"
+                    except Exception:       # noqa: BLE001 - a job without a particle table
+                        pass
+            if why_:
+                return (f"relax_sym takes each whole particle once at its own centre: {why_} - use the particles "
+                        f"and poses before the expansion or re-centring (a region: sym_expand)")
+    return None
+
+
+RELAX_ANCESTRY_WARNING = ("an ancestor was re-centred / symmetry-expanded ({}): relax_sym assumes images centred on "
+                          "the particle and one row per particle")
+
+
+def _summary(project, j_) -> dict:
+    """A job's summary from its folder (no second catalog lookup: Project.summary_of looks the job up again)."""
+    f_, p_ = getattr(project, "_summary_file", None), getattr(j_, "path", None)
+    if callable(f_) and isinstance(p_, str) and p_:
+        import os
+        return f_(os.path.join(p_, "summary.json")) or {}
+    return project.summary_of(j_) or {}
+
+
+def relax_ancestry_warning(project, particles, poses) -> str | None:
+    """The warning when a job up the particles' or the poses' references (referenced_jobs, both roots in one walk,
+    each job visited once) re-centred or symmetry-expanded the images, or put them in a region's frame (its summary's
+    frame record), or None. A revert restores the original images and frame: only its source is followed from it.
+    A warning, not a refusal (the run goes on): such a chain may have come back to whole, centred particles."""
+    from .jobinputs_core import _reg
+    reg = _reg()
+    roots = [r_ for ref_ in (particles, poses) if ref_ not in (None, "", "none") for r_ in _job_ids(ref_)]
+    seen, todo, found = set(roots), [], []
+    for r_ in roots:
+        try:
+            j_ = project.job(r_)
+        except (KeyError, ValueError):
+            continue
+        todo += ([int(x) for x in _job_ids((j_.params or {}).get("source"))]
+                 if j_.type == "Subtract" and (j_.params or {}).get("revert") else referenced_jobs(project, j_, reg))
+    batch_ = getattr(project, "batch", None)
+    import contextlib
+    with (batch_() if callable(batch_) else contextlib.nullcontext()):
+        while todo and len(found) < 3:
+            r_ = todo.pop(0)
+            if r_ in seen:
+                continue
+            seen.add(r_)
+            try:
+                j_ = project.job(r_)
+            except (KeyError, ValueError):
+                continue
+            try:
+                sm = _summary(project, j_) if j_.status == "finished" else {}
+            except (OSError, ValueError):
+                sm = {}
+            f_ = sm.get("frame") if isinstance(sm.get("frame"), dict) else {}
+            if _expanding(project, j_, sm) or _recentred(project, j_, sm) or \
+                    (f_.get("kind") == "region" and f_.get("centre_a") is not None):
+                found.append(j_.name)
+            if j_.type == "Subtract" and (j_.params or {}).get("revert"):
+                nxt = _job_ids((j_.params or {}).get("source"))
+            else:
+                nxt = referenced_jobs(project, j_, reg)
+            todo += [x for x in nxt if x not in seen]
+    return RELAX_ANCESTRY_WARNING.format(", ".join(found)) if found else None
 
 
 def class3d_job(project, particles, poses, reference, s: Class3DSettings, label: str = ""):
@@ -1702,6 +2123,8 @@ def class3d_job(project, particles, poses, reference, s: Class3DSettings, label:
     if s.n_classes < 1:
         raise ValueError("n_classes must be at least 1")
     check_class3d(s)
+    if why := relax_input_refusal(project, particles, poses, s):
+        raise ValueError(why)
     if s.init not in ("variability", "random", "consensus"):
         raise ValueError(f"init must be 'variability', 'random' or 'consensus', not {s.init!r}")
     if int(s.loo_folds or 0) == 1 or int(s.loo_folds or 0) < 0:
@@ -1896,7 +2319,8 @@ def run_class3d(project, job, log=print) -> dict:
             else rf.mask(project, s.mask, like=like_)
         log(f"[class3d] focus mask {s.mask}: {float((focus > 0.5).float().mean()) * 100:.1f}% of the box")
     from .symalign import applied_sym
-    expand_hint = sym_expand_hint(s.mask, s.sym_expand, s.sym, applied_sym(project, qj, "") or None, qj.type)
+    expand_hint = sym_expand_hint(s.mask, s.sym_expand or (s.relax_sym if relax_on(s) else ""), s.sym, applied_sym(project, qj, "") or None,
+                                  qj.type)
     if expand_hint:
         log(f"[class3d] note: {expand_hint}")
     cons = None
@@ -1927,6 +2351,45 @@ def run_class3d(project, job, log=print) -> dict:
     elif pre_expanded:
         log(f"[class3d] {len(img):,} symmetry copies of {n:,} particles ({qj.name})")
     copies = bool(pre_expanded or "celCopy" in src.parts or (s.sym_expand and len(A_r) > n))
+    # images that are copies of fewer particles (a symmetry-expanding Subtract's: a celCopy column, or a uid repeated)
+    # share those particles' noise: the variability start as with copies as rows
+    image_copies = rows is None and bool("celCopy" in src.parts or
+                                         ("celUid" in src.parts and src.parts["celUid"].duplicated().any()))
+    # (such images keep their particle together: one held-out fold, one half when the poses carry none)
+    pkey = torch.as_tensor(pd_codes(src.parts["celUid"])) if image_copies and "celUid" in src.parts else None
+    if pkey is not None and len(torch.unique(pkey)) < 2:
+        raise ValueError(f"3D classification needs at least 2 particles: these {len(pkey)} images are symmetry copies "
+                         f"of {len(torch.unique(pkey))} particle")
+    if pkey is not None and not poses_halves:
+        u_, inv_ = torch.unique(pkey, return_inverse=True)
+        half = ((torch.randperm(len(u_), generator=torch.Generator().manual_seed(s.seed + 1)) % 2)[inv_]).numpy()
+    elif pkey is not None:              # given halves that split a particle's copies: the first copy's half for all
+        half, rule_, n_moved_ = copies_halves(half, pkey, s.seed)
+        if rule_:
+            log(f"[class3d] the poses' half sets split the copies of a particle ({n_moved_:,} images): "
+                + ("split again at random by particle" if rule_ == "copies_resplit" else
+                   "each particle's copies put in its first copy's half set"))
+            # (the poses' halves are no longer the split: no consensus half maps of it, and the record says so)
+            poses_halves = False
+            vh = dict(vh or {}, rule=rule_)
+    relax, relax_warn = None, None
+    if relax_on(s):
+        check_class3d(s)
+        if why := relax_input_refusal(project, pj.id, qj.id, s):        # (as at make: the inputs may have changed)
+            raise ValueError(why)
+        relax_warn = relax_ancestry_warning(project, pj.id, qj.id)
+        if relax_warn:
+            log(f"[class3d] warning: {relax_warn}")
+        if s.sym_expand or pre_expanded or image_copies:
+            raise ValueError("relax_sym takes each particle once: these poses or images are symmetry copies (sym_expand, "
+                             "a SymExpand job, a symmetry-expanding Subtract) - relax_sym compares each particle at its "
+                             "copies and gives it one class")
+        relax = symmetry_ops(s.relax_sym).float()
+        if why := relax_region_refusal(project, qj, pj, rf, relax, apix, s.relax_sym):
+            raise ValueError(why)
+        log(f"[class3d] relaxed symmetry {s.relax_sym.upper()}: each particle at its {len(relax)} symmetry-related "
+            f"poses, the copy marginalised; class maps in C1")
+    rx = dict(relax_ops=relax, relax_sum=True) if relax is not None else {}
     priors = use_priors(s.class_priors, copies)
     if not priors:
         log("[class3d] class priors held equal" + (" (symmetry copies)" if copies else ""))
@@ -1951,14 +2414,21 @@ def run_class3d(project, job, log=print) -> dict:
     r = classify(clf, idx, A_r, t_r, K, s.res_a, rows=rows, half=torch.as_tensor(half), sym=s.sym, n_iter=s.n_iter,
                  init=s.init, init_maps=[cons] * K if s.init == "consensus" else None, reg_t=s.reg_t, focus=focus,
                  subtract=cons if (focus is not None and s.subtract) else None, soft=s.soft, final_box=b, priors=priors,
-                 seed=s.seed, var_res_a=s.var_res_a or None, helical=hel, **loo_args(s, focus, rows), log=log)
+                 seed=s.seed, var_res_a=s.var_res_a or None, helical=hel, copies=image_copies, particle_key=pkey, **rx,
+                 **loo_args(s, focus, rows), log=log)
     seconds = time.perf_counter() - t0
     mix = (getattr(classify, "last_components", None) or {}).get("mixture")     # (this run's start, read before
     repro = None                                                                  # the half-set runs replace it)
     repro_skipped = None
-    if not s.check_halves and K > 1:
+    if not s.check_halves and K > 1 and relax is None:
         repro_skipped = "check_halves is off: whether the classes come back from each half set alone was not tested"
-    if s.check_halves and K > 1:
+    if relax is not None:
+        # each half set's classification can put an asymmetric state at another copy, and each class in a frame of its
+        # own: no comparison of the halves' class maps is a test there (registration attempts gave positive evidence
+        # for copies of one state, merged distinct ones, or read bands that were not independent)
+        repro = dict(pairs=[], reproduced=None, not_assessed=True, note=RELAX_NOT_ASSESSED)
+        log(f"[class3d] {RELAX_NOT_ASSESSED}")
+    elif s.check_halves and K > 1:
         # symmetry-expanded rows too (SymExpand poses, sym_expand): every copy in its particle's half set
         t1 = time.perf_counter()
         sub_h = cons if (focus is not None and s.subtract) else None
@@ -1971,7 +2441,8 @@ def run_class3d(project, job, log=print) -> dict:
                                      n_iter=s.n_iter, final_box=b,
                                      init=s.init, init_maps=[cons] * K if s.init == "consensus" else None,
                                      reg_t=s.reg_t, focus=focus, subtract=sub_h, soft=s.soft, seed=s.seed, priors=priors,
-                                     var_res_a=s.var_res_a or None, helical=hel, **loo_args(s, focus, rows), log=log)
+                                     var_res_a=s.var_res_a or None, helical=hel, copies=image_copies, particle_key=pkey,
+                                     **loo_args(s, focus, rows), log=log)
         repro["seconds"] = round(time.perf_counter() - t1, 1)
         if sub_kind is not None:        # which consensus each half set's check subtracted (HeteroRefine's start check)
             repro["subtraction"] = sub_kind
@@ -1989,6 +2460,8 @@ def run_class3d(project, job, log=print) -> dict:
         for k_ in ("anchor_rot", "anchor_tilt", "anchor_psi"):                       # carried on (a LocalRefine of
             cols[k_] = np.asarray(poses[k_], np.float32)                             # these classes keeps its priors);
         cols.update(anchor_shift_columns(poses, t_r, A, rf))
+        if relax is not None:       # the anchor turned with the copy each particle was given (A -> A S: anchor S)
+            cols.update(turned_anchor(poses, A, r.A, relax))
     _write_results(project, job, src, rows_np, cols)
     # per class: solvent mask, corrected FSC, maps (a class too small for an FSC still gets its maps)
     table, fsc_all, res_cls, maps_np, set_warn, set_num = [], {}, [], [], [], {}
@@ -2043,7 +2516,11 @@ def run_class3d(project, job, log=print) -> dict:
     warnings = list(set_warn)
     if expand_hint:
         warnings.append(expand_hint)
+    if relax_warn:
+        warnings.append(relax_warn)
     big = [k for k in range(K) if table[k]["particles"] >= min_n]
+    ended, warn_ = classes_ended_empty([row["particles"] for row in table], n_rows, n, repro)
+    warnings += warn_
     if K > 1 and len(big) < 2:
         warnings.append(f"only {len(big)} class(es) kept more than {min_n} particles: no heterogeneity found at "
                         f"{s.res_a:g} Å with these settings")
@@ -2078,9 +2555,11 @@ def run_class3d(project, job, log=print) -> dict:
     hist = class_outputs(job, r.history, table, tag)
     summ = dict(particles=int(n), rows=int(n_rows), duplicates_removed=n_dup, envelope_a=mask_diameter(clf),
                 duplicate_distance_a=round(dist, 1), sym=s.sym, sym_expand=s.sym_expand.upper() or None,
+                **({"relax_sym": s.relax_sym.upper()} if relax is not None else {}),
                 res_a=s.res_a, reg_t=s.reg_t, mask=s.mask or None, subtract=bool(focus is not None and s.subtract),
                 init=s.init, soft=s.soft, class_priors=s.class_priors, priors_equal=not priors,
                 **({"reproducibility": repro} if repro is not None else {}),
+                **({"classes_ended_empty": ended} if ended else {}),
                 **({"reproducibility_not_run": repro_skipped} if repro_skipped else {}),
                 **({"helical": hel_info} if hel_info is not None else {}),
                 **({"start_mixture": mix} if mix else {}),

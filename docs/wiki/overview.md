@@ -29,8 +29,10 @@ in unknown orientations. Each copy is so faint that it can hardly be seen; the m
 thousands to millions of them, once their positions, orientations and the microscope's distortions are known. Every
 job in Celeris estimates one of those unknowns from the data, or uses them to make a better average. This page walks
 the route in the order the jobs usually run, says what each step estimates, and links to the page that explains it.
-The concept pages ([[fourier]], [[ctf]], [[projection]], [[likelihood]], [[fsc]], [[symmetry]], [[masks-sharpening]])
-hold the ideas every step shares.
+The concept pages ([[fourier]], [[ctf]], [[phase-contrast]], [[projection]], [[likelihood]], [[fsc]], [[symmetry]],
+[[masks-sharpening]], [[localreg]], [[map-to-model]]) hold the ideas every step shares; [[symmetry-relaxation]]
+compares the ways of handling a particle that is only nearly symmetric. For processing while the microscope is still
+collecting, [[live]] runs the first steps of this route on each movie as it arrives.
 
 ## Why averaging works, and what limits it
 
@@ -71,21 +73,29 @@ first frames) and is damaged by it (the high frequencies first).
   et al. 2017), sums them with **dose
   weighting** (each frame's frequencies weighted by how much of their signal the dose so far has left, Grant and
   Grigorieff 2015), and fits each micrograph's CTF: defocus, astigmatism and how far the Thon rings reach
-  ([[ctf]]; the search follows CTFFIND4, Rohou and Grigorieff 2015). It also reads the ice: the 3.7 Å water ring and the relative thickness from the exposure.
+  ([[ctf]]; the search follows CTFFIND4, Rohou and Grigorieff 2015), with the phase shift of a phase plate where the
+  movies were recorded with one ([[phase-contrast]]). It also reads the ice: the 3.7 Å water ring and the relative
+  thickness from the exposure.
 - [[curate]] and [[bestmicrographs]] keep the micrographs worth using: limits on CTF fit resolution, defocus, drift,
   ice; a micrograph with a bad fit poisons every particle cut from it.
+- [[denoise]] trains a small network on the data set itself and writes denoised micrographs (or tomograms) for the
+  eye and for segmentation. Pickers can search the denoised images, but particles are always cut from the raw
+  micrographs.
 
 ## 2. Finding particles
 
 - [[pick]]: a blob picker (the micrographs choose among disks and rings of the particle's size, and each
   micrograph's threshold comes from a copy of it with random phases) or a template picker (2D class averages or map
   projections at many in-plane angles) on a binned, phase-flipped micrograph; candidates keep their scores, so
-  thresholds change without picking again. Hand picking (ManualPick) is on the same page.
+  thresholds change without picking again. A small network, the junk network, marks ice crystals, contamination,
+  aggregates, hole edges and carbon film, and picks that lie on them are left out. Hand picking (ManualPick) is on the same page.
 - [[deeppick]]: a network, either the general model that ships with Celeris or one trained on the particles of good
   2D classes (positive-unlabelled learning, as in Topaz, Bepler et al. 2019).
 - [[templatematch]]: high-resolution 2D template matching with projections of a known map (Rickgauer et al. 2017;
   as implemented in cisTEM, Lucas et al. 2021), which also gives every pick an orientation and a depth in the ice.
 - [[filaments]]: filaments traced as polylines and cut into overlapping segments (helical data).
+- [[importpicks]] reads particle coordinates written by another program and places them on this project's
+  micrographs.
 - [[extract]] cuts each pick out in a box large enough for the particle and its CTF-spread signal, normalises it on
   the background and Fourier-crops it to the pixel size you choose ([[fourier]]).
 
@@ -101,12 +111,15 @@ first frames) and is damaged by it (the high frequencies first).
 
 ## 4. 3D: from views to a map
 
-- [[initialmodel]] builds a first map without any reference: the 2D class averages are placed on the sphere of
-  orientations, then particles refine it by stochastic projection matching (after cryoSPARC's ab initio, Punjani et
-  al. 2017); several models at once separate different structures.
+- [[initialmodel]] builds a first map without any reference. By default it grows the map from random blobs by
+  stochastic projection matching on small random batches of particles (Punjani et al. 2017); it can also first fit a
+  map to the 2D class averages and let the particles correct it. Several models at once separate different
+  structures, and the map's hand is arbitrary.
 - [[refine3d]] refines every particle's orientation and shift against projections of the map ([[projection]]), with
-  the two half sets kept apart (the gold standard, Scheres and Chen 2012; [[fsc]]) and a solvent mask made from the map every iteration
-  ([[masks-sharpening]]). The symmetry is yours to choose ([[symmetry]]).
+  the two half sets kept apart (the gold standard, Scheres and Chen 2012; [[fsc]]) and a solvent mask made from the
+  map every iteration ([[masks-sharpening]]); the references can be regularised region by region ([[localreg]]).
+  The symmetry is yours to choose ([[symmetry]]); [[symmetryhint]] ranks the point groups a C1 map supports, as a
+  suggestion only.
 - [[class3d]] (3D classification and heterogeneous refinement) splits particles among several maps.
 - [[reconstruct]] makes the map of any particles at known poses, without searching; [[rebalanceviews]] deals with
   preferred orientation.
@@ -125,23 +138,59 @@ A usual high-resolution loop is Refine3D, CtfRefine, Polish, Refine3D, and again
 ## 6. Parts of the particle, and motion
 
 - [[localrefine]] refines a masked region about a pivot point; [[subtract]] removes the rest of the particle from the
-  images; [[symexpand]] makes one copy of every particle per symmetry operator, for asymmetric features.
-- [[multibody]] refines rigid bodies; [[modes3d]] and [[modelmorph]] describe continuous motion.
+  images; [[symexpand]] makes one copy of every particle per symmetry operator, for asymmetric features;
+  [[subparticles]] cuts each symmetry copy of a part out of the images as a particle of its own (localized
+  reconstruction). [[symmetry-relaxation]] says which of these to use for a nearly symmetric particle.
+- [[multibody]] refines rigid bodies. [[modes3d]] finds the main modes of variation at fixed poses, from the
+  covariance of the density estimated from the second moments of the images; [[statepathway]] reads the particles'
+  coordinates along those modes as populations of states, and [[modelmorph]] refines an atomic model into each frame
+  of a motion.
 
 ## 7. Maps and models
 
-- [[maskcreate]] makes solvent masks by hand; [[sharpen]] fits the B-factor and sharpens ([[masks-sharpening]]);
-  [[densitymodify]] improves a map from what protein density looks like, cross-validated between the halves.
-- [[volumetools]] resamples, flips the hand, aligns and combines maps; [[helicalsearch]] finds a helical symmetry.
-- [[fitmodel]] places an atomic model in the map, [[refinemodel]] refines it, [[modelvalidate]] scores the pair
-  (map-model FSC, Q-scores, geometry), [[modelmap]] makes a map from a model.
+- [[maskcreate]] makes solvent and focus masks with your choices; [[sharpen]] fits the B-factor, sharpens and
+  measures the local resolution ([[masks-sharpening]]); [[densitymodify]] improves each half map on its own from what
+  protein density looks like, and measures the gain against the other, untouched half.
+- [[volumetools]] resamples, flips the hand, aligns, filters, symmetrises and combines maps; [[projections]] computes
+  2D projections of a map (templates for picking, views to compare with class averages); [[simulateparticles]] makes
+  a particle set with known poses from a map, to check a job against the answer.
+- Models: [[structor]] builds an atomic model from the map ([[map-to-model]] explains how), [[modelfromsequence]]
+  places the trustworthy parts of a predicted model in the map, [[fitmodel]] places an atomic model in the map,
+  [[refinemodel]] refines it, [[modelvalidate]] scores the pair (map-model FSC, Q-scores, geometry), and
+  [[modelmap]] makes a map from a model.
+- What the model says: [[interfaces]] measures the contacts between its chains, [[ligandreport]] weighs the evidence
+  in both half maps for each bound ligand, and [[unexplained]] finds density that no atom of the model explains.
+
+## Filaments
+
+A helical refinement imposes the filament's helical symmetry (rise, twist and point group about the axis), which must
+be known before it starts. Helical work is experimental in Celeris.
+
+- [[helicalsymmetry]] proposes candidate symmetries from three kinds of evidence, each described on its own page: the
+  layer lines of the segments' power spectra ([[helicalindex]]), the phases of the 2D class averages
+  ([[helicalscan]]), and a map refined without symmetry ([[helicalsearch]]). The user chooses one candidate, and the
+  job then gives it to the helical refinement.
+- [[amyloidinitialmodel]] makes the first map of an amyloid filament from its 2D classes, where neither ab initio nor
+  a search in a map works.
 
 ## Tomography
 
-For cells and other crowded samples, a tilt series replaces the movie: [[tomo-preprocess]] (motion and CTF per
-tilt), [[tomoalign]] (the tilt geometry), [[tomoreconstruct]] (the tomogram), [[tomopick]], [[tomoextract]]
-(subtomograms as stacks of 2D tilt images), [[tomorefine]] and [[tomoctfrefine]] (subtomogram averaging and per-tilt
-corrections). The same concepts apply: each tilt image is a projection with its own CTF and dose.
+For cells and other crowded samples, a tilt series replaces the movie. The same concepts apply: each tilt image is a
+projection with its own CTF and dose.
+
+- [[tomo-preprocess]] (motion and CTF per tilt), [[tomoalign]] (the tilt geometry), [[tomoreconstruct]] (the
+  tomogram); [[denoise]] and [[tomodewedge]] make tomograms easier to look at, pick in and segment (the missing wedge
+  filled by a network trained on the data: a learned guess, not a measurement).
+- Finding particles: [[tomopick]] (template matching with the missing wedge and the CTF, and other modes),
+  [[tomohandpick]] (particles placed on spheres, membranes and filaments marked by hand), [[membranesegment]]
+  (membranes as surfaces); [[tomoimportdynamo]] and [[tomoexportdynamo]] exchange particle tables with Dynamo.
+- Averaging on tilt stacks: [[tomoextract]] cuts each particle as a stack of 2D tilt images; [[tomorefine]]
+  reconstructs and refines them, [[tomoctfrefine]] corrects each tilt's defocus and alignment from the particles
+  seen in it, and [[tomoclass3d]] sorts the particles into classes at fixed poses.
+- Averaging on 3D cubes: [[tomocropsubvolumes]] cuts subtomograms with their missing wedges, and [[subtomorefine]]
+  aligns and averages them, comparing only what was measured.
+- [[placemolecules]] puts the averaged maps back at their poses in the tomograms, and checks that the poses fit the
+  data better than random ones.
 
 ## Judging a result
 
@@ -154,6 +203,32 @@ Three numbers recur on every page, and each has a trap:
   sharpening shows noise as detail.
 - **The map against a model** (map-model FSC, Q-scores) is the independent check when a model exists; the half-map FSC
   can improve without the map getting better (e.g. after density-modified references).
+
+## How jobs connect
+
+Each job takes the results of earlier jobs as its inputs: particles, poses, a map, a mask, micrographs, picks. An
+input of particles takes any job that holds particle images or poses: an extraction, a selection, a refinement, a 3D
+classification or one of its classes. A job that works on the poses as well takes them from the job chosen; a job that
+needs only the images, such as an ab initio map, reads the particles and leaves the poses aside.
+
+The [job connection page](/docs/job-connections) shows every input of every job type against every kind of job, as
+the dashboard's input chooser lists them and as a new job is made from them. Its matrix has one row per input and one
+column per producing job; each cell is one of:
+
+- **accepted**: the chooser lists the job and the new job reads what was chosen;
+- **accepted once a setting is given**: the connection holds when the user also gives a value the job cannot take
+  from its input (a coordinates file to import, a particle diameter, a reference map);
+- **refused with a reason**: the job is left out on purpose, and the refusal says why and what to choose instead
+  (template-matching picks have no particle images: extract them first);
+- **refused, intended**: the job holds what the input reads, but the input needs more than that (two independent half
+  maps, the half maps made from the same particles, the 2D class averages of filament segments), and the page gives
+  the reason;
+- **refused, open question**: the job holds what the input reads and the refusal may be a gap; the page says what a
+  connection would need;
+- **not applicable**: the job holds nothing the input reads.
+
+Its flow graph draws the accepted connections, those waiting for a setting included, between job types, from movies on the left to maps and models on the
+right; a click on a job type shows its inputs and the jobs that take it.
 
 ## References
 

@@ -126,6 +126,12 @@ sent, `--gpu` (for example `--gpu nvidia`) or `--torch-index` names the build. A
 runs the GPU test (`celeris doctor`) on a compute node; its result is shown and kept in the install record, and a
 failure does not undo the install.
 
+**Login nodes.** Some sites allow a dashboard on a login node; others allow no computation or long-running programs
+there. Check your site's rules first. The dashboard itself computes a little (previews, training the hand picker), so
+where that is not allowed, start it inside a job on a compute node and open it through an SSH tunnel. Celeris warns, at
+the start and on the page, when the computer looks like a login node; it does not refuse to start. Set
+`CELERIS_LOGIN_NODE=on` or `off` when it guesses wrongly.
+
 At the end the installer asks whether the dashboard will run on this login node. If it will, it saves a cluster
 setting for this user, named `cluster` (or `cluster-2`, ...; an existing setting is never changed), with the scheduler,
 the partition or queue and the account of the test job, the setup line `unset PYTHONPATH PYTHONHOME`, the install's
@@ -149,7 +155,8 @@ Compute & storage > Add a cluster** and fill in the six steps from top to bottom
 2. **Where on the cluster.** The *partition* (Slurm) or *queue* (the other systems) with GPUs, and the *account*
    (project) the cluster charges. Empty means your default. On the cluster, `sinfo -s` (Slurm), `bqueues` (LSF),
    `qstat -Q` (PBS) or `qconf -sql` (SGE) lists them.
-3. **What each job asks for.** GPUs, CPU cores, memory (GB) and time limit per job (hours:minutes:seconds). These are
+3. **What each job asks for.** GPUs, CPU cores, memory (GB) and time limit per job (hours:minutes:seconds). If your site
+   gives out memory by core, set *Memory per CPU core (GB)*; it is then used instead of the total. These are
    defaults, and a job's form can change them for that job.
 4. **Starting Celeris on a node.** The *setup lines* that the job runs on the node before Celeris (loading modules,
    activating the environment in which Celeris is installed), and the *Python* that then has Celeris (`python`, or a
@@ -369,6 +376,7 @@ lanes:
     gpus: 1
     cpus: 8
     mem_gb: 64
+    mem_per_cpu_gb: 0        # over 0: memory per CPU core, used instead of mem_gb
     time: "24:00:00"
     setup: |
       module load cuda/12.8
@@ -415,7 +423,7 @@ Every built-in scheduler has its own submit script and commands (`celeris/lanes.
 
 A cluster may replace any of them (*Script and commands* when adding or editing it). The script is a template with the
 placeholders `{command}` (the line that runs the job; required), `{job_name}`, `{queue}`, `{account}`, `{gpus}`,
-`{cpus}`, `{mem_gb}`, `{time}`, `{time_hm}` (LSF's hours:minutes), `{log}`, `{workdir}`, `{extra}`, `{setup}`,
+`{cpus}`, `{mem_gb}`, `{mem_per_cpu_mb}`, `{time}`, `{time_hm}` (LSF's hours:minutes), `{log}`, `{workdir}`, `{extra}`, `{setup}`,
 `{python}`, `{scratch}`, `{scratch_gb}`, and `{hosts}` / `{hosts_sp}` (the job's chosen nodes, comma- or
 space-separated; see *Nodes* under [Running a job on a lane](#running-a-job-on-a-lane)). A scheduler line (`#SBATCH`, `#BSUB`, `#PBS`, `#$`) whose value is empty,
 or that requests 0 GPUs, is left out, so a lane needs to give only the values it uses. A value of several lines (extra
@@ -496,7 +504,8 @@ run log in its folder shows its progress.
   number), "auto" the lane's number. The submission asks for the larger of that and the lane's (or the job's own lane
   resource) GPUs, on one node, and for the CPU cores in proportion: a lane of 1 GPU and 8 cores gives a job set to
   "any:4" 4 GPUs and 32 cores (`#BSUB -gpu "num=4"`, `#BSUB -n 32`), unless the job's own lane resources name the
-  cores. Memory is not scaled (on SGE, where `h_vmem` is per slot, the memory grows with the cores). A lane of 0 GPUs
+  cores. Memory is not scaled, unless the lane gives it per core (*Memory per CPU core*, or SGE, where `h_vmem` is per
+  slot). A lane of 0 GPUs
   (CPU only) and the one-GPU types above stay as they are. A chain submission (below) asks for the most any of its
   jobs asks for, and every job of it then runs on that many. For the tomography jobs that share their tilt series
   among GPUs (TomoMotionCtf, TomoReconstruct, TomoPick in template mode, TomoExtract) and the movie jobs, set *GPUs*

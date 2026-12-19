@@ -4675,6 +4675,11 @@ def main(argv=None):
     else:
         startinfo.render([("text", ""), ("text", "  the project's users log in" if with_users else
                           f"  no password ({webauth.NO_PASSWORD_ENV}; this machine's other accounts are refused)")])
+    login_host = startinfo.login_node()
+    if login_host:
+        import textwrap
+        startinfo.render([("text", "")] + [("warn", ln) for para in startinfo.login_warning(login_host) for ln in
+                                           textwrap.wrap(para, 100, initial_indent="  ", subsequent_indent="  ")])
     startinfo.render(startinfo.closing(listen_host=a.host, tls=bool(a.ssl_certfile), prefix=prefix,
                                        local_base=local_base))
 

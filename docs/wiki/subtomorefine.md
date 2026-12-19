@@ -138,8 +138,8 @@ about the uncertainty of a pick.
       the limit applies per iteration about the previous position;
    3. with a separation (`separation_px`, or automatic at 0.3 × $2 r_p$ in an auto-limit round with no
       `separation_px` written, when the mask does not reach the box faces): of particles of one half set closer than that, only the best-scoring is averaged;
-   4. average each half set (each class), measure the FSC, its resolution and the mean FSC from a quarter to a half of
-      Nyquist; write the iteration's Dynamo table and the live map;
+   4. average each half set (each class), measure the FSC, its resolution and the mean FSC from half of Nyquist to
+      0.8 of Nyquist; write the iteration's Dynamo table and the live map;
    5. with `nref` above 1: assign, average, register and match the classes as above.
 4. Final map, half maps, solvent mask, the FSC set and figures; the poses table, the picks and the half-set record.
 
@@ -178,7 +178,7 @@ Multireference alignment, the registration of class maps and the matching of the
 | `rounds` | two rounds (below) | The rounds in order, each a set of Dynamo's round parameters. |
 | `reference_class` | 0 | With a reference job of several classes or models: the 1-based class to start from (0: its main map). The reference job itself is the job's input `reference` (empty: each half set's own average at the input poses). |
 | `reference_map` | (none) | A starting map file (.mrc) instead of a job. |
-| `mask` | auto | The alignment mask: auto is a soft sphere of 3/8 of the box; or a mask job or file. |
+| `mask` | auto | The alignment mask: auto is a sphere of radius 3/8 of the box with a raised-cosine edge of 1/16 of the box (at least 2 voxels); or a mask job or file, resampled to the subtomograms' grid. |
 | `sym` | C1 | The point group imposed on the averages (the user's choice; nothing is detected). |
 | `gold_standard` | on | Each half set aligned to its own average; off: both to the joint average. |
 | `join_halves_a` | 0 | With `gold_standard`, both half sets' references share their average at resolutions coarser than this (Å), so the two halves stay in one frame; one reference (`nref` 1) only; 0: never. |
@@ -225,7 +225,7 @@ separation off.
 ## Reading the results
 
 - **Per iteration** (the summary's history and rounds.png): the FSC resolution, the low-pass aligned to, the mean
-  half-map FSC in the fixed band, the share of particles whose orientation moved by more than the round's finest step,
+  half-map FSC in the fixed band (half to 0.8 of Nyquist), the share of particles whose orientation moved by more than the round's finest step,
   the particles at the shift limit and those cut again. A share moved near zero means the round has converged; many
   particles at the shift limit mean the limit is too tight or the reference is off centre.
 - **Neighbours.** After each iteration the job counts pairs of one half set closer than $0.3 \cdot 2 r_p$ and the
@@ -233,8 +233,9 @@ separation off.
   half's average.
 - **The half-set record** states what the FSC between the two half maps tests; it is a statement about the split, not
   about the map's agreement with the structure:
-  - *verified*: each half set was aligned to its own average, the band the halves shared at the start ends more than 6
-    shells before the crossing, and no particle lies in both halves;
+  - *verified*: each half set was aligned to its own average, the crossing lies at least 6 shells past the band the
+    halves shared at the start, the FSC without the mask's spread between shells crosses no more than 2 shells
+    coarser ([[fsc]]), and no particle lies in both halves;
   - *unknown*: the evidence does not show independence, for example poses imported from Dynamo or a template match, or
     `gold_standard` off; a crossing inside or near the shared band is marked "not a test";
   - *compromised*: more than 2 % of the particles have a particle of the other half set closer than 0.15 mask diameters.
@@ -280,8 +281,8 @@ weighted by particles); the map made with the 3D CTF is compared without that si
 uncorrected average of tomograms at different defoci loses signal where their CTFs disagree (on one tomogram of one
 defocus the bands did not improve). The automatic shift limit raised the share within 10° after the global round from
 90.3 % (a fixed 4 voxels) to 98.2 % (14.6 voxels), against Dynamo's 93.8 % (phase-flipped tomograms of the same data,
-one run; the limit was set on these data). Run times are not compared until both programs have been timed under the
-idle protocol (record dynamo-referee).
+one run; the limit was set on these data). Run times are not compared here: neither program was timed under the
+idle-machine protocol of the other comparisons (records/benchmarks/dynamo-referee.md).
 
 ## Pitfalls
 

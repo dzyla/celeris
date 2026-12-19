@@ -84,7 +84,8 @@ def _fake(rows):
     """A project / MotionCtf job pair that _local_ctf / tilt_verdict read (project.micrographs, root)."""
     df = pd.DataFrame([dict(movie_id=m, defocus_u=15000.0, defocus_v=14000.0, defocus_angle=10.0,
                             meta=json.dumps(dict(ctf_patch=p))) for m, p in rows.items()])
-    return SimpleNamespace(root=f"/nonexistent/steep{id(df)}", micrographs=lambda job: df)
+    return SimpleNamespace(root=f"/nonexistent/steep{id(df)}", micrographs=lambda job: df,
+                           micrograph=lambda job, mid: df.loc[df.movie_id == mid].iloc[0].to_dict())
 
 
 def test_local_ctf_applies_a_believed_steep_plane_and_old_jobs_never():

@@ -41,6 +41,7 @@ test_cryosparc_optics_gpu.py  gpu: 6,000 simulated particles through CtfRefine, 
 test_class3d_weight.py  gpu: 4,000 simulated symmetry copies through focused Class3D runs and the half-set check
 test_refine_honesty.py  gpu: > 600 s on CPU (run by scripts/regression_guard.py; its CPU-sized noise case is test_refine_honesty_cpu.py)
 test_tomo_refine.py  gpu: > 600 s on CPU
+test_tf32mm.py  gpu: the TF32 kernel needs an NVIDIA GPU of compute capability 8.0 or newer (skipped elsewhere)
 test_wph_jobs.py  gpu: > 600 s on CPU
 test_wph_multibody.py  gpu: > 600 s on CPU
 test_wph_voltools.py  gpu: > 600 s on CPU

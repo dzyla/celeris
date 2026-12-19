@@ -153,11 +153,11 @@ $$\hat{V}(q) = \frac{\sum_i w_{iq}\, a_i\, c_i\, X_i^{\prime}}{\sum_i w_{iq}\, a
 with $X_i^{\prime}$ the image with its shift removed and $w_{iq}$ the interpolation weight of image $i$ at voxel $q$.
 `regulariser` fixed (default) sets $\lambda$ to 2 % of the shell's mean weight, a small damping of poorly sampled
 voxels; `wiener` above 0 uses the maximum a posteriori term of Scheres (2012a) with that value as its regularisation
-parameter, and sampling measures the Wiener term from the two halves ([[reconstruct]] has all three). Refine3D and
+parameter ([[reconstruct]] has both). Refine3D and
 the other single-particle refinements solve their maps this way: numerator and weight accumulated by trilinear back-projection into a padded grid,
 then divided voxel by voxel. With the fixed regulariser (the default) the FSC enters only after the solve, in the
-per-shell weighting of the references and of the final map (or in local regularisation, below); with `wiener` or
-sampling it also sets $\lambda$ in the solve. An iterative least-squares solver with a matched projector
+per-shell weighting of the references and of the final map (or in local regularisation, below); with `wiener` it
+also sets $\lambda$ in the solve. An iterative least-squares solver with a matched projector
 (`celeris/reconstruction_cg.py`) exists for experiments only; no job uses it.
 
 ### References: what each half aligns against
@@ -250,11 +250,17 @@ Two searches cover one asymmetric unit of the point group ([[symmetry]]) instead
   and shifts of ±`rescue_shift_a` (30 Å). The 16 best distinct hypotheses (`rescue_topk`) are polished at about 12 Å,
   the best 3 at 8 Å or the current resolution, and the pose found replaces the current one only when it scores better
   by 3 than the current pose polished the same way. On HCN1 (EMPIAR-10081, 39,352 particles, C4) the share of particles
-  more than 20° from cryoSPARC's poses fell from 29 % to 13 %, and the resolution improved from 4.62 to 4.38 Å.
+  more than 20° from cryoSPARC's poses fell from 29 % to 13 %, and the resolution improved from 4.62 to 4.38 Å. The
+  search over all orientations computes its cross terms on the GPU's TF32 tensor cores (inputs rounded to a 10-bit
+  mantissa, sums in single precision). It only lists candidates: the polish scores them again in single precision
+  before any pose is taken. On 6,000 particles of EMPIAR-10489 at 30 Å the best candidate was the same as with single
+  precision throughout for 99.98 % of the particles, at 1.11 instead of 1.83 ms per particle.
+- **Late rescue** (`late_rescue_iters`): the same search over all orientations at 12 Å with shifts of ±6 Å, but the 16
+  best hypotheses are polished and decided at the current resolution rather than at 8 Å, where close views tie. A
+  refinement from a map alone (no poses job, not helical) runs late rescues at iterations 5 and 7 over every particle
+  when `late_rescue_iters` is empty (`late_rescue_auto`); a refinement from poses runs none unless they are set.
 - **Global search** (`global_iters`, off unless the start has no poses): every particle is compared with every
   orientation of the asymmetric unit at `global_res_a` (12 Å) and takes the global pose only when it scores better by 3.
-  `late_rescue_iters` (iterations 5 and 7 by default) adds rescues that decide at the current resolution rather than
-  at 8 Å.
 
 > CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
 
@@ -343,10 +349,56 @@ polymerase (not used to develop it) and CB1 in the regression set (0.609 / 0.610
 ### Density-modified references
 
 `ref_denmod` density-modifies each half's alignment reference every iteration once the refinement is finer than
-`ref_denmod_from_a` (6 Å), as [[densitymodify]] does (Terwilliger et al. 2020), each half from its own map. Only the
-references change: the reconstructions, their FSC and the reported resolution remain those of the images. The gain is
-in the phases, so judge it against a model: on beta-galactosidase the map-model FSC against PDB 6CVM (3.5 to 2.8 Å)
-rose from 0.635 to 0.644, while on INX-6 the half-map FSC rose about five times as much as the map-model FSC did.
+`ref_denmod_from_a` (6 Å), with the density prior of [[densitymodify]] (Terwilliger et al. 2020). Each half is
+modified from its own data: no map is fitted against the other half. For half map $y$ with noise $n$ and its
+modification $D(y)$, the combination $w_0 y + w_1 D$ per region (the half's own protein mask and the rest of its solvent
+mask) and Fourier shell solves $S w = (\hat P, \hat g_D)$, with $S$ the Gram matrix of $(y, D)$ in that region and
+shell and
+
+$$\hat P = L(y, y) - E\,L(n, n), \qquad \hat g_D = L(D, y) - E\,L(z, J_D z),$$
+
+$L$ the shell's inner product in the region, $z$ draws of the half's noise and $J_D z$ the modification's response to
+them, measured by recomputing the whole modification at $y + \epsilon z$ (a Monte Carlo Stein estimate, Ramani et al.
+2008). The noise comes from the half's own particles: they are split into two fixed groups of physical particles
+(symmetry copies of one particle stay together), each group is back-projected by the half map's own operator (its
+poses or marginalised pose weights, reconstruction weights, band and Ewald side bands), and a combination of the two in
+which the signal cancels is a noise map with no signal. The groups' particle scales are shrunk towards 1 by each
+scale's reliability (its estimate's variance against the spread of its half set's scales beyond it): the scales are fitted per
+image against the half's own reference, and on pure noise they weight up the images that resemble it, noise that both
+groups share and that a split weighted by the raw scales cannot see. On simulated pure-noise particles (local
+searches, 10 seeds, 2 cases each) the raw scales let 4 of 20 cases refine finer than the start allows, the shrunk
+ones 1 of 20; on the CB1 receptor (91,000 particles) the shrunk scales lower the map-model FSC by 0.007. Each group also accumulates the squared weights of
+what it inserted (with the trilinear weights squared), so the combination,
+$\sqrt{(V_1 + V_2)/(V_1/d_1^2 + V_2/d_2^2)}\,(u_1/d_1 - u_2/d_2)$, has the half's own noise variance $V_1 + V_2$
+at every frequency when the inserted points are independent. One image coefficient inserted more than once
+(overlapping marginalised poses, symmetry copies) is correlated and $V$ under-counts it; the factor is unchanged by
+an under-count common to both groups, which a random split of particles gives in expectation (on simulated noise
+images each shell stayed within 12 % for identical poses, D2 and C4 symmetry). A frequency only one group sampled is filled with noise of the measured level (the two groups are
+inserted in the same pass as the half maps, which are their sum, when the GPU has room for them, else in a
+back-projection of their own; a helical half map's screw symmetry is imposed on the sample too, and a half map holding
+insertions kept from earlier reconstructions (active sets) gets no sample: its noise is then measured outside the
+particle). Its
+spatial profile and spectrum define the draws; its level in each shell is raised, where it reads lower, to the global
+gold-standard noise level $(1 - \mathrm{FSC}_k)\,L(y, y)_k$ in the particle sphere (in a local refinement, the focus
+region), one number per shell from the two halves' FSC (Scheres 2012b). The split of one half's particles cannot see
+noise that all of them share - the reference's own noise written back through the poses - and the gold-standard FSC
+does. A shell where the combination does not beat the raw half keeps the raw half in the protein region and the raw
+half times its own signal fraction in the rest of the envelope (the estimate without a modification); past the half's
+own signal the map is the raw half. The trace is conditional on the noise model, masks and prefilter, which it holds
+fixed. The reference is weighted per shell by the signal-to-noise ratio of the images' FSC plus the
+modification's own gain, $\mathrm{odds}(q) - \mathrm{odds}(q_{\mathrm{in}})$ with $q$ and $q_{\mathrm{in}}$ the signal
+fractions of the combination and of the raw half, $\mathrm{odds}(q) = q / (1 - q)$.
+
+Only the references change: the reconstructions, their FSC and the reported resolution remain those of the images. The
+gain is in the phases, so judge it against a model rather than by the half-map FSC. Against deposited models (mean map-model FSC in the model's mask; the same particles, start and settings with
+`ref_denmod` off and on; three half splits of the same particles, means; pad 2, RTX PRO 4000) it raised the agreement on
+beta-galactosidase (EMPIAR-10204, 4,452 particles, D2) from 0.545 to 0.553 (3.5-2.8 Å, PDB 6CVM) and on HCN1 (39k
+particles, C4) from 0.691 to 0.709 (4.5-3.6 Å, PDB 5U6O); on CB1 (91k particles, C1, 4.5-3.6 Å, PDB 6N4B) the map read
+0.641 with it and 0.608 without it (the runs without it on an RTX PRO 6000 Blackwell, with it on an RTX PRO 4000; the two cards agreed to 0.001 on every arm run on both). On the
+cytoplasmic domain of HCN1 refined locally (C4, PDB 5U6O, 4.5-3.6 Å, three half splits; the noise level read in the
+focus mask) it read 0.422 against 0.415
+without it. On pure noise refined from a 15 Å start without a solvent mask the halves report no resolution past the start
+(tests/test_refine_honesty.py).
 
 ### Limiting the views searched
 
@@ -561,6 +613,7 @@ default. The local regularisation settings (`local_reg_window` 1, `local_reg_pow
 | `search_res_elements` | 10 | Without poses, from a map reconstructed from particles (a refinement, InitialModel, Class3D or HeteroRefine class, Reconstruct, Sharpen or DensityModify job) whose reported resolution is 1.5 times finer, and with a known particle size: the search and the first iteration at the particle diameter divided by this number (8 to 30 Å); 0, a map file, an ImportMap, ModelMap or VolumeTools map: 30 Å. The reported resolution is a weak guard: an InitialModel reported 4.77 Å for a map at 10.6 Å against the model. At 30 Å a 64 kDa particle (hemoglobin, EMPIAR-10250, 80 Å mask) has under three resolution elements across: its map against the 6NBC model 7.56 Å from a 30 Å start, 4.25 Å from 8 Å (both set with `res_start_a`, from the same ab initio map), and 9.86 Å against 7.99 Å from a poorer InitialModel job with this setting off and on. A model map low-passed to 20 Å refined best from 30 Å (6.63 Å, 7.11 Å from 8 Å), which is why map files keep 30 Å. Beta-gal and CB1 (179 Å masks, 17.9 Å start) were unchanged. |
 | `max_res_a` | 0 | The finest resolution loaded (0: Nyquist). Coarser saves GPU memory at large boxes. |
 | `n_local` | 1 | The local grid's half-width in steps: $(2n + 1)^3$ rotations. |
+| `prior_deg`, `prior_a` | 0, 0 | A Gaussian prior (standard deviation in degrees, and in Å for the shift) on each particle's orientation and shift about its starting pose, added to every local-search score; 0: none. |
 | `min_step_deg` | auto | The finest angular step: auto (0.5°, or 0.25° when the pose posterior at 0.5° is narrower than 0.4 steps; summary `step_min`) or a number of degrees. |
 | `diameter_a` | 0 | The particle diameter for the masks and the first step (0: from the extraction). |
 | `mask` | auto | auto (dynamic from 15 Å), static (made once from the start), none (the soft particle sphere; the resolution is then measured in a mask made from the final map), or a MaskCreate job or .mrc. |
@@ -584,7 +637,7 @@ default. The local regularisation settings (`local_reg_window` 1, `local_reg_pow
 | `membrane` | auto | auto, on or off: the micelle weighting and wider band for micelles, nanodiscs and flexible domains. |
 | `membrane_mask_band` | 0 | Above 0: what the graded mask `membrane` turns on removes is added back through a Gaussian low-pass with amplitude 1/2 at 1 / (this x the resolution) - a roll-off, not a cutoff; 0: the weight at every frequency. Experimental. |
 | `noise_groups` | off | micrograph: each particle's shells weighted by its micrograph's noise spectrum (shrunk toward the global one). |
-| `ref_denmod`, `ref_denmod_from_a`, `ref_denmod_strength` | off, 6 Å, 1 | Density-modified alignment references, from this resolution on, moved this far (0 to 1) from the raw map toward the modified one. About 0.7 s per iteration at a 256-voxel box. |
+| `ref_denmod`, `ref_denmod_from_a`, `ref_denmod_strength` | off, 6 Å, 1 | Density-modified alignment references, from this resolution on, moved this far (0 to 1) from the raw map toward the modified one. Each iteration with it took longer than without by 3.9 s on beta-galactosidase (EMPIAR-10204, box 256, D2), 6.3 s on T20S (EMPIAR-10025, 10,074 particles, box 288, D7), 6.9 s on HCN1 (39k particles, C4) and 10.3 s on CB1 (91k particles, C1), High resolution preset, both arms on the same GPU: mostly the estimator of the two halves (3.3-5 s); the noise groups are the half maps' own insertions, split in two. |
 | `insertion` | final | best (the best pose), final (one soft final iteration: `soft_final` 1), top4 (`marginalize` 4), every (`soft_mass` 0.99, experimental). A detailed setting changed from its default wins over the choice. |
 | `marginalize` | 0 | Insert each image at its K best local poses, weighted (0: the best only). 4 on beta-galactosidase at box 320: 2.987 to 2.963 Å; flat on INX-6 at 1.4 times the time. |
 | `soft_final` | 0 (1 through `insertion` final) | Iterations with soft insertion after the hard refinement ends. One raised the map-model FSC by 0.001 to 0.026 on eleven data sets, among them EMPIAR-10204, -10025, -10081, -10288 and -10291, at 1.2 to 1.8 times the time. |
@@ -594,7 +647,7 @@ default. The local regularisation settings (`local_reg_window` 1, `local_reg_pow
 | `particle_weights`, `particle_weights_from_a` | off, 4 Å | A relative B-factor per particle, from the first iteration finer than this resolution. Beta-galactosidase (4,452 particles) 0.5541 to 0.5577 (weights given to random particles: 0.5516), apoferritin 0.7011 to 0.7060, at 1.2 and 1.5 times the time. Not with several models. |
 | `subpixel` | on | Shifts between grid points: beta-galactosidase at box 240, 3.030 to 3.014 Å. |
 | `noise_model`, `noise_start` | residual, off | The noise spectrum from the residual (white: unweighted, a diagnostic); experimental: the first iteration's noise measured on the images. |
-| `regulariser`, `wiener` | fixed, 0 | fixed (2 %), sampling (preferred orientation), or the FSC Wiener term with this parameter ([[reconstruct]]). |
+| `regulariser`, `wiener` | fixed, 0 | fixed (2 %, the only regulariser), or the FSC Wiener term with this parameter ([[reconstruct]]). |
 | `pad`, `grid_correct` | 0, off | Padding of the 3D spectra (0: 2 if it fits the GPU, else 1); gridding correction. An iteration that runs out of GPU memory is repeated at pad 1, then with the images in host memory, then with smaller batches (summary `memory_fallback`). |
 | `ewald` | off | Ewald sphere correction of the last reconstruction: off, +1, −1, both (the best of flat, +1 and −1), auto (the sign a CtfRefine measured). The wrong sign is worse than none ([[reconstruct]]). |
 | `refocus_a` | 0 | Experimental: the images multiplied by their CTF, then cut to a compact box of this size (Å) and whitened. |
@@ -602,13 +655,15 @@ default. The local regularisation settings (`local_reg_window` 1, `local_reg_pow
 | `sharpen`, `local_res`, `mtf`, `mtf_apix` | on, on, empty, 0 | Sharpen the result with the job's own mask and compute local resolution; the detector MTF (a RELION .star, auto, ideal) and the pixel size it refers to ([[sharpen]]). |
 | `anisotropic_sharpen` | off | Experimental: sharpening cone by cone from the directional FSC; neutral to worse against the truth. |
 | `align_symmetry` | on | When `sym` differs from the start's, rotate the map and poses so that the group's axes lie on the map's. |
-| `symmetry_check` | on | With `align_symmetry`: centre the start map on its symmetry centre first; without an $n$-fold, two iterations without symmetry, then the frame of that map ([[symmetry]]). |
+| `symmetry_check` | on | With `align_symmetry`, centre the start map and check the axes. If an axis fails, repeat the search after two C1 iterations. Impose the chosen group in the best frame found and warn if the check still fails ([[symmetry]]). |
 | `sym_relax`, `relax_iters`, `relax_to` | off, 6, C1 | Symmetry relaxation in the same job: after the refinement with `sym`, `relax_iters` more iterations reconstruct with `relax_to` only while each local search also tries every copy of the pose under `sym`, so a part that breaks the symmetry takes each particle to the copy that fits it ([[symmetry]]). |
+| `relax_folds` | −1 | With `sym_relax` or `helical_relax_k`: from the second relaxed iteration each particle's copy (or each segment's register) is chosen against references made without its own fold of the particles, in this many folds, so that its own noise in the reference cannot hold it where it was first put; 0: off; −1: 4 for `helical_relax_k`, off for `sym_relax`. On a simulated helix with every second subunit marked (800 segments, 40 filaments) the alternation found rose from 0.755 to 0.986 with the filament vote, at about twice the relaxed iterations' time. |
 | `helical_relax_k`, `helical_relax_vote` | 0, filament | Helical sub-symmetry relaxation: after the helical refinement, `relax_iters` iterations with the screw of every $k$-th subunit only, each segment placed at the register its filament's segments agree on ([[symmetry-relaxation]]). |
-| `search_new` | off | Particles without a pose join by searching all orientations first (off: they are left out). |
+| `search_new` | off | Particles without a pose join by searching all orientations first (off: they are left out). At the poses of an ab initio job (`InitialModel`) that was given a subset of the particles job (a random draw of `max_particles`, the particles of a refinement or of chosen classes), only that subset joins. |
 | `classes`, `reference_class`, `reference_map` | (), 0, empty | Only these classes of a multi-class poses job; which class map of a multi-class reference to start from (0: the largest); an external .mrc start. |
 | `start_particles` | 50,000 | Without poses or reference: the number of random particles the ab initio start map is made from (0: all). |
 | `save_iterations` | off | Keep every iteration's FSC curves and each particle's angle change, shift change and fit per iteration. |
+| `split_seed` | 0 | The half-set split of a refinement from a map without poses: 0, the same split on every run of one particle set; N > 0, a split drawn with seed N (independent replicates). Refinements from poses keep the poses' half sets. |
 | `keep_duplicates` | off | Keep particles picked twice; pairs in different half sets inflate the FSC. |
 | `gpus`, `scratch` | auto, auto | The GPUs used; whether the stacks are copied to the scratch disk first. |
 
@@ -656,4 +711,4 @@ default. The local regularisation settings (`local_reg_window` 1, `local_reg_pow
 
 ## References
 
-{{refs scheres2012a scheres_chen2012 rosenthal_henderson2003 chen2013 punjani2017 kiefer_wolfowitz1956 terwilliger2020 rose1998 neal_hinton1998 henderson2013 galaz_montoya2016}}
+{{refs scheres2012a scheres_chen2012 rosenthal_henderson2003 chen2013 punjani2017 kiefer_wolfowitz1956 terwilliger2020 ramani2008 scheres2012b rose1998 neal_hinton1998 henderson2013 galaz_montoya2016}}

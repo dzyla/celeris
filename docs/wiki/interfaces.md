@@ -39,7 +39,7 @@ nucleotide, or is linked to a neighbour by a peptide or phosphodiester bond. Wit
 residue (ligand, ion, sugar) is a molecule of its own and has its own interfaces, as in PISA. Waters and hydrogens take
 no part in surfaces or contacts.
 
-**Accessible surface.** Each heavy atom $i$ has a radius $r_i$ (the set of Chothia 1976 as NACCESS uses it: sp3
+**Accessible surface.** Each heavy atom $i$ has a radius $r_i$ (the set of Chothia 1976: sp3
 carbon 1.87 Å, sp2 carbon 1.76 Å, N 1.65 Å, O 1.40 Å, S 1.85 Å; ions as PISA's), and the probe has radius $p$ = 1.4 Å.
 A point $\mathbf{x}$ on the sphere of radius $r_i + p$ about atom $i$ is accessible in a set of molecules $S$ when no
 other atom of $S$ covers it:
@@ -119,8 +119,8 @@ rates the interface low; read it as a rank among a model's interfaces, not as a 
 The port was checked against fastPISA 0.5.0 on the public entries 1BRS, 1VFB, 1AAY, 1KTZ, 1A3N and 4INS and an
 eight-chain model of 6KFH: on all 43 interfaces the area agreed within 0.13 % (median 6 × 10⁻⁶), $\Delta G$ within
 0.005 kcal/mol, the hydrogen-bond and salt-bridge atom pairs were the same (252 and 86), and so was the dominant class
-of each of the 1,523 residue pairs of the contact maps. We also wrote fastPISA; its own
-comparison with PISA is in its repository.
+of each of the 1,523 residue pairs of the contact maps. fastPISA has the same author as Celeris; its own comparison
+with PISA is in its repository.
 
 ## The algorithm
 

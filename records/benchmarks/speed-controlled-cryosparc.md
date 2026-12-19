@@ -159,30 +159,6 @@ the fewest particles (3,655).
 - cryoSPARC's SSD particle cache was on (its default); the extracted stacks were cached during the run itself and
   counted in the job times.
 
-## Fig. 2a proposal (for the coordinator; the paper and fig2_speed.py were not edited)
-The panel compares summed wall time per step on one card. Adding cryoSPARC fairly needs the same card, so:
-1. Left panel: four bars in two groups labelled by card - "RTX 5090": RELION 5 39.7 min (first map 22.3), Celeris 5.0
-   (3.0); "RTX PRO 4000": cryoSPARC 5 31.0 min (first map 13.1, NU 1 at 3.00 A), Celeris 9.2 (5.8). Same bar style,
-   cryoSPARC in its own program colour (cs.CS or a new cs.CRYOSPARC / CS_TEXT pair beside REL / CEL), amber first-map
-   ticks as now, the card name as a small grey group label left of the bars. x-axis 0-46 min stays.
-   Text for the legend: "cryoSPARC 5.0.6 and the second Celeris run on one RTX PRO 4000 Blackwell (cryoSPARC's
-   tutorial route with template picking, NU refinement, global / local CTF refinement and reference-based motion
-   correction); RELION 5 and the first Celeris run on one RTX 5090."
-2. Right panel (time per stage, log scale): add cryoSPARC as a third marker (square, its colour) on each row, and
-   Celeris on W1 as a hollow circle; second factor column "cryoSPARC / Celeris, same card": 1.9x, 2.3x, 2.3x, 1.6x,
-   3.6x, 12x (total 3.4x) next to the existing RELION / Celeris column (4x, 12x, 5x, 8x, 10x, 4x). If the panel gets too
-   busy, keep only the totals in the left panel and the cryoSPARC / Celeris (W1) factor column.
-3. Data: add to records/data/speed-controlled.json a "cryosparc" block (machine W1 card, steps with queue_to_done_s
-   and job_s, summed 1,858.9 / 1,806.3 s, first_map 788.0 s / 3.00 A, final 2.86 A own / 2.98 A common tool, particles
-   3,655) and a "celeris_w1" block (run 2 steps, summed wall 553.3 s, first_map 345.3 s / 3.01 A, final 2.82 A own),
-   from the data file; fig2_speed.py's speed_data() then reads them with the same stage_of() rules (step names:
-   map "Patch Motion" / "Patch CTF" -> motion, "Blob Picker" / "Template Picker" / "Pick rule" / "Extract" -> pick,
-   "2D Classification" / "Select 2D" -> class2d, "Ab-Initio" -> initialmodel, "NU Refinement" / "Global CTF" / "Local
-   CTF" / "Sharpening" -> refine3d / ctfrefine / sharpen, "Reference Based Motion Correction" -> polish).
-4. Sentence for the text: on one RTX PRO 4000 Blackwell, cryoSPARC 5.0.6 took 31.0 min from movie import to the
-   sharpened map (first refined map 13.1 min, final 2.86 A by its own FSC, 2.98 A in the common mask) and Celeris
-   9.2 min (5.8 min, 2.82 A / 2.85 A); map-model FSC against 6CVM 0.697 and 0.721 (one docking).
-
 ## Protocol (as written before the runs; revision B appended during arm A)
 
 Written 2026-12-12 before the first timed job (only a never-queued spec-check job, P2 J496 in cryoSPARC workspace 13, existed).

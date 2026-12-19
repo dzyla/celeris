@@ -164,6 +164,14 @@ REFS: dict[str, Ref] = {r.key: r for r in (
        2015, 'CTFFIND4: Fast and accurate defocus estimation from electron micrographs',
        'Journal of Structural Biology', '192', '216-221', '10.1016/j.jsb.2015.08.008',
        'CTF fit to the tile-averaged power spectrum and the fit-resolution estimate, as CTFFIND4'),
+    _r('danev2017', 'preprocessing', 'Danev R, Tegunov D, Baumeister W',
+       2017, 'Using the Volta phase plate with defocus for cryo-EM single particle analysis',
+       'eLife', '6', 'e23006', '10.7554/eLife.23006',
+       'dose-dependent phase shifts and defocus in Volta phase-plate imaging'),
+    _r('schwartz2019', 'preprocessing', 'Schwartz O, Axelrod JJ, Campbell SL, Turnbaugh C, Glaeser RM, Müller H',
+       2019, 'Laser phase plate for transmission electron microscopy',
+       'Nature Methods', '16', '1016-1020', '10.1038/s41592-019-0552-2',
+       'electron phase shifts from a focused laser field in phase-contrast imaging'),
     _r('mindell_grigorieff2003', 'preprocessing', 'Mindell JA, Grigorieff N',
        2003, 'Accurate determination of local defocus and specimen tilt in electron microscopy',
        'Journal of Structural Biology', '142', '334-347', '10.1016/S1047-8477(03)00069-8',
@@ -923,6 +931,11 @@ REFS: dict[str, Ref] = {r.key: r for r in (
        2020, 'Improvement of cryo-EM maps by density modification',
        'Nature Methods', '17', '923-927', '10.1038/s41592-020-0914-9',
        'density modification of half maps, as Phenix resolve_cryo_em (DensityModify, Refine3D ref_denmod)'),
+    _r('ramani2008', 'maps', 'Ramani S, Blu T, Unser M',
+       2008, 'Monte-Carlo SURE: a black-box optimization of regularization parameters for general denoising algorithms',
+       'IEEE Transactions on Image Processing', '17', '1540-1554', '10.1109/TIP.2008.2001404',
+       'Monte Carlo Stein (SURE) estimate of a modification\'s covariance with the signal from one half map alone '
+       '(ref_denmod of Refine3D / LocalRefine / HeteroRefine / MultiBody / TomoRefine3D)'),
     _r('zhang_main1990', 'maps', 'Zhang KYJ, Main P',
        1990, 'Histogram matching as a new density modification technique for phase refinement and extension of protein '
        'molecules', 'Acta Crystallographica Section A', '46', '41-46', '10.1107/S0108767389009311',
@@ -1231,6 +1244,10 @@ REFS: dict[str, Ref] = {r.key: r for r in (
        2023, 'A large expert-curated cryo-EM image dataset for machine learning protein particle picking',
        'Scientific Data', '10', '392', '10.1038/s41597-023-02280-2',
        'CryoPPP, the picking benchmark (DeepPick)'),
+    _r('sanchezgarcia2020', 'data', 'Sanchez-Garcia R, Segura J, Maluenda D, Sorzano COS, Carazo JM',
+       2020, 'MicrographCleaner: A python package for cryo-EM micrograph cleaning using deep learning',
+       'Journal of Structural Biology', '210', '107498', '10.1016/j.jsb.2020.107498',
+       'hand-drawn masks that the junk network of Pick and DeepPick learned from'),
     _r('burendei2020', 'data', 'Burendei B, Shinozaki R, Watanabe M, Terada T, Tani K, Fujiyoshi Y, Oshima A',
        2020, 'Cryo-EM structures of undocked innexin-6 hemichannels in phospholipids',
        'Science Advances', '6', 'eaax3157', '10.1126/sciadv.aax3157',
@@ -1278,12 +1295,12 @@ JOB_REFS: dict[str, tuple] = {
     "Starred": (),
     "Denoise": ("lehtinen2018", "bepler2020", "buchholz2019", "ronneberger2015", "wiener1949"),
     # picking
-    "Pick": ("roseman2003",),
+    "Pick": ("roseman2003", "sanchezgarcia2020"),
     "ManualPick": ("tang2007",),
     "ReviewPicks": (),
     "ImportPicks": (),
     "Extract": (),
-    "DeepPick": ("ronneberger2015", "bepler2019", "dhakal2023"),
+    "DeepPick": ("ronneberger2015", "bepler2019", "dhakal2023", "sanchezgarcia2020"),
     "FilamentPick": ("he_scheres2017", "yuksel2011"),
     "FilamentNet": ("ronneberger2015", "bepler2019", "kiryo2017", "he_scheres2017"),
     "TemplateMatch": ("rickgauer2017", "lucas2021", "grant2018", "zhang2026"),
@@ -1430,6 +1447,10 @@ _LOCALREG = ("stein1981", "efron_morris1973", "lee1980", "burt_adelson1983")
 
 # settings-dependent references: (setting shown as "when <setting>", params -> bool, keys)
 _PWEIGHTS = ("particle_weights", _set("particle_weights"), ("grigorieff2007", "kiefer_wolfowitz1956"))
+# ref_denmod: half-map density modification (Terwilliger 2020), its mixture prior deconvolved for noise (Bovy 2011), the
+# modification's covariance with the signal by Monte Carlo SURE (Ramani 2008), the noise level from the global per-shell
+# FSC of the gold-standard halves (Scheres 2012)
+_REFDENMOD = ("terwilliger2020", "bovy2011", "ramani2008", "scheres2012b")
 WHEN: dict[str, tuple] = {
     "Import": (("EER movies", _eer, ("guo2020",)),),
     "TomoImport": (("alignments from IMOD", _imported("imod"), ("kremer1996",)),
@@ -1456,16 +1477,19 @@ WHEN: dict[str, tuple] = {
                   ("engine auto with auto_progressive",
                    lambda p: _is("engine", "auto", "")(p) and _on(p.get("auto_progressive")), ("zheng2022",))),
     "Select": (("mode auto", _is("mode", "auto"), ("otsu1979",)),),
-    "Refine3D": (("local_reg", _set("local_reg"), _LOCALREG), ("ref_denmod", _set("ref_denmod"), ("terwilliger2020", "bovy2011")),
+    "Refine3D": (("local_reg", _set("local_reg"), _LOCALREG), ("ref_denmod", _set("ref_denmod"), _REFDENMOD),
                  ("global_method beam", _is("global_method", "beam", "bounded"), ("galaz_montoya2016",)),
                  ("anneal_iters", _set("anneal_iters"), ("rose1998", "punjani2017")),
                  ("active_set", _set("active_set"), ("neal_hinton1998",)),
                  _PWEIGHTS, _HELICAL, _EWALD) + _MAP_EXTRAS,
-    "LocalRefine": (("local_reg", _set("local_reg"), _LOCALREG), ("ref_denmod", _set("ref_denmod"), ("terwilliger2020", "bovy2011")),
+    "LocalRefine": (("local_reg", _set("local_reg"), _LOCALREG), ("ref_denmod", _set("ref_denmod"), _REFDENMOD),
                     ("subtract", _set("subtract"), ("bai2015",)), _PWEIGHTS, _EWALD) + _MAP_EXTRAS,
     "CtfRefine": (("ewald_check", _set("ewald_check"), ("russo_henderson2018", "derosier2000", "downing2018")),
                   ("ewald", _set("ewald"), ("wolf2006", "russo_henderson2018"))),
-    "HeteroRefine": (_HELICAL,) + _MAP_EXTRAS,
+    "HeteroRefine": (_HELICAL, ("ref_denmod in the per-class refinements",
+                               lambda p: _on(p.get("ref_denmod")) and float(p.get("class_refine_iters") or 0) > 0,
+                               _REFDENMOD)) + _MAP_EXTRAS,
+    "MultiBody": (("ref_denmod", _set("ref_denmod"), _REFDENMOD),),
     "Class3D": (("sym_expand", _set("sym_expand"), ("scheres2016",)), _HELICAL) + _MAP_EXTRAS,
     "Modes3D": (("method covariance", lambda p: str(p.get("method", "covariance")).strip().lower() == "covariance",
                  ("katsevich2015", "anden_singer2018", "hansen1982")),),
@@ -1483,7 +1507,7 @@ WHEN: dict[str, tuple] = {
     "TomoReconstructParticle": (_HELICAL,),
     "TomoRefine3D": (("global_iters", _set("global_iters"), ("scheres2012b",)),
                      ("local_reg", _set("local_reg"), _LOCALREG),
-                     ("ref_denmod", _set("ref_denmod"), ("terwilliger2020", "bovy2011")),
+                     ("ref_denmod", _set("ref_denmod"), _REFDENMOD),
                      ("wiener", _set("wiener"), ("scheres2012b",)),
                      ("local_motion bayesian", lambda p: _is("local_motion", "bayesian")(p)
                       and float(p.get("local_radius_a") or 0) > 0, ("zivanov2019",)), _HELICAL) + _MAP_EXTRAS,

@@ -52,8 +52,8 @@ os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 
 # float32 GEMMs: NVIDIA's PyTorch containers (nvcr.io/nvidia/pytorch, the usual PyTorch on a GB10 / DGX Spark) set
 # TORCH_ALLOW_TF32_CUBLAS_OVERRIDE=1, which runs every float32 matrix product in TF32 (10-bit mantissa) whatever
-# torch.backends.cuda.matmul.allow_tf32 says. Celeris chooses TF32 itself where it is safe (gpu.set_tf32: fastsearch,
-# ab initio's search); elsewhere the scores need float32 (tests/test_engine_scores.py: 12 of 15 failed under the
+# torch.backends.cuda.matmul.allow_tf32 says. Celeris chooses TF32 itself, per product, where it is safe (tf32mm.py:
+# the global searches' candidate lists - fastsearch, the rescue's search - never the process-wide switch); elsewhere the scores need float32 (tests/test_engine_scores.py: 12 of 15 failed under the
 # override on a GB10). PyTorch reads it when it is imported (it starts with float32 matmul precision
 # "high"): removed here, and when torch came first, TF32 is turned off as gpu.set_tf32(False) does.
 # CELERIS_KEEP_TF32_OVERRIDE=1 keeps it. CELERIS_TF32_OVERRIDE_REMOVED=1 (inherited by job processes) makes every run

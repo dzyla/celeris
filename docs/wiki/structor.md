@@ -64,7 +64,7 @@ linked by a smaller graph network over the detector's vectors alone (the learnt 
 
 **Register.** With sequences, every fragment of at least three residues is aligned to every sequence in both
 directions. The emission of residue $k$ of the fragment at sequence position $m$ is the log odds
-$\log (q_{k,a_m} + f) - \log b_{a_m}$ of the detector's type probability $q$ (floor $f$ = 0.001) against the background
+$\log (q_{k,a_m} + f) - \log (b_{a_m} + f)$ of the type probability $q$ (floor $f$ = 0.001) against the background
 frequency $b$; a fragment residue left out of the sequence costs 3, a skipped sequence position 1 after an opening cost
 of 2, as in an affine-gap alignment (Gotoh 1982), and a backwards reading 2. The best path of each orientation and end
 is found by dynamic programming (Viterbi). Fragments are then placed greedily by score into copies of the sequences: a
@@ -153,7 +153,7 @@ Celeris and run with a weight file the user supplies in that architecture's chec
 map as one structure, chains apart; no sequence given) and gives each residue the probabilities $p^{prof}_{k,a}$ of the
 20 types from the backbone's shape. The register's emission becomes
 
-$$e_k(a) = \log (q_{k,a} + f) - \log b_a + w_m (\log p^{prof}_{k,a} - \log b_a)$$
+$$e_k(a) = \log (q_{k,a} + f) - \log (b_a + f) + w_m (\log p^{prof}_{k,a} - \log b_a)$$
 
 with $w_m$ = 0.5, and sequence-free names are the type with the largest $q_{k,a} (p^{prof}_{k,a})^{w_m}$. The
 network's weights are not installed with Celeris yet; without them the job runs without the profile and says so in
@@ -204,7 +204,9 @@ refined model covers 99 % of the deposited model's residues within 3 Å and plac
 the sequence at the right position in some copy (74 % also in the right copy). On a 3.72 Å map of a 904-residue protein (EMD-42797) it covers 96 % of
 the deposited residues and places 91 % of the sequence (87 % in the right copy): at this resolution the type probabilities are
 weaker and short fragments cannot be placed with confidence. Both maps are validation maps, not used in training. Both
-runs, step by step with their timings and figures, are on [[map-to-model]].
+runs, step by step with their timings and figures, are on [[map-to-model]]. The shares in the right copy were measured
+with a stricter junction test of the copies ($3.8 g + 1$ Å, no shared positions) than the one described above, and can
+differ slightly in a build with this version.
 
 ## The algorithm
 
@@ -323,12 +325,12 @@ The map comes from the map input (any job with a map), or from `map_path`.
 | `waters` | off | Waters at map peaks next to N / O atoms; auto: at 3.0 Å or finer. |
 | `iters` | 100 | L-BFGS iterations per blur level of each refinement. |
 | `validate` / `q_scores` | on / on | The model-vs-map report ([[modelvalidate]]), with Q-scores. |
-| `weights` | (empty) | Another weight file; empty: the installed one. |
+| `weights` | (empty) | Another weight file; empty: the installed one (an installation without it downloads it once and checks its SHA-256 checksum, unless the site's settings forbid downloads). |
 | `hand` | auto | auto: the map's hand from its traced helices (below); given: the map as it is; mirrored: its mirror image. |
 | `mask` | (empty) | A region mask: C-alpha and P candidates outside it are dropped before tracing (below). |
 | `mask_margin_a` | 3 Å | The mask's voxels $\geq 0.5$ grown by this distance before candidates are tested against it. |
 | `start` (input) / `start_file` | (empty) | A docked or built model to complete: Model from sequence, Fit model into map, a model saved from the editor, any job holding a model, or a model file (below). Empty: Structor alone. |
-| `start_trim` | 0.4 | Start residues whose backbone reads the map under this fraction of the start model's median are built again; 0 keeps every residue. |
+| `start_trim` | 0.4 | Start residues whose backbone reads the map under this fraction of the start model's median are built again; 0 keeps every residue and replaces none by a traced one (step 3 below). |
 | `start_fill` | on | Close the gaps of up to 4 residues that the combined model leaves, by a path of C-alphas through the unbuilt density between anchors that read density; longer gaps and chain ends are left as the trace built them. |
 | `start_hold` | 1 | Weight of the restraints that hold the start residues to their shape in the first refinement; the second refinement, after the side chains, holds them at a tenth of it; 0 refines them like the new residues. |
 
@@ -397,8 +399,10 @@ one, Structor runs exactly as described above; the start model changes nothing i
 The hand: the setting `hand` when it is mirrored or given; under auto, the start job's hand when that job placed its
 model in this map (a model placed in the mirrored map by Fit model into map with its hand flipped is completed in the
 mirrored map; the fit's mirrored map as the target is used as it is), else the hand in which the start model's
-backbone reads the map better. A start model whose median backbone reads less than 1 z of the map (a model of another
-map, another origin or a recentred box) is refused: fit it into the map first. A start chain whose protein residues
+backbone reads the map better: the median over the whole start model, or, when that reads under 1 z in both hands
+(copies placed off the map can pull the whole model's median down), the median of its best chain. A start model whose
+median backbone, and that of its best chain, read less than 1 z of the map (a model of another map, another origin or
+a recentred box) is refused: fit it into the map first. A start chain whose protein residues
 read less than 1 z (median over residues of the map at whichever of N, CA, C and O they have, so a C-alpha-only chain
 is read at its C-alphas; for example a copy placed outside the map) loses its protein before trimming, whatever
 `start_trim`, and the run log and the job's warnings name it; its waters and ligands stay where they read 1 z

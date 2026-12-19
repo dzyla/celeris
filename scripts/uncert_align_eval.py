@@ -153,7 +153,10 @@ class Loop:
         if self.hook is not None and self.fsc is not None:
             maps = [v.real() for v in solved]
             ctx = dict(mask=self.mask, fsc=self.fsc, res=self.res, apix=self.box_a / self.b, box_a=self.box_a,
-                       k_al=k_al, stage="half")
+                       k_al=k_al, stage="half", diameter_a=float(self.clf.p.diameter_a))   # (the one-half estimator's
+            #                                                       fixed geometry: without it each half is left as it is)
+            if isinstance(it, tuple):       # (a leave-one-group-out reference: (iteration, half, group) - the hook
+                it, ctx["round"] = it[0], 1000 * (1 + int(it[1])) + int(it[2])   # takes the iteration, the rest seeds)
             out, wts, _ = ab._apply_ref_prior(self.hook, maps, it, ctx)
             src = []
             for h in (0, 1):

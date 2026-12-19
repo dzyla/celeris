@@ -184,7 +184,7 @@ def test_numbers_rows_are_left_out_only_for_values_the_strip_shows_as_they_are()
     if not node:
         pytest.skip("node is not installed")
     r = subprocess.run([node, os.path.join(HERE, "tests", "data", "strip_match_cases.js"), os.path.join(WEB, "dash.js")],
-                       capture_output=True, text=True, timeout=60)
+                       capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert r.returncode == 0, (r.stdout, r.stderr)
 
 

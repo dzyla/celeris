@@ -112,7 +112,7 @@ def test_job_list_renders_while_a_stalled_queue_times_out_and_retries():
       window: {}, setTimeout: (fn, ms) => { timers.set(++timer, {fn, ms}); return timer; },
       clearTimeout: id => timers.delete(id),
       jobs: [], queue: q, pollTimer: 0, current: null,
-      taskNote() {}, catalogBanner() {}, liveButton() {}, servedMenu() {}, renderPulse() {}, renderAsks() {}, renderQueue() {},
+      taskNote() {}, catalogBanner() {}, loginBanner() {}, liveButton() {}, servedMenu() {}, renderPulse() {}, renderAsks() {}, renderQueue() {},
       renderList() { shown.push(jobs[0].name); }, tidyKey: x => x,
       fetch: async (url, opts) => {
         if (url === '/api/project') return new Response(JSON.stringify({root: '/A', jobs: [{name: '001_Map'}]}));

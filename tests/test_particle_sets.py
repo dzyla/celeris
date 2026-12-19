@@ -377,6 +377,30 @@ def test_write_stacks_round_trip_with_sign(P):
     assert src.N == N + 8
 
 
+def test_reextract_after_join_reads_phase_from_catalog(tmp_path):
+    from celeris.particlesets import _joined_micrographs
+    from celeris.pipeline_movie import _phase_columns
+    prj = Project(str(tmp_path / "prj"))
+    a, (m1,) = _movies(prj, tmp_path, "a", 1)
+    b, (m2,) = _movies(prj, tmp_path, "b", 1)
+    prj.add_micrograph(b, m2, b.per_movie("Micrographs", prj.movie(m2), ".mrc"), APIX, (2048, 2048),
+                       pp.CTFFit(15000., 14000., 30., 4., 1., {}), dict(phase_shift_deg=78.25))
+    j = prj.new_job("ParticleSets", {}, [a, b], "join")
+    mc = _joined_micrographs(prj, j, [a, b], lambda *args: None)
+    assert _phase_columns(prj, mc, m1, 2)["phase_shift"].tolist() == [0., 0.]
+    assert _phase_columns(prj, mc, m2, 2)["phase_shift"].tolist() == [78.25, 78.25]
+    from celeris import micview
+    stem = prj.movie(m2)["stem"]
+
+    def panel():
+        return next(r for r in micview.mic_rows(prj, mc) if r["stem"] == stem)
+
+    assert panel()["phase_shift_deg"] == 78.25
+    prj.add_micrograph(mc, m2, b.per_movie("Micrographs", prj.movie(m2), ".mrc"), APIX, (2048, 2048),
+                       pp.CTFFit(8500., 8300., 20., 4., 1., {}), dict(phase_shift_deg=65.))
+    assert (panel()["phase_shift_deg"], panel()["defocus_a"]) == (65., 8400.)
+
+
 def test_optics_groups_judged_per_input(monkeypatch):
     """An imported set (its own optics_group column) joined with a plain extraction: the plain one's rows take their
     movies' beam-tilt groups - the joined column's NaN made them all group 1."""

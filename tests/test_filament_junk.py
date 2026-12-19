@@ -178,6 +178,54 @@ def test_network_traces_are_cut_at_junk():
     assert np.allclose(base.xy_a, clean.xy_a)
 
 
+def test_a_straight_filament_is_one_trace_whatever_the_rounding():
+    """A seed at right angles on a traced filament started a trace across its width that turned along it: kept as a
+    second filament in about one of eight maps differing by 1e-6 (and on GitHub's Windows machine)."""
+    wa, n = 10.0, int(N * APIX / 10.0)
+    yy, xx = np.mgrid[:n, :n].astype(np.float32)
+    w = WIDTH / wa
+    P0 = np.exp(-0.5 * ((yy - 120.0) / (w / 4)) ** 2) * ((xx > 70) & (xx < 340))
+    img = torch.randn(n, n, generator=torch.Generator().manual_seed(0))
+    for s in (17, 32, 33, 41, 42):                     # (two traces before trace_stack's OWN_WIDTHS)
+        P = P0 * (1 + np.random.default_rng(s).normal(0, 1e-6, P0.shape))
+        c = fn.candidates(net=None, img=img, wa=wa, width_a=WIDTH, step_a=STEP, threshold=0.3,
+                          P=torch.as_tensor(P[None].astype(np.float32)))
+        assert len(np.unique(c.filament_id)) == 1, s
+
+
+def _bars(bars, w, n, angles):
+    """An oriented score stack of straight bars (angle, half length, score, centre x, centre y)."""
+    yy, xx = np.mgrid[:n, :n].astype(np.float32)
+    S = np.zeros((len(angles), n, n), np.float32)
+    for a, half, score, x0, y0 in bars:
+        c, s = np.cos(np.radians(a)), np.sin(np.radians(a))
+        u, v = (xx - x0) * c + (yy - y0) * s, -(xx - x0) * s + (yy - y0) * c
+        for i, b in enumerate(angles):
+            d = abs((b - a + 90) % 180 - 90)
+            S[i] = np.maximum(S[i], score * np.exp(-0.5 * (v / (w / 4)) ** 2 - 0.5 * (d / 8) ** 2) * (np.abs(u) < half))
+    return S
+
+
+def test_a_filament_across_a_dense_bundle_stays():
+    """Most of it lies on the bundle's filaments, some of it between them: it is a filament of its own."""
+    w, n, angles = 16.0, 400, np.arange(0.0, 180.0, 7.5)
+    bundle = [(0.0, 180.0, 1.0, 200.0, 50.0 + 20.0 * k) for k in range(16)]
+    S = _bars(bundle + [(90.0, 160.0, 0.9, 200.0, 200.0)], w, n, angles)
+    traces = fl.trace_stack(S, angles, w, 4.0, 0.5, 0.3, (4, n - 5, 4, n - 5), min_len_px=48.0)
+    across = [t for t in traces if np.ptp(t[:, 1]) > 200 and np.ptp(t[:, 0]) < 20]
+    assert len(traces) == 17 and len(across) == 1
+
+
+def test_short_filaments_crossing_a_traced_one_stay():
+    """A filament of just the minimum length keeps its trace where it crosses another, and one crossing at the same
+    point at a third angle too: only a trace lying on a traced filament is that filament."""
+    w, n, angles = 16.0, 240, np.arange(0.0, 180.0, 7.5)
+    S = _bars(((0.0, 90.0, 1.0, 120, 120), (90.0, 30.0, 0.9, 120, 120), (45.0, 80.0, 0.8, 120, 120)), w, n, angles)
+    traces = fl.trace_stack(S, angles, w, 4.0, 0.5, 0.3, (4, n - 5, 4, n - 5), min_len_px=48.0)
+    got = sorted(round(float(np.degrees(np.arctan2(*(t[-1] - t[0])[::-1])) % 180)) % 180 for t in traces)
+    assert len(got) == 3 and all(min(abs(g - a), 180 - abs(g - a)) < 8 for g, a in zip(got, (0, 45, 90)))
+
+
 def test_pick_job_hands_the_map_to_the_tracer(tmp_path, monkeypatch):
     """A filament Pick job reads the micrograph's region map for the tracer with region_filter on (the default), not
     with it off; no P(ice) column on filaments."""

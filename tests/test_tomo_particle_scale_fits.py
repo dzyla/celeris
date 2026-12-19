@@ -81,7 +81,7 @@ def test_settings_migrate_and_defaults():
     from celeris.jobspec import version_of
     s = tf.TomoRefine3DSettings()
     assert s.particle_scale is False and s.particle_weight == "off"
-    assert version_of(tf.TomoRefine3DSettings) == 6
+    assert version_of(tf.TomoRefine3DSettings) == 7      # (7: the within-half ref_denmod)
     old = tf.TomoRefine3DSettings.migrate(dict(sym="C6", drop_frac=0.2), 5)
     assert old["particle_scale"] is False and old["particle_weight"] == "off"
     kept = tf.TomoRefine3DSettings.migrate(dict(particle_scale=True, particle_weight="fit"), 5)

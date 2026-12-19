@@ -222,7 +222,7 @@ half maps, each against a deposited model:
 | CB1-Gi (EMPIAR-10288) | 3.81 Å | PDB 6N4B | 0.296 | 0.376 | 0.431 |
 
 The model of INX-6 was built into a map from the same images, so it is not fully independent. DensityModify then took
-about 1 s per map on one GPU, and `resolve_cryo_em` 0.7 to 1.8 min on 16 CPU cores. With the current defaults
+about 1 s per map on one GPU, and `resolve_cryo_em` 0.7 to 1.8 min on 16 CPU cores. With the defaults
 (`prior` auto: three candidates) a job takes 0.6, 1.7 and 6.3 s at boxes 128, 200 and 300 on an RTX 5090, and a single
 library candidate about 10 % more than the refinement hook's call. A prior taken from deposited density, a
 protein volume from the sequence, more modification cycles and region weights by local resolution were neutral or
@@ -306,7 +306,7 @@ The whole: filter, modify each half, combine against the other half, and the cro
 | `target_local` | off | A library model per region at its local resolution, blended between `target_levels` levels; within ±0.004 of one model on 15 development maps. The local resolution is measured from both half maps, so each half's choice of model per region depends on the other half. That makes it a shared statistic, like the solvent mask, not each half's own. |
 | `target_levels` | 3 | The number of those levels. |
 | `band_levels` | 0 | A library model per resolution band (2 to 4 nested low-passes); within ±0.005 of one model; 0 = off. |
-| `extrapolate` | off | Experimental. Past the shells the other half can verify, weights from the trend of the modified half's gain over the input (a lower confidence bound), up to `extrapolate_ratio` × the resolution; shells whose measured weights were accepted keep them. On the 15 development maps it raised the map-model FSC by 0.018 and 0.056 on the two 2.2 Å maps, by 0.003 to 0.008 on three others and by at most 0.0002 on the rest; scored with every map on the same amplitude profile, it was never more than 0.0002 below off. An earlier version, which also replaced accepted measured weights, raised the map-model FSC of a held-out map (TRAP, EMD-44468) by 0.008 while the amplitude-matched score fell by 0.009; a gain that is partly a change of amplitude, not of content, is why it is off until a fresh held-out set has been tested. The delivered map's Q-score does not change, because the final filter cuts those shells (`extrapolate_filter` carries them into the map, but it lowered Q on four maps and is off). The cross-validated FSC measures those shells against the other half like any others; where that half holds no signal (phase-randomised controls) its crossing did not move past the randomisation edge. Because the mask spreads each shell into its neighbours, the crossing can still move by one shell (EMD-43827: 3.51 against 3.56 Å, the curve 0.144 against 0.141 there). |
+| `extrapolate` | off | Experimental. Past the shells the other half can verify, weights from the trend of the modified half's gain over the input (a lower confidence bound), up to `extrapolate_ratio` × the resolution; shells whose measured weights were accepted keep them. On the 15 development maps it raised the map-model FSC by 0.018 and 0.056 on the two 2.2 Å maps, by 0.003 to 0.008 on three others and by at most 0.0002 on the rest; scored with every map on the same amplitude profile, it was never more than 0.0002 below off. A variant that also replaced accepted measured weights raised the map-model FSC of a held-out map (TRAP, EMD-44468) by 0.008 while the amplitude-matched score fell by 0.009; a gain that can be partly a change of amplitude, not of content, is why it is off by default. The delivered map's Q-score does not change, because the final filter cuts those shells (`extrapolate_filter` carries them into the map, but it lowered Q on four maps and is off). The cross-validated FSC measures those shells against the other half like any others; where that half holds no signal (phase-randomised controls) its crossing did not move past the randomisation edge. Because the mask spreads each shell into its neighbours, the crossing can still move by one shell (EMD-43827: 3.51 against 3.56 Å, the curve 0.144 against 0.141 there). |
 | `extrapolate_filter` | off | With `extrapolate`: the final map's filter continued into the extrapolated shells with their modelled FSC. It lowered the delivered map's Q-score on four development maps (by up to 0.087 on a 4.8 Å map). |
 | `protein_mass_kda` | 0 | Optional: the protein's mass, from its sequence for example. Each half's protein region is set to hold that volume (1.21 Å³ per Da). With the models' masses on the development maps it was not uniform: −0.079 to +0.039. |
 | `aniso_prior` | off | Remove the half maps' direction-dependent fall-off before the prior. It lowered the map-model FSC on most development maps. |
@@ -337,9 +337,12 @@ The whole: filter, modify each half, combine against the other half, and the cro
   half maps it came from.
 - **A weak domain.** With `local_scale_a` 0 a mobile domain is pulled toward the solvent; keep the local scale on.
 - **Density modification inside refinement.** Refine3D's `ref_denmod` applies density modification to the alignment
-  references only, never to the reported half maps ([[refine3d]] has its measurements). It keeps the settings it was
-  measured with: the self-fitted prior, fixed ± 2 shell statistics, no reach and one candidate. The library prior has
-  not been tested inside refinement yet.
+  references only, never to the reported half maps ([[refine3d]] has its measurements). It uses this job's prior
+  (self-fitted, fixed ± 2 shell statistics, no reach, one candidate) but not its combination: this job weighs each
+  modified half against the other, untouched half and reports the cross-validated FSC, which inside a refinement would
+  make the two half sets depend on each other. There each half is combined with its own modification from its own
+  data (its noise from a split of its own particles at the global per-shell FSC level, the modification's covariance
+  with the signal by a Monte Carlo Stein estimate). The earlier `ref_denmod` estimator of that kind, which combined each half's modified map with the other half's map, is retired and replaced by the within-half estimator; the other half enters only through the global per-shell FSC.
 
 ## References
 

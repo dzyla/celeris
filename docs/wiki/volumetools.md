@@ -84,12 +84,14 @@ normalised locally: under the moving map's envelope (its density above 5 % of it
 there floored as in **Fit model into map**. So neither the two centres of mass (they differ when the moving map is one
 part of a crowded reference, a model map of one subunit, say) nor a brighter region of the reference of another shape
 decides the place. A hexon trimer model map (PDB 5TX1, chains A-C) in a 192-pixel localized reconstruction of the
-adenovirus capsid (1.31 Å/px; the map's centre of mass 27 Å from the trimer's) was placed 111° off when the search
-matched the two centres of mass, and within 0.17 Å (C-alpha) of the placement given by the sub-particle geometry with the current search.
-Whole maps aligned onto their other half (beta-galactosidase, 20S proteasome, CB1, INX-6, HCN1; a random turn, either
-hand) gave the same scores, hands and FSC both ways; an unmasked global alignment takes about 24 s instead of 14 s on
-an RTX A5000. With a mask, and with `local`, the alignment is as before. For an atomic model, **Fit model into map** is
-the job to use; it also places one 20S proteasome subunit among the 28, which this map search does not.
+adenovirus capsid (1.31 Å/px; the map's centre of mass 27 Å from the trimer's) was placed 111° off by a search that
+matches the two centres of mass, and within 0.17 Å (C-alpha) of the placement given by the sub-particle geometry by the
+search for a part described here. Whole maps aligned onto their other half (beta-galactosidase, 20S proteasome, CB1,
+INX-6, HCN1; a random turn, either hand) gave the same scores, hands and FSC with both searches; an unmasked global
+alignment took about 24 s on an RTX A5000, 10 s more than the centre-of-mass search. With a mask, and with `local`,
+the search places the moving map's centre of mass on the reference's (the mask's) and scores the NCC in the mask. For
+an atomic model, **Fit model into map** is the job to use; it also places one 20S proteasome subunit among the 28,
+which this map search does not.
 
 **Composite map.** $K$ focused maps $V_k$ (LocalRefine, MultiBody, Refine3D or another map job) with masks $M_k$ are stitched into the consensus
 $V_0$ with weights that sum to one everywhere:
@@ -214,7 +216,7 @@ The amplification factor, capped and blended with the solvent confidence.
 
 | Setting | Default | What it changes |
 |---|---|---|
-| `operation` | flip_hand | Which operation: flip_hand, resample, align, composite, shift, crop_pad, filter, invert, symmetrize, arithmetic, stats, fetch_emdb. |
+| `operation` | flip_hand | Which operation: flip_hand, resample, align, composite, shift, crop_pad, filter, invert, symmetrize, arithmetic, stats, fetch_emdb, local_scale, amplify, attenuate. |
 | `map_path` | empty | An .mrc file instead of the map input (absolute, or relative to the project). |
 | `cls` | 0 | For a map input with classes: the class (1-based); 0 takes the class with most particles. |
 | `apix` | 0 | resample: the new pixel size (Å); 0: unchanged. |

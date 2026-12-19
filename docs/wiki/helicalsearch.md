@@ -20,6 +20,8 @@ however good its FSC. **HelicalSearch** (*Helical symmetry search*) takes a 3D m
 ab initio model, a class, a map from the EMDB) and finds its rise, twist and point group from the map alone. It lists
 the candidates as *families* (a screw and its multiples), symmetrises the map with the best ones and hands rise and
 twist to a helical refinement. Helical work is experimental in Celeris: it is tested on TMV, MAVS and tau filaments.
+In the dashboard this search runs as the map search of [[helicalsymmetry]], with the same settings; the HelicalSearch
+job type itself is not offered in the New job list and is made from the Python API or MCP.
 
 The difficulty is that a helix has a whole lattice of symmetries. Every power $S^k$ is a symmetry too, and three kinds
 of wrong answers fit a map almost as well as the true one:
@@ -198,7 +200,8 @@ TMV (EMPIAR-13339) has 49 subunits in three turns: a rise of 1.399 Å and a twis
 10. **Output**: the map with its axis on z (aligned.mrc), symmetrised with the best `maps` families' generators
     (map.mrc = family 1, familyNN_map.mrc), each with its correlation to the input in the central part; the half maps
     symmetrised with the best candidate (`halves`).
-11. **Then** (`then_refine`): queue the helical refinement, directly or by the coarse-to-fine route.
+11. **Then** (`then_refine`): queue the helical refinement, directly, by the coarse-to-fine route or from a lattice
+    start. A search that was itself given a coarse operator (`coarse_rise_a`) queues the fine refinement directly.
 
 **Coarse to fine.** A map at resolution $d$ does not resolve a rise $p < d$, but it does resolve the lattice point
 $kg$ for $kp \geq d$, which is a true symmetry whatever $g$ is. With `then_refine` coarse_first, or auto when the best
@@ -207,8 +210,11 @@ with a coarse operator (the map's strongest correlation peak whose rise lies bet
 of the refinement's central part; a peak turned by less than 1.5° is a translation along the axis and is never taken);
 a search of that map with the coarse operator (`coarse_rise_a`, `coarse_twist_deg`, `coarse_k`), which scores its $k$
 fine candidates and keeps the best that covers the strong peaks; and the helical refinement with the chosen candidate.
-With an index and a C1 map coarser than 10 Å, auto instead refines the segments from a lattice start with the index's
-three leading lattices as trials ([[refine3d]]). On TMV, from a C1 refinement to 7.65 Å, the coarse operator taken
+With an index, auto reads the index first: for a C1 map coarser than 10 Å it refines the segments from a lattice start
+with the index's three leading lattices as trials ([[refine3d]]); otherwise it refines the best screw directly when
+that screw is one of the index's lattices, takes it as the coarse operator when it is $k > 1$ times one of them, and
+takes the coarse operator from the map's strongest peak when it is on none. `then_refine` lattice always takes the
+lattice start (it needs the index input). On TMV, from a C1 refinement to 7.65 Å, the coarse operator taken
 from the map was 22.41 Å / $-7.56°$, $16 g$ within 0.04°; of 253 fine candidates the search chose 1.399 Å / 22.05°,
 and the helical refinement ended at 1.3998 Å / 22.036°. MAVS (EMPIAR-10031, 11,711 segments, C1 maps at 14.9 Å, where
 the search found nothing helical) went the lattice way: from the index's 5.02 Å / 101.3° the refinement reached
@@ -276,7 +282,7 @@ The coarse operator taken from the map, and the choice among its fine candidates
 | `layer_line_candidates` | 6 | Lattices indexed from the map's layer lines (both hands) that join the second stage. |
 | `index_candidates` | 6 | With an index input (a HelicalIndex job, or a filament Class2D or Extract job): its best candidates, both hands, join the search. 0: the index is not used. |
 | `coarse_rise_a`, `coarse_twist_deg`, `coarse_k` | 0, 0, 0 | A coarse operator from a lower-resolution map: its fine candidates are scored, and the chosen one becomes family 1. $k$ 0: every $k$ with a fine rise in the window. |
-| `then_refine` | off | off, fine, coarse_first or auto: when the search ends, queue the helical refinement (and, for coarse first, the search on its map). |
+| `then_refine` | off | off, fine, coarse_first, lattice or auto: when the search ends, queue the helical refinement (and, for coarse first, the search on its map; for lattice, a refinement of the segments from the index's lattice, which needs the index input). |
 
 ## Reading the results
 

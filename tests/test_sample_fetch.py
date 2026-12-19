@@ -91,7 +91,7 @@ runInThisContext(dash + '\n' + sample + '\n' + `(async (input, host) => {
 })`)(input, host).catch(e => { console.error(e); process.exitCode = 1; });
 """
     r = subprocess.run([node, "-e", setup, os.path.join(os.path.dirname(sm.__file__), "web"), script],
-                       input=json.dumps(data), capture_output=True, text=True, timeout=15)
+                       input=json.dumps(data), capture_output=True, text=True, encoding="utf-8", timeout=15)
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
 

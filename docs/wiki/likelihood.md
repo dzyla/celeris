@@ -63,7 +63,8 @@ Where the noise variance comes from:
   power $E|X - cP|^2$ under the posterior. By default one value per Fourier pixel in the particle frame, which
   down-weights fixed detector or extraction artefacts; one value per shell is the alternative.
 - **3D**: the residual spectrum at the best poses of the last iteration. The first search uses a white noise model
-  unless Refine3D's `noise_start` is on, which measures the noise from each image's background outside the particle.
+  unless Refine3D's experimental `noise_start` is on, which measures the first noise spectrum from the images'
+  background outside the particle.
 
 ## Hidden variables and the posterior
 
@@ -150,8 +151,11 @@ automatically:
 - **Class prior** (automatic): the class populations are the prior $\pi_j$ under 100,000 particles; from 100,000 on the
   prior is uniform.
 
-The 3D refinements work with hard poses: each particle has one orientation and shift per iteration, refined by a local
-search ([[refine3d]]). Refine3D's `marginalize` $n$ inserts each particle at its best $n$ local poses instead, weighted
+The 3D refinements search with hard poses: each particle has one orientation and shift per iteration, refined by a
+local search ([[refine3d]]). Refine3D's default insertion (`insertion` final, which sets `soft_final` 1, below) keeps
+these hard poses until the refinement has converged and then makes its final map from one iteration of soft
+insertion; LocalRefine and the other refinements insert each particle at its best pose unless set otherwise.
+`marginalize` $n$ inserts each particle at its best $n$ local poses instead, weighted
 by their posteriors; 4 poses moved the corrected FSC crossing of beta-galactosidase (EMPIAR-10204) from 3.030 to 3.020 Å
 at box 240 and from 2.987 to 2.963 Å at box 320, and left INX-6 (EMPIAR-10291) unchanged, at 1.4 times the time.
 `soft_mass` $q$ keeps, for each particle, the fewest local poses that hold the share $q$ of its local posterior;

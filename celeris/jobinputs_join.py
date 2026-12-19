@@ -109,9 +109,17 @@ def plan_join(project: Project, spec, i, refs: list, settings: dict | None = Non
     reg = reg or _reg()
     st = dict(settings or {})
     norm, jobs = [], []
+    from .jobinputs_apply import check_class_range, zero_class
+    from .jobinputs_core import input_refusal
     for r in refs:
+        zero_class(spec, i, r)
         jr, k = parse_ref(subset_ref(project, r))
         j = project.job(jr)
+        if k:                                       # every class named exists (a class out of range joined nothing)
+            check_class_range(project, spec, i.name, [k], j)
+        why = input_refusal(project, spec, i, j, reg)   # every member as it would be alone (a ModeMaps path holds
+        if why:                                         # no particles: joined, it added none)
+            raise ValueError(why)
         if j.type not in tuple(i.types):
             raise ValueError(f"{spec.type}: {i.name} takes {'/'.join(i.types)} jobs, not {j.name}")
         if j.status != "finished":
@@ -197,6 +205,17 @@ def _same_join(p: dict, want: dict) -> bool:
         for k, v in want.items())
 
 
+def join_classes(spec, i, plan: dict, settings: dict) -> list:
+    """The classes of a join of 2D selections of one Class2D (plan_join kind "classes"), refused when the settings
+    list other classes (make_join and jobs.check_job alike)."""
+    had = _class_list((settings or {}).get("classes"))
+    if had and had != plan["classes"]:
+        raise ValueError(f"{spec.type}: {i.name} joins the classes {', '.join(map(str, plan['classes']))} of "
+                         f"{plan['class2d'].name}, but {_label(spec, 'classes')} says {', '.join(map(str, had))}: "
+                         f"leave it empty, or choose {plan['class2d'].name} itself with the classes listed")
+    return list(plan["classes"])
+
+
 def make_join(project: Project, spec, inputs: dict, settings: dict, reg: dict | None = None,
               log=None) -> tuple[dict, dict, list]:
     """jobs.new_job's first step: every joinable input given several jobs becomes one job - a ParticleSets join made
@@ -219,12 +238,7 @@ def make_join(project: Project, spec, inputs: dict, settings: dict, reg: dict | 
             raise ValueError(f"{spec.type}: {i.name} takes one job, not several ({', '.join(L)})")
         p = plan_join(project, spec, i, L, st, reg)
         if p["kind"] == "classes":
-            had = _class_list(st.get("classes"))
-            if had and had != p["classes"]:
-                raise ValueError(f"{spec.type}: {i.name} joins the classes {', '.join(map(str, p['classes']))} of "
-                                 f"{p['class2d'].name}, but {_label(spec, 'classes')} says {', '.join(map(str, had))}: "
-                                 f"leave it empty, or choose {p['class2d'].name} itself with the classes listed")
-            ins[i.name], st["classes"] = p["class2d"].id, list(p["classes"])
+            ins[i.name], st["classes"] = p["class2d"].id, join_classes(spec, i, p, st)
             continue
         from .particlesets import ParticleSetsSettings, particlesets_job, run_particlesets
         s = ParticleSetsSettings(particles=tuple(p["refs"]))

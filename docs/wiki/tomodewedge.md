@@ -64,8 +64,9 @@ tilts do not: each has its own mask (the second half lacks the extreme tilts), a
 the frequency $k_c$ where the planes of one half's neighbouring tilts, $2\Delta\theta$ apart, stop overlapping
 (by the Crowther criterion about $1 / (2 D \Delta\theta)$ for a specimen of thickness $D$ and tilt step
 $\Delta\theta$ in radians; the full series reaches $1 / (D \Delta\theta)$) the two halves hold different components rather than the same
-signal with independent noise. The job measures $k_c$ as the first frequency where the two halves' shell correlation
-falls below 0.1, trains only below it, and takes the raw tomogram's components above it.
+signal with independent noise. The job measures $k_c$ from the two halves' shell correlation on a central crop, in the
+region both halves measured: $k_c$ is the last shell before two shells in a row correlate below 0.1. It trains only
+below $k_c$, and the filled tomogram takes the raw tomogram's components above it.
 
 **Training pairs.** Sub-tomograms $v^0_i$, $v^1_i$ are cut at the same places of both halves. For each pair and each
 time it is used, a rotation $R$ is drawn uniformly from SO(3) and applied to both cubes. The rotated input then gets the

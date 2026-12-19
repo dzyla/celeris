@@ -66,8 +66,8 @@ convention: the landmarks' mean height is the tomogram's centre ($z = 0$), and t
 zero. Two alignments of the same series can only be compared after this gauge is taken out.
 
 **Per-tilt angles.** A real stage turns the image slightly as it tilts. After the global solution, each tilt gets its
-own corrections $\delta\psi_t$ and $\delta\theta_t$ by Gauss-Newton steps with the landmarks fixed and a Gaussian prior
-of $\sigma_0$ = 0.25° on both:
+own corrections $\delta\psi_t$ and $\delta\theta_t$ (and a new shift) by Gauss-Newton steps with the landmarks fixed
+and a Gaussian prior of $\sigma_0$ = 0.25° on both angles:
 
 $$\min \sum_{m,t} \frac{w_{mt}}{\hat{\sigma}^2} \left| u^{model}_{mt}(\delta\psi_t, \delta\theta_t) - u_{mt} \right|^2 + \sum_t \frac{\delta\psi_t^2 + \delta\theta_t^2}{\sigma_0^2}$$
 
@@ -194,7 +194,11 @@ each aligned image, summed across it over the specimen's extent, is compared wit
 strips. It checks the shifts along the axis and the axis angle without a reconstruction; it cannot see shifts across
 the axis.
 
-The highest (a), scored on features none of the engines aligned by, wins. The engines:
+The highest (a), scored on features none of the engines aligned by, wins; of the engines whose (a) lies within the
+standard error of the best (from the features' two halves), the first in the order gold, contours, grouped, features,
+bundle, sharpness, xcorr, reproject, projection, input, progressive is kept, so that an alignment is preferred to the
+refinements built on it. When some engines have no (a) at all (no features left once those they aligned by are set
+aside), the common line (c), which every engine has, decides in the same way. The engines:
 
 | Engine | What it does |
 |---|---|
@@ -203,7 +207,7 @@ The highest (a), scored on features none of the engines aligned by, wins. The en
 | xcorr | The coarse alignment alone: neighbouring tilts cross-correlated after stretching, chained from 0° outwards (the idea of IMOD's cumulative correlation, Mastronarde and Held 2017); a second start for sharpness. |
 | grouped | The landmarks adjusted again by a robust bundle in the manner of IMOD's tiltalign: Tukey weights, rotation, tilt offset, magnification, stretch and skew solved at nodes every few views and interpolated between them, then local alignments on a 3 × 3 grid. The grouping (15, 8 or 4 views, one value, or rigid) is chosen by (a) on every second feature. |
 | features | Compact features measured in every tilt as in (a), against the reconstruction of the other tilts, and bundle-adjusted as landmarks of known depth; repeated from the new geometry (at most 4 rounds). |
-| sharpness | Each tilt moved by its offset in (a), measured against the reconstruction of the other tilts with those within 8° left out, round after round while (a) on the other half of the features rises; then per-tilt angles the same way. The criterion follows the entropy-focus idea of Atkinson et al. (1997) for motion correction in MRI. |
+| sharpness | Each tilt moved by its offset in (a), measured against the reconstruction of the other tilts with those within 8° left out, round after round while (a) on the other half of the features rises; then per-tilt angles the same way. It runs from the landmark alignment and, as a second candidate (sharpness@xcorr), from the xcorr alignment. The criterion follows the entropy-focus idea of Atkinson et al. (1997) for motion correction in MRI. |
 | bundle | The landmarks adjusted with a per-tilt linear image term (magnification, skew, rotation) and a deformation smooth over the image and the accumulated dose; the regularisation is chosen from six settings by held-out landmarks. |
 | reproject | contours, then rounds of patch-wise matching against whole-slab reprojections, the number of rounds chosen by (a). |
 | projection | Each tilt against the reprojection of the tomogram without it. |
@@ -218,8 +222,7 @@ asked for (`bead_gate`): the auto engines run instead. Whether a series has bead
 check at `fiducial_nm` (at `bead_seeds_nm` when `fiducial_nm` is 0) on the three tilts nearest 0°: beads on two of them
 make the series gold, and it stays gold when tilts are left out and it is aligned again. One blank or noisy image near
 0° therefore neither hides beads nor makes them; if two of the three images are blank, very noisy or show no beads in
-their field, a gold series is taken as bead-free. Jobs made before these settings (settings version 3 and earlier)
-keep auto without progressive, `prog_control` settle and `prog_reslab` off.
+their field, a gold series is taken as bead-free.
 
 **Measured on gold-free lamellae.** On the 47 FIB-milled *E. coli* lamella series of EMPIAR-11983 (Powell et al. 2025)
 at 5.47 Å per pixel, each series was aligned on one fold of stripes across the tilt axis and scored by the feature
@@ -247,9 +250,9 @@ biased by up to 0.15 pixel and jumps by 0.1–0.3 pixel when the maximum moves t
 moved by 0.01 pixel changed the final shifts of an EMPIAR-13735 series by up to 1.1 Å, and the last pass still
 moved tilts by 0.3–2.0 pixels (median 0.85 over 14 series). With the quadratic the same perturbation moves them by
 0.0045 Å, and the last pass moves tilts by 0.05–0.34 pixel on 13 of the 14 series. The slab back-projections and
-reprojections run as fused GPU kernels; on the 14 series (RTX 4500 Ada, 5.4 Å per pixel) TomoAlign took 2,929 s
-instead of 17,146 s, the referee chose the same engines on all 14, and the alignments of 12 series agreed within
-0.009 Å. On the remaining series progressive's passes do not settle (largest move of the last pass 0.6 and 2.4 pixels)
+reprojections run as fused GPU kernels (Triton) where the GPU supports them, and as PyTorch operations otherwise; on
+the 14 series (RTX 4500 Ada, 5.4 Å per pixel) TomoAlign took 2,929 s with the kernels and 17,146 s with the PyTorch
+operations, the referee chose the same engines on all 14, and the alignments of 12 series agreed within 0.009 Å. On the remaining series progressive's passes do not settle (largest move of the last pass 0.6 and 2.4 pixels)
 and the two alignments differ by up to 6 Å; such a last-pass move is a sign that the alignment of that series is not
 reproducible to better than a few Å.
 
@@ -328,7 +331,8 @@ The rule that leaves tilts out:
 | `axis_consensus` | off | Treat the tilt axis as the microscope's, one per session: series whose own axis stayed at the nominal, or lies far from the median of the fitted ones, are aligned again from that median. |
 | `min_ncc` | 0.25 | Weakest match counted as an observation. |
 | `min_ncc_retry` | 0 | Above 0: patch tracking that leaves too few landmarks is tried once more with matches down to this value before projection matching. |
-| `min_fraction` | 0.5 | Seeded tracker: landmarks seen in fewer of the tilts are dropped. |
+| `min_fraction` | 0.5 | Gold beads and the seeded tracker: landmarks seen in fewer than this share of the tilts (and in fewer than 3) are dropped. |
+| `retrack` | off | Tilts whose beads or patches the trackers lose because the coarse shift is off by more than `search_a` are tracked again in wider windows, and engine auto keeps a gold alignment with at least 4 beads and at least 3 bead observations on every tilt, whatever the referee scores. |
 | `exclude` | (none) | Tilts left out, as "TS_01:39" (series:ZValue) or a ZValue for every series. |
 | `max_tilt_deg` | 0 | Tilts beyond this angle left out (0: none). |
 | `exclude_series` | (none) | Whole series left out, by name or pattern (`TS_046`, `NAV_*`); they are passed on as not aligned. |
@@ -370,10 +374,9 @@ The rule that leaves tilts out:
 - **Choosing an engine for gold-free series.** auto compares engines on features of the tomogram itself; on thin
   specimens it ranks alignments reliably, on thick lamellae only with picks. On the lamellae of EMPIAR-11983 AreTomo2
   scored above auto's engines without progressive on 43 of 47 series; progressive, a candidate of auto on gold-free
-  series since settings version 4 (`auto_progressive`), was indistinguishable from AreTomo2 (better on 24 of 47, p 0.42)
-  and raised auto above auto without it on 28 series (above, *Measured on gold-free lamellae*). A job made with version
-  3 or earlier runs auto without it; on thick lamellae, compare alignments through the subtomogram average or the half
-  tomograms' correlation.
+  series (`auto_progressive`), was indistinguishable from AreTomo2 (better on 24 of 47, p 0.42) and raised auto above
+  auto without it on 28 series (above, *Measured on gold-free lamellae*). With `auto_progressive` off, or on thick
+  lamellae in general, compare alignments through the subtomogram average or the half tomograms' correlation.
 - **Large stage jumps.** A series whose stage moved by kÅ between tilts can put tilts on wrong correlation peaks.
   `reject_tilts` auto leaves out what does not follow; raise `search_a` when many landmarks are lost.
 - **A turned or mirrored camera frame.** `axis_search` finds the axis in the images; when the job warns that the

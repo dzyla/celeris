@@ -1545,8 +1545,12 @@ class CTFFit:
     thickness: dict | None = None   # sample tilt and thickness upper bound (ctfthick.summary), when asked (sample_tilt)
     phase_shift: float | None = None    # deg: the phase plate's shift fitted with the defocus (estimate_ctf phase);
                                         # None: not fitted (no phase plate), the CTF's phase is the amplitude contrast's
+    phase_test: dict | None = None      # metadata selection or rejection of an ambiguous phase
     phase_probe: dict | None = None     # a failed fit without phase plate refitted with a shift (pipeline.phase_probe)
     phase_range: tuple | None = None    # (lo, hi) deg: the window phase_shift was searched in (pipeline.ctf_fit_failed)
+    phase_source: str | None = None     # explicit choice or acquisition field behind the phase decision
+    band_hi: float | None = None        # A: the fit band's high-resolution end when not the job's (a phase plate's fit
+                                        # near focus with the finer band, pipeline.phase_fit_finer); None: the job's
 
 
 # ------------------------------------------------------------------------------------------------- ice thickness
@@ -1849,6 +1853,12 @@ def _ctf2(du, dv, ang, optics, fy, fx, box_a, at=None, ph=None):
     p[:, 0], p[:, 1], p[:, 2], p[:, 5] = du, dv, ang, 1.0
     if ph is not None:
         p[:, 3] = ph
+        if at is not None:
+            # The phase grid multiplies the candidate count. Evaluate only the selected pixels,
+            # using the same convention as ctf_2d (unit scale and no B-factor here).
+            from .optics import ctf_phase
+            chi, _ = ctf_phase(p, optics, fx[at % len(fx)], fy[at // len(fx)], box_a)
+            return chi.sin().square()
     c = ctf_2d(p, optics, fy, fx, box_a, bfactor=False).pow(2)          # (no B-factor: no test for one, no sync)
     return c if at is None else c.flatten(1)[:, at]
 
@@ -1948,7 +1958,7 @@ def check_ctf_search(df_range, res_lo: float, res_hi: float) -> None:
 def estimate_ctf(mic: torch.Tensor, apix: float, optics: Optics, res_lo: float = 30.0, res_hi: float = 4.2,
                  df_range=(1000.0, 50000.0), tile: int = 512, deg: int = 4, spot_z: float = 6.0,
                  ice: torch.Tensor | None = None, search_deg: int | None = None,
-                 env_deg: int | None = None, phase=None) -> CTFFit:
+                 env_deg: int | None = None, phase=None, phase_shift: str | None = None) -> CTFFit:
     """Per-micrograph defocus and astigmatism. The tile power spectrum (sqrt, so Thon-ring amplitude does not
     vanish under the background) is modelled as background(k) + envelope(k) * CTF^2(k, theta) with background and
     envelope low-order polynomials in |k| solved by least squares for every candidate CTF (variable projection);
@@ -1959,18 +1969,23 @@ def estimate_ctf(mic: torch.Tensor, apix: float, optics: Optics, res_lo: float =
     40 % -> 53 % (spot mask) -> 73 % (and 4.2 A) of 187 micrographs; HCN1 and another set (100 micrographs each): unchanged (32 / 29 ->
     33 A median). ice (h, w): P(ice) over the micrograph (junk masking: tiles mostly not ice left out, tile_keep);
     the fit's ice_share says how many were used. deg: the background degree of the ring-window test
-    (_fit_resolution, deg + 2); the search's degrees are CTF_SEARCH_DEGS (search_deg: one degree only, no retry) and
+    (_fit_resolution, deg + 2); the search's degrees are CTF_SEARCH_DEGS (search_deg: one background degree only) and
     CTF_ENV_DEG (env_deg). A fit with < CTF_MIN_RINGS rings is searched again at the higher degrees (~3x the time
     for such micrographs) and replaced only when more of the retry's decoy-tested ring windows hold (lead).
     phase (lo, hi) deg: a phase plate's shift is fitted with the defocus (_search_ctf: PHASE_STEP_DEG grid in the defocus
-    scan, then refined; CTFFit.phase_shift), None: no phase shift (the fit as without this argument, value for value)."""
+    scan, then refined; CTFFit.phase_shift). With no mode, supplying a range means fit, as before. phase_shift:
+    fit searches the positive half cycle. MotionCtf resolves auto to fit on positive movie metadata.
+    Without that evidence auto is exactly off, including the search and its diagnostics."""
     check_ctf_search(df_range, res_lo, res_hi)
-    if phase is not None:
-        phase = check_phase_range(phase)
+    mode = phase_shift if phase_shift is not None else ("off" if phase is None else "fit")
+    if mode not in ("auto", "off", "fit"):
+        raise ValueError("phase_shift must be auto, fit or off")
+    phase = check_phase_range((0., 180.) if phase is None else phase, legacy=phase_shift is None) \
+        if mode == "fit" else None
     dev = mic.device
     keep, share = tile_keep(ice, mic.shape, tile)
     ps = power_spectrum(mic, apix, tile, keep)
-    ice = ice_ring(ps, apix)
+    ring = ice_ring(ps, apix)
     ps = ps.sqrt()
     fy, fx = freqs(tile, dev)
     box_a = tile * apix
@@ -1980,10 +1995,10 @@ def estimate_ctf(mic: torch.Tensor, apix: float, optics: Optics, res_lo: float =
     from .pipeline import BOUND_RATIO
     degs = CTF_SEARCH_DEGS if search_deg is None else (search_deg,)
 
-    def fitted(sd):                                  # search at background degree sd, then its ring windows
+    def fitted(sd, **search):                        # search at background degree sd, then its ring windows
         starts = [] if phase is not None else None
         r = _search_ctf(ps, k, fy, fx, box_a, optics, res_lo, res_hi, df_range, sd, spot_z, ed, phase=phase,
-                        starts=starts)
+                        starts=starts, **search)
         out = (sd, r) + _fit_resolution(ps, k, r[1], r[2], r[3], optics, fy, fx, box_a, res_lo, deg, keep=~r[4],
                                         ph=r[5])
         if starts is None:
@@ -2021,14 +2036,29 @@ def estimate_ctf(mic: torch.Tensor, apix: float, optics: Optics, res_lo: float =
             if alt[3]["lead"] >= NULL_WINDOWS and alt[3]["lead"] > lead0:
                 best = alt
                 break
+    # Very near focus the circular scan can have many almost equal peaks. Walking them
+    # before fitting astigmatism can collapse distinct phases into one unsupported fit.
+    # Retry below the minimum support of a competing fit, with the same in-range and decoy tests.
+    if phase_shift == "fit" and best[3]["lead"] < NULL_WINDOWS:
+        alt = fitted(degs[0], rescue=True)
+        m = 0.5 * (alt[1][1] + alt[1][2])
+        if df_range[0] * BOUND_RATIO < m < df_range[1] / BOUND_RATIO and alt[3]["lead"] >= NULL_WINDOWS:
+            best = alt
     sd, (sc, du, dv, an, spots, ph), fit_res, prof = best
+    if phase_shift == "fit" and ambiguous_phase(ph):
+        # Never attach a zero phase to defocus/astigmatism optimised for a different CTF.
+        # Refit from scratch and retain the rejected solution only as a diagnostic.
+        plain = estimate_ctf(mic, apix, optics, res_lo, res_hi, df_range, tile, deg, spot_z,
+                             ice=ice, search_deg=search_deg, env_deg=env_deg, phase_shift="off")
+        plain.phase_test = dict(applied=False, reason="ambiguous_sign", phase_deg=ph)
+        return plain
     prof["lead_first"] = lead0                       # the first degree's fit's lead (the retry compared against it)
-    return CTFFit(du, dv, an, fit_res, sc, prof, ice_ring=ice, ice_share=share,
+    return CTFFit(du, dv, an, fit_res, sc, prof, ice_ring=ring, ice_share=share,
                   rings=ctf_rings(0.5 * (du + dv), optics, res_lo, rhi), search_deg=sd, phase_shift=ph,
                   phase_range=None if phase is None else tuple(phase))
 
 
-# Phase plate (estimate_ctf phase; MotionSettings.phase_plate "fit"). The CTF is sin(chi + amplitude-contrast phase +
+# Phase plate (estimate_ctf phase; MotionSettings.phase_shift). The CTF is sin(chi + amplitude-contrast phase +
 # phase shift); a Volta plate's shift drifts from micrograph to micrograph (30 - 120 deg over a session), so it is fitted
 # per micrograph with the defocus, as CTFFIND's phase search does. The defocus scan is run on a grid of phases
 # PHASE_STEP_DEG apart (a 10 deg error moves the rings by 1 / 18 of a period: the right defocus still wins its column),
@@ -2073,18 +2103,20 @@ PHASE_WALK = 12         # joint (mean defocus, phase) steps per refinement round
                         # (2,104 A / 130 deg, scored below the truth; the scan's maxima all within 0.0003 of each other)
 
 
-# PHASE_WINDOW: the range searched is one half period of the phase at most. CTF^2 repeats every 180 deg while the
-# CTF changes sign (phi + 180 = -CTF): the power spectrum cannot tell 50 from 230 deg, and the two give opposite
-# contrast after CTF correction. A window of at most 180 deg holds one of each pair, so the window states the sign, as
-# the user states contrast and symmetry elsewhere (nothing here guesses it). A Volta plate's shift is positive and
-# below a half period (it grows from near 0 with the dose a plate position takes; positions are changed long before
-# 180 deg), so the default 0 - 180 holds it with the right sign; a plate past 180 deg needs a window placed there
-# (e.g. 90 - 270). The search does not wrap from the window's start to its end: a fit near 0 stays there (a 2 deg
-# shift does not become 179, the opposite contrast); a full window's steps past its end fold to its start (_phase_step:
-# a shift rises from 0, so 181 reads as 1), and its grid has no second endpoint (0 and 180: the same power). A fit at
-# the end of a narrower window is "at a bound" (pipeline.ctf_fit_failed).
-def check_phase_range(phase) -> tuple[float, float]:
-    """A phase search range (deg) as (lo, hi), or a ValueError that says what is wrong (PHASE_WINDOW)."""
+# PHASE_WINDOW: the grid omits the repeated endpoint of a full half-cycle. A refinement
+# step past 180 may fold to the low end. Both ends are therefore checked on the final fit.
+PHASE_SIGN_MARGIN_DEG = 10.0  # fixed even when a narrow phase range gives a finer grid
+
+
+def ambiguous_phase(phase_deg: float) -> bool:
+    """Reject the signed solution within the fixed margin of either sign boundary, inclusive.
+    Power repeats after 180 degrees, but the signed CTF reverses. Even a small error in the
+    fitted phase or amplitude contrast can put a solution on the opposite branch."""
+    return not PHASE_SIGN_MARGIN_DEG < phase_deg < 180.0 - PHASE_SIGN_MARGIN_DEG
+
+
+def check_phase_range(phase, *, legacy=False) -> tuple[float, float]:
+    """Positive plate branch in degrees. Older explicit phase_plate windows could be offset."""
     try:
         lo, hi = (float(x) for x in phase)
     except (TypeError, ValueError):
@@ -2095,11 +2127,13 @@ def check_phase_range(phase) -> tuple[float, float]:
         raise ValueError(f"phase search range {lo:g} - {hi:g} deg: at most 180 deg wide (the CTF's power repeats every "
                          "180 deg with the opposite sign, so a wider range holds two shifts of opposite contrast); "
                          "0 - 180 holds a Volta plate's shift")
+    if not legacy and (lo < 0.0 or hi > 180.0):
+        raise ValueError("phase search range must be within 0 - 180 deg for the plate's sign convention")
     return lo, hi
 
 
 def _phase_grid(phase, dev) -> torch.Tensor:
-    """The phase search's scan grid: PHASE_STEP_DEG apart from lo, to hi - the last step short of hi for a full
+    """The phase scan grid: at most PHASE_STEP_DEG apart, from lo to hi, omitting hi for a full
     half-period window (hi is lo's power again: PHASE_WINDOW)."""
     lo, hi = phase
     full = hi - lo >= 180.0 - 1e-6
@@ -2129,8 +2163,22 @@ def _same_start(a, r) -> bool:
     return round_ or abs((a[3] - r[3] + 90.0) % 180.0 - 90.0) < 2.0
 
 
+PHASE_CHUNK = 768               # _search_ctf with a phase plate: candidates scored per call at most ...
+PHASE_CHUNK_BYTES = 48          # ... and bytes per candidate and band pixel (float64 CTF^2, its square, float32 CTF^2,
+                                # GEMM workspace), against a quarter of the free memory (engine.gpu_free)
+
+
+def phase_chunk(n_pixels: int, dev) -> int:
+    """Candidates a phase-plate search scores per _fit_score call: 24 (the plain search's) .. PHASE_CHUNK on a GPU; 24
+    on the CPU (768 needed ~1.2 GB at 1.9 A/px against 38 MB, and the host memory is shared)."""
+    if not gpu.is_gpu(dev):
+        return 24
+    from .engine import gpu_free
+    return int(max(24, min(PHASE_CHUNK, 0.25 * gpu_free(dev) // max(1, n_pixels * PHASE_CHUNK_BYTES))))
+
+
 def _search_ctf(ps, k, fy, fx, box_a, optics, res_lo, res_hi, df_range, deg, spot_z, env_deg=None, phase=None,
-                starts=None):
+                starts=None, rescue=False):
     """estimate_ctf's search on a sqrt tile power spectrum ps: (score, defocus U, V, angle, spot mask, phase shift deg
     or None). phase (lo, hi) deg: the phase plate's shift searched with the defocus (PHASE_STEP_DEG above); None: none
     (as before it existed, value for value). starts (a list): every refined start of the phase search appended, best
@@ -2143,8 +2191,13 @@ def _search_ctf(ps, k, fy, fx, box_a, optics, res_lo, res_hi, df_range, deg, spo
     kn = (k[band] - 1 / res_lo) / (1 / res_hi - 1 / res_lo)
     B = _basis(kn, deg)
     at = _where(band)
+    # a phase plate's search scores ~5x the candidates of a plain one; 24 a call made it launch-bound (EMPIAR-10269:
+    # 3,031 _fit_score calls per fit). Its candidates go in batches sized from free memory (PHASE_CHUNK_BYTES each, at
+    # most PHASE_CHUNK); the plain search keeps 24 (its fits stay value for value).
+    pchunk = phase_chunk(len(y), dev) if phase is not None else 24
 
-    def score(du, dv, ang, chunk=24, ph=None):
+    def score(du, dv, ang, chunk=None, ph=None):
+        chunk = chunk or (24 if ph is None else pchunk)
         out = []
         for i in range(0, len(du), chunk):
             p = ph if ph is None or not torch.is_tensor(ph) else ph[i:i + chunk]
@@ -2166,8 +2219,10 @@ def _search_ctf(ps, k, fy, fx, box_a, optics, res_lo, res_hi, df_range, deg, spo
         s = score(D, D, torch.zeros_like(D), ph=Pg)
         # the scan's PHASE_STARTS best local maxima over (defocus, phase), each refined; the best refined one wins
         # by score here; estimate_ctf chooses among them by their ring windows (PHASE_CHOICE)
-        pre = [_walk_ridge(score, float(s[j]), float(D[j]), float(Pg[j]), phase, dev)
-               for j in _scan_maxima(s.view(len(d), len(P)), phase, PHASE_PRE)]
+        peaks = _scan_maxima(s.view(len(d), len(P)), phase, PHASE_PRE * (2 if rescue else 1))
+        pre = [(float(s[j]), float(D[j]), float(Pg[j])) for j in peaks]
+        if not rescue:
+            pre = [_walk_ridge(score, *r, phase, dev) for r in pre]
         # those the walk left inside the defocus range first (one walked out of it fails at a bound: it must not take
         # the place of a start inside), then by score
         from .pipeline import BOUND_RATIO
@@ -2175,9 +2230,12 @@ def _search_ctf(ps, k, fy, fx, box_a, optics, res_lo, res_hi, df_range, deg, spo
         pre.sort(key=lambda r: (not inside(r[1]), -r[0]))
         kept = []                                    # the PHASE_STARTS best ones PHASE_APART apart in defocus
         for r in pre:
-            if all(abs(math.log(r[1] / q[1])) > PHASE_APART for q in kept):
+            # In the rescue search, also keep different phase basins at similar
+            # defocus. Refine these directly with astigmatism, before any ridge walk.
+            if all(abs(math.log(r[1] / q[1])) > PHASE_APART or
+                   (rescue and abs((r[2] - q[2] + 90.) % 180. - 90.) >= 3 * PHASE_STEP_DEG) for q in kept):
                 kept.append(r)
-            if len(kept) == PHASE_STARTS:
+            if len(kept) == PHASE_STARTS * (2 if rescue else 1):
                 break
         pinned = [r for r in pre if ctf_rings(r[1], optics, res_lo, res_hi) >= CTF_MIN_RINGS]
         if pinned and pinned[0] not in kept and not any(q in pinned for q in kept):
@@ -2345,6 +2403,27 @@ NULL_SKIP_WINDOWS = 6    # a fit whose own ring test holds this many windows fro
                          # simulated micrographs without rings (noise, smooth backgrounds) it held at most 1
 
 
+def _ctf_halves(mic, tile, ice):
+    """Disjoint groups of tiles for the CTF null test."""
+    st = tile // 2
+    nr, nc = (mic.shape[0] - tile) // st + 1, (mic.shape[1] - tile) // st + 1
+    if nr < 1 or nc < 1:
+        return None
+    # blocks of 2 x 2 tiles (4 x 4 steps of half a tile) in a checkerboard; a tile belongs to the block it lies in, the
+    # tiles across a block's edge to neither half (they would share pixels, and so noise, with both)
+    i, j = np.meshgrid(np.arange(nr), np.arange(nc), indexing="ij")
+    inside = (i % 4 != 3) & (j % 4 != 3)
+    a = inside & (((i // 4) + (j // 4)) % 2 == 0)
+    halves = [torch.from_numpy(a.ravel()), torch.from_numpy((inside & ~a).ravel())]
+    use, _ = tile_keep(ice, mic.shape, tile)
+    if use is not None:                              # junk masking: the tiles the fit used
+        halves = [h & use.cpu() for h in halves]
+    tiles = [int(h.sum()) for h in halves]
+    if min(tiles) < 2:
+        return None
+    return halves
+
+
 def ctf_null(mic: torch.Tensor, apix: float, optics: Optics, fit: CTFFit, res_lo: float = 30.0, res_hi: float = 4.2,
              df_range=(1000.0, 50000.0), tile: int = 512, deg: int = 4, spot_z: float = 6.0,
              ice: torch.Tensor | None = None, search_deg: int | None = None,
@@ -2363,22 +2442,10 @@ def ctf_null(mic: torch.Tensor, apix: float, optics: Optics, fit: CTFFit, res_lo
     difference counts in rings_apart: 180 deg = one ring); None: none."""
     if (fit.profile or {}).get("lead", 0) >= NULL_SKIP_WINDOWS:
         return None
-    st = tile // 2
-    nr, nc = (mic.shape[0] - tile) // st + 1, (mic.shape[1] - tile) // st + 1
-    if nr < 1 or nc < 1:
+    halves = _ctf_halves(mic, tile, ice)
+    if halves is None:
         return None
-    # blocks of 2 x 2 tiles (4 x 4 steps of half a tile) in a checkerboard; a tile belongs to the block it lies in, the
-    # tiles across a block's edge to neither half (they would share pixels, and so noise, with both)
-    i, j = np.meshgrid(np.arange(nr), np.arange(nc), indexing="ij")
-    inside = (i % 4 != 3) & (j % 4 != 3)
-    a = inside & (((i // 4) + (j // 4)) % 2 == 0)
-    halves = [torch.from_numpy(a.ravel()), torch.from_numpy((inside & ~a).ravel())]
-    use, _ = tile_keep(ice, mic.shape, tile)
-    if use is not None:                              # junk masking: the tiles the fit used
-        halves = [h & use.cpu() for h in halves]
     tiles = [int(h.sum()) for h in halves]
-    if min(tiles) < 2:
-        return None
     dev = mic.device
     fy, fx = freqs(tile, dev)
     box_a = tile * apix

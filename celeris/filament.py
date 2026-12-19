@@ -32,7 +32,8 @@ filament crossing it at 30 deg or more, or running beside it a width away, is fr
 width around every trace at any angle within 30 deg, so side-by-side and shallow-crossing filaments were never traced). Its ends are then continued to the
 filament's ends (_extend_halves: the half bar ahead still overlaps the filament where the trace stopped, its score is
 linear in that overlap). Ends of a trace within half a width of an earlier trace are trimmed, traces shorter than
-min_length_a dropped, and traces running within 2 widths of a stronger one at under 0.6 of its score, each scored at
+min_length_a or lying on earlier ones (OWN_WIDTHS) dropped, and traces running within 2 widths of a
+stronger one at under 0.6 of its score, each scored at
 its own direction (side lobes of the CTF-filtered image), dropped. Each trace is smoothed
 (Gaussian along its length, sigma = one width, ends kept by point reflection) and segment centres are placed every
 step_a along it (RELION's inter-box distance; usually a whole number of rises, or ~10-30 % of the box), each with:
@@ -626,6 +627,8 @@ ACROSS = 0.4           # a trace step looks this far across (x width; 0.25: off 
                        # simulated amyloid precision 0.55 vs 0.68)
 STRAIGHT_TOL = 0.05    # a trace turns only when that scores better than straight on by more than this share
 SAME_FRAC = 0.5        # a second trace within this x width of a traced filament, at a similar angle, is that filament
+OWN_WIDTHS = 0.5       # a trace with less than this (x width) of its length outside the traced filaments is one of them
+                       # (a share of the length instead dropped filaments crossing a dense bundle)
 SAME_DEG = 15.0        # ... and within this angle of it (a crossing at 30 deg is two filaments; 25: split there)
 SHADOW_NEAR, SHADOW_RATIO = 2.0, 0.6      # side lobes: beside a stronger trace (within this x width) under this x
                                           # its score (a real filament touching another lies a width away and
@@ -648,8 +651,8 @@ def trace_stack(S: np.ndarray, angles: np.ndarray, width_px: float, step_px: flo
     own); then continued from its ends on E (a short-bar stack, >= t_ext) up to max_ext_px (default 2.5 widths) - or
     by extender(pts, occupancy) instead. Segment centres stay inside bounds (x0, x1, y0, y1 px). Ends within half a
     width of an earlier trace (a filament ending on another's side, a spur into a crossing one) are trimmed, traces
-    shorter than min_len_px dropped, side lobes beside a stronger trace dropped (shadows: (near x width, score
-    ratio); None keeps every trace). trim_frac > 0: ends cut back to where the trace's own score (on trim_stack,
+    shorter than min_len_px or lying on earlier ones (OWN_WIDTHS) dropped, side lobes beside a stronger trace
+    dropped (shadows: (near x width, score ratio); None keeps every trace). trim_frac > 0: ends cut back to where the trace's own score (on trim_stack,
     default S) reaches trim_frac x its median (_trim_weak_ends). stats: gets the seeds (angle index, y, x, fate), the traces' stop reasons and
     places, the traces dropped (short / shadows). Returns the traces as smoothed polylines (m, 2) px (x, y)."""
     na, h, w = S.shape
@@ -689,7 +692,14 @@ def trace_stack(S: np.ndarray, angles: np.ndarray, width_px: float, step_px: flo
         elif E is not None and len(pts) > 1:
             pts = _extend(pts, E, angles, t_ext if t_ext is not None else t_low, width_px, step_px, bounds, occ,
                           max_ext_px)
-        L = float(np.sum(np.linalg.norm(np.diff(pts, axis=0), axis=1))) if len(pts) > 1 else 0.0
+        steps = np.linalg.norm(np.diff(pts, axis=0), axis=1) if len(pts) > 1 else np.zeros(0)
+        L = float(steps.sum())
+        # a seed across a filament's own width starts a trace that turns along it, inside it all the way: the same
+        # filament again (it blocks no other seed here: one may belong to a filament crossing at another angle)
+        if L >= min_len_px and L > 0 and steps[~occ.near_any(0.5 * (pts[1:] + pts[:-1]))].sum() < OWN_WIDTHS * width_px:
+            failed += 1
+            st["seeds"].append((int(ai), int(y), int(x), "traced"))
+            continue
         if L < min_len_px:
             r = int(math.ceil(0.25 * width_px))
             tried[max(0, y - r):y + r + 1, max(0, x - r):x + r + 1] = True

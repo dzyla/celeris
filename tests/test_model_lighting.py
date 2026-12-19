@@ -186,11 +186,12 @@ def test_lighting_review_fixes_in_a_browser(tmp_path):
             pg.wait_for_function("() => !window.celerisView.viewer.raytrace.preparing && (window.celerisView.viewer.raytrace.active || window.celerisView.viewer.raytrace.samples > 0)", timeout=240000)
             pg.wait_for_timeout(600)
             n0 = pg.evaluate(stats)["builds"]
-            pg.evaluate("""async () => { const mv = window.celerisView.model, v = window.celerisView.viewer;
+            took = pg.evaluate("""async () => { const mv = window.celerisView.model, v = window.celerisView.viewer, t0 = performance.now();
                 const f = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-                for (const w of [1.1, 1.2, 1.3]) { mv.set({width: w}); v.redraw(); await f(); } }""")
+                for (const w of [1.1, 1.2, 1.3]) { mv.set({width: w}); v.redraw(); await f(); } return performance.now() - t0; }""")
             n1 = pg.evaluate(stats)["builds"]
-            assert n1 - n0 <= 1, (n0, n1)
+            # (one rebuild per 420 ms at most: a slow software frame stretches the three changes over more windows)
+            assert n1 - n0 <= 1 + int(took // 420), (n0, n1, took)
             assert pg.evaluate("() => window.celerisView.viewer.raytrace.exporting") is False
             pg.evaluate("() => { window.celerisView.viewer.setGraphics({raytrace: 'off'}); window.celerisView.model.set({width: 1}); }")
             pg.wait_for_timeout(700)

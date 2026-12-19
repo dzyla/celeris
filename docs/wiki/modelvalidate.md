@@ -156,7 +156,12 @@ classes), an **outlier** below, the cut-offs of Lovell et al. (2003) that MolPro
 
 **Side-chain conformation: rotamers and C-beta.** Side chains, too, prefer a few combinations of their $\chi$ torsion
 angles, the rotamers. Each side chain is looked up on the Top8000 rotamer tables (Hintze et al. 2016); below the
-0.3rd percentile it is a **rotamer outlier**. The **C-beta deviation** is the distance of the modelled CB from the
+0.3rd percentile it is a **rotamer outlier**. The two methyl groups of Leu (CD1, CD2) and of Val (CG1, CG2) are
+chemically alike, and models do not always name them by the IUPAC convention; the last $\chi$ angle of these residues
+therefore ends at the methyl that the convention names first, found from the geometry (the sign of the volume the
+branch point's three carbon neighbours span) rather than from the atom names, so that a model with swapped methyl
+names is rated as the same side chain. The report records this rule (`rotamer_definition`), and a comparison of two
+reports does not take the difference of rotamer outliers rated by different rules. The **C-beta deviation** is the distance of the modelled CB from the
 position the backbone N, CA and C imply (built from the restraint library's CA-CB distance and N-CA-CB / C-CA-CB angles); 0.25 Å or more is an outlier
 (Lovell et al. 2003), and 1 Å or more suggests an inverted CA.
 
@@ -164,6 +169,14 @@ position the backbone N, CA and C imply (built from the restraint library's CA-C
 one more than 4 standard deviations off is an outlier. Also listed: cis peptides ($|\omega| < 30°$; cis-Pro apart),
 twisted peptides, missing atoms, chain breaks, and RNA sugar puckers that disagree with the distance of the 3'
 phosphate from the glycosidic bond (Chen et al. 2010; pucker ranges of Richardson et al. 2008).
+
+**Ligand geometry.** Each ligand or sugar residue is compared with its dictionary: the restraint library's entry or a
+user dictionary when there is one, else the ideal geometry of its entry in the PDB Chemical Component Dictionary
+(Westbrook et al. 2015), with that entry's standard deviations. For its heavy-atom bonds and angles the report gives
+the root-mean-square Z, $\sqrt{\langle ((v - v_0)/\sigma)^2 \rangle}$, and the number with $|Z| > 5$, and it names
+up to three of the worst terms beyond that limit. A ligand without any dictionary is listed with none. The test compares with one ideal
+geometry per compound; the wwPDB validation report compares ligands with small-molecule crystal structures instead,
+so the two numbers are not the same.
 
 **Clashes.** Two atoms that are not bonded cannot overlap much. The **clashscore** follows MolProbity's
 definition (Word et al. 1999a, 1999b): hydrogens are placed as the Reduce program places them, contacts are scored by
@@ -278,8 +291,8 @@ same form as a B-factor, $B = 8\pi^2 \delta^2 / 3$).
    residue.
 7. Atom inclusion at the contour; B-factors against the local resolution (Spearman correlation per residue, when the
    map job has a local-resolution map).
-8. Geometry (with `geometry`): Ramachandran, rotamers, C-beta, bonds and angles, clashes, Rama-Z, disulfides,
-   low-density stretches, the all-atom clashscore. EMRinger and CaBLAM run always.
+8. Geometry (with `geometry`): Ramachandran, rotamers, C-beta, bonds and angles, ligand geometry, clashes, Rama-Z,
+   disulfides, low-density stretches, the all-atom clashscore. EMRinger and CaBLAM run always.
 9. List the worst residues, first those with something wrong, then by Q. Check each chain against the project's
    sample sequences; with a `compare` input, set both reports side by side and give, per residue matched by chain,
    number and name, the change in Q and CC and what got worse.
@@ -335,7 +348,7 @@ by side.
 | `q_interp` | linear | How the map is read for Q-scores: linear (trilinear, as MapQ, comparable with published values) or cubic (steadier per atom under sub-voxel shifts, about 0.02 higher). |
 | `resolution_a` | 0 | The map's resolution for the CCs and the expected Q. 0: the map job's, else the half maps' corrected FSC 0.143 in the model mask; none of them: not graded. |
 | `contour` | 0 | The level for atom inclusion. 0: the EMDB's recommended level for an imported EMDB map, else the level that encloses the model's volume. |
-| `geometry` | on | The model's own geometry, clashes, Rama-Z, disulfides and low-density stretches. |
+| `geometry` | on | The model's own geometry, ligand geometry, clashes, Rama-Z, disulfides and low-density stretches. |
 | `origin_a` | empty | The map origin (x, y, z, Å) when the model is not in the frame the map file's header gives. |
 | `sequence_components` | empty | The sample's components the chains are checked against; empty: every component with a sequence, each chain against the best match. |
 
@@ -395,4 +408,4 @@ by side.
 
 ## References
 
-{{refs peng1996 rosenthal_henderson2003 afonine2018 jiang_brunger1994 pintilie2020 barad2015 williams2018 chen2010 hintze2016 lovell2003 engh_huber2006 richardson2008 word1999 word1999b bondi1964 cordero2008 sobolev2020 prisant2020 oeffner2022 hiranuma2021}}
+{{refs peng1996 rosenthal_henderson2003 afonine2018 jiang_brunger1994 pintilie2020 barad2015 williams2018 chen2010 hintze2016 lovell2003 engh_huber2006 westbrook2015 richardson2008 word1999 word1999b bondi1964 cordero2008 sobolev2020 prisant2020 oeffner2022 hiranuma2021}}

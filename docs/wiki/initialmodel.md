@@ -102,7 +102,10 @@ agreeing starts 0.818.
 
 For a group Cn or Dn the particle route first solves in C1, finds the axes of the chosen group in that map, puts the
 map in the group's frame and continues with the symmetry imposed (T, O and I are imposed from the random start). The
-group is the user's choice; it is never applied unless the user states it.
+group is the user's choice. If the $n$-fold or the perpendicular 2-fold fails the [[symmetry]] check, the job
+still imposes the group in the best frame found for this trial. The log and summary report the scores and
+controls measured on the C1 intermediate. If two starts compete, the warning names the one that won. A Refine3D
+continued from this map in the same group shows the warning again.
 
 A C1 map may not show the group at all. When every particle looks alike (near-top views of a channel, for example),
 the C1 search can end in a featureless shell. The test is the correlation $\rho(\alpha)$ of the C1 map with itself
@@ -115,9 +118,13 @@ The control is not half the $n$-fold angle because a turn by $180°/n$ is itself
 pseudo $2n$-fold; 5/12 lies at least 1/12 of a turn from the symmetries of a $2n$-, $3n$-, $4n$- or $6n$-fold.
 
 A map that holds the group scores high at the $n$-fold angle and lower at the control; a shell scores the same at
-both. When $\Delta < 0.02$ for a Cn group (`sgd_sym_fallback`, on by default), the route runs a second time with the
-group imposed from the first round, on a finer schedule (0.6 and 0.7 times the first and last resolution) and from
-up to 3 random starts, on the same training particles. The held-out particles then choose between the two maps.
+both. The search compares the turned maps at the C1 stage's last resolution, or at 12 Å when that is coarser. When
+$\Delta < 0.02$ for a Cn group (`sgd_sym_fallback`, on by default) and there are at least twice as many particles as
+the 2,000 held out, the route runs a second time with the group imposed from the first round, on a finer schedule
+(0.6 and 0.7 times the first and last resolution) and from up to 3 random starts, on the same training particles.
+The held-out particles then choose between the two maps. When the second run would not fit in the GPU's free memory,
+its last resolution is made coarser; when even the job's own last resolution does not fit, the second run is skipped
+and the job warns.
 
 {{figure abinitio-symmetry "The particle route's random start and the symmetry test. Left: a 13.5 Å slab of the random start of 40 blobs (box 64 at 1.5 Å per voxel). Middle: two C1 maps, a C4 assembly of four copies of a small protein and a featureless shell. Right: each map's correlation with itself turned about the axis, computed as the symmetry search computes it; the assembly scores 0.98 at the 4-fold angle and 0.65 at the 37.5° control, the shell 1.00 at both, so its difference is below 0.02 and the fallback runs."}}
 
@@ -145,8 +152,9 @@ particles (at most a quarter of them), from 30 to 12 Å, let the particles corre
 
 Both routes end the same way: every particle is placed in the map, and the particles are refined locally with
 gold-standard half sets (the engine of [[refine3d]]) for 12 iterations from 15 Å, the first 3 also with a global
-orientation search at 12 Å or coarser. When the working box is larger than one whose Nyquist is near 5 Å, all but the
-last 4 iterations run on that smaller box. The worst-fitting 10 % of the particles are left out of each reconstruction.
+orientation search at 12 Å or coarser. When the refinement starts at 8 Å or coarser and the working box is larger
+than one whose Nyquist is near 5 Å, all but the last 4 iterations run on that smaller box, and each half set then
+goes on at the full box from its own half map. The worst-fitting 10 % of the particles are left out of each reconstruction.
 
 ### Several models
 
@@ -166,7 +174,8 @@ class stage splits the classes.
 
 1. Read the input. From a Class2D job (or a Select of its classes), the chosen classes and their particles, with
    their classes, in-plane angles and offsets, without classifying again; from particles alone, at most
-   `max_particles` at random. Duplicates (centres closer than the duplicate distance) are dropped before any half
+   `max_particles` at random. The particles may come from any particle job (an extraction, a selection, a refinement,
+   a 3D classification or one of its classes): the job's own particles are read, their poses are not used. Duplicates (centres closer than the duplicate distance) are dropped before any half
    split.
 2. Choose the route: `start` auto takes the particle route, except for filament segments and for several models with
    `seeds` independent or consensus, which take the class route.
@@ -239,7 +248,7 @@ the step.
 | `sgd_starts` | 3 | Random starts, combined by agreement (C1) or chosen by the held-out fit (above C1). |
 | `sgd_positive` | 0.1 | Share of the first rounds in which each batch map is clamped to positive values. Some clamping early helps a random start; on noisy data a long clamp adds positive density everywhere inside the mask and pulls the map towards a round blob. |
 | `sgd_center` | mass | How the map is kept centred: mass (each batch map rolled to its centre of mass), shift (moved to where the particles' fitted shifts put it; C1 and Cn only) or none. |
-| `sgd_sym_fallback` | on | A Cn run whose C1 map does not show the group also runs with the group imposed from the first round; held-out particles choose (above). |
+| `sgd_sym_fallback` | on | If the C1 score is close to or below the control, also try Cn from the first round. Held-out particles choose the start (above). |
 
 ## Reading the results
 

@@ -582,13 +582,13 @@ def test_monotone_increasing():
 def test_migrate_clauses_keyed_on_missing_keys():
     """The settings these branches add are filled for older jobs by whether the key is missing, not by from_version
     (settings versions were added independently; TomoRefine3D is version 5: box_mode 2, hold_centre
-    4, absorb_within_limit 5; 6: particle_scale / particle_weight; TomoCtfRefine 4: fit_reference renamed from
-    reference). Through settings_of at the real VERSION."""
+    4, absorb_within_limit 5; 6: particle_scale / particle_weight; 7: the within-half ref_denmod, no new key;
+    TomoCtfRefine 4: fit_reference renamed from reference). Through settings_of at the real VERSION."""
     from celeris.jobspec import settings_of
     from celeris.tomo_ctfrefine import TomoCtfRefineSettings
     from celeris.tomo_extract import TomoExtractSettings
     from celeris.tomo_refine import TomoRefine3DSettings
-    assert TomoRefine3DSettings.VERSION == 6 and TomoCtfRefineSettings.VERSION == 6
+    assert TomoRefine3DSettings.VERSION == 7 and TomoCtfRefineSettings.VERSION == 6
     job = lambda **p: types.SimpleNamespace(params=p)                     # noqa: E731
     s = settings_of(job(settings_version=4, hold_centre=True, box_mode="auto"), TomoRefine3DSettings)  # settings version 4
     assert s.absorb_within_limit is False and s.hold_centre is True and s.box_mode == "auto"

@@ -11,6 +11,8 @@ photographs taken together reveal it. The result is a few main changes, and for 
 change it is. A change appears as density that fades in one place and grows in another, so a large movement looks like
 a cross-fade and not like a film.
 
+An [interactive explanation](/docs/explain/modes3d) shows, step by step on a small simulated molecule, what this job computes.
+
 ## The problem
 
 A consensus refinement averages every particle into one map. If the particles differ (a domain that swings, a
@@ -310,6 +312,7 @@ Modes3D:
 | `half_check` | on | Solve each half set alone and report each mode's reproducibility (twice the time). Leave it on. |
 | `classes` | (all) | With poses from a classification: only these classes' particles (1-based). |
 | `max_particles` | 0 | A random subset of this many particles (0: all). |
+| `tilt_images` | 0 | Subtomogram particles only: the tilt images used per particle, all sharing its one coordinate (0: every one; $n$: the $n$ nearest 0°; see "Subtomogram particles"). Not used on single-particle images. |
 | `n_frames`, `series_range` | 20, 2 | The volume series written per mode: frames from $-$range to $+$range standard deviations. |
 | `diameter_a` | 0 | Particle diameter for the mean's sphere mask (Å; 0: from the extraction). |
 | `seed` | 0 | Random seed of the starting maps, the held-out particles and the subset. |
@@ -328,7 +331,7 @@ ModeMaps:
 | `n_frames`, `series_range` | 20, 2 | Frames of a series or path, and the series' range in standard deviations. |
 | `max_res_a` | 0 | Resolution of the group reconstructions (Å; 0: Nyquist for clusters, the filter resolution for bins). |
 | `sym` | (empty) | Symmetry of the reconstructions; empty: the Modes3D job's. |
-| `path` | (empty) | The path's points in mode coordinates, "z1 z2 z3; z1 z2 z3; ..." (usually drawn in the explorer). |
+| `path` | (empty) | The path's points in mode coordinates, "z1 z2 z3; z1 z2 z3; ..." (usually drawn in the explorer); a path moves along every mode its points give, so `modes` stays empty with kind path. |
 | `seed`, `gpus` | 0, auto | Seed of the mixture's starts; the GPUs used. |
 
 ## Reading the results

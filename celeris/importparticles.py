@@ -1055,6 +1055,16 @@ def _import_particles(project: Project, path: str, particle_a: float = 0.0, part
                 warns.append(f"{n_bad:,} particles have no finite defocus (NaN) and were left out")
                 log(f"[import] {warns[-1]}")
                 keep = keep[fin]
+        if "celCopy" in src.parts and len(keep):    # (a Celeris export of symmetry copies: copy 0 is a copy too)
+            # each kept row is a particle here; the copy numbers are not kept as a row key - the import and the job
+            # holding its poses record that its rows are copies (relax_sym refuses them, warns behind other jobs)
+            n_cc = int(len(keep))
+            for j_ in dict.fromkeys([ex.id] + ([poses_job.id] if poses_job is not None else [])):
+                project.update_params(project.job(j_), imported_copies=n_cc)
+            warns.append(f"the file has a symmetry copy column (celCopy: a symmetry-expanding Subtract's export): its "
+                         f"{n_cc:,} rows are imported as particles of their own, but may be symmetry copies or images "
+                         f"re-centred on a region - relax_sym refuses them")
+            log(f"[import] warning: {warns[-1]}")
         cols = dict(uid=uids[keep], x_a=xy[keep, 0].astype(np.float32), y_a=xy[keep, 1].astype(np.float32),
                     score=score[keep], defocus_u=ctfv[keep, 0].astype(np.float32),
                     defocus_v=ctfv[keep, 1].astype(np.float32), defocus_angle=ctfv[keep, 2].astype(np.float32),

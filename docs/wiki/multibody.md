@@ -216,7 +216,7 @@ share, direction by direction:
 | `pivot` | centre | Experimental. centre: the search turns a body about its mask's centre; interface: about the centroid of its mask's overlap with the other masks, so a body hinged on its neighbour needs no centre shift. |
 | `boot_iters` | 0 | Experimental wide start: that many first iterations at `boot_res_a` (15 Å) with the step held at `boot_step_deg` (4°), $\pm$ `boot_local` (4) steps per axis, the pose taken by `boot_pose` (mean), and the priors starting at the two widths. For bodies that move further than the fine search reaches. 0: off. |
 | `seed` | off | Experimental class-seeded start: latent groups the particles along the coordinates of a Modes3D or ModeMaps job of the same particles (the `latent` input) into `seed_groups` (8) groups of equal size, reconstructs each group's half maps at the consensus poses to `seed_res_a` (15 Å), fits every body rigidly into each group's map, and starts each particle's bodies at their group's fit. The half-set record then reads unknown. |
-| `local_reg`, `ref_denmod`, `particle_scale` | off | The refinement core's reference options ([[localreg]], [[densitymodify]]) and one contrast scale per particle. They act on the references each body is scored against, never on the maps subtracted for the other bodies. |
+| `local_reg`, `ref_denmod`, `particle_scale` | off | The refinement core's reference options ([[localreg]], [[densitymodify]]) and one contrast scale per particle. They act on the references each body is scored against, never on the maps subtracted for the other bodies. With `ref_denmod` a body's noise model comes from its half map outside the particle (no noise sample from two groups of particles, as the other refinements have), and a body whose particle nearly fills the box keeps its plain reference. |
 | `max_res_a` | 0 | Finest resolution loaded (Å; 0: Nyquist). A coarser value gives a smaller working box $b$: memory is about $450\, b^3$ bytes per body, 3.6 GB per body at $b$ = 200 and 7.5 GB at 256. |
 | `diameter_a` | 0 | Particle diameter for the image window (Å); 0 = from the extraction. |
 | `gpus`, `scratch` | auto | The GPUs used and whether the particle stacks are copied to the scratch disk ([[refine3d]]). |
@@ -227,8 +227,8 @@ apply: the bodies are searched jointly and locally, in C1.
 ## Reading the results
 
 - **Body resolutions** (`body_resolution_a`) against `consensus_body_resolution_a`, the consensus map's resolution in
-  the same body mask. A moving body should gain clearly; the largest body may lose a little (8.4 against 7.7 Å in the
-  worked example, from search noise).
+  the same body mask. A moving body should gain clearly; a body that does not move may read a little worse than the
+  consensus in its mask (body A of the worked example: 8.7 against 8.0 Å, at its consensus poses).
 - A body's FSC in its own mask can flatter or mislead when the mask's soft edge reaches a neighbour's sharp density;
   judge the moving body by its map, by its FSC against a model, or by the composite map.
 - **Turn from the consensus** (multibody.png, left; `turn_median_deg`): the spread of each body's rotation. A body that

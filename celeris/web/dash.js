@@ -81,7 +81,8 @@ const MOVIEJOBS = ['MotionCtf', 'Pick', 'Extract'];
 const LIVE3D = ['InitialModel', 'Refine3D', 'HeteroRefine', 'Class3D', 'LocalRefine', 'TomoRefine3D'];   // (jobs that write live/live3d*: abinitio._live)
 // per-micrograph statistics of a MotionCtf -> Pick -> Extract chain, shown together: [key, label, unit, digits]
 const MICSTATS = [['defocus_a', 'Defocus', 'Å', 0], ['astigmatism_a', 'Astigmatism', 'Å', 0], ['ctf_fit_a', 'CTF fit resolution', 'Å', 2],
-  ['ctf_rings', 'Thon rings in the fit band', '', 1], ['ctf_score', 'CTF fit score', '', 3], ['drift_a', 'Total drift', 'Å', 1], ['local_rms_a', 'Local motion (rms)', 'Å', 2], ['tilt_deg', 'Ice tilt', '°', 1],
+  ['ctf_rings', 'Thon rings in the fit band', '', 1], ['ctf_score', 'CTF fit score', '', 3], ['phase_shift_deg', 'Phase shift', '°', 2],
+  ['drift_a', 'Total drift', 'Å', 1], ['local_rms_a', 'Local motion (rms)', 'Å', 2], ['tilt_deg', 'Ice tilt', '°', 1],
   ['ice_a', 'Ice thickness (above the thinnest)', 'Å', 0], ['ice_ring', 'Water ring (3.7 Å)', '%', 2], ['ice_share', 'Ice area (region map)', '', 2],
   ['filaments', 'Filaments', '', 0], ['picks', 'Picks', '', 0], ['pick_above', 'Picks above noise copies', '', 0], ['candidates', 'Pick candidates', '', 0], ['particles', 'Particles', '', 0]];
 const cmpSel = new Set();                    // jobs chosen to compare (Compare in the list's bar, or shift-click)
@@ -285,6 +286,25 @@ function catalogBanner(c) {
   };
 }
 
+// the dashboard runs on a cluster's login node (startinfo.login_node): said until closed, once per browser and host
+let loginSeen = '';
+function loginBanner(n) {
+  let seen = loginSeen;
+  try { seen = localStorage.getItem('celeris-login-node') || seen; } catch (e) {}
+  const old = $('#loginban');
+  if (!n || seen === n.host) { if (old) old.remove(); return; }
+  if (old) return;
+  const b = document.createElement('div');
+  b.id = 'loginban'; b.className = 'catban loginban'; b.setAttribute('role', 'status');
+  b.innerHTML = `<span>${n.text.map(t => esc(t)).join('<br>')}</span><button id="loginok">Understood</button>`;
+  document.body.appendChild(b);
+  $('#loginok').onclick = () => {
+    loginSeen = n.host;
+    try { localStorage.setItem('celeris-login-node', n.host); } catch (e) {}
+    b.remove();
+  };
+}
+
 // ------------------------------------------------------------------ project, queue, list
 // a hidden tab (another tab in front, a minimised window) polls the job list every HIDDEN_POLL_MS instead of every 4 s,
 // and its job page's live polls wait (tabHidden); shown again, it asks at once. Several tabs left open while jobs ran
@@ -378,6 +398,7 @@ async function load() {
   const recovered = connectionFailures > 0;
   projectLoaded = true; connectionFailures = 0; lastConnected = Date.now(); connectionStatus(false);
   if (d && $('#logoutbtn')) $('#logoutbtn').hidden = !d.login;      // (the dashboard's password: webauth.py)
+  loginBanner(d && d.login_node);
   if (!d || !d.root) {
     $('#pname').textContent = 'No project open'; $('#ppath').textContent = ''; noProject = true; jobs = [];
     missingRoot = d && d.missing || '';             // (started with a folder that holds no project: the start page says so)
@@ -1226,6 +1247,8 @@ function numbers(j) {
     const [v_, c_] = diagnosticSplit(s);
     add(v_, '', c_);
   }
+  else if (s.reproducibility && s.reproducibility.not_assessed)   // relax_sym: classes can sit in different symmetry frames
+    add('not assessed', '', 'class reproducibility (relax_sym: classes can sit in different symmetry frames)');
   else if (s.reproducibility && typeof s.reproducibility.reproduced === 'number' && Array.isArray(s.reproducibility.pairs))
     add(`${s.reproducibility.reproduced} of ${s.reproducibility.pairs.length}`, '', 'classes reproduced by the half sets');
   if (j.type === 'Select' && !leftOutSel(j) && typeof s.rejected === 'number') add(s.rejected, '', 'particles left out (not in this job)');
@@ -1964,6 +1987,8 @@ function stageLatent(st, j) {
 // filtered map (localres_filtered.mrc) is one of them
 const mapFiles = j => j.files.filter(f => /\.mrc$/.test(f.path) && !/half[12]|localres\.mrc$|nu_cutoff|local_reg_res|fsc_directional|_frames|_f\d+\.mrc$/.test(basename(f.path))
   && (j.type === 'MaskCreate' || !/(^|_)mask\.mrc$/.test(basename(f.path))));
+// Curate and the Live gate (livedyn.js): a phase shift can be zero, so an empty bound is null.
+const emptyCurateLimit = key => key.endsWith('_phase_shift_deg') ? null : 0;
 // Curate micrographs (curate.py): go through the micrographs with the limits' verdict shown, keep or reject any by
 // hand (K / R; U: back to the limits), then confirm - the button says how many are kept and rejected
 async function stageCurate(st, j) {
@@ -1982,6 +2007,7 @@ async function stageCurate(st, j) {
   const LIMS = [['ctf_fit_a', 1, 'CTF fit worse than', 'Å', 1, 'max_ctf_fit_a'], ['defocus_a', 0, 'defocus from', 'µm', 1e4, 'min_defocus_a'],
     ['defocus_a', 1, 'to', 'µm', 1e4, 'max_defocus_a'], ['astigmatism_a', 1, 'astigmatism over', 'Å', 1, 'max_astigmatism_a'],
     ['ctf_score', 0, 'CTF score under', '', 1, 'min_ctf_score'], ['ctf_rings', 0, 'Thon rings under', '', 1, 'min_ctf_rings'], ['ctf_tilt_deg', 1, 'ice tilt over', '°', 1, 'max_ctf_tilt_deg'],
+    ['phase_shift_deg', 0, 'phase shift from', '°', 1, 'min_phase_shift_deg'], ['phase_shift_deg', 1, 'to', '°', 1, 'max_phase_shift_deg'],
     ['drift_a', 1, 'drift over', 'Å', 1, 'max_drift_a'], ['local_rms_a', 1, 'local motion over', 'Å', 1, 'max_local_rms_a'],
     ['ice_a', 0, 'ice thinner than', 'Å', 1, 'min_ice_a'], ['ice_a', 1, 'ice thicker than', 'Å', 1, 'max_ice_a'],
     ['ice_ring', 1, 'water ring over', '%', 1, 'max_ice_ring']];
@@ -2110,12 +2136,12 @@ async function stageCurate(st, j) {
       if (!await ask(`Turn off every limit${mine.length ? ` and clear your choice on ${mine.length.toLocaleString()} micrographs` : ''}? Every micrograph is then kept until you reject it.`, {ok: 'Clear all'})) return;
       try {
         if (mine.length) { await api('/api/project/curate/decide', {job: j.name, movie_ids: mine.map(r => r.movie_id), keep: null}); mine.forEach(r => { r.yours = null; }); }
-        const x = await api('/api/project/curate/limits', {job: j.name, settings: {...Object.fromEntries(keys.map(k => [k, 0])), motion_outliers: false}});   // (0: no limit; automatic motion limits off too)
+        const x = await api('/api/project/curate/limits', {job: j.name, settings: {...Object.fromEntries(keys.map(k => [k, emptyCurateLimit(k)])), motion_outliers: false}});
         if (x) { reload(x); st.querySelectorAll('.curlim input[data-k]').forEach(i => { i.value = ''; }); } else { counts(); list(); plot(); show(idx); }
       } catch (e) { alert(e.message); }
     };
     st.querySelectorAll('.curlim input').forEach(inp => inp.onchange = async () => {
-      const v = inp.value === '' ? 0 : +inp.value * +inp.dataset.s;
+      const v = inp.value === '' ? emptyCurateLimit(inp.dataset.k) : +inp.value * +inp.dataset.s;
       try { reload(await api('/api/project/curate/limits', {job: j.name, settings: {[inp.dataset.k]: v}})); } catch (e) { alert(e.message); }
     });
     if ($('#curok')) $('#curok').onclick = async () => {
@@ -3701,7 +3727,7 @@ function stageMicPanel(st, j) {
       if (fitDrawn) tr.push({type: 'scatter', mode: 'lines', name: 'fitted CTF', x: sel(k), y: fitDrawn, connectgaps: false, line: {color: css('--s1'), width: 1.6}, hoverinfo: 'skip'});
       const shapes = d.fit_res_a ? [{type: 'line', x0: 1 / d.fit_res_a, x1: 1 / d.fit_res_a, yref: 'paper', y0: 0, y1: 1, line: {color: css('--you'), width: 1, dash: 'dot'}}] : [];
       const tt = d.defocus_u == null ? '<b>Spectrum</b> · no CTF fitted (CTF mode none)'
-        : `<b>CTF fit</b> · defocus ${fmt(Math.round((d.defocus_u + d.defocus_v) / 2))} Å${d.phase_shift_deg != null ? ` · phase shift ${(+d.phase_shift_deg).toFixed(1)}°` : ''} · fit ${d.fit_res_a ? d.fit_res_a.toFixed(2) + ' Å' : '–'}`;
+        : `<b>CTF fit</b> · defocus ${fmt(Math.round((d.defocus_u + d.defocus_v) / 2))} Å${d.phase_shift_deg != null ? ` · phase shift ${(+d.phase_shift_deg).toFixed(1)}°` : ''} · fit ${d.fit_res_a ? d.fit_res_a.toFixed(2) + ' Å' : '–'}${d.ctf_band_hi_a ? ` · band to ${(+d.ctf_band_hi_a).toFixed(1)} Å` : ''}`;
       P.react(el, tr, Object.assign(base(el), framed(el, tt, PLOT_M, plotH(w, 0.4, 160, 210)), {shapes,
         xaxis: Object.assign({title: {text: 'resolution (Å)'}, tickvals: ticks.map(x => 1 / x), ticktext: ticks.map(String)}, ax),
         yaxis: Object.assign({showticklabels: false}, ax, yrange ? {range: yrange, autorange: false} : {})}), cfg);
@@ -4177,14 +4203,23 @@ function stageMicPanel(st, j) {
     if (fitted) k.push([fv(m('defocus_a') / 1e4, 2) + ' µm', 'median defocus', false, ser('defocus_a')], [fv(m('ctf_fit_a'), 2) + ' Å', 'median CTF fit', false, ser('ctf_fit_a')],
       [fv(m('astigmatism_a'), 0) + ' Å', 'median astigmatism', false, ser('astigmatism_a')]);
     else if (n) k.push(['none', 'CTF (not fitted: CTF mode none)']);
-    if (fitted && rows.some(r => r.phase_shift_deg != null))    // a phase plate's shift (MotionCtf phase_plate fit, or imported)
-      k.push([fv(m('phase_shift_deg'), 1) + '°', 'median phase shift', false, ser('phase_shift_deg'), 'Phase plate: the phase shift fitted per micrograph with its defocus']);
+    const phase = fitted && window.CelerisMicLimits ? CelerisMicLimits.phaseMedian(rows) : null;
+    if (phase != null)
+      k.push([fv(phase, 2) + '°', 'median phase shift', false, rows.map(r => r.ctf_failed ? null : r.phase_shift_deg).filter(Number.isFinite),
+        'Median of fitted or imported phase shifts, excluding failed CTF fits']);
     const good = rows.filter(r => r.ctf_fit_a != null && r.ctf_fit_a <= 5).length, out = rows.filter(outside).length;
     if (fitted) k.push([`${n ? Math.round(100 * good / n) : 0}%`, 'CTF fit ≤ 5 Å']);
     const failed = rows.filter(r => r.ctf_failed).length;     // untrusted fits (pipeline.ctf_fit_failed)
     if (failed) k.push([failed.toLocaleString(), 'CTF fits failed' + (rows.some(r => r.ctf_failed && !r.defocus_a) ? ' · not flipped' : ''), true, null,
       'CTF fit failed: no Thon rings agree with the fit, or its defocus is at a bound of the search range' + (rows.some(r => r.ctf_failed && !r.defocus_a) ? ' (not phase-flipped)' : '')]);
-    const weak = rows.filter(r => r.ctf_warning && !r.ctf_failed).length;     // pipeline.ctf_warning: kept, not constrained
+    const ambiguous = rows.filter(r => r.phase_ambiguous).length;
+    if (ambiguous) k.push([ambiguous.toLocaleString(), 'Ambiguous phase shifts', true, null,
+      'These fits were close to 0° or 180°. The CTF sign was uncertain, so the fit was repeated with zero shift. Check the plate history.']);
+    const unresolved = rows.filter(r => r.phase_unresolved && !r.ctf_failed).length;
+    const minWin = (rows.find(r => r.phase_min_windows) || {}).phase_min_windows;     // (pipeline_movie.PHASE_MIN_WINDOWS)
+    if (unresolved) k.push([unresolved.toLocaleString(), 'Phase shifts not resolved', true, null,
+      (minWin ? `Fewer than ${minWin}` : 'Too few') + ' Thon-ring windows hold against decoys: near focus the defocus and the phase shift trade against each other, so the fitted pair is not established by the data. Kept; check these micrographs']);
+    const weak = rows.filter(r => r.ctf_warning && !r.ctf_failed && !r.phase_ambiguous && !r.phase_unresolved).length;
     if (weak) k.push([weak.toLocaleString(), 'CTF fits with < 2 Thon rings', true, null,
       'Fewer than 2 Thon rings in the CTF fit band (close to focus): the defocus is not constrained. Kept; Curate\'s Fewest Thon rings (min_ctf_rings) leaves them out']);
     k.push([out.toLocaleString(), out ? 'outside the limits below' : 'all within the limits', out > 0]);
@@ -6027,7 +6062,8 @@ const GUIDE_PAGES = [['guide-tutorial', 'Tutorials'], ['guide-spa', 'Single part
 function guideLinks(type, params) {
   const a = (h, txt, tip) => `<a class="guidelink" href="${esc(h)}" target="_blank" rel="noopener" title="${esc(tip)}">${esc(txt)}</a>`;
   if (!type) return `<span class="guidelinks">Guides: ${GUIDE_PAGES.map(([g, n]) => a('/docs/' + g, n, 'user guide: ' + n)).join(' · ')}`
-    + ` · ${a('/docs/wiki', 'How it works (wiki)', 'how cryo-EM processing works: the math and code behind every job')}</span>`;
+    + ` · ${a('/docs/wiki', 'How it works (wiki)', 'how cryo-EM processing works: the math and code behind every job')}`
+    + ` · ${a('/docs/job-connections', 'Job connections', 'which jobs each input takes, and why others are refused: a matrix and a flow graph')}</span>`;
   const t = types[type] || {}, p = params || {};
   const helical = +p.helical_rise_a > 0 || +p.filament_width_a > 0 || p.one_way === true;
   const h = (helical && t.guide_helical) || t.guide;
@@ -6486,7 +6522,7 @@ function jobForm(type, params = {}, edit = null) {
   const inRow = i => inputRow(t, i, params, inputsFixed) || `<div class="fr ingroup"><label for="in_${esc(i.name)}">${esc(i.label || i.name)}${i.optional ? '' : ' *'}</label>
         <div>${inputRequirements(i)}<select id="in_${esc(i.name)}" ${inputsFixed ? 'disabled' : ''}>${i.kind === 'poses'
           ? posesOptions(i, usable.filter(x => i.types.includes(x.type) && !after.has(x.name)).sort((a, b) => b.id - a.id), params[i.name] == null ? '' : String(params[i.name]))
-          : opt(i)}</select><div class="help">${esc(i.help || i.doc)}</div><div class="cpick" id="cp_${esc(i.name)}"></div></div></div>`;
+          : opt(i)}</select><div class="help">${esc(i.help || i.doc)}${typeof feedsLink === 'function' ? feedsLink(t, i) : ''}</div><div class="cpick" id="cp_${esc(i.name)}"></div></div></div>`;
   // (a setting drawn inside another's control - dtype in Particle stacks on disk, stackfmt.js - has no row)
   const inOther = f => !!(window.CelerisStackFmt && CelerisStackFmt.partOf(t, f));
   const basic = t.settings.filter(f => !owned.has(f.name) && !maskNames.has(f.name) && !inOther(f) && (f.level || 'basic') === 'basic'), adv = t.settings.filter(f => !owned.has(f.name) && !maskNames.has(f.name) && !inOther(f) && f.level === 'advanced');
@@ -6505,7 +6541,7 @@ function jobForm(type, params = {}, edit = null) {
       ${adv.length && sectioned ? fsecHtml(t, adv, row) : ''}
       ${adv.length && !sectioned ? `<details class="adv" ${changed ? 'open' : ''}><summary>More settings <span class="muted">${adv.length}${changed ? `, ${changed} changed from the default` : ''}</span></summary>
         ${secs.map(([g, fs]) => `<section><h4>${esc(g)}</h4>${fs.map(row).join('')}</section>`).join('')}</details>` : ''}
-      ${FOLLOWS[type] && !edit && !stage ? '<div id="fwslot"></div>' : ''}
+      ${FOLLOWS[type] && !edit && !stage || type === 'Class2D' && !edit && userLanes() ? '<div id="fwslot"></div>' : ''}
       ${runOnHtml(type, params, edit)}
       ${gpuShareHtml(type, params, stage)}
       ${edit ? '' : `<section><div class="fr"><label for="flabel">Label</label><div><input id="flabel" placeholder="optional, e.g. C8_nu" value="${esc(params.__label || '')}"><div class="help">A short name shown next to the job number.</div></div></div></section>`}
@@ -6543,6 +6579,8 @@ function jobForm(type, params = {}, edit = null) {
   if (typeof maskEditForm === 'function' && !liveTemplate) maskEditForm(type, t, params);              // maskedit.js: the mask editor
   if (type === 'VolumeTools' && typeof mapShiftForm === 'function' && !liveTemplate) mapShiftForm(t, params);   // mapshift.js: the move's preview
   wireRunOn();
+  let placementChanged = false;                     // (a Live stage's settings keep their lane unless Run on is changed)
+  if (liveTemplate) $('#main .form2')?.addEventListener('change', e => { if (e.target.closest('#runon')) placementChanged = true; });
   wireGpuShare();
   followForm(type, params);
   if (sectioned) fsecWire(t, params, edit);
@@ -6586,7 +6624,7 @@ function jobForm(type, params = {}, edit = null) {
     $('#frun').disabled = true;
     if (liveReturn && liveTemplate) {
       const lr = liveReturn;
-      try { await api('/api/project/session', {stage: lr, options: {settings}}); return livePage(lr); }
+      try { await api('/api/project/session', liveTemplateRequest(lr, settings, placementChanged ? lane : undefined)); return livePage(lr); }
       catch (e) { $('#ferr').textContent = e.message; $('#frun').disabled = false; return; }
     }
     try {
@@ -6612,7 +6650,9 @@ function jobForm(type, params = {}, edit = null) {
         const lr = liveReturn; liveReturn = null;
         const said = typeof liveRefused !== 'undefined' ? liveRefused : {};          // (live.js)
         try {
-          if (!stage) await api('/api/project/session', {stage: lr, job: d.job});
+          // (d.live_extract: a Class2D on the running Live extraction - a stream the server gave the stage, or a
+          // regular job that waits for the extraction to end and is not the stage's)
+          if (!stage && !d.live_extract) await api('/api/project/session', {stage: lr, job: d.job});
           delete said[lr];
         }
         catch (e2) { said[lr] = `${d.job} (made): ${e2.message}`; }
@@ -6648,6 +6688,18 @@ function editProblemsNote(d) {
 // a Pick / Curate / Extract form whose input still runs (or is queued): start now beside it (scheduler.FOLLOWS: on the
 // micrographs it has made so far, then the new ones, ending after it) or wait for it to finish
 function followForm(type, params) {
+  if (type === 'Class2D' && userLanes()) {         // on the running Live extraction: beside it (stream) or after it
+    const slot = $('#fwslot'), particles = $('#in_particles'), stream = $('#f_stream');
+    if (!slot || !particles || !stream) return;
+    const draw = () => {
+      slot.innerHTML = !runningLiveExtract(particles.value) ? '' : stream.checked
+        ? '<p class="help">This Live 2D job runs beside extraction and takes over the 2D stage.</p>'
+        : '<p class="warn">This job will wait for the Live extraction to end. Select “Run while extraction is going” to run beside it.</p>';
+    };
+    particles.addEventListener('change', draw);
+    stream.addEventListener('change', draw);
+    return draw();
+  }
   const slot = $('#fwslot'), sel = $('#in_' + (type === 'Extract' ? 'picks' : 'micrographs'));
   if (!slot || !sel) return;
   const draw = () => {
@@ -6669,6 +6721,11 @@ function followForm(type, params) {
   if (ro) ro.addEventListener('change', draw);
   draw();
 }
+function runningLiveExtract(id) {
+  return jobs.some(j => j.id === +id && j.type === 'Extract' && j.live_stage && j.status === 'running');
+}
+// cluster lanes in the user's lanes.yaml (lanes.user_clusters): the Live 2D additions; without them the forms are as before
+const userLanes = () => typeof LANES !== 'undefined' && !!LANES && (LANES.lanes || []).some(l => l.scope === 'user');
 const followValue = () => { const c = document.querySelector('#fwsec input[name=fw]:checked'); return c ? c.value === '1' : undefined; };
 // MotionCtf form: the dose per frame beside the total (the Import's frames per movie: papers and RELION give it per
 // frame), and a gain reference Import found beside the movies offered when the field is empty

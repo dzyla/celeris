@@ -3,7 +3,7 @@
 # Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
 # terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
 
-"""Phase-plate CTF fit (MotionCtf phase_plate "fit"; preprocess.estimate_ctf phase): micrographs made here with a
+"""Phase-plate CTF fit (MotionCtf phase_shift; preprocess.estimate_ctf phase): micrographs made here with a
 known defocus and phase shift (the CTF written out with numpy, independently of the fit), the shift recovered with
 the defocus; without phase_plate the fit runs as before (no phase code reached, no new Stats keys); a near-focus
 phase-plate fit is not warned about for its ring count when its decoy-tested windows hold; the summary's hint from
@@ -143,10 +143,9 @@ def test_phase_columns_of_a_fitting_job(monkeypatch):
     import pandas as pd
     from celeris import pipeline_movie as pm
     rows = pd.DataFrame(dict(movie_id=[1, 2], meta=[json.dumps(dict(phase_shift_deg=42.5)), json.dumps({})]))
-    prj = SimpleNamespace(root="/nonexistent/x", micrographs=lambda j: rows)
+    prj = SimpleNamespace(root="/nonexistent/x", micrograph=lambda j, mid: rows.iloc[mid - 1])
     job = SimpleNamespace(id=77, root="/nonexistent/x", params={"phase_plate": "fit"})
     monkeypatch.setattr(pm, "_mem_phase", {pm._phase_key("/nonexistent/x", 77, 3): 101.0})   # (abspath: C:\... on Windows)
-    monkeypatch.setattr(pm, "_phase_cache", {})
     assert pm._phase_columns(prj, job, 1, 3)["phase_shift"].tolist() == [42.5] * 3
     assert pm._phase_columns(prj, job, 2, 2)["phase_shift"].tolist() == [0.0, 0.0]    # no fit: 0
     assert pm._phase_columns(prj, job, 3, 1)["phase_shift"].tolist() == [101.0]
@@ -186,10 +185,14 @@ def test_motionctf_chain_gives_particles_the_fitted_shift(tmp_path):
     from celeris.project import Project
     specs = [(8000.0, 50.0), (12000.0, 110.0)]
     prj = Project(str(tmp_path / "prj"))
-    imp = prj.import_movies(_phase_movies(str(tmp_path), specs))
+    movies = _phase_movies(str(tmp_path), specs)
+    for path in movies:
+        with open(path + ".mdoc", "w") as f:
+            f.write("PhasePlate = 1\n")
+    imp = prj.import_movies(movies)
     s = pl.MotionSettings(apix=1.5, dose_total=6, patches=0, figures="none", defocus_min_a=3000.0,
                           defocus_max_a=30000.0, ctf_res_lo_a=30.0, ctf_res_hi_a=4.0, patch_ctf="off",
-                          phase_plate="fit")
+                          phase_shift="auto")
     mc = pl.motion_job(prj, imp, s)
     pk = pl.pick_job(prj, mc, pl.PickSettings(diameter_a=120.0, figures="none", blob_shape="disk"))
     ex = pl.extract_job(prj, pk, pl.ExtractSettings(particle_a=120.0, box_px=64))
@@ -201,6 +204,11 @@ def test_motionctf_chain_gives_particles_the_fitted_shift(tmp_path):
         assert not meta.get("ctf_failed"), meta.get("ctf_failed")
         assert abs(0.5 * (r.defocus_u + r.defocus_v) - df) < 0.02 * df, (r.defocus_u, df)
         assert _dphase(meta["phase_shift_deg"], ph) < 6.0, (meta["phase_shift_deg"], ph)
+        assert meta["ctf_phase_test"] == dict(applied=True, reason="metadata")
+        with open(mc.per_movie("Stats", prj.movie(r.movie_id), ".json")) as f:
+            stats = json.load(f)
+            assert stats["phase_shift_deg"] == meta["phase_shift_deg"]
+            assert stats["phase_shift_source"] == meta["phase_shift_source"] == "serialem_mdoc"
         got[int(r.movie_id)] = meta["phase_shift_deg"]
     summ = prj.summary_of(prj.job(mc.id))
     assert summ["phase_shift_deg"]["median"] == pytest.approx(float(np.median(list(got.values()))), abs=0.01)
@@ -212,20 +220,30 @@ def test_motionctf_chain_gives_particles_the_fitted_shift(tmp_path):
     from celeris.export import job_source
     src = job_source(prj.job(ex.id).path)
     assert np.allclose(np.sort(np.unique(np.round(src.ctf[:, 3], 2))), np.sort(np.round(list(got.values()), 2)))
+    from celeris.export import export
+    from celeris.star import read_star
+    star = read_star(export(prj, ex, "relion"))["particles"]
+    cs = np.load(export(prj, ex, "cryosparc"))
+    expected = parts["phase_shift"].to_numpy()
+    np.testing.assert_allclose(star["rlnPhaseShift"].to_numpy(float), expected, atol=1e-3)
+    np.testing.assert_allclose(cs["ctf/phase_shift_rad"], np.radians(expected), atol=1e-5)
+    mstar = read_star(export(prj, mc, "relion"))["micrographs"]
+    assert sorted(mstar["rlnPhaseShift"].astype(float)) == pytest.approx(sorted(got.values()))
     # a refit of these micrographs keeps fitting the shift (its source's setting); one with phase_plate off does not
     rj = new_job(prj, "RefitCtf", {"micrographs": mc.id}, {"phase_plate": "off"})
-    assert rj.params["phase_plate"] == "off" and pl.phase_range(rj.params) is None
+    assert rj.params["phase_shift"] == "off" and pl.phase_range(rj.params) is None
 
 
-def test_refit_of_imported_phase_shifts_needs_phase_plate():
+@pytest.mark.parametrize("marker", [{"phase_shift": True}, {"given_phase": True, "phase_shift": "off"}])
+def test_refit_of_imported_phase_shifts_needs_phase_plate(marker):
     from celeris import ctfrefit as cr
-    src = SimpleNamespace(type="MotionCtf", id=5, name="005_motionctf", params={"phase_shift": True, "apix": 1.0,
-                                                                                "ctf_source": "x.cs"})
+    src = SimpleNamespace(type="MotionCtf", id=5, name="005_motionctf",
+                          params=dict(marker, apix=1.0, ctf_source="x.cs"))
     prj = SimpleNamespace(job=lambda ref: src, new_job=lambda t, p, inputs, label: SimpleNamespace(params=p))
     with pytest.raises(ValueError, match="phase_plate"):
         cr.refit_job(prj, 5, cr.RefitCtfSettings())
     j = cr.refit_job(prj, 5, cr.RefitCtfSettings(phase_plate="fit", phase_min_deg=20.0, phase_max_deg=150.0))
-    assert "phase_shift" not in j.params and pl.phase_range(j.params) == (20.0, 150.0)
+    assert j.params["phase_shift"] == "fit" and pl.phase_range(j.params) == (20.0, 150.0)
     with pytest.raises(ValueError, match="phase_plate"):
         cr.refit_job(prj, 5, cr.RefitCtfSettings(phase_plate="on"))
 
@@ -237,13 +255,12 @@ def test_fitted_phase_stays_in_its_project(monkeypatch):
     import pandas as pd
     from celeris import pipeline_movie as pm
     monkeypatch.setattr(pm, "_mem_phase", {})
-    monkeypatch.setattr(pm, "_phase_cache", {})
     a = SimpleNamespace(id=77, root="/nonexistent/a", params={"phase_plate": "fit"})
     b = SimpleNamespace(id=77, root="/nonexistent/b", params={"phase_plate": "fit"})
     pm._note_phase(a, 3, SimpleNamespace(phase_shift=101.0))
     rows = pd.DataFrame(dict(movie_id=[3], meta=[json.dumps(dict(phase_shift_deg=12.0))]))
     prj_a = SimpleNamespace(root=a.root, micrographs=lambda j: pytest.fail("this run's fit is in memory"))
-    prj_b = SimpleNamespace(root=b.root, micrographs=lambda j: rows)
+    prj_b = SimpleNamespace(root=b.root, micrograph=lambda j, mid: rows.iloc[0])
     assert pm._phase_columns(prj_a, a, 3, 1)["phase_shift"].tolist() == [101.0]
     assert pm._phase_columns(prj_b, b, 3, 1)["phase_shift"].tolist() == [12.0]
 
@@ -256,7 +273,10 @@ def test_phase_range_is_one_half_period():
     for bad in ((0.0, 360.0), (0.0, 181.0), (-90.0, 180.0)):
         with pytest.raises(ValueError, match="180"):
             pp.check_phase_range(bad)
-    assert pp.check_phase_range((90.0, 270.0)) == (90.0, 270.0)        # a plate past 180 deg: a window placed there
+    assert pp.check_phase_range((90.0, 270.0), legacy=True) == (90.0, 270.0)
+    for window in ((90., 270.), (-10., 120.)):
+        with pytest.raises(ValueError, match="0 - 180"):
+            pp.check_phase_range(window)
     assert pp._phase_grid((0.0, 180.0), "cpu").tolist() == [float(x) for x in range(0, 180, 10)]
     assert pp._phase_grid((20.0, 140.0), "cpu").tolist() == [float(x) for x in range(20, 150, 10)]
     with pytest.raises(ValueError, match="180"):
@@ -491,9 +511,10 @@ def test_fitted_defocus_stays_in_its_project(monkeypatch):
     a = SimpleNamespace(id=77, root="/nonexistent/a", params={"patch_ctf": "auto"})
     b = SimpleNamespace(id=77, root="/nonexistent/b", params={"patch_ctf": "auto"})
     pm._mem_ctf[pm._phase_key(a.root, a.id, 3)] = (20000.0, 19000.0, 5.0, None)
-    monkeypatch.setattr(pm, "_ctf_rows", lambda project, job, m: {m: (9000.0, 8800.0, 10.0, None)})
+    def catalog(job, mid):
+        return dict(defocus_u=9000., defocus_v=8800., defocus_angle=10., meta="{}")
     xy = np.zeros((2, 2))
-    prj_a, prj_b = SimpleNamespace(root=a.root), SimpleNamespace(root=b.root)
+    prj_a, prj_b = SimpleNamespace(root=a.root), SimpleNamespace(root=b.root, micrograph=catalog)
     assert pm._local_ctf(prj_a, a, 3, xy)["defocus_u"].tolist() == [20000.0, 20000.0]
     assert pm._local_ctf(prj_b, b, 3, xy)["defocus_u"].tolist() == [9000.0, 9000.0]
 
@@ -511,3 +532,350 @@ def test_a_phase_at_the_window_end_is_a_bound():
     assert pl.ctf_fit_failed(fit(90.0, (0.0, 180.0)), 30.0, rng) == ""
     assert "at a bound" in pl.ctf_fit_failed(fit(20.0, (20.0, 150.0)), 30.0, rng)
     assert pl.ctf_fit_failed(pp.CTFFit(5000.0, 4900.0, 0.0, 4.0, 0.3, {"lead": 8}), 30.0, rng) == ""
+
+
+def test_phase_shift_setting_and_old_jobs():
+    from celeris.jobspec import coerce, settings_of, params_of
+    from celeris.ctfrefit import refit_params, RefitCtfSettings
+    cls = pl.MotionSettings
+    p = params_of(cls(apix=1.0))
+    assert p["phase_shift"] == "auto" and p["settings_version"] >= 2
+    for mode in ("fit", "off", "auto"):
+        assert coerce(cls, {"phase_shift": mode}) == {"phase_shift": mode}
+    with pytest.raises(ValueError, match="phase_shift"):
+        coerce(cls, {"phase_shift": "maybe"})
+    with pytest.raises(ValueError, match="ctf none"):
+        pl.check_motion(cls(1., ctf="none", phase_shift="fit"))
+    for old, expected in (({}, "off"), ({"phase_plate": "fit"}, "fit"), ({"phase_shift": True}, "off")):
+        job = SimpleNamespace(params=dict(old, apix=1.0))
+        assert settings_of(job, cls).phase_shift == expected
+    src = SimpleNamespace(params=p, id=2)
+    assert pl.phase_range(refit_params(src, RefitCtfSettings(phase_plate="off"))) is None
+    assert pl.phase_range(refit_params(src, RefitCtfSettings(phase_plate="fit"))) == (0., 180.)
+
+
+@pytest.mark.parametrize("movie,sidecar,contents,plate", [
+    ("a_Fractions.tiff", "a.xml", '<m xmlns:q="urn:test"><q:PhasePlateUsed>true</q:PhasePlateUsed></m>', True),
+    ("b.eer", "b.xml", "<m><PhasePlate><Inserted>false</Inserted><Position>3</Position></PhasePlate></m>", False),
+    ("c.mrc", "c.mrc.mdoc", "[ZValue = 0]\nPhasePlate = 1\n", True),
+    ("d.mrc", "d.mdoc", "PhasePlatePosition = 3\n", False),
+    ("k.mrc", "k.mdoc", "PhaseShift = 45\nPhasePlateType = Volta\n", False),
+    ("l.eer", "l.xml", "<PhasePlate>Volta</PhasePlate>", False),
+    ("o.eer", "o.xml", "<m><Key>-PhasePlate</Key><Value>1</Value></m>", False),
+    ("p.eer", "p.xml", '<PhasePlate slot2="1">Volta</PhasePlate>', False),
+    ("q.eer", "q.xml", '<PhasePlate><Slot2>1</Slot2></PhasePlate>', False),
+    ("r.eer", "r.xml", '<PhasePlate><Inserted>0</Inserted><Inserted>1</Inserted></PhasePlate>', False),
+    ("s.eer", "s.xml", "<m><Key>PhasePlateUsed</Key><Value>true</Value></m>", True),
+    ("m.eer", "m.xml", '<PhasePlate state="Inserted">Volta</PhasePlate>', True),
+    ("n.mrc", "n.mdoc", "; PhasePlate = 1\n// PhasePlate = 1\n", False),
+    ("e.mrc", "e.mdoc", "PhasePlate = 0\nNote = Volta phase plate\n", False),
+    ("f.eer", "f.xml", "<PhasePlate>true", False),
+    ("g_EER.eer", "g.xml", "<m><PhasePlate><Inserted>true</Inserted></PhasePlate></m>", True),
+    ("i.eer", "i.xml", '<PhasePlate enabled="true" inserted="false">Volta</PhasePlate>', False),
+    ("j.mrc", "j.mdoc", "PhasePlateType = Volta\nPhasePlateInserted = 0\n", False),
+    ("h.tif", "h.xml", "<m><PhasePlate><IsInserted>true</IsInserted></PhasePlate></m>", True),
+])
+def test_movie_phase_plate(tmp_path, movie, sidecar, contents, plate):
+    from celeris.optics import movie_phase_plate
+    (tmp_path / sidecar).write_text(contents)
+    assert movie_phase_plate(str(tmp_path / movie)) is plate
+
+
+@needs_device
+@pytest.mark.parametrize("phase", [0, 45, 90, 120])
+def test_motion_phase_recovery(phase):
+    opt = Optics(300., 2.7, 0.1)
+    mic = micrograph(20 + phase, 8500., phase, cs=2.7, contrast=0.8)
+    fit = pp.estimate_ctf(mic, APIX, opt, phase_shift="fit" if phase else "auto", tile=256)
+    assert abs((fit.defocus_u + fit.defocus_v) / 2 - 8500.) < 50.
+    assert abs(fit.defocus_u - fit.defocus_v - 150.) < 50.
+    assert _dphase(fit.angle, 30.) < 10.
+    assert abs((fit.phase_shift or 0.) - phase) < 5.
+    if phase:
+        assert fit.profile["lead"] >= pp.NULL_WINDOWS
+    else:
+        plain = pp.estimate_ctf(mic, APIX, opt, tile=256)
+        assert fit.phase_shift is None
+        stats = pl._ctf_stats(fit, SimpleNamespace(exposure=None, regions=None))
+        assert not {"phase_shift_deg", "ctf_windows", "ctf_phase_test"} & stats.keys()
+        for key in ("defocus_u", "defocus_v", "angle", "fit_res_a", "score"):
+            assert getattr(plain, key) == getattr(fit, key)
+
+
+@needs_device
+def test_auto_without_metadata_skips_the_phase_search(monkeypatch):
+    opt = Optics(300., 2.7, .1)
+    mic = micrograph(7, 8500., 90., cs=2.7, contrast=.8)
+    monkeypatch.setattr(pp, "_phase_grid", lambda *a: pytest.fail("unrequested phase search"))
+    fit = pp.estimate_ctf(mic, APIX, opt, phase_shift="auto", tile=256)
+    assert fit.phase_shift is None and fit.phase_test is None
+
+
+def test_sparse_phase_ctf_matches_full_grid():
+    from celeris.engine import ctf_2d, freqs
+    fy, fx = freqs(128, "cpu")
+    opt = Optics(300., 2.7, .1)
+    rows = torch.tensor([[6800., 6510., 22., 45., 0., 1.], [11100., 9500., 120., 117., 0., 1.]])
+    band = torch.tensor([2, 56, 80, 970, 6720, 8043])
+    expected = ctf_2d(rows, opt, fy, fx, 150.).flatten(1)[:, band]
+    actual = pp._ctf2(*rows[:, :3].T, opt, fy, fx, 150., at=band, ph=rows[:, 3])
+    torch.testing.assert_close(actual, expected.square())
+
+
+@pytest.mark.parametrize("override,expected", [("", "fit"), ("off", "off"), ("auto", "auto")])
+def test_refit_new_source_only_supplies_an_inherited_phase(tmp_path, override, expected):
+    from celeris import scheduler
+    from celeris.project import Project
+    from test_particle_sets import _movies
+    p = Project(str(tmp_path / "prj"))
+    a, _ = _movies(p, tmp_path, "a", 1)
+    b, _ = _movies(p, tmp_path, "b", 1)
+    p.update_params(a, phase_shift="off")
+    p.update_params(b, phase_shift="fit")
+    job = scheduler.queue_job(p, "RefitCtf", {"micrographs": a.id}, {"phase_plate": override})
+    edited = scheduler.change_inputs(p, job, {"micrographs": b.id})
+    assert edited.params["phase_shift"] == expected
+    assert edited.params["refit_phase_plate"] == override
+
+
+def test_pending_replacement_is_scoped_to_one_project(tmp_path):
+    from celeris import curate, miclimits
+    from test_miclimits import _project
+    a, ma = _project(tmp_path / "a", 1, [0.])
+    b, mb = _project(tmp_path / "b", 1, [0.])
+    mid = int(a.movies()["id"].iloc[0])
+    for p, mc in ((a, ma), (b, mb)):
+        miclimits.save(p, mc, {"phase_shift_deg": [None, 60.]})
+        assert miclimits.verdicts(p, mc)[mid][0]
+    fit = pp.CTFFit(8500., 8300., 30., 4., 1., {}, phase_shift=80.)
+    curate.note_pending(ma, mid, "m0", fit, {"phase_shift_deg": 80.})
+    try:
+        assert not miclimits.panel_accepted(a, ma, mid)
+        assert miclimits.panel_accepted(b, mb, mid)
+    finally:
+        curate.forget_pending(ma, mid)
+    assert miclimits.verdicts(a, ma)[mid][0]
+
+
+@pytest.mark.parametrize("xml", [
+    '<PhasePlate enabled="true"/>',
+    '<PhasePlate inserted="?" active="true"/>',
+    '<Acquisition PhasePlateInserted="0e-8"><PhasePlateUsed>1</PhasePlateUsed></Acquisition>',
+    '<PhasePlate><IsActive>false</IsActive><Inserted>1</Inserted></PhasePlate>',
+    '<PhasePlateEnabled>true</PhasePlateEnabled>',
+    '<m><PhasePlateUsed>true</PhasePlateUsed><PhasePlateEnabled>false</PhasePlateEnabled></m>',
+    '<m><UsePhasePlate>true</UsePhasePlate><Phase_PlateUsed>true</Phase_PlateUsed></m>',
+    '<m><!-- <PhasePlate>1</PhasePlate> --><Note>PhasePlate = 1</Note></m>',
+])
+def test_unconfirmed_xml_never_enables_phase(tmp_path, xml):
+    from celeris.optics import movie_phase_plate
+    (tmp_path / "m.xml").write_text(xml)
+    assert not movie_phase_plate(tmp_path / "m.eer")
+
+
+@pytest.mark.parametrize("source", ["relion", "cryosparc"])
+@pytest.mark.parametrize("phase,expected", [(45., True), (0., False), (float("nan"), False)])
+def test_phase_exposure_sidecars(tmp_path, source, phase, expected):
+    from celeris.optics import phase_plate_metadata
+    if source == "relion":
+        (tmp_path / "m.star").write_text("data_micrographs\nloop_\n_rlnMicrographName #1\n_rlnPhaseShift #2\n"
+                                          f"n.mrc 90\nm.mrc {phase}\n")
+    else:
+        cs = np.array([(b"n.mrc", 1.), (b">raw/m.mrc", np.radians(phase))],
+                      dtype=[("micrograph_blob/path", "S32"), ("ctf/phase_shift_rad", "f4")])
+        with (tmp_path / "m.cs").open("wb") as f:
+            np.save(f, cs)
+    path = tmp_path / "m.mrc"
+    active, origin = phase_plate_metadata(path)
+    assert active is expected and source in origin
+    (tmp_path / "m.mrc.mdoc").write_text("PhasePlate = 0\n")
+    assert not phase_plate_metadata(path)[0]
+
+
+@pytest.mark.parametrize("kind", ["star_no_phase", "star_other_movie", "cs_no_phase", "cs_other_movie"])
+def test_a_sidecar_stating_no_phase_for_the_movie_vetoes_no_stated_plate(tmp_path, kind):
+    """A RELION / cryoSPARC table beside the movie without a phase column, or without a row of this movie: alone (or
+    beside a file saying "no plate") the result is the code's before (a "no" naming the table, Stats
+    phase_shift_source kept); it does not veto a plate that an EPU .xml beside the movie states."""
+    from celeris.optics import phase_plate_metadata
+    if kind.startswith("star"):
+        col, val = ("_rlnPhaseShift #3\n", " 45") if kind == "star_other_movie" else ("", "")
+        name = "n.mrc" if kind == "star_other_movie" else "m.mrc"
+        (tmp_path / "m.star").write_text(f"data_micrographs\nloop_\n_rlnMicrographName #1\n_rlnDefocusU #2\n{col}"
+                                          f"{name} 9000{val}\n")
+    else:
+        dt = [("micrograph_blob/path", "S32"), ("ctf/df1_A", "f4")]
+        rows = [(b">raw/m.mrc", 9000.)]
+        if kind == "cs_other_movie":
+            dt, rows = dt + [("ctf/phase_shift_rad", "f4")], [(b"n.mrc", 9000., 1.)]
+        with (tmp_path / "m.cs").open("wb") as f:
+            np.save(f, np.array(rows, dtype=dt))
+    table = "relion_star" if kind.startswith("star") else "cryosparc_cs"
+    assert phase_plate_metadata(tmp_path / "m.mrc") == (False, table)
+    (tmp_path / "m.xml").write_text('<Acquisition PhasePlateInserted="false"/>')
+    assert phase_plate_metadata(tmp_path / "m.mrc") == (False, f"epu_xml, {table}")
+    (tmp_path / "m.xml").write_text('<Acquisition PhasePlateInserted="true"/>')
+    assert phase_plate_metadata(tmp_path / "m.mrc") == (True, "epu_xml")
+
+
+def test_plate_requires_consistent_sources(tmp_path):
+    from celeris.optics import phase_plate_metadata
+    path = tmp_path / "m.mrc"
+    (tmp_path / "m.xml").write_text('<Acquisition PhasePlateInserted="true"/>')
+    assert phase_plate_metadata(path) == (True, "epu_xml")
+    for val in ("off", "?", "0.0e-05", "1.5", "", "Volta"):
+        (tmp_path / "m.mdoc").write_text(f"PhasePlate = {val}\n")
+        assert phase_plate_metadata(path) == (False, "conflict: serialem_mdoc, epu_xml")
+    (tmp_path / "m.mdoc").write_text("PhasePlateInserted = 1.0e+00\n")
+    assert phase_plate_metadata(path) == (True, "serialem_mdoc, epu_xml")
+
+
+@pytest.mark.parametrize("width", [0., .125, 1.])
+def test_constrained_phase_window_does_not_guarantee_a_bound_failure(width):
+    fit = pp.CTFFit(8500., 8300., 30., 4., 1., {"lead": 31},
+                    phase_range=(42.375, 42.375 + width), phase_shift=42.375)
+    assert not pl.ctf_fit_failed(fit, 30., (1000., 50000.))
+
+
+def test_legacy_refit_figure_edit_keeps_offset_phase_window(tmp_path):
+    from celeris.project import Project
+    from celeris import scheduler
+    from test_particle_sets import _movies
+    p = Project(str(tmp_path / "prj"))
+    src, _ = _movies(p, tmp_path, "a", 1)
+    params = dict(src.params, refit_from=src.id, phase_plate="fit", phase_min_deg=-20., phase_max_deg=160.)
+    for k in ("phase_shift", "settings_version"):
+        params.pop(k, None)
+    job = p.new_job("MotionCtf", params, [src], "legacy_refit")
+    p.set_status(job, "queued")
+    edited = scheduler.change_settings(p, job.id, {"figures": "all"})
+    assert "phase_shift" not in edited.params and pl.phase_range(edited.params) == (-20., 160.)
+    edited = scheduler.change_settings(p, job.id, {"phase_plate": "off"})
+    assert pl.phase_range(edited.params) is None
+
+
+def test_phase_table_conflicts_and_malformed_data(tmp_path):
+    from celeris.optics import phase_plate_metadata
+    movie = tmp_path / "a.mrc"
+    star = tmp_path / "a.star"
+    cs = tmp_path / "a.cs"
+    star.write_text("data_micrographs\n_rlnPhaseShift 45\n")
+    assert phase_plate_metadata(movie) == (True, "relion_star")
+    for degrees, expected in [(45., True), (0., False), (80., False)]:
+        with cs.open("wb") as f:
+            np.save(f, np.array([(np.radians(degrees),)], dtype=[("ctf/phase_shift_rad", "f4")]))
+        assert phase_plate_metadata(movie)[0] is expected
+    cs.write_bytes(b"not an exposure")
+    assert not phase_plate_metadata(movie)[0]
+
+
+def test_wrong_movie_cannot_supply_a_shift(tmp_path):
+    from celeris.optics import movie_phase_plate
+    star = tmp_path / "a.star"
+    for row in ["other.mrc 90", "a.mrc NaN", "a.mrc 0", "a.mrc ?"]:
+        star.write_text("data_micrographs\nloop_\n_rlnMicrographName\n_rlnPhaseShift\n" + row + "\n")
+        assert not movie_phase_plate(tmp_path / "a.mrc")
+
+
+# Near-focus sweep through MotionCtf's acceptance checks (pipeline_movie._fit_ctf: ctf_fit_failed, the halves' null test,
+# ctf_warning). The failure that matters is a wrong defocus / phase pair accepted with no failure and no warning.
+# Synthetic micrographs as the usual ones (2048^2, tile 512, 1.05 A/px, 300 kV, Cs 2.7 mm, astigmatism 150 A),
+# three noise / ice levels (signal fraction 0.8 or 0.3, B 40 or 150 A^2), the default defocus search (1,000 - 50,000 A,
+# so the true 300 / 600 / 1,000 A are outside it and only a failure or a warning is right). Before PHASE_MIN_WINDOWS:
+# 252 cases, 11 wrong fits accepted silently (10 with the true defocus below the search range, 2,000 A / 60 deg at
+# 2,181 A / 43 deg), all with 1 - 2 decoy-tested windows; every right fit accepted had 3 or more. The full grid runs
+# with CELERIS_PHASE_SWEEP=1 (~4 CPU-hours at 2 threads); three cases always.
+SWEEP_COND = dict(clean=(0.8, 40.0), noisy=(0.3, 40.0), thick=(0.3, 150.0))
+SWEEP_FULL = [(d, p, c, s) for d in (300., 600., 1000., 1500., 2000., 3000.) for p in (0., 30., 60., 90., 120., 150., 170.)
+              for c in SWEEP_COND for s in (1, 2)] + [(1200., 140., "clean", 2)]     # (the review's 1,675 A / 63 deg)
+SWEEP_FAST = [(600., 30., "clean", 2), (2000., 60., "thick", 2), (3000., 60., "clean", 1)]
+
+
+def _sweep_gate(df, ph, cond, seed):
+    """One sweep case through MotionCtf's checks: (fit, failure, warning, right)."""
+    from celeris.pipeline_movie import BOUND_RATIO, MotionSettings, ctf_fit_failed, ctf_warning
+    s = MotionSettings(apix=APIX)
+    rng, band = (s.defocus_min_a, s.defocus_max_a), dict(res_lo=s.ctf_res_lo_a, res_hi=s.ctf_res_hi_a)
+    contrast, b = SWEEP_COND[cond]
+    img = micrograph(seed * 1000 + int(df) + int(ph), df, ph, n=2048, cs=2.7, contrast=contrast, bfac=b)
+    opt = Optics(300.0, 2.7, 0.1)
+    fit = pp.estimate_ctf(img, APIX, opt, df_range=rng, phase=(0.0, 180.0), phase_shift="fit", **band)
+    why = ctf_fit_failed(fit, s.ctf_res_lo_a, rng)
+    if not why:
+        fit.null = pp.ctf_null(img, APIX, opt, fit, df_range=rng, phase=fit.phase_range, **band)
+        why = ctf_fit_failed(fit, s.ctf_res_lo_a, rng)
+    warn = "" if why else ctf_warning(fit)
+    d = 0.5 * (fit.defocus_u + fit.defocus_v)
+    right = df > rng[0] * BOUND_RATIO and abs(d - df) <= max(100.0, 0.05 * df) and \
+        _dphase(0.0 if fit.phase_shift is None else fit.phase_shift, ph) <= 10.0
+    return fit, why, warn, right
+
+
+@needs_device
+@pytest.mark.parametrize("df,ph,cond,seed", SWEEP_FAST if not os.environ.get("CELERIS_PHASE_SWEEP") else SWEEP_FULL)
+def test_near_focus_wrong_fits_never_pass_silently(df, ph, cond, seed):
+    fit, why, warn, right = _sweep_gate(df, ph, cond, seed)
+    d = 0.5 * (fit.defocus_u + fit.defocus_v)
+    assert right or why or warn, (d, fit.phase_shift, (fit.profile or {}).get("lead"))
+    if (df, ph, cond, seed) == (3000., 60., "clean", 1):      # a right fit with its windows: accepted, no warning
+        assert right and not why and not warn, (d, fit.phase_shift, why, warn)
+    if not right and not why:                                 # the ones accepted before: the unresolved pair is named
+        assert "trade against each other" in warn or "Thon rings" in warn or "ambiguous" in warn, warn
+
+
+def test_unresolved_phase_warning_only_for_fitted_shifts():
+    """PHASE_MIN_WINDOWS warns a fitted shift with fewer decoy-tested windows, never a plain fit or an import's shift."""
+    from celeris.pipeline_movie import PHASE_MIN_WINDOWS, ctf_warning, ctf_warning_kind
+    fit = pp.CTFFit(2300., 2250., 30., 6., 0.9, {"lead": PHASE_MIN_WINDOWS - 1}, rings=2.5, phase_shift=120.)
+    assert ctf_warning_kind(fit)[0] == "phase_unresolved" and "trade against each other" in ctf_warning(fit)
+    fit.profile = {"lead": PHASE_MIN_WINDOWS}
+    assert ctf_warning(fit) == ""
+    plain = pp.CTFFit(2300., 2250., 30., 6., 0.9, {"lead": 1}, rings=2.5)
+    assert ctf_warning(plain) == ""
+    given = pp.CTFFit(2300., 2250., 30., 6., 0.9, {"lead": 1}, rings=2.5, phase_shift=120.)
+    given.phase_given = True
+    assert ctf_warning(given) == ""
+    few = pp.CTFFit(1500., 1450., 30., 6., 0.9, {"lead": 1}, rings=1.3, phase_shift=120.)
+    assert ctf_warning_kind(few)[0] == "rings"           # (the ring warning first, as before)
+
+
+def test_r5_plain_fits_never_warn_unresolved():
+    """The near-focus warning needs a fitted phase: a plain fit's warning is the earlier text, text for text, over rings x
+    windows x failed (pipeline_movie.ctf_warning)."""
+    from celeris.pipeline_movie import MIN_RINGS, ctf_warning, ctf_warning_kind
+    for rings in (None, 0.5, 1.3, 1.99, 2.0, 3.5):
+        for lead in (0, 1, 2, 3, 6, 9):
+            for failed in ("", "no rings"):
+                fit = pp.CTFFit(2300., 2250., 30., 6., 0.9, {"lead": lead}, rings=rings)
+                fit.failed = failed
+                want = "" if (failed or rings is None or rings >= MIN_RINGS) else (
+                    f"fewer than {MIN_RINGS:g} Thon rings in the fit band ({rings:.1f} at 2275 A): defocus not "
+                    "constrained (a finer ctf_res_hi_a holds more)")
+                assert ctf_warning(fit) == want
+                assert ctf_warning_kind(fit)[0] in ("", "rings")
+
+
+@pytest.mark.parametrize("stated,fitted,expected", [(230., 50., 230.), (50., 50., 50.), (-130., 50., 230.), (None, 50., 50.),
+                                                     (180., 50., 50.), (0., 90., 90.), (359., 10., 190.), (float("nan"), 50., 50.)])
+def test_a_fitted_phase_is_written_on_the_branch_the_sidecar_states(stated, fitted, expected):
+    """The power repeats every 180 deg and the signed CTF changes sign: a table stating 230 deg (= -130) with a fit in
+    0 - 180 of 50 deg is written as 230, so the CTF the particles get is the stated one, not its opposite."""
+    from celeris.optics import stated_branch
+    assert stated_branch(fitted, stated) == pytest.approx(expected)
+
+
+def test_the_stated_branch_is_the_ctf_the_code_applies(tmp_path):
+    """Checked against ctf_2d: phase 230 gives minus the CTF of phase 50 (same power); a table's 230 reaches the fit."""
+    from celeris.engine import ctf_2d, freqs
+    from celeris.optics import stated_branch, stated_plate_phase
+    fy, fx = freqs(64, "cpu")
+    opt = Optics(300., 2.7, .1)
+    a = ctf_2d(torch.tensor([[8000., 8000., 0., 50., 0., 1.]]), opt, fy, fx, 150.)
+    b = ctf_2d(torch.tensor([[8000., 8000., 0., 230., 0., 1.]]), opt, fy, fx, 150.)
+    torch.testing.assert_close(b, -a)
+    torch.testing.assert_close(b.square(), a.square())
+    (tmp_path / "m.star").write_text("data_micrographs\nloop_\n_rlnMicrographName #1\n_rlnPhaseShift #2\nm.mrc 230\n")
+    st = stated_plate_phase(str(tmp_path / "m.mrc"))
+    assert st == pytest.approx(230.)
+    c = ctf_2d(torch.tensor([[8000., 8000., 0., stated_branch(50., st), 0., 1.]]), opt, fy, fx, 150.)
+    torch.testing.assert_close(c, b)

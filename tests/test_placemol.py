@@ -488,3 +488,19 @@ def test_export_names_stay_in_the_exports_folder(tmp_path):
     assert c.get("/api/project/placemol/export", params=dict(job=j.name, name="scene.cxc")).text == "open x"
     for bad in ("a/../../job.json", "a\\..\\..\\job.json", "../job.json", "..\\job.json", ".hidden"):
         assert c.get("/api/project/placemol/export", params=dict(job=j.name, name=bad)).status_code == 400, bad
+
+
+def test_placement_phase_shift():
+    """At zero frequency and amplitude contrast 0, a 90 degree shift transmits DC and 0 degrees suppresses it."""
+    import torch
+    from celeris.engine import Optics
+    from celeris.placespa import Projector
+    v, apix = asym_map()
+    pr = Projector(v, apix, apix, Optics(300., 2.7, 0.), sign=1.)
+    rows = np.array([[8500., 8500., 0., 0.], [8500., 8500., 0., 90.]])
+    inputs = torch.ones((2, pr.b, pr.b), device=pr.dev)
+    images = pr.modulate(inputs, np.zeros((2, 2)), rows)
+    legacy = pr.modulate(inputs, np.zeros((2, 2)), rows[:, :3])
+    np.testing.assert_allclose(legacy, 0., atol=1e-6)
+    np.testing.assert_allclose(images[0], 0., atol=1e-6)
+    np.testing.assert_allclose(images[1], 1., atol=1e-6)

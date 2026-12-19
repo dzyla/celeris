@@ -15,7 +15,7 @@
     POST /api/project/manualpick/train               {job}: templates from the reviewed micrographs' picks
     POST /api/project/manualpick/suggest             {job, stems?, after?, n?}: the next micrographs picked with them
     POST /api/project/manualpick/threshold           {job, threshold?, power_lo?, power_hi?, zone_dark?, 
-                                                     zone_mean?, zone_carbon?, calibrate?}: the filters
+                                                     zone_mean?, zone_carbon?, zone_junk?, calibrate?}: the filters
                                                      (null: no limit / zones by density off)
     POST /api/project/manualpick/off                 {job, off: [k, ...]}: templates switched off (0-based); their
                                                      picks leave the next trainings (junk)
@@ -107,8 +107,8 @@ def router(project_of, scope=None):
                            mics=rows, threshold=st.get("threshold"), power_lo=st.get("power_lo"),
                            power_hi=st.get("power_hi", mp.MAX_STD), zone_dark=st.get("zone_dark", mp.ZONE_DARK),
                            zone_mean=st.get("zone_mean", mp.ZONE_MEAN),
-                           zone_carbon=st.get("zone_carbon", True), calibrate=st.get("calibrate", True),
-                           calib=st.get("calib"), off=st.get("off") or [], junk=sum(len(v) for v in (st.get("junk") or {}).values()),
+                           zone_carbon=st.get("zone_carbon", True), zone_junk=st.get("zone_junk", True),
+                           calibrate=st.get("calibrate", True), calib=st.get("calib"), off=st.get("off") or [], junk=sum(len(v) for v in (st.get("junk") or {}).values()),
                            version=ver, train=tr if ver else None, busy=busy.get(j.id),
                            summary={k: v for k, v in summ.items() if not isinstance(v, (list, dict))},
                            progress=summ.get("progress"), edited_after_run=bool(summ.get("t_run"))
@@ -159,7 +159,7 @@ def router(project_of, scope=None):
         prj, j = job_of(body.get("job"))
         num = lambda v: None if v in (None, "") else float(v)      # noqa: E731
         kw = {k: num(body[k]) for k in ("threshold", "power_lo", "power_hi", "zone_dark", "zone_mean") if k in body}
-        for k in ("zone_carbon", "calibrate"):
+        for k in ("zone_carbon", "zone_junk", "calibrate"):
             if k in body:
                 kw[k] = bool(body[k])
         return mp.set_threshold(prj, j, **kw)

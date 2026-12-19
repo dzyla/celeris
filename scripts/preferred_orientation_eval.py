@@ -312,7 +312,7 @@ def refine(args):
         for item in filter(None, kv.split(",")):
             k, v = item.split("=")
             t_ = type(getattr(jobs.Refine3DSettings(), k))
-            st[k] = v if t_ is str else t_(float(v))          # (a string setting, e.g. regulariser=sampling, as given)
+            st[k] = v if t_ is str else t_(float(v))          # (a string setting, as given)
         t0 = time.perf_counter()
         r = jobs.refine3d_job(prj, ex, None, None, jobs.Refine3DSettings(**st), label=name)
         sm = jobs.run_refine3d(prj, r, log=Q)

@@ -12,7 +12,8 @@ everything that belongs together at once, and a list that came from Dynamo and w
 ## The problem
 
 *Export to Dynamo* (TomoExportDynamo) writes the picks and poses of a tomography job (*Pick in tomograms*, *Pick by hand
-in tomograms*, *Subtomogram refinement*, *Import from Dynamo* or *Subtomogram averaging (3D)*) as the files Dynamo
+in tomograms*, *Subtomogram refinement*, *Import from Dynamo*, a download from the CryoET Data Portal or *Subtomogram
+averaging (3D)*) as the files Dynamo
 (Castaño-Díez et al. 2012) reads: a particle table, a tomogram list, and optionally a data folder of subtomograms and the
 average. It is the counterpart of [[tomoimportdynamo]]; the two together carry a project between the programs. The job
 is marked experimental in the dashboard.
@@ -42,12 +43,16 @@ $$x = \frac{c + 0.5}{r} \qquad d = \frac{v - c}{r}$$
 so that $x + d = (v + 0.5)/r$ and the import reads back $v = r\,(x + d) - 0.5$. For any other $r$ the centre is
 $p = (v + 0.5)/r$ with $x = \lfloor p \rfloor + 0.5$ and $d = p - x$, and no data folder is written. The angles are
 Dynamo's $(t_{drot}, \mathrm{tilt}, n_{arot})$ of the pose $M = M_s M_p$, the inverse of the import's conversion
-(rot $= n_{arot} - 90°$, psi $= t_{drot} + 90°$).
+(rot $= n_{arot} - 90°$, psi $= t_{drot} + 90°$). The tomogram index is Dynamo's own for an imported table and the
+tilt series' index plus one otherwise.
 
 **Carrying an import's columns.** The picks' own table (the import's copy, or the last refined table of a subtomogram
-averaging job) is joined on tomogram and tag. Where a row's position agrees with the table's to $10^{-3}$ voxel, and its
-rotation matrix with the table's to $10^{-5}$, the original values are written as they were; otherwise the recomputed
-ones. Every other column, user columns included, is the original.
+averaging job) is joined on tomogram and tag. Where a row's position agrees with the table's to $10^{-3}$ voxel (and
+the table is written at the imported pixel size, without a data folder, whose cubes need $d = (v - c)/r$), the
+original position is written as it was; where its rotation matrix agrees with the table's to $10^{-5}$, the original
+angles. Otherwise the recomputed values are written. Every other column, user columns and complex entries included,
+is the original. After a multireference subtomogram averaging run, Dynamo's reference column (34) holds each
+particle's class.
 
 ## A worked example
 
@@ -63,8 +68,8 @@ followed by an export gave every row back identical as text in its 35 columns; c
 1. Read the picks per tomogram (those of a subtomogram averaging job with their averaged flag), the tomogram files'
    headers and, when there is one, the picks' own table.
 2. Compute $x$, $d$ and the angles for every pick and compare them with the table's row.
-3. With `particles`, cut the cubes tomogram by tomogram (mean removed, Fourier-binned by $r$) and drop the picks whose
-   cube leaves the tomogram from the tables.
+3. With `particles`, cut the cubes tomogram by tomogram about $c$ (mean removed, no normalisation or inversion,
+   Fourier-binned by $r$) and drop the picks whose cube leaves the tomogram from the tables.
 4. Write particles.tbl (and crop.tbl), tomograms.doc, and average.em and mask.em when the input holds a map.
 
 ## In the code
@@ -77,20 +82,27 @@ followed by an export gave every row back identical as text in its 35 columns; c
 |---|---|---|
 | `particles` | off | Also write the data folder (one .em file per particle, and crop.tbl). |
 | `apix` | 0 | The table's pixel size (Å); 0: each tomogram's. Positions are rescaled. |
-| `box_px` | 0 | The data folder's box (voxels at that pixel size); 0: the input's map size in Å at that pixel size (needs a map). |
+| `box_px` | 0 | The data folder's box (voxels at that pixel size); 0: the input's map size in Å at that pixel size, rounded to an even number of voxels (needs a map). |
 
 ## Reading the results
 
 - The key numbers: particles, tomograms, the table's pixel size, the rows that carried an import's columns and the
   particles left out at an edge.
-- The summary counts the positions and poses that were written as imported.
+- The summary counts the rows that carried an imported table's columns (`carried`) and the positions and poses that
+  were written as imported (`position_unchanged`, `pose_unchanged`); `skipped_edge` counts the particles left out of a
+  data folder, and `renumbered` marks tags that were renumbered.
 
 ## Pitfalls
 
 - **A pixel size that is not a whole multiple** of the tomogram's: the table is written, but no data folder, since
   Dynamo's cubes are cut on whole voxels.
-- **Columns Dynamo fills when it picks** are written as defaults for picks that did not come from an import, and rows the
-  import left out are not carried.
+- **Columns Dynamo fills when it picks** are written as defaults for picks that did not come from an import (aligned,
+  averaged, class 1, and the wedge columns as ftype 1 with the tilt range of the series), and rows the import left
+  out are not carried.
+- **Missing or repeated tags.** The table's tags are then renumbered 1, 2, ..., and the other columns of the picks'
+  own table are not carried.
+- **Tomograms of different pixel sizes with a data folder.** One data folder holds cubes of one box at one pixel
+  size: set `apix` to a whole multiple of every tomogram's pixel size.
 
 ## References
 

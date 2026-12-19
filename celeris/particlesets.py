@@ -394,6 +394,13 @@ def _joined_micrographs(project: Project, job: Job, mcs: list, log) -> Job:
                   bin=p0.get("bin", 1.0), figures="none", stain=bool(p0.get("stain")))
     if "ctf" in p0:
         params["ctf"] = p0["ctf"]
+    # Sources that all fit the phase plate's shift (phase_shift fit, one search range): the join too, so a refit "as the
+    # source" fits it as theirs would. Any other join with fitted phases stays off and its refit must name a mode
+    # (ctfrefit.refit_params).
+    ranges = {(m.params.get("phase_min_deg"), m.params.get("phase_max_deg")) for m in mcs}
+    if all(m.params.get("phase_shift") == "fit" for m in mcs) and len(ranges) == 1:
+        params["phase_shift"] = "fit"
+        params.update({k: p0[k] for k in ("phase_min_deg", "phase_max_deg") if p0.get(k) is not None})
     from .ctfrefit import motion_source               # (a CTF refit: how its source read the movies)
     flips = {bool(motion_source(project, m).params.get("flip_y")) for m in mcs}
     if len(flips) == 1 and all("flip_y" in m.params or not m.params.get("imported") for m in mcs):
@@ -403,6 +410,19 @@ def _joined_micrographs(project: Project, job: Job, mcs: list, log) -> Job:
         for m in mcs:
             c.execute("INSERT OR IGNORE INTO micrographs SELECT ?, movie_id, path, apix, ny, nx, defocus_u, defocus_v, "
                       "defocus_angle, ctf_fit_res, meta, created FROM micrographs WHERE job_id=?", (mc.id, m.id))
+        # Inspect the rows actually retained by the join. Auto sources may have no
+        # plate at all. A mixed join needs a zero-filled particle column on plain rows.
+        has_phase = supplied = False
+        for (raw,) in c.execute("""SELECT meta FROM micrographs WHERE job_id=? AND instr(meta, '"phase_shift_deg"')""",
+                                (mc.id,)):
+            meta = json.loads(raw)
+            if meta.get("phase_shift_deg"):
+                has_phase = True
+                if meta.get("ctf_source") in ("relion", "cryosparc"):
+                    supplied = True
+                    break
+    if has_phase:
+        project.update_params(mc, catalog_phase=True, given_phase=supplied)
     finish(project, mc)
     log(f"[particlesets] micrographs of {', '.join(m.name for m in mcs)} in {mc.name}")
     return project.job(mc.id)

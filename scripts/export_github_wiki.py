@@ -58,7 +58,8 @@ def figure_md(name: str, caption: str, number: int) -> str:
             f"*Figure {number}.* {caption}\n")
 
 
-SITE_WIKI = "https://dzyla.github.io/celeris/wiki"      # the same pages with their interactive figures (scripts/build_site_wiki.py)
+SITE = "https://dzyla.github.io/celeris"
+SITE_WIKI = SITE + "/wiki"      # the same pages with their interactive figures (scripts/build_site_wiki.py)
 
 
 def demo_md(name: str, caption: str, page: str) -> str:
@@ -82,6 +83,8 @@ def convert(name: str, commit: str) -> str:
         md = (head + "\n\n" + HOME_INTRO.format(short=commit[:7], commit=commit, github=GITHUB) + "\n\n" + rest)
         md = md.replace("{{jobs}}", wiki._job_table())
     md = re.sub(r"^\{\{code\s+([\w.]+)\s*\}\}\s*$", lambda m: code_md(m.group(1), commit), md, flags=re.M)
+    # the dashboard's job connection page: on GitHub, the project site's copy
+    md = re.sub(r"\]\(/docs/job-connections(#[^)]*)?\)", lambda m: f"]({SITE}/job-connections.html{m.group(1) or ''})", md)
     number = iter(range(1, 1000))
     md = wiki._FIGURE.sub(lambda m: figure_md(m.group(1), m.group(2), next(number)), md)
     md = wiki._DEMO.sub(lambda m: demo_md(m.group(1), m.group(2), name), md)

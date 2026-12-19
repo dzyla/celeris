@@ -162,10 +162,11 @@ def _local_hyper(s):
 
 @dataclass
 class TomoRefine3DSettings:
-    VERSION: ClassVar[int] = 6          # 2: box_mode (older jobs: "full"), 4: hold_centre (older: off), 5:
+    VERSION: ClassVar[int] = 7          # 2: box_mode (older jobs: "full"), 4: hold_centre (older: off), 5:
                                         # absorb_within_limit (older: off), 6: particle_scale / particle_weight
                                         # (older: off); every migrate clause tests the key (a version number
-                                        # alone does not say which fields a job has)
+                                        # alone does not say which fields a job has); 7: the within-half
+                                        # ref_denmod (refdenmod.old_job_note: older jobs say so in their summary)
     sym: str = "C1"                     # point-group symmetry, the user's choice (Cn, Dn, T, O, I)
     scratch: str = "auto"               # copy the particle stacks to the scratch disk (scratch.py): auto (when on another
                                         # filesystem), on, off; the directory: CELERIS_SCRATCH or the project setting
@@ -320,20 +321,18 @@ class TomoRefine3DSettings:
                                         # map-model 0.350 / 0.583 vs 3.87 A, 0.224, 0.342 / 0.576 without it (one
                                         # run each; mean weight 0.87, 5 % below 0.5): within run-to-run noise, off
     ref_denmod: bool = True             # "RefineX" (Refine3D ref_denmod): each half set's alignment reference
-                                        # density-modified every iteration (denmod.reference_prior: that half's map, the
-                                        # refinement's mask, weighted by the cross-validated FSC); the reconstructions and
-                                        # their FSC are the images' as always. HIV CA bin 1 (RELION 5 tutorial, RELION's
-                                        # alignment mask; 5L93 docked once into the starting map; mean map-model FSC
-                                        # 4.5-3.5 Å in the model mask): 0.467 -> 0.507, rerun 0.507; RELION mask_fsc
-                                        # 3.57 -> 3.38 Å; 0.6-0.9 s per iteration. EMPIAR-11983 70S bin 1 (12,703
-                                        # particles, auto mask; 7K00 docked once into the starting map; map-model
-                                        # 6-4.5 Å, model mask): 0.182 -> 0.191 (reruns identical to 1e-4), 4.73 -> 4.61 Å.
-                                        # On by default
+                                        # density-modified every iteration from that half's own data
+                                        # (denmod.reference_prior -> refdenmod.refine_half: its noise from two groups of
+                                        # its own particles at the global per-shell FSC level); the reconstructions and
+                                        # their FSC are the images' as always. HIV CA bin 1 (083 stacks, 072 start, C6,
+                                        # RELION's alignment mask, 5L93 docked once, 4.5-3.5 Å model-mask mean, one run):
+                                        # on 0.504 (off 0.467 in an earlier refinement from the same start). On by
+                                        # default
     ref_denmod_from_a: float = 6.0      # ... once the refinement is finer than this (Å)
     local_reg: bool = False             # local regularisation of the references (Refine3D local_reg, localreg.py): each
                                         # half's reference weighted band by band and region by region by its local SNR
                                         # from that half's own map, below 15 Å. HIV CA bin 1 (as ref_denmod): 0.467 ->
-                                        # 0.482 alone, with ref_denmod 0.507 = ref_denmod alone: off
+                                        # 0.482 alone: off
     wiener: float = 0.0                 # > 0: half maps solved with the previous iteration's FSC as the Wiener / MAP
                                         # regulariser (Scheres 2012a's tau2 with this fudge factor, 1 = as published)
                                         # instead of a fixed 2 % of each shell's mean weight. HIV CA bin 1 (as
@@ -1515,6 +1514,9 @@ def _write_refinement(project, job, S, out, s, start, ref_prior, lr_opts, second
         summ["denovo_starts"] = out["denovo_starts"]
     if ref_prior is not None:                          # RefineX: the density-modified references per iteration
         summ["ref_denmod"] = ref_prior.history
+        from .refdenmod import old_job_note
+        if old_job_note(job):
+            summ["ref_denmod_note"] = old_job_note(job)
     if lr_opts is not None:
         summ["local_reg"] = dict(iterations=[r_["it"] for r_ in out["history"] if "local_reg" in r_], **lr_opts,
                                  **(next((r_["local_reg"] for r_ in reversed(out["history"]) if "local_reg" in r_), {})))

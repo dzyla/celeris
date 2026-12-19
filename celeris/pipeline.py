@@ -51,7 +51,7 @@ from . import preprocess as pp
 from .engine import Optics
 from .project import PARTICLE_JOBS, Job, Project, has_classes, particle_uids, run_log
 from .pipeline_settings import (  # noqa: F401
-    MotionSettings, CTF_MODES, PHASE_PLATE_MODES, phase_range, JUNK_MODES, junk_mode, AUTO_JUNK, ctf_mode, PickSettings, DEDUP_PICK_HALF,
+    MotionSettings, CTF_MODES, PHASE_PLATE_MODES, given_phase, phase_mode, phase_range, JUNK_MODES, junk_mode, AUTO_JUNK, ctf_mode, PickSettings, DEDUP_PICK_HALF,
     ExtractSettings, optics_of, mic_job_of, is_stain, no_ctf
 )
 from .pipeline_jobs import (  # noqa: F401
@@ -76,10 +76,10 @@ from .pipeline_movie import (  # noqa: F401
     process_movie_motion, _refit_mic, process_movie_refit, _inside, process_movie_pick, _membranes, _along_candidates,
     along_step, along_score_map, inside_bounds, NOISE_PICKS, noise_picks, noise_picks_warning, _write_picks,
     _ctf_cache, _local_ctf, _tilt_cache, tilt_verdict, collection_tilt, _steep_ok, steep_redo, _steep_rec,
-    steep_record, _own_ctf_cache, _own_ctf, _refocus_ctf, _refocus_arg, _ck, _ctf_table, _ctf_rows, _ctf_columns,
+    steep_record, _own_ctf_cache, _own_ctf, _refocus_ctf, _refocus_arg, _ck, _ctf_table, _ctf_columns,
     _phase_columns, extract_junk_mode, AUTO_EXTRACT_JUNK, _junk, _extract_unique, _dedup_distance, _dedup_cache,
     on_micrograph, _mic_shapes, extract_counts, _recenter_dedup, _membrane_subtracted, process_movie_extract,
-    micrograph_exposure, phase_probe, phase_plate_hint, fitted_phase, _note_phase, _mem_phase, _phase_cache
+    micrograph_exposure, phase_probe, phase_plate_hint, fitted_phase, _note_phase, _mem_phase
 )
 
 
@@ -601,6 +601,11 @@ def overview(project: Project, job) -> str:
             panels = [q for q in panels if q[0] in ("Total drift", "Local motion (rms)")]
         panels = [q for q in panels if np.isfinite(q[2].to_numpy(float)).any()]   # single images: no drift
         num = lambda k: np.array([np.nan if m.get(k) is None else m[k] for m in meta], float)
+        phase = num("phase_shift_deg")
+        if ctf_mode(job.params) != "none" and np.isfinite(phase).any():
+            df["phase_shift_deg"] = phase
+            if np.any(np.isfinite(phase) & (phase != 0)):
+                panels.append(("Phase shift", "°", df.phase_shift_deg))
         ice = pp.relative_thickness(num("exposure_e_a2"), job.params.get("ice_mfp_a", pp.ICE_MFP_A))
         ring = num("ice_ring")
         if np.isfinite(ice).any() or np.isfinite(ring).any():      # (micrographs fitted before ice was measured: none)
@@ -1239,6 +1244,9 @@ def _live_loop(project, jobs, log, stop, progress, looks, t0) -> dict:
             summ = project.summary_of(j)
             if "live" in summ:
                 project.write_summary(j, dict(summ, live=dict(summ["live"], state="ended", since=time.time())))
+            # this process writes nothing of it from here on, though it lives on for the others: said with its run
+            # (scheduler._process_ending), or ▶ / Resume waited for this process to end - never, while the session runs
+            j = project.set_params(j, live_released=dict(pid=j.params.get("run_pid"), started=j.params.get("run_started")))
             finish(project, j, "cancelled")
             jobs = [x for x in jobs if x.id != j.id]
             cur = [x for x in cur if x.id != j.id]
@@ -1720,11 +1728,8 @@ def _takes(project: Project, jobs: list[Job], movie_ids, log=print, write: bool 
     # a Curate job on the picking job (or the Extract job's picks job): the micrographs it rejects are not picked
     cj = gate_of(project, jobs)
     if cj is not None and mc is None and ids:     # micrographs exist already: rejected ones are not even read
-        if write:
-            keep("gate", lambda i: curate.accepted(project, cj, i))
-        else:
-            rej = curate.rejected(project, cj, ids)
-            keep("gate", lambda i: int(i) not in rej)
+        rej = curate.rejected(project, cj, ids, strict=write)   # (the whole pass judged at once; a gate that has
+        keep("gate", lambda i: int(i) not in rej)                 # not run raises when this run writes, as before)
     # no Curate job: an Extract job takes the micrograph panel's selection (its limits and hand verdicts)
     lgate = None
     if ej is not None and cj is None and str(ej.params.get("micrograph_limits", "none")) == "panel":
@@ -1966,8 +1971,10 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
     if mc is not None and not refit and mc.params.get("gain") == ge.ESTIMATE and any(not project.done(mc, i) for i in todo):
         from . import progress as _prog              # the run strip: Gain estimate, then the micrographs (not a
         if _prog.active():                           # silent wait before the first micrograph)
-            _prog.stages([("gain", "Gain estimate"), ("movies", "Micrographs")])
-            _prog.stage("gain")
+            _prog.stages([("gain_read", "Gain: reading movies"),
+                          ("gain_fit", "Gain: fitting", ("gain_read", ge.FIT_PER_READ)), ("movies", "Micrographs")])
+            _prog.prior("movies", motion_prior(project, mc, todo))
+            _prog.stage("gain_read")
         with gpu.use(gpu.job_devices(jobs[0].params.get("gpus", "auto"))[0]):   # (on the chain's GPU: gpus "1" run
             ge.ensure(project, mc, log)              # inline estimated on GPU 0; a live session's estimate: _live ->
         if _prog.active():                           # gainest.live_step first)
@@ -2111,11 +2118,20 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
     steps = (_prog.Steps(len(todo), "micrographs", last=True) if _prog.active() and todo and finish_jobs   # the
              else None)              # rail's "123 of 544" (one run; a live / following job's passes say it otherwise)
 
+    first_beat = None
+    t_first = [None]
+
     def counted(k, figs):                            # a movie through the whole chain
         with lk:
             cnt["n"] += 1
             per_dev[k] += 1
             n = cnt["n"]
+            if n == 1:                               # the pace counts from the first micrograph: it carries the
+                t_first[0] = time.time()             # start-up (47 s against 5 s a movie after it)
+                if first_beat is not None:
+                    first_beat.stop()
+                if steps is not None:
+                    steps.rebase(1)
             if progress:
                 progress(n, len(todo))
             if steps is not None:
@@ -2128,8 +2144,9 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
             if time.time() - last_log[0] > 30 or n == len(todo):   # the run log: a line every ~30 s
                 last_log[0] = time.time()
                 el = time.time() - t_start
+                pace = (time.time() - t_first[0]) / (n - 1) if n > 1 else None     # (without the first one's start-up)
                 log(f"{n}/{len(todo)} movies, {el / n:.2f} s per movie"
-                    + (f", ~{el / n * (len(todo) - n) / 60:.1f} min left" if n < len(todo) else ""))
+                    + (f", ~{pace * (len(todo) - n) / 60:.1f} min left" if pace is not None and n < len(todo) else ""))
 
     had_mics = mc is not None and _has_micrographs(project, mc)
 
@@ -2232,6 +2249,8 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
                 _pick_writes.clear()
                 _mem_write.clear()
 
+    if _prog.active() and todo and mc is not None:   # (a run log line every 30 s before the first one is done)
+        first_beat = _prog.Beat(log, "starting the movie workers and making the first micrograph", "[motion]").start()
     try:
         with ThreadPoolExecutor(1) as figs, _Writer() as io:     # one writer: catalog order kept
             if multi:
@@ -2259,6 +2278,8 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
         raise
     finally:
         halt.set()
+        if first_beat is not None:
+            first_beat.stop()
         while True:                                      # blocks the reader decoded but the loop did not use
             try:
                 _release(q.get_nowait())
@@ -2266,15 +2287,18 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
                 break
         # _mem / _mem_picks / _mem_write are _ThreadDicts: these clears touch only this thread's entries, so GPU
         # workers left running by an interruption (joined at exit by bgthreads) keep theirs and clear them themselves
-        # in their own finally (gpu_loop). _mem_ctf is shared (host numbers): a worker that misses an entry cleared here
-        # reads the catalog row instead (.get).
+        # in their own finally (gpu_loop). Only release pending CTFs from this job.
         _mem.clear()
         _mem_picks.clear()
         _pick_writes.clear()
-        _mem_ctf.clear()
         _mem_write.clear()
         if mc is not None:
-            curate.forget_pending(mc.id)             # (a row a failed write left noted)
+            with _lock:
+                key = _ck(project, mc)
+                for cache in (_mem_ctf, _mem_phase):
+                    for k in [k for k in cache if k[:2] == key]:
+                        cache.pop(k)
+            curate.forget_pending(mc)             # (a row a failed write left noted)
         _sel_cache.clear()
         _rc_cache.clear()
         fetch.close()                                # (files not read yet: not read)
@@ -2311,6 +2335,12 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
     if finish_jobs:
         for j in jobs:
             finish(project, j)
+            if j.type == "MotionCtf" and cnt["n"] >= 3:          # (the next job's time left: motion_prior)
+                try:
+                    project.write_summary(j, dict(project.summary_of(j), per_movie_s=round((time.time() - t0) / cnt["n"], 2)),
+                                          audited=False)
+                except Exception:                    # noqa: BLE001 - a time estimate's record never fails the job
+                    pass
     n = cnt["n"]
     return dict(processed=n, of=len(todo), **({"rejected_by_curate": cnt["rejected"]} if cj is not None else {}),
                 **({"left_out_by_limits": len(lgate.left)} if lgate is not None else {}),
@@ -2318,6 +2348,28 @@ def _run(project: Project, jobs: list[Job], movie_ids=None, log=print, stop: thr
                 per_movie_s=round((time.time() - t0) / max(n, 1), 2),
                 stage_s_per_movie={k: round(v / max(n, 1), 2) for k, v in tm.items()},
                 **(dict(gpus=len(devs), movies_per_gpu=per_dev) if multi else {}))
+
+
+MOTION_SAME = ("patches", "ctf", "bin", "dose_weight", "gpus", "junk_mask", "figures")     # settings that set a movie's cost
+
+
+def motion_prior(project, mc, todo) -> float | None:
+    """Seconds the micrograph stage of `mc` will take for its movies (those of `todo` it has not made) from the project's finished MotionCtf jobs made with
+    the same cost settings (the median of their per-movie seconds), None without one: the whole job's time left is then
+    not known before the stage starts."""
+    try:
+        n = len([i for i in todo if not project.done(mc, i)])
+        vals = []
+        for r in project.jobs("MotionCtf").to_dict("records"):
+            if int(r["id"]) == mc.id or r["status"] != "finished":
+                continue
+            j = project.job(int(r["id"]))
+            per = project.summary_of(j).get("per_movie_s")
+            if per and all(j.params.get(k) == mc.params.get(k) for k in MOTION_SAME):
+                vals.append(float(per))
+        return float(np.median(vals[-3:])) * n if vals and n > 0 else None
+    except Exception:                                # noqa: BLE001 - a time estimate never fails the job
+        return None
 
 
 def frames_of(shape) -> int:
@@ -2465,7 +2517,7 @@ def draw_figure(project: Project, job, movie_id: int) -> str:
         picks_figure(path, c, keep, s.diameter_a, th, title=mv["stem"])
         if s.region_filter:
             rm = rg.region_map(img, apix, dark=s.dark, keep_input=True)
-            ok = rm.ice_margin(c.xy_a, 0.5 * s.diameter_a) >= s.region_min
+            ok = (np.asarray(z["region"]) if "region" in z else rm.ice_margin(c.xy_a, 0.5 * s.diameter_a)) >= s.region_min
             regions_figure(path[:-4] + "_regions.png", rm.binned.cpu().numpy(), rm.binned_apix, rm.classes(), rm.area(),
                            c.xy_a[keep], c.xy_a[~ok], s.diameter_a, title=mv["stem"])
     else:

@@ -467,7 +467,8 @@ def pose_rows(project: Project, j: Job, q: Job, cls, log) -> dict:
                 tilt=np.asarray(p["tilt"], np.float64), psi=np.asarray(p["psi"], np.float64),
                 shift_x_a=sh[0], shift_y_a=sh[1],
                 half=None if "half" not in p else np.asarray(p["half"]),
-                score=None if score is None else np.asarray(score, np.float64), movie=np.asarray(p["movie"]))
+                score=None if score is None else np.asarray(score, np.float64), movie=np.asarray(p["movie"]),
+                copy=np.asarray(p["copy"], np.int64) if "copy" in p else None)   # (the copy whose pose this is)
 
 
 def _read(project: Project, job: Job, s: RebalanceSettings, log) -> dict:

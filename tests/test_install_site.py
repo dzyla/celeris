@@ -18,6 +18,7 @@ import yaml
 def test_public_install_page_uses_the_package_version(tmp_path, version):
     root = Path(__file__).resolve().parents[1]
     (tmp_path / "docs" / "assets").mkdir(parents=True)
+    (tmp_path / "docs" / "explain").mkdir()
     shutil.copy(root / "docs" / "install.html", tmp_path / "docs")
     (tmp_path / "pyproject.toml").write_text(f'[project]\nversion = "{version}"\n', encoding="utf-8")
     workflow = yaml.safe_load((root / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8"))

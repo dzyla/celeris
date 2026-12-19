@@ -128,6 +128,11 @@ def test_readers(tmp_path):
         assert t["angle"].to_numpy() == pytest.approx([30.0, 120.0, 75.0], abs=1e-3)
         assert t["phase_shift_deg"].to_numpy() == pytest.approx(90.0, abs=1e-3)
         assert all(os.path.exists(p) for p in t["path"])      # project folder found above J2/
+    rows = np.load(cs)
+    without_phase = rows[[k for k in rows.dtype.names if k != "ctf/phase_shift_rad"]]
+    with open(cs, "wb") as stream:
+        np.save(stream, without_phase)
+    assert im.read_cryosparc(cs)[0]["phase_shift_deg"].isna().all()
     star = str(tmp_path / "rl" / "CtfFind" / "job003" / "micrographs_ctf.star")
     os.makedirs(os.path.dirname(star))
     write_star(star, {"optics": pd.DataFrame(dict(rlnOpticsGroupName=["g1"], rlnOpticsGroup=[1], rlnVoltage=[300.0],
@@ -141,6 +146,11 @@ def test_readers(tmp_path):
     t, opt = im.read_relion(star)
     assert opt == dict(kv=300.0, cs_mm=2.7, amp_contrast=0.1) and t["apix"].iloc[0] == pytest.approx(1.06)
     assert t["angle"].iloc[0] == pytest.approx(20.0) and os.path.exists(t["path"].iloc[0])
+    assert t["phase_shift_deg"].isna().all()
+    blocks = read_star(star)
+    blocks["micrographs"]["rlnPhaseShift"] = 0.
+    write_star(star, blocks)
+    assert im.read_relion(star)[0]["phase_shift_deg"].tolist() == [0.]
 
 
 def test_ctf_file_away_from_its_project(tmp_path):
@@ -378,6 +388,24 @@ def test_optics_of_the_imported_rows(tmp_path):
         _run(prj2, "ImportMicrographs", ctf="relion", ctf_file=star)
 
 
+@pytest.mark.skipif(not gpu.count(), reason="needs a GPU (or CELERIS_DEVICE=cpu)")
+def test_zero_in_a_phase_plate_series_reaches_the_panel_and_csv(tmp_path):
+    import pandas as pd
+    from celeris.curate import micrograph_table
+    _, raw, cs = _cs_project(tmp_path)
+    rows = np.load(cs)
+    rows["ctf/phase_shift_rad"] = np.radians([0., 45., np.nan])
+    with open(cs, "wb") as f:
+        np.save(f, rows)
+    prj = Project(str(tmp_path / "prj"))
+    j = _run(prj, "ImportMicrographs", ctf="cryosparc", ctf_file=cs, micrographs=raw)
+    mc = prj.job(j.params["micrographs_job"])
+    pl.overview(prj, mc)
+    for table in (micrograph_table(prj, mc), pd.read_csv(mc.find("micrographs.csv"))):
+        assert sorted(table["phase_shift_deg"].dropna()) == [0., 45.]
+        assert table["phase_shift_deg"].isna().sum() == 1
+
+
 def test_relion_micrograph_export_keeps_the_phase_shift(tmp_path):
     """The micrographs_ctf.star a MotionCtf export (and a Starred set, same writer) writes left out rlnPhaseShift:
     imported phase-plate micrographs (90 deg here) read back at 0. ExportPicks already wrote it."""
@@ -390,10 +418,10 @@ def test_relion_micrograph_export_keeps_the_phase_shift(tmp_path):
     assert t["rlnPhaseShift"].astype(float).to_numpy() == pytest.approx(90.0, abs=1e-3)
     csdir2 = tmp_path / "nophase"
     csdir2.mkdir()
-    _, raw2, cs2 = _cs_project(csdir2, phase=False)            # no phase plate: no column, as before
+    _, raw2, cs2 = _cs_project(csdir2, phase=False)            # explicitly measured zeros
     j2 = _run(prj, "ImportMicrographs", ctf="cryosparc", ctf_file=cs2[:-3] + ".csg", micrographs=raw2)
     t2 = read_star(export(prj, prj.job(j2.params["micrographs_job"]), "relion"))["micrographs"]
-    assert "rlnPhaseShift" not in t2
+    assert t2["rlnPhaseShift"].astype(float).tolist() == [0., 0., 0.]
 
 
 @pytest.mark.skipif(not gpu.count(), reason="needs a GPU (or CELERIS_DEVICE=cpu)")

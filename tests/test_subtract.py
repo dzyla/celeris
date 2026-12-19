@@ -356,7 +356,9 @@ def test_local_refine_ref_denmod(sim):
     print(f"\n[test] ref_denmod: {len(summ['ref_denmod'])} modified iterations, pose error {e_loc:.2f} vs {e_cons:.2f} "
           f"deg, {summ['resolution_a']} vs {summ['consensus_region_resolution_a']} A")
     assert len(summ["ref_denmod"]) >= 3, summ.get("ref_denmod")
-    assert all(h["cross_validated_a"] > 0 for h in summ["ref_denmod"])
+    assert all(r["estimator"] == "within-half (fscadd)" and any(h["applied"] for h in r["halves"])
+               for r in summ["ref_denmod"])
+    assert all(h.get("noise_level_window") == "focus" for r in summ["ref_denmod"] for h in r["halves"] if h["applied"])
     assert e_loc < 0.6 * e_cons and d_loc < 0.6 * d_cons, (e_loc, e_cons, d_loc, d_cons)
 
 

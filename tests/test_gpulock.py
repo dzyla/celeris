@@ -1322,7 +1322,7 @@ def test_dashboard_runs_the_queue_on_the_ledger(tmp_path, env, fake_job, monkeyp
 
     from celeris import webapp
     a, b = Project(str(tmp_path / "A")), Project(str(tmp_path / "B"))
-    ja, jb = _job(a, sleep_s=4, gpus="0"), _job(b, sleep_s=0, gpus="0")
+    ja, jb = _job(a, sleep_s=15, gpus="0"), _job(b, sleep_s=0, gpus="0")
     ca = TestClient(webapp.create(str(tmp_path / "wa"), project_dir=a.root))
     cb = TestClient(webapp.create(str(tmp_path / "wb"), project_dir=b.root))
     try:
@@ -2096,7 +2096,7 @@ def test_legacy_index_holds_and_exclusions_count_for_backend_uuids(env, monkeypa
 
 
 def test_queue_list_read_without_nvidia_smi_is_read_again_when_it_answers(env, monkeypatch, tmp_path):
-    """Codex's case: a dashboard given one GPU by a UUID mask (GPU B, physical 1) starts while nvidia-smi fails: its
+    """A dashboard given one GPU by a UUID mask (GPU B, physical 1) starts while nvidia-smi fails: its
     list is [0], the mask's place. nvidia-smi answering later numbers card A 0: the list is read again before the next
     claim, so the next job gets B (1), not A. A streaming Class2D beside its running Extract (run_gpus saved in the
     old numbering) finds the extraction's GPU by the UUID its slot holds."""

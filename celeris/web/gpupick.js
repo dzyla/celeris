@@ -59,7 +59,12 @@
     if (!m) { box.innerHTML = '<p class="muted">reading the GPUs…</p>'; return; }
     const list = rows(m), multi = box.dataset.multi === '1', st = parse(input.value), nm = 'gp_' + input.id;
     if (box._several && st.named.length) st.mode = 'several';   // one ticked GPU is still the Several view
-    if (m.kind === 'cpu' || !list.length) { box.innerHTML = '<p class="muted">No GPU here: the job runs on the CPU.</p>'; return; }
+    if (m.kind === 'cpu' || !list.length) {        // (m.no_gpu: no GPU here and cluster lanes - GPU jobs wait here)
+      box.innerHTML = m.no_gpu && !(box.dataset.cpu && input.value === 'cpu')
+        ? '<p class="muted">No GPU here. Jobs that require a GPU will wait. Choose a cluster lane under Run on.</p>'
+        : '<p class="muted">No GPU here: the job runs on the CPU.</p>';
+      return;
+    }
     const free = list.filter(g => g.free), usable = list.filter(g => !g.out);
     const missing = st.named.filter(i => !list.some(g => g.index === i));
     const warn = [];

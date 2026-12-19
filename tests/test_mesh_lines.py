@@ -232,7 +232,7 @@ def test_mesh_lines_render_everywhere(tmp_path):
             assert b_low == 500000 and b_now in (500000, 2000000)
             assert low["over"] and not low["own"] and back["own"] and back["n"] > 1000, (low, back)
             # the model view: the page's lines released (modelmap.js at radius 0, every 120 ms) keep the shown map's own,
-            # not made again; a hidden map has none; frames / baked volumes: none
+            # not made again; a hidden map has none; frames: none
             shot("sphere", [0, 0, 0], "perspective", 1.6, True, "off")
             made = pg.evaluate("() => window.celerisStudio.scene.model.meshLines.autoMade")
             for _ in range(4):
@@ -275,7 +275,6 @@ def test_mesh_lines_render_everywhere(tmp_path):
             ml = pg.evaluate(f"() => {M}.meshLines")
             assert ml["on"] and ml["auto"] and ml["autoN"] > 1000 and ml["autoMade"] == made + 2, ml
             assert pg.evaluate("() => { const v = window.celerisStudio.scene.viewer; v.state.fr = {}; const on = window.celerisStudio.scene.model.meshLines.on; v.state.fr = null; return on; }") is False
-            assert pg.evaluate("() => { const v = window.celerisStudio.scene.viewer; v.state.nl = {}; const on = window.celerisStudio.scene.model.meshLines.on; v.state.nl = null; return on; }") is False
             pg.evaluate("""async () => { const s = window.celerisStudio.spec(); s.objects[1].visible = false; await window.celerisStudio.apply(s); }""")
             pg.wait_for_function("() => !window.celerisStudio.busy")
             assert pg.evaluate("() => window.celerisStudio.scene.model.meshLines.on") is False

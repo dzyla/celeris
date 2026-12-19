@@ -174,8 +174,9 @@ function mount(el, ctx) {
             <div class="pk-sub">Zones left out</div>
             <div class="pk-th"><label for="pk-zp" title="regions half a particle wide denser than the ice around them (about 8 diameters) by this many robust standard deviations: ethane and ice balls, carbon edges">Contamination</label><input type="range" id="pk-zp" min="2" max="12" step="0.1"><span id="pk-zpv"></span></div>
             <label class="tog pk-carb" title="the carbon film past a hole edge: the side of a long sharp edge that is denser right at the edge (a smooth ice gradient is left alone)"><input type="checkbox" id="pk-zc"> Carbon past the hole edge</label>
+            <label class="tog pk-carb" title="what the junk network (trained on hand-drawn masks) calls junk: ice crystals, ethane and other contamination, edges; not grown, the object itself"><input type="checkbox" id="pk-zj"> Junk found by the network</label>
             <div class="pk-th"><label for="pk-zm" title="regions (about 4 particle diameters across) denser than the micrograph's median by this many robust standard deviations: thick ice, carbon covering little of the micrograph">Thick ice / dense areas</label><input type="range" id="pk-zm" min="1" max="10" step="0.1"><span id="pk-zmv"></span></div>
-            <div class="pk-note">Shaded red on the micrograph: regions much denser than the ice around them (contamination, carbon edges), the carbon past a hole edge, or regions denser than the micrograph (thick ice), each grown by a particle diameter; a slider at its right end is off, and what you paint with the zone pen (<kbd>Z</kbd>; <kbd>Alt</kbd>-drag frees). Nothing is suggested or picked there.</div>
+            <div class="pk-note">Shaded red on the micrograph: regions much denser than the ice around them (contamination, carbon edges), the carbon past a hole edge, or regions denser than the micrograph (thick ice), each grown by a particle diameter; the junk the network finds, as it is; a slider at its right end is off, and what you paint with the zone pen (<kbd>Z</kbd>; <kbd>Alt</kbd>-drag frees). Nothing is suggested or picked there.</div>
           </div>
           <div class="pk-err" id="pk-err"></div>
         </div>
@@ -205,7 +206,7 @@ function mount(el, ctx) {
   let undo = [];
   // sizing the particle (no diameter yet, or "change size"): a circle the user places and resizes, d in A
   let sizing = null, resizeReq = false;
-  let pLo = null, pHi = 2.0, zPow = 6.0, zMean = 5.0, zCarbon = true;   // power range, zones: contamination / dense
+  let pLo = null, pHi = 2.0, zPow = 6.0, zMean = 5.0, zCarbon = true, zJunk = true;   // power range, zones: contamination / dense
                                                                           // areas (null: off), carbon past a hole edge
   let zonePen = false, zoneLast = null;
   // the eraser: a brush (diameter in particle diameters) that removes every pick / suggestion it passes over
@@ -233,7 +234,7 @@ function mount(el, ctx) {
   const zoneCells = () => {
     const z = M && M.suggest && M.suggest.zones;
     if (!z) return null;
-    const key = `${M.stem}|${zPow}|${zMean}|${zCarbon}`;
+    const key = `${M.stem}|${zPow}|${zMean}|${zCarbon}|${zJunk}`;
     if (zcache && zcache.key === key) return zcache;
     const [H0, W0] = z.shape, h = H0 * FINE, w = W0 * FINE, raw = new Uint8Array(h * w), bad = new Uint8Array(h * w);
     const ax = (n0, n) => { const i0 = new Int32Array(n), i1 = new Int32Array(n), t = new Float32Array(n);
@@ -254,6 +255,7 @@ function mount(el, ctx) {
       if (y > 0 && y < h - 1 && x > 0 && x < w - 1 && raw[(y - 1) * w + x] && raw[(y + 1) * w + x] && raw[y * w + x - 1] && raw[y * w + x + 1]) { bad[y * w + x] = 1; continue; }
       for (const [dy, dx] of disk) { const yy = y + dy, xx = x + dx; if (yy >= 0 && yy < h && xx >= 0 && xx < w) bad[yy * w + xx] = 1; }
     }
+    if (zJunk && z.junk) for (const i of z.junk) if (i < h * w) bad[i] = 1;      // the network's junk, not grown
     return (zcache = {key, h, w, cell: z.cell_a / FINE, bad});
   };
   const inZone = q => {
@@ -644,7 +646,7 @@ function mount(el, ctx) {
   const loadState = async () => {
     S = await api(`${BASE}/state?job=${enc(job)}`);
     if (th === null || S.threshold !== null && Math.abs((S.threshold ?? 0) - (th ?? 0)) > 1e-6 && !thDragging) th = S.threshold;
-    if (!thDragging) { pLo = S.power_lo ?? null; pHi = S.power_hi ?? null; zPow = S.zone_dark ?? null; zMean = S.zone_mean ?? null; zCarbon = S.zone_carbon ?? true; }
+    if (!thDragging) { pLo = S.power_lo ?? null; pHi = S.power_hi ?? null; zPow = S.zone_dark ?? null; zMean = S.zone_mean ?? null; zCarbon = S.zone_carbon ?? true; zJunk = S.zone_junk ?? true; }
     return S;
   };
   let loadSeq = 0;
@@ -752,10 +754,11 @@ function mount(el, ctx) {
     if (v.zMean !== undefined) zMean = v.zMean;
     if (v.zPow !== undefined) zPow = v.zPow;
     if (v.zCarbon !== undefined) zCarbon = v.zCarbon;
+    if (v.zJunk !== undefined) zJunk = v.zJunk;
     if (pLo !== null && pHi !== null && pLo >= pHi) { if (v.pHi !== undefined) pLo = Math.max(0, pHi - 0.02); else pHi = pLo + 0.02; }
     rangeText(); renderHist(); draw(); renderInfo();
     if (persist && editable()) {
-      try { const d = await api(BASE + '/threshold', {job, threshold: th, power_lo: pLo, power_hi: pHi, zone_dark: zPow, zone_mean: zMean, zone_carbon: zCarbon}); Object.assign(S, d); }
+      try { const d = await api(BASE + '/threshold', {job, threshold: th, power_lo: pLo, power_hi: pHi, zone_dark: zPow, zone_mean: zMean, zone_carbon: zCarbon, zone_junk: zJunk}); Object.assign(S, d); }
       catch (e) { err(e.message); }
     }
   };
@@ -767,6 +770,7 @@ function mount(el, ctx) {
     Q('#pk-zmv').textContent = zMean === null ? 'off' : zMean.toFixed(1);
     Q('#pk-zpv').textContent = zPow === null ? 'off' : zPow.toFixed(1);
     Q('#pk-zc').checked = zCarbon;
+    Q('#pk-zj').checked = zJunk;
     if (!thDragging) {
       if (th !== null) Q('#pk-ths').value = th;
       Q('#pk-pl').value = pLo ?? 0; Q('#pk-ph').value = pHi ?? Q('#pk-ph').max; Q('#pk-zm').value = zMean ?? Q('#pk-zm').max; Q('#pk-zp').value = zPow ?? Q('#pk-zp').max;
@@ -900,7 +904,7 @@ function mount(el, ctx) {
       const vals = [...(tr ? tr.pos : []), ...(tr ? tr.neg : [])];
       const lo = Math.max(0, Math.floor((Math.min(...vals, th ?? 1) - 0.08) * 20) / 20), hi = Math.min(1, Math.ceil((top + 0.03) * 20) / 20);
       const s0 = Q('#pk-ths'); s0.min = lo; s0.max = Math.max(hi, lo + 0.1);
-      ['#pk-ths', '#pk-pl', '#pk-ph', '#pk-zm', '#pk-zp', '#pk-zc', '#pk-cal'].forEach(k => { Q(k).disabled = !ed; });
+      ['#pk-ths', '#pk-pl', '#pk-ph', '#pk-zm', '#pk-zp', '#pk-zc', '#pk-zj', '#pk-cal'].forEach(k => { Q(k).disabled = !ed; });
       const cal = S.calib;
       Q('#pk-cal').checked = S.calibrate !== false; Q('#pk-cal').disabled = !ed || !cal;
       Q('#pk-caln').textContent = cal
@@ -1015,6 +1019,7 @@ function mount(el, ctx) {
   slide('#pk-zm', (el, v) => ({zMean: atEnd(el, v)}));
   slide('#pk-zp', (el, v) => ({zPow: atEnd(el, v)}));
   Q('#pk-zc').onchange = e => setRange({zCarbon: e.target.checked}, true);
+  Q('#pk-zj').onchange = e => setRange({zJunk: e.target.checked}, true);
   Q('#pk-cal').onchange = async e => {
     try { const d = await api(BASE + '/threshold', {job, calibrate: e.target.checked}); S.calibrate = d.calibrate; S.calib = d.calib; if (d.train) S.train = d.train; }
     catch (er) { return err(er.message); }

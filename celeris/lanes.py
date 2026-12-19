@@ -36,6 +36,7 @@ with `celeris lanes approve PROJECT`.
         gpus: 1                # per job; a job's form may ask for more (or 0: a CPU-only map job)
         cpus: 8
         mem_gb: 64
+        mem_per_cpu_gb: 0      # over 0: memory per CPU core instead of mem_gb (Slurm: --mem-per-cpu; else x cpus)
         time: "24:00:00"
         extra: ""              # more scheduler flags, one per line (e.g. --qos=high)
         setup: |               # lines run on the node before the job (modules, conda, the Python to use)
@@ -60,7 +61,7 @@ with `celeris lanes approve PROJECT`.
         live_batch: 200        # or sooner once this many new movies wait
 
 A submit script is the template with its placeholders filled in (render): {command} {job_name} {queue} {account} {gpus}
-{cpus} {mem_gb} {time} {time_hm} {log} {workdir} {extra} {setup} {python} {scratch} {scratch_gb}. A scheduler directive
+{cpus} {mem_gb} {mem_per_cpu_mb} {time} {time_hm} {log} {workdir} {extra} {setup} {python} {scratch} {scratch_gb}. A scheduler directive
 line (#SBATCH, #BSUB, #PBS, #$) whose placeholder is empty (or 0: no GPUs) is left out, so a lane needs only the values
 it uses; a placeholder holding several lines repeats its line once per value line. Shell variables (${TMPDIR}) are
 left alone. The commands (submit / status / final / cancel) run on this machine through bash with {script} (the
@@ -70,6 +71,7 @@ itself (`ssh login-node "bsub < {script_node}"` when the login node sees the pro
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import subprocess
@@ -78,11 +80,12 @@ import time
 from . import pathmap
 
 LOCAL = "local"
-FIELDS = ("name", "kind", "queue", "account", "gpus", "cpus", "mem_gb", "time", "extra", "setup", "python", "scratch",
+FIELDS = ("name", "kind", "queue", "account", "gpus", "cpus", "mem_gb", "mem_per_cpu_gb", "time", "extra", "setup", "python", "scratch",
           "scratch_gb", "path_map", "template", "submit", "status", "final", "cancel", "job_id", "parse", "poll_s",
           "chain", "pack", "movie_parts", "shell", "avoid_hosts", "gpu_survey", "max_submits_day", "live_long",
           "live_every_s", "live_batch", "stuck_s", "hosts")
-RESOURCES = ("queue", "account", "gpus", "cpus", "mem_gb", "time", "extra", "movie_parts", "hosts")   # a job may change these for itself
+RESOURCES = ("queue", "account", "gpus", "cpus", "mem_gb", "mem_per_cpu_gb", "time", "extra", "movie_parts",
+             "hosts")   # a job may change these for itself
 COMMAND_FIELDS = ("template", "submit", "status", "final", "cancel", "shell", "setup", "python", "extra", "job_id",
                   "parse")      # what runs (here or on the nodes): a project's lane needs the user's approval for them
 APPROVALS = "approved_lanes.json"
@@ -91,9 +94,9 @@ HOST_RE = re.compile(r"[A-Za-z0-9_.-]+")        # a node's name (hosts, avoid_ho
 SCRATCH_RE = re.compile(r"(?:[A-Za-z0-9_./~:+@%=,-]|\$\{?[A-Za-z_][A-Za-z0-9_]*\}?)*")   # a path, $VARs allowed
 LOCAL_ONLY = ("DownloadEMPIAR", "DownloadCZPortal", "Import", "ImportParticles", "ImportMicrographs", "ImportPicks", "ExportPicks", "ExportParticles", "ParticleSets", "Select", "Curate", "Starred", "ManualPick", "ReviewPicks", "FilamentPick", "RefineChain", "RebalanceViews", "PlaceMolecules", "TomoImportDynamo", "TomoExportDynamo", "TomoExportWarp", "TomoHandPick", "SimulateParticles")   # wait for the user, or
                                                                     # add movies / jobs while they run: this machine
-PLACEHOLDERS = ("command", "job_name", "queue", "account", "gpus", "cpus", "mem_gb", "time", "time_hm", "log", "workdir",
+PLACEHOLDERS = ("command", "job_name", "queue", "account", "gpus", "cpus", "mem_gb", "mem_per_cpu_mb", "time", "time_hm", "log", "workdir",
                 "extra", "setup", "python", "scratch", "scratch_gb", "hosts", "hosts_sp")
-DEFAULTS = dict(kind="slurm", queue="", account="", gpus=1, cpus=8, mem_gb=64, time="24:00:00", extra="", setup="",
+DEFAULTS = dict(kind="slurm", queue="", account="", gpus=1, cpus=8, mem_gb=64, mem_per_cpu_gb=0, time="24:00:00", extra="", setup="",
                 python="python", scratch="", scratch_gb=0, path_map=[], template="", submit="", status="", final="",
                 cancel="", job_id="", parse="", poll_s=30, chain=8, pack=False, movie_parts=1, shell="", avoid_hosts=[],
                 gpu_survey={}, max_submits_day=50, live_long=True, live_every_s=3600, live_batch=200, stuck_s=300,
@@ -149,6 +152,7 @@ SLURM = """#!/bin/bash
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task={cpus}
 #SBATCH --mem={mem_gb}G
+#SBATCH --mem-per-cpu={mem_per_cpu_mb}M
 #SBATCH --time={time}
 #SBATCH --output={log}
 #SBATCH --chdir={workdir}
@@ -490,6 +494,14 @@ def _local() -> dict:
     return siteconfig.merge_local(mine if isinstance(mine, dict) else {})
 
 
+def user_clusters() -> bool:
+    """Cluster lanes configured in the user's lanes.yaml, independent of the active project."""
+    try:
+        return os.path.isfile(user_path()) and bool(load())
+    except Exception:  # a broken file must not disable the local queue
+        return False
+
+
 def default_lane(project=None) -> str:
     """The lane a new job's form starts on (its "Run on"): project.json "default_lane", else lanes.yaml local
     "default_lane", else "" (this machine). For a dashboard on a login node without GPUs (a cluster's: the jobs go
@@ -547,7 +559,7 @@ def normalize(lane: dict) -> dict:
         d[k] = max(1, int(float(d[k] if d[k] not in (None, "") else 1)))
     d["pack"] = str(d["pack"]).strip().lower() in ("1", "true", "yes", "on")
     d["live_long"] = str(d["live_long"]).strip().lower() not in ("0", "false", "no", "off", "")
-    for k in ("mem_gb", "scratch_gb"):
+    for k in ("mem_gb", "mem_per_cpu_gb", "scratch_gb"):
         d[k] = float(d[k] or 0)
     d["stuck_s"] = float(d["stuck_s"] if d["stuck_s"] not in (None, "") else DEFAULTS["stuck_s"])
     for k in ("name", "kind", "queue", "account", "time", "extra", "setup", "python", "scratch", "template", "submit",
@@ -592,7 +604,7 @@ def validate(lane: dict) -> dict:
     for k in ("queue", "account"):
         if not NAME_RE.fullmatch(d[k]):
             errs.append(f"{k}: a name of letters, digits and - _ . : @ (a list: comma-separated), no spaces")
-    for k in ("gpus", "cpus", "mem_gb", "scratch_gb"):
+    for k in ("gpus", "cpus", "mem_gb", "mem_per_cpu_gb", "scratch_gb"):
         if d[k] < 0:
             errs.append(f"{k}: not negative")
     if d["poll_s"] and d["poll_s"] < 5:
@@ -1141,6 +1153,8 @@ def resolved(project, job_lane_: dict) -> dict:
     base = get(project, job_lane_["name"])
     own = {k: v for k, v in job_lane_.items() if k in RESOURCES}
     check_job_resources(own, base, who=False)
+    if "mem_gb" in own and "mem_per_cpu_gb" not in own:     # the job's own total, over a lane's memory per core
+        own["mem_per_cpu_gb"] = 0
     out = validate(dict(base, **own))
     why = host_problem(out)
     if why:
@@ -1199,7 +1213,7 @@ def check_job_resources(own: dict, base: dict, who: bool = True):
         if k in own and not NAME_RE.fullmatch(str(own[k])):
             raise LaneError(f"{k} {str(own[k])[:60]!r}: a name of letters, digits and - _ . : @ (a list: "
                             "comma-separated), no spaces")
-    for k in ("gpus", "cpus", "mem_gb", "movie_parts"):
+    for k in ("gpus", "cpus", "mem_gb", "mem_per_cpu_gb", "movie_parts"):
         if k in own:
             try:
                 if float(own[k]) < 0:
@@ -1344,11 +1358,24 @@ SCRUB = ('echo "[celeris] job script started on $(hostname) at $(date \'+%F %T\'
          "unset CELERIS_DEVICE\nexport PYTHONSAFEPATH=1\n")
 
 
+def _memory(lane: dict) -> dict:
+    """{mem_gb} and {mem_per_cpu_mb} of a submission. Memory per core (mem_per_cpu_gb > 0) goes before mem_gb: in MB where
+    the script has its placeholder (Slurm takes one of --mem and --mem-per-cpu, whole numbers only), else as {mem_gb}:
+    the total for the job's cores, on SGE the value itself (h_vmem is per slot)."""
+    per = float(lane.get("mem_per_cpu_gb") or 0)
+    if per <= 0:
+        return dict(mem_gb=_num(lane["mem_gb"]) if lane["mem_gb"] else "", mem_per_cpu_mb="")
+    if re.search(r"(?<!\$)\{mem_per_cpu_mb\}", _raw_template(lane)):
+        return dict(mem_gb="", mem_per_cpu_mb=str(math.ceil(1024 * per)))
+    total = per if lane["kind"] == "sge" else math.ceil(round(per * max(1, int(lane["cpus"] or 0)), 6))
+    return dict(mem_gb=_num(total), mem_per_cpu_mb="")
+
+
 def values(lane: dict, command: str, job_name: str, log: str, workdir: str) -> dict:
     """The placeholders' values for one submission."""
     return dict(command=command, job_name=re.sub(r"[^A-Za-z0-9_.-]", "_", job_name)[:60], queue=lane["queue"],  # (= job_name())
                 account=lane["account"], gpus=_num(lane["gpus"]) if lane["gpus"] else "",
-                cpus=_num(lane["cpus"]) if lane["cpus"] else "", mem_gb=_num(lane["mem_gb"]) if lane["mem_gb"] else "",
+                cpus=_num(lane["cpus"]) if lane["cpus"] else "", **_memory(lane),
                 time=lane["time"], time_hm=_time_hm(lane["time"]), log=log, workdir=workdir,
                 extra="\n".join(x for x in (lane["extra"], node_flags(lane)) if x),
                 setup=SCRUB + lane["setup"], python=lane["python"], scratch=lane["scratch"],

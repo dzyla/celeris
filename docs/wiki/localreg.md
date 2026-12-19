@@ -39,7 +39,8 @@ strength appropriate to the core, and the pose search partly aligns that noise.
 
 **Local regularisation** weights each frequency band region by region, by a local SNR estimated from each half map
 alone. It is applied to the references of [[refine3d]] (`local_reg`, on by default there), as an option to those of
-[[localrefine]], HeteroRefine and TomoRefine3D, and to the half maps of [[reconstruct]].
+[[localrefine]], HeteroRefine (in the per-class refinement after the classification) and TomoRefine3D, and to the half
+maps of [[reconstruct]]. A refinement uses it with one model and without helical symmetry.
 
 ## The idea in simple terms
 
@@ -82,7 +83,9 @@ The solvent outside the mask gives the reconstruction noise of the half map, but
 HCN1 (EMPIAR-10081) at fixed poses, the half-map difference had 1.5-2.9 times more power per band (8 to 4.4 Å) in the
 particle's region than in the solvent, since pose errors and particle-to-particle variability add error where the
 density is. `local_reg_noise` solvent keeps the solvent estimate, $N_j = \mathrm{median}(h_j^2) / 0.4549$ over the
-solvent, for comparison.
+solvent, for comparison. When the masked FSC is the unmasked fallback of a mask too tight for the mask correction
+([[fsc]]), its $1 - F$ is the noise share of the whole box rather than of the masked half, and the solvent estimate is
+used instead.
 
 **Local SNR.** The method-of-moments estimate $P_j / N_j - 1$, less $\kappa$ standard errors of its fluctuation under
 noise alone, and clipped at zero, so that noise alone gets an SNR of about 0:
@@ -99,16 +102,17 @@ $$q_j(x) = \frac{2 s_j(x)}{1 + 2 s_j(x)}, \qquad g_j(x) = q_j(x)^p$$
 
 with $p$ = `local_reg_power` (1: the Wiener weight; 0.5: the form of the uniform reference's weight). This is the local
 Wiener filter of image restoration with a known noise level (Lee 1980), applied band by band. `local_reg_gain` hard
-instead keeps each band whole where $q \geq 0.5$ and drops it below 0.143.
+instead keeps each band whole where $q \geq 0.5$, drops it below 0.143 and scales it linearly in between.
 
 **Reference.** $x_{ref}(x) = w_0 * h_0 + \sum_j g_j(x)\, h_j(x)$, with $h_0$ the band below 25 Å weighted by the global
 FSC; then masked and low-passed at the alignment limit, as the uniform reference is.
 
 **Density-modified references** (Refine3D's `ref_denmod`). The modified map $u$ has less noise than $h$, so by default
 (`local_reg_stats` raw) the gains are measured on $h$, where the noise model holds, and its SNR is scaled by the
-modification's per-shell gain $\rho_j = \mathrm{SNR}_{cv}(k_j) / \mathrm{SNR}(k_j)$ (the cross-validated FSC over the
-images' FSC, at most `local_reg_rho_max`) before $g_j$ is applied to $u_j$. `local_reg_stats` modified measures the
-gains on the modified map itself, its noise from its cross-validated FSC.
+modification's per-shell gain $\rho_j = \mathrm{SNR}_{w}(k_j) / \mathrm{SNR}(k_j)$ (the modified reference's weight - the
+images' SNR plus the modification's own gain, measured from that half alone ([[refine3d]]) - over the images' FSC, at
+most `local_reg_rho_max`) before $g_j$ is applied to $u_j$. `local_reg_stats` modified measures the gains on the
+modified map itself, its noise from that weight.
 
 **Micelle weighting in the alignment** (`local_reg_mask_floor`). The micelle and other disordered parts also hold
 low-resolution density that dominates the low shells of the alignment score. With a floor $f$ the reference is masked
@@ -139,7 +143,8 @@ and 8.8 Å in the worst 5 % of the mask.
 
 ## The algorithm
 
-Every refinement iteration below 15 Å (the dynamic mask's threshold), for each half set alone:
+Every refinement iteration finer than 15 Å (the resolution from which the dynamic mask is made), with one model and
+without helical symmetry, for each half set alone:
 
 1. take the solved half map $h$ (and, with `ref_denmod`, its density-modified version $u$);
 2. one forward FFT; per band, the band-passed map, its squared values smoothed by the band's window, the band's noise
@@ -168,7 +173,7 @@ These settings belong to Refine3D, LocalRefine and HeteroRefine. Reconstruct has
 
 | Setting | Default | What it changes |
 |---|---|---|
-| `local_reg` | on in Refine3D; off in LocalRefine, HeteroRefine, Reconstruct | Local regularisation on or off. |
+| `local_reg` | on in Refine3D and LocalRefine; off in HeteroRefine, Reconstruct | Local regularisation on or off. In LocalRefine its `local_reg_power` is chosen by held-out particles by default (`local_reg_choose`, [[localrefine]]). |
 | `local_reg_window` | 1 | Window width (standard deviation) in wavelengths of each band. |
 | `local_reg_kappa` | 3 | Standard errors of the local power removed before the SNR: noise alone gets a gain near 0. |
 | `local_reg_power` | 1 | Exponent of the gain (1: the Wiener weight; 0.5: the form of the uniform weight). |

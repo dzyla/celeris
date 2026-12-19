@@ -30,7 +30,7 @@ def run(body, data=None):
            "const D = JSON.parse(require('fs').readFileSync(0, 'utf8'));"
            f"process.stdout.write(JSON.stringify((() => {{ {body} }})()));")
     r = subprocess.run([NODE, "-e", src, os.path.join(WEB, "modelgeom.js"), os.path.join(WEB, "structpanel.js")],
-                       input=json.dumps(data), capture_output=True, text=True, timeout=120)
+                       input=json.dumps(data), capture_output=True, text=True, encoding="utf-8", timeout=120)
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
 

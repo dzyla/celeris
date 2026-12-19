@@ -151,8 +151,8 @@ For each tilt series, tilt by tilt:
 3. CTF (`ctf` fit): the strip along the axis, the defocus searched within `df_search_a` of the .mdoc's nominal
    defocus (when it has one; the window may extend above `df_max_a`), the fit band `res_lo_a` - `res_hi_a`; a fit in
    that window that cannot be trusted (defocus at the window's bound, no Thon ring agreeing, or no ring window
-   holding against decoy defoci) is repeated over the whole range and replaced when the new fit can be trusted; above
-   10°, the 3 x 3 defocus plane.
+   holding against decoy defoci) is repeated over the whole range and replaced when the new fit can be trusted; from
+   10° on, the 3 x 3 defocus plane (`measure_gradient`), and with `sample_tilt` the sample's tilt and thickness bound.
 4. Tilt-axis check (`axis_search`): the tilts within 50° are kept in memory at 24 Å while the series is processed;
    from them and the defocus planes, the series' votes. Before the set's axis is adopted, a series follows its own
    evidence (a clearly better line, the direction from its gradient, else nearer the nominal one); after it, the set's.
@@ -213,7 +213,7 @@ computed as a geometric series.
 | Setting | Default | What it changes |
 |---|---|---|
 | `bin` | 1 | Fourier binning of the frames; 2 turns super-resolution movies into physical pixels. |
-| `gain` | (none) | Gain reference; its orientation is found automatically. |
+| `gain` | (none) | Gain reference (.mrc or .tif); its orientation is found automatically. Empty: the movies are gain-corrected. |
 | `flip_y` | auto | Mirror the frames in y: auto flips TIFF movies (RELION's convention) and reads MRC and EER as stored. The wrong value gives mirrored tomograms. |
 | `patches` | 0 | Local motion grid; 0 (whole frame) suits tilt movies, which have too little dose for patches. |
 | `use_movies` | on | Off: use tilt images imported from a RELION star as they are. |
@@ -226,6 +226,7 @@ computed as a geometric series.
 | `strip_spread_a` | 1200 | Defocus spread allowed across the CTF strip (Å): smaller is a narrower, sharper but noisier strip. |
 | `ctf_method` | strip | strip: each tilt on a strip along the axis; series: the whole series in one fit (above). |
 | `measure_gradient` | on | The 3 × 3 defocus planes and the `slope_vs_tan` check. |
+| `sample_tilt` | off | Also each tilt's sample tilt from its defocus plane, and an upper bound on the sample's thickness from where its Thon rings fade (the thickness model above); meant for lamellae. The summary gives the median sample tilt and the tightest bound, normal to the sample. |
 | `axis_search` | on | Compare the .mdoc's tilt axis with the images and the defocus gradient; one turn or mirror of it for the set. |
 | `tilt_axis_deg` | (empty) | The nominal axis of every series instead of the input's (still checked with `axis_search`). |
 | `dtype` | float16 | Tilt images on disk: float16 or float32. |

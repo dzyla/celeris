@@ -115,13 +115,13 @@ def test_fsc_crossing_identical_and_noise():
 def test_map_scores_mask_on_our_grid():
     """mask_on_ours: the deposited map (ours moved by a known 3-voxel shift) is aligned onto ours and the FSC taken in a
     mask on our grid: identical content -> FSC 0.5 at Nyquist in our hand, far coarser in the mirrored one."""
-    n, apix = 40, 4.0
+    n, apix = 16, 9.0          # (the orientation search of both hands x both searches costs minutes on a CPU at 40^3)
     rng = np.random.default_rng(1)
     ref = rng.normal(size=(n, n, n)).astype(np.float32)
-    ref *= ps.soft_sphere(n, apix, 60.0)
+    ref *= ps.soft_sphere(n, apix, 54.0)
     ours = np.roll(ref, (3, 0, -2), axis=(0, 1, 2))
-    mask = np.roll(ps.soft_sphere(n, apix, 50.0), (3, 0, -2), axis=(0, 1, 2))
-    out = ps.map_scores(ours, apix, ref, apix, 200.0, mask=mask, mask_apix=apix, log=lambda *a: None,
+    mask = np.roll(ps.soft_sphere(n, apix, 45.0), (3, 0, -2), axis=(0, 1, 2))
+    out = ps.map_scores(ours, apix, ref, apix, 90.0, mask=mask, mask_apix=apix, log=lambda *a: None,
                         mask_on_ours=True)
     assert out["better_hand"] == "as_is"
     assert out["as_is"]["fsc05_a"] <= 2 * apix + 1e-6
@@ -317,7 +317,7 @@ def test_answer_placed_once_on_the_template():
     """answer_on_template puts a mirrored, shifted answer onto the template's grid and frame (searching both of the
     answer's hands), and a map in the template's frame then scores against it with no search of its own (10988: an
     arm's own search stopped at 147 deg, FSC 0.5 at 72 A, for a map that matched the answer at 11 A)."""
-    n, apix = 32, 4.0
+    n, apix = 16, 8.0          # (the search costs minutes on a CPU at 32^3; the box stays 128 A)
     rng = np.random.default_rng(3)
     tmpl = (rng.normal(size=(n, n, n)) * ps.soft_sphere(n, apix, 36.0)).astype(np.float32)
     k = np.fft.fftfreq(n)

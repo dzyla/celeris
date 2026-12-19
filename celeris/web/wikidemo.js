@@ -11,10 +11,18 @@ var CelerisWikiDemo = (() => {
   // ------------------------------------------------------------------------------------------------ image formation
   const wavelength = kv => { const v = kv * 1e3; return 12.2643247 / Math.sqrt(v * (1 + 0.978466e-6 * v)); };   // Å
   // the CTF at spatial frequency s (1/Å), as celeris.engine.ctf_2d without astigmatism: defocus in Å (underfocus > 0)
-  const ctf = (s, defocus, kv, csMm = 2.7, q0 = 0.1) => {
+  const ctf = (s, defocus, kv, csMm = 2.7, q0 = 0.1, phaseDeg = 0, b = 0) => {
     const l = wavelength(kv), s2 = s * s;
-    return Math.sin(Math.PI * l * defocus * s2 - 0.5 * Math.PI * csMm * 1e7 * l ** 3 * s2 * s2 + Math.atan(q0 / Math.sqrt(1 - q0 * q0)));
+    const chi = Math.PI * l * defocus * s2 - 0.5 * Math.PI * csMm * 1e7 * l ** 3 * s2 * s2 + Math.asin(q0) + Math.PI * phaseDeg / 180;
+    return Math.sin(chi) * (b ? Math.exp(-b * s2 / 4) : 1);
   };
+  // First strictly positive zero. Throughout the slider range the rising branch of chi reaches
+  // the next multiple of pi. Solve a*s² - c*s⁴ = gap without cancellation, including Cs = 0.
+  function firstZero(defocus, kv, csMm, q0, phaseDeg) {
+    const l = wavelength(kv), a = l * defocus, c = 0.5 * csMm * 1e7 * l ** 3;
+    const gap = 1 - (Math.asin(q0) / Math.PI + phaseDeg / 180) % 1;
+    return Math.sqrt(2 * gap / (a + Math.sqrt(a * a - 4 * c * gap)));
+  }
   // the frequencies up to smax where nothing passes
   const zeros = (defocus, kv, smax) => {
     const out = [], n = 4000;
@@ -193,7 +201,7 @@ var CelerisWikiDemo = (() => {
     g.restore();
     if (o.at) {
       g.strokeStyle = ink('--ink3'); g.lineWidth = 1; stroke(X(o.at[0]), M.t, X(o.at[0]), H - M.b);
-      g.beginPath(); g.arc(X(o.at[0]), Y(o.at[1]), 5, 0, 7); g.fillStyle = o.series[0].c; g.fill(); g.strokeStyle = ink('--bg'); g.lineWidth = 2; g.stroke();
+      g.beginPath(); g.arc(X(o.at[0]), Y(o.at[1]), 5, 0, 7); g.fillStyle = o.marker || o.series[0].c; g.fill(); g.strokeStyle = ink('--bg'); g.lineWidth = 2; g.stroke();
     }
   }
   // turning by hand: dragging over the canvases changes st.rot and st.tilt (degrees); fn after each change
@@ -229,6 +237,69 @@ var CelerisWikiDemo = (() => {
   // how strongly the protein stands out at a defocus: the strength of its image over that of the protein itself (1: every detail
   // comes through whole), counting what the eye sees in a noisy image, detail coarser than 20 Å. power: [[s, the protein's power]]
   const contrast = (power, df, kv) => { let a = 0, b = 0; for (const [s, p] of power) if (s < 1 / 20) { a += p * ctf(s, df, kv) ** 2; b += p; } return Math.sqrt(a / b); };
+  function phaseContrastDemo(stage) {
+    const n = 512, smax = .2, volts = [120, 200, 300];
+    const plot = el('canvas', {className: 'dplot', role: 'img'});
+    const rings = panel('Thon rings · CTF²', n, 'Simulated Thon rings');
+    const ctx = rings.cv.getContext('2d'), image = ctx.createImageData(n, n);
+    // The radius of an edge midpoint is the right edge of the curve. Tabulate the radial
+    // model out to the corners once per frame, reusing the pixel-to-radius map.
+    const radius = Uint16Array.from({length: n * n}, (_, i) =>
+      Math.round(Math.hypot(i % n + .5 - n / 2, Math.floor(i / n) + .5 - n / 2) * 16));
+    const report = sentence(), update = perFrame(draw);
+    const controls = el('div', {className: 'dctl two'}), state = {};
+    const fields = [
+      ['phase', 'Phase shift', 0, 180, 1, 60, v => v + '°'],
+      ['df', 'Defocus', .2, 4, .01, 1, v => v.toFixed(2) + ' µm'],
+      ['voltage', 'Voltage', 0, 2, 1, 2, v => volts[v] + ' kV'],
+      ['cs', 'Spherical aberration (Cs)', 0, 5, .01, 2.7, v => v.toFixed(2) + ' mm'],
+      ['q', 'Amplitude contrast', 0, .3, .01, .1, v => v.toFixed(2)],
+      ['b', 'B-factor envelope', 0, 200, 1, 30, v => v + ' Å²']
+    ];
+    const inputs = fields.map(([k, label, min, max, step, initial, show]) => {
+      state[k] = initial;
+      return slider(label, min, max, step, initial, show, v => { state[k] = v; update(); });
+    });
+    const reset = button('Reset', () => {
+      fields.forEach(([k, , , , , initial], i) => inputs[i].set(state[k] = initial));
+      update();
+    });
+    controls.append(...inputs.slice(2));
+    stage.append(el('div', {className: 'dctl two'}, ...inputs.slice(0, 2)),
+      el('div', {className: 'phase-views'}, el('div', {}, el('div', {className: 'dt'}, 'Signed contrast transfer'), plot), rings.box),
+      el('div', {className: 'phase-readout'}, report, reset), controls);
+
+    function draw() {
+      const {df, voltage, cs, q, phase, b} = state, kv = volts[voltage];
+      const at = s => ctf(s, df * 1e4, kv, cs, q, phase, b);
+      const zero = firstZero(df * 1e4, kv, cs, q, phase), low = at(0);
+      const marker = light() ? '#b75006' : '#ffb455';
+      const ticks = plot.clientWidth < 380 ? [0, .1, .2] : [0, .05, .1, .15, .2];
+      lines(plot, {x: [0, smax], y: [-1, 1], xt: ticks.map(s => [s, String(s)]), xl: 'Spatial frequency (Å⁻¹)',
+        yt: [[-1, '−1'], [-.5, '−0.5'], [0, '0'], [.5, '0.5'], [1, '1']], level: [0, ''],
+        series: [{p: Array.from({length: 1601}, (_, i) => { const s = i * smax / 1600; return [s, at(s)]; }), c: ink('--data')}],
+        at: [zero, 0], marker});
+      const power = Uint8ClampedArray.from({length: Math.ceil(n * 8 * Math.SQRT2) + 1}, (_, i) => 255 * at(i * smax / (n * 8)) ** 2);
+      const d = image.data;
+      for (let i = 0; i < radius.length; i++) {
+        const j = i * 4;
+        d[j] = d[j + 1] = d[j + 2] = power[radius[i]];
+        d[j + 3] = 255;
+      }
+      ctx.putImageData(image, 0, 0);
+      ctx.beginPath(); ctx.arc(n / 2, n / 2, n / 2 * zero / smax, 0, 2 * Math.PI);
+      ctx.setLineDash([10, 7]); ctx.strokeStyle = '#ffb455'; ctx.lineWidth = 4; ctx.stroke();
+      const where = zero.toFixed(4) + ' Å⁻¹ (' + (1 / zero).toFixed(1) + ' Å)';
+      const gain = (Math.abs(low) < .0005 ? 0 : low).toFixed(3);
+      report.textContent = 'First zero at ' + where + '. Low-frequency transfer ' + gain + '.';
+      plot.setAttribute('aria-label', 'Signed CTF. ' + report.textContent);
+      rings.cv.setAttribute('aria-label', 'Squared CTF. The dashed circle marks the first dark ring at ' + where + '.');
+    }
+    new ResizeObserver(update).observe(plot);
+    onTheme(update);
+    draw();
+  }
+
   function ctfDemo(stage) {
     const st = {df: 15000, kv: 300, mode: 'raw', noise: false};
     const obj = project(atoms(CELERIS_WIKI_MODEL), FRONT, N, APIX, 2.4), top = obj.reduce((a, b) => Math.max(a, b), 0);
@@ -2051,7 +2122,7 @@ say.textContent = `Detail of 6 Å has ${pc(q.strength)}\u00a0% of its real stren
     turnable(map.map(m => m.cv), st, solid); onTheme(() => pages[page][2]()); open(0);
   }
 
-  const demos = {ctf: ctfDemo, averaging: averagingDemo, projection: projectionDemo, class2d: classDemo, reconstruct: reconstructDemo, fsc: fscDemo, fourier: fourierDemo, motion: motionDemo, pick: pickDemo,
+  const demos = {ctf: ctfDemo, 'phase-contrast': phaseContrastDemo, averaging: averagingDemo, projection: projectionDemo, class2d: classDemo, reconstruct: reconstructDemo, fsc: fscDemo, fourier: fourierDemo, motion: motionDemo, pick: pickDemo,
     bias: biasDemo, sharpen: sharpenDemo, helix: helixDemo, wedge: wedgeDemo, slices: slicesDemo, refine: refineDemo,
     abinitio: abinitioDemo, classes3d: classes3dDemo, localreg: localregDemo, model: modelDemo, symmetry: symmetryDemo, moving: movingDemo, sides: sidesDemo, piles: pilesDemo, sorting: sortDemo};
   function mount() {
@@ -2062,7 +2133,7 @@ say.textContent = `Detail of 6 Å has ${pc(q.strength)}\u00a0% of its real stren
     }
   }
   if (typeof document !== 'undefined') mount();
-  return {demos, wavelength, ctf, zeros, fft2, fft3, atoms, euler, project, turned, correlation, variance, transfer, averages, detail, STEPS, EM, viewImages,
+  return {demos, wavelength, ctf, zeros, firstZero, fft2, fft3, atoms, euler, project, turned, correlation, variance, transfer, averages, detail, STEPS, EM, viewImages,
     slices, reconstruct, density, orientation, ringCorrelation, firstBelow, fscWorld, halves, spectrum, filtered, keepWave, driftPath, field, movie,
     micrograph, discPicks, judge, references, Aligner, sharpened, sharpness, BLUR, TMV, helixPower, patternLikeness, cellSlice, tiltCoverage, mul, transpose, small,
     angleOf, poseGrid, transformOf, sliceAt, halfPlane, randomBlobs, coarse, Solver3D, placed, inFrame, shellCorrelation, weighted,

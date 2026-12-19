@@ -317,6 +317,23 @@ def test_model_map_radius_per_atom():
     assert float((c - a - b).abs().max()) < 1e-5 * float(c.abs().max())
 
 
+def test_rotamers_ignore_methyl_labels_without_changing_atoms():
+    m = _frag()
+    m = mv.subset(m, np.isin(m.resseq, ["64", "81", "101"]))
+    expected = mg.side_chains(m)
+    # Standard VAL, LEU, VAL. For the last VAL the other methyl scores *higher*.
+    np.testing.assert_allclose(expected["rotamer"], [0.075853, 0.024880, 0.075146], atol=1e-5)
+    for num in ("64", "81", "101"):
+        pair = np.flatnonzero(m.resseq == num)[-2:]
+        m.name[pair] = m.name[pair[::-1]]
+    names, xyz = m.name.copy(), m.xyz.copy()
+    actual = mg.side_chains(m)
+    np.testing.assert_array_equal(actual["rotamer"], expected["rotamer"])
+    assert actual["summary"] == expected["summary"]
+    np.testing.assert_array_equal(m.name, names)
+    np.testing.assert_array_equal(m.xyz, xyz)
+
+
 def test_side_chains_and_rama_z():
     """side_chains: an ideal C-beta reads ~0 A, one moved 0.4 A is an outlier; rama_z: every residue at its class's
     most populated point reads high (too ideal), every one in a sparse region low; report() carries both."""

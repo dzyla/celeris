@@ -209,7 +209,7 @@ The map comes from the map input (any job with a map), or from `map_path`.
 | `drop_chains` | (empty) | Leave these chains out (partners the map does not hold). auto: dock the whole model, measure each placed chain against the map (correlation, atom inclusion, Q-score), then dock again without the chains that are absent in every copy. The per-chain numbers are reported either way. |
 | `cls` | 0 | For a map input with classes: the class (1-based); 0: the class with most particles. |
 | `map_path` | (empty) | An .mrc file instead of the map input. |
-| `resolution_a` | 0 | The map's resolution $d$ for the final refinement and the report. 0: the map job's, else 4 Å. |
+| `resolution_a` | 0 | The map's resolution $d$ for the final refinement and the report. 0: the map job's; for a map without one the refinement assumes 4 Å and the report grades nothing against a resolution. |
 | `search` | global | global: every orientation and position. local: the model is already about in place in the map's frame; refine only. |
 | `copies` | auto | auto (every distinct placement far above the noise that overlaps none taken), or a number. One chain of an octamer: 8; the whole complex: 1. |
 | `from_fit` / `solutions` | 0 / (empty) | Place these solutions (numbers in its list) of an earlier Fit model job instead of searching: the page's *Fit ticked*. |

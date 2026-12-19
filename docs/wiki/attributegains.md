@@ -60,8 +60,13 @@ available (`order`):
 Every state is reconstructed in the same way: the same particles (those present in every state, each in the half set
 its poses carry in every state), hard poses, the same working box and padding, the same symmetry and the same per-volume
 regulariser as [[reconstruct]]. Every pair of half maps is measured with the corrected masked FSC ([[fsc]]) in **one**
-mask, with the phase-randomisation shell $k_r$ fixed from the first state, so the correction cannot move between states.
-From each state's curve $F(k)$:
+mask, with the phase-randomisation shell $k_r$ fixed from the first state, so the correction cannot move between states
+(and without the unmasked fallback a refinement uses when its corrected curve dips right past $k_r$; a dip of this kind
+is warned). When a refinement of the chain imposed its point group in a new frame after its symmetry check
+([[symmetry]]), the poses of the earlier states, the starting mask and the refinements' own half maps are first moved
+into the final refinement's frame, so every state is reconstructed in one frame. Helical refinements are reconstructed
+with their point group only, without the screw symmetry, and the job warns that its resolutions are then coarser than
+the refinements' own. From each state's curve $F(k)$:
 
 - the mean FSC over a top band $B_{top}$ (by default from $1.25\, d^\ast$ to $d^\ast$, where $d^\ast$ is the finest
   interpolated 0.143 crossing among the states and the refinements' own maps) and over a middle band (from $2\, d^\ast$
@@ -86,7 +91,8 @@ step is paired, and its delete-one-group jackknife standard error (Efron and Ste
 $$\mathrm{SE}_J(g_k)^2 = \frac{G - 1}{G} \sum_{j=1}^{G} \left( g_{k,(j)} - \bar g_k \right)^2 \qquad g_{k,(j)} = m_{(j)}(S_k) - m_{(j)}(S_{k-1})$$
 
 Grouping by micrograph keeps particles that share a micrograph's errors (defocus, motion, ice) in one group, so the
-error is not underestimated. For FSC metrics, the gain is also computed for `draws` seed sets of the phase
+error is not underestimated. With fewer micrographs than `groups`, each micrograph is a group; with a single
+micrograph the groups are random particles, and the job warns. For FSC metrics, the gain is also computed for `draws` seed sets of the phase
 randomisation; the standard error of its mean over the draws, $\mathrm{SE}_D$, is added in quadrature:
 $\mathrm{SE} = \sqrt{\mathrm{SE}_J^2 + \mathrm{SE}_D^2}$. A gain with $|g| < z\, \mathrm{SE}$ (`z_noise`, by default
 2) is reported as within noise. This is a plain rule, not an exact test: with the default 8 groups the jackknife error
@@ -241,8 +247,8 @@ beta-galactosidase, 0.068 / 0.171 on T20S), and the realignments a few hundredth
   then read as within noise. That is the honest answer, not a failure of the step.
 - **Reading one order as the truth.** The split of the total between steps depends on the order; compare the two
   orders when steps may interact.
-- **Particles left out.** Particles whose half set differs between states are left out of every state; a large number
-  means the chain was not refined with stable half sets, and the measurement covers fewer particles than the chain.
+- **Particles left out.** Particles whose half set differs between states are left out of every state, and more than
+  2 % of them is warned; a large number means the chain was not refined with stable half sets, and the measurement covers fewer particles than the chain.
 
 ## References
 

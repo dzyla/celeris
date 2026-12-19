@@ -752,6 +752,164 @@ def test_stopping_one_stage_leaves_the_others_and_play_resumes_the_same_job(tmp_
     assert p.job(mc.id).status == "queued" and len(p.jobs()) == n
 
 
+def _chain_process(p):
+    """A stand-in for the queue's process of a movie chain (`python -m celeris.scheduler <root>`: what
+    scheduler._job_process_alive takes for a job process of this project), alive until killed."""
+    import subprocess
+    import sys
+    if not os.path.exists("/proc/self/cmdline"):
+        pytest.skip("a job process is told by its /proc command line")
+    return subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)", "celeris.scheduler", p.root])
+
+
+@pytest.mark.parametrize("stage", ["motion", "pick", "extract"])
+@pytest.mark.parametrize("how", ["stage", "page"])
+def test_stop_then_play_of_one_stage_of_a_shared_chain_resumes_it(tmp_path, fast, monkeypatch, stage, how):
+    """0.4.3 item 4: the session's MotionCtf -> Pick -> Extract run in ONE process (the queue's chain). Stopping one of
+    them (■ on its card, or Stop on its own page) ends that job only (scheduler.stop: live_stop; pipeline._live drops it
+    and goes on with the others). ▶ then must resume that same job and it must take new movies - it waited for ever:
+    resume_job refused "its process ... is still ending" at every tick, the process being the chain's, which runs on
+    for the other stages. The other two stages keep running in the old process throughout."""
+    import socket
+    monkeypatch.setattr(pl, "finish", lambda project, job, status="finished": project.set_status(   # (as finish: a
+        project.job(job.id), status, dict(project.summary_of(job), status=status, **(      # live_stop's error)
+            dict(error="stopped by the user") if project.job(job.id).params.get("live_stop") else {}))))
+    p, imp, folder, rng = _project(tmp_path)
+    mc, pk, ex = _chain(p, imp, live=False)
+    jobs = dict(motion=mc, pick=pk, extract=ex)
+    for k, j in (("import", imp), ("motion", mc), ("pick", pk), ("extract", ex)):
+        L.set_stage(p, k, job=j.id, state="running")
+    fake = _FakeRun(p)
+    proc = _chain_process(p)
+    try:
+        th, stop, out = _start_live(p, (mc, pk, ex), fake, monkeypatch)
+        t0 = time.time()
+        for j in (mc, pk, ex):                       # (as start() records one process for the three)
+            p.update_params(p.job(j.id), run_pid=proc.pid, run_host=socket.gethostname(), run_started=t0)
+        _wait(lambda: _done(p, ex) == 2, what="the first movies")
+        j = jobs[stage]
+        if how == "stage":
+            L.set_stage(p, stage, state="stopped")
+        else:
+            scheduler.stop(p, p.job(j.id))
+        assert p.job(j.id).params.get("live_stop")
+        _wait(lambda: p.job(j.id).status == "cancelled", what="the stopped job ending in the chain's process")
+        others = [o for o in (mc, pk, ex) if o.id != j.id]
+        assert all(p.job(o.id).status == "running" for o in others)       # the chain's process goes on with them
+        assert th.is_alive() and proc.poll() is None
+        if how == "page":
+            L.tick(p)                                 # stopped on its page: the stage is paused
+            assert L.load(p)["stages"][stage]["state"] == "paused"
+        time.sleep(0.01)
+        L.set_stage(p, stage, state="running")        # ▶
+        L.tick(p)
+        s = L.load(p)["stages"][stage]
+        assert p.job(j.id).status == "queued", (s.get("why"), p.job(j.id).status)
+        assert "still ending" not in str(s.get("why") or "")
+        rj = p.job(j.id)
+        assert not rj.params.get("live_stop") and rj.params.get("live") and not rj.params.get("live_paused")
+        assert all(p.job(o.id).status == "running" for o in others)
+        # the queue starts it in a process of its own (claimed alone: the old process keeps the other two)
+        assert [c.id for c in scheduler.movie_chain(p, rj, claimed_only=True)] == [j.id]
+        p.set_status(p.job(j.id), "running", {})
+        out2 = {}
+        th2 = threading.Thread(target=lambda: out2.update(pl._live(p, [p.job(j.id)], lambda *a: None, stop)),
+                               daemon=True)
+        th2.start()
+        (folder / "m9.tif").write_bytes(rng.bytes(2048))
+        p.import_movies([str(folder / "m9.tif")], job=imp, live=True)
+        _wait(lambda: all(_done(p, x) == 3 for x in (mc, pk, ex)), what="the new movie through every stage")
+        stop.set()
+        th.join(JOIN_S)
+        th2.join(JOIN_S)
+        assert not th.is_alive() and not th2.is_alive()
+    finally:
+        proc.kill()
+        proc.wait()
+
+
+@pytest.mark.parametrize("stage", ["motion", "pick", "extract"])
+def test_play_before_the_chain_has_let_the_stopped_job_go(tmp_path, fast, monkeypatch, stage):
+    """■ then ▶ while the chain's process has not looked at its jobs again (it reads live_stop between passes; a pass
+    over a movie takes minutes): the ▶ takes the stop back - the job runs on in the chain, the stage runs, new movies
+    go through it. Before, the process ended the job after the ▶, the next tick read that as "stopped on its page"
+    and paused the stage again."""
+    import socket
+    monkeypatch.setattr(pl, "finish", lambda project, job, status="finished": project.set_status(
+        project.job(job.id), status, dict(project.summary_of(job), status=status, **(
+            dict(error="stopped by the user") if project.job(job.id).params.get("live_stop") else {}))))
+    p, imp, folder, rng = _project(tmp_path)
+    mc, pk, ex = _chain(p, imp, live=False)
+    j = dict(motion=mc, pick=pk, extract=ex)[stage]
+    for k, x in (("import", imp), ("motion", mc), ("pick", pk), ("extract", ex)):
+        L.set_stage(p, k, job=x.id, state="running")
+    fake = _FakeRun(p)
+    proc = _chain_process(p)
+    between, resume = threading.Event(), threading.Event()
+    try:
+        th, stop, out = _start_live(p, (mc, pk, ex), fake, monkeypatch)
+        for x in (mc, pk, ex):
+            p.update_params(p.job(x.id), run_pid=proc.pid, run_host=socket.gethostname(), run_started=time.time())
+        _wait(lambda: _done(p, ex) == 2, what="the first movies")
+        # (the chain's loop waits on `stop` between its passes, after it has looked at its jobs: held there, it does
+        # not look at live_stop again until the test lets it)
+        wait = stop.wait
+
+        def held(timeout=None):
+            between.set()
+            resume.wait(JOIN_S)
+            return wait(timeout)
+        monkeypatch.setattr(stop, "wait", held)
+        assert between.wait(JOIN_S), "the chain's process did not come to its next wait"
+        L.set_stage(p, stage, state="stopped")
+        assert p.job(j.id).params.get("live_stop") and p.job(j.id).status == "running"
+        L.set_stage(p, stage, state="running")        # ▶ at once
+        assert not p.job(j.id).params.get("live_stop")
+        resume.set()
+
+        def running_again():                          # (the chain's process takes its next look at its jobs when it
+            L.tick(p)                                 # can; a stage paused again never gets here)
+            return (L.load(p)["stages"][stage]["state"] == "running"
+                    and p.job(j.id).status == "running")
+        _wait(running_again, what="the job running on after the stop was taken back")
+        (folder / "m9.tif").write_bytes(rng.bytes(2048))
+        p.import_movies([str(folder / "m9.tif")], job=imp, live=True)
+        _wait(lambda: all(_done(p, x) == 3 for x in (mc, pk, ex)), what="the new movie through every stage")
+        L.tick(p)
+        assert L.load(p)["stages"][stage]["state"] == "running"
+        stop.set()
+        th.join(JOIN_S)
+        assert not th.is_alive()
+    finally:
+        resume.set()
+        if "stop" in locals():
+            stop.set()                               # (a failed assertion leaves no polling thread behind)
+        proc.kill()
+        proc.wait()
+
+
+def test_a_stopped_chain_job_whose_process_still_runs_it_is_still_ending(tmp_path):
+    """The other side of the stop / play fix: a job of a chain still marked live_stop but not yet dropped by its
+    process (status running), or one stopped by killing its process (no live_stop: that process is ending) is not
+    resumed while that process lives - two processes would write its files."""
+    import socket
+    p, imp, folder, rng = _project(tmp_path)
+    mc, pk, ex = _chain(p, imp)
+    proc = _chain_process(p)
+    try:
+        for j in (mc, pk, ex):
+            p.update_params(p.job(j.id), run_pid=proc.pid, run_host=socket.gethostname(), run_started=time.time())
+        p.set_status(p.job(pk.id), "cancelled", dict(error="stopped by the user"))
+        assert scheduler._process_ending(p, p.job(pk.id))           # killed, its process still ending
+        with pytest.raises(ValueError, match="still ending"):
+            scheduler.resume_job(p, p.job(pk.id), alone=True)
+        p.update_params(p.job(pk.id), live_stop=True)               # live_stop, but its process did not drop it
+        assert scheduler._process_ending(p, p.job(pk.id))
+    finally:
+        proc.kill()
+        proc.wait()
+
+
 def test_directional_fsc_of_the_best_round(tmp_path):
     """_directional_now: the directional FSC of the half maps in the job's folder, into the summary and files."""
     p, imp, folder, rng = _project(tmp_path)

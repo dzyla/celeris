@@ -849,7 +849,7 @@ def shared_band(e: torch.Tensor, o: torch.Tensor, normals, side: int = 256, n_sh
     sh = (k * 2 * n_shell).long().clamp(max=n_shell)
     acc = lambda v: torch.zeros(n_shell + 1, dtype=torch.float64).index_add_(0, sh[M].cpu(), (v * hw)[M].cpu().double())
     num, pa, pb = acc((A * B.conj()).real), acc(A.abs() ** 2), acc(B.abs() ** 2)
-    cc = (num / torch.sqrt((pa * pb).clamp_min(1e-30)))[:n_shell].numpy()
+    cc = (num / (torch.sqrt(pa) * torch.sqrt(pb)).clamp_min(1e-15))[:n_shell].numpy()
     for i in range(1, n_shell - 1):
         if cc[i] < SHARED_CC and cc[i + 1] < SHARED_CC:
             return max(i, 1) / (2 * n_shell)

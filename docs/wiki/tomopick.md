@@ -46,8 +46,8 @@ Gaussian in its distance from each plane,
 $$\mathrm{cover}(k) = \max_t \exp\left(-\frac{(k \cdot n_t)^2}{2 \sigma_k^2}\right) \qquad \sigma_k = \max\left(|k| \sin\frac{\Delta\theta}{2},\ \frac{1}{b a}\right)$$
 
 with $\Delta\theta$ the median tilt step and $a$ the voxel size (Å): the missing wedge from the tilt geometry itself.
-With `ctf` on, it is multiplied by the coverage-weighted mean over tilts of each tilt's CTF and dose weight
-$\exp(-N_t / 2N_e(k))$; |CTF| for a phase-flipped tomogram, none for a deconvolved one. The reference is resampled to
+With `ctf` on, it is multiplied by the coverage-weighted mean over tilts of each tilt's CTF (at the mean of its two
+defocus values, without astigmatism) and dose weight $\exp(-N_t / 2N_e(k))$; |CTF| for a phase-flipped tomogram, none for a deconvolved one. The reference is resampled to
 the voxel size, made dark (`invert`: dense matter is dark in a tomogram of untreated micrographs) and band-passed like
 the tomogram; after each rotation its spectrum is multiplied by this transfer function.
 
@@ -114,7 +114,12 @@ $$t = \mu + \sigma \sqrt{2}\, \mathrm{erfc}^{-1}\left(\frac{2 r}{N_s}\right)$$
 $$z^* = z_K + \frac{\ln(K / r)}{b}$$
 
   gives about $r$ false picks. The cut-off is $\mu + \sigma z^*$ in the real search's statistics, never above the erfc
-  cut-off.
+  cut-off. With fewer than $K$ null peaks above the cascade's site level, the erfc rule is used with the number of
+  trials those peaks imply. This count rule ignores how many particles a tomogram holds; `null_rule` fdr instead takes
+  the lowest cut-off at which the expected number of null peaks above it, $E(z)$ (counted on the null search, the
+  fitted tail above $z_K$), is at most `null_fdr_q` times the number of candidates above it, never above the count
+  rule's cut-off. A phase-randomised copy has no
+  membranes, gold or ice edges, so this rate is a lower bound on the real one.
 
 ## A worked example
 
@@ -191,8 +196,10 @@ $N \sigma_V(x)$ and updates the maximum, its rotation and the sums for $\mu$ and
 
 **Cascade search** (the default) finds the same particles with a fraction of the rotations:
 
-1. *Sieve*: the exhaustive search on the tomogram binned to `sieve_apix` (0: the mask's diameter 14 voxels across) with
-   the rotation step `sieve_step_deg` (0: twice `angle_step_deg`).
+1. *Sieve*: the exhaustive search on the tomogram binned to `sieve_apix` (0: the mask's diameter 14 voxels across, at
+   most half the low-pass and never finer than the matching voxel) with the rotation step `sieve_step_deg` (0: twice
+   `angle_step_deg`, but at most twice the step the low-pass supports, degrees(low-pass / diameter), and never finer
+   than `angle_step_deg`).
 2. *Sites*: local maxima of the sieve's score at least `site_z` standard deviations above its mean (0: 5), at most
    50,000.
 3. *Local refinement* at the matching voxel size: around each site, rotations on a cubic grid of rotation vectors of
@@ -202,8 +209,9 @@ $N \sigma_V(x)$ and updates the maximum, its rotation and the sums for $\mu$ and
    cut-off of the exhaustive search it stands in for ($\mu$ and $\sigma$ measured for 96 random rotations of the fine
    grid), or, with `cutoff` auto or null, the null search (the whole cascade run again on the phase-randomised copy).
 
-The tophat test and the scrambled-template subtraction need a whole score map, so with either on the cascade runs as the
-exhaustive search. Matching on membranes (`surface`) uses the direct search (`search` legacy), whose rotations are
+When the sieve would cost more than 0.4 of the exhaustive search (rotations times voxels), the exhaustive search runs
+instead. The tophat test and the scrambled-template subtraction need a whole score map, so with either on the cascade
+runs as the exhaustive search. Matching on membranes (`surface`) uses the direct search (`search` legacy), whose rotations are
 restricted voxel by voxel.
 
 ### Spheres, annotations and membranes
@@ -219,7 +227,7 @@ on a Fibonacci lattice, each with its $z$ axis along the outward normal (moved b
 angle (`seed`) and a tilt prior of 90°. Annotations take the spheres from RELION 5's files instead.
 
 **Fitted spheres** (`sphere_refine`). Each shell candidate above the median plus one robust spread of the shell scores
-is fitted again on the tomogram at its own voxel size (no coarser than a twelfth of `shell_width_a`). Along 1,500 ray
+(at most 200 per tomogram, the best first) is fitted again on the tomogram at its own voxel size (no coarser than a twelfth of `shell_width_a`). Along 1,500 ray
 directions the shell is placed where a dark band of the shell's width is darkest against its two flanks; a ray is used
 only where the tomogram can show a membrane facing that way (a tilt's plane passes within about 17° of its direction:
 the missing wedge hides the caps that face the beam) and where its whole profile lies inside the tomogram, so a sphere
@@ -239,9 +247,16 @@ fewer spheres). Maps refined from the picks (two seeds each) were better on the 
 default.
 
 **Membranes.** Each surface of a [[membranesegment]] job (its labels, `membrane_labels`) or of a [[tomohandpick]] job
-(surface, sphere and ellipsoid models) is sampled at one particle per `spacing_a`² of area on the face `membrane_side`
-(out, in or both), moved `membrane_offset_a` along the normal, with the normal as its pose prior. Samples outside the
-tomogram are dropped.
+(its kept surface, sphere and ellipsoid models) is sampled at about one particle per `spacing_a`² of area (points
+drawn at random on the mesh and thinned so that none are closer than 0.84 `spacing_a`) on the face `membrane_side`
+(out, in or both), moved `membrane_offset_a` along the normal, with the normal as its pose prior (tilt 90°, psi 0°)
+and a random in-plane angle. A label is meshed on a grid binned twice and its vertices moved back along their normals
+onto the label's edge at full resolution. A label vertex is on the inside face when the point two binned voxels along
+its normal lies in the label's enclosed cavity; an open sheet has no cavity, so both its faces count as out, and the
+job reports how many labels were open. For a hand-drawn surface, out is the side clicked; for a sphere or an
+ellipsoid, the outside. Samples outside the tomogram are dropped, `min_distance_a` (when set) thins samples across all
+surfaces of a tomogram, the earlier surface's sample staying, and the samples of one surface, with those of surfaces
+within `spacing_a` of it, go into one half set.
 
 ### Filaments
 
@@ -303,8 +318,7 @@ voxels the first network sees as possible axes left out of the background was tr
 adding, as positives, the parallel neighbours of trusted filaments found by a narrow line filter on the tomogram (on
 simulated arrays the narrow filter's traces lay 0.4-1.9 widths off the tube axes, on walls or between tubes).
 
-Two rules of the tracer handle tubes of an array that the network marks (`filament_arrays`, on for jobs made with
-settings version 6 or later). The direction of a filament at each voxel comes from an oriented line filter on $P$; at the
+Two rules of the tracer handle tubes of an array that the network marks (`filament_arrays`, on by default). The direction of a filament at each voxel comes from an oriented line filter on $P$; at the
 full filament width that filter averages over the neighbouring tubes and reads an array as a sheet, so inner tubes have
 no defined direction. With `filament_arrays` it runs at 0.4 of the width. The side-lobe rule drops a weaker trace parallel to a stronger
 one within two widths when its median score is under 0.6 of the stronger one's. A weaker trace at a median distance of
@@ -350,8 +364,9 @@ The learned mode trains a 3D residual U-Net on crops of the tomogram binned so t
 Targets are Gaussian peaks at the `positives` picks, with the penalty-reduced focal loss of CenterNet (Zhou et al. 2019)
 near them; everywhere else voxels are unlabelled, not background, and enter through the non-negative
 positive-unlabelled risk with the prior `expected` (or `expected_factor` times the picks), as in [[deeppick]]. Candidates
-rejected by hand in a [[tomohandpick]] job (`negatives`) are certain background and enter at full weight. The threshold
-follows `threshold_rule` as for learned filaments.
+rejected by hand in a [[tomohandpick]] job (`negatives`) are certain background: voxels near them enter at full weight
+as negatives and are never counted as unlabelled, and a quarter of the training crops are centred near one. The
+threshold follows `threshold_rule` as for learned filaments.
 
 ### The pretrained network
 
@@ -471,8 +486,8 @@ General and template matching:
 | `symmetry` | C1 | Template: the reference's point group ($C_n$ shortens the in-plane search $n$ times). |
 | `angle_step_deg` | 0 | Template: angular step (°); 0: automatic, degrees(low-pass / diameter). |
 | `search` | cascade | cascade, exhaustive, or legacy (the exhaustive scores computed directly, 3 to 6 times slower). |
-| `sieve_step_deg` | 0 | Cascade: the sieve's step; 0: twice `angle_step_deg`. |
-| `sieve_apix` | 0 | Cascade: the sieve's voxel size (Å); 0: the mask's diameter 14 voxels across. |
+| `sieve_step_deg` | 0 | Cascade: the sieve's step; 0: twice `angle_step_deg`, at most twice the step the low-pass supports. |
+| `sieve_apix` | 0 | Cascade: the sieve's voxel size (Å); 0: the mask's diameter 14 voxels across, at most half the low-pass. |
 | `site_z` | 0 | Cascade: sieve maxima this many standard deviations above its mean are refined; 0: 5. |
 | `pick_apix` | 0 | Match on the tomogram binned to this voxel size (Å; never finer than the tomogram); 0: automatic (template: 12.8 Å; spheres: shell width / 6; learned: diameter / 16; otherwise as it is); -1: the tomogram as it is. |
 | `lowpass_a` | 0 | Low-pass of tomogram and template (Å); 0: 2.5 voxels (spheres: 2/3 of the shell width). |
@@ -480,7 +495,7 @@ General and template matching:
 | `ctf` | on | Weight the template by the tilts' CTF and dose. |
 | `wedge` | on | Give the template the missing wedge. |
 | `invert` | on | Particles are dark in the tomogram; off for a tomogram with white particles. |
-| `min_distance_a` | 0 | Candidates at least this far apart (Å); 0: 0.8 × the diameter. |
+| `min_distance_a` | 0 | Candidates at least this far apart (Å); 0: 0.8 × the diameter. Membrane: the least distance between samples of all surfaces of a tomogram; 0: only each surface's own spacing. |
 | `max_candidates` | 5000 | Candidates kept per tomogram. |
 | `threshold` | (empty) | A fixed score; empty: automatic (`cutoff`). |
 | `threshold_k` | 4.0 | Candidate noise: median + this many robust standard deviations. |
@@ -488,6 +503,8 @@ General and template matching:
 | `cutoff` | auto | erfc, null or auto (null for the cascade and for denoised, wedge-filled or SIRT-weighted tomograms; candidate noise for an exhaustive search on a raw tomogram). |
 | `tm_statistics` | off | The search-size cut-off for an exhaustive search too. |
 | `fp_ratio` | 1.0 | False picks expected per tomogram for the search-size and null rules. |
+| `null_rule` | count | Null cut-off: count (about `fp_ratio` false picks per tomogram) or fdr (a false discovery rate per tomogram against the null search). Every null search records the cut-offs of both. |
+| `null_fdr_q` | 0.05 | The false discovery rate of `null_rule` fdr. |
 | `tophat` | off | Also a cut-off on the white tophat of the score map (Chaillet et al. 2025). On EMPIAR-10988 (20 Å voxels) F1 0.73 → 0.13; not on the New job form. |
 | `phase_random_template` | off | Subtract the scores of a phase-randomised template (Chaillet et al. 2025). On EMPIAR-10988 best F1 0.57 vs 0.73, at 2 × the time; not on the New job form. |
 | `null_tomogram` | off | A control: each tomogram phase-randomised before picking; every pick is then a false one. |
@@ -553,6 +570,7 @@ Filaments and learned modes:
 | `filament_label_score` | (empty) | Learned filaments: trusted filaments need at least this median segment score. |
 | `filament_label_min_segments` | 3 | Learned filaments: trusted filaments need at least this many segments. |
 | `filament_prior` | 0 | Learned filaments: the class prior's factor; 0: 0.15 with left-out candidates, 1.5 without. |
+| `filament_arrays` | on | Learned filaments: the tracer's direction filter at 0.4 of the width and the array test for weaker parallel traces (above); off: the full width and the plain side-lobe rule. |
 
 ## Reading the results
 

@@ -146,7 +146,10 @@ explains. The search then only has to try defocus values (variable projection).
    tapered at its edges, and the tiles' $|FT|^2$ are averaged. The square root is fitted, so the rings are not lost
    under the background.
 2. **Band.** Only frequencies between `ctf_res_lo_a` (30 Å) and `ctf_res_hi_a` (4.2 Å) are fitted. The upper limit
-   stops short of the 3.7 Å ring of crystalline ice.
+   stops short of the 3.7 Å ring of crystalline ice. One exception: a phase-plate fit whose rings hold in fewer than
+   six windows is fitted again with the band extended to 3 Å or 2.2 pixels, whichever is coarser, whatever
+   `ctf_res_hi_a`, and that fit is kept only when it holds more windows and passes every check
+   ([[phase-contrast]], step 3).
 3. **Sharp peaks are left out.** Pixels more than 6 robust standard deviations above the median of their ring of
    equal $|k|$ (filament layer lines, crystalline-ice spots, detector artefacts) are masked; Thon rings raise the whole
    ring and stay in.
@@ -163,21 +166,35 @@ explains. The search then only has to try defocus values (variable projection).
    background can then absorb the broad CTF hump, and the defocus is not constrained. [[motionctf]] describes these
    checks and the local defocus plane.
 
-**Phase plates.** With `phase_plate` fit, $\varphi$ is a fitted parameter of each micrograph. The defocus scan of
-step 4 runs on a grid of phases 10° apart between `phase_min_deg` and `phase_max_deg`; the astigmatism grid is searched
+**Phase plates.** The interactive figure in [[phase-contrast]] shows how the shift moves the zeros of the CTF.
+MotionCtf defaults to `phase_shift` auto. Explicit plate use in EPU XML or SerialEM MDOC, or a
+positive phase in a matching RELION STAR or cryoSPARC CS sidecar, selects the phase fit only
+when the recognised fields agree. Stats record the source in `phase_shift_source`.
+Otherwise `auto` follows the same zero-shift path as `off`: a phase plate is never inferred from the micrographs.
+For known phase-plate data with incomplete metadata, `phase_shift` fit searches for a shift on every micrograph; a weak
+phase fit close to focus is fitted again with the band extended to 3 Å ([[phase-contrast]], step 3). A phase-plate hint after a
+failed fit leaves the original fit unchanged.
+The defocus scan of
+step 4 runs on a grid with steps of at most 10° between `phase_min_deg` and `phase_max_deg`. The astigmatism grid is searched
 at the best phase, and the local refinement alternates steps in $\Delta f_U$, $\Delta f_V$ and $\alpha_{ast}$ with
 joint steps in the mean defocus and $\varphi$ (3°, 1°, then 0.25°), repeated while the score rises. The joint steps
 matter close to focus, where an error in defocus and an error in phase move the few rings in the band in nearly the
 same way, and the scan's maxima there score almost alike: the 12 best are first walked along that ridge, the 3 best
 lying at least 20 % apart in defocus (and the best with three rings or more in the band) are refined, and the one whose
 decoy-tested ring windows hold furthest wins. When fewer than six windows hold, the search is repeated with the
-higher background degrees and the fit with the most windows is kept. The ring windows and
+higher background degrees and the fit with the most windows is kept. If fewer than two windows hold (`NULL_WINDOWS`), the estimator
+retries from peaks separated in defocus or phase. It refines astigmatism before walking along the ridge
+so that different starting points can reach distinct solutions. The ring windows and
 decoys of step 5 use the fitted $\varphi$, and the windows' ring index counts the CTF's zeros with the
 amplitude-contrast phase and $\varphi$ included, past the $C_s$ turnover too. $\mathrm{CTF}^2$ depends on $\varphi$ only
 modulo 180°, while the CTF changes sign: a shift and that shift plus 180° give the same Thon rings and opposite
-contrast. The range is therefore at most 180° wide, so the range states the sign. The search does not wrap from the
-range's start to its end (a shift of 2° does not become 178°); in the full 0 to 180° range a step past 180° folds back
-to 0° (a shift grows from 0), and a fit at the end of a narrower range is marked failed, at a bound; a Volta plate's shift is positive and below 180°, which the default 0 to 180° holds. On 40 simulated micrographs (300 kV, $C_s$ 0.01 or 2.7 mm, 1.053 Å per pixel, 0.3 to 1.5 µm,
+contrast. The plate convention restricts the search to the positive half-cycle. A final shift
+within 10° of 0° or 180° triggers a warning and a fresh zero-shift fit. The fixed margin
+(`PHASE_SIGN_MARGIN_DEG`) includes its endpoints and is independent of the grid spacing
+(see [[phase-contrast]]). A fit near a search bound is flagged unless the phase is fixed or the two
+edge margins cover the entire interval (`PHASE_EDGE_DEG` in `pipeline_movie`). A fitted shift whose defocus and phase
+rest on fewer than three decoy-tested ring windows (`PHASE_MIN_WINDOWS`) is kept with a warning, because near focus a
+few windows cannot separate a change of defocus from a change of phase ([[phase-contrast]]). On 40 simulated micrographs (300 kV, $C_s$ 0.01 or 2.7 mm, 1.053 Å per pixel, 0.3 to 1.5 µm,
 shifts of 0 to 120°) none failed, the defocus came out within 22 Å (median 3 Å at $C_s$ 0.01 mm, 7 Å at 2.7 mm) and the shift
 within 2.3° (median 0.25° and 0.5°). Fitted without a phase shift, 23 of the 32 with a shift failed and the other 9 were 280 to 1,130 Å off. Near focus a phase-plate spectrum has few
 rings in the band; such a fit is not warned about for its ring count when its decoy-tested ring windows hold.
@@ -272,8 +289,8 @@ The CTF is fitted by MotionCtf (*Motion correction & CTF*); these are its settin
 | `ctf_res_lo_a` | 30 | Low-resolution end of the fit band (Å). |
 | `ctf_res_hi_a` | 4.2 | High-resolution end (Å). Short of the 3.7 Å ice ring. On TMV (EMPIAR-13339), close to focus with only 3 to 4 rings between 30 and 5 Å, the share of 187 micrographs fitted within 300 Å of CtfRefine's values was 40 % without the spot mask and this limit, 53 % with the spot mask and 73 % with both. |
 | `defocus_min_a`, `defocus_max_a` | 1,000, 50,000 | The defocus search range (Å). A fit at a bound is marked failed. |
-| `phase_plate` | off | fit: the phase shift $\varphi$ of a phase plate is fitted per micrograph (above) and given to its particles. |
-| `phase_min_deg`, `phase_max_deg` | 0, 180 | The phase-shift search range (degrees), at most 180° wide (it decides between a shift and that shift plus 180°). |
+| `phase_shift` | auto | Fit a phase shift only when the movie metadata indicate a phase plate. Use *fit* for every micrograph or *off* for zero shift. |
+| `phase_min_deg`, `phase_max_deg` | 0, 180 | The search interval must lie within 0° to 180°. The power repeats after 180° with the opposite CTF sign. |
 | `patch_ctf` | auto | Local defocus plane: auto applies it to the particles only for a significant tilt of at least 5°; apply, measure, off. |
 | `patch_ctf_grid` | 3 | Regions per side for the local defocus. |
 | `steep_planes` | tilted | Planes steeper than 30° are used only when the whole collection is tilted. |
@@ -302,7 +319,7 @@ the equal-phase profile and the ring-by-ring correlation with its significance t
   per-particle refinement.
 - **Close to focus** (fewer than 2 rings in the band) the defocus is not constrained, and the job warns. A finer
   `ctf_res_hi_a` holds more rings; Curate's `min_ctf_rings` leaves such micrographs out.
-- **Phase plates.** Without `phase_plate` fit, a phase-plate spectrum's rings do not match any CTF with the
+- **Phase plates.** With `phase_shift` off, a phase-plate spectrum's rings do not match any CTF with the
   amplitude contrast alone; raising `amp_contrast` is a constant phase for all micrographs, while a Volta plate's shift
   drifts. Fit the shift per micrograph instead.
 - **Negative stain** has rings only to about 15 Å and much more amplitude contrast: use `ctf` flip or none there.

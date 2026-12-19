@@ -71,22 +71,22 @@ With alignment:
 - **C-hetero**: Celeris HeteroRefine at the development version named under Results, references = the consensus map
   K times (noise added to repeats), the defaults of that version: the classes start from the references, global
   search in the first iteration, 12 iterations, from 20 A.
-- **C-hetero-041**: Celeris HeteroRefine at version 0.4.1 on its defaults, the same references and poses: K copies of
-  one map with poses start from a Class3D classification at the poses (`start` auto: Class3D's variability start and
-  E-step to 8 A, no global search), with the classes' populations as the prior (`class_prior`), and at the end the
-  start classification's classes and the input poses returned as the job's result (`final_classes`).
+- **C-hetero-auto**: Celeris HeteroRefine on its defaults at the commit of the Class3D arm, the same references and
+  poses: K copies of one map with poses start from a Class3D classification at the poses (`start` auto: Class3D's
+  variability start and E-step to 8 A, no global search), with the classes' populations as the prior
+  (`class_prior`), and at the end the start classification's classes and the input poses returned as the job's
+  result (`final_classes`).
 - **R-align**: RELION Class3D with its GUI's defaults (7.5 deg global sampling, offsets 5 px in steps of 1 px), the
   consensus map as reference; one GPU.
 - **S-hetero**: cryoSPARC Heterogeneous Refinement, the consensus map K times, defaults (box 128).
 
 Hardware: Celeris HeteroRefine started from the references (C-hetero; its held-out h1 / h2 runs on a cluster node) and cryoSPARC on a workstation's RTX PRO 4000 Blackwell (one GPU per run, held
 through the GPU ledger; cryoSPARC's jobs of m2, h1 and four of m3 on the workstation's RTX PRO 6000 Blackwell Max-Q);
-RELION on a cluster node's RTX 4500 Ada or RTX A5000 (the GPU arm) / 6 CPU cores. The Class3D arm (C-class3d) at
-version 0.4.1 ran on one cluster node's RTX 4500 Ada (one GPU, all 24 runs in one batch job). HeteroRefine at version
-0.4.1 (C-hetero-041) ran on one cluster node's RTX 4500 Ada (one GPU, all 24 runs in one batch job, the node shared
-with other jobs). Times are each
-program's job time on that hardware: HeteroRefine against cryoSPARC on the same card is like for like; Class3D against
-cryoSPARC and RELION against either are not.
+RELION on a cluster node's RTX 4500 Ada or RTX A5000 (the GPU arm) / 6 CPU cores. The Class3D arm (C-class3d) and
+HeteroRefine on its defaults (C-hetero-auto) ran at the Celeris 0.4.2 development version with the Class3D variability start, on one workstation's RTX PRO 6000
+Blackwell Max-Q (one run at a time; the card and the host were shared with other jobs, so their times are upper
+bounds). Times are each program's job time on that hardware: HeteroRefine started from the references against
+cryoSPARC on the same card is like for like; the other comparisons of times are not.
 
 ## Scores
 
@@ -132,114 +132,117 @@ truth, time, hardware; the rule's verdicts), tables by `scripts/hetero_tables.py
   (its background sd), the scale its normalised extraction gives (`scripts/hetero_relion_norm.py`); the other programs
   normalise images themselves.
 
-Class3D (C-class3d) ran at version 0.4.1: the same cases, seeds, data, diameters and scoring, Class3D's defaults
-(res_a 8 A, T 4, at most 25 iterations, variability start from the frequencies to 20 A, hard classes, check_halves on),
-each case's consensus map made by the harness in a new project (`hetero_bench.py celeris CASE ROOT class3d --seed s`), on one RTX
-4500 Ada; rows and verdicts in the record file (rows marked version 0.4.1), collected with the comparator rows by
-`hetero_bench.py collect`.
+Class3D (C-class3d) ran at that development version: the same cases, seeds, data, diameters and scoring,
+Class3D's defaults (res_a 8 A, T 4, at most 25 iterations, variability start from the frequencies to 20 A - 12
+components, the first min(K - 1, 4) clustered and each later one whose coefficients' skewness exceeds 5 standard
+errors -, hard classes, check_halves on), each case's consensus map made by the harness in a new project
+(`hetero_bench.py celeris CASE ROOT class3d --seed s`), on one RTX PRO 6000 Blackwell Max-Q; rows and verdicts in the
+record file (rows marked version 0.4.2-dev), summaries and verdicts computed with the comparator rows by the rule
+of `hetero_bench.py collect`.
 
-HeteroRefine (C-hetero-041) ran at version 0.4.1 in the same way (`hetero_bench.py celeris CASE ROOT hetero --seed s`,
-in the Class3D arm's projects with their consensus job); it is an arm added after the protocol, scored by its rule;
-rows marked version 0.4.1 in the record file.
+HeteroRefine (C-hetero-auto) ran at the same commit in the same way (`hetero_bench.py celeris CASE ROOT hetero --seed
+s`, in the Class3D arm's projects with their consensus job); it is an arm added after the protocol, scored by its
+rule; rows marked version 0.4.2-dev in the record file.
 
 ### Every arm
 
 | case | arm | ARI mean [min, max] | minority recall / precision | minority map FSC 20-8 / 8-5 A | job time (s) |
 |---|---|--:|--:|--:|--:|
-| m1 | C-class3d | 0.811 [0.809, 0.812] | - | 0.973 / 0.789 | 32 |
+| m1 | C-class3d | 0.811 [0.809, 0.812] | - | 0.973 / 0.789 | 35 |
 | m1 | R-noalign | 0.783 [0.780, 0.785] | - | 0.941 / 0.022 | 999 |
 | m1 | S-class3d | 0.807 [0.805, 0.809] | - | 0.967 / 0.002 | 46 |
 | m1 | C-hetero | 0.021 [-0.000, 0.055] | - | 0.949 / 0.652 | 62 |
-| m1 | C-hetero-041 | 0.811 [0.809, 0.812] | - | 0.973 / 0.789 | 103 |
+| m1 | C-hetero-auto | 0.811 [0.809, 0.812] | - | 0.973 / 0.789 | 52 |
 | m1 | R-align | 0.198 [0.188, 0.208] | - | 0.451 / 0.007 | 2751 |
 | m1 | S-hetero | 0.516 [0.463, 0.554] | - | 0.865 / 0.311 | 333 |
-| m2 | C-class3d | 0.827 [0.826, 0.828] | 0.928 / 0.880 | 0.947 / 0.669 | 32 |
+| m2 | C-class3d | 0.827 [0.826, 0.828] | 0.928 / 0.880 | 0.947 / 0.669 | 61 |
 | m2 | R-noalign | 0.765 [0.760, 0.771] | 0.820 / 0.908 | 0.783 / 0.003 | 1006 |
 | m2 | S-class3d | 0.760 [0.760, 0.761] | 0.952 / 0.799 | 0.940 / 0.003 | 59 |
 | m2 | C-hetero | 0.004 [-0.000, 0.010] | 0.547 / 0.224 | 0.935 / 0.659 | 68 |
-| m2 | C-hetero-041 | 0.827 [0.826, 0.828] | 0.928 / 0.880 | 0.947 / 0.669 | 1186 |
+| m2 | C-hetero-auto | 0.827 [0.826, 0.828] | 0.928 / 0.880 | 0.947 / 0.669 | 51 |
 | m2 | R-align | 0.001 [-0.001, 0.003] | 0.521 / 0.209 | 0.467 / 0.004 | 2779 |
 | m2 | S-hetero | 0.123 [0.073, 0.188] | 0.910 / 0.372 | 0.831 / 0.374 | 367 |
-| m3 | C-class3d | 0.822 [0.817, 0.825] | 0.861 / 0.830 | 0.851 / 0.423 | 46 |
+| m3 | C-class3d | 0.822 [0.817, 0.825] | 0.861 / 0.830 | 0.851 / 0.423 | 219 |
 | m3 | R-noalign | 0.337 [0.008, 0.527] | 0.371 / 0.396 | 0.444 / 0.009 | 1785 |
 | m3 | S-class3d | 0.002 [0.000, 0.004] | 0.657 / 0.066 | 0.916 / 0.003 | 49 |
 | m3 | C-hetero | -0.000 [-0.000, 0.000] | 0.517 / 0.052 | 0.930 / 0.711 | 60 |
-| m3 | C-hetero-041 | 0.822 [0.817, 0.825] | 0.861 / 0.830 | 0.851 / 0.423 | 77 |
+| m3 | C-hetero-auto | 0.822 [0.816, 0.825] | 0.861 / 0.829 | 0.851 / 0.423 | 74 |
 | m3 | R-align | -0.000 [-0.001, -0.000] | 0.460 / 0.047 | 0.410 / 0.002 | 3329 |
 | m3 | S-hetero | 0.003 [0.001, 0.005] | 0.659 / 0.067 | 0.795 / 0.424 | 341 |
-| m4 | C-class3d | 0.642 [0.641, 0.644] | 0.769 / 0.921 | 0.885 / 0.492 | 58 |
+| m4 | C-class3d | 0.643 [0.642, 0.644] | 0.770 / 0.922 | 0.885 / 0.492 | 113 |
 | m4 | R-noalign | 0.344 [0.220, 0.540] | 0.371 / 0.592 | 0.410 / 0.011 | 1835 |
 | m4 | S-class3d | 0.336 [0.302, 0.400] | 0.537 / 0.183 | 0.904 / 0.004 | 54 |
 | m4 | C-hetero | 0.001 [0.000, 0.001] | 0.315 / 0.104 | 0.919 / 0.600 | 75 |
-| m4 | C-hetero-041 | 0.644 [0.644, 0.644] | 0.771 / 0.922 | 0.885 / 0.492 | 109 |
+| m4 | C-hetero-auto | 0.643 [0.641, 0.644] | 0.770 / 0.922 | 0.885 / 0.492 | 76 |
 | m4 | R-align | 0.048 [0.040, 0.056] | 0.304 / 0.553 | 0.237 / 0.009 | 3647 |
 | m4 | S-hetero | 0.012 [0.005, 0.026] | 0.345 / 0.109 | 0.807 / 0.323 | 845 |
-| e10076 | C-class3d | 0.709 [0.683, 0.725] | 0.325 / 0.042 | 0.645 / 0.359 | 144 |
+| e10076 | C-class3d | 0.830 [0.830, 0.830] | 0.916 / 0.956 | 0.971 / 0.924 | 80 |
 | e10076 | R-noalign | 0.779 [0.727, 0.824] | 0.298 / 0.332 | 0.441 / 0.038 | 3919 |
 | e10076 | S-class3d | 0.585 [0.518, 0.693] | 0.618 / 0.088 | 0.733 / 0.054 | 93 |
 | e10076 | C-hetero | 0.671 [0.628, 0.712] | 0.034 / 0.005 | 0.592 / 0.294 | 280 |
-| e10076 | C-hetero-041 | 0.709 [0.683, 0.725] | 0.325 / 0.042 | 0.645 / 0.359 | 424 |
+| e10076 | C-hetero-auto | 0.830 [0.830, 0.830] | 0.916 / 0.955 | 0.971 / 0.924 | 185 |
 | e10076 | R-align | 0.392 [0.388, 0.395] | 0.410 / 0.038 | 0.290 / 0.034 | 6754 |
 | e10076 | S-hetero | 0.718 [0.660, 0.768] | 0.008 / 0.002 | 0.437 / 0.125 | 738 |
-| h1 | C-class3d | 0.612 [0.607, 0.615] | 0.625 / 0.764 | 0.880 / 0.481 | 43 |
+| h1 | C-class3d | 0.613 [0.607, 0.617] | 0.626 / 0.764 | 0.881 / 0.483 | 71 |
 | h1 | R-noalign | 0.068 [-0.032, 0.258] | 0.178 / 0.160 | 0.556 / 0.008 | 1634 |
 | h1 | S-class3d | 0.098 [0.089, 0.108] | 0.862 / 0.217 | 0.909 / 0.003 | 50 |
 | h1 | C-hetero | 0.000 [-0.000, 0.001] | 0.495 / 0.102 | 0.905 / 0.668 | 98 |
-| h1 | C-hetero-041 | 0.611 [0.607, 0.613] | 0.624 / 0.763 | 0.880 / 0.481 | 82 |
+| h1 | C-hetero-auto | 0.611 [0.607, 0.613] | 0.624 / 0.763 | 0.880 / 0.481 | 66 |
 | h1 | R-align | -0.000 [-0.000, -0.000] | 0.475 / 0.099 | 0.528 / 0.001 | 2681 |
 | h1 | S-hetero | 0.001 [-0.000, 0.002] | 0.500 / 0.105 | 0.822 / 0.468 | 422 |
-| h2 | C-class3d | 0.792 [0.788, 0.794] | 0.816 / 0.820 | 0.838 / 0.405 | 50 |
+| h2 | C-class3d | 0.794 [0.794, 0.794] | 0.817 / 0.822 | 0.837 / 0.405 | 175 |
 | h2 | R-noalign | -0.027 [-0.044, -0.017] | 0.095 / 0.024 | 0.727 / 0.013 | 1648 |
 | h2 | S-class3d | -0.000 [-0.000, 0.000] | 0.566 / 0.056 | 0.910 / 0.003 | 58 |
 | h2 | C-hetero | 0.000 [0.000, 0.001] | 0.547 / 0.056 | 0.927 / 0.683 | 94 |
-| h2 | C-hetero-041 | 0.793 [0.791, 0.794] | 0.817 / 0.821 | 0.837 / 0.405 | 76 |
+| h2 | C-hetero-auto | 0.794 [0.794, 0.794] | 0.817 / 0.822 | 0.838 / 0.405 | 98 |
 | h2 | R-align | -0.000 [-0.000, -0.000] | 0.472 / 0.048 | 0.475 / 0.001 | 3099 |
 | h2 | S-hetero | 0.001 [-0.000, 0.002] | 0.567 / 0.057 | 0.784 / 0.384 | 380 |
-| m0 | C-class3d | 0.000 [0.000, 0.000] | - | 0.986 / 0.882 | 80 |
+| m0 | C-class3d | 0.000 [0.000, 0.000] | - | 0.986 / 0.882 | 185 |
 | m0 | C-hetero | 0.000 [0.000, 0.000] | - | 0.965 / 0.715 | 61 |
-| m0 | C-hetero-041 | 0.000 [0.000, 0.000] | - | 0.986 / 0.881 | 109 |
+| m0 | C-hetero-auto | 0.000 [0.000, 0.000] | - | 0.986 / 0.880 | 94 |
 
 Minority = the smallest state (m2, m3: present 20 % / 5 %; m4: absent 10 %; e10076: major class 0, 1.8 %; h1: hinged
 10 %; h2: present 5 %). Map FSC = the matched class map against its truth map (see Scores); cryoSPARC's 3D
 Classification and RELION write class maps filtered at their resolution, so their 8-5 A values are not comparable.
-Times: Celeris (HeteroRefine) and cryoSPARC per job on one RTX PRO 4000 Blackwell (the held-out HeteroRefine runs on a
-cluster node's RTX 4500 Ada / A5000), Class3D (version 0.4.1) on a cluster node's RTX 4500 Ada, each Class3D time
-including its half-set check; RELION on a cluster node (alignment on one RTX 4500 Ada / A5000, without alignment on 6
-CPU cores). C-hetero-041 = HeteroRefine on its version 0.4.1 defaults, per job on a cluster node's RTX 4500 Ada
-including its half-set check; its m2 time is the mean of 3,374 / 95 / 90 s (seed 0 waited 55 min between its final
-classification and its half-set check, on a node shared with other jobs).
+Times: Celeris HeteroRefine started from the references (C-hetero) and cryoSPARC per job on one RTX PRO 4000 Blackwell
+(the held-out C-hetero runs on a cluster node's RTX 4500 Ada / A5000); Class3D (C-class3d) and HeteroRefine on its
+defaults (C-hetero-auto) per job on one RTX PRO 6000 Blackwell Max-Q that, with its host, carried other jobs (upper
+bounds: the seeds of one case differ by up to 2.3x), each including its half-set check; RELION on
+a cluster node (alignment on one RTX 4500 Ada / A5000, without alignment on 6 CPU cores).
 
 ### Verdict (the pre-registered rule)
 
 Per case, the best external arm by mean ARI, the difference and the larger seed range (`spread`), as the rule reads
 them (all four external arms; the record also has each kind against its own kind).
 
-For Class3D (C-class3d, version 0.4.1):
+For Class3D (C-class3d, 0.4.2 development version):
 
 | case | best external (ARI) | Class3D default | verdict | minority recall: default vs best external | verdict |
 |---|---|--:|---|--:|---|
 | m1 | S-class3d 0.807 | 0.811 (+0.003, spread 0.004) | level | - | - |
 | m2 | R-noalign 0.765 | 0.827 (+0.062, spread 0.011) | ahead | 0.928 vs S-class3d 0.952 (spread 0.003) | behind |
 | m3 | R-noalign 0.337 | 0.822 (+0.486, spread 0.519) | level | 0.861 vs S-hetero 0.659 (spread 0.203) | level |
-| m4 | R-noalign 0.344 | 0.642 (+0.298, spread 0.321) | level | 0.769 vs S-class3d 0.537 (spread 0.494) | level |
-| e10076 | R-noalign 0.779 | 0.709 (-0.069, spread 0.097) | level | 0.325 vs S-class3d 0.618 (spread 0.934) | level |
-| h1 (held out) | S-class3d 0.098 | 0.612 (+0.514, spread 0.018) | ahead | 0.625 vs S-class3d 0.862 (spread 0.014) | behind |
-| h2 (held out) | S-hetero 0.001 | 0.792 (+0.791, spread 0.006) | ahead | 0.816 vs S-hetero 0.567 (spread 0.250) | level |
+| m4 | R-noalign 0.344 | 0.643 (+0.299, spread 0.321) | level | 0.770 vs S-class3d 0.537 (spread 0.494) | level |
+| e10076 | R-noalign 0.779 | 0.830 (+0.051, spread 0.097) | level | 0.916 vs S-class3d 0.618 (spread 0.917) | level |
+| h1 (held out) | S-class3d 0.098 | 0.613 (+0.515, spread 0.018) | ahead | 0.626 vs S-class3d 0.862 (spread 0.014) | behind |
+| h2 (held out) | S-hetero 0.001 | 0.794 (+0.793, spread 0.003) | ahead | 0.817 vs S-hetero 0.567 (spread 0.250) | ahead |
 
 Against the best external arm of its own kind (R-noalign, S-class3d) the verdicts are the same, except the minority
-recall on m3 (vs S-class3d 0.657, spread 0.097) and h2 (vs S-class3d 0.566, spread 0.087): ahead.
+recall on m3 (vs S-class3d 0.657, spread 0.097): ahead.
 
 **W6 is not met** by one clause: Class3D is not behind in ARI on any case, but the recall of m2's 20 % state is 0.928
 against cryoSPARC's 3D Classification's 0.952; the rule's spread is 0.003, cryoSPARC's seed range (Class3D's 0.001;
-precision 0.880 against 0.799). Class3D separates the smallest state on every synthetic case. The class matched to it
-holds (predicted size, against the state's true size): m2 8,430-8,438 particles (true 8,000; precision 0.880-0.881),
-m3 2,066-2,085 (true 2,000; precision 0.826-0.834), m4 3,320-3,359 (true 4,000; precision 0.919-0.925), h1 3,240-3,297
-(true 4,000; precision 0.757-0.771), h2 1,989-1,996 (true 2,000; precision 0.815-0.822); ARI ranges over the seeds are
-0.002-0.008. On e10076 the 1.8 % class (1,449 particles) is held in one class of
-11,289 in seed 1 (recall 0.942, precision 0.121) and spread over larger classes in seeds 0 and 2 (recall 0.026 and
-0.008). On m0 the larger class holds 0.916 / 0.895 / 0.883 of the particles and check_halves reproduces neither class
-(r 0.013 / 0.011 / 0.000). check_halves reproduces both classes on m1, m2, m3 (r 0.36-0.49), 2 of 3 on m4, all 5 on
-e10076 (r 0.60-0.79), neither on h1 (r 0.24, all seeds) and on h2 in seed 0 (r 0.045; seeds 1-2 both, r 0.36-0.37).
+precision 0.880 against 0.799). Class3D separates the smallest state on every case. The class matched to it holds
+(predicted size, against the state's true size): m2 8,432-8,436 particles (true 8,000; precision 0.880-0.881), m3
+2,066-2,085 (true 2,000; precision 0.826-0.834), m4 3,320-3,359 (true 4,000; precision 0.919-0.925), h1 3,259-3,297
+(true 4,000; precision 0.757-0.767), h2 1,986-1,989 (true 2,000; precision 0.822-0.823), e10076 1,363-1,403 (the 1.8 %
+class, true 1,449; recall 0.913-0.917, precision 0.947-0.971); ARI ranges over the seeds are 0.000-0.010. On m0 the
+larger class holds 0.914 / 0.900 / 0.860 of the particles and check_halves reproduces neither class (r 0.014 / 0.010 /
+0.003). check_halves reproduces both classes on m1, m2, m3 (r 0.36-0.49), 2 of 3 on m4, on e10076 the four large
+classes in every seed (r 0.65-0.79) and the 1.8 % class in seed 0 (r 0.47; seeds 1-2 r 0.12), neither on h1 (r
+0.24, all seeds) and on h2 in seed 0 (r 0.042; seeds 1-2 both, r 0.37). The variability start clustered components
+past the first min(K - 1, 4) on e10076 (5 - 8 more in each seed; the 1.8 % class lies on one of them) and one more on
+h2 in seed 0; on m1-m4, h1, m0 and h2 in seeds 1-2 every later component stayed below the skewness threshold.
 
 For HeteroRefine started from the references (C-hetero, development version):
 
@@ -256,25 +259,26 @@ For HeteroRefine started from the references (C-hetero, development version):
 HeteroRefine started from the references is behind on m1, m2, m4, e10076 and h1 (ARI 0.000 - 0.021 on every synthetic
 case; e10076 0.671).
 
-For HeteroRefine on its 0.4.1 defaults (C-hetero-041, start from a Class3D classification at the poses):
+For HeteroRefine on its defaults (C-hetero-auto, same version, start from a Class3D classification at the poses):
 
-| case | best external (ARI) | HeteroRefine 0.4.1 | verdict | minority recall: 0.4.1 vs best external | verdict |
+| case | best external (ARI) | HeteroRefine | verdict | minority recall: HeteroRefine vs best external | verdict |
 |---|---|--:|---|--:|---|
 | m1 | S-class3d 0.807 | 0.811 (+0.003, spread 0.004) | level | - | - |
 | m2 | R-noalign 0.765 | 0.827 (+0.062, spread 0.011) | ahead | 0.928 vs S-class3d 0.952 (spread 0.003) | behind |
-| m3 | R-noalign 0.337 | 0.822 (+0.486, spread 0.519) | level | 0.861 vs S-hetero 0.659 (spread 0.203) | level |
-| m4 | R-noalign 0.344 | 0.644 (+0.300, spread 0.321) | level | 0.771 vs S-class3d 0.537 (spread 0.494) | level |
-| e10076 | R-noalign 0.779 | 0.709 (-0.069, spread 0.097) | level | 0.325 vs S-class3d 0.618 (spread 0.934) | level |
+| m3 | R-noalign 0.337 | 0.822 (+0.485, spread 0.519) | level | 0.861 vs S-hetero 0.659 (spread 0.203) | level |
+| m4 | R-noalign 0.344 | 0.643 (+0.299, spread 0.321) | level | 0.770 vs S-class3d 0.537 (spread 0.494) | level |
+| e10076 | R-noalign 0.779 | 0.830 (+0.051, spread 0.097) | level | 0.916 vs S-class3d 0.618 (spread 0.917) | level |
 | h1 (held out) | S-class3d 0.098 | 0.611 (+0.513, spread 0.018) | ahead | 0.624 vs S-class3d 0.862 (spread 0.014) | behind |
-| h2 (held out) | S-hetero 0.001 | 0.793 (+0.792, spread 0.003) | ahead | 0.817 vs S-hetero 0.567 (spread 0.250) | ahead |
+| h2 (held out) | S-hetero 0.001 | 0.794 (+0.793, spread 0.003) | ahead | 0.817 vs S-hetero 0.567 (spread 0.250) | ahead |
 
-Against the best arm with alignment (S-hetero, R-align) it is ahead in ARI on m1-m4, h1 and h2 and level on e10076
-(0.709 vs S-hetero 0.718, spread 0.108). Its classes are those of its start classification: on m1-m4, h1, h2 and e10076
-its labels agree with those of the Class3D run of the same seed for 0.992 - 1.000 of the particles. Its ARI therefore
-equals Class3D's to within 0.003, and so do its verdicts, except that the h2 recall reads ahead instead of level
-(+0.2503 against a spread of 0.2500). Its own half-set check (each half set assigned against shared references to 8 A,
-class differences over 8 - 5 A) reads 0 reproduced on every case, the real states of m1 - m4 included (r <= 0.007); on
-e10076 it is not measured (no band beyond 8 A).
+Against the best arm with alignment (S-hetero, R-align) it is ahead in ARI on every case (e10076: 0.830 vs S-hetero
+0.718, spread 0.108). Its classes are those of its start classification: on m1-m4, h1, h2 and e10076 its labels agree
+with those of the Class3D run of the same seed for 0.991 - 1.000 of the particles. Its ARI therefore equals Class3D's
+to within 0.002, and so do its verdicts. Its half-set check (each half set classified again on its own at 8 A, the
+classification's check) reproduces both classes on m1, m2, m3 (r 0.36-0.49), 2 of 3 on m4, the four large classes of
+e10076 in every seed (r 0.65-0.79; the 1.8 % class has no pair of half classes tied to it), neither on h1 (r 0.24) and
+on h2 in seeds 1-2 (r 0.36-0.37; seed 0: no pair, the split reported unconfirmed); on m0 the split is reported
+unconfirmed in every seed (r <= 0.013).
 
 Minority recall rewards a class that takes too many particles: cryoSPARC's 3D Classification reaches 0.952 on m2 at
 precision 0.799 and 0.862 on h1 at precision 0.217 (ARI 0.098). No external arm recovers the held-out minorities: best
@@ -294,19 +298,19 @@ Development runs (seed 0; `scripts/hetero_diag.py`):
 Started from K copies of the consensus as references (C-hetero), HeteroRefine splits every synthetic set by noise (ARI
 0.00 - 0.06): the first iteration's global search sends each particle to the noisy copy it happens to fit, and the
 classes then hold their particles (it reports this itself: "0 of 2 reproduced"). On e10076 it reaches ARI 0.671. On its
-0.4.1 defaults (C-hetero-041), the same input starts from a Class3D classification at the poses, and the run ends in
-that classification's classes (ARI 0.811 / 0.827 / 0.822 / 0.644 on m1 - m4, 0.709 on e10076).
+defaults (C-hetero-auto), the same input starts from a Class3D classification at the poses, and the run ends in
+that classification's classes (ARI 0.811 / 0.827 / 0.822 / 0.643 on m1 - m4, 0.830 on e10076).
 
 ## What is left
 
 - Class3D: the recall of m2's 20 % state is behind cryoSPARC's 3D Classification by 0.024 (that arm assigns more
-  particles to the state: precision 0.799 against 0.880); the 1.8 % class of e10076 is not separated as a class of its
-  own (recall 0.94 at precision 0.12 in one seed, 0.01-0.03 in two); check_halves reads a real 10 % state (h1) as not
-  reproduced. The rule's minority-recall clause should weigh precision too (a recall-only score is won by
-  over-assignment); changing it needs a new protocol.
+  particles to the state: precision 0.799 against 0.880); check_halves reads a real 10 % state (h1) as not
+  reproduced, and the 1.8 % class of e10076 as reproduced in one seed of three (r 0.47 / 0.12 / 0.12). The rule's
+  minority-recall clause should weigh precision too (a recall-only score is won by over-assignment); changing it needs
+  a new protocol.
 - HeteroRefine: started from the references (one global search against K noisy copies of one map) it splits by noise
-  and then freezes. On its 0.4.1 defaults it returns its start classification's classes, so on these sets it adds
-  nothing to Class3D's partition, and its half-set check reads real states as not reproduced (r <= 0.007).
+  and then freezes. On its defaults it returns its start classification's classes, so on these sets it adds nothing
+  to Class3D's partition.
 - One SNR (0.01) and one particle size; the protocol's other dimensions (K > number of states, preferred orientation,
   pose errors) are not covered. Times: RELION ran on other hardware than Celeris / cryoSPARC; cryoSPARC's m2 jobs and
   four m3 jobs ran on the workstation's larger card (see the notes above).

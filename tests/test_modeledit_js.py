@@ -66,7 +66,7 @@ def _run_growth(body, *, timed_out=False, recycled=False, accept=False, navigate
     (async () => {{ {body}; await running;
       console.log(JSON.stringify({{calls, checks, refreshes, message, appliedTrace, appliedState, hist}})); }})()
     """
-    result = subprocess.run([NODE, "-e", js], capture_output=True, text=True, timeout=10)
+    result = subprocess.run([NODE, "-e", js], capture_output=True, text=True, encoding="utf-8", timeout=10)
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
 
@@ -110,7 +110,7 @@ def test_pagehide_detaches_the_browser_attachment():
     handlers.pagehide();
     console.log(JSON.stringify(requests));
     """
-    result = subprocess.run([NODE, "-e", js], capture_output=True, text=True, timeout=10)
+    result = subprocess.run([NODE, "-e", js], capture_output=True, text=True, encoding="utf-8", timeout=10)
     assert result.returncode == 0, result.stderr
     (request,) = json.loads(result.stdout)
     assert request["url"] == "/api/project/modelzone/close?project=demo"

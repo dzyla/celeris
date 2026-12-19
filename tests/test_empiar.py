@@ -395,22 +395,42 @@ def test_stop_and_resume_fetches_only_the_rest(server, tmp_path):
             out["stopped"] = True
     t = threading.Thread(target=go)
     t.start()
-    while server.served < 700_000:
+
+    def recorded():                                  # (the bytes the segments' records hold: what a resume keeps)
+        n = 0
+        for f in (tmp_path / "d").rglob("*.part.json"):
+            try:
+                n += sum(sg[2] for sg in json.loads(f.read_text(encoding="utf-8")).get("segments", []))
+            except (OSError, ValueError):
+                pass                                 # (read while it is replaced)
+        return n
+
+    def partial():                                   # (a segment the record shows begun and not done: what a resume goes on with)
+        for f in (tmp_path / "d").rglob("*.part.json"):
+            try:
+                if any(0 < sg[2] < sg[1] - sg[0] for sg in json.loads(f.read_text(encoding="utf-8")).get("segments", [])):
+                    return True
+            except (OSError, ValueError):
+                pass
+        return False
+    end = time.time() + 120                          # (the record is written every PUBLISH_S: wait until it holds some)
+    while (server.served < 700_000 or recorded() < 300_000 or not partial()) and time.time() < end:
         time.sleep(0.01)
     stop.set()
     t.join(30)
     assert out.get("stopped")
     parts = list((tmp_path / "d").rglob("*.part.json"))
     assert parts, "the segments' record stays"
-    first = server.served
+    kept = recorded()
+    assert kept >= 300_000, kept
     server.delay, server.served = 0.0, 0
     r, _ = _run(server, tmp_path / "d", files=["data/*.tif"], connections=4)
     assert not r["errors"]
     total = 3_000_000
     assert (tmp_path / "d" / "data" / "m000.tif").read_bytes() == server.body["data/m000.tif"]
     assert (tmp_path / "d" / "data" / "m001.tif").read_bytes() == server.body["data/m001.tif"]
-    # only the rest, give or take what arrived after the last record (PUBLISH_S) and the md5 file
-    assert server.served <= total - first + 400_000, (server.served, first)
+    # only the rest: what the records held is not fetched again (give or take the md5 file and a segment's overlap)
+    assert server.served <= total - kept + 200_000, (server.served, kept)
 
 
 def _refused_kept(r, part, body, d, rel):

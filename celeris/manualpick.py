@@ -8,7 +8,8 @@ hand on a few micrographs; train() turns those picks into a few 2D templates (cr
 micrographs, centred and rotationally aligned into reference-free class averages, ~1 s); suggest() picks the next
 micrographs with them (picking.template_candidates: every candidate keeps its score, so the threshold moves without
 picking again); corrections also train a regularized discriminant on template and rejected-example matches and
-local shape statistics. Grouped validation must improve before the correction is enabled. The user retrains and
+local shape statistics, which changes the candidates' scores, not their places. Grouped validation must improve before
+the correction is enabled. The user retrains and
 finally runs the job, which picks every micrograph through the queue - the micrographs the
 user reviewed keep exactly their picks. The output is a Pick job's: a "picks" table and catalog rows (Extract reads it).
 
@@ -69,6 +70,9 @@ class ManualPickSettings:
 
 MAX_STD, MAX_MEAN = 2.0, 3.0            # contamination filters of picking.select (the Pick job's defaults); MAX_STD is
                                         # the default power_hi here
+CARBON_LEVEL = 0.95                     # carbon passes at most this x the hole's electrons: 0.58 - 0.92 on carbon, 0.96 -
+                                        # 0.995 on slopes of the ice that carbon_cells took for it (16 of 40 micrographs
+                                        # of one set, 10 % of its particles)
 ZONE_DARK, ZONE_MEAN = 6.0, 8.0         # default zones (robust sd): contamination, carbon / thick ice - see zone_maps
                                         # CryoPPP 10017 / 10005 / 10081 (84 / 29 / 300 micrographs, curated sets),
                                         # with the carbon: curated particles left out 6.1 / 1.2 / 1.1 % at a dense
@@ -89,6 +93,7 @@ ZONE_FINE, ZONE_GROW = 4, 1.0           # zones on cells of 1/ZONE_FINE of zone_
 # -0.006 / +0.006 / +0.004 (worst draw -0.013 / -0.016 / -0.012 / -0.001); on 3 micrographs worst draws lost up to
 # 0.18, so CAL_MIN. Subtracting the line instead of the ratio: the same within 0.01; the median of all candidates (no
 # labels) instead of the picks': less of the spread removed (0.62-0.90).
+MIN_CHECKED = 10                                # picks on checked micrographs for a threshold by F1 (choose_threshold)
 CAL_MIN, CAL_PICKS, CAL_RANGE = 8, 5, 2000.0    # micrographs with >= CAL_PICKS picks; their defocus range (A)
 MATCH = 0.3                             # x diameter: a pick and a candidate this close are the same particle
 MAX_TRAIN = 3000                        # picks used for templates at most (random subset beyond)
@@ -165,7 +170,8 @@ def micrographs(project: Project, job: Job):
     if job.params.get("curate"):
         from . import curate as cur
         cj = project.job(job.params["curate"])
-        mi = mi[[cur.accepted(project, cj, int(x)) for x in mi["movie_id"]]].reset_index(drop=True)
+        mi = mi[~mi["movie_id"].astype(int).isin(cur.rejected(project, cj, mi["movie_id"], strict=True))].reset_index(
+            drop=True)
     return mi
 
 
@@ -214,9 +220,10 @@ _KEEP = object()
 
 
 def set_threshold(project: Project, job, threshold=_KEEP, power_lo=_KEEP, power_hi=_KEEP, zone_dark=_KEEP,
-                  zone_mean=_KEEP, zone_carbon=_KEEP, calibrate=_KEEP) -> dict:
+                  zone_mean=_KEEP, zone_carbon=_KEEP, calibrate=_KEEP, zone_junk=_KEEP) -> dict:
     """The filters of the template picks: lowest score, power range, zones by density (None: no limit / off), the
-    carbon beyond a hole edge (zone_carbon: on / off), scores calibrated to defocus (calibrate: on / off)."""
+    carbon beyond a hole edge (zone_carbon: on / off), the junk network's zones (zone_junk: on / off), scores
+    calibrated to defocus (calibrate: on / off)."""
     job = project.job(job)
     with lock(job):
         st = load_state(job)
@@ -226,6 +233,8 @@ def set_threshold(project: Project, job, threshold=_KEEP, power_lo=_KEEP, power_
                 st[k] = None if v is None else float(v)
         if zone_carbon is not _KEEP:
             st["zone_carbon"] = bool(zone_carbon)
+        if zone_junk is not _KEEP:
+            st["zone_junk"] = bool(zone_junk)
         if calibrate is not _KEEP:
             st["calibrate"] = bool(calibrate)
             if st.get("train"):
@@ -233,8 +242,8 @@ def set_threshold(project: Project, job, threshold=_KEEP, power_lo=_KEEP, power_
         st["t_edit"] = time.time()
         save_state(job, st)
     return dict({k: st.get(k) for k in ("threshold", "power_lo", "power_hi", "zone_dark", "zone_mean")},
-                zone_carbon=st.get("zone_carbon", True), calibrate=st.get("calibrate", True), calib=st.get("calib"),
-                train=st.get("train"))
+                zone_carbon=st.get("zone_carbon", True), zone_junk=st.get("zone_junk", True),
+                calibrate=st.get("calibrate", True), calib=st.get("calib"), train=st.get("train"))
 
 
 def _defocus(ctf) -> float:
@@ -371,6 +380,7 @@ def set_settings(project: Project, job, diameter_a=None, templates=None) -> Manu
 _mics: OrderedDict = OrderedDict()      # (project, MotionCtf job, movie id) -> (micrograph as stored, apix, CTF)
 _mics_lock = threading.Lock()
 _MIC_CACHE_BYTES = 256 << 20            # full-size float32 micrographs can be hundreds of MB each
+_PREP_BYTES = 256 << 20                 # binned micrographs one training keeps on its device (a few MB each)
 
 
 def load_mic(project: Project, mc: Job, row, dev) -> tuple[torch.Tensor, float, object]:
@@ -457,29 +467,36 @@ def _centre(refs: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
 
 def _align(X: torch.Tensor, refs: torch.Tensor, angles: torch.Tensor, mask: torch.Tensor, smax: float):
     """Best reference, angle and shift of every image: X ~ shift_t(rot_a(ref_k)), |t| <= smax px. Returns k, angle
-    (deg), dy, dx, score (correlation with the masked, normalised reference)."""
-    from .engine import gpu_free
+    (deg), dy, dx, score (correlation with the masked, normalised reference).
+
+    One matrix product: the images against every rotated reference at every allowed shift (circular, as a correlation
+    by FFT gives it). The shifts are few (49 at the working pixel), so this does less work than an inverse FFT per
+    image, reference and angle, and it runs as a matrix product does on any processor."""
     K, A, b = len(refs), len(angles), X.shape[-1]
+    dev = X.device
     R = _rot(refs.repeat_interleave(A, 0), angles.repeat(K)) * mask
     R = R - (R.sum((1, 2), keepdim=True) / mask.sum()) * mask
-    R = R / R.flatten(1).norm(dim=1).clamp_min(1e-9)[:, None, None]
-    FR = torch.fft.rfft2(R).conj()
-    idx = torch.arange(b, device=X.device)
-    circ = (idx + b // 2) % b - b // 2                               # circular index -> signed shift
-    allowed = (circ[:, None] ** 2 + circ[None, :] ** 2) <= smax * smax
-    per = K * A * b * b * 4 * 4                                       # bytes per image (maps + spectra)
-    free = gpu_free(X.device) if gpu.is_gpu(X.device) else 2 << 30
-    chunk = max(1, min(512, min(free // 4, 128 << 20) // per))
-    out = []
-    for i in range(0, len(X), chunk):
-        cc = torch.fft.irfft2(torch.fft.rfft2(X[i:i + chunk])[:, None] * FR[None], s=(b, b))
-        cc = cc.masked_fill(~allowed, -float("inf"))
-        v, j = cc.flatten(1).max(1)
-        out.append((v, j))
-    v = torch.cat([o[0] for o in out])
-    j = torch.cat([o[1] for o in out])
-    m, pix = j // (b * b), j % (b * b)
-    return m // A, angles[m % A], circ[pix // b].float(), circ[pix % b].float(), v
+    R = (R / R.flatten(1).norm(dim=1).clamp_min(1e-9)[:, None, None]).flatten(1)
+    c = torch.arange(b, device=dev) - b // 2
+    iy, ix = torch.nonzero(c[:, None] ** 2 + c[None, :] ** 2 <= smax * smax, as_tuple=True)
+    ty, tx = c[iy], c[ix]                                             # the allowed shifts (px)
+    S, px = len(ty), torch.arange(b, device=dev)
+    src = ((px[None, :, None] - ty[:, None, None]) % b * b + (px[None, None, :] - tx[:, None, None]) % b).flatten()
+    F = X.flatten(1)
+    n = len(F)
+    v = torch.full((n,), -float("inf"), device=dev)
+    j = torch.zeros(n, dtype=torch.long, device=dev)
+    per = max(1, (32 << 20) // (S * b * b * 4))                       # rotated references, images at a time: ~32 MiB
+    for g in range(0, K * A, per):
+        bank = R[g:g + per].index_select(1, src).reshape(-1, b * b).T     # each at every shift
+        chunk = max(1, (32 << 20) // (bank.shape[1] * 4))
+        for i in range(0, n, chunk):
+            m, q = (F[i:i + chunk] @ bank).max(1)
+            up = m > v[i:i + chunk]
+            v[i:i + chunk] = torch.where(up, m, v[i:i + chunk])
+            j[i:i + chunk] = torch.where(up, q + g * S, j[i:i + chunk])
+    r, s = j // S, j % S
+    return r // A, angles[r % A], ty[s].float(), tx[s].float(), v
 
 
 def class_averages(X: torch.Tensor, n_classes: int, radius_px: float, n_iter: int = 10, seed: int = 0):
@@ -581,10 +598,39 @@ def _scores_at(cand: pk.Candidates, xy_a: np.ndarray, radius_a: float) -> np.nda
     return out
 
 
-def choose_threshold(pos: np.ndarray, neg: np.ndarray) -> float | None:
+def _annotation_scores(im, wa, s: ManualPickSettings, points: np.ndarray, templates, template_apix, negatives=None,
+                       features: bool = False):
+    """The template scores of a prepared micrograph around the given positions only (within MATCH x the diameter, where
+    _scores_at and boxer.sample look), as Candidates holding the score map (-inf elsewhere); features: the boxer's at
+    each position, in work["boxer_features"]."""
+    from . import boxer as bx
+    radius = MATCH * s.diameter_a
+    at = torch.zeros(im.shape, dtype=torch.bool, device=im.device)
+    if len(points):
+        small = min(float(wa), getattr(wa, "x", wa))
+        r = int(math.ceil(radius / small))
+        dy, dx = np.mgrid[-r:r + 1, -r:r + 1]
+        disk = dy * dy + dx * dx <= (radius / small) ** 2 + 1e-6
+        p = np.round(pk.xy_to_px(np.asarray(points, np.float64).reshape(-1, 2), wa)).astype(int)
+        y, x = (p[:, 1:2] + dy[disk][None]).ravel(), (p[:, 0:1] + dx[disk][None]).ravel()
+        ok = (y >= 0) & (y < im.shape[0]) & (x >= 0) & (x < im.shape[1])
+        at[torch.as_tensor(y[ok], device=im.device), torch.as_tensor(x[ok], device=im.device)] = True
+    ncc, var, rr, Fi, _ = pk.template_score_maps(im, wa, s.diameter_a, templates, template_apix, at=at)
+    work = dict(score=ncc.cpu().numpy(), apix=wa)
+    if features:
+        maps = bx.feature_maps(im, wa, ncc, var, rr, Fi, s.diameter_a, negatives, template_apix, at=at)
+        work["boxer_features"] = bx.sample(maps, ncc, points, wa, radius)
+    none = np.zeros(0, np.float32)
+    return pk.Candidates(np.zeros((0, 2), np.float32), none, none, none, work)
+
+
+def choose_threshold(pos: np.ndarray, neg: np.ndarray, checked=None) -> float | None:
     """Score threshold from the scores of the user's picks (pos; -inf: not a candidate at all) and of the suggestions
-    the user removed (neg): with a few negatives, the lowest threshold of the best TPR - FPR (generous: 2D cleans
-    up); without, the 10th percentile of the picks' scores (keeps ~90 % of what the user would pick)."""
+    the user removed (neg). checked: which picks lie on micrographs where suggestions were removed: there the picks and
+    the removed suggestions occur in the proportion the next micrographs will have, and the threshold is the one with
+    the best F1 (the harmonic mean of the share of suggestions that are picks and the share of the picks found).
+    Without MIN_CHECKED such picks: the lowest threshold of the best TPR - FPR, which ignores the proportion. Without
+    removed suggestions: the 10th percentile of the picks' scores (keeps ~90 % of what the user would pick)."""
     p = np.asarray(pos, float)
     pf = p[np.isfinite(p)]
     if not len(pf):
@@ -592,11 +638,15 @@ def choose_threshold(pos: np.ndarray, neg: np.ndarray) -> float | None:
     n = np.asarray(neg, float)
     n = n[np.isfinite(n)]
     if len(n) >= 3:
-        cand = np.unique(np.concatenate([pf, n]))
+        q = p[np.asarray(checked, bool)] if checked is not None else p[:0]
+        f1 = np.isfinite(q).sum() >= MIN_CHECKED
+        q = q if f1 else p
+        qf = q[np.isfinite(q)]
+        cand = np.unique(np.concatenate([qf, n]))
         # Count scores >= each threshold without allocating a thresholds x picks matrix.
-        tpr = (len(pf) - np.searchsorted(np.sort(pf), cand) + np.isposinf(p).sum()) / len(p)
-        fpr = (len(n) - np.searchsorted(np.sort(n), cand)) / len(n)
-        j = tpr - fpr
+        tp = len(qf) - np.searchsorted(np.sort(qf), cand) + np.isposinf(q).sum()
+        fp = len(n) - np.searchsorted(np.sort(n), cand)
+        j = 2 * tp / (tp + fp + len(q)) if f1 else tp / len(q) - fp / len(n)
         t = float(cand[np.flatnonzero(j >= j.max() - 1e-9)[0]])
         lower = cand[cand < t]
         return 0.5 * (t + float(lower.max())) if len(lower) else t - 1e-4
@@ -604,26 +654,19 @@ def choose_threshold(pos: np.ndarray, neg: np.ndarray) -> float | None:
 
 
 def _candidates(img, apix, ctf, optics, s: ManualPickSettings, tm: np.ndarray, ta: float, batch: int = 96,
-                keep_maps: bool = False, off=(), boxer=None, feature_points=None, negative_templates=None):
+                keep_maps: bool = False, off=(), boxer=None):
     """Template candidates of one micrograph and which pass the contamination filters and lie inside its real area.
     off: templates switched off - matched without them (template numbers stay the job's), so where one of them
     scored best the templates still on find their own candidates (hiding its candidates afterwards left holes)."""
     on = np.array([i for i in range(len(tm)) if i not in set(int(k) for k in off)], int)
     if not len(on):
         raise ValueError("every template is switched off: switch one on, or Train again")
-    sampled = None
     def transform(im, wa, score, var, rr, Fi):
-        nonlocal sampled
         from . import boxer as bx
-        negatives = boxer["negatives"] if boxer is not None else negative_templates
-        maps = bx.feature_maps(im, wa, score, var, rr, Fi, s.diameter_a, negatives, ta, batch)
-        if feature_points is not None:
-            sampled = bx.sample(maps, score, feature_points, wa, MATCH * s.diameter_a)
-        return bx.score_map(boxer["model"], maps) if boxer is not None else score
+        return bx.score_map(boxer["model"], bx.feature_maps(im, wa, score, var, rr, Fi, s.diameter_a,
+                                                            boxer["negatives"], ta, batch))
     c = pk.template_candidates(img, apix, s.diameter_a, tm[on], ta, ctf, optics, s.dark, s.min_dist_frac, batch=batch,
-                               keep_maps=keep_maps, score_transform=transform if boxer is not None or feature_points is not None else None)
-    if sampled is not None:
-        c.work["boxer_features"] = sampled
+                               keep_maps=keep_maps, score_transform=transform if boxer is not None else None)
     if c.template is not None:
         c.template = on[np.asarray(c.template, int)]
     x0, x1, y0, y1 = pk.valid_bounds(img)
@@ -633,12 +676,13 @@ def _candidates(img, apix, ctf, optics, s: ManualPickSettings, tm: np.ndarray, t
     return c, ok, inside
 
 
-def zone_maps(img: torch.Tensor, apix: float, s: ManualPickSettings) -> dict:
+def zone_maps(img: torch.Tensor, apix: float, s: ManualPickSettings, junk: bool = False) -> dict:
     """Density maps of a micrograph on cells of half a diameter, in robust standard deviations (more density: higher;
     padded edges 0), that find zones to leave out. dark_z: each cell over the mean of ~8 diameters around it -
     contamination (ethane / ice balls), carbon edges; the band-passed power did not find these (a ball's inside is
     flat). mean_z: over ~4 diameters, against the micrograph's median - carbon, thick ice (one-sided: where carbon
-    covers most of a micrograph the median is carbon's and nothing is left out)."""
+    covers most of a micrograph the median is carbon's and nothing is left out). junk: also "junk", the fine cells
+    (ZONE_FINE per cell) the junk network calls junk (junk_cells)."""
     D = s.diameter_a
     cell = D / 2
     ny, nx = img.shape
@@ -661,8 +705,49 @@ def zone_maps(img: torch.Tensor, apix: float, s: ManualPickSettings) -> dict:
     ys, xs = (np.arange(gy) + 0.5) * cell / apix, (np.arange(gx) + 0.5) * cell / apix
     edge = ~(((ys >= y0) & (ys < y1))[:, None] & ((xs >= x0) & (xs < x1))[None, :])
     out["dark_z"][edge], out["mean_z"][edge] = 0.0, 0.0
-    out["carbon"] = carbon_cells(m.cpu().numpy().astype(np.float64), edge)
+    cells = m.cpu().numpy().astype(np.float64)
+    out["carbon"] = carbon_cells(cells, edge)
+    from .regions import ZERO_MEAN
+    if out["carbon"].any():                                          # (a mean-subtracted image has no level to compare)
+        on, off = float(np.median(cells[out["carbon"]])), float(np.median(cells[~out["carbon"] & ~edge]))
+        level = on / off if s.dark else off / on if on else 0.0      # (mass raises m: carbon / hole transmission)
+        if float(img.float().mean()) > ZERO_MEAN * float(img.float().std()) and level > CARBON_LEVEL:
+            out["carbon"][:] = False
+    if junk:
+        out["junk"] = junk_cells(img, apix, s.dark, out["cell_a"], out["mean_z"].shape, edge)
     return out
+
+
+def junk_cells(img: torch.Tensor, apix: float, dark: bool, cell_a: float, shape, edge: np.ndarray) -> np.ndarray:
+    """The fine cells (ZONE_FINE per zone_maps cell) whose centre the junk network (junknet.py) calls junk: P(junk)
+    above the pickers' junkpicks.JUNK; none when it calls more than regions.JUNK_TRUST of the micrograph junk (as the
+    pickers). Not grown: the network's junk is the object itself, as the hand masks it learned from."""
+    from .junknet import junk_prob
+    from .junkpicks import JUNK
+    from .regions import JUNK_TRUST
+    jm = junk_prob(img, apix, dark)
+    on = (jm.prob > JUNK).cpu().numpy()
+    h, w = shape[0] * ZONE_FINE, shape[1] * ZONE_FINE
+    if on.mean() > JUNK_TRUST:
+        return np.zeros((h, w), bool)
+    c = cell_a / ZONE_FINE
+    yy, xx = np.meshgrid((np.arange(h) + 0.5) * c, (np.arange(w) + 0.5) * c, indexing="ij")
+    iy, ix = jm.index(np.stack([xx.ravel(), yy.ravel()], 1))
+    out = on[iy, ix].reshape(h, w)
+    out[np.repeat(np.repeat(edge, ZONE_FINE, 0), ZONE_FINE, 1)] = False
+    return out
+
+
+def junk_guard(zm: dict, xy_a: np.ndarray, score: np.ndarray) -> None:
+    """The junk cells off on a micrograph whose particles the network takes for junk (junkpicks.particles_as_junk on
+    the candidates picked: xy_a, score), as the pickers."""
+    j = zm.get("junk")
+    if j is None or not j.any() or not len(xy_a):
+        return
+    from .junkpicks import particles_as_junk
+    on = in_zones(xy_a, zm, j)
+    if particles_as_junk(on, score, np.ones(len(on), bool)):
+        zm["junk"] = np.zeros_like(j)
 
 
 def carbon_cells(m: np.ndarray, edge: np.ndarray | None = None, grad_z: float = 4.0, step_z: float = 3.0) -> np.ndarray:
@@ -746,10 +831,11 @@ def zone_disk(f: int = ZONE_FINE, grow: float = ZONE_GROW) -> np.ndarray:
     return yy ** 2 + xx ** 2 <= r * r
 
 
-def zone_mask(zm: dict, zone_dark, zone_mean, floor: float = 0.0, carbon: bool = True) -> np.ndarray:
+def zone_mask(zm: dict, zone_dark, zone_mean, floor: float = 0.0, carbon: bool = True, junk: bool = True) -> np.ndarray:
     """Fine cells (ZONE_FINE per zone_maps cell) left out: the bilinear dark_z above zone_dark (at least floor:
     zone_floor) or mean_z above zone_mean (None: that test off), the carbon cells (carbon_cells; carbon False: off),
-    grown by ZONE_GROW diameters - round zones that follow a ball or a carbon edge, and keep particles off its rim."""
+    grown by ZONE_GROW diameters - round zones that follow a ball or a carbon edge, and keep particles off its rim; then
+    the junk network's cells as they are (zm["junk"], junk_cells; junk False: off)."""
     bad = np.zeros(tuple(n * ZONE_FINE for n in zm["mean_z"].shape), bool)
     if carbon and zm.get("carbon") is not None:
         bad |= np.repeat(np.repeat(np.asarray(zm["carbon"], bool), ZONE_FINE, 0), ZONE_FINE, 1)
@@ -760,6 +846,8 @@ def zone_mask(zm: dict, zone_dark, zone_mean, floor: float = 0.0, carbon: bool =
     if bad.any():
         from scipy.ndimage import binary_dilation
         bad = binary_dilation(bad, zone_disk())
+    if junk and zm.get("junk") is not None and zm["junk"].shape == bad.shape:
+        bad |= np.asarray(zm["junk"], bool)
     return bad
 
 
@@ -865,14 +953,26 @@ def train(project: Project, job, log=print) -> dict:
 
     def run(dev):
         members.clear()
+        kept, held = {}, 0
+
+        def prepared(m):
+            """Micrograph m binned for picking, its pixel size and CTF; kept for the training's later steps."""
+            nonlocal held
+            if m in kept:
+                return kept[m]
+            img, apix, ctf = load_mic(project, mc, mi.loc[m], dev)
+            im, wa_ = pk.prepare(img, apix, s.diameter_a, ctf, optics, s.dark, work_apix=wa_target)
+            size = im.numel() * im.element_size()
+            if held + size <= _PREP_BYTES:
+                kept[m] = (im, wa_, ctf)
+                held += size
+            return im, wa_, ctf
         patches, halves, wa = [], [], None
         for m, p in xy.items():
-            img, apix, ctf = load_mic(project, mc, mi.loc[m], dev)
-            im, wa = pk.prepare(img, apix, s.diameter_a, ctf, optics, s.dark, work_apix=wa_target)
+            im, wa, _ = prepared(m)
             b = 2 * int(math.ceil(0.8 * s.diameter_a / wa)) + 1      # 1.6 diameters, odd (centre pixel b // 2)
             patches.append(_crop(im, pk.xy_to_px(p[use[m]], wa), b))
             halves.append(half[m][use[m]])
-            del img
         X, H = torch.cat(patches), np.concatenate(halves)
         rad = 0.5 * s.diameter_a / wa
         refs, cls, _ = class_averages(X, s.templates, rad)
@@ -902,8 +1002,7 @@ def train(project: Project, job, log=print) -> dict:
                 if not take:
                     continue
                 chosen = np.sort(negative_rng.choice(len(r), take, replace=False))
-                img, apix, ctf = load_mic(project, mc, mi.loc[m], dev)
-                im, nwa = pk.prepare(img, apix, s.diameter_a, ctf, optics, s.dark, work_apix=wa_target)
+                im, nwa, _ = prepared(m)
                 npatches.append(_crop(im, pk.xy_to_px(r[chosen], nwa), X.shape[-1]))
                 nhalves.append(negative_half[m][chosen])
             if npatches:
@@ -915,24 +1014,24 @@ def train(project: Project, job, log=print) -> dict:
                 del N
             del npatches
         # the threshold: the picks scored by the other half's templates, the removed suggestions by both (mean)
-        pos, neg, pdf, ndf = [], [], [], []
+        pos, neg, pdf, ndf, pck = [], [], [], [], []
         pos_features, neg_features, pos_groups, neg_groups = [], [], [], []
         for k, v in st["mics"].items():
             m = int(k)
             if m not in mi.index or not (m in rev or v.get("rejected") or m in jxy):
                 continue
-            img, apix, ctf = load_mic(project, mc, mi.loc[m], dev)
+            im, mwa, ctf = prepared(m)
             p = xy.get(m, np.empty((0, 2)))
             r = rejected.get(m, np.empty((0, 2)))
-            points = np.concatenate([p, r]) if fit_correction else None
-            cs = [_candidates(img, apix, ctf, optics, s, t, wa, batch=32, keep_maps=True,
-                              feature_points=points, negative_templates=th_ng[h])[0]
+            points = np.concatenate([p, r])
+            cs = [_annotation_scores(im, mwa, s, points, t, wa, th_ng[h], fit_correction)
                   for h, t in enumerate(th_tm if split else th_tm[:1])]
             cs = cs if split else cs * 2                                 # [scored by half 0, by half 1]
             if m in rev:
                 sc = [_scores_at(c, xy[m], MATCH * s.diameter_a) for c in cs]
                 pos.append(np.where(half[m] == 0, sc[1], sc[0]))
                 pdf.append(np.full(len(pos[-1]), _defocus(ctf)))
+                pck.append(np.full(len(pos[-1]), len(r) > 0))
             if len(r):
                 neg.append(np.mean([_scores_at(c, r, MATCH * s.diameter_a) for c in cs[:2]], 0))
                 ndf.append(np.full(len(neg[-1]), _defocus(ctf)))
@@ -947,15 +1046,14 @@ def train(project: Project, job, log=print) -> dict:
                 if len(r):
                     neg_features.append(np.where(negative_half[m][:, None] == 0, fs[1][len(p):], fs[0][len(p):]))
                     neg_groups.extend(group(r))
-            del img
         cat = lambda a: np.concatenate(a) if a else np.zeros(0)     # noqa: E731
         model, cv_scores, diagnostic = bx.fit(cat(pos_features), cat(neg_features), pos_groups, neg_groups)
-        diagnostic["template_threshold"] = choose_threshold(cat(pos), cat(neg))
+        diagnostic["template_threshold"] = choose_threshold(cat(pos), cat(neg), cat(pck))
         if model is not None:
             n_positive = len(cat(pos))
             pos, neg = [cv_scores[:n_positive]], [cv_scores[n_positive:]]
-        return tm, wa, counts, cat(pos), cat(neg), cat(pdf), cat(ndf), model, ng, diagnostic
-    tm, wa, counts, pos, neg, pdf, ndf, model, ng, diagnostic = _gpu_or_cpu(run)
+        return tm, wa, counts, cat(pos), cat(neg), cat(pdf), cat(ndf), cat(pck), model, ng, diagnostic
+    tm, wa, counts, pos, neg, pdf, ndf, pck, model, ng, diagnostic = _gpu_or_cpu(run)
     pf = np.isfinite(pos)                                             # calibration: the picks' median per micrograph
     by = {d: pos[pf & (pdf == d)] for d in np.unique(pdf[pf & np.isfinite(pdf)])}
     by = {d: v for d, v in by.items() if len(v) >= CAL_PICKS}
@@ -963,7 +1061,7 @@ def train(project: Project, job, log=print) -> dict:
     on = bool(st.get("calibrate", True))
     ps = np.array([score_scale(dict(calib=cal, calibrate=True), d) for d in pdf])
     ns = np.array([score_scale(dict(calib=cal, calibrate=True), d) for d in ndf])
-    th = choose_threshold(pos * ps if on else pos, neg * ns if on else neg)
+    th = choose_threshold(pos * ps if on else pos, neg * ns if on else neg, pck)
     project.write_mrc(job.out("templates.mrcs"), tm.astype(np.float32), wa, "float32")
     with open(job.out("members.json"), "w", encoding="utf-8") as fh:
         json.dump(members, fh)
@@ -1039,9 +1137,11 @@ def suggest(project: Project, job, stems=None, after: str = "", n: int | None = 
         for r in rows.itertuples():
             img, apix, ctf = load_mic(project, mc, r, dev)
             c, ok, _ = _candidates(img, apix, ctf, optics, s, tm, ta, batch=32, off=st.get("off") or [], boxer=boxer)
-            zm = zone_maps(img, apix, s)
+            zm = zone_maps(img, apix, s, junk=True)
             f = score_scale(st, _defocus(ctf))                       # raw scores saved, x f when shown / picked
-            floor = zone_floor(zm, c.xy_a[auto_keep(c, ok, th0 / f, st.get("off") or [], prange)])
+            kept = auto_keep(c, ok, th0 / f, st.get("off") or [], prange)
+            floor = zone_floor(zm, c.xy_a[kept])
+            junk_guard(zm, c.xy_a[kept], c.score[kept])
             del img
             path = job.per_movie("Suggest", project.movie(r.movie_id), ".npz")
             tmp = path + ".tmp"
@@ -1050,7 +1150,7 @@ def suggest(project: Project, job, stems=None, after: str = "", n: int | None = 
                          template=c.template.astype(np.int16), version=np.int32(ver),
                          power=c.local_std.astype(np.float32), zone_dark=zm["dark_z"].astype(np.float16),
                          zone_mean=zm["mean_z"].astype(np.float16), zone_cell=np.float32(zm["cell_a"]),
-                         zone_floor=np.float32(floor), zone_carbon=zm["carbon"], off=np.asarray(sorted(st.get("off") or []), np.int16),
+                         zone_floor=np.float32(floor), zone_carbon=zm["carbon"], zone_junk=zm["junk"], off=np.asarray(sorted(st.get("off") or []), np.int16),
                          defocus=np.float32(_defocus(ctf)))
             pathmap.replace(tmp, path)
             done.append(r)
@@ -1084,21 +1184,23 @@ def suggestion_version(project: Project, job: Job, row) -> int:
 
 
 def _update_zones(project: Project, job: Job, row, p: str):
-    """Suggestions made before the zones were (carbon past a hole edge, the floor's rule): the micrograph's zone maps
-    made now (CPU) and written into its file, so every micrograph shows the zones of this version."""
+    """Suggestions made before the zones were (carbon past a hole edge, the floor's rule, the junk network's cells): the
+    micrograph's zone maps made now (CPU) and written into its file, so every micrograph shows the zones of this
+    version."""
     with np.load(p) as z:
         arrays = {k: z[k] for k in z.files}
     s = sized(job)
     img, apix, _ = load_mic(project, project.job(job.params["micrographs"]), row, "cpu")
-    zm = zone_maps(img, apix, s)
+    zm = zone_maps(img, apix, s, junk=True)
     st = load_state(job)
     th = st.get("threshold") if st.get("threshold") is not None else 0.0
     f = score_scale(st, float(arrays["defocus"])) if "defocus" in arrays else 1.0
     kept = arrays["ok"].astype(bool) & (arrays["score"] * f >= th)
     if "template" in arrays:
         kept &= ~np.isin(arrays["template"], list(st.get("off") or []))
+    junk_guard(zm, arrays["xy_a"][kept], arrays["score"][kept])
     arrays.update(zone_dark=zm["dark_z"].astype(np.float16), zone_mean=zm["mean_z"].astype(np.float16),
-                  zone_cell=np.float32(zm["cell_a"]), zone_carbon=zm["carbon"],
+                  zone_cell=np.float32(zm["cell_a"]), zone_carbon=zm["carbon"], zone_junk=zm["junk"],
                   zone_floor=np.float32(zone_floor(zm, arrays["xy_a"][kept])))
     tmp = p + ".tmp"
     with open(tmp, "wb") as fh:
@@ -1111,7 +1213,7 @@ def suggestions(project: Project, job: Job, row) -> dict | None:
     if not os.path.exists(p):
         return None
     with np.load(p) as z:
-        old = "zone_carbon" not in z.files
+        old = "zone_carbon" not in z.files or "zone_junk" not in z.files
     if old:
         try:
             _update_zones(project, job, row, p)
@@ -1129,7 +1231,8 @@ def suggestions(project: Project, job: Job, row) -> dict | None:
                                 floor=round(float(z["zone_floor"]), 2),
                                 dark_z=np.round(z["zone_dark"].astype(np.float32), 2).ravel().tolist(),
                                 mean_z=np.round(z["zone_mean"].astype(np.float32), 2).ravel().tolist(),
-                                carbon=z["zone_carbon"].astype(int).ravel().tolist() if "zone_carbon" in z else None)
+                                carbon=z["zone_carbon"].astype(int).ravel().tolist() if "zone_carbon" in z else None,
+                                junk=np.flatnonzero(z["zone_junk"]).tolist() if "zone_junk" in z else None)
         return out
 
 
@@ -1201,7 +1304,7 @@ def run_manualpick(project: Project, job, log=print) -> dict:
     dev = _device()
     log(f"{len(mi)} micrographs: {len(rev)} reviewed (kept as picked), "
         + (f"the others with {len(tm) - len(off)} of {len(tm)} templates, score >= {th:.3f}, power "
-           f"{prange[0]} - {prange[1]}, zones at contamination > {zdark} / dense > {zmean} / carbon {'on' if st.get('zone_carbon', True) else 'off'}"
+           f"{prange[0]} - {prange[1]}, zones at contamination > {zdark} / dense > {zmean} / carbon {'on' if st.get('zone_carbon', True) else 'off'} / junk {'on' if st.get('zone_junk', True) else 'off'}"
            + (f", scores calibrated to defocus ({st['calib']['n']} micrographs)" if st.get("calib") and st.get("calibrate", True) else "")
            if tm is not None else "the others left empty"))
     t0, n_manual, n_auto = time.time(), 0, 0
@@ -1222,7 +1325,7 @@ def run_manualpick(project: Project, job, log=print) -> dict:
                 fut = ex.submit(read, need[k]) if k < len(need) else None
                 gi = img.to(dev)
                 c, ok, inside = _candidates(gi, apix, ctf, optics, s, tm, ta, off=off, boxer=boxer)
-                zm = zone_maps(gi, apix, s)
+                zm = zone_maps(gi, apix, s, junk=st.get("zone_junk", True))
                 f = score_scale(st, _defocus(ctf))
                 c.score = c.score * f                                 # calibrated (1: off / none)
                 del img, gi
@@ -1251,8 +1354,11 @@ def run_manualpick(project: Project, job, log=print) -> dict:
                 thr = np.nan if tm is None else th
             else:
                 painted = (st["mics"].get(str(mid)) or {}).get("zones")
-                floor = zone_floor(zm, c.xy_a[auto_keep(c, ok, th, off, prange)])
-                zone = in_zones(c.xy_a, zm, zone_mask(zm, zdark, zmean, floor, st.get("zone_carbon", True)), painted)
+                kept = auto_keep(c, ok, th, off, prange)
+                floor = zone_floor(zm, c.xy_a[kept])
+                junk_guard(zm, c.xy_a[kept], c.score[kept])
+                zone = in_zones(c.xy_a, zm, zone_mask(zm, zdark, zmean, floor, st.get("zone_carbon", True),
+                                                      st.get("zone_junk", True)), painted)
                 keep = auto_keep(c, ok, th, off, prange, zone)
                 manual = np.zeros(len(c.score))
                 cols = dict(xy_a=c.xy_a, score=c.score, local_std=c.local_std, local_mean=c.local_mean,

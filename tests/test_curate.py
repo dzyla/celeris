@@ -120,10 +120,10 @@ def test_a_micrograph_not_written_yet_is_judged_as_its_catalog_row(tmp_path):
         i = ids[n]
         fit = None if ctf is None else pp.CTFFit(ctf[0], ctf[1], 0.0, ctf[2], 1.0, {})
         m = meta(**kw)
-        cu.note_pending(mc.id, i, n, fit, m)         # as process_movie_motion does, before the I/O thread writes it
+        cu.note_pending(mc, i, n, fit, m)         # as process_movie_motion does, before the I/O thread writes it
         early = verdicts(i)
         p.add_micrograph(mc, i, str(tmp_path / f"{n}.mrc"), 1.0, (64, 64), fit, meta=m)
-        cu.forget_pending(mc.id, i)
+        cu.forget_pending(mc, i)
         late = verdicts(i)
         assert early == late, (n, early, late)
         assert early[0] == early[1], n               # the Gate's ice is the job's too (it was the one micrograph's)
@@ -287,15 +287,15 @@ def test_pending_rows_without_ctf_keep_the_numeric_columns_float():
     mi = pd.DataFrame(dict(movie_id=[1], stem=["a"], defocus_u=[1.2e4], defocus_v=[1.1e4], ctf_fit_res=[4.0],
                            meta=["{}"], path=["a.mrc"]))
     prj = SimpleNamespace(micrographs=lambda mc, movies=None: mi if movies is None else mi.iloc[:0])
-    mc = SimpleNamespace(id=987654)
-    cu.note_pending(mc.id, 2, "b", None, {})
+    mc = SimpleNamespace(id=987654, root="/pending")
+    cu.note_pending(mc, 2, "b", None, {})
     try:
         for got in (cu._with_pending(prj, mc), cu._with_pending(prj, mc, [2])):     # (beside rows; alone)
             assert all(got[c].dtype == np.float64 for c in ("defocus_u", "defocus_v", "ctf_fit_res"))
             assert got["movie_id"].dtype == np.int64 and np.isnan(got["defocus_u"].iloc[-1])
         assert cu._with_pending(prj, mc)["movie_id"].tolist() == [1, 2]
     finally:
-        cu.forget_pending(mc.id)
+        cu.forget_pending(mc)
 
 
 def test_figure_without_statistics_and_flag_counts_of_kept_only(tmp_path):
@@ -382,3 +382,46 @@ def test_a_finished_curates_review_shows_the_verdicts_its_users_get(tmp_path):
     rows = {r["stem"]: r["keep"] for r in cu.review(p, p.job(cur.id))["rows"]}
     for n in names:
         assert rows[n] == cu.accepted(p, p.job(cur.id), ids[n]), n
+
+
+def test_live_gate_judges_a_pass_from_its_cache_and_follows_replacements(tmp_path):
+    """A live Curate gate judges a pass of micrographs from cached verdicts (no micrograph table read when nothing
+    changed) and still follows a replaced catalog row, also one elsewhere in the job that moves the ice reference
+    (thickness above the job's thinnest ice), in a pass (rejected) and for one micrograph (accepted)."""
+    import sys
+    sys.path.insert(0, str(__import__("pathlib").Path(__file__).parent))
+    from test_miclimits import _project
+    from celeris import curate as cu
+    from celeris import preprocess as pp
+    from celeris.jobs import new_job
+    p, mc = _project(tmp_path, 12)
+    ids = p.movies()["id"].astype(int).tolist()
+    gate = new_job(p, "Curate", {"micrographs": mc.id}, dict(mode="auto", max_ice_a=200., max_phase_shift_deg=60.,
+                                                              min_ctf_score=0, max_drift_a=0, max_local_rms_a=0,
+                                                              max_ctf_tilt_deg=0, max_ice_ring=0))
+    cu.run_curate(p, gate, log=lambda *a: None)
+    p.update_params(gate, live=True)
+    gate = p.job(gate.id)
+    assert cu.is_live(gate)
+    read, rows = p.micrographs, []
+
+    def counted(*a, **kw):
+        df = read(*a, **kw)
+        rows.append(len(df))
+        return df
+    p.micrographs = counted
+    assert cu.rejected(p, gate, ids) == set()
+    rows.clear()
+    assert cu.rejected(p, gate, ids) == set() and all(cu.accepted(p, gate, i) for i in ids)
+    assert rows == []                                   # (judged from the cache)
+
+    def replace(mid, **meta):
+        p.add_micrograph(mc, mid, str(tmp_path / f"r{mid}.mrc"), 1.0, (64, 64),
+                         pp.CTFFit(15000, 15000, 0.0, 4.0, 1.0, {}),
+                         meta=dict(dict(exposure_e_a2=40.0, ice_ring=2.0, ctf_score=0.3, motion_path_a=10.0), **meta))
+    replace(ids[0], phase_shift_deg=80.0)
+    assert cu.rejected(p, gate, ids) == {ids[0]}
+    assert not cu.accepted(p, gate, ids[0])
+    replace(ids[1], exposure_e_a2=4000.0)              # a much thinner ice: every other micrograph is now thick
+    assert not cu.accepted(p, gate, ids[2])
+    assert cu.rejected(p, gate, ids) == set(ids) - {ids[1]}

@@ -92,9 +92,8 @@ def _fast(monkeypatch):
                         functools.partial(symalign.symmetry_centre, res_a=6.0, nb=48, n_axes=600))
 
 
-def test_refine3d_fallback_frames_the_c1_map_or_refines_without_symmetry(monkeypatch):
-    """Refine3D symmetry_check's fallback: after two iterations without symmetry, a map that shows the n-fold is
-    framed and the group kept; one that does not is refined without symmetry, with a warning."""
+def test_refine3d_fallback_always_frames_the_c1_map(monkeypatch):
+    """Both strong and weak second frames turn the half maps and poses. Only the weak one needs a warning."""
     from celeris import jobs
     _fast(monkeypatch)
     A, t = torch.eye(3)[None].repeat(4, 1, 1), torch.zeros(4, 2)
@@ -102,7 +101,7 @@ def test_refine3d_fallback_frames_the_c1_map_or_refines_without_symmetry(monkeyp
     r = np.random.default_rng(5)
     bad = _volume([(r.uniform(-14, 14), r.uniform(-14, 14), r.uniform(-10, 10), r.uniform(2.0, 3.5))
                    for _ in range(30)])
-    for vol, keep in ((good, True), (bad, False)):
+    for vol, holds in ((good, True), (bad, False)):
         calls = []
 
         class _Half:                                 # (refine_particles' half Volumes: .real())
@@ -120,9 +119,11 @@ def test_refine3d_fallback_frames_the_c1_map_or_refines_without_symmetry(monkeyp
                                                          2.0, "D7", frame, warns, lambda *a: None)
         assert isinstance(init, tuple) and len(init) == 2   # half maps in, half maps out (each its own)
         assert calls == [dict(sym="C1", n_iter=2)]
-        assert frame["after_c1"]["holds"] is keep
-        assert args["sym"] == ("D7" if keep else "C1")
-        assert bool(warns) is (not keep)
+        assert frame["after_c1"]["holds"] is holds
+        assert args == dict(sym="D7", n_iter=10)
+        assert torch.allclose(A2, A @ torch.tensor(frame["rotation"]), atol=1e-6)
+        assert not torch.allclose(A2, A)
+        assert bool(warns) is (not holds)
 
 
 def test_symmetry_check_on_for_every_job():
@@ -141,14 +142,14 @@ def test_near_cylindrical_map_is_compatible():
     assert symalign.cylindrical(f) and symalign.holds(f), f["scores_raw"]
 
 
-def test_d1_control_is_a_quarter_turn():
+def test_d1_control_is_a_75_degree_turn():
     """D1: the 2-fold's control is a turn by CONTROL_FRAC x 180 deg about the axis found (not a box-dependent
     median)."""
     v = _volume([(6.0, 2.0, 1.0, 2.0), (-6.0, -2.0, -1.0, 2.0), (2.0, 8.0, -3.0, 1.5), (2.0, -8.0, 3.0, 1.5)],
                 R=_rot([0.3, 1.0, 0.2], 25.0))
     _, f = symalign.sym_frame(v, 2.0, "D1", res_a=6.0, nb=48, n_axes=600, log=lambda *a: None)
     r = f["scores_raw"]
-    assert r["two_fold"] > r["two_fold_median"]
+    assert r["two_fold"] > r["two_fold_control"]
 
 
 @pytest.mark.parametrize("group,sub", [("C4", "C2"), ("C8", "C4"), ("D4", "D2")])

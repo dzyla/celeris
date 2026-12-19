@@ -12,10 +12,11 @@ data while it runs (the last section) ship no weights.
 | `celeris/denoise.pt` | Denoise (general network; `start` general / auto) | 3.7 MB | 1,946,849 (float16) | `65eb4a53c4f30c4d6bab78229bdad71d281edbd56248c357d91fe2fb9787e027` | public |
 | `celeris/picknet.pt` | DeepPick (general model, no positives given) | 2.1 MB | 1,078,785 (float16) | `70740130f0ac8e38814990517b469cddec9b6e78fd2db726f84a14319c305384` | public + our own |
 | `celeris/regions.pt` | region map of Pick, DeepPick, MotionCtf `junk_mask` | 0.4 MB | 91,317 (float32) | `42b05cc98acdda817cd4f1df2fa84de5d16ec5c41435a116259c40579a3d056a` | public + our own |
+| `celeris/junknet.pt` | junk network of Pick and DeepPick | 0.8 MB | 377,697 (float16) | `4e29693efeb6969b5d8b1cf24161684ef656f4a4e8bc7f34d4262e30c0a5c1b2` | public + our own |
 | `celeris/tomopicknet.pt` | TomoPick mode pretrained | 9.1 MB | 4,763,304 (float16) | `44129a62216fbc7de024f4ea8b9b44d0b42d094e5a9de3d4f4e689bfd84c8f02` | public |
 | `celeris/structor_data/structor-w2.pt` | Structor | 16.9 MB | 7,365,946 (detector convolutions bfloat16, rest float32) | `ab9c84310be394ca1f6051d17f00a8c3ece16a8ed57037505cb771f1de2490df` | public |
 
-The shipped `picknet.pt` and `regions.pt` were trained partly on our own data sets, which are not distributed. The
+The shipped `picknet.pt`, `regions.pt` and `junknet.pt` were trained partly on our own data sets, which are not distributed. The
 published recipes train on public data only and give comparable results: the section of each network compares the two
 on the same held-out data. The recipes are meant for training new networks, not for reproducing the shipped files bit
 for bit.
@@ -189,6 +190,51 @@ limit (P(ice) 0.05) the public-data network kept 100 % of the true particles on 
 99.96 % on beta-galactosidase, and removed none of the blob picks; it marked 0.0 %, 0.3 % and 0.8 % of the micrograph
 area as not ice, against 0.0 %, 0.1 % and 0.4 % for the shipped network on the same micrographs, which kept 100 % of
 the true particles on all three. More public EMPIAR data should help further (an expectation, not a measurement).
+
+## Junk network (`junknet.pt`)
+
+**What it does.** A small U-Net (widths 16, 32, 64, 96) on the region network's input gives, at 17 Å per pixel, the
+probability that a person would mask the place before picking: ice crystals and other contamination, aggregates, hole
+edges and the carbon film. Pick and DeepPick leave out picks where it is above 0.4 (`celeris/junkpicks.py`).
+
+**Data.** Hand-drawn masks: the MicrographCleaner data set (Sanchez-Garcia et al. 2020; Zenodo 17093439, CC BY 4.0), 642
+micrographs in 21 data sets. Places that are not junk: the curated particles of 14 CryoPPP sets, of EMPIAR-10025 and of
+100 micrographs of one of our own data sets, which is not distributed; leave it out to train on public data only. Seven
+of the 21 masked sets (EMPIAR-10061, 10081, 10090, 10175, 10203, 10217 and one set without an entry) are test sets and
+were never trained on; five others (10028, 10097, 10168, 10205 and one without an entry) chose the settings and the
+limit of 0.4, and were added to the training for the shipped weights (`training/regions/junk_masks.py`).
+
+**Commands.**
+
+```bash
+python training/regions/junk_masks.py trainingdataMySegmentation MASKS          # the unpacked Zenodo archive
+python training/regions/regions_data.py SETS cryoppp_10005 ...                  # then train_regions.py labels --auto per set
+python training/regions/train_junk.py --masks MASKS --sets SETS --out junknet.pt
+python training/regions/junk_eval.py trainingdataMySegmentation --weights junknet.pt
+```
+
+**Training.** 1,200 steps of 16 crops with masks and 16 with particles (256 px), AdamW (learning rate 2 x 10^-3, weight
+decay 0.05), dropout 0.2 at the deepest level, a running mean of the weights, seed 0. Marked junk is cut out and pasted
+on other micrographs in units of their noise, carbon edges are drawn, and brightness slopes are added. Training took
+about 8 minutes on one GPU shared with a second run.
+
+**Validation** (the seven test sets, means over the sets). Average precision per map pixel against the masks: 0.75 (a
+second random start: 0.71), against 0.37 for the edge and contamination classes of the region network. Automatic blob
+picks: the region limit alone removed 0.2 % of the picks on marked junk; with the junk network and the carbon rule
+32.7 % (second start 27.9 %) at a loss of 1.3 % (1.2 %) of the picks on clean ice, most of it in the set with the largest
+particles (EMPIAR-10203, about 380 Å: 7.4 %). Two thirds of the picks on marked junk remain, mostly on small specks.
+Curated particles of eight picking sets that were not used for training (EMPIAR-10081, 10345, 10590, 10669,
+beta-galactosidase and three of our own, one of them other micrographs of the data set in the training): 1.0 % left out on average, 0.2 % before. The highest loss is 3.5 %
+(EMPIAR-10669, where some of the particles lie on the carbon film; 1.3 % with `pick_on_carbon`). On the micrographs we
+inspected, the particles left out lay on crystals, aggregates, edges or the film.
+
+**Small dark specks.** Most picks that remain on marked junk lie on objects smaller than three particles. A pick is
+also left out when the network gives more than 0.3 there and its centre is darker than the ring around it by more
+than two robust spreads of the same value over the micrograph's picks (`junkpicks.speck_z`). Darkness alone removed
+high-contrast particles (5.6 % of one set's curated particles at four spreads), and a lower network limit alone removed
+clean ice; together, on the seven test sets, the picks removed on marked junk rose from 32.7 to 35.9 % and those on
+clean ice from 1.27 to 1.37 %; the curated particles left out rose from 1.01 to 1.10 % on average (EMPIAR-10669: 3.5 to
+3.8 %). The limits were chosen on the five settings sets and the eight picking sets.
 
 ## Tomogram picker (`tomopicknet.pt`)
 

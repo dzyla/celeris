@@ -150,9 +150,9 @@ def test_refinement_inserts_every_particle_at_its_weighted_candidates(monkeypatc
         rows = []
         ins = ab.Volume.insert
 
-        def rec(self, x_, w_, A_, kmax, ops=None):
+        def rec(self, x_, w_, A_, kmax, ops=None, **kw):
             rows.append(len(A_))
-            return ins(self, x_, w_, A_, kmax, ops)
+            return ins(self, x_, w_, A_, kmax, ops, **kw)
         monkeypatch.setattr(ab.Volume, "insert", rec)
         try:
             maps, *_ = ab.refine_particles(clf, torch.arange(N), A.clone(), t0, [v], n_iter=3, res_start=12.0,

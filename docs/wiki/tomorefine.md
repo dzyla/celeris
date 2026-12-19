@@ -91,7 +91,15 @@ use the prior, since its axial moves change rot by the twist.
 
 **References.** Each half's map is weighted shell by shell by $\sqrt{2\,\mathrm{FSC} / (1 + \mathrm{FSC})}$, low-passed
 a little beyond the current resolution (1.15 times, plus 3 shells) and masked (the automatic solvent mask once finer
-than 15 Å, else the soft sphere). A half's particles only ever meet their own half's map.
+than 15 Å, else the soft sphere). A half's particles only ever meet their own half's map. With `ref_denmod` (on by
+default), once the resolution is finer than `ref_denmod_from_a`, each half's reference is density-modified from that
+half's own data, as in [[refine3d]]: the noise of the half is estimated from two fixed groups of its own particles,
+each inserted by the half map's own operator, and the only quantity taken from the other half is the per-shell FSC,
+which sets the noise level as $(1 - \mathrm{FSC})$ times the half's own power. No map is fitted against the other
+half. With `local_reg`, finer than 15 Å, each half's reference is also weighted region by region from that half's own
+map ([[localreg]]). Both change only the alignment references; neither runs in a helical refinement. With `wiener`
+above 0 the half maps are solved with the previous FSC as the regulariser and are not weighted by the FSC a second
+time.
 
 **Local motion** (`local_radius_a` above 0, from the middle iteration on). One particle's tilt image is too noisy to give
 its own shift, but neighbouring particles in the same tilt move together. Each image's cross-correlation with its model
@@ -100,8 +108,8 @@ weights of $\sigma$ = radius / 2); the peak, refined by a parabola, is the image
 translation per particle that best explains its images' shifts, $\delta_{pt} \approx [A_t M_s u]_{xy}$, then moves into
 its origin, so that origin and shifts do not drift together. With `max_offset_a` set, the origin moves only as far as
 that limit from its start and the rest of $u$ is rejected (removed from the shifts as well), so the limit holds for the
-particle's position as a whole, not only for the search (`absorb_within_limit`; jobs made before this setting skipped
-the move into the origin under a limit and kept such shifts per image). With `local_motion` bayesian, each particle instead gets
+particle's position as a whole, not only for the search (`absorb_within_limit`; off, the shifts stay per image
+under a limit). With `local_motion` bayesian, each particle instead gets
 one 3D trajectory over the tilts in dose order with the Gaussian-process prior of Bayesian polishing (Zivanov et al.
 2019): velocities correlated between particles $r$ apart as $e^{-r / \sigma_d}$ (`local_sigma_div`), of scale
 `local_sigma_vel` per e/Å², with an acceleration prior (`local_sigma_acc`); each half set is solved alone. This model has
@@ -109,9 +117,9 @@ been checked on simulated series only.
 
 **The map's place in its box** (`hold_centre`). A map moved by $d$ and every origin moved to $o + M_p d$ give the same
 images, so the likelihood does not fix where the map sits: whatever small bias one iteration has (interpolation, a fixed
-mask, the sub-pixel fit) carries the map and the particles' origins along together, iteration after iteration. On a tube
-data set every refinement moved the map 0.7 - 0.9 Å along the spike axis while the particles' centres in the map frame
-moved by the same amount, so a mask made once drifted off the density. With the hold, each half set $h$ keeps the mean
+mask, the sub-pixel fit) carries the map and the particles' origins along together, iteration after iteration. The map
+then drifts in its box while the particles' centres in the map frame move by the same amount, and a mask made once
+drifts off the density. With the hold, each half set $h$ keeps the mean
 of its own particles' pick points in the map frame,
 $$c_h = \frac{1}{|h|} \sum_{i \in h} P \, M_{p,i}^{T} o_i, \qquad P = \frac{1}{|G|} \sum_{g \in G} R_g,$$
 at its value at the start: after every search each origin of that half moves by $-M_{p,i}(c_h - c_h^0)$, and the next
@@ -123,10 +131,7 @@ held from then on. Helical refinements are held by their screw symmetry and axia
 the particles of the next reconstruction (those `drop_frac` leaves out do not count), and in a Live round over the
 particles that came with the best round's refined poses only: the new particles register to that round's map without
 moving it (a simulated round with half its particles new and 9 Å off along $z$: the map moved 0.08 Å, 4.4 Å with every
-particle in the mean). Every particle, and the centre of its `max_offset_a` limit, moves with the hold. The same refinement
-(C1, 18,244 particles, box 164 at 2.94 Å/px, 6 iterations from its own half maps) moved its half maps 0.71 / 0.83 Å
-along $z$ without the hold and 0.14 / 0.09 Å with it, at the same corrected FSC in one mask (10.03 Å both; mean FSC
-30 - 15 Å 0.764 both, 15 - 10 Å 0.404 / 0.403).
+particle in the mean). Every particle, and the centre of its `max_offset_a` limit, moves with the hold.
 
 ### Per-particle scales and weights
 
@@ -180,8 +185,8 @@ docked once into RELION's map:
 
 The scales were bimodal in each of the five tilt series: a group with low fits near 0.8 and a group with high fits
 near 2.2 (5th, 50th and 95th percentiles 0.62, 1.00 and 2.55; rank correlation with the fit 0.85). The weights added
-little to the scales (mean weight 0.87). The scales cost about 23 % more time per refinement. Both settings remain
-off by default until they are measured on a second data set.
+little to the scales (mean weight 0.87). The scales cost about 23 % more time per refinement. Both settings are off
+by default, as they have been measured on this one data set only.
 
 ### Pose marginalisation
 
@@ -207,8 +212,8 @@ moved for the step schedule when its mean moves more than half a step. The poste
 in degrees, the root mean square over the three axes; origin in Å) and the kept share of the posterior are written to
 the poses table (`pose_sd_deg`, `origin_sd_a`, `marginal_mass`) and their medians to the summary (`marginal`). Noise
 spectrum, fit and particle scales are taken at the best grid point; local shifts are measured against the model at the
-origin carried on. With `step_rule` heldout, or with `subpixel_rotation` and the mean carried on, the job refuses
-`marginalize`; an iteration that `align_lo_a` holds has no posterior, and its reconstruction inserts the images at the
+origin carried on. With `step_rule` heldout, with `subpixel_rotation` and the mean carried on, or in a helical
+refinement (whose axial wrap moves the poses after every search), the job refuses `marginalize`; an iteration that `align_lo_a` holds has no posterior, and its reconstruction inserts the images at the
 kept poses.
 
 On 36 simulated particles with noise 25 times the signal, started at their true poses with a 2° step (the posterior's
@@ -217,11 +222,7 @@ the whole-grid posterior with its mean carried on 1.3°, with the best grid poin
 4 rotations 4.0°. Only the whole grid with the mean both reconstructs from the posterior and keeps the pose at its
 centre.
 
-On real data it did not keep a good start. A tube set refined from another program's poses (8.94 Å, corrected masked
-FSC 0.143 interpolated in a fixed mask; posterior standard deviation 0.5-0.7° and 1.0 Å at a 1° / 1.5 Å grid) ended at
-9.31 Å with the whole grid and the mean against 9.38 Å with the best grid point alone: the mean halved the origins'
-walk (median 3.3 against 7.4 Å) and shortened the rotations' (3.5 against 4.4°), but the poses still left the start.
-The untempered posterior (`CELERIS_LL_FULL=1`: 9.29 Å) and a 0.25° start step (9.84 Å) did not keep it either. On HIV CA, where the
+On real data it did not help. On HIV CA (EMPIAR-10164), where the
 refinement from 8 Å still improves the poses, the mean moved them less than the hard search (median 0.38 against
 0.57°) and lost (mean FSC 4.5-3.5 Å in RELION's mask 0.175 against 0.196), while the best grid point carried on gained
 a little (0.204). The shrinkage of the mean towards the grid's centre is what keeps the phantom's poses and what holds
@@ -264,10 +265,12 @@ TomoRefine3D:
    it was +2.4 standard errors at 1,000 particles and changed sign between runs at 300, and the inverted start converged
    to a map anti-correlated with EMD-4015. A scale three standard errors against the sign used is reported as a warning.
 3. **Each iteration**:
-   1. references from the half maps. With `ref_denmod` each half's alignment reference is density-modified once the
-      resolution is finer than `ref_denmod_from_a` ([[densitymodify]]); with `local_reg` it is weighted region by region
-      by its own local signal-to-noise ratio ([[localreg]]). Both change only the alignment references: the
-      reconstructions, their FSC and the reported resolution come from the images at the poses found. With `wiener`
+   1. references from the half maps. With `ref_denmod` each half's alignment reference is density-modified from that
+      half's own data once the resolution is finer than `ref_denmod_from_a` (the estimator of [[refine3d]], with the
+      density prior of [[densitymodify]]; the other half enters only through the per-shell FSC); with `local_reg` it is
+      weighted region by region by its own local signal-to-noise ratio ([[localreg]]). Both change only the alignment
+      references: the reconstructions, their FSC and the reported resolution come from the images at the poses found.
+      With `wiener`
       above 0 the half maps are solved with the previous FSC as the regulariser instead of a fixed 2 % of each shell's
       mean weight;
    2. for every particle a local grid: $(2n+1)$ in-plane times $(2n+1)^2$ out-of-plane rotations of the current step
@@ -287,22 +290,25 @@ TomoRefine3D:
 4. **Global search** (`global_iters`, a first map from picks without orientations). Instead of step 3.2, every rotation
    $M_p \leftarrow M_p G$ with $G = R_z(\varphi) R_y(\theta) R_z(-\varphi) R_z(\omega)$ is tried: axis directions
    $(\theta, \varphi)$ on a Fibonacci cap within `global_cone_deg` of the current axis, spins $\omega$ over the whole
-   circle (360° / n for Cn and Dn), both every `global_step_deg`; origins on a ball of radius `global_offset_a` that
-   stays within that distance of the pick. For one rotation the score of all shifts of an image is one small inverse
+   circle (360° / n for Cn and Dn), both every `global_step_deg`; origins on a ball of radius `global_offset_a` (0: two
+   steps of a quarter of the alignment band's resolution) about the current origin, kept within that distance of the
+   starting one. For one rotation the score of all shifts of an image is one small inverse
    Fourier transform, evaluated only on the window of shifts the origins reach, so the cost is the projections, not the
    origins. Below `join_halves_a` both halves align against their average, so that the two halves settle on one hand
    and one frame. This is the exhaustive search of RELION's refinement (Scheres 2012b) in the subtomogram frame.
-5. **Step schedule**: the first step is `res_start_a` / diameter radians, at least 1°, unless `step_start_deg` is given;
+5. **Step schedule**: the first local step is `res_start_a` / diameter radians, at least 1° (after a global search:
+   half of `global_step_deg`), unless `step_start_deg` is given;
    once fewer than 30 % of the particles move it halves every iteration down to `min_step_deg`; at the finest step a
    pass with fewer than 15 % moving ends the run.
 6. **Output**: half maps, the FSC-weighted map (sharpened with `sharpen`), masks, the FSC set, poses, refined picks
    ($X - M_s o$, for re-extraction) and per-image shifts. Of centres closer than `duplicate_distance_a` only the
    best-fitting particle goes on; the job warns when more than 2 % of the particles have one of the other half set
-   within 0.15 diameters.
+   within the duplicate distance (0.15 diameters unless set).
 
 **Continuous rounds.** In a Live session of subtomogram averaging, the same refinement runs as rounds while the
 extraction grows: round $k+1$ starts once the particles have grown by a set factor, from the best round's poses and each
-half set's own half map. Rounds are compared by the FSC 0.143 crossing of their half maps in one fixed mask, and a round
+half set's own half map. Rounds are compared by the corrected FSC 0.143 crossing of their half maps in one fixed mask
+(the user's `mask` when it is a mask job or file, else no mask), and a round
 worse than the best by more than 1 % does not become a start. At the end of the collection a final round refines every
 particle from the user's reference and becomes the result.
 
@@ -329,7 +335,7 @@ the masked FSC of a 108-pixel box agreed with the stacks' box within 0.03 per sh
 up to 0.3 at one shell. The summary's `working_box` lists the box of every reconstruction. A field of view of 481 Å (224
 pixels of 2.149 Å) at 13.4 Å iterates at 162 px (2.97 Å per pixel) instead of 224. A `max_res_a` above 0 fixes the
 working box for the whole run at Nyquist there, and the maps are written at that pixel size; `box_mode` full keeps the
-stacks' box throughout, as jobs made before the automatic box do when they are run again.
+stacks' box throughout.
 
 ### Helical symmetry
 
@@ -337,7 +343,9 @@ With `helical_rise_a` above 0 the map is a helix about its $z$ axis, $V(R_z(\phi
 twist $\phi$ and rise $\Delta z$ the user gives (never taken from the data). After each half map is solved, the screw
 (and `helical_sym` about the axis) is imposed on it in real space over the central `helical_z_percentage` of the box, as
 in helical [[refine3d]]. References are masked by a cylinder, the FSC by the cylinder with a cosine taper beyond the
-central part.
+central part. A helical refinement runs without density-modified references, local regularisation, the rot prior,
+the priors about the start pose, the centre hold and pose marginalisation: the start priors and `marginalize` are
+refused when the job is made, and the others are left unused.
 
 A segment's pose is defined only up to the screw: with $a = M_p e_z$ the axis in the subtomogram frame,
 $(M_p, o)$ and $(M_p R_z(k\phi), o - k \Delta z\, a)$ give the same projections for every integer $k$. After each
@@ -415,19 +423,19 @@ TomoRefine3D:
 | `step_start_deg` | 0 | First angular step; 0: `res_start_a` / diameter in radians, at least 1°. |
 | `min_step_deg` | 0.5 | Finest angular step (°). |
 | `n_local` | 1 | Search half-width in steps (1: 27 rotations and 27 origins). |
-| `marginalize` | 0 | Pose marginalisation: each particle's images inserted at this many rotations of its local grid with the most posterior mass, each with all its origins, weighted by the posterior; 27: the whole grid at `n_local` 1; 0: the best grid point only. |
+| `marginalize` | 0 | Pose marginalisation: each particle's images inserted at this many rotations of its local grid with the most posterior mass, each with all its origins, weighted by the posterior; 27: the whole grid at `n_local` 1; 0: the best grid point only. Not in helical refinements. |
 | `marginal_pose` | mean | With `marginalize`: the pose carried on and written, the posterior mean over the grid (mean) or the best grid point (map). |
 | `global_iters` | 0 | First iterations searched exhaustively (a start from picks without orientations); 0: local only. |
 | `global_step_deg` | 7.5 | Global search: the step of axis directions and spins (°). |
 | `global_cone_deg` | 30 | Global search: axis directions within this angle of the current axis. |
-| `global_offset_a` | 0 | Global search: origins within this distance (Å) of the pick. |
+| `global_offset_a` | 0 | Global search: origins within this distance (Å) of the starting origin; 0: two origin steps of a quarter of the alignment band's resolution. |
 | `join_halves_a` | 0 | Below this resolution (Å) both halves align against their average (0: never). |
 | `denovo_starts` | 1 | From picks without orientations (`global_iters` > 0, no reference): this many short starts on a subset of the particles, the one whose half maps agree best above `join_halves_a` starts the run on all particles; 1: one start. |
 | `denovo_particles` | 5000 | Particles of each de novo start (one random subset, the same for every start; at most the particles divided by `denovo_starts`). |
 | `seed` | 0 | The de novo starts' particle subset and in-plane start angles. |
 | `half_start` | off | Each half set starts from its own half map of the reference job (a continued refinement stays gold standard). |
 | `diameter_a` | 0 | The soft sphere's diameter (Å; 0: 0.8 × the box). |
-| `mask` | auto | Solvent mask: auto (made from the map below 15 Å), none, or a mask job or file. |
+| `mask` | auto | Solvent mask: auto (made from the map every iteration below 15 Å), none (the soft sphere), or a mask job or file (fixed; placed by its origin against the reference map or reference job and resampled to the working box). |
 | `sigma_tilt_deg` | 0 | Gaussian prior (°) on the tilt about its prior direction; 0: none. |
 | `sigma_psi_deg` | 0 | Gaussian prior (°) on psi about its prior; 0: none. |
 | `psi_flip` | on | The psi prior also about psi + 180° (filaments). |
@@ -439,8 +447,8 @@ TomoRefine3D:
 | `sigma_origin_a` | 0 | The same prior (Å) on the distance each origin moves from the start; 0: none. |
 | `align_lo_a` | 0 | The local search's band starts at this resolution (Å): a high-pass of the alignment band (the fit, particle scales and local motion on it too; the noise model's coarser shells keep their values); while the band ends coarser than it, the poses are kept and the step does not change; 0: from the lowest shell. |
 | `subpixel_rotation` | off | The best rotation refined between grid points by a parabola along each of the grid's three rotation axes, where the best point is inside the grid along that axis; needs `n_local` 1 or more. |
-| `absorb_within_limit` | on | With `max_offset_a` set, the rigid part of the local shifts still moves into the origins, cut at the limit (off: jobs made before the setting). |
-| `hold_centre` | on | Each half set's mean particle centre (map frame, along the axes the symmetry leaves free) held at its start, so the map stays in place; off for jobs made before it. |
+| `absorb_within_limit` | on | With `max_offset_a` set, the rigid part of the local shifts still moves into the origins, cut at the limit (off: the shifts stay per image). |
+| `hold_centre` | on | Each half set's mean particle centre (map frame, along the axes the symmetry leaves free) held at its start, so the map stays in place; not in helical refinements, which the screw holds. |
 | `local_radius_a` | 0 | Local motion: each tilt image's own shift from the particles within this radius (Å); 0: off. |
 | `local_motion` | neighbours | neighbours (summed correlations) or bayesian (one trajectory per particle). |
 | `local_sigma_vel` | 0.2 | Bayesian: velocity prior (Å per e/Å²). |
@@ -449,9 +457,9 @@ TomoRefine3D:
 | `drop_frac` | 0 | Share of each series' worst-fitting particles left out of the reconstructions. |
 | `particle_scale` | off | One amplitude scale $a_p$ per particle, shared by its tilts, fitted after every search and used in the score and the reconstruction (below). |
 | `particle_weight` | off | fit: each particle's reconstruction weight a logistic of its fit's robust $z$ within its series and half set (a soft `drop_frac`). |
-| `ref_denmod` | on | Each half's alignment reference density-modified. On EMPIAR-10164 at bin 1 (HIV-1 capsid, C6), the map-model FSC against PDB 5L93 between 4.5 and 3.5 Å rose from 0.468 to 0.513; on the *E. coli* lamellae of EMPIAR-11983 (12,703 ribosomes), against PDB 7K00 between 6 and 4.5 Å, from 0.182 to 0.191. |
+| `ref_denmod` | on | Each half's alignment reference density-modified from that half's own data (its noise from two groups of its own particles at the level the two halves' FSC gives; [[refine3d]]); not in helical refinements. On EMPIAR-10164 at bin 1 (HIV-1 capsid, C6, 21,346 particles, RELION's alignment mask, from the same start), the map-model FSC against PDB 5L93 between 4.5 and 3.5 Å was 0.504 with it and 0.467 in a separate refinement without it. |
 | `ref_denmod_from_a` | 6.0 | ... once the refinement is finer than this (Å). |
-| `local_reg` | off | Local regularisation of the references ([[localreg]]). On EMPIAR-10164 it added nothing to `ref_denmod`. |
+| `local_reg` | off | Local regularisation of the references below 15 Å ([[localreg]]); not in helical refinements. On EMPIAR-10164 at bin 1 (as for `ref_denmod`, one refinement) it raised the map-model FSC from 0.467 to 0.482 on its own. |
 | `wiener` | 0 | Above 0: half maps solved with the previous FSC as the regulariser (1 = as published, Scheres 2012a). On EMPIAR-10164 the map-model FSC fell (0.467 to 0.373) while the half-map FSC read Nyquist. |
 | `duplicate_distance_a` | 0 | Of centres closer than this (Å) in one series only the best-fitting is used and passed on; 0: 0.15 × the diameter, or half the particles' spacing on their spheres, surfaces or filaments when that is less. |
 | `invert_reference` | off | The reference has the matter dark; its contrast is turned. |
@@ -500,7 +508,7 @@ Helical settings (both jobs unless stated):
   can come from the mask alone.
 - **A measured comparison.** On EMPIAR-10164 (HIV-1 capsid, C6, 21,346 particles at bin 1 after duplicate removal), the
   chain of refinement, two rounds of per-tilt CTF and shift fits ([[tomoctfrefine]]) and refinement with `ref_denmod`
-  reached 3.37 Å in the tutorial's FSC mask (mask_fsc.mrc); RELION 5's final map from the tutorial, measured in the
+  reached 3.51 Å in the tutorial's FSC mask (mask_fsc.mrc); RELION 5's final map from the tutorial, measured in the
   same mask by the same interpolated crossing, reads 3.28 Å (the tutorial reports 3.32 Å). RELION's chain includes
   per-particle motion; Tilt alignment polishing's `motion` changed this map by less than 0.01 Å.
 - **Duplicates across halves inflate the FSC.** In the tutorial's particle set before its duplicate removal (30,596

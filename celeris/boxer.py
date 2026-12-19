@@ -20,10 +20,14 @@ import torch
 from . import pathmap
 from . import picking as pk
 
-SCHEMA = 1
+SCHEMA = 2                                                        # 2: scores by probability ** STRENGTH
 FEATURES = ("particle_match", "reject_match", "core", "shell", "core_energy", "log_power", "power_tail", "background")
 MIN_POS, MIN_NEG = 20, 6
 MAX_NEG = 400
+# How far the correction may move a score: template match x probability ** STRENGTH. 1 (the probability itself) followed
+# the few rejections too closely: AP on 15 held-out micrographs of four public sets, templates alone / 0.25 / 1:
+# 0.643 / 0.675 / 0.677, 0.757 / 0.768 / 0.701, 0.499 / 0.655 / 0.635, 0.519 / 0.615 / 0.649 (chosen on these sets)
+STRENGTH = 0.25
 
 
 def fingerprint(templates, apix):
@@ -31,11 +35,13 @@ def fingerprint(templates, apix):
     return hashlib.sha256(a.tobytes() + np.asarray([round(float(apix), 4)], dtype="<f8").tobytes()).hexdigest()
 
 
-def feature_maps(img, wa, score, var, rr, Fi, diameter_a, negatives=None, template_apix=None, batch=32):
-    """Eight scalar maps. Keep maps separate to avoid an image-sized feature matrix or per-particle image crops."""
+def feature_maps(img, wa, score, var, rr, Fi, diameter_a, negatives=None, template_apix=None, batch=32,
+                 at=None):
+    """Eight scalar maps. Keep maps separate to avoid an image-sized feature matrix or per-particle image crops.
+    at: the rejected examples are matched at these pixels only (picking.template_score_maps)."""
     if negatives is not None and len(negatives):
         reject = pk.template_score_maps(img, wa, diameter_a, negatives, template_apix, batch=batch,
-                                        shared_stats=(var, rr, Fi))[0]
+                                        shared_stats=(var, rr, Fi), at=at)[0]
     else:
         reject = torch.zeros_like(score)
     def mean(radius, spectrum=Fi):
@@ -75,13 +81,17 @@ def sample(maps, score, xy_a, wa, radius_a):
     return out
 
 
-def _solve(x, y, penalty):
-    """Class-balanced logistic regression with L2 regularization and monotonic template evidence."""
+def _solve(x, y, penalty, w):
+    """Class-balanced logistic regression with L2 regularization and monotonic template evidence. w: each example's
+    weight within its class."""
     from scipy.optimize import minimize
+    x, y, w = x[w > 0], y[w > 0], w[w > 0]
+    if y.sum() < 3 or (~y).sum() < 3:
+        return None
     center = np.median(x, axis=0)
     scale = np.maximum(np.std(x, axis=0), 0.05)
     z = np.clip((x - center) / scale, -8, 8)
-    weight = np.where(y, 0.5 / y.sum(), 0.5 / (~y).sum())
+    weight = np.where(y, 0.5 * w / w[y].sum(), 0.5 * w / w[~y].sum())
     def objective(theta):
         value = z @ theta[:-1] + theta[-1]
         loss = np.dot(weight, np.logaddexp(0, value) - y * value) + 0.5 * penalty * np.dot(theta[:-1], theta[:-1])
@@ -101,7 +111,7 @@ def predict(model, x):
     z = np.clip((x - model["center"]) / model["scale"], -8, 8)
     logit = z @ np.asarray(model["coef"]) + model["bias"]
     # A bounded quality factor modulates template evidence. This is a ranking score, not a calibrated probability.
-    return np.clip(x[:, 0], 0, 1) / (1 + np.exp(-np.clip(logit, -60, 60)))
+    return np.clip(x[:, 0], 0, 1) * (1 + np.exp(-np.clip(logit, -60, 60))) ** -STRENGTH
 
 
 def score_map(model, maps):
@@ -109,7 +119,7 @@ def score_map(model, maps):
     for m, c, s, w in zip(maps, model["center"], model["scale"], model["coef"]):
         if w:
             out.add_(((m - c) / s).clamp(-8, 8), alpha=w)
-    return maps[0].clamp(0, 1) * out.sigmoid_()
+    return maps[0].clamp(0, 1) * out.sigmoid_().pow_(STRENGTH)
 
 
 def metrics(y, score):
@@ -125,8 +135,24 @@ def metrics(y, score):
     return dict(ap=float(ap), false_accept=float(np.mean(score[~y] >= threshold)), threshold=float(threshold))
 
 
+def _micrograph_weights(y, mics):
+    """Each example's weight: 0 on micrographs without both accepted and rejected examples, else an accepted one counts
+    rejected / accepted of its micrograph. Rejections come only from micrographs whose suggestions were checked; with the
+    picks of the others in the fit, the background and contrast of a micrograph told accepted from rejected."""
+    w = np.zeros(len(y))
+    for m in np.unique(mics):
+        on = mics == m
+        p, n = int((on & y).sum()), int((on & ~y).sum())
+        if p and n:
+            w[on & y], w[on & ~y] = n / p, 1.0
+    return w
+
+
 def fit(pos, neg, pos_groups, neg_groups):
     """Select a correction using out-of-fold predictions, or retain the original template score.
+
+    Groups are "micrograph:block" names. Only micrographs with both kinds of example are fitted and validated, each
+    with the same total weight for both (_micrograph_weights); the other picks are scored by the final correction.
 
     Whole annotation groups stay together. Groups normally identify spatial blocks within micrographs; this
     checks the feature classifier, while template half-sets separately avoid matching an example to itself.
@@ -135,10 +161,15 @@ def fit(pos, neg, pos_groups, neg_groups):
     x = np.concatenate([pos, neg])
     y = np.r_[np.ones(len(pos), bool), np.zeros(len(neg), bool)]
     groups = np.asarray(list(pos_groups) + list(neg_groups))
-    valid = np.isfinite(x).all(1)
+    mics = np.array([str(g).split(":", 1)[0] for g in groups])
+    weight = np.zeros(len(x))
+    finite = np.isfinite(x).all(1)
+    if finite.any():
+        weight[finite] = _micrograph_weights(y[finite], mics[finite])
+    valid = weight > 0
     if y[valid].sum() < MIN_POS or (~y[valid]).sum() < MIN_NEG:
         return None, None, dict(active=False, reason="more accepted and rejected examples needed")
-    xv, yv, gv = x[valid], y[valid], groups[valid]
+    xv, yv, gv, wv, mv = x[valid], y[valid], groups[valid], weight[valid], mics[valid]
     unique = np.unique(gv)
     if len(unique) < 2:
         return None, None, dict(active=False, reason="examples needed in more than one spatial region")
@@ -162,7 +193,8 @@ def fit(pos, neg, pos_groups, neg_groups):
         scores = np.empty(len(xv))
         for k in np.unique(folds):
             train = folds != k
-            model = _solve(xv[train], yv[train], penalty)
+            # the weights of the training folds alone: those of all examples carry the held-out ones' numbers
+            model = _solve(xv[train], yv[train], penalty, _micrograph_weights(yv[train], mv[train]))
             if model is None:
                 break
             scores[~train] = predict(model, xv[~train])
@@ -176,10 +208,11 @@ def fit(pos, neg, pos_groups, neg_groups):
     if best is None:
         return None, None, dict(active=False, reason="correction did not improve grouped validation", baseline=base)
     _, penalty, scores, quality = best
-    model = _solve(xv, yv, penalty)
+    model = _solve(xv, yv, penalty, wv)
     if model is None:
         return None, None, dict(active=False, reason="final fit did not converge")
     out = np.full(len(x), np.nan)
+    out[finite & ~valid] = predict(model, x[finite & ~valid])
     out[valid] = scores
     return model, out, dict(active=True, baseline=base, validation=quality, folds=int(folds.max()) + 1,
                            positives=int(yv.sum()), negatives=int((~yv).sum()), penalty=penalty)

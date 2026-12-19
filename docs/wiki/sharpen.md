@@ -47,8 +47,10 @@ computes.
 ## The model
 
 **Resolution.** The FSC of the masked half maps, corrected for the mask's own correlation by phase randomisation from
-the shell where the unmasked FSC falls below 0.8 (Chen et al. 2013), crosses 0.143 at the reported resolution
-([[fsc]] explains the correction and the threshold).
+the shell where the unmasked FSC falls below 0.8 (Chen et al. 2013), and by a second randomisation for the leakage of
+the shells the halves share, crosses 0.143 at the reported resolution ([[fsc]] explains both corrections and the
+threshold). Shells past the last one the half maps hold data in (a band-limited reconstruction is empty beyond its
+limit) get no FSC, and the low-pass is never finer than that shell.
 
 **B-factor (Guinier plot).** With $A(s)$ the amplitude of the shell at spatial frequency $s$ (Å⁻¹), the plot of
 $\ln A$ against $s^2$ is close to a straight line at high resolution,
@@ -72,7 +74,7 @@ resolution over `edge_shells` shells. Without an MTF correction the B-factor als
 the middle resolutions are over-weighted.
 
 **Local resolution.** At grid points inside the mask, and outside it wherever the average of the halves low-passed to
-15 Å stands above the solvent noise, both half maps are cut out in a cube of about 7 times the global resolution,
+15 Å (or to 3 times the global resolution, if coarser) stands above the solvent noise, both half maps are cut out in a cube of about 7 times the global resolution,
 multiplied by a Hann sphere, and their FSC crosses 0.143 at the local resolution (a windowed FSC, Cardone et al. 2013).
 The locally filtered map blends maps low-passed at a ladder of resolutions, choosing per voxel by its smoothed local
 resolution, and never filters a voxel finer than the global resolution. [[masks-sharpening]] describes the method and
@@ -95,9 +97,10 @@ sharpening, and the map at no B, at the fitted B and at twice it.
 
 1. Read the half maps and take the mask: `auto`, the input job's own mask file (a refinement's is the mask its
    resolution is reported in, so the B is the one the refinement reported; an imported map's is the one imported with
-   it), else, with a warning, as `halves`; `halves`, made from the half maps (low-passed to 15 Å, thresholded at
-   5 noise standard deviations of the half difference, small pieces dropped, grown by 3 Å, with a soft edge of
-   max(8 Å, 6 px)); `refine`, the input job's mask; or a MaskCreate job or an .mrc file. A helical refinement whose mask
+   it), else as `halves` (with a warning for a job that should have written a mask, a note for an imported map);
+   `halves`, made from the half maps (low-passed to 15 Å, thresholded at 5 noise standard deviations of the half
+   difference and at least 5 % of the low-passed map's peak, pieces under 5 % of the largest dropped, grown by 3 Å,
+   with a soft edge of max(8 Å, 6 px)); `refine`, the input job's mask; or a MaskCreate job or an .mrc file. A helical refinement whose mask
    is on another grid than its half maps is refused with `auto`.
 2. Find the last shell with data; compute the unmasked, masked, randomised and corrected FSCs; read the resolution.
 3. Measure the shell amplitudes, divide by the MTF, fit the Guinier line, and take $b$ (or the given `b_factor`).

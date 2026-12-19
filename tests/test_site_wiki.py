@@ -78,6 +78,19 @@ def test_addresses_are_the_sites_and_resolve(site):
     assert f"github.com/dzyla/celeris/blob/{COMMIT}/celeris/" in code
 
 
+def test_phase_contrast_is_a_live_concept_on_both_sites(site):
+    out, done = site
+    assert "phase-contrast" in done and "phase-contrast" in dict(wiki.CONCEPTS)
+    with open(os.path.join(out, "wiki", "phase-contrast.html"), encoding="utf-8") as f:
+        page = f.read()
+    for html in (page, wiki.page("phase-contrast")):
+        assert 'data-demo="phase-contrast"' in html
+        assert "def ambiguous_phase(" in html and "def _search_phase(" in html
+    assert 'src="js/wikidemo.js"' in page
+    with open(os.path.join(out, "wiki", "index.html"), encoding="utf-8") as f:
+        assert 'href="phase-contrast.html"' in f.read()
+
+
 def test_every_site_page_links_to_the_wiki():
     for page in sorted(glob.glob(os.path.join(ROOT, "docs", "*.html"))):
         nav = re.search(r'<nav class="nav".*?</nav>', open(page, encoding="utf-8").read(), re.S)
@@ -110,3 +123,16 @@ def test_relink_maps_queries_srcset_and_dashboard_routes():
     assert 'href="fsc.html#demo-fsc"' in out and 'srcset="figures/a.svg 1x, figures/b.svg 2x"' in out
     assert 'href="index.html"' in out and 'href="../index.html"' in out and figs == {"a.svg", "b.svg"}
     assert f"blob/{COMMIT}/celeris/wiki.py" in out
+
+
+def test_explainer_links_and_files():
+    """An explainer link of a wiki page maps to the site's copy of docs/explain, and the explainer pages exist and are
+    served only by name (no other folder)."""
+    b = _builder()
+    assert b.site_url("/docs/explain/modes3d", "", set()) == "../explain/modes3d.html"
+    assert wiki.explain_path("modes3d") and wiki.explain_path("modes3d").endswith(os.path.join("explain", "modes3d.html"))
+    for bad in ("../wiki/fsc", "modes3d.html", "", "x/y"):
+        assert wiki.explain_path(bad) is None
+    for f in glob.glob(os.path.join(os.path.dirname(__file__), "..", "docs", "explain", "*.html")):
+        text = open(f, encoding="utf-8").read()
+        assert not re.search(r'<script[^>]+src=|<link[^>]+href="https?:', text), f   # self-contained: no outside requests

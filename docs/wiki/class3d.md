@@ -135,10 +135,25 @@ noise-weighted inner product (pose, shift and CTF in $m_i$ as above):
 
 $$a_i = \frac{u_i}{\langle m_i,\, m_i \rangle / \sigma^2}$$
 
-Up to $\min(K - 1, 4)$ components are found, each orthogonal to the consensus and the earlier ones and Wiener-filtered
+Twelve components are found, each orthogonal to the consensus and the earlier ones and Wiener-filtered
 like the consensus (a component cannot be finer than the map it varies); each residual is deflated by a component
-once found, so the images are read only twice. The coordinates $a_i$ of all particles are then cut into $K$ groups by
-a Gaussian mixture in which every row carries its own measurement noise $N_i$ (from its CTF and the noise; extreme
+once found, so the images are read only twice. The first $\min(K - 1, 4)$ components are always used; a later one
+only when the skewness of its coefficients exceeds 5 standard errors ($\sqrt{6 / N}$): a state held by few particles
+puts its particles on one side of the centre, while a direction without a state has a nearly symmetric distribution.
+The rule is a screen, not a significance test: $\sqrt{6 / N}$ is the standard error for coefficients of one variance,
+whereas each particle's coefficient carries its own noise (its CTF and view), so on simulated sets with a focus mask or
+a realistic spread of defocus some components without a state pass it, and on EMPIAR-10076 9 to 12 of the 12 pass: on
+real data the start uses nearly all twelve components, and the results below were measured with that start (the
+classifications there were not worse than with the first components only). Past the first few components the
+covariance has many directions of nearly equal variance, so such a state need not be among the first $K - 1$. With
+symmetry copies as rows (`sym_expand`, or the poses of a symmetry expansion job), or written as images of their own (a
+symmetry-expanding Subtract), only the first $\min(K - 1, 4)$ components are used, and such images stay together in
+one held-out fold (and one half set when the poses carry none): the copies of one particle share its image's noise, and with the later components the
+classifications of the masked test bed below were worse (two of four cases beyond the seeds' spread). On
+particles without discrete states (one state, or a continuous motion) the start can find no second group, and a
+classification with $K = 2$ then ends with one populated class; the job warns for every class that ended empty or
+with fewer than $\max(20, 0.01\,N)$ particles, and the half-set record lists those classes. The coordinates $a_i$
+of all particles are then cut into $K$ groups by a Gaussian mixture in which every row carries its own measurement noise $N_i$ (from its CTF and the noise; extreme
 deconvolution, Bovy et al. 2011):
 
 $$a_i \sim \sum_k \pi_k\, \mathcal{N}(\mu_k,\, V + N_i)$$
@@ -184,6 +199,44 @@ $A_i S_j$ ($S_j$ in the group), each copy on its own and in C1 ([[symexpand]]). 
 copy looks at a different subunit, so the classes say which subunits are in which state; the table has one row per
 copy (column `copy`). A SymExpand job's poses give the same rows. Symmetry, imposed or expanded, is always the user's
 choice: it is never applied unless the user states it.
+
+**Relaxed symmetry** (`relax_sym`, for example D2). For a symmetric particle whose state is asymmetric - one bound
+partner, one changed subunit - when the poses put that state at an arbitrary copy (a refinement with the symmetry
+imposed, or a C1 refinement that cannot tell the copies apart). Each particle is compared with every class at each of
+its symmetry-related poses, and the copy is marginalised: the class's log-likelihood is the log of the mean of the
+copies' likelihoods, each copy equally likely before the data,
+$$\ell_{ik} = \log \frac{1}{|G|} \sum_{S \in G} p(x_i \mid k, A_i S),$$
+not the likelihood of the best copy. The class maps are reconstructed in C1 (`sym` must be C1), each particle at its
+most likely copy of its class, and the job's poses are those copies (a LocalRefine anchor is turned with them); the
+iterations stop when the particles that change class, and the reconstruction weight whose copy changed, fall under
+the convergence share, or at `n_iter`. The start is the variability start at the poses as given. Unlike `sym_expand`, which gives each
+copy its own class (which subunits are in which state), `relax_sym` gives one class per particle (which state the
+particle is in); the two do not go together. `relax_sym` assumes one row per particle and images centred on the
+particle; what it checks:
+
+- *Refused* (the particles or poses the job uses): rows that are symmetry copies - a SymExpand or SubParticles job, a
+  symmetry-expanding Subtract or a classification with `sym_expand`, a copy column, particles imported from a file
+  with a copy column (`celCopy`, any copy number), and, when the job runs, a copy column or a particle repeated in the
+  rows it loads; images re-centred on a region (a re-centring Subtract, SubParticles); poses in a re-centred region's
+  frame.
+- *Warned about* (the job runs; summary, run log and job page): any such job further up the chain of the particles or
+  the poses - through refinements, selections, 2D classifications, joins, map jobs and imports - as "an ancestor was
+  re-centred / symmetry-expanded". A revert of a subtraction restores the original images and frame and is not
+  counted.
+- *Not detected*: copies or re-centred images that left the project and came back without their record - an export
+  to another program or a file edited so that the copy column is gone, then imported.
+
+With `relax_sym` the half-set check is not run: each half set's classification can hold a state at another symmetry
+copy, and each class in a frame of its own, so a comparison of the half sets' class maps is no test (the job says
+"half-set reproducibility not assessed with relax_sym", whatever `check_halves` and the number of classes). On the masked test bed described below (E.
+coli beta-galactosidase, D2, an asymmetric state, 50,000 simulated particles at the poses of a C1 refinement; focus mask
+and subtraction; three seeds, ARI mean) `relax_sym` D2 raised every case over the plain focused classification - a
+hinge of 10 / 15 degrees 0.24 -> 0.50 / 0.50 -> 0.73, 5 / 10 / 30 % of a subunit absent 0.41 -> 0.48 / 0.64 -> 0.75 /
+0.92 -> 0.93, a 3 % partner on half / a fifth of the particles 0.22 -> 0.26 / 0.25 -> 0.27 - and was ahead of
+`sym_expand` D2 on four of the eight cases (hinge 10 / 15 degrees: 0.29 / 0.60; 5 % absent 0.44; partner on half
+0.15) and behind on three (partner on a fifth 0.40, 10 / 30 % absent 0.79 / 0.96); on a hinge of 5 degrees neither
+separated the states (ARI <= 0.07). Without a mask, on the job's defaults (held-out folds, difference filter), 10 %
+absent: 0.58 -> 0.65.
 
 **HeteroRefine** ([[refine3d]] with $K$ models). Every particle has a pose in every class; each iteration searches the
 pose locally in every class, and the particle goes to the class whose best pose scores best. All classes are compared
@@ -232,9 +285,9 @@ the start classification's classes and the input poses are kept (`final_classes`
 differ by noise only, and the first comparison
 against them sorts the particles by that noise: on simulated mixtures at the true poses (40,000 particles, SNR 0.01)
 the start from copies gave ARI 0.000 - 0.006, and on EMPIAR-10076 0.603 (4 seeds). Started from classes, on four
-simulated mixtures of this kind and on EMPIAR-10076 (record heterogeneity, version 0.4.1, three seeds), the runs ended
-in the start classification's classes (labels agreeing with a Class3D run of the same seed for 99.2 - 100 % of the
-particles), at mean ARIs of 0.811, 0.827, 0.822 and 0.644 and 0.709. The start classification's half sets
+simulated mixtures of this kind and on EMPIAR-10076 (record heterogeneity, version 0.4.3, three seeds),
+the runs ended in the start classification's classes (labels agreeing with a Class3D run of the same seed for 99.1 -
+100 % of the particles), at mean ARIs of 0.811, 0.827, 0.822 and 0.643 and 0.830. The start classification's half sets
 were assigned against shared references to `start_res_a`, so the class FSCs are selection-dependent. The half-set
 check of these classes is therefore the Class3D check: each half set is classified again on its own at `start_res_a`,
 and the class differences are correlated over every shell to that resolution. A pair of half-set classes counts
@@ -290,10 +343,12 @@ is counted in the rarest class among the classes of its four copies. What the co
 On public data:
 
 - **EMPIAR-10076** (bacterial ribosome assembly intermediates; 80,509 particles with five published classes of 1.8 to
-  37 %, published consensus poses, K 5): Class3D without a mask agreed with the published classes with an ARI of 0.720
-  and 0.683 (two seeds, version 0.4.1), with a mask on the varying region 0.682 and 0.680; HeteroRefine 0.658 and
-  RELION 4.0 with the mask 0.711. Masked Class3D finds the 1.8 % class in both seeds (recall 0.94 at precision
-  0.14) and Class3D without a mask in one of two (in the other it is merged, recall 0.03); HeteroRefine misses it
+  37 %, published consensus poses, K 5): Class3D without a mask agreed with the published classes with an ARI of 0.830
+  in each of three seeds (version 0.4.3, one RTX PRO 6000 Blackwell Max-Q GPU), with a mask on the
+  varying region and subtraction 0.813, 0.815 and 0.815; HeteroRefine started from the references 0.658 (two seeds,
+  version 0.4.1) and RELION 4.0 with the mask 0.711. Class3D keeps the 1.8 % class (1,449 particles) as a class of its own in every
+  seed, without a mask (1,363 - 1,403 particles; recall 0.91 - 0.92 at precision 0.95 - 0.97) and with it (1,378 -
+  1,566 particles; recall 0.91 - 0.92 at precision 0.85 - 0.96); HeteroRefine started from the references misses it
   (recall 0.01). Where the classes differ by whole regions, the mask adds little.
 - **EMPIAR-10180** (pre-catalytic spliceosome, 139,715 particles, K 3, a mask on the SF3b region): no per-particle
   labels are published. HeteroRefine with the mask gave classes that carry no more information about the
@@ -310,7 +365,8 @@ Class3D:
 3. Start: variability labels (above), random subsets, or the consensus map low-passed to `res_a` with independent
    noise per class. A start from labels begins with one M-step; a start from maps begins with a first noise estimate.
 4. Iterate up to `n_iter` times: E-step (log-likelihoods against the references without each particle's fold, fold by
-   fold; posteriors, noise spectrum, class priors $\pi_k$ = the mean assignment), M-step (two half maps per class, a few classes per pass so the GPU holds one or two classes at a time,
+   fold; posteriors, noise spectrum, class priors $\pi_k$ = the mean assignment, or held equal with `class_priors`
+   off, which its default auto chooses for symmetry copies), M-step (two half maps per class, a few classes per pass so the GPU holds one or two classes at a time,
    references filtered with $T_{reg}$ and masked). Stop when fewer than 1 % of the particles change class (0.5 % without `loo_folds`), the
    temperature is 1 and at least 3 iterations ran.
 5. Final half maps of every class at the working box; the corrected FSC in a sphere, the map FSC-weighted; per class a
@@ -393,7 +449,10 @@ Class3D:
 | `subtract` | on | With a mask: the consensus outside the mask is removed from each particle first. Turn it off for particles that are already subtracted (a Subtract job). |
 | `sym` | C1 | Point group imposed on every class map. |
 | `sym_expand` | (none) | Classify every symmetry copy of every particle in C1 (then `sym` must be C1): one row per copy. |
-| `check_halves` | on | Classify each half set alone too and test whether the class differences come back (about twice the time). |
+| `relax_sym` | (none) | A pseudo-symmetry of the particle (the user's): each particle at all its symmetry copies, the copy marginalised; class maps in C1 (`sym` C1), one class per particle. Not with `sym_expand` or symmetry copies as input. |
+| `class_priors` | auto | The classes' populations as priors $\pi_k$ in the E-step (on), or every class equally likely before the data (off). Auto: off for symmetry copies (`sym_expand`, the poses of a SymExpand job), on otherwise; a partner at one of $n$ sites is present in one copy in $n$, and population priors can pull those rare copies into the large class. |
+| `check_halves` | on | Classify each half set alone too and test whether the class differences come back (about twice the time). Not run with `relax_sym`. |
+| `halves_own_subtraction` | on | With `check_halves`, a focus mask and `subtract`: each half set's check subtracts its own half map of the consensus rather than the consensus of all particles, which holds the other half's noise. Applies when the reference job has half maps for these half sets. |
 | `classes` | (all) | From a classification job: only the particles of these classes (1-based). |
 | `reference_class` | 0 | When the reference job has several class maps: which is the consensus (1-based); 0: the class most particles are in. |
 | `max_res_a` | 0 | Finest resolution loaded and of the final maps (Å; 0: Nyquist of the particles). |
@@ -404,7 +463,10 @@ Class3D:
 | `helix`, `helical_rise_a`, `helical_twist_deg`, `helical_sym`, `helical_outer_a`, `helical_z_percentage`, `helical_classes`, `helical_class_window_a` | 0, 0, 0, C1, 0, 0.3, filament, 0 | Classification of filament segments with a helical symmetry imposed on every class (the user's, or that of a HelicalIndex or HelicalSearch job given as `helix`); `helical_classes` sets the unit that gets a class: a whole filament, a window along it, or a segment ([[helicalsearch]]). |
 | `gpus`, `scratch` | auto | The GPUs used and whether the particle stacks are copied to the scratch disk. |
 
-HeteroRefine (the refinement core's other settings are those of [[refine3d]]):
+HeteroRefine (the refinement core's other settings are those of [[refine3d]]; the core settings that the engine runs
+with one model only - density-modified references, local regularisation, several poses per particle, the soft final
+iteration, noise per micrograph, particle weights - act only in the per-class refinement after the classification
+(`class_refine_iters`) and are refused without it; the Ewald correction is not available with several classes):
 
 | Setting | Default | What it changes |
 |---|---|---|
@@ -421,6 +483,11 @@ HeteroRefine (the refinement core's other settings are those of [[refine3d]]):
 | `min_step_deg` | auto | Finest angular step ([[refine3d]]). With several models the pose posterior is not measured, so auto keeps 0.5° in the classification; it can go finer only in the per-class refinement (`class_refine_iters`). |
 | `soft` | off | Posterior-weighted classes, tempered: the final posteriors are proportional to $\exp(\ell / 2)$ of the log-likelihood $\ell$, softer than the full likelihood would make them. |
 | `mask` | auto | auto (a dynamic solvent mask per class), static, none, or one mask job for all classes. This mask is also the alignment mask: a focus mask here makes the region align the particle. |
+| `mask_tighten` | off | With `mask` auto: how each class's dynamic mask follows its resolution, as in [[refine3d]]. |
+| `class_diff` | off | Each class's reference as the classes' mean plus its difference from the mean filtered by that difference's half-set FSC (Class3D's `diff_filter`); off: the classes' half maps. |
+| `focus_mask` | (none) | Focused multi-model refinement (experimental, below): the region whose states are classified; outside it every class's reference is the classes' mean. |
+| `rescue_iters`, `rescue_frac` | (none), 1 | With `focus_mask`: the iterations (1-based) in which the worst-fitting share `rescue_frac` of the particles searches all orientations again against its class's reference. |
+| `limit_tilt_deg` | 0 | View directions searched, as in [[refine3d]] (0: the whole sphere), in each class's frame. |
 | `decoy_res_a` | 30 | The resolution beyond which a decoy's phases are randomised (Å). |
 | `check_halves` | on | Half-set reproducibility of the class differences, from the job's own half maps; with `final_classes`, from each half set classified again on its own (the Class3D check). |
 | `class_refine_iters` | 0 | After the classification, refine each class alone for this many iterations at its own resolution. 0: off. |
@@ -442,19 +509,22 @@ HeteroRefine (the refinement core's other settings are those of [[refine3d]]):
   classification found read $r$ 0.79 to 0.94 (with K 4, the noise splits beside it 0.06 to 0.09); one-state sets read
   $r$ 0.06 or less; where the classification missed the state (the highest noise, or K 4 at the middle one) the check
   read 0.27 or less. On the mixtures of record heterogeneity (40,000 simulated beta-galactosidase particles, SNR 0.01,
-  version 0.4.1, three seeds) it read 0.43 to 0.44 for both classes of an 80 / 20 mixture and 0.000 to 0.013 on the
-  one-state control, where Class3D had put 8 to 12 % of the particles in a second class; it also read 0.24 for a real
-  10 % state that Class3D had found with a recall of 0.62. The limit 0.3 is an empirical rule placed between these
+  version 0.4.3, three seeds) it read 0.43 to 0.44 for both classes of an 80 / 20 mixture and 0.003 to
+  0.014 on the one-state control, where Class3D had put 9 to 14 % of the particles in a second class; it also read 0.24
+  for a real 10 % state that Class3D had found with a recall of 0.62 to 0.63. The limit 0.3 is an empirical rule placed between these
   simulated one-state and two-state values, not a calibrated significance test, and weak real differences can read
   below it.
   The independent classifications are skipped if either half has fewer rows than requested classes or fewer than
   40 rows, the minimum for two classes of at least 20 rows each. In this case the check reports that
   reproducibility was not measured.
-- **The check and the mask.** With a focus mask and `subtract` on, both half runs subtract the same consensus, made
-  from all particles, so their agreement is not fully independent and can read high for a split that a truly
-  independent test rejects (on the simulated focused one-state control the check read r 0.01 and 0.04; that is one
-  control, not a bound). To test a masked result, refine and classify each half set from its own consensus, or
-  repeat the job with another seed and compare.
+- **The check and the mask.** With a focus mask and `subtract` on, each half run subtracts its own half map of the
+  consensus (`halves_own_subtraction`), made from that half set alone, when the reference job has half maps for
+  these half sets. Otherwise (a reference with classes, or half sets that are not the refinement's) both half runs
+  subtract the same consensus, made from all particles, so their agreement is not fully independent and can read
+  high for a split that a truly independent test rejects. The run log says which consensus was subtracted, and the
+  reproducibility record holds it (`subtraction`: halves or shared). On the simulated focused one-state control the
+  check read r 0.01 and 0.04; that is one control, not a bound. To test a masked result further, refine and classify
+  each half set from its own consensus, or repeat the job with another seed and compare.
 - **Median largest posterior** below 0.6 means the classes are hardly distinguishable at this resolution or in this
   mask. High posteriors alone prove nothing: hard classification makes them high even for noise splits.
 - **Figures**: map_views.png (projections and sections per class, not masked, with each class's mask outlined;

@@ -33,7 +33,7 @@ for (const id of ['#pname','#ppath','#connection','#connection-message','#connec
 const $ = id => nodes.get(id), window = {}, document = {hidden:false,addEventListener(){},documentElement:{style:{setProperty(){}}}};
 const setTimeout = (fn,delay) => (timers.push({fn,delay}),timers.length), clearTimeout = () => {};
 const setProject = root => {PROJECT = root;}, tidyKey = x => x, servedMenu = () => {};
-const catalogBanner = () => {}, liveButton = () => {}, renderPulse = () => {}, renderAsks = () => {}, renderQueue = () => {}, renderList = () => {};
+const catalogBanner = () => {}, loginBanner = () => {}, liveButton = () => {}, renderPulse = () => {}, renderAsks = () => {}, renderQueue = () => {}, renderList = () => {};
 async function api(url) { if (!online) throw Error('disconnected'); return url.endsWith('/queue') ? queue : malformed ? {} : {root:'/case-a',jobs:initial}; }
 """ + polling + r"""
 (async () => {

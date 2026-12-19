@@ -65,7 +65,7 @@ EDGE_AGREE_SHELLS = 2       # ... and the band-edge check (each shell's FSC with
 #                             every mask; the box-64 calibration above unchanged (leak 0 of 48 and 0 of 33 verified,
 #                             real signal 50 of 50).
 _RANK = dict(note=-1, verified=0, unknown=1, compromised=2)
-RESPLITS = ("one_half", "filament_redone", "no_halves", "random_requested")
+RESPLITS = ("one_half", "filament_redone", "no_halves", "random_requested", "copies_redone", "copies_resplit")
 _PARENT_SPLIT = ("filament_in_both_halves", "image_in_both_halves", "near_duplicates_in_both_halves",
                  "collinear_pieces_in_both_halves")
 NEAR_DUP_MAX = 0.02     # near duplicates in both halves above this share of the particles: compromised. A duplicated
@@ -230,7 +230,7 @@ def _band_edge_reason(be, box_a: float, res: float, limit: float) -> dict | None
 
 def decide(ev: dict) -> dict:
     """The record from the evidence (no project needed): job (name), resolution_a, box_a, split (kept / new / one_half /
-    filament_redone / no_halves / random_requested), parent_kind (none / record / no_record / import / template), parent
+    filament_redone / no_halves / random_requested / copies_redone / copies_resplit), parent_kind (none / record / no_record / import / template), parent
     (record), parent_job, parent_res_a, fresh (poses found again), fixed (no alignment in this job), own_half_start,
     start (dict), shared ([(limit A, what)]), lock (helical_lock), selection (text), leaks (dict), extra (reasons),
     band_edge (fscset.band_edge_curve's result for this crossing: needed for verified past a shared band)."""
@@ -258,6 +258,13 @@ def decide(ev: dict) -> dict:
                                           f"halves share that reference in their poses' history."),
             filament_redone=("filament_redone", f"Halves of {pj} cut filaments: made again by filament, so the new halves "
                                                 f"share references in their poses' history."),
+            copies_redone=("copies_redone", f"Halves of {pj} split the symmetry copies of a particle (images of their "
+                                            f"own): each particle's copies put in one half set, so the new halves "
+                                            f"share references in their poses' history."),
+            copies_resplit=("copies_resplit", f"Halves of {pj} split the symmetry copies of particles (images of their "
+                                              f"own), and each particle's copies put together left one half set empty: "
+                                              f"split again at random by particle, so the new halves share references "
+                                              f"in their poses' history."),
             no_halves=("poses_without_halves", f"{pj} has no half sets: {how}, the poses were aligned to "
                                                f"references of both new halves."),
             random_requested=("random_split_requested", f"Split at random instead of {pj}'s half sets: the poses were "

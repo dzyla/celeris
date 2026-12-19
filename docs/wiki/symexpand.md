@@ -104,7 +104,12 @@ The job: poses, halves (a particle's copies together), the table and the before 
 - Next: a MaskCreate mask on one subunit ([[maskcreate]]), then Class3D or LocalRefine on this job, with the whole
   images and the mask focusing them; or first Subtract with this job as poses: each copy then becomes an image of its
   own, the other subunits subtracted, re-centred and in a smaller box ([[subtract]]). LocalRefine's in-memory
-  `subtract` is skipped for expanded rows, because it would change the one stored image all copies share.
+  `subtract` is skipped for expanded rows, with a warning, because it would change the one stored image all copies
+  share.
+- A LocalRefine of the copies runs in C1 (any other `sym` is refused: it would average the region with its copies
+  about the box centre). Where its prior widths keep their defaults (`prior_angle_deg` 1°, `prior_shift_a` 1 Å) it
+  uses 0.5° and 0.5 Å and says so in a warning: a subunit re-aligned on its own signal drifts off the poses aligned on
+  the whole particle ([[localrefine]], [[symmetry-relaxation]]).
 - A particle's copies can land in different classes: that is the point of a subunit-level classification. Count
   particles by uid to answer "how many complexes have at least one subunit in state X".
 

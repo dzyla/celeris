@@ -29,7 +29,7 @@ from . import regions as rg
 from . import preprocess as pp
 from .engine import Optics
 from .project import Job, Project, particle_uids, stored_picks
-from .pipeline_settings import MotionSettings, junk_mode, ctf_mode, phase_range, PickSettings, DEDUP_PICK_HALF, optics_of, is_stain
+from .pipeline_settings import MotionSettings, junk_mode, ctf_mode, given_phase, legacy_phase, phase_mode, phase_range, PickSettings, DEDUP_PICK_HALF, optics_of, is_stain
 from .pipeline_jobs import (
     pick_settings_of, _vote_shape, raw_features, noise_seed, pick_candidates, picks_dark, resolve_dark, src_box_of,
     _recentred, FILAMENT_COLUMNS, MEMBRANE_COLUMNS, _dedup, _lock, membrane_mode, refocus_optics_refusal
@@ -113,10 +113,7 @@ _mem_regions = _ThreadDict()  # (MotionCtf job id, movie_id) -> its RegionMap (p
 _mem_ctf: dict = {}       # (project root, MotionCtf job id, movie_id) -> (du, dv, angle, patch) (the project: job ids
                           # repeat across projects, _phase_key): the catalog row is written on the
                           # I/O thread, and extraction can reach a micrograph first (single-frame micrographs)
-_mem_phase: dict = {}     # (project root, MotionCtf job id, movie_id) -> a phase plate's fitted shift (deg; phase_plate
-                          # fit), as _mem_ctf; the project in the key: job ids repeat across projects (one process, a
-                          # dashboard or a lane, runs jobs of several)
-_phase_cache: dict = {}   # (project root, MotionCtf job id) -> {movie id: phase_shift_deg} from its catalog meta
+_mem_phase: dict = {}     # _phase_key -> shift in degrees or None, only until the I/O thread commits the row
 _mem_write = _ThreadDict()    # (MotionCtf job id, movie_id) -> the I/O thread's write of its files and catalog row:
                               # a Curate job / the panel's limits judge the micrograph from that row (_run waits for it)
 _n_live: dict = {}       # job folder -> figures drawn while processing (figures = N)
@@ -243,17 +240,30 @@ def _load_mic(project: Project, mic_job: Job, movie_id: int):
     # is slow: ~1.2 ns a value)
     img = (torch.from_numpy(d).to(gpu.default()).float() if d.dtype == np.float16
            else torch.as_tensor(np.asarray(d, dtype=np.float32), device=gpu.default()))
-    ctf = pp.CTFFit(m["defocus_u"], m["defocus_v"], m["defocus_angle"], m["ctf_fit_res"], 0.0, {})
-    ctf.phase_shift = _phase_shift_of(m)             # an imported phase-plate micrograph's shift (deg; pickers use it)
-    return img, float(m["apix"]), ctf
+    return img, float(m["apix"]), _row_ctf(m)
+
+
+def _row_ctf(m):
+    """Read defocus, astigmatism, patch and phase from one revision of one catalog row."""
+    meta = json.loads(m["meta"] or "{}") or {}
+    return pp.CTFFit(m["defocus_u"], m["defocus_v"], m["defocus_angle"], m.get("ctf_fit_res"), 0., {},
+                     patch=meta.get("ctf_patch"), phase_shift=_measured_phase(meta))
+
+
+def _measured_phase(meta):
+    """Missing and nonfinite shifts have no measurement. Zero can be measured."""
+    try:
+        v = float(meta.get("phase_shift_deg"))
+        return v if math.isfinite(v) else None
+    except (TypeError, ValueError, AttributeError):
+        return None
 
 
 def _phase_shift_of(m) -> float:
-    """A micrograph row's phase-plate shift in degrees (its meta's phase_shift_deg, set by ImportMicrographs), else 0."""
+    """A micrograph row's phase-plate shift in degrees (its meta's phase_shift_deg, fitted or imported), else 0."""
     try:
         meta = m["meta"] if "meta" in m.keys() else None
-        v = (json.loads(meta) if isinstance(meta, str) else (meta or {})).get("phase_shift_deg")
-        return float(v) if v is not None and math.isfinite(float(v)) else 0.0
+        return _measured_phase(json.loads(meta) if isinstance(meta, str) else meta) or 0.0
     except (TypeError, ValueError, AttributeError):
         return 0.0
 
@@ -508,7 +518,9 @@ def gain_report(project: Project, job: Job, path: str, gain: np.ndarray, name: s
                 old = json.load(fh)
             if old.get("gain") == path and old.get("orientation") == name:
                 return old
-        mask, info = pp.gain_defects(gain, dev=gpu.default(), details=True, model=pp.gain_defect_model(job.params))
+        from . import progress as _prog
+        with _prog.working(log, "counting the gain's defects", "[gain]"):
+            mask, info = pp.gain_defects(gain, dev=gpu.default(), details=True, model=pp.gain_defect_model(job.params))
         mask = mask.cpu().numpy()
         rec = dict({k: v for k, v in info.items() if k != "ratio_sample"}, gain=path, orientation=name)
         out = job.out(GAIN_REPORT)
@@ -573,6 +585,14 @@ MIN_RINGS = 2.0             # ctf_warning: fewer Thon rings than this in the fit
                             # focus on purpose). TMV (EMPIAR-13339): the 14 fits at 1,290 - 1,410 A (< 2 rings at 30 -
                             # 4.2 A) with a CtfRefine value were all wrong (2,660 - 6,900 A); Curate's min_ctf_rings
                             # rejects them
+PHASE_MIN_WINDOWS = 3       # ctf_warning: a fitted phase plate's shift with fewer decoy-tested ring windows than this
+                            # (_fit_resolution's lead; NULL_WINDOWS + 1: the shift is one more free parameter, and near
+                            # focus defocus and phase trade along a ridge) is not resolved by the data - a warning. Near-
+                            # focus sweep (tests/test_phase_plate_ctf.py SWEEP_FULL: Cs 2.7 mm, tile 512 on 2048^2,
+                            # 300 - 3,000 A x 0 - 170 deg x 3 noise / ice levels x 2 seeds, 252 fits): the 11 wrong fits
+                            # the other checks passed had 1 - 2 windows, the 34 right ones 3 - 8 (chosen there: zero
+                            # margin). Held out (126 fits, other grid and seeds): it decided 2 fits,
+                            # both wrong with 1 window; no right fit flagged - consistent, too few cases to validate
 
 
 def ctf_fit_failed(fit: pp.CTFFit, res_lo: float, df_range) -> str:
@@ -595,7 +615,8 @@ def ctf_fit_failed(fit: pp.CTFFit, res_lo: float, df_range) -> str:
     # wanted to go further: the true one is outside it. (A full window folds its end to its start: no end there.) The
     # start is a bound only when moved from 0 (0: no shift, a physical value)
     win, ph = getattr(fit, "phase_range", None), getattr(fit, "phase_shift", None)
-    if win is not None and ph is not None and (
+    # A fixed phase or a window covered by the two edge margins is a constraint.
+    if win is not None and ph is not None and win[1] - win[0] > 2 * PHASE_EDGE_DEG and (
             (win[1] - win[0] < 180.0 - 1e-6 and ph >= win[1] - PHASE_EDGE_DEG)
             or (win[0] > 0 and ph <= win[0] + PHASE_EDGE_DEG)):
         return f"phase shift {ph:.1f} deg at a bound of the search range ({win[0]:g}-{win[1]:g} deg)"
@@ -643,18 +664,46 @@ def ctf_failed_code(why: str) -> str:
 
 
 def ctf_warning(fit: pp.CTFFit) -> str:
-    """A CTF fit kept but not to be relied on, "" if none: fewer than MIN_RINGS Thon rings in the fit band
+    """An ambiguous signed solution replaced with a plain fit, or a kept fit with too few rings.
+    Fewer than MIN_RINGS Thon rings in the fit band
     (preprocess.ctf_rings) - a broad hump the smooth background can stand in for, so the defocus is not constrained
-    (on TMV all 14 such fits CtfRefine measured were wrong). Shown on the panel and in the job's warnings; Curate's min_ctf_rings rejects."""
+    (on TMV all 14 such fits CtfRefine measured were wrong). Shown on the panel and in the job's warnings; Curate's min_ctf_rings rejects.
+    A fitted phase plate's shift supported by fewer than PHASE_MIN_WINDOWS ring windows: defocus and phase not resolved
+    (phase_unresolved)."""
+    return ctf_warning_kind(fit)[1]
+
+
+def ctf_warning_kind(fit) -> tuple[str, str]:
+    """ctf_warning's (code, text): "ambiguous_sign", "rings", "phase_unresolved" or ("", "")."""
+    test = getattr(fit, "phase_test", None) or {}
+    if test.get("reason") == "ambiguous_sign":
+        return "ambiguous_sign", (f"phase shift {test['phase_deg']:.2f} deg near 0 or 180 deg has ambiguous CTF "
+                                  "sign. Refitted with zero shift. Check the plate history before using this micrograph.")
     rings = getattr(fit, "rings", None)
-    if fit is None or fit.score is None or getattr(fit, "failed", "") or rings is None or rings >= MIN_RINGS:
-        return ""
-    if getattr(fit, "phase_shift", None) is not None \
-            and int((getattr(fit, "profile", None) or {}).get("lead", 0)) >= pp.NULL_SKIP_WINDOWS:
-        return ""      # a phase plate's fit near focus: its rings to the fit resolution hold against decoys (the band's
-                       # count alone does not constrain it; its decoy-tested windows from res_lo to Nyquist do)
-    return (f"fewer than {MIN_RINGS:g} Thon rings in the fit band ({rings:.1f} at "
-            f"{0.5 * (fit.defocus_u + fit.defocus_v):.0f} A): defocus not constrained (a finer ctf_res_hi_a holds more)")
+    if fit is None or fit.score is None or getattr(fit, "failed", "") or rings is None:
+        return "", ""
+    lead = int((getattr(fit, "profile", None) or {}).get("lead", 0))
+    if rings < MIN_RINGS and not (getattr(fit, "phase_shift", None) is not None and lead >= pp.NULL_SKIP_WINDOWS):
+        # (a phase plate's fit near focus whose rings to the fit resolution hold against decoys is not warned: the
+        # band's count alone does not constrain it; its decoy-tested windows from res_lo to Nyquist do)
+        return "rings", (f"fewer than {MIN_RINGS:g} Thon rings in the fit band ({rings:.1f} at "
+                         f"{0.5 * (fit.defocus_u + fit.defocus_v):.0f} A): defocus not constrained (a finer ctf_res_hi_a "
+                         "holds more)")
+    if phase_unresolved(fit):
+        d = 0.5 * (fit.defocus_u + fit.defocus_v)
+        return "phase_unresolved", (
+            f"phase shift {fit.phase_shift:.1f} deg and defocus {d:.0f} A rest on {lead} ring window"
+            f"{'' if lead == 1 else 's'} that hold against decoys (fewer than {PHASE_MIN_WINDOWS}): near focus the two "
+            "trade against each other, so this pair is not established by the data")
+    return "", ""
+
+
+def phase_unresolved(fit) -> bool:
+    """A fitted (not imported) phase plate's shift on a kept fit with fewer than PHASE_MIN_WINDOWS decoy-tested ring
+    windows (ctf_warning). Fits without a phase are never affected."""
+    return (getattr(fit, "phase_shift", None) is not None and not getattr(fit, "phase_given", False)
+            and fit.score is not None and not getattr(fit, "failed", "")
+            and int((getattr(fit, "profile", None) or {}).get("lead", 0)) < PHASE_MIN_WINDOWS)
 
 
 # phase_probe: a failed fit of a job without phase_plate is fitted again with a phase shift (0 - 180 deg, the first
@@ -664,7 +713,7 @@ def ctf_warning(fit: pp.CTFFit) -> str:
 # The off path (phase_plate off) against the code before phase_plate: a fit that holds is identical, value for value,
 # Stats and catalog meta included (no phase code reached); a failed one keeps its fit and failure but its Stats / meta
 # gain ctf_phase_probe, and the probe's refit adds its time (~2x that micrograph's fit). Imported micrographs carry
-# their given shift for the pickers (0 without a plate) but write phase_shift_deg only when it is nonzero, as before
+# their given shift for the pickers and record each finite measurement, including zero
 # (no ctf_windows: _ctf_stats writes those for a fitted shift alone).
 PROBE_PHASE_DEG = (20.0, 160.0)
 PROBE_SHARE = 0.25          # phase_plate_hint: at least this share of the job's micrographs probed so ...
@@ -688,6 +737,44 @@ def phase_probe(mic, apix: float, optics, fit: pp.CTFFit, df_range, ice, band: d
                 windows_plain=int((fit.profile or {}).get("lead", 0)), phase_plate=yes)
 
 
+# phase_fit_finer: a phase plate's fit (phase_shift fit, or a plate stated by acquisition metadata) with few
+# decoy-tested ring windows (lead < NULL_SKIP_WINDOWS) - near focus, where few rings lie inside the default band and
+# defocus and phase trade against each other - is fitted again with the band extended to FINER_BAND_A (or 2.2 pixels):
+# the rings between 4.2 and 3 A pin the pair. The finer fit is kept when its own windows hold FINER_MARGIN more. A plain
+# fit is never refitted. EMPIAR-10269 stack_0002 (deposited 3,653 A / 82 deg): band 4.2 A 1,646 A / 157 deg, 2 windows;
+# band 3.5 A 3,681 A / 83 deg, 7 windows; stack_1333 (4,743 A / 94 deg): 1,392 A / 15 deg, 1 window -> 3.0 A
+# 4,661 A / 92 deg, 7.
+FINER_BAND_A = 3.0
+FINER_MARGIN = 1            # EMPIAR-10269 phase fits (all 235, vs the deposited CTF): near focus (< 0.5 um, 38) 13 agree
+                            # with the default band, 21 with margin 2, 24 with 1, 23 with the finer band always; all
+                            # micrographs 139 / 149 / 151 / 134 of 192
+
+
+def phase_fit_finer(mic, apix: float, optics, fit: pp.CTFFit, df_range, ice, band: dict, window) -> pp.CTFFit:
+    """fit, or the same phase fit with the band extended to FINER_BAND_A when that holds FINER_MARGIN more windows
+    and is not itself untrusted (ctf_fit_failed without the halves: a failed finer fit - at a defocus bound, without
+    a window - never replaces a fit, failed or not: Curate rejects some failures and not others); its band end in
+    fit.band_hi (the halves' test uses it). The default-band fit is kept in default_band_fit (_fit_ctf takes it back
+    when the finer fit fails the halves' test)."""
+    lead = int((fit.profile or {}).get("lead", 0))
+    hi = max(FINER_BAND_A, 2.2 * apix)
+    if fit.phase_shift is None or lead >= pp.NULL_SKIP_WINDOWS or hi >= float(band["res_hi"]) - 0.05:
+        return fit
+    try:
+        g = pp.estimate_ctf(mic, apix, optics, df_range=df_range, ice=ice, phase=window, phase_shift="fit",
+                            res_lo=band["res_lo"], res_hi=hi)    # (every background degree: the fit's degree alone was
+        #   3x faster but lost EMPIAR-10269 fits - explicit fit 160 -> 156 of 205 agreeing, 5 more failed)
+    except Exception:                                # noqa: BLE001 - a refinement of the fit, never a failure
+        return fit
+    if g.phase_shift is None or g.phase_test is not None or int((g.profile or {}).get("lead", 0)) < lead + FINER_MARGIN:
+        return fit
+    if ctf_fit_failed(g, band["res_lo"], df_range):
+        return fit
+    g.band_hi = hi
+    g.default_band_fit = fit
+    return g
+
+
 def phase_plate_hint(metas) -> str:
     """The MotionCtf summary's hint for a job without phase_plate whose failed fits a phase shift would fit
     (phase_probe in the micrographs' Stats): "" when there is nothing to say."""
@@ -698,7 +785,7 @@ def phase_plate_hint(metas) -> str:
     ph = np.array([p["phase_deg"] for p in yes], float)
     return (f"{len(yes)} of {len(metas)} micrographs' CTF fits failed but fit with a phase shift "
             f"({np.percentile(ph, 5):.0f} - {np.percentile(ph, 95):.0f} deg): data taken with a phase plate? A CTF refit "
-            "(or this job again) with phase_plate fit fits each micrograph's shift")
+            "with phase_plate fit or a new MotionCtf job with phase_shift fit fits each micrograph's shift")
 
 
 def _distrust(fit: pp.CTFFit, why: str, flip: bool) -> pp.CTFFit:
@@ -799,15 +886,51 @@ def _fit_ctf(project: Project, job: Job, s: "MotionSettings", mv: dict, mic, ctf
         fit = _given_fit(project, job, mv, mic, ice)
     elif ctf:
         df_range = (s.defocus_min_a, s.defocus_max_a)
-        phase = phase_range(job.params)              # a phase plate's shift fitted too (phase_plate fit), else None
-        fit = pp.estimate_ctf(mic.sum, mic.apix, optics, df_range=df_range, ice=ice, phase=phase, **band)
-        why = ctf_fit_failed(fit, s.ctf_res_lo_a, df_range)
-        if not why:                                  # the fit against its null: two halves of the micrograph alone
-            fit.null = pp.ctf_null(mic.sum, mic.apix, optics, fit, df_range=df_range,
-                                   ice=ice if fit.ice_share is not None else None, phase=phase, **band)
-            why = ctf_fit_failed(fit, s.ctf_res_lo_a, df_range)
-        if why and phase is None and not s.stain:    # would a phase plate's CTF fit it? (phase_probe: a hint only)
+        mode = phase_mode(job.params)
+        metadata = False
+        stated = None
+        source = "fit" if mode == "fit" else None
+        if mode == "auto":
+            from .optics import phase_plate_metadata, stated_plate_phase
+            metadata, source = phase_plate_metadata(mv["path"])
+            mode = "fit" if metadata else "off"
+            stated = stated_plate_phase(mv["path"]) if metadata else None
+        elif mode == "fit" and mv.get("path"):        # (a plate the user states: the table's branch is kept as well)
+            from .optics import stated_plate_phase
+            stated = stated_plate_phase(mv["path"])
+        # Replaying a saved phase_plate job preserves its explicitly chosen sign window.
+        legacy = legacy_phase(job.params)
+        fit = pp.estimate_ctf(mic.sum, mic.apix, optics, df_range=df_range, ice=ice,
+                              phase=phase_range(job.params) if mode == "fit" else None,
+                              phase_shift=None if legacy else mode, **band)
+        if mode == "fit" and not legacy:             # a phase plate's weak fit near focus: the finer band
+            fit = phase_fit_finer(mic.sum, mic.apix, optics, fit, df_range, ice, band,
+                                  fit.phase_range or phase_range(job.params) or (0.0, 180.0))
+
+        def judged(f):                               # ctf_fit_failed, with the fit against its null: two halves of
+            w = ctf_fit_failed(f, s.ctf_res_lo_a, df_range)     # the micrograph alone
+            if not w:
+                f.null = pp.ctf_null(mic.sum, mic.apix, optics, f, df_range=df_range,
+                                     ice=ice if f.ice_share is not None else None, phase=f.phase_range,
+                                     res_lo=band["res_lo"], res_hi=f.band_hi or band["res_hi"])
+                w = ctf_fit_failed(f, s.ctf_res_lo_a, df_range)
+            return w
+        why = judged(fit)
+        base = getattr(fit, "default_band_fit", None)
+        if why and base is not None:                 # the finer fit failed its halves' test: the default-band fit, as
+            fit, why = base, judged(base)            # without the finer band (with its own verdict)
+        fit.phase_source = "legacy_fit" if legacy else source
+        if stated is not None and not legacy and fit.phase_shift is not None:
+            # (the table stating the plate gave its phase on the other half-cycle: the same power, the opposite CTF)
+            from .optics import stated_branch
+            fit.phase_shift = stated_branch(fit.phase_shift, stated)
+        if metadata and fit.phase_test is None:
+            fit.phase_test = dict(applied=True, reason="metadata")
+        if why and mode == "off" and not s.stain:    # would a phase plate's CTF fit it? (phase_probe: a hint only)
             fit.phase_probe = phase_probe(mic.sum, mic.apix, optics, fit, df_range, ice, band)
+            if (fit.phase_probe or {}).get("phase_plate"):
+                log(f"[{job.name}] {mv['stem']}: possible phase-plate data. Check acquisition metadata "
+                    "and set phase_shift fit if a plate was used.")
         if why:
             fit = _distrust(fit, why, ctf_mode(job.params) == "flip")
     else:
@@ -941,13 +1064,21 @@ def _ctf_stats(fit: pp.CTFFit, mic) -> dict:
         st["ctf_null"] = fit.null
     if getattr(fit, "phase_shift", None) is not None and not getattr(fit, "phase_given", False):
         # a phase plate's fitted shift (phase_plate fit; an import's given shift is written with its source): every
-        st["phase_shift_deg"] = round(float(fit.phase_shift), 2)    # particle extracted from it gets it (_phase_columns)
+        st["phase_shift_deg"] = float(fit.phase_shift)    # particle extracted from it gets it (_phase_columns)
         st["ctf_windows"] = int((fit.profile or {}).get("lead", 0))     # its decoy-tested ring windows (ctf_warning)
+        if getattr(fit, "band_hi", None):                  # fitted with the finer band (phase_fit_finer)
+            st["ctf_band_hi_a"] = round(float(fit.band_hi), 3)
+    if getattr(fit, "phase_source", None):
+        st["phase_shift_source"] = fit.phase_source
+    if getattr(fit, "phase_test", None):
+        st["ctf_phase_test"] = fit.phase_test
     if getattr(fit, "phase_probe", None):            # a failed plain fit refitted with a phase shift (phase_probe)
         st["ctf_phase_probe"] = fit.phase_probe
-    warn = ctf_warning(fit)
+    kind, warn = ctf_warning_kind(fit)
     if warn:                                         # too few Thon rings: kept, marked (Curate min_ctf_rings)
         st["ctf_warning"] = warn
+    if kind == "phase_unresolved":                   # a plate's shift and defocus not resolved: kept, marked
+        st["ctf_phase_unresolved"] = True
     if fit.failed:                                   # an untrusted CTF fit (ctf_fit_failed): flagged on the page
         st["ctf_failed"] = fit.failed
         st["ctf_failed_code"] = ctf_failed_code(fit.failed)
@@ -1012,8 +1143,12 @@ def process_movie_motion(project: Project, job: Job, movie_id: int, frames: np.n
     g = given_ctf(project, job, movie_id)
     if g is not None:                                # imported micrographs: where the CTF came from, its phase shift
         stats.update(ctf_source=job.params.get("ctf_source"), source_name=g.get("source_name"),
-                     **({"source_uid": g["source_uid"]} if g.get("source_uid") is not None else {}),
-                     **({"phase_shift_deg": g["phase_shift_deg"]} if g.get("phase_shift_deg") else {}))
+                     **({"source_uid": g["source_uid"]} if g.get("source_uid") is not None else {}))
+        ph = g.get("phase_shift_deg")
+        if ph is not None:
+            stats["phase_shift_deg"] = ph
+            stats["phase_shift_source"] = {"relion": "relion_star", "cryosparc": "cryosparc_cs"}.get(
+                stats["ctf_source"], "import")
     _mem.clear()
     _mem[movie_id] = (mic.sum_dw, mic.apix, fit)
     _mem_regions.clear()
@@ -1059,14 +1194,10 @@ def process_movie_motion(project: Project, job: Job, movie_id: int, frames: np.n
             json.dump(st, fh)
         pathmap.replace(tmp, stats_path)
         project.add_micrograph(job, movie_id, mpath, m_apix, shape, fit, meta=stats)
-        curate.forget_pending(job.id, movie_id)      # (after the commit: a reader takes the pending rows first)
-    with _lock:                                      # (the oldest half: another worker's movie keeps its entry)
-        if len(_mem_ctf) > 4096:
-            for k in list(_mem_ctf)[:2048]:
-                _mem_ctf.pop(k, None)
-    _mem_ctf[_phase_key(job.root, job.id, movie_id)] = (fit.defocus_u, fit.defocus_v, fit.angle, fit.patch)
-    _note_phase(job, movie_id, fit)
-    curate.note_pending(job.id, movie_id, mv["stem"], fit, stats)   # a Curate job / the panel's limits judge it now,
+        _ctf_committed(job, movie_id)
+        curate.forget_pending(job, movie_id)      # (after the commit: a reader takes the pending rows first)
+    _note_ctf(job, movie_id, fit)
+    curate.note_pending(job, movie_id, mv["stem"], fit, stats)   # a Curate job / the panel's limits judge it now,
     _mem_write.clear()                                              # not after the I/O thread has written it
     fut = _io(io, write)
     if fut is not None:
@@ -1161,14 +1292,10 @@ def process_movie_refit(project: Project, job: Job, mv: dict, frames: np.ndarray
             json.dump(out, fh)
         pathmap.replace(tmp, stats_path)
         project.add_micrograph(job, movie_id, mpath, m_apix, shape, fit, meta=stats)
-        curate.forget_pending(job.id, movie_id)      # (after the commit: a reader takes the pending rows first)
-    with _lock:                                      # (the oldest half: another worker's movie keeps its entry)
-        if len(_mem_ctf) > 4096:
-            for k in list(_mem_ctf)[:2048]:
-                _mem_ctf.pop(k, None)
-    _mem_ctf[_phase_key(job.root, job.id, movie_id)] = (fit.defocus_u, fit.defocus_v, fit.angle, fit.patch)
-    _note_phase(job, movie_id, fit)
-    curate.note_pending(job.id, movie_id, mv["stem"], fit, stats)
+        _ctf_committed(job, movie_id)
+        curate.forget_pending(job, movie_id)      # (after the commit: a reader takes the pending rows first)
+    _note_ctf(job, movie_id, fit)
+    curate.note_pending(job, movie_id, mv["stem"], fit, stats)
     _mem_write.clear()
     fut = _io(io, write)
     if fut is not None:
@@ -1270,7 +1397,11 @@ def process_movie_pick(project: Project, job: Job, movie_id: int, log=print,
             from .regionview import ice_values
             cols["region"] = ice_values(rm.compact(), c.xy_a, 0.5 * s.diameter_a).astype(np.float32)
         else:
-            cols["region"] = rm.ice_margin(c.xy_a, 0.5 * s.diameter_a)
+            from . import junkpicks as jp              # P(ice), 0 on a crystal, an edge or the carbon film
+            t0 = s.threshold if s.threshold is not None else c.default_threshold
+            above = c.score >= (pk.auto_threshold(c.score[ok]) if t0 is None and ok.any() else t0 if t0 is not None else 0.0)
+            cols["region"] = jp.region_column(rm, img, apix, c.xy_a, c.score, ok & above, s.diameter_a, s.dark,
+                                                on_carbon=s.pick_on_carbon)
         ok &= cols["region"] >= s.region_min
         save_regions(job.per_movie("Regions", project.movie(movie_id), ".npz"), rm.compact())
     keep = np.zeros(len(c.score), bool)
@@ -1489,18 +1620,16 @@ def _write_picks(project: Project, job: Job, movie_id: int, cols: dict, keep: np
 _ctf_cache: dict = {}      # (project root, MotionCtf job id) -> movie id -> (du, dv, angle, patch)
 
 
-def _local_ctf(project: Project, mic_job: Job, movie_id: int, xy: np.ndarray) -> dict:
+def _local_ctf(project: Project, mic_job: Job, movie_id: int, xy: np.ndarray, fit=None) -> dict:
     """Per-particle defocus columns at positions xy (A) when the MotionCtf job can apply local defocus (patch_ctf
     "auto" / "apply"): the micrograph's defocus plus its plane where it was applied - or, steeper than MAX_TILT_DEG,
     believed on a tilted collection (steep_planes "tilted": tilt_verdict, pp.steep_believed) - else plus 0 (every
     micrograph of the job gets the columns, so the table's columns stay the same). {} for jobs that never apply it."""
     if mic_job.params.get("patch_ctf", "off") not in ("auto", "apply"):
         return {}
-    got = _mem_ctf.get(_phase_key(project.root, mic_job.id, movie_id))
-    if got is None:                                  # (else fitted in this run: its catalog row may not be written yet)
-        with _lock:                                  # (several GPU workers: one fills the cache)
-            got = _ctf_rows(project, mic_job, movie_id)[movie_id]
-    du, dv, an, pz = got
+    if fit is None:
+        fit = _measurement(project, mic_job, movie_id)
+    du, dv, an, pz = fit.defocus_u, fit.defocus_v, fit.angle, fit.patch
     if pz and not pz.get("applied") and pp.steep_believed(pz, tilt_verdict(project, mic_job)):
         pz = dict(pz, applied=True)
     return _ctf_columns(du, dv, an, pz, xy)
@@ -1695,7 +1824,7 @@ def _own_ctf(project: Project, job: Job) -> dict | None:
         return out
 
 
-def _refocus_ctf(project: Project, job: Job, p: dict, movie_id: int, xy: np.ndarray, uid=None):
+def _refocus_ctf(project: Project, job: Job, p: dict, movie_id: int, xy: np.ndarray, uid=None, fit=None):
     """(CTF rows (n, 6) a refocused extraction multiplies the particles at xy by, columns its table gets for them), or
     None without refocus. One CTF for both: each particle's own (ctf_from: _own_ctf, by uid) where it has one, else the
     MotionCtf job's - local-defocus columns where it applies them, else the micrograph's, a phase plate's phase shift.
@@ -1707,16 +1836,14 @@ def _refocus_ctf(project: Project, job: Job, p: dict, movie_id: int, xy: np.ndar
         return None
     mic_job = project.job(p["micrographs"])
     n = len(xy)
-    c = _local_ctf(project, mic_job, movie_id, xy)
+    if fit is None:
+        fit = _measurement(project, mic_job, movie_id)
+    c = _local_ctf(project, mic_job, movie_id, xy, fit)
     if not c:
-        got = _mem_ctf.get(_phase_key(project.root, mic_job.id, movie_id))
-        if got is None:
-            with _lock:
-                got = _ctf_rows(project, mic_job, movie_id)[movie_id]
-        c = _ctf_columns(got[0], got[1], got[2], None, xy)
+        c = _ctf_columns(fit.defocus_u, fit.defocus_v, fit.angle, None, xy)
     rows = np.zeros((n, 6), np.float64)
     rows[:, 0], rows[:, 1], rows[:, 2], rows[:, 5] = c["defocus_u"], c["defocus_v"], c["defocus_angle"], 1.0
-    ph = _phase_columns(project, mic_job, movie_id, n)
+    ph = _phase_columns(project, mic_job, movie_id, n, fit)
     if ph:
         rows[:, 3] = ph["phase_shift"]
     own = _own_ctf(project, job)
@@ -1763,16 +1890,33 @@ def _ctf_table(project: Project, mic_job: Job) -> dict:
     return rows
 
 
-def _ctf_rows(project: Project, mic_job: Job, movie_id: int) -> dict:
-    if _ck(project, mic_job) not in _ctf_cache:
-        _ctf_cache.clear()
-        _ctf_table(project, mic_job)
-    rows = _ctf_cache[_ck(project, mic_job)]
-    if movie_id not in rows:                         # a micrograph processed after the cache was filled: read again
-        rows = _ctf_table(project, mic_job)
-        if movie_id not in rows:
-            raise RuntimeError(f"{mic_job.name} has no CTF for movie {movie_id}")
-    return rows
+def _measurement(project: Project, mic_job: Job, movie_id: int):
+    """One pending fit or one indexed catalog read. The collection tilt cache can be older."""
+    key = _phase_key(project.root, mic_job.id, movie_id)
+    with _lock:
+        if key in _mem_ctf:
+            du, dv, angle, patch = _mem_ctf[key]
+            return pp.CTFFit(du, dv, angle, None, 0., {}, patch=patch, phase_shift=_mem_phase.get(key))
+    return _row_ctf(project.micrograph(mic_job, movie_id))
+
+
+def _note_ctf(job, movie_id, fit):
+    key = _phase_key(job.root, job.id, movie_id)
+    with _lock:
+        _mem_ctf[key] = (fit.defocus_u, fit.defocus_v, fit.angle, fit.patch)
+        _note_phase(job, movie_id, fit)
+
+
+def _ctf_committed(job, movie_id):
+    key = _phase_key(job.root, job.id, movie_id)
+    with _lock:
+        got = _mem_ctf.pop(key, None)
+        _mem_phase.pop(key, None)
+        rows = _ctf_cache.get(key[:2])
+        if rows is not None and got is not None:
+            if key[2] in rows:
+                _tilt_cache.pop(key[:2], None)
+            rows[key[2]] = got
 
 
 def _ctf_columns(du, dv, an, pz, xy: np.ndarray) -> dict:
@@ -1791,47 +1935,43 @@ def _phase_key(root: str, job_id: int, movie_id: int) -> tuple:
 
 
 def _note_phase(job: Job, movie_id: int, fit) -> None:
-    """Keep a phase plate's fitted shift for an extraction that reaches the micrograph before its catalog row."""
-    ph = getattr(fit, "phase_shift", None)
-    if ph is None:
-        return
+    """Bridge the interval before the I/O thread commits this row, including a plain refit."""
     with _lock:
-        if len(_mem_phase) > 4096:
-            for k in list(_mem_phase)[:2048]:
-                _mem_phase.pop(k, None)
-        _mem_phase[_phase_key(job.root, job.id, movie_id)] = float(ph)
+        _mem_phase[_phase_key(job.root, job.id, movie_id)] = fit.phase_shift
+
+
+def _catalog_phase(project: Project, mic_job: Job, movie_id: int) -> float | None:
+    """A pending measurement or the current catalog value. A committed zero differs from no measurement.
+    Use one indexed lookup, since another worker can replace an existing row at any time."""
+    key = _phase_key(project.root, mic_job.id, movie_id)
+    with _lock:
+        if key in _mem_phase:
+            return _mem_phase[key]
+    try:
+        row = project.micrograph(mic_job, movie_id)
+    except KeyError:
+        return None
+    return _measured_phase(json.loads(row["meta"] or "{}"))
 
 
 def fitted_phase(project: Project, mic_job: Job, movie_id: int) -> float:
-    """The phase shift (deg) a MotionCtf job with phase_plate fit fitted on one micrograph (Stats / catalog meta
-    phase_shift_deg; 0 when it has none: a micrograph without a CTF fit)."""
-    got = _mem_phase.get(_phase_key(project.root, mic_job.id, movie_id))
-    if got is not None:
-        return got
-    key = _ck(project, mic_job)
-    with _lock:
-        rows = _phase_cache.get(key)
-        if rows is None or int(movie_id) not in rows:
-            if len(_phase_cache) > 8:
-                _phase_cache.clear()
-            mi = project.micrographs(mic_job)
-            rows = _phase_cache[key] = {int(r.movie_id): (json.loads(r.meta or "{}") or {}).get("phase_shift_deg")
-                                        for r in mi.itertuples()}
-    v = rows.get(int(movie_id))
-    return 0.0 if v is None else float(v)
+    """Phase shift in degrees for the CTF, zero in the absence of a measurement."""
+    return float(_catalog_phase(project, mic_job, movie_id) or 0.0)
 
 
-def _phase_columns(project: Project, mic_job: Job, movie_id: int, n: int) -> dict:
-    """The column phase_shift (deg, a phase plate's; export.py writes it as rlnPhaseShift / ctf/phase_shift_rad, every
-    particle reader takes it from there) for micrographs whose CTF has one: imported with one (ImportMicrographs from a
-    cryoSPARC / RELION phase-plate set: MotionCtf params phase_shift), or fitted (MotionCtf phase_plate fit: each
-    micrograph's own shift, fitted_phase); {} for every other job. Every micrograph of such a job gets it."""
-    if mic_job.params.get("phase_shift"):
-        g = given_ctf(project, mic_job, movie_id) or {}
-        return dict(phase_shift=np.full(n, float(g.get("phase_shift_deg") or 0.0), np.float32))
-    if phase_range(mic_job.params) is not None:
-        return dict(phase_shift=np.full(n, fitted_phase(project, mic_job, movie_id), np.float32))
-    return {}
+def _phase_columns(project: Project, mic_job: Job, movie_id: int, n: int, fit=None) -> dict:
+    """Extract's phase in degrees. Leave the schema unchanged on a plain auto/off stream.
+    In mixed streams, ctf_extra supplies zero for rows missing the optional column."""
+    mode = phase_mode(mic_job.params)
+    if given_phase(mic_job.params) and not mic_job.params.get("catalog_phase"):
+        ph = fit.phase_shift if fit is not None else _measured_phase(given_ctf(project, mic_job, movie_id))
+    elif mic_job.params.get("catalog_phase") or (mode != "off" and ctf_mode(mic_job.params) != "none"):
+        ph = fit.phase_shift if fit is not None else _catalog_phase(project, mic_job, movie_id)
+        if ph is None and mode == "auto":
+            return {}
+    else:
+        return {}
+    return dict(phase_shift=np.full(n, float(ph or 0.0), np.float32))
 
 
 def extract_junk_mode(project: Project, job: Job) -> str:
@@ -2038,7 +2178,8 @@ def process_movie_extract(project: Project, job: Job, movie_id: int, io: ThreadP
         return None
     p = job.params
     pick_job_ = project.job(p["picks"])
-    img, apix, ctf = _load_mic(project, project.job(p["micrographs"]), movie_id)
+    mc = project.job(p["micrographs"])
+    img, apix, ctf = _load_mic(project, mc, movie_id)
     if p.get("membrane_subtract"):                   # the membranes' own image out first (membranes2d)
         img = _membrane_subtracted(project, job, pick_job_, movie_id, img, apix, ctf)
     out_apix = p["out_apix"]
@@ -2052,12 +2193,11 @@ def process_movie_extract(project: Project, job: Job, movie_id: int, io: ThreadP
         if movie_id not in rc:
             imgs = np.zeros((0, p["box"], p["box"]), np.float32)
             some = next(iter(rc.values()), None)
-            cols = dict(score=np.zeros(0), **_local_ctf(project, project.job(p["micrographs"]), movie_id,
-                                                        np.zeros((0, 2))),
-                        **_phase_columns(project, project.job(p["micrographs"]), movie_id, 0),
+            cols = dict(score=np.zeros(0), **_local_ctf(project, mc, movie_id, np.zeros((0, 2)), ctf),
+                        **_phase_columns(project, mc, movie_id, 0, ctf),
                         **{c: np.zeros(0) for c in (some[4] if some else {})},
                         **_junk(project, job, movie_id, img, apix, np.zeros((0, 2)))[1])
-            cols.update((_refocus_ctf(project, job, p, movie_id, np.zeros((0, 2)), np.zeros(0, np.int64)) or (None, {}))[1])
+            cols.update((_refocus_ctf(project, job, p, movie_id, np.zeros((0, 2)), np.zeros(0, np.int64), fit=ctf) or (None, {}))[1])
             _io(io, project.add_particles, job, movie_id, np.zeros((0, 2)), imgs, out_apix, dtype=p["dtype"],
                 uid=np.zeros(0, np.int64), pick_xy_a=np.zeros((0, 2)), columns=cols)
             return dict(particles=0)
@@ -2075,12 +2215,12 @@ def process_movie_extract(project: Project, job: Job, movie_id: int, io: ThreadP
             k[i] = unique_points([xy[i], pick[i]], np.zeros(len(i)), score[i], d,
                                  group=None if g is None else np.asarray(g)[i], tie=uid[i], depth=dz)
         ice, jcols = _junk(project, job, movie_id, img, apix, xy[k])
-        rf = _refocus_ctf(project, job, p, movie_id, xy[k], uid[k])     # (refocus: one CTF for pixels and table)
+        rf = _refocus_ctf(project, job, p, movie_id, xy[k], uid[k], fit=ctf)     # (refocus: one CTF for pixels and table)
         imgs = pk.extract(img, apix, xy[k], p["box"], out_apix=out_apix if out_apix > apix * 1.001 else None,
                           dark=resolve_dark(p["dark"], picks_dark(project, pick_job_)) if not isinstance(p["dark"], bool) else p["dark"],
                           diameter_a=pick_job_.params["diameter_a"], ice=ice, refocus=_refocus_arg(project, job, p, rf))
-        cols = dict(score=score[k], **_local_ctf(project, project.job(p["micrographs"]), movie_id, xy[k]),
-                    **_phase_columns(project, project.job(p["micrographs"]), movie_id, int(k.sum())), **jcols)
+        cols = dict(score=score[k], **_local_ctf(project, mc, movie_id, xy[k], ctf),
+                    **_phase_columns(project, mc, movie_id, int(k.sum()), ctf), **jcols)
         cols.update(rf[1] if rf is not None else {})
         if "psi_prior_deg" in extra:
             from . import filament as fl
@@ -2104,13 +2244,13 @@ def process_movie_extract(project: Project, job: Job, movie_id: int, io: ThreadP
         k &= np.isin(uid, sel)
     k = _extract_unique(project, job, pick_job_, z["xy_a"], z.get("score"), k, z.get("filament_id"))
     ice, jcols = _junk(project, job, movie_id, img, apix, z["xy_a"][k])
-    rf = _refocus_ctf(project, job, p, movie_id, z["xy_a"][k])        # (select: the Select job's particles' own CTF)
+    rf = _refocus_ctf(project, job, p, movie_id, z["xy_a"][k], fit=ctf)        # (select: the Select job's particles' own CTF)
     imgs = pk.extract(img, apix, z["xy_a"][k], p["box"], out_apix=out_apix if out_apix > apix * 1.001 else None,
                       dark=resolve_dark(p["dark"], picks_dark(project, pick_job_)) if not isinstance(p["dark"], bool) else p["dark"],
                       diameter_a=pick_job_.params["diameter_a"], ice=ice, refocus=_refocus_arg(project, job, p, rf))
     cols = dict(score=z["score"][k], local_std=z["local_std"][k],
-                **_local_ctf(project, project.job(p["micrographs"]), movie_id, z["xy_a"][k]),
-                **_phase_columns(project, project.job(p["micrographs"]), movie_id, int(k.sum())), **jcols)
+                **_local_ctf(project, mc, movie_id, z["xy_a"][k], ctf),
+                **_phase_columns(project, mc, movie_id, int(k.sum()), ctf), **jcols)
     cols.update(rf[1] if rf is not None else {})
     cols.update({c: z[c][k] for c in MEMBRANE_COLUMNS if c in z})
     from .tm2d import STAT_COLUMNS                   # TemplateMatch picks: the search's statistics at each pick (the

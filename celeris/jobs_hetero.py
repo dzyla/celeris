@@ -44,11 +44,13 @@ class HeteroRefineSettings(RefineCore):
     # act in the per-class refinement after the classification (class_refine_iters); without it they are refused
     # when the job is made (hetero_refine_job). The Ewald correction: its sign test and per-class maps are not written.
     UNSUPPORTED: ClassVar[dict] = {"ewald": "not with several classes"}
-    VERSION: ClassVar[int] = 6      # 2: search_new (older jobs: off, as they ran - migrate)
+    VERSION: ClassVar[int] = 7      # 2: search_new (older jobs: off, as they ran - migrate)
                                     # 6: start (older jobs: "references", as they ran)
                                     # 3: min_step_deg "auto" (older jobs without it: 0.5, as they ran)
                                     # 4: particle_weights (older jobs: off, as they ran)
                                     # 5: particle_weights_from_a 8 -> 4 A (older jobs: 8, as they were made)
+                                    # 7: within-half ref_denmod (refdenmod: the estimator that combined each half against the other is gone; jobs made
+                                    # before run the within-half one and say so in their summary, ref_denmod_note)
     class_refine_iters: int = 0     # after the classification: each class (not a decoy, at least CLASS_REFINE_MIN
                                     # particles) refined alone for this many iterations from its own poses and half
                                     # maps, at its own resolution (in the classification every class aligns at the worst
@@ -82,7 +84,8 @@ class HeteroRefineSettings(RefineCore):
     search_new: bool = False        # particles of the particles job without any pose in the poses job join (zero pose
                                     # and shift; the global search gives them their poses: needs global_search), as
                                     # Refine3D's. Set True when made on an InitialModel that drew max_particles of its
-                                    # input at random, unless given (jobinputs.make_drawn / apply)
+                                    # input at random, unless given (jobinputs.make_drawn / apply); limited as
+                                    # Refine3D's (jobinputs.model_input_scope)
 
     @classmethod
     def migrate(cls, params: dict, from_version: int) -> dict:
@@ -196,6 +199,8 @@ CLASS_REFINE_MIN = 2000     # HeteroRefine class_refine_iters: classes with fewe
 
 def check_hetero_refine(s) -> None:
     """HeteroRefine's settings-only refusals that need no references (hetero_refine_job; an edit in place)."""
+    from .jobs_refine3d import regulariser_refusal
+    regulariser_refusal(s)
     if not float(getattr(s, "start_res_a", 8.0) or 0) > 0:
         raise ValueError("start_res_a: the start classification's resolution (A), above 0")
     if (float(s.prior_deg or 0) > 0 or float(s.prior_a or 0) > 0) and s.global_search:
@@ -1548,6 +1553,7 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
         log(f"[hetero] final classes ({'refined' if poses_used == 'refined' else 'input'} poses): "
             f"{final_info['changed']} particles changed class, per class {torch.bincount(z.cpu(), minlength=K).tolist()}")
     class_refined = []
+    rdm_hist, rdm_note = [], None           # ref_denmod in the per-class refinements: its record (per class) and note
     if int(s.class_refine_iters) > 0:
         # each class alone, through the same core as Refine3D (refinecore.engine_args, now with the one-model
         # arguments): from its members' poses and its own half maps, each half set staying in its half
@@ -1565,6 +1571,11 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
                 continue
             ca = engine_args(s, src=src, img=np.asarray(img)[m.numpy()], log=log, limit_tilt=vlim or 0.0)
             ca.update(n_iter=int(s.class_refine_iters), iter_stats=False)
+            if ca.get("ref_prior") is not None and rdm_note is None:
+                from .refdenmod import old_job_note
+                rdm_note = old_job_note(job) or ""
+                if rdm_note:
+                    log(f"[hetero] {rdm_note}")
             before = rep[k]
             log(f"[hetero] class {k + 1}: {len(m)} particles refined alone, {s.class_refine_iters} iterations")
             mk, Ak, tk, _, fk, rk, vk = ab.refine_particles(
@@ -1572,6 +1583,8 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
                 res_start=float(res[k]) if res[k] == res[k] else s.res_start_a, box=b, half=hk,
                 solvent_mask=sm[k] if isinstance(sm, (list, tuple)) else sm, log=log)
             A[m], t[m] = Ak.to(A.device), tk.to(t.device)
+            if ca.get("ref_prior") is not None:             # its density-modified references, labelled by class
+                rdm_hist += [dict(r_, cls=k + 1) for r_ in ca["ref_prior"].history]
             maps[k], hv[k], fscs[k], res[k] = mk[0], vk[0], fk[0], rk[0]
             from_c3d[k] = False
             rep[k] = ab.refine_particles.last_res_reported[0]
@@ -1848,6 +1861,13 @@ def run_hetero_refine(project: Project, job, log=print) -> dict:
     # job's record is the least favourable class's. The class table holds them, so class_summary's copy is updated too
     if class_refined:
         summ["class_refinement"] = class_refined
+    if rdm_hist:
+        summ["ref_denmod"] = rdm_hist
+    if rdm_note:
+        summ["ref_denmod_note"] = rdm_note
+    from .jobspec import retired_note
+    if retired_note(job):                       # (a removed setting value: what ran instead)
+        summ["retired_note"] = retired_note(job)
     shared_ = [(vl.align_limit_a(box_a, res_start, b), "every class's halves started from one map")] + (
         [(g_res, "global search of both halves against one map")]
         if searched_ and hels is None else []) + run_shared_

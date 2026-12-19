@@ -75,7 +75,6 @@ and the rest.
 1. Load the particles at their poses (and local per-image shifts) from the refinement; working box with Nyquist a
    little beyond `res_a`.
 2. The first classes (`init`). The default, *random*, assigns each particle to a random class using `seed`.
-   Jobs retain their saved start. Jobs stored without `init` use *random*.
    The *variability* option first finds the main directions of variability as in [[class3d]], with
    $\min(K - 1, 4)$ components from a power
    iteration (3 passes) on the debiased second-moment operator of the whitened residuals against the consensus map,
@@ -83,10 +82,37 @@ and the rest.
    section Subtomogram particles; the moment fit's steps are left out). The posterior means $E[z_p]$ and variances
    $s_p^2$ become least-squares coordinates $E[z_p] / (1 - s_p^2)$ with noise variance $s_p^2 / (1 - s_p^2)$, cut into
    $K$ classes by a Gaussian mixture whose rows carry that noise and whose classes share one spread (the mixture of
-   [[class3d]]); a class with fewer than max(20, 1 %) of the particles, or half of that in a half set, takes the
-   particles nearest its centre.
+   [[class3d]]); a class with fewer than max(20, 1 %) of the particles (at most $N / 2K$ of the $N$ particles), or
+   half of that in a half set, takes the particles nearest its centre.
+3. Iterate: reconstruct the $K$ maps from the posteriors, compute every particle's $\ell_{pk}$, the new posteriors and
+   $\sigma^2$. A class that falls below max(20, 0.5 %) of the particles is refilled with a random half of the largest.
+   Stop when fewer than 0.2 % of the particles change class (from the fifth iteration on), or after `n_iter`; the
+   last scored posteriors are kept, with no refill after them.
+4. Each class's half maps from the particles whose most likely class it is, at the full box, and their corrected FSC
+   in the mask.
+5. `check_halves`: each half set is classified alone, from its own start (random, or its own variability start), and each half's class maps minus
+   their weighted mean are correlated with the other half's in the mask (classes matched by the Hungarian assignment;
+   a class difference with r of at least 0.3 counts as reproduced, and the job warns when fewer than two do). Classes are kept in one
+   map of both halves while they are made, so their FSC does not test them: with sharp posteriors any first partition
+   freezes, because each particle sits in the class reference it is compared with. A split of one population by noise
+   gives classes that differ, with posteriors near 1, but the differences of the two halves' classes do not
+   correlate. On simulated tilt series (121 particles, two states, one with an extra domain): r = 0.87 for both
+   classes; one state split in two: r = 0.00, and the job warns.
 
-The start matters at low signal. On simulated tilt series (121 particles × 31 tilts at 6 Å per pixel, the particles
+By default the poses stay fixed, because the classes are meant to separate states at the refinement's alignment.
+With `local_step_deg` above 0, each particle's pose is also searched under every class from the third iteration on (the
+first references of a random start are mixtures of the states): TomoRefine3D's local grid of in-plane and out-of-plane
+turns of that step about the class's current pose, times 3 × 3 × 3 origins spaced by the working pixel times
+max(0.5, step / 3), origins within `local_offset_a` of the refinement's. The class's score $\ell_{pk}$ is that of its best candidate, each class keeps its own pose of each
+particle, and the class maps are reconstructed at those poses; the poses written are those of each particle's most
+likely class. Each half set's particles are searched against class maps made from that half set's particles alone: the
+poses go into the classes' half maps and their FSC, and references pooled from both halves would let one half's noise
+steer the other's alignment. The class scores at fixed poses use the maps of both halves. With `n_iter` at or below 2
+the search would never start, and such a job is refused. On simulated tilt series (121 particles, two states, poses off by 4° and 4 Å, CPU) the classes were
+recovered as at fixed poses (all particles right), the median angle error fell from 4.0° to 1.6° and the position
+error from 4.0 to 2.1 Å, each half set searched against its own class maps.
+
+The start (step 2) matters at low signal. On simulated tilt series (121 particles × 31 tilts at 6 Å per pixel, the particles
 at their true poses, 2 classes compared to 15 Å; three simulations × three class seeds = 9 runs per cell; noise as a
 multiple of the projections' standard deviation per pixel; CPU), the share of particles in the right class (mean of
 the 9 runs) and the runs whose two class differences came back in both half sets:
@@ -112,32 +138,6 @@ and its difference recurs in both half sets (r 0.94 – 0.95). With *variability
 particles in one component. The third class held 223 or 38 particles and did not reproduce. Each match paired
 a class of under 2 % of one half with one of over 40 % of the other. With the half-set check, *variability* took
 about twice as long as *random* (136 – 161 s against 80 – 83 s per job, including 30 – 44 s for the variability start).
-
-3. Iterate: reconstruct the $K$ maps from the posteriors, compute every particle's $\ell_{pk}$, the new posteriors and
-   $\sigma^2$. A class that falls below max(20, 0.5 %) of the particles is refilled with a random half of the largest.
-   Stop when fewer than 0.2 % of the particles change class, or after `n_iter`.
-4. Each class's half maps from the particles whose most likely class it is, at the full box, and their corrected FSC
-   in the mask.
-5. `check_halves`: each half set is classified alone, from its own start (random, or its own variability start), and each half's class maps minus its
-   mean are correlated with the other half's (classes matched by the Hungarian assignment). Classes are kept in one
-   map of both halves while they are made, so their FSC does not test them: with sharp posteriors any first partition
-   freezes, because each particle sits in the class reference it is compared with. A split of one population by noise
-   gives classes that differ, with posteriors near 1, but the differences of the two halves' classes do not
-   correlate. On simulated tilt series (121 particles, two states, one with an extra domain): r = 0.87 for both
-   classes; one state split in two: r = 0.00, and the job warns.
-
-By default the poses stay fixed, because the classes are meant to separate states at the refinement's alignment.
-With `local_step_deg` above 0, each particle's pose is also searched under every class from the third iteration on (the
-first references of a random start are mixtures of the states): TomoRefine3D's local grid of in-plane and out-of-plane
-turns of that step about the class's current pose, times 3 × 3 × 3 origins, origins within `local_offset_a` of the
-refinement's. The class's score $\ell_{pk}$ is that of its best candidate, each class keeps its own pose of each
-particle, and the class maps are reconstructed at those poses; the poses written are those of each particle's most
-likely class. Each half set's particles are searched against class maps made from that half set's particles alone: the
-poses go into the classes' half maps and their FSC, and references pooled from both halves would let one half's noise
-steer the other's alignment. The class scores at fixed poses use the maps of both halves. With `n_iter` at or below 2
-the search would never start, and such a job is refused. On simulated tilt series (121 particles, two states, poses off by 4° and 4 Å, CPU) the classes were
-recovered as at fixed poses (all particles right), the median angle error fell from 4.0° to 1.6° and the position
-error from 4.0 to 2.1 Å, each half set searched against its own class maps.
 
 ## In the code
 
@@ -175,6 +175,13 @@ a class whose difference does not come back (r below 0.3), or with no pair tied 
 state, however different its map looks. A junk class is usually small, featureless and of poor resolution; refine the good classes
 again from their own poses.
 
+Each class has its map (`classNN_map.mrc` in the mask, `classNN_map_nomask.mrc`), its unfiltered half maps and its
+FSC; `map.mrc` is the largest class. The particle table carries each particle's class and its largest posterior. The
+summary records the start (`init`, with `variability_start` for the variability start), the resolution compared
+(`res_compared_a`), the iterations (`class_history`: class sizes, share that changed class, median largest posterior)
+and, with a local search, how far the poses moved (`local_search`: median and 90th percentile of the angle, median
+origin shift).
+
 ## Pitfalls
 
 - **Classes of noise.** A class whose difference does not come back in the two half sets (reproducibility below 0.3) is
@@ -183,6 +190,8 @@ again from their own poses.
   default or coarser.
 - **A heterogeneous region diluted by the whole particle.** A focus mask (`mask`) on the part that varies compares only
   that part.
+- **Per-particle scales of the refinement.** The classes count every particle once; a refinement's per-particle
+  scales or weights are not applied, and the log says so.
 
 ## References
 

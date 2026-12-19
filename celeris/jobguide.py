@@ -331,7 +331,9 @@ WHEN: dict[str, dict] = {
         "A difference of a few hundredths of an Å is unconfirmed until the map-model FSC or a second seed agrees (the "
         "corrected FSC averages 4 phase-randomisation draws; with one, the crossing moved 0.05-0.09 Å with the seed). "
         "Fix `pad` when comparing runs (pad 0 falls to 1 on a busy GPU). "
-        "Low cFAR is preferred orientation: more particles of the same views do not fix it."),
+        "Low cFAR is preferred orientation: more particles of the same views do not fix it. "
+        "`ref_denmod` modifies each half from its own data (the earlier estimator that combined a half with the other "
+        "half's map is retired); an older job says so in its summary when it is run again."),
     "HeteroRefine": W(
         "Junk or several conformations should be separated with refined poses: preset **Clean with decoys (junk "
         "removal)** or **Separate conformations**.",
@@ -360,7 +362,8 @@ WHEN: dict[str, dict] = {
         "`reproducibility` (from `check_halves`), the class table and maps; then a Select and a refinement of the "
         "chosen class from another reference or without poses before reporting its resolution.",
         "Equal sizes and confident posteriors do not show a real split: the halves' `reproducibility` is the "
-        "evidence, and a low value is not proof of noise. A "
+        "evidence, and a low value is not proof of noise. With `relax_sym` the half-set check is not run (classes can "
+        "sit in different symmetry frames): the job says reproducibility is not assessed. A "
         "difference confined to one region may not separate over the whole particle: classify that region with a "
         "focus mask. Class FSCs are selection-biased (`validation` unknown)."),
     "LocalRefine": W(

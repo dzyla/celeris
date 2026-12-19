@@ -219,7 +219,7 @@ def run_exportpicks(project: Project, job, log=print) -> dict:
                          + " - cryoSPARC matches them to the exposures you connect by file name")
         log(f"[export] cryoSPARC: {len(t):,} picks on {len(used):,} micrographs: {res['cs_star']}")
     if s.format in ("relion", "both"):
-        from .export import _group_optics
+        from .export import _group_optics, _micrograph_phase
         rel_names = names
         src = [json.loads(m or "{}").get("source_name") for m in used["meta"]]
         from_relion = mc.params.get("ctf_source") == "relion" and all(src) and s.micrograph_names == "auto"
@@ -242,8 +242,7 @@ def run_exportpicks(project: Project, job, log=print) -> dict:
                         rlnDefocusAngle=used["defocus_angle"].to_numpy(),
                         rlnCtfFigureOfMerit=[m.get("ctf_score") or 0 for m in meta],
                         rlnCtfMaxResolution=used["ctf_fit_res"].to_numpy())
-            if any(m.get("phase_shift_deg") for m in meta):
-                base["rlnPhaseShift"] = [m.get("phase_shift_deg") or 0.0 for m in meta]
+            base.update(_micrograph_phase(meta))
         res["mics_star"] = _star(os.path.join(out, "micrographs_ctf.star"), {"optics": opt,
                                                                                "micrographs": pd.DataFrame(base)})
         cdir = os.path.join(out, "coords")

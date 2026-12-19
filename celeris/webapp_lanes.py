@@ -48,7 +48,9 @@ def add_routes(app, *, _bad_request, _batched, _check_rev, _guard_change, _kick,
             n_g = _n_queue_gpus()
         with _step("per_gpu"):
             per = machine_jobs_per_gpu(int(proj_state.get("jobs_per_gpu", 1)))
-        return dict(qs, auto_select=bool(s_ and s_.auto_select), jobs_per_gpu=per, n_gpus=n_g, live=live)
+        from .lanes import user_clusters                # no GPU here and cluster lanes: GPU jobs wait (scheduler.claim_job)
+        return dict(qs, auto_select=bool(s_ and s_.auto_select), jobs_per_gpu=per, n_gpus=n_g, live=live,
+                    **({"no_gpu": True} if not n_g and user_clusters() else {}))
 
     n_gpus_at = []                                   # [(time.monotonic(), count)]
 
@@ -183,8 +185,10 @@ def add_routes(app, *, _bad_request, _batched, _check_rev, _guard_change, _kick,
         for g in gl:
             g["jobs"] = int(use.get(g["index"], 0))
         from .scheduler import machine_jobs_per_gpu
+        from .lanes import user_clusters                # no GPU here and cluster lanes: GPU jobs wait (scheduler.claim_job)
         return dict(gpus=gl, n_gpus=n, kind=gpu_.machine_kind(), jobs_per_gpu=machine_jobs_per_gpu(int(proj_state.get("jobs_per_gpu", 1))),
-                    visible=os.environ.get("CUDA_VISIBLE_DEVICES"), host=socket.gethostname(), locks=_ledger_view())
+                    visible=os.environ.get("CUDA_VISIBLE_DEVICES"), host=socket.gethostname(), locks=_ledger_view(),
+                    **({"no_gpu": True} if not pool and user_clusters() else {}))
 
     monitor_state, monitor_lock = {}, threading.Lock()
 

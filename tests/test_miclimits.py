@@ -9,8 +9,10 @@ micrographs kept / left out by hand go into the Curate job "Review with these li
 with them. The page's pure logic (judge, limits from a selection, Curate settings) runs in node."""
 import json
 import os
+import random
 import shutil
 import subprocess
+import threading
 
 import numpy as np
 import pytest
@@ -41,7 +43,7 @@ def test_settings_round_trip():
     assert set(ml.COLUMNS.values()) == set(cu._LIMITS) - cu._SWITCHES    # (a switch is a fixed rule, not plotted)
 
 
-def _project(tmp_path, n=12):
+def _project(tmp_path, n=12, phases=None):
     p = Project(str(tmp_path / "prj"))
     movies = []
     for i in range(n):
@@ -57,9 +59,37 @@ def _project(tmp_path, n=12):
         meta = dict(exposure_e_a2=40.0, ice_ring=9.0 if k == 5 else 2.0, ctf_score=0.02 if k == 1 else 0.3,
                     motion_path_a=90.0 if k == 2 else 10.0, local_rms_a=3.0 if k == 3 else 0.5,
                     ctf_tilt_deg=25.0 if k == 4 else 2.0)
+        if phases is not None and phases[k] is not None:
+            meta["phase_shift_deg"] = phases[k]
         p.add_micrograph(mc, int(mid), str(tmp_path / f"m{k}.mrc"), 1.0, (64, 64),
                          pp.CTFFit(15000, 15000, 0.0, 4.0, 1.0, {}), meta=meta)
     return p, mc
+
+
+def test_phase_shift_limits_reach_extract_and_review(tmp_path):
+    """Signed phase ranges include their endpoints. Zero is a measurement and a valid bound, missing never rejects."""
+    from celeris.livesession import _limits_text
+    from celeris.report import _curate_sentence
+
+    phases = [-10, 0, 42.25, 82, None]
+    p, mc = _project(tmp_path, len(phases), phases)
+    assert ml.state(p, mc)["limits"]["phase_shift_deg"] == [None, None]
+    ml.save(p, mc, {"phase_shift_deg": [0, 42.25]})
+    gate = ml.Gate(p, mc, _extract(p, mc))
+    assert [gate.accepted(int(i)) for i in p.movies()["id"]] == [False, True, True, False, True]
+    rv = ml.review_job(p, mc)
+    cu.run_curate(p, rv)
+    review = cu.review(p, rv)
+    assert review["limits"]["phase_shift_deg"] == [0, 42.25]
+    assert [r["phase_shift_deg"] for r in review["rows"]] == phases
+    assert [r["reason"] for r in review["rows"]] == ["phase_shift_deg", "", "", "phase_shift_deg", ""]
+    assert "phase shift" in _curate_sentence(cu.confirm(p, rv))
+    live = cu.curate_job(p, mc, cu.CurateSettings(mode="panel"))
+    cu.run_curate(p, live)
+    changed = cu.set_live_settings(p, live, {"min_phase_shift_deg": None, "max_phase_shift_deg": 0})
+    assert changed["limits"]["phase_shift_deg"] == [None, 0]
+    assert any("phase shift" in label and "0 °" in label for label in _limits_text(changed["limits"]))
+    assert [r["keep"] for r in changed["rows"]] == [True, True, False, False, True]
 
 
 def test_state_sources_save_and_review(tmp_path):
@@ -150,6 +180,9 @@ const out = {
   sel: M.fromValues('defocus_a', [12345, 23456, 18000]),
   selHi: M.fromValues('ctf_fit_a', [3.21, 5.678]),
   selLo: M.fromValues('ctf_score', [0.1234, 0.5]),
+  phase: M.fromValues('phase_shift_deg', [null, 0, 45.25]),
+  phaseOut: M.judge([-5, 0, 45.25, 60, null].map(phase_shift_deg => ({phase_shift_deg})), {phase_shift_deg: [0, 45.25]}).out,
+  phaseSettings: M.settings({phase_shift_deg: [-5, 0]}),
   range: M.inRange(rows, 'ctf_fit_a', 10, 3),
   settings: M.settings(lim),
   text: M.breakdown(j, lim),
@@ -169,7 +202,11 @@ process.stdout.write(JSON.stringify(out));
     assert o["range"] == ["a", "b", "c"]
     s = o["settings"]
     assert s["max_ctf_fit_a"] == 8 and s["min_defocus_a"] == 3000 and s["max_drift_a"] == 50
-    assert s["min_ctf_score"] == 0 and s["max_ice_ring"] == 0 and len(s) == 12
+    assert s["min_ctf_score"] == 0 and s["max_ice_ring"] == 0
+    assert s["min_phase_shift_deg"] is None and s["max_phase_shift_deg"] is None
+    assert o["phase"] == [0, 45.3] and o["phaseOut"] == [True, False, False, True, False]
+    assert o["phaseSettings"]["min_phase_shift_deg"] == -5 and o["phaseSettings"]["max_phase_shift_deg"] == 0
+    assert set(s) == set(ml.curate_settings({})) - {"drop_failed_ctf"}
     assert "CTF fit over 8 Å: 2" in o["text"] and "defocus under 0.3 µm" in o["text"]
     assert "Left out by hand: 1" in o["text"] and "Kept by hand although outside a limit: 1" in o["text"]
     assert set(o["keys"]) == set(ml.COLUMNS)              # the page and the server know the same statistics
@@ -854,3 +891,173 @@ def test_the_failed_fit_help_says_flip_fits_are_left_out():
     cur = {f["name"]: f for f in d["Curate"]["settings"]}["drop_failed_ctf"]["help"]
     assert "left out too" in cur and "and are kept" not in cur
 
+
+
+@pytest.mark.skipif(NODE is None, reason="needs node")
+def test_phase_median_in_node():
+    src = """
+const M = require(process.argv[1]);
+const rows = [{phase_shift_deg: 110}, {phase_shift_deg: 50}, {phase_shift_deg: 5, ctf_failed: 'no rings'}, {}];
+console.log(JSON.stringify([M.phaseMedian(rows), M.phaseMedian(rows.slice(2)), M.phaseMedian(rows.concat({phase_shift_deg: 0}))]));
+"""
+    assert json.loads(subprocess.check_output([NODE, "-e", src, JS])) == [80, None, 50]
+
+
+def test_live_curate_pending_and_replaced_movie_in_bulk(tmp_path):
+    from celeris import curate as cu
+    from celeris.jobs import new_job
+    p, mc = _project(tmp_path, 2, [0., 0.])
+    mid = int(p.movies()["id"].iloc[0])
+    job = new_job(p, "Curate", {"micrographs": mc.id}, dict(mode="auto", max_phase_shift_deg=60.))
+    cu.run_curate(p, job)
+    p.update_params(job, live=True)
+    job = p.job(job.id)
+    assert not cu.rejected(p, job, [mid])
+    fit = pp.CTFFit(8500., 8300., 30., 4., 1., {})
+    cu.note_pending(mc, mid, "m0", fit, {"phase_shift_deg": 80.})
+    try:
+        assert cu.rejected(p, job, [mid]) == {mid}
+        p.add_micrograph(mc, mid, str(tmp_path / "m0.mrc"), 1., (64, 64), fit, {"phase_shift_deg": 80.})
+    finally:
+        cu.forget_pending(mc, mid)
+    assert cu.rejected(p, job, [mid]) == {mid}
+
+
+# --- the live Curate gate's verdict cache (agrees with a fresh judgement through appends, replacements, removals,
+# rows pending in this process, hand verdicts, limit changes by another process inside a batch(), decisions.json
+# rewritten within one file-system clock tick) and the panel gate under an ice limit
+QUIET = dict(min_ctf_score=0, max_drift_a=0, max_local_rms_a=0, max_ctf_tilt_deg=0, max_ice_ring=0)
+
+
+def _live_gate(p, mc, **lim):
+    from celeris.jobs import new_job
+    g = new_job(p, "Curate", {"micrographs": mc.id}, dict(mode="auto", **lim))
+    cu.run_curate(p, g, log=lambda *a: None)
+    p.update_params(g, live=True)
+    g = p.job(g.id)
+    assert cu.is_live(g)
+    return g
+
+
+def _truth(p, gate, ids):
+    """What a fresh process would answer: the gate's stored limits (read from the file), its decisions, every row of
+    the job (pending rows of this process included) judged together, the ice above the job's thinnest ice."""
+    gate = p.job(gate.id)
+    lim = Project._summary_file(os.path.join(gate.path, "summary.json")).get("limits") or {}
+    dec = cu.decisions(gate)
+    df = cu.micrograph_table(p, gate.params["micrographs"], None, job_ice=True)
+    v = {}
+    if len(df):
+        ok, _ = cu.judge(df, lim)
+        v = dict(zip(df["movie_id"].astype(int).tolist(), ok.tolist()))
+    return {i for i in ids if not dec.get(i, v.get(i, True))}
+
+
+def _meta(rnd):
+    return dict(exposure_e_a2=rnd.choice([40.0, 38.0, 30.0, 20.0, 45.0]), ice_ring=2.0,
+                ctf_score=rnd.choice([0.3, 0.2, 0.02]), motion_path_a=rnd.choice([10.0, 40.0, 90.0]),
+                local_rms_a=0.5, ctf_tilt_deg=2.0)
+
+
+@pytest.mark.parametrize("ice", [False, True])
+def test_r5_live_gate_matches_a_fresh_judgement(tmp_path, ice):
+    """60 random steps (row replaced, row removed, a row pending in this process then committed, hand verdict, limits
+    changed on the page): after each, rejected() over the pass and accepted() of one micrograph equal a fresh judgement.
+    A replaced row is judged again."""
+    rnd = random.Random(7 + ice)
+    p, mc = _project(tmp_path, 16)
+    ids = p.movies()["id"].astype(int).tolist()
+    stems = dict(zip(p.movies()["id"].astype(int), p.movies()["stem"].astype(str)))
+    gate = _live_gate(p, mc, **QUIET, **({"max_ice_a": 200.0} if ice else {}))
+    pending = {}
+    fit = pp.CTFFit(15000, 15000, 0.0, 4.0, 1.0, {})
+
+    def put(m, meta):
+        p.add_micrograph(mc, m, str(tmp_path / f"r{m}.mrc"), 1.0, (64, 64), fit, meta=meta)
+
+    try:
+        for step in range(60):
+            op, m = rnd.choice(["replace", "replace", "forget", "pend", "commit", "decide", "limits"]), rnd.choice(ids)
+            if op == "replace":
+                put(m, _meta(rnd))
+            elif op == "forget":
+                p.forget(mc, [m])
+            elif op == "pend":
+                pending[m] = _meta(rnd)
+                cu.note_pending(mc, m, stems[m], fit, pending[m])
+            elif op == "commit" and pending:
+                m = rnd.choice(sorted(pending))
+                put(m, pending.pop(m))
+                cu.forget_pending(mc, m)
+            elif op == "decide":
+                cu.set_decision(p, p.job(gate.id), [m], rnd.choice([True, False, None]))
+            elif op == "limits":
+                s = {"max_drift_a": rnd.choice([0.0, 50.0]), "min_ctf_score": rnd.choice([0.0, 0.1])}
+                if ice:
+                    s["max_ice_a"] = rnd.choice([200.0, 500.0, 0.0])
+                cu.set_live_settings(p, gate.id, s)
+            g = p.job(gate.id)
+            want = _truth(p, g, ids)
+            assert cu.rejected(p, g, ids) == want, (step, op, m)
+            one = rnd.choice(ids)
+            assert cu.accepted(p, g, one) == (one not in want), (step, op, one)
+    finally:
+        cu.forget_pending(mc)
+
+
+def test_r5_live_gate_limit_change_read_inside_a_batch_is_kept_after_it(tmp_path):
+    """INHERITED (the earlier code too). A live chain's pass runs in Project.batch() (pipeline._Looks), where each summary.json
+    is read once. When the gate's summary was read earlier in the batch and the user tightens a limit from the
+    dashboard meanwhile, _live_entry takes the new file's stamp (os.stat) with the batch's old limits - and keeps that
+    pair after the batch, until the summary changes again or LIVE_FULL_S (the earlier code: until the summary changes)."""
+    p, mc = _project(tmp_path, 12)
+    ids = p.movies()["id"].astype(int).tolist()
+    gate = _live_gate(p, mc, **QUIET)
+    assert cu.rejected(p, gate, ids) == set()
+    with p.batch():
+        p.summary_of(gate)                               # (the pass looked at the gate: pipeline.gate_reasons)
+        t = threading.Thread(target=lambda: cu.set_live_settings(Project(p.root), gate.id, {"max_drift_a": 50.0}))
+        t.start()
+        t.join()                                         # (the dashboard's request, another thread / process)
+        cu.rejected(p, p.job(gate.id), ids)              # (inside the batch an old answer is acceptable)
+    g = p.job(gate.id)
+    assert cu.rejected(p, g, ids) == _truth(p, g, ids) == {ids[2]}      # micrograph 2 drifted 90 A
+
+
+def test_r5_live_gate_sees_decisions_rewritten_within_one_clock_tick(tmp_path):
+    """INHERITED (the earlier code too; NIT). curate._stamp keys the cache on the mtimes of summary.json and decisions.json
+    alone; miclimits.stamp adds inode and size because a file replaced within one tick of a coarse file-system clock
+    keeps its mtime. Two verdicts in one tick (both files rewritten): the second is not seen for LIVE_FULL_S."""
+    p, mc = _project(tmp_path, 12)
+    ids = p.movies()["id"].astype(int).tolist()
+    gate = _live_gate(p, mc, **QUIET)
+    cu.set_decision(p, gate, [ids[0]], False)
+    g = p.job(gate.id)
+    assert cu.rejected(p, g, ids) == {ids[0]}
+    st = {n: os.stat(os.path.join(g.path, n)) for n in ("summary.json",)}
+    dpath = g.find("decisions.json")
+    st["decisions"] = os.stat(dpath)
+    cu.set_decision(p, g, [ids[0]], None)                # the second click, in the same tick:
+    os.utime(dpath, ns=(st["decisions"].st_atime_ns, st["decisions"].st_mtime_ns))
+    sp = os.path.join(g.path, "summary.json")
+    os.utime(sp, ns=(st["summary.json"].st_atime_ns, st["summary.json"].st_mtime_ns))
+    g = p.job(gate.id)
+    assert cu.rejected(p, g, ids) == _truth(p, g, ids) == set()
+
+
+def test_r5_panel_gate_follows_a_new_thinnest_micrograph(tmp_path):
+    """INHERITED (the earlier code too). An earlier change made the live Curate gate judge the whole job when any row changes under an
+    ice limit (the thickness is above the job's thinnest ice). The panel gate (mode panel, the Extract's
+    micrograph_limits panel) judges only the changed rows, so a new thinnest micrograph leaves every older verdict on
+    the old reference until miclimits.FULL_S (300 s)."""
+    from celeris import miclimits as ml
+    p, mc = _project(tmp_path, 12)
+    ids = p.movies()["id"].astype(int).tolist()
+    ml.save(p, mc, {"ice_a": [None, 200.0]})
+    before = ml.verdicts(p, mc)
+    assert before[ids[0]][0]
+    p.add_micrograph(mc, ids[1], str(tmp_path / "thin.mrc"), 1.0, (64, 64), pp.CTFFit(15000, 15000, 0.0, 4.0, 1.0, {}),
+                     meta=dict(exposure_e_a2=4000.0, ice_ring=2.0, ctf_score=0.3, motion_path_a=10.0))
+    fresh = cu.micrograph_table(p, mc, None, job_ice=True).set_index("movie_id")
+    assert fresh.loc[ids[0], "ice_a"] > 200.0              # micrograph 0 is now 9,000 A above the thinnest ice
+    assert not ml.verdicts(p, mc)[ids[0]][0]

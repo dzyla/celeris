@@ -1,6 +1,6 @@
 # CI list `cpu-orchestration`: the queue and GPU locks with a stand-in nvidia-smi, updates, presets and forms, pickers, optics, model refinement (Linux).
 # One pytest argument per line (a file, a file::test node id, or --deselect <node id>); '#' starts a comment.
-# Run by the CI workflows as `pytest -q $(sed 's/#.*//' tests/ci_cpu_orchestration.txt)` and read by tests/test_ci_coverage.py: every
+# Run by the CI workflows as `pytest $(python tests/ci_shard.py tests/ci_cpu_orchestration.txt K N)` and read by tests/test_ci_coverage.py: every
 # tests/test_*.py file is in a list (tests/ci_cpu.txt, tests/ci_cpu_orchestration.txt, tests/ci_browser.txt) or in
 # tests/ci_excluded.txt with the reason it is not.
 tests/test_noise_start.py

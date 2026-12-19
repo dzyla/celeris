@@ -38,15 +38,25 @@ def _no_proc(monkeypatch):
 
 def _downloader(tmp_path):
     """A process that stands in for `python -m celeris.tutorial _run ...` (its command line names the module)."""
-    return subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "celeris.tutorial", "_run"],
-                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "celeris.tutorial", "_run"],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    end = time.time() + 20                 # (until the child runs its own program: on a busy machine its command line
+    while time.time() < end:               # is pytest's for a moment after the start, and reads as another program)
+        cmd = tut._command(p.pid)
+        if cmd is None or "celeris.tutorial" in cmd:
+            break
+        time.sleep(0.05)
+    return p
 
 
 def _starting(root, data, pid, phase="starting", start=None):
-    """The progress file a start writes: pid and the process's start time (start given: as recorded for another)."""
+    """The progress file a start writes: pid, the process's start time and its start ticks (start given: as recorded for
+    another, without ticks). The ticks decide on Linux: the kernel's boot time is a whole second and can move by one
+    between two reads when the clock is adjusted."""
+    born = tut._download_process(pid) if start is None else dict(pid=pid, pid_start=start)
     tut.write_state(root, dict(dataset="betagal", data_dir=data, chain={}))
     tut._atomic(os.path.join(root, tut.PROGRESS), json.dumps(dict(
-        dataset="betagal", state="running", phase=phase, pid=pid, pid_start=tut._started(pid) if start is None else start,
+        dataset="betagal", state="running", phase=phase, **born,
         updated=time.time(), data_dir=data, bytes_done=0)))
 
 

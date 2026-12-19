@@ -545,6 +545,8 @@ def check_drop(job_id: int):
 
 
 # ------------------------------------------------------------------------------------------ the gain estimate
+FIT_PER_READ = 0.05             # the run strip's time left: the fit takes this share of the reading's time (7 s after 193 s
+                                # for 20 K2 movies of 7676 x 7420 px, 38 frames, one segment, on a network disk)
 GAIN_MOVIES = 200               # default movies the estimate reads (MotionSettings.gain_movies), whatever the dose: an
                                 # estimate from N movies adds a fixed pattern of ~1/N of one micrograph's noise variance
                                 # (its error is 1/(N c) per pixel at c counts per pixel and movie, a micrograph's noise
@@ -1042,11 +1044,27 @@ def _shape_key(shape) -> str:
 
 def _header_key(path: str, params: dict) -> str | None:
     from .jobview import _header
-    h = _header(path)
+    h = _tiff_first_page(path) if path.lower().endswith((".tif", ".tiff")) else None
+    if h is None:
+        h = _header(path)
     if not h.get("ny"):
         return None
     up = int(params.get("eer_upsampling") or 1) if path.lower().endswith(".eer") else 1
     return _shape_key((h["ny"] * up, h["nx"] * up))
+
+
+def _tiff_first_page(path: str) -> dict | None:
+    """The frame size of a TIFF movie from its first page only: the page count (jobview._header) walks every page's
+    header - 12 s a movie for 38 pages of a K2 movie on a network disk (0.5 s for the first page alone), 4 min for
+    a 20-movie sample - and the gain estimate needs the shape."""
+    try:
+        import tifffile
+        from . import pathmap
+        with tifffile.TiffFile(pathmap.native(path)) as t:
+            pg = t.pages[0]
+            return dict(ny=int(pg.shape[0]), nx=int(pg.shape[1]))
+    except Exception:                                # noqa: BLE001 - the full header is tried next
+        return None
 
 
 def _read_host(path: str, params: dict):
@@ -1128,25 +1146,27 @@ def estimate(project, job, ids: list[int] | None = None, log=print, version: int
     if ids is None:
         imp = project.ancestor(job, "Import")
         ids = [int(i) for i in project.movies(imp)["id"]] if imp is not None else []
-    order = order_of(project, ids)
-    if len(order) < GAIN_MIN_MOVIES:
-        raise ValueError(f"a gain estimate needs at least {GAIN_MIN_MOVIES} movies ({len(order)} here)")
-    cpm = counts_per_movie(p)
-    pick = sample_even(order, sample_size(len(order), int(p.get("gain_movies") or GAIN_MOVIES)))
-    pos = _ordered(project)[1]
-    allp = project.movies().set_index("id")["path"]
-    paths = {m: allp[m] for m in pick}
-    plan: dict = {}                                      # group -> movies planned (header shapes: chunks by rank)
-    for m in pick:
-        k = _header_key(paths[m], p)
-        plan[k] = plan.get(k, 0) + 1
-    how = _order_how([paths[m] for m in pick[:50]])
+    from . import progress as _prog                      # the job page's run strip and the run log's rhythm
     t0 = time.time()
+    with _prog.working(log, "ordering the movies and reading the sampled movies' headers", "[gain]"):
+        order = order_of(project, ids)
+        if len(order) < GAIN_MIN_MOVIES:
+            raise ValueError(f"a gain estimate needs at least {GAIN_MIN_MOVIES} movies ({len(order)} here)")
+        cpm = counts_per_movie(p)
+        pick = sample_even(order, sample_size(len(order), int(p.get("gain_movies") or GAIN_MOVIES)))
+        pos = _ordered(project)[1]
+        allp = project.movies().set_index("id")["path"]
+        paths = {m: allp[m] for m in pick}
+        plan: dict = {}                                  # group -> movies planned (header shapes: chunks by rank)
+        for m in pick:
+            k = _header_key(paths[m], p)
+            plan[k] = plan.get(k, 0) + 1
+        how = _order_how([paths[m] for m in pick[:50]])
     log(f"[gain] estimating the gain from {len(pick)} of {len(order)} movies spread over the session (order: {how})"
         + (f", ~{cpm * len(pick):.0f} e- per frame pixel" if cpm else ""))
     dev = _compute_dev()
-    from . import progress as _prog                      # the job page's run strip: "movies read for the gain k of n"
-    steps = _prog.Steps(len(pick), "movies read for the gain") if _prog.active() else None
+    steps = _prog.Steps(len(pick), "movies read for the gain", last=_prog.current() == "gain_read") \
+        if _prog.active() else None
     groups: dict = {}
     rank: dict = {}
     base_name, skipped, last_log = "", [], time.time()
@@ -1188,24 +1208,27 @@ def estimate(project, job, ids: list[int] | None = None, log=print, version: int
                movies_used=sum(len(G.ids) for G in groups.values()), counts_per_movie=cpm,
                counts_per_movie_dose=cpm_dose, counts_measured=cpm is not cpm_dose, order=how,
                base=p.get("gain_base") or "", base_orientation=base_name, smooth_px=GAIN_SMOOTH_PX, groups=[])
-    fit = _prog.Steps(len(groups), "fitting the gain", what="frame shape") \
+    if _prog.has_stage("gain_fit") and _prog.current() == "gain_read":
+        _prog.stage("gain_fit")                          # (an estimate made later, in the movies stage, keeps that stage)
+    fit = _prog.Steps(3 * len(groups), "fitting the gain", what="step", last=_prog.current() == "gain_fit") \
         if _prog.active() else None
     log(f"[gain] all {len(pick) - len(skipped)} movies read in {time.time() - t0:.0f} s; fitting the gain"
         + (f" of {len(groups)} frame shapes" if len(groups) > 1 else ""))
-    for n_fit, (gk, G) in enumerate(sorted(groups.items(), key=lambda kv: -len(kv[1].ids))):
-        grec, gmaps = _group_estimate(project, job, G, gk, pos, allp, cpm, version, dev, log)
-        if fit is not None:
-            fit(n_fit + 1)
+    for gk, G in sorted(groups.items(), key=lambda kv: -len(kv[1].ids)):
+        grec, gmaps = _group_estimate(project, job, G, gk, pos, allp, cpm, version, dev, log, fit)
         if gmaps:                                        # (each group its own file: a group added later keeps the others')
             f = job.out(f"gain_estimate_v{version}_{gk}_maps.npz")
             np.savez_compressed(f, **gmaps)
             grec["maps_file"] = project.rel(f)
+        if fit is not None:
+            fit(fit.i + 1)                               # (the group's file written)
         rec["groups"].append(grec)
         groups[gk] = None                                # (its sums freed)
     rec["seconds"] = round(time.time() - t0, 1)
     if write:                                            # (_add_group merges its part into the record itself)
         _write_json(record_path(job), rec)
-        _figure(project, job, rec, log)
+        with _prog.working(log, "drawing the gain figure", "[gain]"):
+            _figure(project, job, rec, log)
     for g in rec["groups"]:
         for s in g["segments"]:
             i = s["info"]
@@ -1230,8 +1253,16 @@ def _figure(project, job, rec, log):
         log(f"[gain] estimate figure skipped ({e!r})")
 
 
-def _group_estimate(project, job, G: GroupSums, gk, pos, paths, cpm, version, dev, log):
-    """One frame shape's change points, segments and gain files (estimate); (group record, boundary maps)."""
+def _group_estimate(project, job, G: GroupSums, gk, pos, paths, cpm, version, dev, log, fit=None):
+    """One frame shape's change points, segments and gain files (estimate); (group record, boundary maps). fit: the
+    estimate's progress loop (3 steps a frame shape: change points, the segments' gains, the file; a segment beyond
+    the first adds a step)."""
+    from . import progress as _prog
+    with _prog.working(log, f"searching the {gk} px frames for changes of the detector's pattern", "[gain]") as w:
+        return _group_estimate_run(project, job, G, gk, pos, paths, cpm, version, dev, log, fit, w)
+
+
+def _group_estimate_run(project, job, G, gk, pos, paths, cpm, version, dev, log, fit, w):
     used = [k for k in range(G.K) if G.n[k] > 0]
     changes, gmaps, cuts = [], {}, []
     corr = None
@@ -1274,9 +1305,13 @@ def _group_estimate(project, job, G: GroupSums, gk, pos, paths, cpm, version, de
                     gmaps[f"{gk}_c{ci}_{side}{h}"] = m.astype(np.float16)
             cuts.append(first)
     bounds = list(zip([0] + sorted(cuts), sorted(cuts) + [len(G.ids)]))
+    if fit is not None:
+        fit.n += len(bounds) - 1                         # (a segment each: its movies read again, its gain made)
+        fit(fit.i + 1)                                   # (change points done)
     segs = []
     for si, (a, b) in enumerate(bounds):
         mids = G.ids[a:b]
+        w.text = f"making the gain of {gk} px" + (f", segment {si + 1} of {len(bounds)}" if len(bounds) > 1 else "")
         if len(bounds) == 1:
             chunks, bad = [G.chunks[k] for k in used], recurring(G.flags, len(G.ids))
         else:                                            # a segment's own halves: its movies read again (rare)
@@ -1289,6 +1324,8 @@ def _group_estimate(project, job, G: GroupSums, gk, pos, paths, cpm, version, de
         segs.append(dict(index=si, file=project.rel(f), movies=len(mids), first_movie=mids[0], last_movie=mids[-1],
                          pos_from=pos[mids[0]], pos_to=pos[mids[-1]], info=info))
         del g, chunks
+        if fit is not None:
+            fit(fit.i + 1)
     return dict(key=gk, shape=list(G.shape), movies=len(G.ids), chunks=len(used), segments=segs, changes=changes,
                 map_bin=G.mb, chunk_corr=corr, sample=[int(i) for i in G.ids]), gmaps
 
@@ -1400,7 +1437,9 @@ def live_step(project, job, ids: list[int], log=print, ending: bool = False) -> 
         if new is None:                                  # (out of the except block: what the failed estimate held
             gpu.release_after_oom()                      # on the GPU is freed before the live pass goes on)
             return True, []
-    remake, used = _remake(project, job, new, log, old=rec)
+    from . import progress as _prog
+    with _prog.working(log, "comparing the new gain with the micrographs' gains", "[gain]"):
+        remake, used = _remake(project, job, new, log, old=rec)
     _drop_files(project, rec, new, used)
     return True, remake
 

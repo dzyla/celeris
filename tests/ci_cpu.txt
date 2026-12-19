@@ -1,6 +1,6 @@
 # CI list `cpu`: scientific invariants, format conversions, job graph, installers and docs on the CPU (Linux, Windows, macOS).
 # One pytest argument per line (a file, a file::test node id, or --deselect <node id>); '#' starts a comment.
-# Run by the CI workflows as `pytest -q $(sed 's/#.*//' tests/ci_cpu.txt)` and read by tests/test_ci_coverage.py: every
+# Run by the CI workflows as `pytest $(python tests/ci_shard.py tests/ci_cpu.txt K N)` and read by tests/test_ci_coverage.py: every
 # tests/test_*.py file is in a list (tests/ci_cpu.txt, tests/ci_cpu_orchestration.txt, tests/ci_browser.txt) or in
 # tests/ci_excluded.txt with the reason it is not.
 --deselect tests/test_sta3d.py::test_mra_separates_two_states
@@ -35,8 +35,17 @@ tests/test_mask_on_grid.py
 tests/test_job_fidelity.py
 tests/test_job_each.py
 tests/test_job_connections.py
+tests/test_job_connections_page.py
+tests/test_jobconn_review.py
 tests/test_independent_models.py
 tests/test_class3d_hetero_jobs.py
+# (test_class3d_review.py: the two start classifications of 60-70 s each on the CPU are left to GPU runs)
+tests/test_class3d_review.py::test_variability_components_counts
+tests/test_class3d_review.py::test_gate_null_gaussian_one_variance
+tests/test_class3d_review.py::test_gate_null_heteroscedastic
+tests/test_class3d_review.py::test_gate_whitened_keeps_null_and_finds_small_state
+tests/test_class3d_review.py::test_classes_ended_empty_warn_and_note
+tests/test_class3d_review.py::test_other_starts_never_compute_components
 tests/test_hetero_halfcheck.py
 tests/test_hetero_search_scale.py
 tests/test_local_jobs_fixes.py
@@ -48,6 +57,7 @@ tests/test_preset_merge.py
 tests/test_local_imports.py
 tests/test_helical_defaults.py
 tests/test_export_particles.py
+tests/test_particles_concurrent_read.py
 tests/test_particle_sets.py
 tests/test_particlestore.py
 tests/test_duplicates.py
@@ -93,6 +103,8 @@ tests/test_dynamo_bridge.py
 tests/test_sgd3d_fallback.py
 tests/test_initial_model_band.py
 tests/test_symalign_centre.py
+tests/test_symkeep_review.py
+tests/test_symkeep_review_r3.py
 tests/test_refine_split_seed.py
 tests/test_tomo_solve_linear.py
 tests/test_class3d.py::test_kmeans_starts_degenerate_coordinates
@@ -117,6 +129,20 @@ tests/test_class3d.py::test_loo_settings_old_jobs_and_focus_mask
 tests/test_class3d.py::test_folds_by_physical_image
 tests/test_class3d.py::test_class_check_leaves_decoys_out_of_the_mean
 tests/test_class3d.py::test_anchor_shift_in_a_region_frame_moves_with_the_anchor_orientation
+tests/test_class3d.py::test_copies_loglik_marginal_vs_best
+tests/test_class3d.py::test_half_class_r_without_classes
+tests/test_class3d.py::test_moved_share_counts_diffuse_copies
+tests/test_class3d.py::test_copies_halves_by_particle
+tests/test_class3d.py::test_turned_anchor_composes_with_the_copy
+tests/test_class3d.py::test_fallback_halves_keep_the_generator_sequence
+tests/test_class3d.py::test_copies_halves_never_empty_a_half
+tests/test_class3d.py::test_ended_empty_note_without_half_runs
+tests/test_class3d.py::test_relax_input_refusal_direct_ancestry_warns
+tests/test_class3d.py::test_relax_review_chains
+tests/test_class3d.py::test_relax_ancestry_walk_visits_each_job_once
+tests/test_class3d.py::test_relax_refusal_through_map_processing
+tests/test_class3d.py::test_relax_refusal_random_chains
+tests/test_class3d.py::test_relax_sym_refusals
 tests/test_projection_oracle.py
 tests/test_odd_box.py
 tests/test_pad_fractional.py
@@ -137,9 +163,13 @@ tests/test_regression_guard.py
 tests/test_nightly_guard.py
 tests/test_speed_track.py
 tests/test_ci_workflow.py
+tests/test_ci_shard.py
 tests/test_localreg.py
+tests/test_heldout.py
 tests/test_membrane_auto.py
 tests/test_refinex.py
+tests/test_refdenmod.py
+tests/test_fscadd_isolation.py
 tests/test_refine_report_mask.py
 tests/test_denmod.py
 tests/test_denmod_ml.py
@@ -194,6 +224,8 @@ tests/test_micdisplay.py
 tests/test_micview_spectrum.py
 tests/test_ctf_null.py
 tests/test_phase_plate_ctf.py
+tests/test_phaseplate_explicit.py
+tests/test_phaseshift_review.py
 tests/test_load_rate.py
 tests/test_formsearch.py
 tests/test_stackfmt.py
@@ -313,6 +345,8 @@ tests/test_interfaces.py
 tests/test_ligandreport.py
 tests/test_ligand_ccd.py
 tests/test_modelval_checks.py
+tests/test_leumin_review.py
+tests/test_leumin_review_r2.py
 tests/test_models_review.py
 tests/test_wph_modelval.py
 tests/test_model_pdb_columns.py
@@ -396,6 +430,7 @@ tests/test_map_contrast.py
 tests/test_import_contrast.py
 tests/test_contrast_fit.py
 tests/test_portability.py
+tests/test_junkpicks.py
 tests/test_startinfo.py
 tests/test_terms.py
 tests/test_api_plan.py

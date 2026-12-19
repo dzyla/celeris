@@ -53,53 +53,52 @@ special=(), min_count=None, max_count=None, allow_repeats=False)`:
   the `MASK_WRITERS` that wrote the mask they used (a refinement's solvent mask as Modes3D's or LocalRefine's mask).
 - **tilts**: any job holding a tilt series (TomoImport, TomoMotionCtf, TomoAlign and the corrected series of
   TomoCtfRefine / TomoPolish): TomoReconstruct's `tilts`.
-- **job**: exactly the types listed (picks, micrographs, a classification for Select, ...).
+- **job**: exactly the types listed (picks, micrographs, a classification for Select, ...). With `any_particles=True`
+  a job input also takes every job holding particle images or poses, as a particles input does (`fill` adds every such
+  type except those holding picks: a TemplateMatch's picks are extracted first), and `input_refusal` checks it as a
+  particles input; the job chosen is stored as itself, not resolved to its images and poses jobs. InitialModel's
+  `class2d` is one: an ab initio map reads the input job's own particles (a refinement of one class holds only that
+  class; "job:class" of a job with 3D classes is that class, in the setting `classes`), uses its 2D classes when it has
+  them and never its poses. A queued ParticleSets may be the input (its rows are read when the job runs).
 
-`many=True` takes a list (`["12", "25:2", "decoy"]`); `setting=True` stores the value as the settings field of the
-same name, so jobs made before (HeteroRefine `references`, VolumeTools `locals`) load unchanged and `make()` keeps its
-signature (`jobspec.make_inputs(spec)` = the inputs that are make() arguments). `classes` says whether "job:class"
-references are taken (default: when the settings have `classes` / `cls` / `reference_class`). `special` lists other
-values a many input takes ("decoy").
+### What InitialModel refuses
 
-### Connection requirements
+An ab initio map needs each particle once, as one image in one half set. InitialModel therefore refuses an input whose
+IMAGES are copies of one particle: anything whose images come from a symmetry-expanded Subtract (its own `sym_expand`,
+or subtracted per copy at expanded poses: a particle with more than one subtracted image) or from SubParticles
+(`jobinputs._check_one_image`, with what to choose instead: the particles these copies came from). A Subtract that
+holds one copy of each particle (at the poses of one class of an expanded classification) is taken. A Subtract still
+to run is judged by what it is made of (copies of its poses' job: its rows, or a Select's `copies.npz`, with a
+particle more than once), and again when the InitialModel starts. Rows that are symmetry copies of poses of one image are taken: a SymExpand, a refinement
+or classification of its copies (or one class of it), a Select of them - the ab initio reads each particle's one image
+once (`particle_source`, by uid). A class of a 3D classification that has not finished is refused too, at make and when
+a queued InitialModel's classes are edited: which particles the class holds is known only then (`jobinputs.check_made`,
+`pending_class`). A whole job still to run may be the input: its rows are read when the InitialModel runs, which records
+every uid it was given (`input_uids.npy`); a Refine3D / HeteroRefine queued on the InitialModel before that is bound to
+the images job behind it with `search_new` on (with or without a cap: one may be set by editing the queued model;
+not for a whole Class2D made on the images job, which holds every particle of it: as on the images job itself, the
+refinement takes what the model used), and when it runs only the particles the model was given join
+(`jobinputs.model_input_scope`), never the rest of that images job. The form ticks Particles without poses search for
+such a model (`resolve_text`), as apply does for a job made without the setting. That limit applies only to a model
+that ran from particles on this version (summary `input_record`) and was given a subset of its images job (a capped
+draw, or an input other than the images job - a whole Class2D of the images job with no classes chosen counts as the
+images job itself); a model from 2D classes, an uncapped model on the images job itself (or on such a Class2D) and
+a model made by an earlier version (its `input_uids.npy` was written only when it drew, with no `input_record`) set
+none: every particle of the images job without a pose joins, the later particles of a growing extraction included.
+The limit is the model's whole input, not its table: particles the model left out (its own duplicate removal, a
+micrograph made again) join a refinement with `search_new` as particles without a pose, searching all orientations
+first, unless the refinement's duplicate removal drops them; a refinement made after the model ran, with `search_new`
+off, refines the model's table only. The run log says how many particles the limit left out.
 
-Every input describes `min_count`, `max_count` and `allow_repeats` in the job-types API. The dashboard shows these
-requirements and a live count next to each input, following the input-group layout in the
-[CryoSPARC job builder](https://guide.cryosparc.com/guides-for-v3/job-builder-tutorial). Counts refer to dataset
-connections, not the number of images, particles or files in each dataset.
-
-| Input | Minimum | Maximum | Repeated connections |
-|---|---:|---:|---|
-| Required particle input that supports joining | 1 | No fixed maximum | Each dataset once; overlapping particles are deduplicated by uid, and particles of different datasets picked within the duplicate distance on one micrograph are reduced to one |
-| Optional particle input that supports joining | 0 | No fixed maximum | Each dataset once |
-| Mask, reference map, or other scalar input | 0 if optional, otherwise 1 | 1 | No |
-| CTF refinement / polishing refinement input | 1 | 1 | No; one refinement supplies the poses and paired half maps |
-| Heterogeneous refinement references | 2 | No fixed maximum | Yes; the same starting map may seed different classes |
-| ParticleSets datasets | 1 | No fixed maximum | No |
-| VolumeTools batch / local maps | 0 | No fixed maximum | No |
-
-An empty poses override uses the particles' own alignments where the job supports this. Its connection state says
-**From particles**. Optional single-mask settings are shown with the inputs as well, retaining their automatic-mask
-and file choices. MultiBody's list of body masks remains a list: one mask per body, not one mask for the entire job.
-Required focus masks are chosen explicitly, because the latest mask may describe a different region.
-
-The form states each input's count in words (`inputs.js` `countText`: "two or more maps (a map may come more than
-once)", "optional"; nothing for an input of one job) and its errors the same way ("Choose at least two maps (1 so
-far)."). In a list of maps, clicking a job with several class maps opens its classes instead of adding the whole job,
-which `jobs.new_job` refuses. A 2D classification's particles default to the newest finished job holding particle
-images, never the rejected half of a selection (`jobinputs.newest_images`).
-
-Use **Connect** or **Replace** for a single source, **Add particles** to extend a particle input, and **Remove** on
-an individual connected dataset. A particle join must pass its compatibility check before it can be connected.
-**Cancel** in a multi-map chooser leaves the form's connections unchanged. The form checks counts before queuing;
-`jobs.new_job` enforces the same limits before making a join, including calls from Python and MCP. Explicitly
-clearing a list overrides any older settings value. Single-mask settings reject multiple mask references.
-
-The job page's **Files** tab includes selectable, copyable absolute paths to its job folder and its data folder.
-The data folder remains tied to the job number when a label changes.
-
-A spec written without kinds gets them from its input names (particles / poses / map, reference / mask), its
-particles input then also accepting the alignment jobs (`jobinputs.fill`, run by `jobs.registry()`).
+Class references are checked where they are parsed (`parse_ref`: "job:0", a class that is no whole number from 1, a
+label with other characters), class numbers must be whole numbers (stored as numbers), every member of a join is
+checked as it would be alone, and `check_job` shares InitialModel's start checks with make (`jobs_initial.check_start`:
+start classes or start_check without 2D classes, fewer than three populated 2D classes). Changing a queued
+InitialModel's input or classes moves the particles of a refinement queued on it (its drawn Select, or the set its
+input gave) to the new input's (`scheduler._implicit_particles`). A particle job chosen by hand that is the one the
+InitialModel would give (its input's Select, or the images job behind it) cannot be told from the one it gave: it
+follows the change too, and with the images job behind a model and `search_new` only the model's particles join
+(`model_input_scope`).
 
 ## Resolving particles
 
@@ -112,7 +111,7 @@ particles input then also accepting the alignment jobs (`jobinputs.fill`, run by
 | Polish / CtfRefine | itself | the refinement it was made from (`refine`; a Polish with `warp` given as Reconstruct's poses: its own) |
 | Subtract, SubParticles | itself | itself (its poses are relative to its own boxes) |
 | Refine3D, LocalRefine, HeteroRefine, Class3D, SymExpand | its particles input, followed to an image job | itself |
-| InitialModel / ModeMaps | the particles of its Class2D / Modes3D | itself |
+| InitialModel / ModeMaps | the particles of its input (a Class2D, any particle or alignment job) / of its Modes3D | itself |
 | ImportParticles | its Extract job | itself, if it imported 3D poses |
 | "25:2" | as job 25 | job 25, only class 2 (settings `classes` / `cls`) |
 
@@ -351,6 +350,13 @@ carries `need_class` (inputs.js opens its class cards, or says to make a Select 
 proposes the best model's class. Measured on beta-gal (3,968 particles, two models of 3,187 / 781): the whole job's
 Reconstruct read 5.17 Å, as model 1 alone, while its map was model 1 x 0.83 (masked cc 0.92) with model 2's particles
 smeared in - nothing in the FSC showed it (tests/test_independent_models.py).
+
+The result is drawn as a page, [job connections](job-connections.html) (`/docs/job-connections` in the dashboard,
+`celeris/jobconnections.py`): a matrix of every input against every producer with each refusal and its verdict, and a
+flow graph of the accepted connections. `scripts/job_connections_diagram.py` makes its data
+(`celeris/web/jobconnections.json`, the site's `docs/job-connections.html`) from the audit's table; run it after every
+regeneration of the table (`tests/test_job_connections_page.py` fails until then). Refused cells whose producer holds
+what the input reads carry a verdict and its reason in the script's `RULINGS`; `--out DIR` also writes the gap list.
 
 `scripts/job_connections_audit.py` checks it on `tests/fidelity_project.build_all` (one finished job of every
 registered type, with variants: a Select of 3D classes, a two-model InitialModel, an imported Extract, a SubParticles

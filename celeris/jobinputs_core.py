@@ -140,6 +140,8 @@ for _t in ("CtfRefine", "Polish", "Sieve"):
     REFUSED[(_t, "ModeMaps")] = _LATENT_REFINE
 REFUSED[("PlaceMolecules", "InitialModel")] = ("ab initio poses are coarse and its map is a start: refine the particles "
                                               "(Refine3D) and give that job")
+REFUSED[("InitialModel", "TemplateMatch")] = ("it holds picks at their poses, no particle images: extract its picks "
+                                              "(Extract) and choose that Extract job")
 REFUSED[("ReviewPicks", "TemplateMatch")] = ("template-matching picks carry poses and depths that a review by hand "
                                              "does not keep: change its threshold on its own page instead")
 
@@ -279,6 +281,12 @@ def fill(specs: list, others: list = ()) -> list:
                     i = dataclasses.replace(i, kind=k, types=tuple(i.types) + extra, exact=True)
                 else:
                     i = dataclasses.replace(i, kind=k, exact=True)
+            if i.kind == "job" and getattr(i, "any_particles", False):
+                # a job input taking any particles job, kept as itself (InitialModel's class2d): every type holding
+                # particle images or poses, except picks with poses (TemplateMatch: no images - extract them first)
+                t = [x for x in held if held[x] & {"images", "poses"} and "picks" not in held[x]]
+                t = [x for x in dict.fromkeys(tuple(i.types) + tuple(t)) if x not in i.exclude]
+                i = dataclasses.replace(i, types=tuple(t))
             if i.kind in KIND_HOLDS and not i.exact:
                 want = KIND_HOLDS[i.kind]
                 t = [x for x in held if (held[x] & set(want) or (i.kind == "mask" and x in MASK_WRITERS))
@@ -613,7 +621,132 @@ def _check_portal_picks(project: Project, j: Job) -> str | None:
             "their tomograms")
 
 
-STATE_CHECKS = {("FilamentPick", "traces"): _check_traces, ("HelicalIndex", "segments"): _check_segments,
+def _check_particle_rows(project, j):
+    """A ModeMaps series or path holds maps along a motion, no particle rows (modes.py writes them for clusters and
+    bins only): nothing to read as particles."""
+    if j.type == "ModeMaps":
+        kind = (project.summary_of(j) if j.status == "finished" else {}).get("kind") or j.params.get("kind")
+        if kind in ("series", "path"):
+            return (f"{j.name} is a {kind} of maps along a motion: it holds no particles - choose its particles' job, "
+                    f"or a ModeMaps of clusters or bins (a class of it)")
+
+
+def _expanded(v) -> bool:
+    """A sym_expand setting that expands (not C1 / empty / off)."""
+    return str(v or "").strip().upper() not in ("", "C1", "NONE", "FALSE", "0")
+
+
+_REPEATS: dict = {}          # (file, inode, mtime, size) -> _uid_repeats' answer: the input chooser asks it for every
+#                             candidate made on one job (a Subtract and each Select of it), never twice per file state
+
+
+def _uid_repeats(project, q) -> bool:
+    """Whether a finished job holds several symmetry copies of one particle: a uid more than once among its (uid, copy)
+    rows - a Select's chosen copies (copies.npz: jobs.selected_copies), else its table's rows when it has a `copy`
+    column. Copies one per particle (a class of an expanded classification keeping one copy of each) are not.
+    A Subtract says it in its summary (particles = uids, images / rows = rows written; a revert writes rows); other
+    jobs' rows are read once per state of their file (_REPEATS)."""
+    if q.type == "Subtract":
+        s = project.summary_of(q)
+        n = max(int(s.get("images") or 0), int(s.get("rows") or 0))
+        if s.get("particles") and n:
+            return n > int(s["particles"])
+    sel = q.find("copies.npz") if q.type == "Select" else None
+    t = None if sel else project.table(q, "particles")
+    if t is not None and "copy" not in t.columns:
+        return False
+    f = sel or os.path.join(t.path, "index.json")
+    try:
+        st = os.stat(f)
+        key = (os.path.abspath(f), st.st_ino, st.st_mtime_ns, st.st_size)
+    except OSError:
+        key = None
+    v = _REPEATS.get(key) if key is not None else None
+    if v is not None:
+        return v
+    if sel:
+        from .jobs import selected_copies
+        u = selected_copies(project, q)[0]
+    else:
+        u = np.asarray(t.read(["uid"])["uid"], np.int64)
+    out = bool(len(u) > len(np.unique(u)))
+    if key is not None:
+        if len(_REPEATS) > 512:
+            _REPEATS.clear()
+        _REPEATS[key] = out
+    return out
+
+
+def _rows_are_copies(project, q, depth: int = 0) -> bool:
+    """Whether the rows of job q are (uid, copy) symmetry copies, several of one particle: a finished job by its rows
+    (_uid_repeats); one still to run by what it is made of (a SymExpand, sym_expand set, or the poses it takes are
+    copies)."""
+    if q is None or depth > 12:
+        return False
+    if q.status == "finished":
+        return _uid_repeats(project, q)
+    if q.type == "SymExpand" or _expanded(q.params.get("sym_expand")):
+        return True
+    nxt = q.params.get("poses")
+    if nxt in (None, "", 0, "none") or q.type not in ("Subtract", "LocalRefine", "Refine3D", "Class3D",
+                                                      "HeteroRefine", "Reconstruct", "Sieve", "Select"):
+        return False
+    return _rows_are_copies(project, project.job(parse_ref(nxt)[0]), depth + 1)
+
+
+def _subtract_copies(project, ex) -> bool:
+    """A Subtract whose images are one per symmetry copy of each particle (its own sym_expand, or poses that are
+    copies: subtracted per copy; a revert keeping every copy, copies "all"). A finished one by its rows: a uid more
+    than once (a copy column alone may hold one copy per particle)."""
+    if ex.status == "finished":
+        return _uid_repeats(project, ex)
+    if _expanded(ex.params.get("sym_expand")):
+        return True
+    from .subtract import reverted
+    if reverted(ex) and str(ex.params.get("copies") or "best") != "all":
+        return False
+    q = ex.params.get("poses")
+    return q not in (None, "", 0, "none") and _rows_are_copies(project, project.job(parse_ref(q)[0]))
+
+
+def _check_one_image(project, j):
+    """InitialModel: an input whose IMAGES are copies of each particle (a symmetry-expanded Subtract - its own
+    sym_expand or subtracted per copy at expanded poses -, SubParticles) is refused: an ab initio map needs each
+    particle once, as one image in one half set. Rows that are copies of poses of one image (a SymExpand, a
+    refinement / classification of its copies, a Select of them) are taken: the ab initio reads each particle's one
+    image once (particle_source, by uid). A Subtract still to run is judged by what it is made of, and again when the
+    InitialModel runs (jobs_initial). ModeMaps series / path: no particle rows."""
+    why = _check_particle_rows(project, j)
+    if why:
+        return why
+    from .project import PARTICLE_JOBS
+    try:
+        im = images_of(project, j)
+        ex = im if im.type in PARTICLE_JOBS else project.ancestor(im, PARTICLE_JOBS)
+        if ex is None:
+            return None
+        whose = j.name + (f"'s images ({ex.name})" if ex.id != j.id else "")
+        if ex.type == "SubParticles":
+            return (f"{whose} {'are' if ex.id != j.id else 'holds'} sub-particles, several images cut from each "
+                    f"particle: ab initio needs one image per particle - use the particles they were cut from (the "
+                    f"refinement or extraction behind {ex.name})")
+        if ex.type == "Subtract" and _subtract_copies(project, ex):
+            from .subtract import reverted
+            if reverted(ex):
+                return (f"{whose} {'are' if ex.id != j.id else 'holds'} a reverted particle subtraction keeping every "
+                        f"symmetry copy (copies all), the original image of each particle once per copy: ab initio "
+                        f"needs one image per particle - use the particles it was made from, or a revert keeping one "
+                        f"copy (copies best)")
+            return (f"{whose} {'are' if ex.id != j.id else 'holds'} symmetry-expanded subtractions, one subtracted "
+                    f"image per symmetry copy of each particle: ab initio needs one image per particle - use the "
+                    f"particles they were made from, or a Subtract without expansion")
+    except (ValueError, KeyError, OSError):
+        return None
+    return None
+
+
+STATE_CHECKS = {("FilamentPick", "traces"): _check_traces,
+                ("InitialModel", "class2d"): _check_one_image, ("DeepPick", "positives"): _check_particle_rows, ("HelicalIndex", "segments"): _check_segments,
                 ("HelicalSymmetry", "segments"): _check_segments,
                 ("PlaceMolecules", "particles"): _check_placed, ("ModelMorph", "frames"): _check_frames,
                 ("AmyloidInitialModel", "class2d"): _check_class2d_source, ("Select", "source"): _check_select_source,
@@ -665,6 +798,10 @@ def input_refusal(project: Project, spec, i, j: Job, reg: dict | None = None) ->
     j ("job:class") is checked by the caller."""
     reg = reg or _reg()
     t = spec.type
+    keep_job = getattr(i, "any_particles", False)
+    if keep_job:                                    # checked as a particles input (stored as the job chosen: apply)
+        import dataclasses
+        i = dataclasses.replace(i, kind="particles")
     from .tomo_class2d import TOMO_PARTICLE_JOBS
     from .tomo_class2d import refusal as tomo_refusal
     why = tomo_refusal(project, t, j)               # tomography particles only where tilt stacks are understood
@@ -710,10 +847,19 @@ def input_refusal(project: Project, spec, i, j: Job, reg: dict | None = None) ->
         took = "/".join(i.types) if len(i.types) <= 7 else ", ".join(i.types[:7]) + " ..."
         return (f"{t}: {i.name} takes {took} jobs" + (f" ({i.why})" if getattr(i, "why", "") else "")
                 + f"; {j.name} is {_a(j.type)} job" + (f" holding {holds_text(h)}" if i.kind != "job" else ""))
-    if j.type in AFTER_RUN and i.kind in ("particles", "poses") and j.status != "finished":
+    if j.type in AFTER_RUN and i.kind in ("particles", "poses") and j.status != "finished" and not keep_job:
+        # (an input kept as the job chosen reads its rows when it runs, its poses never: it may wait for it)
         return (f"{j.name} has not finished: which particles and poses it holds is known only then. Make the {t} job "
                 f"once it has finished")
     h = holds(project, j, reg)
+    if keep_job and "classes" in h and not h & {"images", "poses"} and j.type not in TOMO_PARTICLE_JOBS:
+        # classes of particles with no poses written (a StatePathway of coordinates alone): an input kept as the job
+        # (InitialModel) reads only their uids and their images
+        try:
+            images_of(project, j, reg)
+        except (ValueError, KeyError) as e:
+            return f"{t}: {e}"
+        return None
     behind = lambda: j.type in i.also and refinement_behind(project, j, reg) is not None    # noqa: E731
     # a particles input that names a classification among its types (ExportParticles, MapScore: a Class2D) takes its
     # 2D classes' particles; tilt-stack particles are checked by tomo_class2d
@@ -820,7 +966,16 @@ def parse_ref(ref) -> tuple:
     s = str(ref).strip()
     m = re.fullmatch(r"(\d+)(?:_\w*)?:(\d+)", s)
     if m:
-        return int(m.group(1)), int(m.group(2))
+        k = int(m.group(2))
+        if k == 0:
+            raise ValueError(f"{s!r}: class numbers start at 1 (no class 0): give the job alone for all of its particles")
+        return int(m.group(1)), k
+    m = re.fullmatch(r"(\d+(?:_[^\s:/\\]*)?):(.*)", s)     # a job name with other characters (a label "run-3.1"), or
+    if m:                                                   # a class that is no whole number from 1: never the whole job
+        if not re.fullmatch(r"\d+", m.group(2).strip()) or int(m.group(2)) == 0:
+            raise ValueError(f"{s!r}: the class after ':' must be a whole number from 1")
+        head = m.group(1)
+        return (int(head) if head.isdigit() else head), int(m.group(2))
     return (int(s) if s.isdigit() else s), 0
 
 
@@ -921,16 +1076,26 @@ def ab_drew(project: Project, job: Job) -> bool:
 
 
 def _im_class_filter(project: Project, job: Job) -> bool:
-    """An InitialModel on a Class2D job with classes chosen in its own settings (no Select holds just those)."""
-    return job.params.get("select") in (None, "", 0) and bool(job.params.get("classes")) \
-        and job.params.get("class2d") not in (None, "", 0) and project.job(job.params["class2d"]).type == "Class2D"
+    """An InitialModel on a Class2D job (or a job with 3D classes) with classes chosen in its own settings (no Select
+    holds just those)."""
+    if job.params.get("select") not in (None, "", 0) or not job.params.get("classes") \
+            or job.params.get("class2d") in (None, "", 0):
+        return False
+    c = project.job(job.params["class2d"])
+    return c.type == "Class2D" or has_classes(c)
 
 
 def _drawn_fixed(project: Project, job: Job, reg: dict | None = None) -> Job | None:
     """The fixed particle set (DRAW_FIXED) that is exactly an InitialModel's input, when there is one: its Select, or
-    the selection / join it (or its whole Class2D) was given."""
+    the selection / join it (or its whole Class2D) was given. None for an alignment job given as the input (a
+    refinement's particles: its own table, maybe fewer than the selection behind it)."""
     if _im_class_filter(project, job):
         return None
+    if job.type == "InitialModel" and job.params.get("select") in (None, "", 0) \
+            and job.params.get("class2d") not in (None, "", 0):
+        c = project.job(job.params["class2d"])
+        if c.type != "Class2D" and "images" not in type_holds(c.type, reg):
+            return None
     try:
         j = images_of(project, job, reg)
     except (ValueError, KeyError):
@@ -952,11 +1117,66 @@ def drawn_uids(project: Project, job: Job, reg: dict | None = None) -> np.ndarra
     if job.params.get("class2d") in (None, "", 0):
         return None
     c = project.job(job.params["class2d"])
-    if job.params.get("select") in (None, "", 0) and c.type == "Class2D" and c.status == "finished":
-        t = project.table(c, "particles").read(["uid", "cls"])
-        ks = _class_list(job.params.get("classes"))
-        return np.unique(np.asarray(t["uid"] if not ks else t["uid"][np.isin(t["cls"], np.asarray(ks) - 1)], np.int64))
+    if job.params.get("select") in (None, "", 0) and c.status == "finished" and (
+            c.type == "Class2D" or has_classes(c) or "images" not in type_holds(c.type, reg)):
+        # a finished classification or alignment job: its own particles in the classes chosen (not the larger image job
+        # behind it: a refinement queued on the InitialModel before it ran would take the other classes too)
+        from .jobs_initial import input_particle_uids
+        return input_particle_uids(project, c, _class_list(job.params.get("classes")))
     return None
+
+
+def _whole_job(project: Project, v) -> int | None:
+    """The job id a particles parameter names when it names one whole job (no class, not a list), else None."""
+    if v in (None, "", 0) or isinstance(v, (list, tuple)):
+        return None
+    try:
+        j, k = parse_ref(v)
+        return None if k else project.job(j).id
+    except (TypeError, ValueError, KeyError):
+        return None
+
+
+def whole_class2d_of(project: Project, q: Job, c: Job, im: Job) -> bool:
+    """Whether InitialModel q's input c is a Class2D of the whole images job im with no classes chosen in q: it holds
+    every particle of im, not a subset, so it counts as im itself (jobinputs_apply._pending_model_input,
+    model_input_scope)."""
+    return c.type == "Class2D" and not q.params.get("select") and not _class_list(q.params.get("classes")) \
+        and _whole_job(project, c.params.get("particles")) == im.id
+
+
+def model_input_scope(project: Project, pj: Job, qj: Job | None, reg: dict | None = None) -> np.ndarray | None:
+    """search_new at a finished InitialModel's poses (jobs_refine3d._with_unposed) with the model's own images job as
+    the particles: the uids the model was given (its record, jobs.INPUT_UIDS), so the particles a refinement or
+    classification behind the model left out never join. Only for a model that ran from particles AND was given a
+    subset of that images job: a capped draw (ab_drew), or an input other than the images job (a refinement, the
+    classes of a classification; a whole Class2D of the images job with no classes chosen counts as the images job:
+    whole_class2d_of, as _pending_model_input). This is how a refinement made while the model or its input was still
+    queued is bound (make_drawn could not make the Select of a set not known yet; apply turns search_new on). None: no
+    limit, as before - other poses or particles, a model from 2D classes, an uncapped model on the images job itself
+    (later particles of a growing extraction join), or no record. A model whose summary lacks INPUT_RECORD ran on an earlier
+    version (INPUT_UIDS written only when it drew, the same file): no limit, as that version did. Its whole input,
+    not the model's table: an uncapped model's own duplicate removal (or a micrograph made again) leaves some of the
+    input out of its table, and search_new takes them back as particles without a pose (a refinement made after the
+    model ran, search_new off, does not)."""
+    if qj is None or pj is None or qj.type != "InitialModel" or qj.status != "finished":
+        return None
+    from .jobs import INPUT_RECORD, input_uids_of
+    if not project.summary_of(qj).get(INPUT_RECORD):
+        return None
+    u = input_uids_of(qj)
+    if u is None:
+        return None
+    try:
+        im = images_of(project, qj, reg)
+        if im.id != pj.id:
+            return None
+        c = project.job(qj.params.get("select") or qj.params["class2d"])
+        if (c.id == im.id or whole_class2d_of(project, qj, c, im)) and not ab_drew(project, qj):
+            return None
+    except (ValueError, KeyError, OSError):
+        return None
+    return np.asarray(u, np.int64)
 
 
 def drawn_from(project: Project, job: Job, reg: dict | None = None) -> Job | None:
@@ -1130,9 +1350,12 @@ def _class_list(v) -> list[int]:
     out = []
     for x in vals:
         try:
-            out.append(int(float(x)))
+            f = float(x)
         except (TypeError, ValueError):
             raise ValueError(f"class numbers: {v!r} is not a list of whole numbers") from None
+        if not f.is_integer():                      # (1.5 read as class 1 before)
+            raise ValueError(f"class numbers: {x!r} is not a whole number")
+        out.append(int(f))
     return out
 def _f(x):
     try:

@@ -29,8 +29,11 @@ def test_tiled_template_correlation(shape, box, batch):
                          torch.fft.rfft2(torch.fft.ifftshift(kernels, dim=(-2, -1))).conj(), s=shape)
     expected, indices = cc.max(0)
     actual, picked = pk._template_match(img, t, batch=batch)
-    torch.testing.assert_close(actual, expected, atol=5e-5, rtol=1e-5)
-    assert torch.equal(picked, indices)
+    torch.testing.assert_close(actual, expected, atol=2e-4, rtol=1e-5)    # (float32: FFT and matrix product round
+    assert torch.equal(picked, indices)                                  # apart up to 5e-5 at box 33)
+    fft, at = pk._template_match_fft(img, t, batch=batch), pk._template_match_at(img, t)
+    torch.testing.assert_close(fft[0], expected, atol=5e-5, rtol=1e-5)
+    assert torch.equal(fft[1], indices) and torch.equal(at[1], indices)
 
 
 def test_tiled_template_small_memory_budget(monkeypatch):
@@ -42,9 +45,34 @@ def test_tiled_template_small_memory_budget(monkeypatch):
     # Even a budget below one FFT makes forward progress, one template/tile pair at a time.
     a, k = pk._template_match(img, t)
     monkeypatch.setattr(pk.gpu, "is_gpu", lambda d: False)
-    b, j = pk._template_match(img, t)
+    b, j = pk._template_match_fft(img, t)                 # (the FFT tiles with a processor's budget)
     torch.testing.assert_close(a, b)
     assert torch.equal(k, j)
+
+
+def test_scores_at_chosen_pixels_are_the_whole_map_s():
+    """template_score_maps(at=) gives the whole map's values at the chosen pixels, edges included, -inf elsewhere."""
+    g = torch.Generator().manual_seed(1)
+    img, t = torch.randn(150, 190, generator=g), torch.randn(3, 24, 24, generator=g)
+    at = torch.rand(150, 190, generator=g) < 0.03
+    at[0, 0] = at[0, -1] = at[-1, 0] = at[-1, -1] = True
+    kw = dict(img=img, wa=pk.WorkApix(5.0), diameter_a=80.0, templates=t, template_apix=5.0)
+    whole, some = pk.template_score_maps(**kw), pk.template_score_maps(**kw, at=at)
+    assert torch.allclose(some[0][at], whole[0][at], atol=2e-5)
+    assert torch.isneginf(some[0][~at]).all()
+    assert (some[4][at] == whole[4][at]).float().mean() > 0.99
+
+
+@pytest.mark.parametrize("shape,b", [((150, 191), 24), ((40, 61), 33), ((130, 128), 34)])
+def test_matrix_product_match_is_the_fourier_match(shape, b):
+    """The whole map by one matrix product (a processor) and by FFT tiles (a GPU): the same scores and templates,
+    the wrapped edges included."""
+    g = torch.Generator().manual_seed(2)
+    r = torch.arange(b) - b // 2
+    img, t = torch.randn(*shape, generator=g), torch.randn(70, b, b, generator=g) * (r[:, None] ** 2 + r ** 2 <= 100)
+    (a, i), (c, k) = pk._template_match_fft(img, t), pk._template_match_at(img, t)
+    assert torch.allclose(a, c, atol=1e-4) and (i == k).float().mean() > 0.999
+
 
 
 def _volume(b=40):

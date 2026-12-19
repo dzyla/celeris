@@ -75,6 +75,11 @@ class Input:
                                     # PlaceMolecules' micrographs / tomograms narrow or change what it shows)
     why: str = ""                   # an exact input: why its types are what they are (in the refusal of another job:
                                     # jobinputs.input_refusal)
+    any_particles: bool = False     # a job input that also takes every job holding particle images or poses, as a
+                                    # particles input does (jobinputs.fill adds their types; input_refusal checks them
+                                    # as a particles input), but stored as the job chosen, not resolved to its images
+                                    # and poses jobs: InitialModel's class2d reads that job's own particles (a
+                                    # refinement of one class holds that class only) and its 2D classes when it has any
 
 
 @dataclass(frozen=True)
@@ -150,7 +155,7 @@ def describe_input(spec: JobSpec, i: Input) -> dict:
                 setting=i.setting, classes=input_classes(spec, i), special=list(i.special),
                 require=list(i.require), join=joinable(spec, i), **input_limits(spec, i),
                 auto_from_particles=i.kind == "poses" and any(p.kind == "particles" for p in spec.inputs),
-                no_default=i.no_default)
+                no_default=i.no_default, any_particles=bool(getattr(i, "any_particles", False)))
 
 
 def input_limits(spec: JobSpec, i: Input) -> dict:
@@ -170,6 +175,40 @@ def params_of(s) -> dict:
     return dict(dataclasses.asdict(s), settings_version=version_of(type(s)))
 
 
+# setting values that were removed: {setting: {old value: (the value an older job runs with, the note)}} - a job that
+# stored one reads the replacement (settings_of) and says so in its summary (retired_note); a new job is refused
+RETIRED_VALUES = {
+    "regulariser": {"sampling": ("fixed", "regulariser \"sampling\" (a Wiener term measured from both halves' voxels) "
+                                          "was removed: this job's half maps are solved with the fixed regulariser")},
+}
+
+
+def _retired_values(params: dict) -> dict:
+    """{setting: removed value} a job's parameters hold - stored as such, or carried by a rerun (retired_from)."""
+    out = {k: str(v).strip().lower() for k, v in (params.get("retired_from") or {}).items()}
+    for k, vals in RETIRED_VALUES.items():
+        v = str(params.get(k, "")).strip().lower()
+        if k in params and v in vals:
+            out[k] = v
+    return out
+
+
+def retired_note(job) -> str | None:
+    """The summary note of a job that stored a removed setting value (RETIRED_VALUES) - or a rerun of one, which
+    carries it (retired_carry) - else None."""
+    params = getattr(job, "params", None) or {}
+    notes = [RETIRED_VALUES[k][v][1] for k, v in _retired_values(params).items()
+             if v in RETIRED_VALUES.get(k, {})]
+    return "; ".join(notes) or None
+
+
+def retired_carry(params: dict) -> dict:
+    """The parameters a rerun of a job adds so it says, as the job did, that it runs a removed value's replacement
+    (update_params keyword arguments; empty when nothing was removed)."""
+    r = _retired_values(params or {})
+    return {"retired_from": r} if r else {}
+
+
 def settings_of(job, cls):
     """A job's settings from its stored parameters: upgraded if they are from an older settings version, unknown
     keys ignored, missing ones at their defaults, lists back to the tuples the dataclass declares."""
@@ -179,6 +218,10 @@ def settings_of(job, cls):
         params = cls.migrate_job(job, params, v)
     elif v < version_of(cls) and hasattr(cls, "migrate"):
         params = cls.migrate(params, v)
+    for k, vals in RETIRED_VALUES.items():          # (a removed value: what the job runs with now)
+        old = str(params.get(k, "")).strip().lower()
+        if k in params and old in vals:
+            params[k] = vals[old][0]
     out = {}
     for f in dataclasses.fields(cls):
         k = f.name
@@ -327,7 +370,7 @@ HIGHEST = dict(amp_contrast=1.0, kv=3000.0, cs_mm=20.0)
 HIGHEST_OPEN = ("amp_contrast",)                     # below, not at, the highest value
 UNITS = dict(kv="kV (300, not 300000)", cs_mm="mm (2.7, not 2700 um)", amp_contrast="a fraction (0.07, not 7 %)")
 POSITIVE = ("kv", "n_classes", "defocus_min_a", "defocus_max_a")       # never 0 (a defocus search from 0: log(0))
-SYM_FIELDS = ("sym", "symmetry", "helical_sym", "sym_expand", "relax_from", "local_sym", "relax_to")
+SYM_FIELDS = ("sym", "symmetry", "helical_sym", "sym_expand", "relax_from", "local_sym", "relax_to", "relax_sym")
 SYM_RE = re.compile(r"(C[1-9]\d*|D[1-9]\d*|T|O|I[1-4]?)")
 
 

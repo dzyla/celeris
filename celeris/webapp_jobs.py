@@ -161,11 +161,24 @@ def add_routes(app, *, _bad_request, _batched, _catalog_note, _cur_root, _in_pro
         return SnapshotFileResponse(p, headers={"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff",
                                         "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:"})
 
+    @app.get("/docs/explain/{name}", response_class=HTMLResponse)
+    def explain_page(name: str):
+        """An interactive explainer of docs/explain (wiki.explain_path): one self-contained page, no outside requests."""
+        from .filesend import SnapshotFileResponse
+        from . import wiki
+        p = wiki.explain_path(name)
+        if p is None:
+            raise HTTPException(404, name)
+        return SnapshotFileResponse(p, media_type="text/html", headers={"Cache-Control": "no-cache",
+                                                                    "X-Content-Type-Options": "nosniff"})
+
     @app.get("/docs/{name}", response_class=HTMLResponse)
     def docs_page(name: str):
         """A user guide of docs/ (mdpage.DOCS: clusters, scratch) as a page; the repository's copy when the package
         was installed without its docs folder."""
         from . import mdpage
+        if name in mdpage.PAGES:                    # a page made beforehand, not from Markdown (jobconnections.py)
+            return HTMLResponse(mdpage.built_page(name), headers={"Cache-Control": "no-cache"})
         if name not in mdpage.DOCS:
             raise HTTPException(404, name)
         out = mdpage.page(name)
@@ -203,6 +216,9 @@ def add_routes(app, *, _bad_request, _batched, _catalog_note, _cur_root, _in_pro
             return Response(enc[2], media_type="application/json", headers=dict(head, **{"Content-Encoding": "gzip"}))
         return Response(body, media_type="application/json", headers=head)
 
+    from . import startinfo
+    login_host = startinfo.login_node()              # a cluster's login node: the page says so once (dash.js loginBanner)
+    login_note = dict(host=login_host, text=startinfo.login_warning(login_host)) if login_host else None
     jobs_answer = {}                                 # root -> (token, monotonic time, _encoded answer)
 
     @app.get("/api/project")
@@ -215,12 +231,12 @@ def add_routes(app, *, _bad_request, _batched, _catalog_note, _cur_root, _in_pro
         from .jobspec import key_of
         cur = _cur_root()
         if not (root or cur):                        # no project open: an answer the page shows as such (the start
-            return JSONResponse(dict(root=None, jobs=[], running=[], open=False, login=bool(password)))     # page), not an error in its log
+            return JSONResponse(dict(root=None, jobs=[], running=[], open=False, login=bool(password), login_node=login_note))     # page), not an error in its log
         with _step("project"):
             prj = _project(root) if root else _project(cur)
         if prj is None and not root:                 # the project's folder holds no project.db (a --project with a
             return JSONResponse(dict(root=None, jobs=[], running=[], open=False, login=bool(password),    # typo, a disk
-                                     missing=cur))     # not mounted): the start page says so - before,
+                                     login_node=login_note, missing=cur))     # not mounted): the start page says so - before,
         if prj is None:                              # the page took the 404 for a lost connection and waited for ever
             raise HTTPException(404, f"no Celeris project in {root}")
         runs = _runs(prj.root)
@@ -334,7 +350,7 @@ def add_routes(app, *, _bad_request, _batched, _catalog_note, _cur_root, _in_pro
         # plain JSON values already (catalog rows, json.load): FastAPI's encoder walk took ~8 ms of every call
         _note_step("build", time.monotonic() - t_built)
         enc = _encoded(dict(root=prj.root, jobs=out, running=running, catalog=_catalog_note(prj.root),
-                            login=bool(password)))
+                            login=bool(password), login_node=login_note))
         jobs_answer[prj.root] = (token, t_built, enc)
         return _etag_answer(enc, if_none_match, accept_encoding)
 
@@ -644,7 +660,7 @@ def add_routes(app, *, _bad_request, _batched, _catalog_note, _cur_root, _in_pro
         spec = registry().get(body.get("type")) or movie_registry().get(body.get("type"))
         if spec is None:
             raise HTTPException(400, f"unknown job type {body.get('type')!r}")
-        from .scheduler import queue_job
+        from .livesession import queue_user_job, running_live_extract
         prj = _prj()
         rid = str(body.get("request_id") or "")[:64]
         if rid:
@@ -670,10 +686,12 @@ def add_routes(app, *, _bad_request, _batched, _catalog_note, _cur_root, _in_pro
                                       body.get("label") or "", lane=body.get("lane") or None, params=more or None)
                     j = each[0]
                 else:
-                    j = queue_job(prj, spec.type, body.get("inputs") or {}, body.get("settings") or {},
+                    j = queue_user_job(prj, spec.type, body.get("inputs") or {}, body.get("settings") or {},
                                   body.get("label") or "", lane=body.get("lane") or None, params=more or None)
                 assign(j)
         answer = dict(job=j.name, status=j.status, **({"jobs": [x.name for x in each]} if each else {}))
+        if spec.type == "Class2D" and any(running_live_extract(prj, x.params) for x in each or [j]):
+            answer["live_extract"] = True  # no second assignment from the Live page, including for a regular job
         if rid:
             now = time.monotonic()
             for k in [k for k, v in made_by_request.items() if now - v[0] > 86400]:

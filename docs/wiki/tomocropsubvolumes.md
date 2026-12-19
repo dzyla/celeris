@@ -15,8 +15,10 @@ mistake missing information for empty space.
 *Crop subtomograms* (TomoCropSubvolumes) cuts a cube out of the tomogram around every pick and stores it with the
 particle's pose, the fraction of a voxel by which its centre lies off the cube's centre, and its missing wedge. It is
 the input of [[subtomorefine]], which aligns and averages 3D cubes following the method of Dynamo (Castaño-Díez et al.
-2012), rather than the 2D tilt images of [[tomoextract]]. Its picks come from [[tomoimportdynamo]], [[tomopick]] or
-[[tomorefine]]. The job is marked experimental in the dashboard.
+2012), rather than the 2D tilt images of [[tomoextract]]. Its picks come from [[tomoimportdynamo]] (or a download of
+picks with their tomograms from the CryoET Data Portal), [[tomopick]], [[tomohandpick]] or [[tomorefine]]; the picks
+of a [[subtomorefine]] job are read as those of the picks behind its subtomograms, at their refined poses. The job is
+marked experimental in the dashboard.
 
 A subtomogram average is only as sharp as the agreement between where each cube was cut and where the particle is. An
 offset of half a voxel, or a cube one voxel off for even boxes only, does not produce an error message: it lowers the
@@ -79,9 +81,11 @@ $t_0$ = (0.32, 0.0, 0.1) voxels, 3.2, 0 and 1 Å, is the particle's starting shi
 
 ## The algorithm
 
-1. Read the picks. Dynamo picks: each Dynamo tomogram and its frame from the import's tomograms.json. Celeris picks: the
-   tomogram of the picks' tilt series from the job's lineage, else the newest finished Reconstruct tomograms job with
-   that series' name; the series' beam directions as the wedge.
+1. Read the picks. Dynamo picks: each Dynamo tomogram and its frame from the import's tomograms.json; a tomogram
+   whose size differs from the one imported is refused. Celeris picks: the tomogram of the picks' tilt series from
+   the job's lineage, else the newest finished Reconstruct tomograms job with that series' name (with a warning, as
+   its alignment may differ from the one the picks were made on); a binned copy of the tomogram is read at its own
+   voxel size; the series' beam directions as the wedge.
 2. Collect the distinct wedges and check each one (unsupported Dynamo wedge types are refused) before any voxel is
    read. All tomograms must have one voxel size.
 3. For each tomogram in turn: open it as a memory map (MRC axis order honoured; Dynamo .em), compute $v$ and the cubes
@@ -115,7 +119,9 @@ The job, tomogram by tomogram:
 - The key numbers: subtomograms cut, picks, picks skipped at an edge, picks whose tomogram was not found, the box,
   binning and voxel size, and the number of distinct wedges. A count of skipped picks close to the number of picks
   means the box is too large for the tomogram's thickness.
-- `per_tomogram` in the summary gives the time and counts of each tomogram.
+- `per_tomogram` in the summary gives the time and counts of each tomogram; `gb` is the size of the stored cubes.
+- The cubes are stored one float16 array per tomogram, with the `subvolumes` table (pose, wedge index, starting
+  shift `dx_a`, `dy_a`, `dz_a`), a `picks` table of the cropped particles, wedges.json and tomograms.json.
 
 ## Pitfalls
 
@@ -124,6 +130,11 @@ The job, tomogram by tomogram:
 - **Mixed voxel sizes.** All tomograms of one job must have one voxel size; crop them in separate jobs.
 - **Integer Dynamo coordinates** lie exactly half way between voxels; the rounding rule above reproduces Dynamo's cut,
   and the starting shift carries the rest.
+- **Tomograms reconstructed with a filter other than the ramp.** The cubes keep the tomogram's back-projection
+  filter (the default of [[tomoreconstruct]] is not the plain ramp); the log names it. For weighted back-projections,
+  crop from tomograms reconstructed with `weighting` ramp.
+- **Values outside half precision.** The cubes are stored at half precision: a cube whose values exceed 60,000 in
+  magnitude after its mean is removed stops the job; rescale the tomogram (or keep `normalise` on).
 
 ## References
 

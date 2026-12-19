@@ -1535,23 +1535,168 @@ def inverse(fit: OpticsFit) -> OpticsFit:
 
 
 # --------------------------------------------------------------------------------------------- exposure groups
+def _movie_sidecars(path: str, *, plate=False):
+    """SerialEM and EPU sidecars, including compressed stacks and separate fraction files."""
+    base = os.path.splitext(path)[0]
+    if base.endswith((".mrc", ".tif", ".tiff")):
+        base = os.path.splitext(base)[0]
+    # The phase reader also recognises lower-case EER. Preserve the original
+    # beam-shift lookup, since a new sidecar there changes exposure grouping.
+    stems = dict.fromkeys((base, re.sub(r"_(fractions|eer)$", "", base, flags=re.I)) if plate else
+                          (base, re.sub(r"_[Ff]ractions$", "", base), re.sub(r"_EER$", "", base)))
+    return (path + ".mdoc", base + ".mdoc"), [s + ".xml" for s in stems]
+
+
+# Only acquisition states indicate use. Never infer a plate from a name, position,
+# free text or a setting that merely enables the hardware.
+_PLATE_FIELDS = {"phaseplate", "phaseplateused", "phaseplateinserted", "phaseplateisinserted",
+                 "phaseplateactive", "phaseplateisactive", "phaseplatestate", "phaseplatestatus"}
+
+
+def _plate_xml(root):
+    """EPU fields, including namespaces, structured PhasePlate and Key/Value entries."""
+    local = lambda name: name.rsplit("}", 1)[-1].lower()
+    for node in root.iter():
+        tag = local(node.tag)
+        attrs = [(local(k), v) for k, v in node.attrib.items()]
+        children = [(local(c.tag), c.text) for c in node]
+        if tag == "phaseplate":
+            # A container may also carry a plate name as text.
+            if not (attrs or children) or (node.text or "").strip().lower() not in ("", "volta"):
+                yield tag, node.text
+            for k, v in attrs + children:
+                yield tag + k, v
+        else:
+            yield tag, node.text
+        yield from attrs
+        keys = [v for k, v in children if k == "key"]
+        values = [v for k, v in children if k == "value"]
+        if len(keys) == len(values) == 1 and keys[0]:
+            yield keys[0].strip().lower(), values[0]
+
+
+def _plate_table(filename, movie) -> float | None:
+    """A movie-specific RELION or cryoSPARC sidecar. Never borrow a neighbouring row. None: the file states no phase
+    for this movie (no phase column, or no row of it) - no vote, as an .mdoc / .xml without a plate field."""
+    from .sources import cs_path
+    if filename.endswith(".star"):
+        from .star import read_star
+        tables = [t for t in read_star(filename).values() if "rlnPhaseShift" in t]
+        if not tables:
+            return None
+        if len(tables) != 1 or tables[0].attrs.get("malformed_rows"):
+            return 0.
+        table = tables[0]
+        column, names, fields = "rlnPhaseShift", ("rlnMicrographMovieName", "rlnMicrographName"), table.columns
+    else:
+        table = np.lib.format.open_memmap(filename, mode="r")
+        if table.ndim == 1 and "ctf/phase_shift_rad" not in (table.dtype.names or ()):
+            return None
+        if table.ndim != 1 or table["ctf/phase_shift_rad"].dtype.kind not in "fiu":
+            return 0.
+        column, names, fields = "ctf/phase_shift_rad", ("movie_blob/path", "micrograph_blob/path"), table.dtype.names
+    name = next((k for k in names if k in fields), None)
+    values = table[column]
+    if name:
+        values = [v for n, v in zip(table[name], values)
+                  if os.path.basename(cs_path(n).replace("\\", "/")) == os.path.basename(movie)]
+        if not len(values):
+            return None
+    if len(values) != 1:
+        return 0.
+    value = float(next(iter(values)))
+    return value if column == "rlnPhaseShift" else math.degrees(value)
+
+
+def phase_plate_metadata(path: str) -> tuple[bool, str | None]:
+    """The per-movie decision and its sources. All recognised states must agree."""
+    return _plate_state(path)[:2]
+
+
+def stated_plate_phase(path: str) -> float | None:
+    """The phase shift (deg) a RELION or cryoSPARC table beside the movie states for it when the sidecars agree on a
+    plate, else None (an .mdoc or .xml states no value)."""
+    on, _, phase = _plate_state(path)
+    return phase if on else None
+
+
+def stated_branch(fitted_deg: float, stated_deg: float | None) -> float:
+    """A phase fitted in 0 - 180 deg on the branch the sidecar's value is on. The power repeats every 180 deg and the
+    signed CTF changes sign (sin(chi + phase + 180) = -sin(chi + phase)): a table stating 230 deg is the same power as
+    50 deg with the opposite CTF, so a fit of 50 is written as 230. A statement in 0 - 180 deg (or none) keeps the fit."""
+    if fitted_deg is None or stated_deg is None or not math.isfinite(stated_deg):
+        return fitted_deg
+    return float(fitted_deg) + 180.0 if 180.0 < stated_deg % 360.0 < 360.0 else float(fitted_deg)
+
+
+def _plate_state(path: str) -> tuple[bool, str | None, float | None]:
+    import xml.etree.ElementTree as ET
+    from . import pathmap
+    path = pathmap.native(path)
+    mdocs, xmls = _movie_sidecars(path, plate=True)
+    bases = (path, os.path.splitext(path)[0])
+    sources = {"serialem_mdoc": mdocs, "epu_xml": xmls,
+               "relion_star": [p + ".star" for p in bases], "cryosparc_cs": [p + ".cs" for p in bases]}
+    votes, phase, silent = [], None, set()
+    for source, files in sources.items():
+        for filename in files:
+            if not os.path.isfile(filename):
+                continue
+            try:
+                if source == "serialem_mdoc":
+                    with open(filename, encoding="utf-8-sig") as f:
+                        fields = [(k.strip().lower(), v) for k, _, v in (line.partition("=") for line in f)]
+                elif source == "epu_xml":
+                    fields = _plate_xml(ET.parse(filename).getroot())
+                else:
+                    value = _plate_table(filename, path)
+                    if value is None:                # (no phase stated for this movie: a "no" as always, but one
+                        silent.add(len(votes))       # that does not veto a plate another file states)
+                        votes.append((source, False))
+                        continue
+                    # Compare in degrees, allowing float32 radian conversion.
+                    positive = math.isfinite(value) and value > 0
+                    votes.append((source, positive and (phase is None or math.isclose(value, phase, rel_tol=1e-6))))
+                    if positive:
+                        phase = value
+                    continue
+                for key, raw in fields:
+                    if key not in _PLATE_FIELDS and key != "phaseplateenabled":
+                        continue
+                    word = (raw or "").strip().lower()
+                    yes = word in ("true", "yes", "on", "inserted", "active", "in") or bool(
+                        re.fullmatch(r"1(?:\.0+)?(?:e[+-]?0+)?", word))
+                    if key != "phaseplateenabled" or not yes:
+                        votes.append((source, yes))
+            except (ET.ParseError, OSError, EOFError, TypeError, ValueError, LookupError, OverflowError):
+                votes.append((source, False))
+    if not votes:
+        return False, None, None
+    loud = [v for i, v in enumerate(votes) if i not in silent]
+    if loud and {v for _, v in loud} == {True} and len(loud) < len(votes):
+        return True, ", ".join(dict.fromkeys(s for s, _ in loud)), phase
+    states = {v for _, v in votes}
+    origin = ", ".join(dict.fromkeys(s for s, _ in votes))
+    return states == {True}, ("conflict: " if len(states) > 1 else "") + origin, phase
+
+
+def movie_phase_plate(path: str) -> bool:
+    """True only when the recognised acquisition fields agree on plate use."""
+    return phase_plate_metadata(path)[0]
+
+
 def beam_shift(path: str):
     """Beam / image shift (x, y) of a movie from its acquisition metadata, or None: EPU's <movie stem>.xml (BeamShift
     _x / _y; the .xml beside the movie, with or without the _fractions / _Fractions suffix), SerialEM's
     <movie>.mdoc (ImageShift = x y)."""
-    base = os.path.splitext(path)[0]
-    if base.endswith(".mrc") or base.endswith(".tif") or base.endswith(".tiff"):
-        base = os.path.splitext(base)[0]
-    cands = [path + ".mdoc", base + ".mdoc"]
+    cands, xmls = _movie_sidecars(path)
     for c in cands:
         if os.path.isfile(c):
             with open(c, errors="replace", encoding="utf-8") as f:
                 m = re.search(r"^\s*ImageShift\s*=\s*([-\d.eE+]+)\s+([-\d.eE+]+)", f.read(), re.M)
             if m:
                 return float(m.group(1)), float(m.group(2))
-    stems = [base, re.sub(r"_[Ff]ractions$", "", base), re.sub(r"_EER$", "", base)]
-    for s in dict.fromkeys(stems):
-        c = s + ".xml"
+    for c in xmls:
         if os.path.isfile(c):
             with open(c, errors="replace", encoding="utf-8") as f:
                 t = f.read()

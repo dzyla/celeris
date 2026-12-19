@@ -43,7 +43,7 @@ from .jobs_initial import _sharpen_job_maps, solvent_mask_summary
 # ---------------------------------------------------------------------------------------------- Refine3D
 @dataclass
 class Refine3DSettings(RefineCore):
-    VERSION: ClassVar[int] = 11     # 2: adaptive local filtering (nu, nu_*) retired for local_reg (migrate);
+    VERSION: ClassVar[int] = 12     # 2: adaptive local filtering (nu, nu_*) retired for local_reg (migrate);
                                     # 3: anneal_policy (migrate_job: older jobs with annealing get the
                                     # policy their runs' code had, anneal_policy_of_runs; unknown: 0, a choice needed)
                                     # 4: large_set (older jobs: off, as they ran - migrate)
@@ -56,6 +56,8 @@ class Refine3DSettings(RefineCore):
                                     # 10: search_res_elements (older jobs: 0, the 30 A search - migrate)
                                     # 11: insertion "final" and late_rescue_auto (late rescues at 5, 7 from a
                                     # map alone) by default (every job: no older jobs exist at release)
+                                    # 12: within-half ref_denmod (refdenmod: the estimator that combined each half against the other is gone; jobs made
+                                    # before run the within-half one and say so in their summary, ref_denmod_note)
     UNSUPPORTED: ClassVar[dict] = {"relax_sym": "Refine3D relaxes its own symmetry: sym_relax (with relax_to, "
                                                 "relax_iters)"}
     split_seed: int = 0             # the half-set split of a refinement from a map without poses: 0 = the fixed split
@@ -69,7 +71,7 @@ class Refine3DSettings(RefineCore):
                                     # unchanged, an RNA cage -0.003:
                                     # records/benchmarks/refine-po-small.md)
     local_reg: bool = True          # local regularisation of the references (RefineCore.local_reg, localreg.py); on in
-                                    # Refine3D (LocalRefine, HeteroRefine keep it off). The defaults without / with it,
+                                    # Refine3D and LocalRefine (HeteroRefine keeps it off). The defaults without / with it,
                                     # same particles and start (five public data sets with docked models, map-model
                                     # band mean, pad 2, RTX PRO 4000 Blackwell, seconds):
                                     # HCN1 0.525 -> 0.641 (71 / 74 s), CB1 0.481 -> 0.579 (98 / 102), beta-gal 0.521 ->
@@ -265,10 +267,9 @@ class Refine3DSettings(RefineCore):
                                     # group's axes (n-fold on z, 2-fold on x) lie on the map's (symalign.py); the
                                     # symmetry itself is the user's choice, the scores say how well it holds
     symmetry_check: bool = True     # with align_symmetry: first move the start map's symmetry centre to the box centre
-                                    # (poses' shifts with it), and when the n-fold about the axis found does not beat
-                                    # its control (symalign.holds, GATE_MARGIN), refine two iterations without symmetry and
-                                    # frame that map instead; still no n-fold: refined without symmetry, with a
-                                    # warning. Off: rotation only - C1 class maps 4.6 - 8.5 px off
+                                    # (poses' shifts with it). If an axis fails its control (symalign.holds), run two
+                                    # iterations without symmetry, then impose the group in that map's best frame.
+                                    # Warn if the axes still fail. Off: rotation only - C1 class maps 4.6 - 8.5 px off
                                     # centre (T20S picks) refined in D7 to 3.9 - 4.2 A against 2.7 A
     sym_relax: bool = False         # symmetry relaxation in this refinement: after the n_iter iterations with sym imposed,
                                     # relax_iters more reconstruct with relax_to only while each local search also
@@ -306,7 +307,12 @@ class Refine3DSettings(RefineCore):
                                     # from their poses. False: they are left out. (A live session's grown selection:
                                     # restarting every particle from the map at 30 A diverged on INX-6, 6.7 -> 12.3 A)
                                     # Set True when made on the poses of an InitialModel that drew max_particles of its
-                                    # input at random, unless given (jobinputs.apply / drawn_from)
+                                    # input at random, unless given (jobinputs.apply / drawn_from), or on one still to
+                                    # run on a job still to run (apply / _pending_model_input). At an InitialModel's
+                                    # poses with its images job as particles, only the particles the model was given
+                                    # join when that was a subset (a capped draw, a refinement's particles, classes;
+                                    # summary input_record: jobinputs.model_input_scope) - its whole input, so the
+                                    # particles it removed as duplicates come back searching first
     helix: int = 0                  # a HelicalSymmetry (or older HelicalIndex / Scan / Search) job whose chosen
                                     # helical symmetry fills the helical rise, twist and point group below (the `helix` input; 0: none - typed by hand)
     helical_rise_a: float = 0.0     # helical refinement (filament segments): the rise per subunit (A); 0: off. The map's z
@@ -660,12 +666,12 @@ def refocus_refusal(s) -> None:
 
 
 def regulariser_refusal(s) -> None:
-    """regulariser sampling with wiener > 0: the refinement engine let sampling win (wiener ignored), Reconstruct's
-    solve_halves let wiener win (sampling ignored), neither said so - refused (Refine3D, LocalRefine, Reconstruct)."""
+    """Any regulariser but "fixed": the sampling-aware Wiener term (measured from both halves' voxels) was removed -
+    refused (Refine3D, LocalRefine, Reconstruct and the queued-settings change)."""
     from .jobspec import refuse
-    if str(getattr(s, "regulariser", "fixed") or "fixed").lower() == "sampling" and float(getattr(s, "wiener", 0) or 0) > 0:
-        refuse("regulariser sampling and wiener both regularise the half maps: choose one (wiener 0, or "
-               "regulariser fixed)")
+    if str(getattr(s, "regulariser", "fixed") or "fixed").strip().lower() != "fixed":
+        refuse(f"regulariser {getattr(s, 'regulariser')!r}: only \"fixed\" (the sampling-aware Wiener term, measured "
+               f"from both halves' voxels, was removed)")
 
 
 def relax_frame(sym: str, relax_to: str = "C1"):
@@ -888,15 +894,20 @@ def helical_relaxed_pass(clf, idx, A, t, vols, res, s, hel, res0: float, core_ar
     """Refine3D helical_relax_k: relax_iters more iterations from the helical refinement's half maps and poses with
     only the screw (k rise, k twist) imposed, every segment scored at its k registers each iteration and its
     filament's vote taken (refine_particles(helical_registers=)), half 2 moved to half 1's register on the shells
-    coarser than res0. Returns refine_particles' results, the relaxed HelicalRefine and the record: k, the full and
-    the relaxed screw, the registers' last moves, and asymmetry - the halves' alternating parts (each half minus its
-    full-screw average, in the helical mask) correlated."""
+    coarser than res0. Each half set goes on with its own fitted screw (hel.halves_sym; never the two halves' mean).
+    Returns refine_particles' results, the relaxed HelicalRefine and the record: k, the full and the relaxed screw per
+    half, the registers' last moves, and asymmetry - the halves' alternating parts (each half minus its own full-screw
+    average, in the helical mask) correlated."""
     from . import abinitio as ab
     from . import helical as hx
     k = int(s.helical_relax_k)
-    rise0, twist0 = hx.mean_symmetry(hel.halves_sym) if hel.halves_sym else (hel.rise_a, hel.twist_deg)
-    hk = dataclasses.replace(hel, rise_a=k * rise0, twist_deg=float(hx.wrap_deg(k * twist0)), search=False,
-                             register=False, lock_iters=0, halves_sym=[], history=[], at_bound=[], bound_recent=[],
+    hs0 = [tuple(map(float, x)) for x in hel.halves_sym] if hel.halves_sym else [(hel.rise_a, hel.twist_deg)] * 2
+    rise_h, twist_h = [r_ for r_, _ in hs0], [w_ for _, w_ in hs0]
+    rise0, twist0 = rise_h[1], twist_h[1]       # (half 2's: the control below moves half 2's map by its own screw)
+    hk = dataclasses.replace(hel, rise_a=k * hel.rise_a, twist_deg=float(hx.wrap_deg(k * hel.twist_deg)), search=False,
+                             register=False, lock_iters=0,
+                             halves_sym=[(k * r_, float(hx.wrap_deg(k * w_))) for r_, w_ in hs0], history=[], at_bound=[],
+                             bound_recent=[],
                              dihedral_axes=[None, None], lock_record={}, rise_min_a=0.0, rise_max_a=0.0,
                              twist_min_deg=0.0, twist_max_deg=0.0)       # (the full screw's search bounds: not this one's)
     hist0 = list(ab.refine_particles.last_history or [])
@@ -905,12 +916,13 @@ def helical_relaxed_pass(clf, idx, A, t, vols, res, s, hel, res0: float, core_ar
     step = next((h.get("step") for h in reversed(hist0) if isinstance(h, dict) and h.get("step")), None)
     starts = (vols[0][0].real(), vols[0][1].real())
     t0 = time.perf_counter()
-    log(f"[helical] relaxed to every {k}th subunit: rise {k * rise0:.3f} A, twist {hk.twist_deg:.3f} deg for "
+    log(f"[helical] relaxed to every {k}th subunit: rise {k * rise_h[0]:.3f} / {k * rise_h[1]:.3f} A, twist "
+        f"{hk.halves_sym[0][1]:.3f} / {hk.halves_sym[1][1]:.3f} deg (half 1 / 2, each its own) for "
         f"{s.relax_iters} iterations, each segment at its {k} registers ({s.helical_relax_vote} vote)")
     kw = dict(core_args)
     kw.update(n_iter=int(s.relax_iters), relax_iters=int(s.relax_iters) + 1)   # (no convergence stop: registers move
     out = ab.refine_particles(clf, idx, A, t, [starts], **kw, helical=hk,          # without moving the local grid)
-                              helical_registers=dict(k=k, rise=rise0, twist=twist0, vote=s.helical_relax_vote,
+                              helical_registers=dict(k=k, rise=rise_h, twist=twist_h, vote=s.helical_relax_vote,
                                                      loo=4 if int(s.relax_folds) < 0 else int(s.relax_folds)),
                               res_start=float(res[0]), step_cap=float(step) if step else None, box=box, **large,
                               half=half, solvent_mask=None, ewald=ewald, membrane_auto=membrane_auto,
@@ -923,7 +935,7 @@ def helical_relaxed_pass(clf, idx, A, t, vols, res, s, hel, res0: float, core_ar
     alt_raw = []
     for h_, v in enumerate(vols[0]):
         r_ = v.real()
-        full = hx.symmetrize_helical(r_, apix, rise0, twist0, hk.sym, z_percentage=hk.z_percentage,
+        full = hx.symmetrize_helical(r_, apix, rise_h[h_], twist_h[h_], hk.sym, z_percentage=hk.z_percentage,
                                      dihedral_axis=(hk.dihedral_axes or [None, None])[h_])
         alt_raw.append(r_ - torch.as_tensor(full, device=r_.device))
     alt = [x * msk for x in alt_raw]
@@ -939,8 +951,9 @@ def helical_relaxed_pass(clf, idx, A, t, vols, res, s, hel, res0: float, core_ar
         f"{r_same:.3f} in register, {r_ctrl:.3f} one subunit apart: {r_alt:.3f}" +
         (" - the halves found the same alternation" if r_alt >= RELAX_SHARED_MIN else
          " - no alternation the two halves share"))
-    rec = dict(k=k, rise_a=round(float(rise0), 4), twist_deg=round(float(twist0), 4),
-               sub_rise_a=round(float(k * rise0), 4), sub_twist_deg=round(float(hk.twist_deg), 4),
+    rec = dict(k=k, rise_a=[round(float(r_), 4) for r_ in rise_h], twist_deg=[round(float(w_), 4) for w_ in twist_h],
+               sub_rise_a=[round(float(r_), 4) for r_, _ in hk.halves_sym],
+               sub_twist_deg=[round(float(w_), 4) for _, w_ in hk.halves_sym],
                iterations=int(s.relax_iters), vote=str(s.helical_relax_vote),
                registers=ab.refine_particles.last_helical_registers,
                symmetric_resolution_a=round(float(rep0[0]), 2) if rep0 else None,
@@ -1082,7 +1095,7 @@ def refine3d_job(project: Project, particles, poses, reference, s: Refine3DSetti
                            ins, label or (f"helical_on{p.id:03d}" if s.helical_rise_a > 0 else f"{s.sym}_on{p.id:03d}"))
 
 
-def _abinitio_start(project: Project, job: Job, clf, s: Refine3DSettings, log) -> tuple[np.ndarray, float]:
+def _abinitio_start(project: Project, job: Job, clf, s: Refine3DSettings, log, warnings=None) -> tuple[np.ndarray, float]:
     """A Refine3D with neither poses nor a map: the start map made ab initio from the loaded particles (s.start_particles
     of them at random; sgd3d.start_map: minibatch projection matching from a random start, a symmetric group from its C1 solution), written to the job as
     start_abinitio.mrc. (map, pixel size)."""
@@ -1096,6 +1109,9 @@ def _abinitio_start(project: Project, job: Job, clf, s: Refine3DSettings, log) -
     log(f"[3d] no poses and no reference: a start map ab initio from {k:,} of the {n:,} particles ({s.sym}); then every "
         "particle searches all orientations against it")
     v, apix = sgd3d.start_map(clf, idx, s.sym, log=log)
+    warning = (sgd3d._best_of_starts.last or {}).get("frame_warning")
+    if warning and warnings is not None:
+        warnings.append(warning)
     project.write_mrc(job.out("start_abinitio.mrc"), v, apix)
     return v, apix
 
@@ -1587,6 +1603,14 @@ def _with_unposed(project: Project, job: Job, pj: Job, qj: Job, src, poses: dict
     have = np.asarray(project.table(qj, "particles").read(["uid"])["uid"], np.int64)
     posed = src.parts["celUid"].to_numpy(np.int64)
     is_new_all = ~np.isin(u_all, have)
+    from .jobinputs import model_input_scope
+    scope = model_input_scope(project, pj, qj)     # (an InitialModel's poses on its images job: only the particles it
+    if scope is not None:                           # was given - a refinement's, a class's -, never the rest)
+        out = is_new_all & ~np.isin(u_all, scope)
+        if out.any():
+            log(f"[3d] search_new: {int(out.sum()):,} particles of {pj.name} without a pose in {qj.name} left out - "
+                f"{qj.name} was not given them (it was given {len(scope):,} particles)")
+        is_new_all &= ~out
     _with_unposed.duplicates = dict(duplicates_removed=0)
     if not is_new_all.any():
         return src, poses, t_start, half, np.arange(src.N), np.zeros(src.N, bool)
@@ -1930,8 +1954,7 @@ MAP_START_LATE_RESCUE = (5, 7)  # Refine3D from a map alone, late_rescue_auto an
 
 def relax_defers_soft(s, helical: bool, sym_used: str) -> bool:
     """With sym_relax the soft final iteration waits for the relaxed pass (the run's last reconstruction): True when
-    that pass will run - not helical, and the main pass kept a symmetry (symmetry_check's fallback to C1 leaves nothing
-    to relax, so the main pass keeps its soft final iteration)."""
+    that pass will run (a non-helical refinement with a point group above C1)."""
     return bool(getattr(s, "sym_relax", False)) and not helical and str(sym_used).upper() != "C1"
 
 
@@ -2038,8 +2061,99 @@ def refine_mask_like(s, rj, qj, cls: int = 0):
     return str(getattr(s, "reference_map", "") or "").strip() or (class_like(rj, cls) if rj is not None else qj)
 
 
+def _fixed_mask(project, ref, b, apix, like, frame=False, log=None, moves=None):
+    """A given mask (MaskCreate job / .mrc) loaded as load_mask does. Only when `like` (the parent refinement or
+    Reconstruct) used the same mask and recorded mask_transforms - the centre shifts and turn a weak symmetry check
+    applied to it (symalign.weak_moves), and those its own parents applied - are they replayed on this grid, so the
+    mask stays in the parent's map frame. Every other case is load_mask as before. moves: extended with the steps."""
+    m = torch.as_tensor(load_mask(project, ref, b, apix, frame=frame, like=like, log=log))
+    if getattr(like, "type", None) not in ("Refine3D", "Reconstruct"):
+        return m
+    try:                                    # (dev never read the parent's summary here: an unreadable one is
+        steps = (project.summary_of(like) or {}).get("mask_transforms") or []   # no moves, not a failed mask)
+    except Exception:       # noqa: BLE001
+        steps = []
+    old = str(like.params.get("mask") or "").strip()
+    if not steps or not old or old.lower() in MASK_MODES + ("sphere",):
+        return m
+    try:                                    # (the same mask by any spelling: job id, job name or file)
+        same = os.path.realpath(mask_file(project, old)[0]) == os.path.realpath(mask_file(project, ref)[0])
+    except (KeyError, ValueError, OSError):
+        same = False
+    if not same:
+        return m
+    from .symalign import move_volume
+    if log is not None:
+        log(f"[3d] mask {ref}: moved as {like.name} moved it after its weak symmetry check")
+    if moves is not None:
+        moves.extend(steps)
+    return move_volume(m, apix, steps).clamp(0, 1)
+
+
+_WEAK_BEHIND = {"Sharpen": "refine", "DensityModify": "maps", "VolumeTools": "map", "Polish": "refine"}
+# (a map or poses job made from one refinement: the record that warns is that refinement's)
+
+
+def _weak_source(project, ref, depth: int = 6):
+    """(job, its weak symmetry_frame record) behind ref: ref itself when its summary holds one (symalign.weak_frame),
+    else the job its Sharpen / DensityModify / VolumeTools map or Polish poses were made from, and so on. (None, None)
+    when there is none (any job unreadable: none - a warning only)."""
+    from .jobinputs import parse_ref
+    from .symalign import weak_frame
+    j = ref
+    for _ in range(depth):
+        if j is None:
+            break
+        try:
+            if f := weak_frame(project.summary_of(j)):
+                return j, f
+            key = _WEAK_BEHIND.get(j.type)
+            v = (j.params or {}).get(key) if key else None
+            if isinstance(v, (list, tuple)):
+                v = v[0] if v else None
+            if v in (None, "", 0):
+                break
+            j = project.job(parse_ref(v)[0])
+        except Exception:       # noqa: BLE001 - a job or summary that cannot be read carries no warning
+            break
+    return None, None
+
+
+def _inherit_weak_frame(project, parents, summ):
+    """A refinement or Reconstruct that continues a weak-frame parent in the same group without a search of its own
+    keeps the parent's record and warning (summary inherited_symmetry_frame, source_job), never its transform.
+    parents: the job (or jobs, first found wins: the reference, then the poses) it continues; each is followed back
+    through the maps and poses made from a refinement (_weak_source). An InitialModel parent whose start imposed the
+    group in a weak frame gives its warning as initial_model_frame (display only: weak_frame does not read it, so
+    nothing that depends on a weak frame changes)."""
+    from .symalign import initial_frame_warning
+    if summ.get("symmetry_frame"):
+        return
+    parents = [p for p in (parents if isinstance(parents, (list, tuple)) else [parents]) if p is not None]
+    for parent in parents:
+        src, f = _weak_source(project, parent)
+        if f:
+            source = f.get("source_job", src.name)
+            summ["inherited_symmetry_frame"] = dict(f, source_job=source)
+            if w := f.get("warning"):
+                summ["warnings"] = [f"From {source}. {w}", *summ.get("warnings", [])]
+            return
+    for parent in parents:
+        try:
+            psumm = project.summary_of(parent) or {}
+        except Exception:       # noqa: BLE001 - a warning only
+            continue
+        im = psumm.get("initial_model_frame") if parent.type != "InitialModel" else None
+        w = initial_frame_warning(psumm) if parent.type == "InitialModel" else (im or {}).get("warning")
+        if w:
+            source = (im or {}).get("source_job") or parent.name
+            summ["initial_model_frame"] = dict(source_job=source, warning=w)
+            summ["warnings"] = [f"From {source}. {w}", *summ.get("warnings", [])]
+            return
+
+
 def solvent_mask_arg(project: Project, mode: str, b: int, apix: float, refs: list, res_a: float, diameter_a: float,
-                     log=print, frame=False, like=None, rf=None, rf_like=None):
+                     log=print, frame=False, like=None, rf=None, rf_like=None, moves=None):
     """A refinement's mask setting -> refine_particles(solvent_mask=...): "auto" (dynamic: made from each model's map
     every iteration below 15 A), "static" (made once from each starting reference with masking.auto_mask, then
     fixed), "none" (no solvent mask: the soft particle sphere only; "sphere" is the same), or a MaskCreate job /
@@ -2065,7 +2179,7 @@ def solvent_mask_arg(project: Project, mode: str, b: int, apix: float, refs: lis
     try:
         if rf is not None:
             return torch.as_tensor(rf.mask(project, m) if rf_like is None else rf.mask(project, m, like=rf_like))
-        return torch.as_tensor(load_mask(project, m, b, apix, frame=frame, like=like, log=log))
+        return _fixed_mask(project, m, b, apix, like, frame, log, moves)
     except Exception as e:
         raise ValueError(f"mask {mode!r}: not one of {MASK_MODES} and not a MaskCreate job / .mrc file ({e})") from e
 
@@ -2392,30 +2506,19 @@ def _symmetry_centre(vol, halves, A, t, apix: float, sym: str, log, posed=None, 
 
 def _symmetry_gate(frame: dict, sym: str, log, second: bool = False) -> bool:
     """symmetry_check: True (fall back) when the start map's axes do not beat their controls (symalign.holds)."""
-    from .symalign import GATE_MARGIN, failed_axes
-    sc = frame.get("scores") or {}
-    a = next((v for k, v in sc.items() if k.endswith("about its axis")), None)
-    c = next((v for k, v in sc.items() if k.startswith("control:")), None)
+    from .symalign import axis_scores, cylindrical, failed_axes
     for w in frame.get("warnings", []):
         log(f"[3d] warning: {w}")
     bad = failed_axes(frame)
     frame["holds"] = not bad
-    two = sc.get("2-fold perpendicular")
-    parts = []
-    if a is not None and c is not None and a == a and c == c:
-        parts.append(f"n-fold scored {a} against its control {c}")
-    if two is not None:
-        parts.append(f"2-fold {two} against its control "
-                     f"{sc.get('2-fold perpendicular, median over directions')}")
-    if parts:
-        txt = f"The {sym.upper()} frame's " + ", its ".join(parts) + (
-            f" (needed: {GATE_MARGIN:g} of the control's shortfall from 1): ")
-        from .symalign import cylindrical
-        then = ("so the refinement goes on without symmetry." if second else
-                "so two iterations ran without symmetry first.")
-        frame["note"] = txt + ("they hold." if not bad else f"no {' or '.join(bad)} axis was found, {then}") + (
-            " The map is nearly cylindrical about that axis at this resolution, so the scores cannot tell the group "
-            "apart; it is taken as compatible." if cylindrical(frame) and not bad else "")
+    scores = axis_scores(frame)
+    if scores:
+        frame["note"] = f"{sym.upper()} frame check. {scores}."
+        if bad:
+            frame["note"] += (" The selected frame will be used." if second else
+                              " Repeating the search after two C1 iterations.")
+        elif cylindrical(frame):
+            frame["note"] += " The map is nearly cylindrical at this resolution and is taken as compatible."
         log(f"[3d] {frame['note']}")
     return bool(bad)
 
@@ -2423,13 +2526,13 @@ def _symmetry_gate(frame: dict, sym: str, log, second: bool = False) -> bool:
 def _symmetry_fallback(run, init, A, t, sm, core_args, apix: float, sym: str, frame: dict, warnings: list, log,
                        mask_moves: bool = False, centre: bool = True, c1_args: dict | None = None):
     """symmetry_check's fallback: two iterations without symmetry from the start, then that refinement's half maps
-    (each half its own, so the halves stay independent) centred and framed together with the merged map; when the
-    axes hold the refinement goes on in the group from there, else without symmetry (a warning). init: the start map
+    (each half its own, so the halves stay independent) centred and framed together with the merged map. The group
+    is always imposed in that frame. Weak axes give a warning. init: the start map
     or its two half maps; returned: the C1 iterations' two half maps, whatever the start (each half its own); sm: the
     solvent mask (moved with the map when mask_moves). centre: False where the first pass did not centre (a re-centred
-    region, Ewald). c1_args: the engine arguments that depend on the group, for C1 (the view limit), used for the two
-    iterations and, when the axes still do not hold, for the refinement."""
-    from .symalign import apply_frame, failed_axes, sym_frame as _frame
+    region, Ewald). c1_args: the engine arguments that depend on the group, for C1 (the view limit), used only for
+    the two preliminary iterations."""
+    from .symalign import apply_frame, frame_warning, sym_frame as _frame
     log(f"[3d] Two iterations without symmetry, then the {sym.upper()} frame of that map.")
     c1 = dict(c1_args or {}, sym="C1")
     out = run(init, A, t, sm, dict(c1, n_iter=2))
@@ -2443,24 +2546,20 @@ def _symmetry_fallback(run, init, A, t, sm, core_args, apix: float, sym: str, fr
         v1, halves, t1, sm_, c_a, c_info = _symmetry_centre(v1, halves, A1, t1, apix, sym, log, mask=sm_)
         if c_a is not None:
             frame["_centre_shift_a"] = c_a
-    R, f2 = _frame(v1, apix, sym, log=log)
+    R, f2 = _frame(v1, apix, sym, log=log, weak_d1_spin=True)
     ok = not _symmetry_gate(f2, sym, log, second=True)
-    frame["after_c1"] = dict(scores=f2.get("scores"), centre=c_info, holds=ok, rotation_deg=f2.get("rotation_deg"),
-                             note=f2.get("note"))
-    frame["warnings"] = list(f2.get("warnings", []))   # (the start map's centre-of-mass warning no longer applies)
-    # the frame record from what was applied: the first pass's rotation never was (its frame did not hold)
-    frame["first_pass"] = {k: frame.get(k) for k in ("rotation_deg", "axis_from_box_z_deg", "kept_frame", "note")}
-    eye = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
-    if ok and not f2.get("kept_frame"):
-        frame.update(rotation=f2.get("rotation"), rotation_deg=f2.get("rotation_deg"), kept_frame=False,
-                     axis_from_box_z_deg=f2.get("axis_from_box_z_deg"))
-    elif ok:                                            # (the C1 map was in a frame of the group already)
-        frame.update(rotation=eye, rotation_deg=0.0, kept_frame=True, axis_from_box_z_deg=f2.get("axis_from_box_z_deg"))
-    else:                                               # (refined without symmetry: no frame)
-        frame.update(rotation=eye, rotation_deg=0.0, kept_frame=None, axis_from_box_z_deg=None)
+    # Keep each measurement with its own candidate. Only the retry's rotation is applied.
+    keys = ("rotation", "rotation_deg", "kept_frame", "axis_from_box_z_deg")
+    frame["first_pass"] = {k: frame[k] for k in (*keys, "centre", "scores", "scores_raw", "holds", "note") if k in frame}
+    if not ok:
+        f2["rotation"] = R.tolist()                # full precision when replaying the weak turn on another grid
+    frame["after_c1"] = dict(f2, centre=c_info)
+    frame["warnings"] = list(f2.get("warnings", []))
+    for key in keys:
+        frame[key] = f2[key]
     first = init[0] if isinstance(init, (list, tuple)) else init
     dev = first.device if torch.is_tensor(first) else v1.device
-    if ok and not f2.get("kept_frame"):
+    if not f2["kept_frame"]:
         v1, A1 = apply_frame(v1, A1, R)
         halves = [apply_frame(h, A1[:1], R)[0] for h in halves]
         if sm_ is not None:
@@ -2471,15 +2570,13 @@ def _symmetry_fallback(run, init, A, t, sm, core_args, apix: float, sym: str, fr
     if sm_ is not None:
         sm = sm_.to(sm.device)
     new_init = (halves[0].to(dev), halves[1].to(dev))
-    if ok:
-        return new_init, A1, t1, sm, core_args
-    axes = " or ".join(failed_axes(f2)) or "n-fold"
-    w = (f"the map shows no {axes.replace('n-fold', sym.upper()[1:] + '-fold')} axis through its centre (before and "
-         f"after two iterations without symmetry): refined without symmetry")
-    log(f"[3d] warning: {w}")
-    warnings.append(w)
-    frame["applied"] = "C1"
-    return new_init, A1, t1, sm, dict(core_args, **c1)
+    if not ok:
+        w = frame_warning(f2, sym, after_c1=True)
+        log(f"[3d] warning: {w}")
+        warnings.insert(0, w)
+        frame["warning"] = w
+        frame["applied"] = sym.upper()
+    return new_init, A1, t1, sm, core_args
 
 
 @logged
@@ -2566,6 +2663,7 @@ def _live_refine3d(project: Project, job: Job, log=print) -> dict:
     best: its results are kept in data/NNN/live/rNN and the best round's stay the job's (the next round starts from
     them). Map, FSC, page and summary are updated every round (summary live: rounds, the best one, the state now). It
     ends when the session ends it (live_end with nothing left to do) or is stopped; live_paused: no new round meanwhile."""
+    from .symalign import weak_frame
     keep = os.path.join(job.data_path, "live")
     os.makedirs(keep, exist_ok=True)
     halves_file = os.path.join(keep, "halves.npz")
@@ -2579,6 +2677,13 @@ def _live_refine3d(project: Project, job: Job, log=print) -> dict:
         best = next((r for r in rounds if int(r.get("round") or 0) == b), None)   # did counted, not done again
         if best is not None:
             best_summ = {k: v for k, v in project.summary_of(job).items() if k != "live"}
+            # A job saved before source_round kept the warning only in the general warnings list.
+            if frame := weak_frame(best_summ):
+                frame.setdefault("source_round", b)
+                retry = frame.get("after_c1") or {}
+                if retry.get("holds") is False and "warning" not in frame:
+                    from .symalign import frame_warning
+                    frame["warning"] = frame_warning(retry, frame["sym"], after_c1=True)
             done_sel = rounds[-1].get("select")
             log(f"[live 3D] going on from round {len(rounds)} (best: round {b}, {best.get('resolution_a')} A)")
         else:
@@ -2636,6 +2741,8 @@ def _live_refine3d(project: Project, job: Job, log=print) -> dict:
                 qj, rj = (project.job(P[k]) if P.get(k) not in (None, "", 0) else None for k in ("poses", "reference"))
             else:                                  # its best round (the results in its folder now)
                 qj = rj = jp
+                if not s.helical_rise_a and weak_frame(best_summ):
+                    s.reference_map = ""           # the file predates the imposed frame
                 if s.helical_rise_a > 0 and str(s.helical_start).lower() in ("cylinder", "lattice"):
                     s.helical_start = "map"        # (helical from the lattice: a lattice start again would throw
                                                    # the best round's map and poses away)
@@ -2681,6 +2788,21 @@ def _live_refine3d(project: Project, job: Job, log=print) -> dict:
             res = summ.get("resolution_a")
             rec = dict(round=rnd, select=sel, particles=summ.get("particles"), resolution_a=res,
                        seconds=round(time.time() - t_r, 1), t=round(time.time(), 1))
+            # A same-group continuation skips the search. Keep its evidence with the winning lineage,
+            # without applying the transform again or inheriting other warnings from an earlier round.
+            if summ.get("symmetry_frame"):         # (a round that searched: its own record; only a weak one is
+                if weak_frame(summ):                # labelled with its round and kept in the history row)
+                    rec["symmetry_frame"] = summ["symmetry_frame"] = dict(summ["symmetry_frame"], source_round=rnd)
+            elif frame := weak_frame(best_summ):
+                # (a frame best_summ inherited from another job stays inherited: never a transform of this job's)
+                summ["symmetry_frame" if best_summ.get("symmetry_frame") else "inherited_symmetry_frame"] = frame
+                if w := frame.get("warning"):
+                    source = (f"From {frame['source_job']}" if frame.get("source_job")
+                              else f"Round {frame['source_round']}")
+                    summ["warnings"] = [f"{source}. {w}", *summ.get("warnings", [])]
+            elif (im := (best_summ or {}).get("initial_model_frame")) and not summ.get("initial_model_frame"):
+                summ["initial_model_frame"] = im   # (the ab initio start's weak frame: its warning, display only)
+                summ["warnings"] = [f"From {im['source_job']}. {im['warning']}", *summ.get("warnings", [])]
             try:
                 tab = project.table(jp, "particles").read()
                 u, h = np.asarray(tab["uid"], np.int64), np.asarray(tab["half"], np.int64)
@@ -2962,7 +3084,7 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
                 f"particle mask / search_res_elements {s.search_res_elements:g}; the reference reports "
                 f"{R0.job_res_a:.1f} A)")
         if from_particles:
-            ref, ref_apix = _abinitio_start(project, job, clf, s, log)
+            ref, ref_apix = _abinitio_start(project, job, clf, s, log, ref_warnings)
             ref_warnings.append("the start map was made ab initio from these particles (no poses, no reference): its "
                                 "hand is arbitrary - check it against a model or a known map")
         if rj is not None and not s.reference_map:
@@ -2982,7 +3104,7 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
         log(f"[3d] {qj.name}'s images are re-centred on its region: the reference, the mask and the poses moved to "
             f"its centre {rf.describe()} (the region's frame, as LocalRefine)")
     frame_job = qj if qj is not None else (rj if not s.reference_map else None)
-    if frame_job is not None:           # (the group its maps have: a symmetry_check fallback's summary says C1)
+    if frame_job is not None:           # the group the maps have, including a requested relaxation
         mj_ = map_job(project, frame_job)
         start_sym = str(project.summary_of(mj_).get("sym") or mj_.params.get("sym") or "C1").upper()
     elif from_particles and not re.fullmatch(r"[CD]\d+", s.sym.strip().upper()):
@@ -2992,7 +3114,7 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
     else:
         start_sym = "C1"
     sym_frame = sym_R = sym_c = None
-    sym_fallback = False                                # symmetry_check: no n-fold found in the start map
+    sym_fallback = False                                # symmetry_check: a weak axis in the start map
     if s.align_symmetry and s.sym.upper() != "C1" and s.sym.upper() != start_sym:
         from .symalign import apply_frame, sym_frame as _frame
         c_info = None
@@ -3103,10 +3225,11 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
     # (a re-centred region: the given mask placed once, about the region's centre, against the map the start came from -
     # the reference_map file, else the reference job's (class) map: rf.map puts it on the grid centre on centre; with
     # neither, the consensus job's map)
+    mask_moves = []
     sm = None if helical else solvent_mask_arg(project, s.mask, b, box_a / b, [init], res0, ab.mask_diameter(clf),
                                                log=log, frame=mask_frame,
                                                like=refine_mask_like(s, rj, qj, ref_cls), rf=rf,
-                                               rf_like=refine_mask_like(s, rj, None, ref_cls))
+                                               rf_like=refine_mask_like(s, rj, None, ref_cls), moves=mask_moves)
     sm = moved_mask(project, sm, s.mask, s.sym, None, sym_c, sym_R, A, box_a / b, log)
     if start == "half maps":
         init = (halves0[0].to(dev), halves0[1].to(dev))
@@ -3155,7 +3278,7 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
     sym_c_after = sym_frame.pop("_centre_shift_a", None) if sym_frame else None
     if R_ is not None:      # (the fallback framed the map: the start poses in that frame, for the pose-change report)
         A_start = A_start.float() @ R_.float().to(A_start.device)
-    sym_used = str(core_args.get("sym", s.sym))         # (symmetry_check's fallback may refine without symmetry)
+    sym_used = s.sym
     # (sym_relax) the soft final iteration only after the relaxed pass, the run's last reconstruction
     main_args = dict(core_args, soft_final=0) if relax_defers_soft(s, hel is not None, sym_used) else core_args
     maps, A, t, z, fscs, res, vols = ab.refine_particles(clf, idx, A, t, [init], **main_args,
@@ -3180,31 +3303,27 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
                                                          log=log)
     relax_rec = None
     if getattr(s, "sym_relax", False) and hel is None:
-        if sym_used.upper() == "C1":
-            ref_warnings.append(f"sym_relax: the refinement ran without symmetry (symmetry_check found no {s.sym} axes), "
-                                "so there was nothing to relax")
-        else:
-            maps, A, t, z, fscs, res, vols, relax_rec = relaxed_pass(
-                clf, idx, A, t, vols, res, s, sym_used, res0, core_args, box=b, box_a=box_a, solvent_mask=sm,
-                large=large_args(s, len(idx)), ewald="both" if e_mode == "both" else e_sign, membrane_auto=mem_auto,
-                log=log)
-            sym_used = relax_rec["sym"]
-            if relax_rec.get("frame"):              # (the pose-change report compares poses in one frame)
-                A_start = A_start.float() @ torch.tensor(relax_rec["frame"]["rotation"]).T.to(A_start.device)
-            lo_ = relax_rec.get("located") or {}
-            if lo_ and lo_.get("score", 9) < LOCATE_CLEAR:
-                ref_warnings.append(f"sym_relax: no {relax_rec['sym']} axis of {relax_rec['sym_from']} stood out after "
-                                    f"{lo_['iterations']} iterations relaxed to C1 (score {lo_['score']:.2f}): the axis "
-                                    f"kept may not hold the part that breaks the symmetry; more relax_iters give "
-                                    f"those iterations more time")
-            ag_ = relax_rec.get("asymmetry") or {}
-            if ag_.get("r") is not None and ag_["r"] < RELAX_SHARED_MIN:
-                ref_warnings.append(
-                    f"sym_relax: the two half sets share no asymmetry (their asymmetric parts correlate "
-                    f"{ag_['r']:.2f}): at this resolution the particle looks {relax_rec['sym_from']}-symmetric, and "
-                    f"this map holds less data per copy than the {relax_rec['sym_from']} refinement before the "
-                    f"relaxation ({relax_rec['symmetric_resolution_a']} A). Refine with {relax_rec['sym_from']} "
-                    f"and sym_relax off for the symmetric map")
+        maps, A, t, z, fscs, res, vols, relax_rec = relaxed_pass(
+            clf, idx, A, t, vols, res, s, sym_used, res0, core_args, box=b, box_a=box_a, solvent_mask=sm,
+            large=large_args(s, len(idx)), ewald="both" if e_mode == "both" else e_sign, membrane_auto=mem_auto,
+            log=log)
+        sym_used = relax_rec["sym"]
+        if relax_rec.get("frame"):              # (the pose-change report compares poses in one frame)
+            A_start = A_start.float() @ torch.tensor(relax_rec["frame"]["rotation"]).T.to(A_start.device)
+        lo_ = relax_rec.get("located") or {}
+        if lo_ and lo_.get("score", 9) < LOCATE_CLEAR:
+            ref_warnings.append(f"sym_relax: no {relax_rec['sym']} axis of {relax_rec['sym_from']} stood out after "
+                                f"{lo_['iterations']} iterations relaxed to C1 (score {lo_['score']:.2f}): the axis "
+                                f"kept may not hold the part that breaks the symmetry; more relax_iters give "
+                                f"those iterations more time")
+        ag_ = relax_rec.get("asymmetry") or {}
+        if ag_.get("r") is not None and ag_["r"] < RELAX_SHARED_MIN:
+            ref_warnings.append(
+                f"sym_relax: the two half sets share no asymmetry (their asymmetric parts correlate "
+                f"{ag_['r']:.2f}): at this resolution the particle looks {relax_rec['sym_from']}-symmetric, and "
+                f"this map holds less data per copy than the {relax_rec['sym_from']} refinement before the "
+                f"relaxation ({relax_rec['symmetric_resolution_a']} A). Refine with {relax_rec['sym_from']} "
+                f"and sym_relax off for the symmetric map")
     hrel_rec = None
     if hel is not None and int(getattr(s, "helical_relax_k", 0) or 0) >= 2:
         maps, A, t, z, fscs, res, vols, hel, hrel_rec = helical_relaxed_pass(
@@ -3303,8 +3422,16 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
         report["warnings"] = [w for w in report.get("warnings", []) if not w.startswith("narrow range of views")
                               and not (cylinder and "moved more than 10 degrees" in w)]
     reg_summ = {}
+    from .jobspec import retired_note
+    if retired_note(job):                                      # (a removed setting value: what ran instead)
+        reg_summ["retired_note"] = retired_note(job)
+        log(f"[3d] {reg_summ['retired_note']}")
     if ref_prior is not None:                                  # RefineX: the density-modified references per iteration
         reg_summ["ref_denmod"] = ref_prior.history
+        from .refdenmod import old_job_note
+        if old_job_note(job):
+            reg_summ["ref_denmod_note"] = old_job_note(job)
+            log(f"[3d] {reg_summ['ref_denmod_note']}")
     if getattr(s, "local_reg", False):
         reg_summ["local_reg"] = local_reg_summary(job, ab.refine_particles, apix, dict(
             local_reg_opts(s), **{k_: mem_rec["applied"][k_] for k_ in ("mask_floor", "mask_band")
@@ -3324,7 +3451,7 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
     release_cache()                                             # cache before sharpening: it ran out of GPU memory
     sharp = _sharpen_job_maps(project, job, s, log=log)
     summ = dict(rc.base_summary(s, eo, n_rows, n_images, n_dup, dist), symmetry_frame=sym_frame,
-                # (symmetry_check's fallback: the group the maps and poses have, and the one asked for)
+                # A requested relaxation changes the output group.
                 **({"sym": sym_used, "sym_requested": s.sym} if sym_used.upper() != str(s.sym).upper() else {}),
                 **({"sym_relax": relax_rec} if relax_rec else {}),
                 **({"helical_relax": hrel_rec} if hrel_rec else {}),
@@ -3338,6 +3465,15 @@ def _refine3d_round(project: Project, job: Job, log=print, s: Refine3DSettings |
                 **({"noise_start": noise_info} if noise_info else {}),
                 **({"sharpened": sharp} if sharp else {}), **({"helical": hel_info} if hel is not None else {}),
                 **({"region_centre_a": [round(float(x), 2) for x in rf.c_xyz]} if rf is not None else {}), **e_summ)
+    if torch.is_tensor(sm) and str(s.mask).strip().lower() != "static":   # (a given mask: what a weak symmetry check
+        from .symalign import weak_moves                                   # here and in its parents moved it by, for
+        mask_moves.extend(weak_moves(summ))                                # a continuation with the same mask)
+        if mask_moves:
+            summ["mask_transforms"] = mask_moves
+    if not helical and start_sym == s.sym.upper():   # (the reference job's record, else the poses job's)
+        _inherit_weak_frame(project, [x for x in (None if s.reference_map else rj,
+                                                  None if qj is None else map_job(project, qj))
+                                      if x is not None and x.id != job.id], summ)
     rs_ = rc.ref_shared_summary(box_a)
     if rs_:
         summ["ref_shared"] = rs_

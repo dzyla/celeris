@@ -54,8 +54,9 @@ function laneOptions(v) {
   return `<option value="local" ${cur === 'local' ? 'selected' : ''}>This machine</option>` +
     ((LANES || {}).lanes || []).map(l => `<option value="${esc(l.name)}" ${l.name === cur ? 'selected' : ''}>${esc(l.name)} · ${esc((LANES.kind_names || {})[l.kind] || l.kind)}${l.queue ? ' ' + esc(l.queue) : ''}</option>`).join('');
 }
-const RES = ['queue', 'gpus', 'cpus', 'mem_gb', 'time', 'extra'];   // (and the nodes: nodePickHtml, below them)
-const RES_NUM = ['gpus', 'cpus', 'mem_gb', 'movie_parts'];
+const RES = ['queue', 'gpus', 'cpus', 'mem_gb', 'mem_per_cpu_gb', 'time', 'extra'];   // (and the nodes: nodePickHtml, below them)
+const RES_NUM = ['gpus', 'cpus', 'mem_gb', 'mem_per_cpu_gb', 'movie_parts'];
+const memWord = l => +l.mem_per_cpu_gb > 0 ? `${l.mem_per_cpu_gb} GB per core` : `${l.mem_gb} GB`;
 const resOf = type => ['MotionCtf', 'Pick', 'Extract'].includes(type) ? [...RES, 'movie_parts'] : RES;   // movie chains: in parts
 // the job form's "Run on" section: '' when there are no cluster lanes, or for jobs that run here only
 function runOnHtml(type, params, edit) {
@@ -129,7 +130,7 @@ function wireRunOn() {
       let val = v(k);
       if (k === 'gpus' && one && !(pre.name === l.name && pre.gpus != null)) val = Math.min(1, +val || 0) || 1;   // one GPU: ask for 1
       const inp = k === 'extra' ? `<textarea id="${id}" rows="2" spellcheck="false" placeholder="one flag per line">${esc(val || '')}</textarea>`
-        : `<input id="${id}" ${RES_NUM.includes(k) ? `type="number" min="0" step="${k === 'mem_gb' ? 'any' : '1'}"` : 'type="text"'} value="${esc(val ?? '')}">`;
+        : `<input id="${id}" ${RES_NUM.includes(k) ? `type="number" min="0" step="${k.startsWith('mem_') ? 'any' : '1'}"` : 'type="text"'} value="${esc(val ?? '')}">`;
       const own = k === 'gpus' ? `${one ? ' This job uses one GPU.' : ''} The lane's: ${esc(l.gpus)}.<div id="ro_gpuinfo"></div>` : k === 'queue' && l[k] ? ` The lane's: ${esc(l[k])}.` : '';
       return `<div class="fr" id="rorow_${k}"><label for="${id}">${esc(f.label)}</label><div>${inp}<div class="help">${esc(f.help)}${own}</div></div></div>`; }).join('');
     const hv = pre.name === l.name && pre.hosts != null ? pre.hosts : l.hosts;
@@ -463,7 +464,7 @@ async function csScratch(d) {
 function drawLanes() {
   const L = LANES, kn = L.kind_names || {};
   const res = l => [l.queue && `${(L.kinds[l.kind] || {}).queue_word || 'queue'} ${l.queue}`, l.account && `account ${l.account}`,
-    `${l.gpus} GPU${l.gpus === 1 ? '' : 's'}`, `${l.cpus} cores`, `${l.mem_gb} GB`, l.time && `≤ ${l.time}`, (l.hosts || []).length && `node${l.hosts.length > 1 ? 's' : ''} ${l.hosts.join(', ')}`, l.scratch && `scratch ${l.scratch}`].filter(Boolean).join(' · ');
+    `${l.gpus} GPU${l.gpus === 1 ? '' : 's'}`, `${l.cpus} cores`, memWord(l), l.time && `≤ ${l.time}`, (l.hosts || []).length && `node${l.hosts.length > 1 ? 's' : ''} ${l.hosts.join(', ')}`, l.scratch && `scratch ${l.scratch}`].filter(Boolean).join(' · ');
   const where = l => l.scope === 'project' ? `this project only · ${L.project_file}` : `all my projects · ${L.user_file}`;
   const card = l => `<div class="vcard lncard" data-n="${esc(l.name)}"><div class="lnh"><b>${esc(l.name)}</b>
       <span class="lnk">${esc(kn[l.kind] || l.kind)}</span></div>
@@ -614,7 +615,7 @@ function drawImport() {
   const scopeWord = s => s === 'project' ? 'this project only' : 'all my projects';
   const row = it => {
     const ln = it.lane || {}, done = IMP.saved.has(it.index);
-    const head = `<b>${esc(it.name || `lane ${it.index + 1}`)}</b>${it.ok ? ` <span class="lnk">${esc(kn[ln.kind] || ln.kind)}</span> <span class="muted">${esc([ln.queue && 'queue ' + ln.queue, `${ln.gpus} GPU${ln.gpus === 1 ? '' : 's'}`, `${ln.cpus} cores`, `${ln.mem_gb} GB`].filter(Boolean).join(' · '))}</span>` : ''}`;
+    const head = `<b>${esc(it.name || `lane ${it.index + 1}`)}</b>${it.ok ? ` <span class="lnk">${esc(kn[ln.kind] || ln.kind)}</span> <span class="muted">${esc([ln.queue && 'queue ' + ln.queue, `${ln.gpus} GPU${ln.gpus === 1 ? '' : 's'}`, `${ln.cpus} cores`, memWord(ln)].filter(Boolean).join(' · '))}</span>` : ''}`;
     if (!it.ok) return `<div class="lnimprow bad" data-i="${it.index}"><div class="lnimphd">${head}</div><div class="err">Refused: ${esc(it.error)}</div>${(it.warnings || []).map(w => `<div class="err">${esc(w)}</div>`).join('')}</div>`;
     const notes = [];
     if ((it.kept || []).length) notes.push(`kept as given: ${it.kept.map(k => laneField(k).label || k).join(', ')}`);
@@ -691,7 +692,7 @@ function laneEditor(l, imp = null) {
     ${step(1, 'Which queueing system does the cluster use?', `<div class="lekinds" role="radiogroup" aria-label="scheduler">${kinds}</div><div id="lefound" class="help"></div>`,
       'The command you submit jobs with tells: <code>sbatch</code> is Slurm, <code>bsub</code> LSF, <code>qsub</code> PBS / Torque or SGE (<code>qstat -help</code> names it).')}
     ${step(2, 'Where on the cluster', txt('queue', 'e.g. gpu') + txt('account', 'e.g. mylab (empty: your default)'), '<span id="lelist"></span>')}
-    ${step(3, 'What each job asks for', num('gpus') + num('cpus') + num('mem_gb') + txt('time', '24:00:00') + nodePickHtml('le', l || {}, d.hosts), 'Defaults for every job sent there; a job\'s form can change them for that job (a 3D refinement may want more time).')}
+    ${step(3, 'What each job asks for', num('gpus') + num('cpus') + num('mem_gb') + num('mem_per_cpu_gb') + txt('time', '24:00:00') + nodePickHtml('le', l || {}, d.hosts), 'Defaults for every job sent there; a job\'s form can change them for that job (a 3D refinement may want more time).')}
     ${step(4, 'Starting Celeris on a node', `<div class="lepresets"><span class="muted">Fill in an example:</span> <button type="button" data-pre="conda">conda environment</button><button type="button" data-pre="module">modules + conda</button><button type="button" data-pre="venv">virtual environment</button><button type="button" data-pre="here" title="${esc(L.python_here)}">this machine's Python</button></div>`
       + area('setup', 3, 'source ~/miniconda3/etc/profile.d/conda.sh\nconda activate celeris') + txt('python', 'python'),
       'The node must run the same Celeris as this dashboard. The test (below) shows the Python, Celeris and PyTorch the node finds.')}
@@ -730,7 +731,7 @@ function laneEditor(l, imp = null) {
   const value = () => {
     const o = {kind: kind()};
     ['name', 'queue', 'account', 'time', 'setup', 'python', 'scratch', 'extra', 'template', 'shell', 'submit', 'status', 'final', 'cancel', 'job_id', 'parse'].forEach(k => { o[k] = $('#le_' + k).value; });
-    ['gpus', 'cpus', 'mem_gb', 'scratch_gb', 'poll_s', 'stuck_s', 'chain', 'movie_parts', 'max_submits_day', 'live_every_s', 'live_batch'].forEach(k => { o[k] = +$('#le_' + k).value || 0; });
+    ['gpus', 'cpus', 'mem_gb', 'mem_per_cpu_gb', 'scratch_gb', 'poll_s', 'stuck_s', 'chain', 'movie_parts', 'max_submits_day', 'live_every_s', 'live_batch'].forEach(k => { o[k] = +$('#le_' + k).value || 0; });
     o.pack = $('#le_pack').value === '1';
     o.live_long = $('#le_live_long').value === '1';
     o.name = o.name.trim() || ('my-' + o.kind);

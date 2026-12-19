@@ -861,11 +861,13 @@ def test_job_start_model_with_symmetry_setting(session):
 # the trace, the built model (to 1e-4 A), the rows and the stats are the same, the refined model to 1e-2 A (the last
 # digits of a CPU refinement depend on the CPU). dev="cpu" holds for the refinements and side chains too: they ran on
 # the GPU whenever one was visible (sum of squares off by -61.6 and -90.6 in two GPU runs, +13.2 on every CPU run).
+# sums, sq: since both Leu have CD1 / CD2 under the PDB's names (the frozen ideal templates; 0.2 - 0.7 A from the true
+# atoms, 2.2 - 2.9 A before).
 PLAIN = dict(trace="a89ca687c088b2f3", built="a8bbed2b209f4785", rows="a7e7e248c28b2d58", n=347,
              stats={"candidates": 47, "candidates_used": 47, "chains": 1, "copies_found": {"P": 1}, "fragments": 2,
                     "fragments_kept": 1, "fragments_pruned": 1, "mask": None, "mpnn_weight": 0.0, "residues": 45,
                     "residues_guessed": 0, "residues_placed": 45, "residues_pruned": 2, "residues_regrouped": 0},
-             sums=[11237.29, 11241.884, 11238.563], sq=1150836.5)   # (restraint sigmas = the measured spread)
+             sums=[11238.082, 11241.431, 11238.662], sq=1150869.3)   # (restraint sigmas = the measured spread)
 
 
 def _h(m, dec):

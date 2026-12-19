@@ -141,9 +141,9 @@ def _support_run(monkeypatch, legacy: bool):
     inserted = []
     ins = ab.Volume.insert
 
-    def rec(self, x_, w_, A_, kmax, ops=None):
+    def rec(self, x_, w_, A_, kmax, ops=None, **kw):
         inserted.append((x_.detach().clone(), w_.detach().clone(), A_.detach().clone()))
-        return ins(self, x_, w_, A_, kmax, ops)
+        return ins(self, x_, w_, A_, kmax, ops, **kw)
 
     def on(ev, d):
         if ev == "local":

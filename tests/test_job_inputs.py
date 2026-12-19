@@ -165,6 +165,95 @@ def test_alignment_jobs_as_particles(P):
     assert (j.params["particles"], j.params["poses"]) == (sel.id, r3.id)
 
 
+def test_initial_model_takes_any_particle_job(P):
+    """Ab initio takes the particles of every job holding particle images or poses (docs/job-inputs.md: a particles
+    input takes any such job), stored as the job chosen: it reads that job's own particles (a refinement of one class
+    holds only that class), ignores the poses and grows the map from the particles; 2D classes only when the input has
+    them. A class of a job with 3D classes ("job:class") takes that class's particles."""
+    prj, r3, het, sel = P["prj"], P["r3"], P["het"], P["sel"]
+    for k in ("r3", "het", "lr", "sub", "lrs", "im", "sel3", "ctf", "pol", "sel", "ex", "sx"):   # (sx: symmetry copies
+        #                                         of poses of one image each - each particle read once)
+        j = jobs.new_job(prj, "InitialModel", {"class2d": P[k].id})
+        if k == "sel":                          # a Select of 2D classes: stored as ever (its Class2D, select = it)
+            assert (j.params["class2d"], j.params["select"]) == (P["c2"].id, sel.id)
+        else:
+            assert j.params["class2d"] == P[k].id, k
+        assert j.params["start"] == "particles", k
+        assert ji.resolve_particles(prj, j.id)["poses"].id == j.id, k        # its own poses for the next job
+    j = jobs.new_job(prj, "InitialModel", {"class2d": P["c2"].id})       # a 2D classification: as before
+    assert j.params["class2d"] == P["c2"].id
+    j = jobs.new_job(prj, "InitialModel", {"class2d": f"{het.id}:2"})     # one 3D class: its particles
+    assert j.params["class2d"] == het.id and list(j.params["classes"]) == [2] and j.params["start"] == "particles"
+    with pytest.raises(ValueError, match="class 5"):
+        jobs.new_job(prj, "InitialModel", {"class2d": f"{het.id}:5"})
+    j = jobs.new_job(prj, "InitialModel", {"class2d": r3.id}, {"classes": [2]})   # no classes in a Refine3D: dropped
+    assert not j.params.get("classes")
+    with pytest.raises(ValueError, match="no 2D classes"):
+        jobs.new_job(prj, "InitialModel", {"class2d": r3.id}, {"start": "classes"})
+    # the chooser offers what make takes, the classification's classes inside its card
+    ids = {c["id"] for c in ji.candidates(prj, "InitialModel", "class2d")}
+    assert {P[k].id for k in ("r3", "het", "lr", "sub", "im", "sel3", "ctf", "pol", "sel", "ex", "c2", "sx")} <= ids
+    spec = ji._reg()["InitialModel"]
+    i = next(x for x in spec.inputs if x.name == "class2d")
+    assert jobspec.describe_input(spec, i)["classes"] is True
+    for t in ("Refine3D", "HeteroRefine", "Class3D", "LocalRefine", "Reconstruct", "Sieve", "InitialModel",
+              "ModeMaps", "SymExpand", "ImportParticles", "Subtract", "SubParticles", "ParticleSets", "Select"):
+        assert t in i.types, t
+    assert "TemplateMatch" not in i.types and "MaskCreate" not in i.types
+
+
+def test_initial_model_reads_the_input_job_particles(P):
+    """The particles an ab initio from an alignment job uses: that job's own (by uid), a class's only; images from
+    the job that holds them."""
+    from celeris import jobs_initial
+    prj, r3, het = P["prj"], P["r3"], P["het"]
+    assert jobs_initial.class_particle_uids(prj, r3, ()) is None                     # every particle of the job
+    u = jobs_initial.class_particle_uids(prj, het, (2,))
+    assert np.array_equal(u, np.arange(50)[np.arange(50) % 3 == 1])                    # cls is 0-based in the table
+    assert np.array_equal(jobs_initial.class_particle_uids(prj, P["c2"], (1,)), np.arange(N))   # 2D classes as before
+    j = jobs.new_job(prj, "InitialModel", {"class2d": f"{het.id}:3"})
+    assert ji.images_of(prj, j).id == P["sel"].id
+    assert prj.aligned_particles(j).id == P["ex"].id
+    assert ji._drawn_fixed(prj, j) is None        # a class's particles are no fixed set of their own (a Select)
+
+
+def test_initial_model_class_of_an_old_modemaps(tmp_path):
+    """A ModeMaps job written before cls_base: its table may be 1-based; class k of it is the class its page shows as
+    k (latent.page_classes), not label k - 1."""
+    from celeris import jobs_initial
+    prj = Project(str(tmp_path / "mm"))
+    for base, base_key in ((1, None), (0, 0)):
+        m = prj.new_job("ModeMaps", dict(kind="bins"), [], f"mm{base}")
+        prj.table(m, "particles").write(dict(uid=np.arange(9, dtype=np.int64), cls=np.repeat([0, 1, 2], 3) + base),
+                                        np.ones(9, np.uint32))
+        summ = dict(kind="bins", classes=3, class_table=[dict(cls=k, particles=3) for k in (1, 2, 3)])
+        if base_key is not None:
+            summ["cls_base"] = base_key
+        prj.set_status(m, "finished", summ)
+        assert jobs_initial.class_particle_uids(prj, prj.job(m.id), [2]).tolist() == [3, 4, 5], base
+
+
+def test_class_averages_and_learned_picker_take_every_pose_job(P):
+    """ClassAverages (classes by viewing direction from 3D poses) and DeepPick's good particles take every job holding
+    3D poses of particles, not a hand-made list: a Reconstruct's poses (it holds them with their half sets) as a
+    Refine3D's."""
+    prj, sel = P["prj"], P["sel"]
+    rng = np.random.default_rng(3)
+    rec = prj.new_job("Reconstruct", dict(particles=sel.id, poses=P["r3"].id), [sel, P["r3"]], "rec")
+    prj.table(rec, "particles").write(_poses(50, rng), np.ones(50, np.uint32))
+    _maps(rec)
+    prj.set_status(rec, "finished", dict(resolution_a=3.4, particles=50, box=24, apix=2.0))
+    j = jobs.new_job(prj, "ClassAverages", {"class2d": rec.id})
+    assert (j.params["poses_from"], j.params["poses"]) == (rec.id, rec.id)
+    reg = ji._reg()
+    for t in ("Reconstruct", "Sieve"):
+        assert t in next(i for i in reg["ClassAverages"].inputs if i.name == "class2d").types, t
+    pos = next(i for i in reg["DeepPick"].inputs if i.name == "positives").types
+    for t in ("Refine3D", "HeteroRefine", "Class3D", "LocalRefine", "Reconstruct", "Sieve", "InitialModel", "SymExpand",
+              "ModeMaps"):
+        assert t in pos, t
+
+
 def test_old_style_params(P):
     prj, ex, r3 = P["prj"], P["ex"], P["r3"]
     j = jobs.new_job(prj, "Refine3D", {"particles": ex.id, "poses": r3.id})           # as the dashboard made them

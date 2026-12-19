@@ -20,6 +20,7 @@
     {k: 'ice_a', name: 'ice thickness', lab: 'ice', unit: 'Å', lo: 'min_ice_a', hi: 'max_ice_a', step: 10, common: true},
     {k: 'ctf_rings', name: 'Thon rings', lab: 'Thon rings under', unit: '', lo: 'min_ctf_rings', step: 0.5},
     {k: 'ctf_score', name: 'CTF fit score', lab: 'CTF score under', unit: '', lo: 'min_ctf_score', step: 0.01},
+    {k: 'phase_shift_deg', name: 'phase shift', lab: 'phase shift', unit: '°', lo: 'min_phase_shift_deg', hi: 'max_phase_shift_deg', step: 1},
     {k: 'drift_a', name: 'total drift', lab: 'drift over', unit: 'Å', hi: 'max_drift_a', step: 1},
     {k: 'local_rms_a', name: 'local motion', lab: 'local motion over', unit: 'Å', hi: 'max_local_rms_a', step: 0.1},
     {k: 'tilt_deg', name: 'ice tilt', lab: 'ice tilt over', unit: '°', hi: 'max_ctf_tilt_deg', step: 1},
@@ -33,6 +34,7 @@
   function failed(r, lim) {
     const out = [];
     for (const d of DEFS) {
+      if (d.k === 'ctf_rings' && r.ctf_rings_exempt) continue;
       const v = r[d.k], l = lim[d.k];
       if (v == null || !l || !Number.isFinite(+v)) continue;
       let hi = l[1];
@@ -111,10 +113,14 @@
     const lo = Math.min(a, b), hi = Math.max(a, b);
     return rows.filter(r => r[k] != null && r[k] >= lo && r[k] <= hi).map(r => r.stem);
   }
-  // the Curate settings of these limits (curate.settings_for: no limit = 0)
+  // the Curate settings of these limits (curate.settings_for: zero is a valid phase bound)
   function settings(lim) {
     const s = {};
-    DEFS.forEach(d => { const l = lim[d.k] || [null, null]; if (d.lo) s[d.lo] = l[0] == null ? 0 : l[0]; if (d.hi) s[d.hi] = l[1] == null ? 0 : l[1]; });
+    DEFS.forEach(d => {
+      const l = lim[d.k] || [], empty = d.k === 'phase_shift_deg' ? null : 0;
+      if (d.lo) s[d.lo] = l[0] ?? empty;
+      if (d.hi) s[d.hi] = l[1] ?? empty;
+    });
     return s;
   }
   const num = (v, d) => { const s = d.scale || 1, x = v / s; return (+x.toPrecision(4)).toLocaleString(undefined, {maximumFractionDigits: 4}); };
@@ -147,7 +153,14 @@
     return ['Flagged, kept (not left out: leaving them out was not shown to help):', ...t,
       'A limit on the statistic leaves them out.'].join('\n');
   }
-  const core = {DEFS, BY, failed, judge, flagLimits, flagged, flagText, outward, fromRange, fromValues, inRange, settings,
+  // Match Project.micrograph_stats, including an even number of usable fits.
+  function phaseMedian(rows) {
+    const a = rows.filter(r => !r.ctf_failed && Number.isFinite(r.phase_shift_deg))
+                  .map(r => r.phase_shift_deg).sort((x, y) => x - y);
+    const i = Math.floor(a.length / 2);
+    return !a.length ? null : a.length % 2 ? a[i] : (a[i - 1] + a[i]) / 2;
+  }
+  const core = {DEFS, BY, phaseMedian, failed, judge, flagLimits, flagged, flagText, outward, fromRange, fromValues, inRange, settings,
     words, breakdown, srcText, srcClass};
 
   // ---------------------------------------------------------------- the panel (browser only)

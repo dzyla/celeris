@@ -1,0 +1,2124 @@
+{
+  "record": "e4-servalcat-matched-geometry",
+  "note": "Post hoc comparison (not in the E4 pre-registration): RefineModel of Celeris 0.4.2 (version 0.4.2) against Servalcat 0.4.142 refine_spa_norefmac on the 16 E4 half-map cases, refined against half map 1 and scored against half map 2 (free) with Phenix 2.1-6048. Starts, scorer and matching rule as in e4-matched-geometry.",
+  "programs": {
+    "celeris": "0.4.2, RefineModel use_half 1, build_side_chains false, validate false; servalcat_geometry: map weight fixed at every blur level, grid 30, 45, 65, 95, 140, 210",
+    "servalcat": "0.4.142, refine_spa_norefmac --map HALF1 -d RES, CCP4 7.1 monomer library, ten cycles; celeris_geometry: --weight W --no_weight_adjust, grid 0.00001, 0.002, 0.02, 0.06, 0.2, 0.45, 0.8",
+    "scorer": "Phenix 2.1-6048: phenix.molprobity, phenix.mtriage (mean masked model FSC between 0.5 d^-1 and d^-1 against each half), phenix.map_correlations (CC_mask, half 2), cctbx Q (half 2)"
+  },
+  "comparisons": {
+    "defaults": "both programs at their defaults",
+    "servalcat_geometry": "Celeris at the largest tested map weight whose MolProbity geometry is within Servalcat's default geometry: bonds <= +0.001 A, angles <= +0.10 deg, Ramachandran outliers <= +0.10 points, clashscore <= Servalcat's",
+    "celeris_geometry": "Servalcat at the largest tested weight within Celeris's default geometry by the same rule: no case matched (every Servalcat trial exceeded the angle limit)",
+    "celeris_geometry_nearest": "exploratory: Servalcat at the trial nearest Celeris default geometry (largest excess over any limit minimised), not a matched comparison"
+  },
+  "statistics": {
+    "seed": 20261130,
+    "boot": 10000,
+    "interval": "percentiles 2.5 and 97.5 of paired bootstrap medians over cases",
+    "entry_tie": 0.005
+  },
+  "summary": {
+    "defaults": {
+      "fsc_h2": {
+        "n": 16,
+        "celeris": 0.6214,
+        "servalcat": 0.6303,
+        "median_paired_difference": -0.0295,
+        "ci95": [
+          -0.0387,
+          -0.0225
+        ],
+        "celeris_higher": 3,
+        "celeris_lower": 13,
+        "equal": 0
+      },
+      "fsc_work_minus_free": {
+        "n": 16,
+        "celeris": 0.0222,
+        "servalcat": 0.0585,
+        "median_paired_difference": -0.0314,
+        "ci95": [
+          -0.0376,
+          -0.0262
+        ],
+        "celeris_higher": 0,
+        "celeris_lower": 16,
+        "equal": 0
+      },
+      "cc_mask_h2": {
+        "n": 16,
+        "celeris": 0.7498,
+        "servalcat": 0.7327,
+        "median_paired_difference": -0.0137,
+        "ci95": [
+          -0.0208,
+          0.0166
+        ],
+        "celeris_higher": 6,
+        "celeris_lower": 10,
+        "equal": 0
+      },
+      "q_h2": {
+        "n": 16,
+        "celeris": 0.4994,
+        "servalcat": 0.4935,
+        "median_paired_difference": -0.0099,
+        "ci95": [
+          -0.0144,
+          0.0015
+        ],
+        "celeris_higher": 5,
+        "celeris_lower": 11,
+        "equal": 0
+      },
+      "bond": {
+        "n": 16,
+        "celeris": 0.0047,
+        "servalcat": 0.015,
+        "median_paired_difference": -0.0096,
+        "ci95": [
+          -0.0119,
+          -0.0075
+        ],
+        "celeris_higher": 0,
+        "celeris_lower": 16,
+        "equal": 0
+      },
+      "angle": {
+        "n": 16,
+        "celeris": 0.85,
+        "servalcat": 1.64,
+        "median_paired_difference": -0.815,
+        "ci95": [
+          -0.95,
+          -0.67
+        ],
+        "celeris_higher": 0,
+        "celeris_lower": 16,
+        "equal": 0
+      },
+      "rama_out": {
+        "n": 16,
+        "celeris": 0.05,
+        "servalcat": 2.3,
+        "median_paired_difference": -2.27,
+        "ci95": [
+          -3.115,
+          -1.41
+        ],
+        "celeris_higher": 0,
+        "celeris_lower": 16,
+        "equal": 0
+      },
+      "clash": {
+        "n": 16,
+        "celeris": 3.28,
+        "servalcat": 14.735,
+        "median_paired_difference": -10.845,
+        "ci95": [
+          -15.33,
+          -7.48
+        ],
+        "celeris_higher": 0,
+        "celeris_lower": 16,
+        "equal": 0
+      },
+      "rama_z": {
+        "n": 16,
+        "celeris": -0.27,
+        "servalcat": -5.99,
+        "median_paired_difference": 5.305,
+        "ci95": [
+          4.7,
+          6.28
+        ],
+        "celeris_higher": 16,
+        "celeris_lower": 0,
+        "equal": 0
+      },
+      "rot_out": {
+        "n": 16,
+        "celeris": 1.37,
+        "servalcat": 8.88,
+        "median_paired_difference": -7.955,
+        "ci95": [
+          -10.23,
+          -6.72
+        ],
+        "celeris_higher": 0,
+        "celeris_lower": 16,
+        "equal": 0
+      },
+      "molprobity": {
+        "n": 16,
+        "celeris": 1.2,
+        "servalcat": 2.99,
+        "median_paired_difference": -1.795,
+        "ci95": [
+          -2.0,
+          -1.54
+        ],
+        "celeris_higher": 0,
+        "celeris_lower": 16,
+        "equal": 0
+      }
+    },
+    "celeris_geometry_nearest": {
+      "fsc_h2": {
+        "n": 16,
+        "celeris": 0.6214,
+        "servalcat": 0.3366,
+        "median_paired_difference": 0.2055,
+        "ci95": [
+          0.1618,
+          0.2702
+        ],
+        "celeris_higher": 15,
+        "celeris_lower": 1,
+        "equal": 0
+      },
+      "fsc_work_minus_free": {
+        "n": 16,
+        "celeris": 0.0222,
+        "servalcat": 0.0039,
+        "median_paired_difference": 0.0195,
+        "ci95": [
+          0.0112,
+          0.0237
+        ],
+        "celeris_higher": 13,
+        "celeris_lower": 3,
+        "equal": 0
+      },
+      "cc_mask_h2": {
+        "n": 16,
+        "celeris": 0.7498,
+        "servalcat": 0.5135,
+        "median_paired_difference": 0.1875,
+        "ci95": [
+          0.1385,
+          0.2505
+        ],
+        "celeris_higher": 15,
+        "celeris_lower": 1,
+        "equal": 0
+      },
+      "q_h2": {
+        "n": 16,
+        "celeris": 0.4994,
+        "servalcat": 0.3313,
+        "median_paired_difference": 0.129,
+        "ci95": [
+          0.0599,
+          0.2045
+        ],
+        "celeris_higher": 14,
+        "celeris_lower": 2,
+        "equal": 0
+      },
+      "bond": {
+        "n": 16,
+        "celeris": 0.0047,
+        "servalcat": 0.0072,
+        "median_paired_difference": -0.003,
+        "ci95": [
+          -0.0052,
+          -0.0023
+        ],
+        "celeris_higher": 0,
+        "celeris_lower": 16,
+        "equal": 0
+      },
+      "angle": {
+        "n": 16,
+        "celeris": 0.85,
+        "servalcat": 1.13,
+        "median_paired_difference": -0.275,
+        "ci95": [
+          -0.33,
+          -0.23
+        ],
+        "celeris_higher": 0,
+        "celeris_lower": 16,
+        "equal": 0
+      },
+      "rama_out": {
+        "n": 16,
+        "celeris": 0.05,
+        "servalcat": 0.39,
+        "median_paired_difference": -0.295,
+        "ci95": [
+          -0.755,
+          -0.15
+        ],
+        "celeris_higher": 1,
+        "celeris_lower": 13,
+        "equal": 2
+      },
+      "clash": {
+        "n": 16,
+        "celeris": 3.28,
+        "servalcat": 1.39,
+        "median_paired_difference": 1.25,
+        "ci95": [
+          -0.68,
+          3.53
+        ],
+        "celeris_higher": 11,
+        "celeris_lower": 5,
+        "equal": 0
+      },
+      "rama_z": {
+        "n": 16,
+        "celeris": -0.27,
+        "servalcat": -5.985,
+        "median_paired_difference": 5.2,
+        "ci95": [
+          4.755,
+          6.68
+        ],
+        "celeris_higher": 16,
+        "celeris_lower": 0,
+        "equal": 0
+      },
+      "rot_out": {
+        "n": 16,
+        "celeris": 1.37,
+        "servalcat": 0.225,
+        "median_paired_difference": 0.28,
+        "ci95": [
+          0.0,
+          1.38
+        ],
+        "celeris_higher": 10,
+        "celeris_lower": 3,
+        "equal": 3
+      },
+      "molprobity": {
+        "n": 16,
+        "celeris": 1.2,
+        "servalcat": 1.44,
+        "median_paired_difference": -0.12,
+        "ci95": [
+          -0.44,
+          0.21
+        ],
+        "celeris_higher": 8,
+        "celeris_lower": 8,
+        "equal": 0
+      }
+    },
+    "servalcat_geometry": {
+      "fsc_h2": {
+        "n": 16,
+        "celeris": 0.626,
+        "servalcat": 0.6303,
+        "median_paired_difference": -0.0264,
+        "ci95": [
+          -0.032,
+          -0.0157
+        ],
+        "celeris_higher": 3,
+        "celeris_lower": 13,
+        "equal": 0
+      },
+      "fsc_work_minus_free": {
+        "n": 16,
+        "celeris": 0.0336,
+        "servalcat": 0.0585,
+        "median_paired_difference": -0.0246,
+        "ci95": [
+          -0.0287,
+          -0.0169
+        ],
+        "celeris_higher": 0,
+        "celeris_lower": 16,
+        "equal": 0
+      },
+      "cc_mask_h2": {
+        "n": 16,
+        "celeris": 0.755,
+        "servalcat": 0.7327,
+        "median_paired_difference": -0.0008,
+        "ci95": [
+          -0.016,
+          0.0194
+        ],
+        "celeris_higher": 8,
+        "celeris_lower": 8,
+        "equal": 0
+      },
+      "q_h2": {
+        "n": 16,
+        "celeris": 0.5135,
+        "servalcat": 0.4935,
+        "median_paired_difference": -0.0007,
+        "ci95": [
+          -0.0031,
+          0.0107
+        ],
+        "celeris_higher": 8,
+        "celeris_lower": 8,
+        "equal": 0
+      },
+      "bond": {
+        "n": 16,
+        "celeris": 0.0113,
+        "servalcat": 0.015,
+        "median_paired_difference": -0.0033,
+        "ci95": [
+          -0.0038,
+          -0.0017
+        ],
+        "celeris_higher": 1,
+        "celeris_lower": 15,
+        "equal": 0
+      },
+      "angle": {
+        "n": 16,
+        "celeris": 1.465,
+        "servalcat": 1.64,
+        "median_paired_difference": -0.215,
+        "ci95": [
+          -0.32,
+          -0.08
+        ],
+        "celeris_higher": 1,
+        "celeris_lower": 15,
+        "equal": 0
+      },
+      "rama_out": {
+        "n": 16,
+        "celeris": 0.555,
+        "servalcat": 2.3,
+        "median_paired_difference": -1.965,
+        "ci95": [
+          -2.485,
+          -1.31
+        ],
+        "celeris_higher": 0,
+        "celeris_lower": 16,
+        "equal": 0
+      },
+      "clash": {
+        "n": 16,
+        "celeris": 7.32,
+        "servalcat": 14.735,
+        "median_paired_difference": -6.88,
+        "ci95": [
+          -10.6529,
+          -3.26
+        ],
+        "celeris_higher": 0,
+        "celeris_lower": 16,
+        "equal": 0
+      },
+      "rama_z": {
+        "n": 16,
+        "celeris": -2.725,
+        "servalcat": -5.99,
+        "median_paired_difference": 2.77,
+        "ci95": [
+          2.2,
+          3.77
+        ],
+        "celeris_higher": 16,
+        "celeris_lower": 0,
+        "equal": 0
+      },
+      "rot_out": {
+        "n": 16,
+        "celeris": 7.52,
+        "servalcat": 8.88,
+        "median_paired_difference": -3.49,
+        "ci95": [
+          -4.615,
+          -1.83
+        ],
+        "celeris_higher": 2,
+        "celeris_lower": 14,
+        "equal": 0
+      },
+      "molprobity": {
+        "n": 16,
+        "celeris": 2.32,
+        "servalcat": 2.99,
+        "median_paired_difference": -0.845,
+        "ci95": [
+          -1.0,
+          -0.62
+        ],
+        "celeris_higher": 0,
+        "celeris_lower": 16,
+        "equal": 0
+      }
+    }
+  },
+  "rows": [
+    {
+      "case_id": "E01",
+      "category": "soluble",
+      "res": 3.5,
+      "start": "half1_af",
+      "defaults": {
+        "celeris": {
+          "fsc_h1": 0.6251,
+          "fsc_h2": 0.6055,
+          "fsc_work_minus_free": 0.0196,
+          "cc_mask_h2": 0.5395,
+          "q_h2": 0.338,
+          "bond": 0.0042,
+          "angle": 0.84,
+          "rama_out": 0.0,
+          "clash": 0.69,
+          "rama_z": 1.25,
+          "rot_out": 0.0,
+          "molprobity": 0.72
+        },
+        "servalcat": {
+          "fsc_h1": 0.7037,
+          "fsc_h2": 0.637,
+          "fsc_work_minus_free": 0.0667,
+          "cc_mask_h2": 0.5603,
+          "q_h2": 0.3505,
+          "bond": 0.011,
+          "angle": 1.65,
+          "rama_out": 4.53,
+          "clash": 23.51,
+          "rama_z": -6.63,
+          "rot_out": 16.1,
+          "molprobity": 3.51
+        }
+      },
+      "celeris_geometry_nearest": {
+        "celeris": {
+          "fsc_h1": 0.6251,
+          "fsc_h2": 0.6055,
+          "fsc_work_minus_free": 0.0196,
+          "cc_mask_h2": 0.5395,
+          "q_h2": 0.338,
+          "bond": 0.0042,
+          "angle": 0.84,
+          "rama_out": 0.0,
+          "clash": 0.69,
+          "rama_z": 1.25,
+          "rot_out": 0.0,
+          "molprobity": 0.72
+        },
+        "servalcat": {
+          "fsc_h1": 0.3774,
+          "fsc_h2": 0.3815,
+          "fsc_work_minus_free": -0.0041,
+          "cc_mask_h2": 0.3736,
+          "q_h2": 0.2429,
+          "bond": 0.0069,
+          "angle": 1.04,
+          "rama_out": 0.27,
+          "clash": 1.37,
+          "rama_z": -7.82,
+          "rot_out": 0.0,
+          "molprobity": 1.42
+        },
+        "servalcat_weight": 0.002
+      },
+      "servalcat_geometry": {
+        "celeris": {
+          "fsc_h1": 0.6519,
+          "fsc_h2": 0.6096,
+          "fsc_work_minus_free": 0.0423,
+          "cc_mask_h2": 0.5416,
+          "q_h2": 0.3432,
+          "bond": 0.0108,
+          "angle": 1.59,
+          "rama_out": 0.8,
+          "clash": 7.72,
+          "rama_z": -4.69,
+          "rot_out": 9.59,
+          "molprobity": 2.66
+        },
+        "celeris_weight": 65.0,
+        "servalcat": {
+          "fsc_h1": 0.7037,
+          "fsc_h2": 0.637,
+          "fsc_work_minus_free": 0.0667,
+          "cc_mask_h2": 0.5603,
+          "q_h2": 0.3505,
+          "bond": 0.011,
+          "angle": 1.65,
+          "rama_out": 4.53,
+          "clash": 23.51,
+          "rama_z": -6.63,
+          "rot_out": 16.1,
+          "molprobity": 3.51
+        }
+      },
+      "trials": {
+        "celeris_trials": 6,
+        "servalcat_trials": 7,
+        "servalcat_eligible": 0,
+        "celeris_eligible": 3
+      }
+    },
+    {
+      "case_id": "E03",
+      "category": "soluble",
+      "res": 3.18,
+      "start": "half1_af",
+      "defaults": {
+        "celeris": {
+          "fsc_h1": 0.6543,
+          "fsc_h2": 0.645,
+          "fsc_work_minus_free": 0.0093,
+          "cc_mask_h2": 0.8099,
+          "q_h2": 0.5936,
+          "bond": 0.0036,
+          "angle": 0.78,
+          "rama_out": 0.0,
+          "clash": 5.68,
+          "rama_z": -1.26,
+          "rot_out": 1.8,
+          "molprobity": 1.5
+        },
+        "servalcat": {
+          "fsc_h1": 0.6837,
+          "fsc_h2": 0.6676,
+          "fsc_work_minus_free": 0.0161,
+          "cc_mask_h2": 0.8305,
+          "q_h2": 0.6128,
+          "bond": 0.032,
+          "angle": 2.17,
+          "rama_out": 2.26,
+          "clash": 9.37,
+          "rama_z": -6.21,
+          "rot_out": 10.18,
+          "molprobity": 2.88
+        }
+      },
+      "celeris_geometry_nearest": {
+        "celeris": {
+          "fsc_h1": 0.6543,
+          "fsc_h2": 0.645,
+          "fsc_work_minus_free": 0.0093,
+          "cc_mask_h2": 0.8099,
+          "q_h2": 0.5936,
+          "bond": 0.0036,
+          "angle": 0.78,
+          "rama_out": 0.0,
+          "clash": 5.68,
+          "rama_z": -1.26,
+          "rot_out": 1.8,
+          "molprobity": 1.5
+        },
+        "servalcat": {
+          "fsc_h1": 0.3145,
+          "fsc_h2": 0.3216,
+          "fsc_work_minus_free": -0.0071,
+          "cc_mask_h2": 0.493,
+          "q_h2": 0.3324,
+          "bond": 0.008,
+          "angle": 1.14,
+          "rama_out": 0.32,
+          "clash": 2.15,
+          "rama_z": -6.03,
+          "rot_out": 1.8,
+          "molprobity": 1.18
+        },
+        "servalcat_weight": 0.002
+      },
+      "servalcat_geometry": {
+        "celeris": {
+          "fsc_h1": 0.6555,
+          "fsc_h2": 0.6461,
+          "fsc_work_minus_free": 0.0094,
+          "cc_mask_h2": 0.8137,
+          "q_h2": 0.6006,
+          "bond": 0.0288,
+          "angle": 1.47,
+          "rama_out": 0.0,
+          "clash": 6.29,
+          "rama_z": -2.03,
+          "rot_out": 2.69,
+          "molprobity": 1.67
+        },
+        "celeris_weight": 30.0,
+        "servalcat": {
+          "fsc_h1": 0.6837,
+          "fsc_h2": 0.6676,
+          "fsc_work_minus_free": 0.0161,
+          "cc_mask_h2": 0.8305,
+          "q_h2": 0.6128,
+          "bond": 0.032,
+          "angle": 2.17,
+          "rama_out": 2.26,
+          "clash": 9.37,
+          "rama_z": -6.21,
+          "rot_out": 10.18,
+          "molprobity": 2.88
+        }
+      },
+      "trials": {
+        "celeris_trials": 6,
+        "servalcat_trials": 7,
+        "servalcat_eligible": 0,
+        "celeris_eligible": 1
+      }
+    },
+    {
+      "case_id": "E04",
+      "category": "membrane",
+      "res": 2.85,
+      "start": "half1_af",
+      "defaults": {
+        "celeris": {
+          "fsc_h1": 0.6488,
+          "fsc_h2": 0.6308,
+          "fsc_work_minus_free": 0.018,
+          "cc_mask_h2": 0.8224,
+          "q_h2": 0.5855,
+          "bond": 0.0055,
+          "angle": 0.8,
+          "rama_out": 0.16,
+          "clash": 1.6,
+          "rama_z": 0.01,
+          "rot_out": 0.95,
+          "molprobity": 0.91
+        },
+        "servalcat": {
+          "fsc_h1": 0.6252,
+          "fsc_h2": 0.5748,
+          "fsc_work_minus_free": 0.0504,
+          "cc_mask_h2": 0.7503,
+          "q_h2": 0.485,
+          "bond": 0.013,
+          "angle": 1.47,
+          "rama_out": 2.56,
+          "clash": 12.28,
+          "rama_z": -6.42,
+          "rot_out": 8.71,
+          "molprobity": 2.91
+        }
+      },
+      "celeris_geometry_nearest": {
+        "celeris": {
+          "fsc_h1": 0.6488,
+          "fsc_h2": 0.6308,
+          "fsc_work_minus_free": 0.018,
+          "cc_mask_h2": 0.8224,
+          "q_h2": 0.5855,
+          "bond": 0.0055,
+          "angle": 0.8,
+          "rama_out": 0.16,
+          "clash": 1.6,
+          "rama_z": 0.01,
+          "rot_out": 0.95,
+          "molprobity": 0.91
+        },
+        "servalcat": {
+          "fsc_h1": 0.2936,
+          "fsc_h2": 0.2954,
+          "fsc_work_minus_free": -0.0018,
+          "cc_mask_h2": 0.4525,
+          "q_h2": 0.3164,
+          "bond": 0.0067,
+          "angle": 1.04,
+          "rama_out": 0.16,
+          "clash": 1.0,
+          "rama_z": -7.73,
+          "rot_out": 0.0,
+          "molprobity": 1.18
+        },
+        "servalcat_weight": 0.002
+      },
+      "servalcat_geometry": {
+        "celeris": {
+          "fsc_h1": 0.6538,
+          "fsc_h2": 0.6319,
+          "fsc_work_minus_free": 0.0219,
+          "cc_mask_h2": 0.8272,
+          "q_h2": 0.5932,
+          "bond": 0.0114,
+          "angle": 1.22,
+          "rama_out": 0.16,
+          "clash": 2.8,
+          "rama_z": -2.1,
+          "rot_out": 4.73,
+          "molprobity": 1.67
+        },
+        "celeris_weight": 65.0,
+        "servalcat": {
+          "fsc_h1": 0.6252,
+          "fsc_h2": 0.5748,
+          "fsc_work_minus_free": 0.0504,
+          "cc_mask_h2": 0.7503,
+          "q_h2": 0.485,
+          "bond": 0.013,
+          "angle": 1.47,
+          "rama_out": 2.56,
+          "clash": 12.28,
+          "rama_z": -6.42,
+          "rot_out": 8.71,
+          "molprobity": 2.91
+        }
+      },
+      "trials": {
+        "celeris_trials": 6,
+        "servalcat_trials": 7,
+        "servalcat_eligible": 0,
+        "celeris_eligible": 3
+      }
+    },
+    {
+      "case_id": "E06",
+      "category": "symmetric",
+      "res": 3.24,
+      "start": "half1_af",
+      "defaults": {
+        "celeris": {
+          "fsc_h1": 0.4572,
+          "fsc_h2": 0.4361,
+          "fsc_work_minus_free": 0.0211,
+          "cc_mask_h2": 0.8449,
+          "q_h2": 0.3764,
+          "bond": 0.005,
+          "angle": 0.86,
+          "rama_out": 0.0,
+          "clash": 6.87,
+          "rama_z": 0.39,
+          "rot_out": 1.59,
+          "molprobity": 1.53
+        },
+        "servalcat": {
+          "fsc_h1": 0.526,
+          "fsc_h2": 0.4748,
+          "fsc_work_minus_free": 0.0512,
+          "cc_mask_h2": 0.8258,
+          "q_h2": 0.3749,
+          "bond": 0.0086,
+          "angle": 1.34,
+          "rama_out": 1.31,
+          "clash": 9.08,
+          "rama_z": -6.05,
+          "rot_out": 5.2,
+          "molprobity": 2.64
+        }
+      },
+      "celeris_geometry_nearest": {
+        "celeris": {
+          "fsc_h1": 0.4572,
+          "fsc_h2": 0.4361,
+          "fsc_work_minus_free": 0.0211,
+          "cc_mask_h2": 0.8449,
+          "q_h2": 0.3764,
+          "bond": 0.005,
+          "angle": 0.86,
+          "rama_out": 0.0,
+          "clash": 6.87,
+          "rama_z": 0.39,
+          "rot_out": 1.59,
+          "molprobity": 1.53
+        },
+        "servalcat": {
+          "fsc_h1": 0.3554,
+          "fsc_h2": 0.3376,
+          "fsc_work_minus_free": 0.0178,
+          "cc_mask_h2": 0.7338,
+          "q_h2": 0.3301,
+          "bond": 0.0102,
+          "angle": 1.09,
+          "rama_out": 0.46,
+          "clash": 0.38,
+          "rama_z": -7.14,
+          "rot_out": 0.18,
+          "molprobity": 1.17
+        },
+        "servalcat_weight": 0.06
+      },
+      "servalcat_geometry": {
+        "celeris": {
+          "fsc_h1": 0.4581,
+          "fsc_h2": 0.4368,
+          "fsc_work_minus_free": 0.0213,
+          "cc_mask_h2": 0.8452,
+          "q_h2": 0.3771,
+          "bond": 0.005,
+          "angle": 0.85,
+          "rama_out": 0.0,
+          "clash": 6.92,
+          "rama_z": 0.36,
+          "rot_out": 1.76,
+          "molprobity": 1.57
+        },
+        "celeris_weight": 30.0,
+        "servalcat": {
+          "fsc_h1": 0.526,
+          "fsc_h2": 0.4748,
+          "fsc_work_minus_free": 0.0512,
+          "cc_mask_h2": 0.8258,
+          "q_h2": 0.3749,
+          "bond": 0.0086,
+          "angle": 1.34,
+          "rama_out": 1.31,
+          "clash": 9.08,
+          "rama_z": -6.05,
+          "rot_out": 5.2,
+          "molprobity": 2.64
+        }
+      },
+      "trials": {
+        "celeris_trials": 6,
+        "servalcat_trials": 7,
+        "servalcat_eligible": 0,
+        "celeris_eligible": 1
+      }
+    },
+    {
+      "case_id": "E07",
+      "category": "protein-DNA",
+      "res": 3.36,
+      "start": "half1_p1.0",
+      "defaults": {
+        "celeris": {
+          "fsc_h1": 0.7454,
+          "fsc_h2": 0.7178,
+          "fsc_work_minus_free": 0.0276,
+          "cc_mask_h2": 0.7077,
+          "q_h2": 0.4529,
+          "bond": 0.0065,
+          "angle": 1.03,
+          "rama_out": 0.0,
+          "clash": 2.56,
+          "rama_z": -0.89,
+          "rot_out": 1.11,
+          "molprobity": 1.15
+        },
+        "servalcat": {
+          "fsc_h1": 0.8102,
+          "fsc_h2": 0.7534,
+          "fsc_work_minus_free": 0.0568,
+          "cc_mask_h2": 0.7294,
+          "q_h2": 0.4673,
+          "bond": 0.0195,
+          "angle": 1.98,
+          "rama_out": 3.83,
+          "clash": 13.57,
+          "rama_z": -5.93,
+          "rot_out": 13.92,
+          "molprobity": 3.21
+        }
+      },
+      "celeris_geometry_nearest": {
+        "celeris": {
+          "fsc_h1": 0.7454,
+          "fsc_h2": 0.7178,
+          "fsc_work_minus_free": 0.0276,
+          "cc_mask_h2": 0.7077,
+          "q_h2": 0.4529,
+          "bond": 0.0065,
+          "angle": 1.03,
+          "rama_out": 0.0,
+          "clash": 2.56,
+          "rama_z": -0.89,
+          "rot_out": 1.11,
+          "molprobity": 1.15
+        },
+        "servalcat": {
+          "fsc_h1": 0.7469,
+          "fsc_h2": 0.7144,
+          "fsc_work_minus_free": 0.0325,
+          "cc_mask_h2": 0.7055,
+          "q_h2": 0.4568,
+          "bond": 0.0155,
+          "angle": 1.31,
+          "rama_out": 1.28,
+          "clash": 1.21,
+          "rama_z": -5.66,
+          "rot_out": 1.48,
+          "molprobity": 1.57
+        },
+        "servalcat_weight": 0.2
+      },
+      "servalcat_geometry": {
+        "celeris": {
+          "fsc_h1": 0.7613,
+          "fsc_h2": 0.7214,
+          "fsc_work_minus_free": 0.0399,
+          "cc_mask_h2": 0.7142,
+          "q_h2": 0.4635,
+          "bond": 0.0155,
+          "angle": 1.91,
+          "rama_out": 1.12,
+          "clash": 8.84,
+          "rama_z": -4.45,
+          "rot_out": 11.03,
+          "molprobity": 2.8
+        },
+        "celeris_weight": 95.0,
+        "servalcat": {
+          "fsc_h1": 0.8102,
+          "fsc_h2": 0.7534,
+          "fsc_work_minus_free": 0.0568,
+          "cc_mask_h2": 0.7294,
+          "q_h2": 0.4673,
+          "bond": 0.0195,
+          "angle": 1.98,
+          "rama_out": 3.83,
+          "clash": 13.57,
+          "rama_z": -5.93,
+          "rot_out": 13.92,
+          "molprobity": 3.21
+        }
+      },
+      "trials": {
+        "celeris_trials": 6,
+        "servalcat_trials": 7,
+        "servalcat_eligible": 0,
+        "celeris_eligible": 4
+      }
+    },
+    {
+      "case_id": "E08",
+      "category": "membrane",
+      "res": 3.25,
+      "start": "half1_af",
+      "defaults": {
+        "celeris": {
+          "fsc_h1": 0.6909,
+          "fsc_h2": 0.6821,
+          "fsc_work_minus_free": 0.0088,
+          "cc_mask_h2": 0.8002,
+          "q_h2": 0.4291,
+          "bond": 0.0046,
+          "angle": 0.82,
+          "rama_out": 0.41,
+          "clash": 3.8,
+          "rama_z": -0.04,
+          "rot_out": 1.89,
+          "molprobity": 1.46
+        },
+        "servalcat": {
+          "fsc_h1": 0.5899,
+          "fsc_h2": 0.559,
+          "fsc_work_minus_free": 0.0309,
+          "cc_mask_h2": 0.6316,
+          "q_h2": 0.3654,
+          "bond": 0.0154,
+          "angle": 1.62,
+          "rama_out": 2.92,
+          "clash": 43.81,
+          "rama_z": -7.21,
+          "rot_out": 8.96,
+          "molprobity": 3.54
+        }
+      },
+      "celeris_geometry_nearest": {
+        "celeris": {
+          "fsc_h1": 0.6909,
+          "fsc_h2": 0.6821,
+          "fsc_work_minus_free": 0.0088,
+          "cc_mask_h2": 0.8002,
+          "q_h2": 0.4291,
+          "bond": 0.0046,
+          "angle": 0.82,
+          "rama_out": 0.41,
+          "clash": 3.8,
+          "rama_z": -0.04,
+          "rot_out": 1.89,
+          "molprobity": 1.46
+        },
+        "servalcat": {
+          "fsc_h1": 0.5129,
+          "fsc_h2": 0.4952,
+          "fsc_work_minus_free": 0.0177,
+          "cc_mask_h2": 0.6022,
+          "q_h2": 0.341,
+          "bond": 0.0217,
+          "angle": 1.43,
+          "rama_out": 2.03,
+          "clash": 9.53,
+          "rama_z": -7.32,
+          "rot_out": 4.06,
+          "molprobity": 2.64
+        },
+        "servalcat_weight": 0.45
+      },
+      "servalcat_geometry": {
+        "celeris": {
+          "fsc_h1": 0.7119,
+          "fsc_h2": 0.6965,
+          "fsc_work_minus_free": 0.0154,
+          "cc_mask_h2": 0.8179,
+          "q_h2": 0.4533,
+          "bond": 0.0125,
+          "angle": 1.54,
+          "rama_out": 0.62,
+          "clash": 11.61,
+          "rama_z": -3.44,
+          "rot_out": 9.69,
+          "molprobity": 2.68
+        },
+        "celeris_weight": 95.0,
+        "servalcat": {
+          "fsc_h1": 0.5899,
+          "fsc_h2": 0.559,
+          "fsc_work_minus_free": 0.0309,
+          "cc_mask_h2": 0.6316,
+          "q_h2": 0.3654,
+          "bond": 0.0154,
+          "angle": 1.62,
+          "rama_out": 2.92,
+          "clash": 43.81,
+          "rama_z": -7.21,
+          "rot_out": 8.96,
+          "molprobity": 3.54
+        }
+      },
+      "trials": {
+        "celeris_trials": 6,
+        "servalcat_trials": 7,
+        "servalcat_eligible": 0,
+        "celeris_eligible": 4
+      }
+    },
+    {
+      "case_id": "E09",
+      "category": "protein-RNA",
+      "res": 2.68,
+      "start": "half1_af",
+      "defaults": {
+        "celeris": {
+          "fsc_h1": 0.6294,
+          "fsc_h2": 0.5968,
+          "fsc_work_minus_free": 0.0326,
+          "cc_mask_h2": 0.7052,
+          "q_h2": 0.5575,
+          "bond": 0.0046,
+          "angle": 0.86,
+          "rama_out": 0.2,
+          "clash": 1.8,
+          "rama_z": -0.51,
+          "rot_out": 1.36,
+          "molprobity": 1.1
+        },
+        "servalcat": {
+          "fsc_h1": 0.6899,
+          "fsc_h2": 0.6237,
+          "fsc_work_minus_free": 0.0662,
+          "cc_mask_h2": 0.7275,
+          "q_h2": 0.5676,
+          "bond": 0.0098,
+          "angle": 1.52,
+          "rama_out": 1.61,
+          "clash": 9.27,
+          "rama_z": -4.81,
+          "rot_out": 7.05,
+          "molprobity": 2.64
+        }
+      },
+      "celeris_geometry_nearest": {
+        "celeris": {
+          "fsc_h1": 0.6294,
+          "fsc_h2": 0.5968,
+          "fsc_work_minus_free": 0.0326,
+          "cc_mask_h2": 0.7052,
+          "q_h2": 0.5575,
+          "bond": 0.0046,
+          "angle": 0.86,
+          "rama_out": 0.2,
+          "clash": 1.8,
+          "rama_z": -0.51,
+          "rot_out": 1.36,
+          "molprobity": 1.1
+        },
+        "servalcat": {
+          "fsc_h1": 0.3039,
+          "fsc_h2": 0.3071,
+          "fsc_work_minus_free": -0.0032,
+          "cc_mask_h2": 0.4785,
+          "q_h2": 0.353,
+          "bond": 0.0075,
+          "angle": 1.12,
+          "rama_out": 0.46,
+          "clash": 2.55,
+          "rama_z": -6.02,
+          "rot_out": 0.0,
+          "molprobity": 1.46
+        },
+        "servalcat_weight": 1e-05
+      },
+      "servalcat_geometry": {
+        "celeris": {
+          "fsc_h1": 0.6362,
+          "fsc_h2": 0.5974,
+          "fsc_work_minus_free": 0.0388,
+          "cc_mask_h2": 0.7066,
+          "q_h2": 0.5605,
+          "bond": 0.0081,
+          "angle": 1.2,
+          "rama_out": 0.49,
+          "clash": 2.65,
+          "rama_z": -2.22,
+          "rot_out": 3.51,
+          "molprobity": 1.64
+        },
+        "celeris_weight": 45.0,
+        "servalcat": {
+          "fsc_h1": 0.6899,
+          "fsc_h2": 0.6237,
+          "fsc_work_minus_free": 0.0662,
+          "cc_mask_h2": 0.7275,
+          "q_h2": 0.5676,
+          "bond": 0.0098,
+          "angle": 1.52,
+          "rama_out": 1.61,
+          "clash": 9.27,
+          "rama_z": -4.81,
+          "rot_out": 7.05,
+          "molprobity": 2.64
+        }
+      },
+      "trials": {
+        "celeris_trials": 6,
+        "servalcat_trials": 7,
+        "servalcat_eligible": 0,
+        "celeris_eligible": 2
+      }
+    },
+    {
+      "case_id": "E10",
+      "category": "protein-DNA",
+      "res": 2.72,
+      "start": "half1_af",
+      "defaults": {
+        "celeris": {
+          "fsc_h1": 0.6352,
+          "fsc_h2": 0.6119,
+          "fsc_work_minus_free": 0.0233,
+          "cc_mask_h2": 0.7108,
+          "q_h2": 0.5151,
+          "bond": 0.0043,
+          "angle": 0.87,
+          "rama_out": 0.1,
+          "clash": 2.05,
+          "rama_z": 0.06,
+          "rot_out": 0.73,
+          "molprobity": 0.97
+        },
+        "servalcat": {
+          "fsc_h1": 0.7068,
+          "fsc_h2": 0.6466,
+          "fsc_work_minus_free": 0.0602,
+          "cc_mask_h2": 0.736,
+          "q_h2": 0.5301,
+          "bond": 0.0184,
+          "angle": 1.85,
+          "rama_out": 1.65,
+          "clash": 16.39,
+          "rama_z": -4.43,
+          "rot_out": 8.8,
+          "molprobity": 2.97
+        }
+      },
+      "celeris_geometry_nearest": {
+        "celeris": {
+          "fsc_h1": 0.6352,
+          "fsc_h2": 0.6119,
+          "fsc_work_minus_free": 0.0233,
+          "cc_mask_h2": 0.7108,
+          "q_h2": 0.5151,
+          "bond": 0.0043,
+          "angle": 0.87,
+          "rama_out": 0.1,
+          "clash": 2.05,
+          "rama_z": 0.06,
+          "rot_out": 0.73,
+          "molprobity": 0.97
+        },
+        "servalcat": {
+          "fsc_h1": 0.2925,
+          "fsc_h2": 0.2895,
+          "fsc_work_minus_free": 0.003,
+          "cc_mask_h2": 0.4217,
+          "q_h2": 0.3018,
+          "bond": 0.0066,
+          "angle": 1.15,
+          "rama_out": 0.62,
+          "clash": 4.59,
+          "rama_z": -4.58,
+          "rot_out": 0.5,
+          "molprobity": 1.58
+        },
+        "servalcat_weight": 0.002
+      },
+      "servalcat_geometry": {
+        "celeris": {
+          "fsc_h1": 0.6554,
+          "fsc_h2": 0.6201,
+          "fsc_work_minus_free": 0.0353,
+          "cc_mask_h2": 0.72,
+          "q_h2": 0.528,
+          "bond": 0.0146,
+          "angle": 1.71,
+          "rama_out": 0.2,
+          "clash": 5.74,
+          "rama_z": -2.77,
+          "rot_out": 6.98,
+          "molprobity": 2.24
+        },
+        "celeris_weight": 95.0,
+        "servalcat": {
+          "fsc_h1": 0.7068,
+          "fsc_h2": 0.6466,
+          "fsc_work_minus_free": 0.0602,
+          "cc_mask_h2": 0.736,
+          "q_h2": 0.5301,
+          "bond": 0.0184,
+          "angle": 1.85,
+          "rama_out": 1.65,
+          "clash": 16.39,
+          "rama_z": -4.43,
+          "rot_out": 8.8,
+          "molprobity": 2.97
+        }
+      },
+      "trials": {
+        "celeris_trials": 6,
+        "servalcat_trials": 7,
+        "servalcat_eligible": 0,
+        "celeris_eligible": 4
+      }
+    },
+    {
+      "case_id": "E11",
+      "category": "membrane",
+      "res": 3.3,
+      "start": "half1_af",
+      "defaults": {
+        "celeris": {
+          "fsc_h1": 0.6923,
+          "fsc_h2": 0.6478,
+          "fsc_work_minus_free": 0.0445,
+          "cc_mask_h2": 0.8229,
+          "q_h2": 0.5612,
+          "bond": 0.0057,
+          "angle": 0.86,
+          "rama_out": 0.0,
+          "clash": 2.76,
+          "rama_z": -0.5,
+          "rot_out": 1.45,
+          "molprobity": 1.19
+        },
+        "servalcat": {
+          "fsc_h1": 0.7451,
+          "fsc_h2": 0.6703,
+          "fsc_work_minus_free": 0.0748,
+          "cc_mask_h2": 0.84,
+          "q_h2": 0.5649,
+          "bond": 0.0157,
+          "angle": 1.68,
+          "rama_out": 2.89,
+          "clash": 18.49,
+          "rama_z": -6.78,
+          "rot_out": 11.78,
+          "molprobity": 3.23
+        }
+      },
+      "celeris_geometry_nearest": {
+        "celeris": {
+          "fsc_h1": 0.6923,
+          "fsc_h2": 0.6478,
+          "fsc_work_minus_free": 0.0445,
+          "cc_mask_h2": 0.8229,
+          "q_h2": 0.5612,
+          "bond": 0.0057,
+          "angle": 0.86,
+          "rama_out": 0.0,
+          "clash": 2.76,
+          "rama_z": -0.5,
+          "rot_out": 1.45,
+          "molprobity": 1.19
+        },
+        "servalcat": {
+          "fsc_h1": 0.4771,
+          "fsc_h2": 0.481,
+          "fsc_work_minus_free": -0.0039,
+          "cc_mask_h2": 0.6804,
+          "q_h2": 0.4502,
+          "bond": 0.0068,
+          "angle": 1.07,
+          "rama_out": 0.17,
+          "clash": 0.32,
+          "rama_z": -7.18,
+          "rot_out": 0.0,
+          "molprobity": 0.85
+        },
+        "servalcat_weight": 0.002
+      },
+      "servalcat_geometry": {
+        "celeris": {
+          "fsc_h1": 0.7143,
+          "fsc_h2": 0.6583,
+          "fsc_work_minus_free": 0.056,
+          "cc_mask_h2": 0.8341,
+          "q_h2": 0.5768,
+          "bond": 0.0164,
+          "angle": 1.61,
+          "rama_out": 0.68,
+          "clash": 8.18,
+          "rama_z": -4.05,
+          "rot_out": 8.06,
+          "molprobity": 2.4
+        },
+        "celeris_weight": 95.0,
+        "servalcat": {
+          "fsc_h1": 0.7451,
+          "fsc_h2": 0.6703,
+          "fsc_work_minus_free": 0.0748,
+          "cc_mask_h2": 0.84,
+          "q_h2": 0.5649,
+          "bond": 0.0157,
+          "angle": 1.68,
+          "rama_out": 2.89,
+          "clash": 18.49,
+          "rama_z": -6.78,
+          "rot_out": 11.78,
+          "molprobity": 3.23
+        }
+      },
+      "trials": {
+        "celeris_trials": 6,
+        "servalcat_trials": 7,
+        "servalcat_eligible": 0,
+        "celeris_eligible": 4
+      }
+    },
+    {
+      "case_id": "E12",
+      "category": "symmetric",
+      "res": 3.11,
+      "start": "half1_p1.0",
+      "defaults": {
+        "celeris": {
+          "fsc_h1": 0.5805,
+          "fsc_h2": 0.5307,
+          "fsc_work_minus_free": 0.0498,
+          "cc_mask_h2": 0.6931,
+          "q_h2": 0.4514,
+          "bond": 0.0056,
+          "angle": 0.83,
+          "rama_out": 0.1,
+          "clash": 4.12,
+          "rama_z": -0.98,
+          "rot_out": 3.12,
+          "molprobity": 1.77
+        },
+        "servalcat": {
+          "fsc_h1": 0.6718,
+          "fsc_h2": 0.5697,
+          "fsc_work_minus_free": 0.1021,
+          "cc_mask_h2": 0.7049,
+          "q_h2": 0.4621,
+          "bond": 0.0135,
+          "angle": 1.7,
+          "rama_out": 6.01,
+          "clash": 24.37,
+          "rama_z": -6.69,
+          "rot_out": 13.35,
+          "molprobity": 3.52
+        }
+      },
+      "celeris_geometry_nearest": {
+        "celeris": {
+          "fsc_h1": 0.5805,
+          "fsc_h2": 0.5307,
+          "fsc_work_minus_free": 0.0498,
+          "cc_mask_h2": 0.6931,
+          "q_h2": 0.4514,
+          "bond": 0.0056,
+          "angle": 0.83,
+          "rama_out": 0.1,
+          "clash": 4.12,
+          "rama_z": -0.98,
+          "rot_out": 3.12,
+          "molprobity": 1.77
+        },
+        "servalcat": {
+          "fsc_h1": 0.2846,
+          "fsc_h2": 0.2799,
+          "fsc_work_minus_free": 0.0047,
+          "cc_mask_h2": 0.4426,
+          "q_h2": 0.3033,
+          "bond": 0.0117,
+          "angle": 1.21,
+          "rama_out": 1.29,
+          "clash": 1.11,
+          "rama_z": -5.87,
+          "rot_out": 1.24,
+          "molprobity": 1.49
+        },
+        "servalcat_weight": 0.002
+      },
+      "servalcat_geometry": {
+        "celeris": {
+          "fsc_h1": 0.6112,
+          "fsc_h2": 0.546,
+          "fsc_work_minus_free": 0.0652,
+          "cc_mask_h2": 0.7101,
+          "q_h2": 0.4728,
+          "bond": 0.01,
+          "angle": 1.46,
+          "rama_out": 0.74,
+          "clash": 9.36,
+          "rama_z": -3.88,
+          "rot_out": 10.84,
+          "molprobity": 2.75
+        },
+        "celeris_weight": 65.0,
+        "servalcat": {
+          "fsc_h1": 0.6718,
+          "fsc_h2": 0.5697,
+          "fsc_work_minus_free": 0.1021,
+          "cc_mask_h2": 0.7049,
+          "q_h2": 0.4621,
+          "bond": 0.0135,
+          "angle": 1.7,
+          "rama_out": 6.01,
+          "clash": 24.37,
+          "rama_z": -6.69,
+          "rot_out": 13.35,
+          "molprobity": 3.52
+        }
+      },
+      "trials": {
+        "celeris_trials": 6,
+        "servalcat_trials": 7,
+        "servalcat_eligible": 0,
+        "celeris_eligible": 3
+      }
+    },
+    {
+      "case_id": "E13",
+      "category": "symmetric",
+      "res": 2.62,
+      "start": "half1_af",
+      "defaults": {
+        "celeris": {
+          "fsc_h1": 0.45,
+          "fsc_h2": 0.4232,
+          "fsc_work_minus_free": 0.0268,
+          "cc_mask_h2": 0.7133,
+          "q_h2": 0.4838,
+          "bond": 0.0039,
+          "angle": 0.83,
+          "rama_out": 0.0,
+          "clash": 3.88,
+          "rama_z": -0.28,
+          "rot_out": 0.0,
+          "molprobity": 1.21
+        },
+        "servalcat": {
+          "fsc_h1": 0.5319,
+          "fsc_h2": 0.4636,
+          "fsc_work_minus_free": 0.0683,
+          "cc_mask_h2": 0.7168,
+          "q_h2": 0.502,
+          "bond": 0.0083,
+          "angle": 1.39,
+          "rama_out": 0.53,
+          "clash": 10.86,
+          "rama_z": -5.85,
+          "rot_out": 5.55,
+          "molprobity": 2.71
+        }
+      },
+      "celeris_geometry_nearest": {
+        "celeris": {
+          "fsc_h1": 0.45,
+          "fsc_h2": 0.4232,
+          "fsc_work_minus_free": 0.0268,
+          "cc_mask_h2": 0.7133,
+          "q_h2": 0.4838,
+          "bond": 0.0039,
+          "angle": 0.83,
+          "rama_out": 0.0,
+          "clash": 3.88,
+          "rama_z": -0.28,
+          "rot_out": 0.0,
+          "molprobity": 1.21
+        },
+        "servalcat": {
+          "fsc_h1": 0.1794,
+          "fsc_h2": 0.1648,
+          "fsc_work_minus_free": 0.0146,
+          "cc_mask_h2": 0.4844,
+          "q_h2": 0.2957,
+          "bond": 0.0065,
+          "angle": 1.16,
+          "rama_out": 0.11,
+          "clash": 5.19,
+          "rama_z": -5.04,
+          "rot_out": 0.0,
+          "molprobity": 1.62
+        },
+        "servalcat_weight": 0.002
+      },
+      "servalcat_geometry": {
+        "celeris": {
+          "fsc_h1": 0.4631,
+          "fsc_h2": 0.4312,
+          "fsc_work_minus_free": 0.0319,
+          "cc_mask_h2": 0.7275,
+          "q_h2": 0.4989,
+          "bond": 0.007,
+          "angle": 1.1,
+          "rama_out": 0.05,
+          "clash": 4.34,
+          "rama_z": -1.68,
+          "rot_out": 3.72,
+          "molprobity": 1.87
+        },
+        "celeris_weight": 45.0,
+        "servalcat": {
+          "fsc_h1": 0.5319,
+          "fsc_h2": 0.4636,
+          "fsc_work_minus_free": 0.0683,
+          "cc_mask_h2": 0.7168,
+          "q_h2": 0.502,
+          "bond": 0.0083,
+          "angle": 1.39,
+          "rama_out": 0.53,
+          "clash": 10.86,
+          "rama_z": -5.85,
+          "rot_out": 5.55,
+          "molprobity": 2.71
+        }
+      },
+      "trials": {
+        "celeris_trials": 6,
+        "servalcat_trials": 7,
+        "servalcat_eligible": 0,
+        "celeris_eligible": 2
+      }
+    },
+    {
+      "case_id": "E14",
+      "category": "soluble",
+      "res": 3.54,
+      "start": "half1_p1.0",
+      "defaults": {
+        "celeris": {
+          "fsc_h1": 0.5271,
+          "fsc_h2": 0.5109,
+          "fsc_work_minus_free": 0.0162,
+          "cc_mask_h2": 0.7863,
+          "q_h2": 0.5366,
+          "bond": 0.0057,
+          "angle": 0.92,
+          "rama_out": 0.14,
+          "clash": 6.51,
+          "rama_z": -1.67,
+          "rot_out": 1.39,
+          "molprobity": 1.72
+        },
+        "servalcat": {
+          "fsc_h1": 0.565,
+          "fsc_h2": 0.5324,
+          "fsc_work_minus_free": 0.0326,
+          "cc_mask_h2": 0.8279,
+          "q_h2": 0.5463,
+          "bond": 0.0246,
+          "angle": 2.12,
+          "rama_out": 5.23,
+          "clash": 21.84,
+          "rama_z": -5.31,
+          "rot_out": 21.35,
+          "molprobity": 3.55
+        }
+      },
+      "celeris_geometry_nearest": {
+        "celeris": {
+          "fsc_h1": 0.5271,
+          "fsc_h2": 0.5109,
+          "fsc_work_minus_free": 0.0162,
+          "cc_mask_h2": 0.7863,
+          "q_h2": 0.5366,
+          "bond": 0.0057,
+          "angle": 0.92,
+          "rama_out": 0.14,
+          "clash": 6.51,
+          "rama_z": -1.67,
+          "rot_out": 1.39,
+          "molprobity": 1.72
+        },
+        "servalcat": {
+          "fsc_h1": 0.3326,
+          "fsc_h2": 0.3355,
+          "fsc_work_minus_free": -0.0029,
+          "cc_mask_h2": 0.6322,
+          "q_h2": 0.3898,
+          "bond": 0.024,
+          "angle": 1.37,
+          "rama_out": 1.95,
+          "clash": 2.23,
+          "rama_z": -4.37,
+          "rot_out": 1.06,
+          "molprobity": 1.59
+        },
+        "servalcat_weight": 1e-05
+      },
+      "servalcat_geometry": {
+        "celeris": {
+          "fsc_h1": 0.5415,
+          "fsc_h2": 0.5167,
+          "fsc_work_minus_free": 0.0248,
+          "cc_mask_h2": 0.7825,
+          "q_h2": 0.5439,
+          "bond": 0.0165,
+          "angle": 1.93,
+          "rama_out": 1.46,
+          "clash": 19.52,
+          "rama_z": -4.37,
+          "rot_out": 13.94,
+          "molprobity": 3.21
+        },
+        "celeris_weight": 95.0,
+        "servalcat": {
+          "fsc_h1": 0.565,
+          "fsc_h2": 0.5324,
+          "fsc_work_minus_free": 0.0326,
+          "cc_mask_h2": 0.8279,
+          "q_h2": 0.5463,
+          "bond": 0.0246,
+          "angle": 2.12,
+          "rama_out": 5.23,
+          "clash": 21.84,
+          "rama_z": -5.31,
+          "rot_out": 21.35,
+          "molprobity": 3.55
+        }
+      },
+      "trials": {
+        "celeris_trials": 6,
+        "servalcat_trials": 7,
+        "servalcat_eligible": 0,
+        "celeris_eligible": 4
+      }
+    },
+    {
+      "case_id": "E15",
+      "category": "soluble",
+      "res": 3.1,
+      "start": "half1_af",
+      "defaults": {
+        "celeris": {
+          "fsc_h1": 0.8014,
+          "fsc_h2": 0.7979,
+          "fsc_work_minus_free": 0.0035,
+          "cc_mask_h2": 0.8769,
+          "q_h2": 0.6006,
+          "bond": 0.0048,
+          "angle": 0.91,
+          "rama_out": 0.04,
+          "clash": 2.24,
+          "rama_z": 0.21,
+          "rot_out": 0.68,
+          "molprobity": 1.0
+        },
+        "servalcat": {
+          "fsc_h1": 0.8663,
+          "fsc_h2": 0.845,
+          "fsc_work_minus_free": 0.0213,
+          "cc_mask_h2": 0.8926,
+          "q_h2": 0.616,
+          "bond": 0.016,
+          "angle": 1.92,
+          "rama_out": 0.34,
+          "clash": 11.55,
+          "rama_z": -4.63,
+          "rot_out": 8.52,
+          "molprobity": 2.76
+        }
+      },
+      "celeris_geometry_nearest": {
+        "celeris": {
+          "fsc_h1": 0.8014,
+          "fsc_h2": 0.7979,
+          "fsc_work_minus_free": 0.0035,
+          "cc_mask_h2": 0.8769,
+          "q_h2": 0.6006,
+          "bond": 0.0048,
+          "angle": 0.91,
+          "rama_out": 0.04,
+          "clash": 2.24,
+          "rama_z": 0.21,
+          "rot_out": 0.68,
+          "molprobity": 1.0
+        },
+        "servalcat": {
+          "fsc_h1": 0.8259,
+          "fsc_h2": 0.8143,
+          "fsc_work_minus_free": 0.0116,
+          "cc_mask_h2": 0.8793,
+          "q_h2": 0.6041,
+          "bond": 0.0089,
+          "angle": 1.19,
+          "rama_out": 0.19,
+          "clash": 1.41,
+          "rama_z": -4.53,
+          "rot_out": 2.1,
+          "molprobity": 1.52
+        },
+        "servalcat_weight": 0.2
+      },
+      "servalcat_geometry": {
+        "celeris": {
+          "fsc_h1": 0.8097,
+          "fsc_h2": 0.8048,
+          "fsc_work_minus_free": 0.0049,
+          "cc_mask_h2": 0.8854,
+          "q_h2": 0.6141,
+          "bond": 0.0096,
+          "angle": 1.23,
+          "rama_out": 0.07,
+          "clash": 4.41,
+          "rama_z": -1.44,
+          "rot_out": 4.02,
+          "molprobity": 1.91
+        },
+        "celeris_weight": 65.0,
+        "servalcat": {
+          "fsc_h1": 0.8663,
+          "fsc_h2": 0.845,
+          "fsc_work_minus_free": 0.0213,
+          "cc_mask_h2": 0.8926,
+          "q_h2": 0.616,
+          "bond": 0.016,
+          "angle": 1.92,
+          "rama_out": 0.34,
+          "clash": 11.55,
+          "rama_z": -4.63,
+          "rot_out": 8.52,
+          "molprobity": 2.76
+        }
+      },
+      "trials": {
+        "celeris_trials": 6,
+        "servalcat_trials": 7,
+        "servalcat_eligible": 0,
+        "celeris_eligible": 3
+      }
+    },
+    {
+      "case_id": "E17",
+      "category": "protein-RNA",
+      "res": 3.5,
+      "start": "half1_af",
+      "defaults": {
+        "celeris": {
+          "fsc_h1": 0.6666,
+          "fsc_h2": 0.6359,
+          "fsc_work_minus_free": 0.0307,
+          "cc_mask_h2": 0.3381,
+          "q_h2": 0.1714,
+          "bond": 0.0036,
+          "angle": 0.79,
+          "rama_out": 0.2,
+          "clash": 4.77,
+          "rama_z": -0.18,
+          "rot_out": 1.38,
+          "molprobity": 1.35
+        },
+        "servalcat": {
+          "fsc_h1": 0.7315,
+          "fsc_h2": 0.6635,
+          "fsc_work_minus_free": 0.068,
+          "cc_mask_h2": 0.3342,
+          "q_h2": 0.1659,
+          "bond": 0.0145,
+          "angle": 1.63,
+          "rama_out": 1.82,
+          "clash": 12.25,
+          "rama_z": -6.29,
+          "rot_out": 10.55,
+          "molprobity": 3.01
+        }
+      },
+      "celeris_geometry_nearest": {
+        "celeris": {
+          "fsc_h1": 0.6666,
+          "fsc_h2": 0.6359,
+          "fsc_work_minus_free": 0.0307,
+          "cc_mask_h2": 0.3381,
+          "q_h2": 0.1714,
+          "bond": 0.0036,
+          "angle": 0.79,
+          "rama_out": 0.2,
+          "clash": 4.77,
+          "rama_z": -0.18,
+          "rot_out": 1.38,
+          "molprobity": 1.35
+        },
+        "servalcat": {
+          "fsc_h1": 0.4815,
+          "fsc_h2": 0.4741,
+          "fsc_work_minus_free": 0.0074,
+          "cc_mask_h2": 0.2665,
+          "q_h2": 0.1314,
+          "bond": 0.0067,
+          "angle": 1.06,
+          "rama_out": 0.07,
+          "clash": 0.95,
+          "rama_z": -5.95,
+          "rot_out": 0.0,
+          "molprobity": 1.32
+        },
+        "servalcat_weight": 0.02
+      },
+      "servalcat_geometry": {
+        "celeris": {
+          "fsc_h1": 0.6754,
+          "fsc_h2": 0.6358,
+          "fsc_work_minus_free": 0.0396,
+          "cc_mask_h2": 0.3385,
+          "q_h2": 0.1699,
+          "bond": 0.0112,
+          "angle": 1.7,
+          "rama_out": 0.78,
+          "clash": 11.42,
+          "rama_z": -3.39,
+          "rot_out": 10.48,
+          "molprobity": 2.78
+        },
+        "celeris_weight": 65.0,
+        "servalcat": {
+          "fsc_h1": 0.7315,
+          "fsc_h2": 0.6635,
+          "fsc_work_minus_free": 0.068,
+          "cc_mask_h2": 0.3342,
+          "q_h2": 0.1659,
+          "bond": 0.0145,
+          "angle": 1.63,
+          "rama_out": 1.82,
+          "clash": 12.25,
+          "rama_z": -6.29,
+          "rot_out": 10.55,
+          "molprobity": 3.01
+        }
+      },
+      "trials": {
+        "celeris_trials": 6,
+        "servalcat_trials": 7,
+        "servalcat_eligible": 0,
+        "celeris_eligible": 2
+      }
+    },
+    {
+      "case_id": "E18",
+      "category": "glycoprotein",
+      "res": 2.77,
+      "start": "half1_af",
+      "defaults": {
+        "celeris": {
+          "fsc_h1": 0.7068,
+          "fsc_h2": 0.6875,
+          "fsc_work_minus_free": 0.0193,
+          "cc_mask_h2": 0.886,
+          "q_h2": 0.6949,
+          "bond": 0.0061,
+          "angle": 0.84,
+          "rama_out": 0.0,
+          "clash": 1.26,
+          "rama_z": -0.83,
+          "rot_out": 0.38,
+          "molprobity": 0.85
+        },
+        "servalcat": {
+          "fsc_h1": 0.7322,
+          "fsc_h2": 0.6867,
+          "fsc_work_minus_free": 0.0455,
+          "cc_mask_h2": 0.8694,
+          "q_h2": 0.6597,
+          "bond": 0.0154,
+          "angle": 1.55,
+          "rama_out": 1.35,
+          "clash": 15.9,
+          "rama_z": -4.77,
+          "rot_out": 7.79,
+          "molprobity": 2.81
+        }
+      },
+      "celeris_geometry_nearest": {
+        "celeris": {
+          "fsc_h1": 0.7068,
+          "fsc_h2": 0.6875,
+          "fsc_work_minus_free": 0.0193,
+          "cc_mask_h2": 0.886,
+          "q_h2": 0.6949,
+          "bond": 0.0061,
+          "angle": 0.84,
+          "rama_out": 0.0,
+          "clash": 1.26,
+          "rama_z": -0.83,
+          "rot_out": 0.38,
+          "molprobity": 0.85
+        },
+        "servalcat": {
+          "fsc_h1": 0.4273,
+          "fsc_h2": 0.4263,
+          "fsc_work_minus_free": 0.001,
+          "cc_mask_h2": 0.6164,
+          "q_h2": 0.4503,
+          "bond": 0.0065,
+          "angle": 1.06,
+          "rama_out": 0.0,
+          "clash": 0.11,
+          "rama_z": -6.47,
+          "rot_out": 0.19,
+          "molprobity": 0.79
+        },
+        "servalcat_weight": 0.002
+      },
+      "servalcat_geometry": {
+        "celeris": {
+          "fsc_h1": 0.7129,
+          "fsc_h2": 0.6902,
+          "fsc_work_minus_free": 0.0227,
+          "cc_mask_h2": 0.8892,
+          "q_h2": 0.6994,
+          "bond": 0.0124,
+          "angle": 1.19,
+          "rama_out": 0.0,
+          "clash": 2.32,
+          "rama_z": -2.57,
+          "rot_out": 2.28,
+          "molprobity": 1.28
+        },
+        "celeris_weight": 65.0,
+        "servalcat": {
+          "fsc_h1": 0.7322,
+          "fsc_h2": 0.6867,
+          "fsc_work_minus_free": 0.0455,
+          "cc_mask_h2": 0.8694,
+          "q_h2": 0.6597,
+          "bond": 0.0154,
+          "angle": 1.55,
+          "rama_out": 1.35,
+          "clash": 15.9,
+          "rama_z": -4.77,
+          "rot_out": 7.79,
+          "molprobity": 2.81
+        }
+      },
+      "trials": {
+        "celeris_trials": 6,
+        "servalcat_trials": 7,
+        "servalcat_eligible": 0,
+        "celeris_eligible": 3
+      }
+    },
+    {
+      "case_id": "E19",
+      "category": "modified residue + ligand",
+      "res": 3.07,
+      "start": "half1_af",
+      "defaults": {
+        "celeris": {
+          "fsc_h1": 0.5185,
+          "fsc_h2": 0.4843,
+          "fsc_work_minus_free": 0.0342,
+          "cc_mask_h2": 0.711,
+          "q_h2": 0.3534,
+          "bond": 0.0046,
+          "angle": 0.9,
+          "rama_out": 0.06,
+          "clash": 6.9,
+          "rama_z": -0.26,
+          "rot_out": 2.05,
+          "molprobity": 1.62
+        },
+        "servalcat": {
+          "fsc_h1": 0.6361,
+          "fsc_h2": 0.5511,
+          "fsc_work_minus_free": 0.085,
+          "cc_mask_h2": 0.6935,
+          "q_h2": 0.3631,
+          "bond": 0.0133,
+          "angle": 1.54,
+          "rama_out": 2.34,
+          "clash": 17.54,
+          "rama_z": -5.17,
+          "rot_out": 8.08,
+          "molprobity": 3.09
+        }
+      },
+      "celeris_geometry_nearest": {
+        "celeris": {
+          "fsc_h1": 0.5185,
+          "fsc_h2": 0.4843,
+          "fsc_work_minus_free": 0.0342,
+          "cc_mask_h2": 0.711,
+          "q_h2": 0.3534,
+          "bond": 0.0046,
+          "angle": 0.9,
+          "rama_out": 0.06,
+          "clash": 6.9,
+          "rama_z": -0.26,
+          "rot_out": 2.05,
+          "molprobity": 1.62
+        },
+        "servalcat": {
+          "fsc_h1": 0.3327,
+          "fsc_h2": 0.3255,
+          "fsc_work_minus_free": 0.0072,
+          "cc_mask_h2": 0.534,
+          "q_h2": 0.2935,
+          "bond": 0.0067,
+          "angle": 1.1,
+          "rama_out": 0.49,
+          "clash": 1.84,
+          "rama_z": -3.6,
+          "rot_out": 0.26,
+          "molprobity": 1.41
+        },
+        "servalcat_weight": 0.02
+      },
+      "servalcat_geometry": {
+        "celeris": {
+          "fsc_h1": 0.5384,
+          "fsc_h2": 0.4942,
+          "fsc_work_minus_free": 0.0442,
+          "cc_mask_h2": 0.7266,
+          "q_h2": 0.3637,
+          "bond": 0.0086,
+          "angle": 1.38,
+          "rama_out": 0.62,
+          "clash": 14.28,
+          "rama_z": -2.68,
+          "rot_out": 8.48,
+          "molprobity": 2.74
+        },
+        "celeris_weight": 65.0,
+        "servalcat": {
+          "fsc_h1": 0.6361,
+          "fsc_h2": 0.5511,
+          "fsc_work_minus_free": 0.085,
+          "cc_mask_h2": 0.6935,
+          "q_h2": 0.3631,
+          "bond": 0.0133,
+          "angle": 1.54,
+          "rama_out": 2.34,
+          "clash": 17.54,
+          "rama_z": -5.17,
+          "rot_out": 8.08,
+          "molprobity": 3.09
+        }
+      },
+      "trials": {
+        "celeris_trials": 6,
+        "servalcat_trials": 7,
+        "servalcat_eligible": 0,
+        "celeris_eligible": 3
+      }
+    }
+  ]
+}

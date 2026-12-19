@@ -21,6 +21,8 @@ Project.run_each and MCP new_job(each=True).
 """
 from __future__ import annotations
 
+from contextlib import nullcontext
+
 from .project import Project
 
 MAX_EACH = 32                       # jobs from one request: more is a mistake (a whole 2D classification's classes)
@@ -137,18 +139,28 @@ def queue_each(project: Project, job_type: str, inputs: dict, settings: dict | N
     bad = [x for x in p if not x["ok"]]
     if bad:
         raise ValueError("; ".join(f"{x['ref']}: {x['error']}" for x in bad) + " - no job was made")
+    from .livesession import requested_stream, stream_stage
+    streams = [k for k, x in enumerate(p) if requested_stream(project, job_type, x["inputs"], settings)]
+    if len(streams) > 1:
+        raise ValueError("Choose one running Live extraction for continuous 2D")
+    live = (stream_stage(project, job_type, p[streams[0]]["inputs"], dict(settings or {}, stream=True), lane, params)
+            if streams else nullcontext((params, None)))     # (the job on the running Live extraction: the 2D stage's)
     made: list = []
-    with HOLD:
+    with live as (extra, assign), HOLD:      # (the stream's: its former job's cluster cancel after both are released)
         step, ref = "making", job_type
         try:
-            for x in p:
+            for k, x in enumerate(p):
                 ref = x["ref"]
-                queue_job(project, job_type, x["inputs"], dict(settings or {}), x["label"], lane=lane, params=params,
-                          queue=False, made=made)
+                own = k in streams
+                queue_job(project, job_type, x["inputs"], dict(settings or {}, **({"stream": True} if own else {})),
+                          x["label"], lane=lane, params=extra if own else params, queue=False, made=made)
             step = "queueing"
             for j, x in zip(list(made), p):
                 ref = x["ref"]
                 queue_made(project, project.job(j.id))
+            if assign is not None:
+                step, ref = "giving it the Live 2D stage", p[streams[0]]["ref"]
+                assign(made[streams[0]])
         except Exception as e:
             left = _take_back(project, made)
             what = (f"{', '.join(left)} could not be taken back: stop or delete "

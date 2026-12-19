@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<!--
+  Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+  SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+  Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+  terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+-->
+
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+__HEAD__
+<style>
+/* dark by default (the dashboard's), light with the system's light scheme or data-theme="light" (the site's switch) */
+:root{--jc-bg:#0f1418;--jc-card:#151d23;--jc-fg:#e5ecef;--jc-mut:#93a3ab;--jc-line:#26323a;--jc-well:#1b252c;--jc-hover:#20303c;--jc-cellgap:#0f1418;
+--jc-ok:#3e9b5f;--jc-new:#16c2a3;--jc-reason:#56646e;--jc-right:#3a4750;--jc-na:#1d272e;--jc-open:#e09a2a;--jc-connect:#e0533c;--jc-hole:#a463c9;--jc-edge:#7d8a95}
+:root[data-theme=light]{--jc-bg:#fbfcfc;--jc-card:#fff;--jc-fg:#1b2328;--jc-mut:#5b6a72;--jc-line:#d9e1e4;--jc-well:#eef1f3;--jc-hover:#e6eefb;--jc-cellgap:#fff;
+--jc-reason:#b9c3cc;--jc-right:#d7dde3;--jc-na:#f0f1f3;--jc-edge:#9aa5b1}
+@media (prefers-color-scheme: light){:root:not([data-theme=dark]){--jc-bg:#fbfcfc;--jc-card:#fff;--jc-fg:#1b2328;--jc-mut:#5b6a72;--jc-line:#d9e1e4;--jc-well:#eef1f3;--jc-hover:#e6eefb;--jc-cellgap:#fff;
+--jc-reason:#b9c3cc;--jc-right:#d7dde3;--jc-na:#f0f1f3;--jc-edge:#9aa5b1}}
+.jc,.jc *{box-sizing:border-box}
+body{margin:0;background:var(--jc-bg);color:var(--jc-fg)}
+.jc{font:13px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--jc-fg);background:var(--jc-bg)}
+.jc a{color:inherit}.jc code{font-size:12px}
+.jc-head{padding:14px 18px 8px;border-bottom:1px solid var(--jc-line);background:var(--jc-card)}
+.jc h1{font-size:18px;margin:0 0 4px}.jc-head p{margin:2px 0;color:var(--jc-mut);max-width:1100px}
+.jc-back{font-size:13px;color:var(--jc-mut);margin:0 0 8px}
+.jc-tabs{display:flex;gap:4px;margin-top:10px}.jc-tabs button{border:1px solid var(--jc-line);background:var(--jc-bg);color:var(--jc-fg);padding:6px 12px;border-radius:6px 6px 0 0;cursor:pointer;font:inherit}
+.jc-tabs button.on{background:var(--jc-card);border-bottom-color:var(--jc-card);font-weight:600}
+.jc .tab{display:none;padding:10px 18px}.jc .tab.on{display:block}
+.jc .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.jc .bar input[type=search]{padding:5px 8px;border:1px solid var(--jc-line);border-radius:6px;min-width:220px;font:inherit;background:var(--jc-card);color:var(--jc-fg)}
+.jc .chip{border:1px solid var(--jc-line);background:var(--jc-card);border-radius:12px;padding:3px 10px;cursor:pointer;user-select:none}
+.jc .chip.on{background:var(--jc-fg);color:var(--jc-bg);border-color:var(--jc-fg)}
+.jc .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 10px;color:var(--jc-mut)}.jc .legend span{display:inline-flex;align-items:center;gap:5px}
+.jc .sw{width:12px;height:12px;border-radius:2px;display:inline-block;border:1px solid rgba(127,127,127,.25)}
+.jc .c0{background:var(--jc-ok)}.jc .c1{background:var(--jc-new)}.jc .c2{background:var(--jc-reason)}.jc .c3{background:var(--jc-right)}.jc .c4{background:var(--jc-na)}
+.jc .c5{background:var(--jc-open)}.jc .c6{background:var(--jc-connect)}.jc .c7{background:var(--jc-connect)}.jc .c8{background:var(--jc-hole)}
+.jc .c9{background:repeating-linear-gradient(135deg,var(--jc-ok) 0 3px,var(--jc-card) 3px 5px)}
+.jc .wrap{overflow:auto;max-height:calc(100vh - 230px);border:1px solid var(--jc-line);background:var(--jc-card)}
+table.mx{border-collapse:separate;border-spacing:0;font-size:11px}
+table.mx th,table.mx td{padding:0;border:0}
+table.mx thead th{position:sticky;top:0;background:var(--jc-card);z-index:2;vertical-align:bottom}
+table.mx thead tr.g th{top:0;height:20px;font-weight:600;font-size:10px;color:var(--jc-mut);text-align:left;border-bottom:1px solid var(--jc-line);white-space:nowrap;overflow:hidden}
+table.mx thead tr.p th{top:20px;height:118px;width:15px;min-width:15px;max-width:15px}
+table.mx thead tr.p th div{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;font-weight:400;padding:2px 0;cursor:pointer}
+table.mx thead th.corner{left:0;z-index:4;text-align:left;padding:4px 6px}
+table.mx tbody th{position:sticky;left:0;background:var(--jc-card);z-index:1;text-align:left;font-weight:400;white-space:nowrap;padding:0 8px 0 6px;border-right:1px solid var(--jc-line);max-width:300px;overflow:hidden;text-overflow:ellipsis}
+table.mx tbody th b{font-weight:600}table.mx tbody th i{color:var(--jc-mut);font-style:normal}
+table.mx tbody tr.gr th{background:var(--jc-well);font-weight:600;color:var(--jc-fg);padding:3px 6px}
+table.mx tbody tr.gr td{background:var(--jc-well)}
+table.mx td.x{width:15px;height:15px;border-right:1px solid var(--jc-cellgap);border-bottom:1px solid var(--jc-cellgap);cursor:default}
+table.mx td.b{border-left:2px solid var(--jc-line)}
+table.mx tr:hover th{background:var(--jc-hover)}
+#tip{position:fixed;pointer-events:none;background:#1d2329;color:#fff;padding:8px 10px;border-radius:6px;max-width:520px;font:12px/1.4 system-ui,sans-serif;z-index:50;display:none;box-shadow:0 4px 18px rgba(0,0,0,.35);border:1px solid #3a4750}
+#tip b{color:#9fd3ff}#tip .why{color:#ffd58a;margin-top:4px}#tip .msg{margin-top:4px;color:#e8ecef}#tip .muted{color:#a9b5bd}
+.jc .flow{display:flex;gap:12px}.jc .flow .svgwrap{flex:1;overflow:auto;border:1px solid var(--jc-line);background:var(--jc-card);max-height:calc(100vh - 200px)}
+.jc .side{width:340px;flex:none;border:1px solid var(--jc-line);background:var(--jc-card);padding:10px;max-height:calc(100vh - 200px);overflow:auto}
+.jc .side h3{margin:4px 0 6px;font-size:14px}.jc .side h4{margin:10px 0 4px;font-size:13px}.jc .side ul{margin:4px 0 10px;padding-left:16px}.jc .side li{margin:2px 0}
+.jc .side .k{color:var(--jc-mut)}
+.jc svg text{font:11px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.jc .node rect{stroke:var(--jc-card);stroke-width:1.5;rx:6;cursor:pointer}.jc .node text{fill:#fff;pointer-events:none;font-weight:600}
+.jc .edge{fill:none;stroke:var(--jc-edge);stroke-width:1.2;opacity:.55}.jc .edge.back{stroke-dasharray:4 3;display:none}
+.jc .showback .edge.back,.jc .dim .edge.back.in,.jc .dim .edge.back.out{display:inline}
+.jc .dim .node{opacity:.18}.jc .dim .edge{opacity:.05}.jc .dim .node.on,.jc .dim .node.nb{opacity:1}.jc .dim .edge.in{stroke:#3d86f0;opacity:.95;stroke-width:2}.jc .dim .edge.out{stroke:#e98a2c;opacity:.95;stroke-width:2}
+.jc .muted{color:var(--jc-mut)}.jc small.k{color:var(--jc-mut)}
+.jc .read{max-width:900px}.jc .read p{max-width:900px}
+</style></head><body>
+__TOP__
+<div class="jc">
+<div class="jc-head"><h1>Job connections</h1>
+<p>Which job types each input of each job type takes. Every input is tried against one finished job of every type, and against variants whose holdings differ, in a synthetic project, as the dashboard's chooser lists them and as a new job is made from them. A particles input takes any job holding particle images or poses.</p>
+<p id="sum" class="muted"></p>
+<div class="jc-tabs" role="tablist"><button data-t="mx" class="on">Matrix</button><button data-t="fl">Flow graph</button><button data-t="hp">How to read</button></div></div>
+<section id="mx" class="tab on">
+<div class="bar"><input id="q" type="search" placeholder="Search job type or input (e.g. InitialModel, refine, Refine3D)">
+<span class="muted">Reads:</span><span id="kinds"></span></div>
+<div class="bar"><label><input type="checkbox" id="onlybad"> only inputs with refusals to look at</label>
+<label><input type="checkbox" id="hidena" checked> hide producer columns with nothing but not-applicable cells in view</label>
+<span class="muted" id="shown"></span></div>
+<div class="legend" id="legend"></div>
+<div class="wrap" id="mxwrap"><table class="mx" id="mxt"></table></div></section>
+<section id="fl" class="tab"><div class="bar"><span class="muted">Chain:</span><span id="chains"></span>
+<input id="fq" type="search" placeholder="Find a job type"><label><input type="checkbox" id="back"> show every edge back to an earlier stage (dashed; a selected type's are always shown)</label></div>
+<div class="flow"><div class="svgwrap" id="svgwrap"></div><div class="side" id="side"><p class="muted">Click a job type: its inputs (blue) and the jobs that take it (orange). Click the background to clear. Dashed arcs go back to an earlier stage.</p></div></div></section>
+<section id="hp" class="tab"><div class="read">
+<h3>Cells</h3><div id="legend2"></div>
+<p>A row is one input of a job type (consumer.input); a column is one finished job of the synthetic project (producer). Variants of a type carry a suffix: <code>Select:3d</code> a selection of 3D classes, <code>InitialModel:2</code> two models, <code>Extract:imported</code> an extraction made by ImportParticles, <code>VolumeTools:poses</code> a VolumeTools job that moved poses, <code>ImportMap:bare</code> an imported map without half maps or mask, <code>SubParticles:no_map</code> without its reconstruction, <code>Refine3D:chain</code> a refinement after CTF refinement and polishing.</p>
+<p><b>Refusals to look at</b> are refused cells whose producer holds what the input reads (particle images or poses for a particle input, a map for a map input, micrographs, picks, tilt series, tomograms or a model). Each carries a verdict: <i>should connect</i>, <i>open question</i> (a decision or a check is needed first, said with it), or <i>intended</i> (with the reason). Refusals that the code gives a reason for on purpose are grey. Striped green: the connection holds once a setting the user gives is set (a coordinates file, a particle diameter, a reference map); these count as connections in the flow graph. <i>Not applicable</i>: the producer holds nothing the input reads.</p>
+<p>The flow graph draws the accepted (ok) connections by job type, left to right in the order a project usually runs them. Edges between the same pair of types are merged; the side panel lists the input names.</p></div></section>
+</div>
+<div id="tip"></div>
+<script>
+const D=__DATA__;
+const CATN={ok:"ok",new:"ok, newly connected",reason:"refused with a reason (on purpose)",right:"refused, intended",na:"not applicable",open:"refused, open question",connect:"refused, should connect",unruled:"refused, not ruled yet",hole:"chooser and make disagree",setting:"accepted once a setting is given (a file, a diameter, a reference map ...)"};
+const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const GCOL={"Movies and micrographs":"#5b6b7c","Picking":"#7b5ea7","Particles":"#2f7d9b","2D classification":"#3c8f6e","3D reconstruction":"#c0612b","Heterogeneity":"#b0436b","Maps and masks":"#8a6d2f","Helical":"#4a6fb0","Atomic models":"#6f7f2a","Tomography":"#2f8a85","Other":"#777"};
+// ------------------------------------------------------------------ summary + legend
+(function(){const c=D.counts;const bad=(c.connect||0)+(c.unruled||0);
+$("#sum").textContent=`${D.rows.length} inputs × ${D.prods.length} producer jobs · ok ${(c.ok||0)+(c.new||0)} · accepted once a setting is given ${c.setting||0}${c.new?` (${c.new} newly connected)`:""} · refused with a reason ${c.reason||0} · refused, intended ${c.right||0} · open questions ${c.open||0} · should connect ${bad} · chooser / make disagree ${c.hole||0}`;
+const lg=D.cats.map((k,n)=>(k==="unruled"||k==="new")&&!c[k]?"":`<span><i class="sw c${n}"></i>${CATN[k]} (${c[k]||0})</span>`).join("");$("#legend").innerHTML=lg;$("#legend2").innerHTML=`<div class="legend">${lg}</div>`;})();
+document.querySelectorAll(".jc-tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".jc-tabs button,.tab").forEach(x=>x.classList.remove("on"));b.classList.add("on");$("#"+b.dataset.t).classList.add("on");if(b.dataset.t==="fl")drawFlow();});
+// ------------------------------------------------------------------ matrix
+const KINDS=["all",...[...new Set(D.rows.map(r=>r.label))].sort()];let kind="all";
+$("#kinds").innerHTML=KINDS.map(k=>`<span class="chip${k==="all"?" on":""}" data-k="${esc(k)}">${esc(k)}</span>`).join(" ");
+$("#kinds").onclick=e=>{const t=e.target.closest(".chip");if(!t)return;kind=t.dataset.k;document.querySelectorAll("#kinds .chip").forEach(x=>x.classList.toggle("on",x===t));drawMx();};
+["#q","#onlybad","#hidena"].forEach(s=>$(s).addEventListener("input",drawMx));
+const BAD=new Set(["5","6","7","8"]);
+function drawMx(){
+  const q=$("#q").value.trim().toLowerCase(), only=$("#onlybad").checked, hide=$("#hidena").checked;
+  const prodHit=q?D.prods.map(p=>p.k.toLowerCase().includes(q)):null, anyProd=prodHit&&prodHit.some(Boolean);
+  let rows=D.rows.filter(r=>(kind==="all"||r.label===kind)&&(!only||[...r.code].some(c=>BAD.has(c))));
+  if(q&&!anyProd)rows=rows.filter(r=>(r.c+"."+r.i).toLowerCase().includes(q)||r.group.toLowerCase().includes(q));
+  if(q&&anyProd){const rr=rows.filter(r=>(r.c+"."+r.i).toLowerCase().includes(q));if(rr.length)rows=rr;}
+  const exact=q?rows.filter(r=>(r.c+"."+r.i).toLowerCase()===q):[];   // one input named exactly (a form's link),
+  if(exact.length)rows=exact;                                           // within the active filters
+  let cols=D.prods.map((p,n)=>n);
+  if(anyProd&&!rows.some(r=>(r.c+"."+r.i).toLowerCase().includes(q)))cols=cols.filter(n=>prodHit[n]);
+  if(hide)cols=cols.filter(n=>rows.some(r=>r.code[n]!=="4"&&r.code[n]!=="."));
+  // header: groups + producers
+  let h='<thead><tr class="g"><th class="corner" rowspan="2"><span class="muted">consumer.input ↓ · producer →</span></th>';let pg=null,span=0,gs=[];
+  cols.forEach(n=>{const g=D.prods[n].group;if(g!==pg){if(pg!==null)gs.push([pg,span]);pg=g;span=0;}span++;});if(pg!==null)gs.push([pg,span]);
+  h+=gs.map(([g,s])=>`<th colspan="${s}" title="${esc(g)}"><div style="width:${s*15-6}px;overflow:hidden;text-overflow:ellipsis;border-left:2px solid #c9ced4;padding-left:4px">${s>1?esc(g):""}</div></th>`).join("")+'</tr><tr class="p">';
+  let last=null;h+=cols.map(n=>{const p=D.prods[n];const b=p.group!==last;last=p.group;return `<th class="${b?"b":""}" data-p="${n}"><div title="${esc(p.k)} — holds ${esc(p.holds.join(", ")||"nothing")}">${esc(p.k)}</div></th>`}).join("")+"</tr></thead><tbody>";
+  let g=null;const ncol=cols.length;
+  for(const r of rows){ if(r.group!==g){g=r.group;h+=`<tr class="gr"><th>${esc(g)}</th><td colspan="${ncol}"></td></tr>`;}
+    let lastg=null;
+    h+=`<tr><th title="${esc(r.c+"."+r.i+" ("+r.kind+(r.any_particles?", any particles job":"")+"): "+r.doc)}"><b>${esc(r.c)}</b>.${esc(r.i)} <i>${esc(r.label)}</i></th>`+
+      cols.map(n=>{const c=r.code[n];const b=D.prods[n].group!==lastg;lastg=D.prods[n].group;return c==="."?`<td class="x${b?" b":""}"></td>`:`<td class="x c${c}${b?" b":""}" data-r="${D.rows.indexOf(r)}" data-p="${n}"></td>`}).join("")+"</tr>";}
+  $("#mxt").innerHTML=h+"</tbody>";
+  $("#shown").textContent=`${rows.length} inputs × ${cols.length} producers shown`;
+}
+const tip=$("#tip");
+$("#mxt").addEventListener("mousemove",e=>{const td=e.target.closest("td.x[data-r]");if(!td){tip.style.display="none";return;}
+  const r=D.rows[+td.dataset.r],n=+td.dataset.p,p=D.prods[n],c=+r.code[n],cat=D.cats[c];
+  const msg=r.m[n]>=0?D.msgs[r.m[n]].split("{p}").join(p.name||p.k).split("{t}").join(p.type).split("{c}").join(r.c):"",why=r.w[n]>=0?D.whys[r.w[n]]:"";
+  tip.innerHTML=`<b>${esc(r.c)}.${esc(r.i)}</b> ← <b>${esc(p.k)}</b><br>${esc(CATN[cat])}${r.was[n]?` (was ${esc(r.was[n])})`:""}<br><span class="muted">${esc(p.k)} holds ${esc(p.holds.join(", ")||"nothing")}; the input reads ${esc(r.reads.join(", ")||"its listed types")}</span>`+
+    (why?`<div class="why">${esc(why)}</div>`:"")+(msg?`<div class="msg">${esc(msg)}</div>`:"");
+  tip.style.display="block";const w=tip.offsetWidth,hh=tip.offsetHeight;let x=e.clientX+14,y=e.clientY+14;if(x+w>innerWidth-8)x=e.clientX-w-14;if(y+hh>innerHeight-8)y=e.clientY-hh-14;tip.style.left=x+"px";tip.style.top=y+"px";});
+$("#mxt").addEventListener("mouseleave",()=>tip.style.display="none");
+$("#mxt").addEventListener("click",e=>{const th=e.target.closest("thead th[data-p]");if(!th)return;$("#q").value=D.prods[+th.dataset.p].k;drawMx();});
+drawMx();
+// a link to one view: #flow/<chain>/<job type> or #matrix/<search>
+function fromHash(){let r=location.hash.slice(1);try{r=decodeURIComponent(r);}catch(e){}const h=r.split("/");
+  if(h[0]==="flow"){document.querySelector('.jc-tabs button[data-t="fl"]').click();if(h[1]&&(D.chains[h[1]]||h[1]==="All types")){const t=[...document.querySelectorAll("#chains .chip")].find(x=>x.dataset.c===h[1]);if(t)t.click();}if(h[2])pick(h[2],true);}
+  else if(h[0]==="matrix"&&h[1]){$("#q").value=h[1];drawMx();}}
+// ------------------------------------------------------------------ flow graph
+let chain="Single particle",sel=null;
+$("#chains").innerHTML=[...Object.keys(D.chains),"All types"].map(k=>`<span class="chip${k===chain?" on":""}" data-c="${esc(k)}">${esc(k)}</span>`).join(" ");
+$("#chains").onclick=e=>{const t=e.target.closest(".chip");if(!t)return;chain=t.dataset.c;sel=null;$("#fq").value="";
+  $("#side").innerHTML='<p class="muted">Click a job type: its inputs (blue) and the jobs that take it (orange). Click the background to clear. Dashed arcs go back to an earlier stage.</p>';document.querySelectorAll("#chains .chip").forEach(x=>x.classList.toggle("on",x===t));drawFlow();};
+$("#back").addEventListener("change",()=>{const s=$("#svg");if(s)s.classList.toggle("showback",$("#back").checked);});
+$("#fq").addEventListener("input",()=>{const q=$("#fq").value.trim().toLowerCase();if(!q)return;const n=[...document.querySelectorAll(".node")].find(x=>x.dataset.t.toLowerCase().startsWith(q))||[...document.querySelectorAll(".node")].find(x=>x.dataset.t.toLowerCase().includes(q));if(n){pick(n.dataset.t);n.scrollIntoView({block:"center",inline:"center"});}});
+function drawFlow(){
+  const all=Object.keys(D.stage), set=new Set(chain==="All types"?all:D.chains[chain]);
+  const E=D.edges.filter(e=>set.has(e.s)&&set.has(e.t)&&e.s!==e.t);const self=new Set(D.edges.filter(e=>set.has(e.s)&&e.s===e.t).map(e=>e.s));
+  const used=new Set();E.forEach(e=>{used.add(e.s);used.add(e.t)});set.forEach(t=>{if(D.edges.some(e=>e.s===t||e.t===t))used.add(t)});
+  const nodes=[...used].filter(t=>set.has(t));
+  const st=[...new Set(nodes.map(t=>D.stage[t]))].sort((a,b)=>a-b),col=Object.fromEntries(st.map((s,i)=>[s,i]));
+  const cols=st.map(()=>[]);nodes.forEach(t=>cols[col[D.stage[t]]].push(t));
+  // order inside a column: by group, then by barycentre of predecessors (two sweeps)
+  cols.forEach(c=>c.sort((a,b)=>D.groups.indexOf(D.group[a])-D.groups.indexOf(D.group[b])||a.localeCompare(b)));
+  const pos={};const place=()=>cols.forEach((c,i)=>c.forEach((t,j)=>pos[t]=[i,j]));place();
+  for(let it=0;it<3;it++){cols.forEach((c,i)=>{if(!i)return;const bc=t=>{const ps=E.filter(e=>e.t===t&&pos[e.s][0]<i).map(e=>pos[e.s][1]);return ps.length?ps.reduce((a,b)=>a+b,0)/ps.length:pos[t][1]};c.sort((a,b)=>bc(a)-bc(b));});place();}
+  const NW=150,NH=24,GX=70,GY=16,PAD=20,PADT=150;const maxn=Math.max(...cols.map(c=>c.length));
+  const W=PAD*2+cols.length*NW+(cols.length-1)*GX,H=PAD+PADT+maxn*(NH+GY);
+  const xy=t=>{const [i,j]=pos[t];const off=(maxn-cols[i].length)*(NH+GY)/2;return [PAD+i*(NW+GX),PADT+off+j*(NH+GY)]};
+  let s=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" id="svg" class="${$("#back").checked?"showback":""}"><defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L8,4L0,8z" fill="#9aa5b1"/></marker></defs><g id="eg">`;
+  E.forEach((e,k)=>{const [x1,y1]=xy(e.s),[x2,y2]=xy(e.t);let d,back=false;
+    if(pos[e.t][0]>pos[e.s][0]){const a=x1+NW,b=y1+NH/2,c=x2,dd=y2+NH/2,m=(a+c)/2;d=`M${a},${b} C${m},${b} ${m},${dd} ${c},${dd}`;}
+    else{back=true;const a=x1+NW/2,b=y1,c=x2+NW/2,dd=y2,top=Math.min(b,dd)-Math.min(30+Math.abs(a-c)*0.06,PADT-10);d=`M${a},${b} C${a},${top} ${c},${top} ${c},${dd}`;}
+    s+=`<path class="edge${back?" back":""}" data-s="${esc(e.s)}" data-t="${esc(e.t)}" d="${d}" marker-end="url(#ar)"><title>${esc(e.s)} → ${esc(e.t)} (${esc(e.ins.join(", "))})</title></path>`;});
+  s+='</g><g id="ng">';
+  nodes.forEach(t=>{const [x,y]=xy(t);s+=`<g class="node" data-t="${esc(t)}" transform="translate(${x},${y})"><rect width="${NW}" height="${NH}" fill="${GCOL[D.group[t]]||"#777"}"/><text x="${NW/2}" y="${NH/2+4}" text-anchor="middle">${esc(t)}${self.has(t)?" ↺":""}</text><title>${esc(t)} — ${esc(D.group[t])}</title></g>`;});
+  s+="</g></svg>";$("#svgwrap").innerHTML=s;
+  $("#svg").addEventListener("click",e=>{const n=e.target.closest(".node");if(n)pick(n.dataset.t);else{sel=null;$("#svg").classList.remove("dim");$("#side").innerHTML='<p class="muted">Click a job type: its inputs (blue) and the jobs that take it (orange).</p>';}});
+  if(sel&&nodes.includes(sel))pick(sel);
+}
+function pick(t,scroll){sel=t;const svg=$("#svg");if(!svg)return;svg.classList.add("dim");
+  const nodeOf=x=>[...svg.querySelectorAll(".node")].find(n=>n.dataset.t===x);
+  if(scroll){const n=nodeOf(t);if(n)n.scrollIntoView({block:"center",inline:"center"});}
+  svg.querySelectorAll(".node").forEach(n=>{n.classList.toggle("on",n.dataset.t===t);n.classList.remove("nb");});
+  svg.querySelectorAll(".edge").forEach(p=>{const i=p.dataset.t===t,o=p.dataset.s===t;p.classList.toggle("in",i);p.classList.toggle("out",o);if(i||o){const other=i?p.dataset.s:p.dataset.t;const n=nodeOf(other);if(n)n.classList.add("nb");}});
+  const ins={},outs=[];D.edges.forEach(e=>{if(e.t===t)e.ins.forEach(i=>(ins[i]=ins[i]||[]).push(e.s));if(e.s===t)outs.push(e)});
+  const myRows=D.rows.filter(r=>r.c===t);
+  let h=`<h3>${esc(t)}</h3><div class="k">${esc(D.group[t]||"")}</div><h4>Its inputs take</h4>`;
+  h+=myRows.length?myRows.map(r=>{const ok=ins[r.i]||[];const bad=[...r.code].map((c,n)=>BAD.has(c)?D.prods[n].k:null).filter(Boolean);return `<div><b>${esc(r.i)}</b> <small class="k">${esc(r.label)}${r.optional?", optional":""}</small><ul>${ok.length?`<li>${ok.map(esc).join(", ")}</li>`:'<li class="muted">nothing in this synthetic project</li>'}${bad.length?`<li style="color:var(--connect)">to look at: ${bad.map(esc).join(", ")}</li>`:""}</ul></div>`}).join(""):'<p class="muted">no inputs (an import)</p>';
+  h+=`<h4>Taken by</h4><ul>${outs.length?outs.map(e=>`<li>${esc(e.t)} <small class="k">(${esc(e.ins.join(", "))})</small></li>`).join(""):'<li class="muted">no job type</li>'}</ul>`;
+  $("#side").innerHTML=h;}
+window.addEventListener("hashchange",fromHash);fromHash();
+</script></body></html>

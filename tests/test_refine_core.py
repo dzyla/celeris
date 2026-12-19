@@ -23,7 +23,7 @@ OTHER = dict(sym="C2", n_iter=3, min_step_deg=0.9, n_local=2, drop_frac=0.25, li
              local_reg_power=0.5, local_reg_kappa=1.0, local_reg_noise="solvent", local_reg_rho_max=5.0,
              local_reg_stats="modified", local_reg_gain="hard", local_reg_mask_floor=0.5, align_res_factor=1.5,
              ref_denmod=True, ref_denmod_from_a=5.0, ref_denmod_strength=0.5, marginalize=3, insertion="top4",
-             noise_model="shell", noise_start=True, particle_scale=None, particle_weights=None, particle_weights_from_a=12.0, wiener=1.0, regulariser="sampling", pad=1,
+             noise_model="shell", noise_start=True, particle_scale=None, particle_weights=None, particle_weights_from_a=12.0, wiener=1.0, pad=1,
              pose_fine=2, pose_window=2.0, soft_mass=0.5, soft_max=64, pose_temperature=2.0, soft_final=2, subpixel=None,
              save_iterations=True, prior_deg=2.0, prior_a=2.0, relax_sym="D2")
 
@@ -63,8 +63,8 @@ def test_every_supported_core_setting_reaches_the_engine(cls):
     ref = _args(base)
     silent = []
     for f in rc.engine_fields():
-        if f in un or f in ("noise_groups",):          # (noise per micrograph needs a particle source: its own test)
-            continue
+        if f in un or f in ("noise_groups", "regulariser"):     # (noise per micrograph needs a particle source: its
+            continue                                              # own test; regulariser has one value left, "fixed")
         v = OTHER[f]
         if v is None:
             v = not getattr(base, f)
@@ -460,7 +460,7 @@ def test_refine3d_presets_keep_what_they_were_measured_with():
 
 def test_sym_relax_soft_final_once():
     """sym_relax: the main pass leaves the soft final iteration to the relaxed pass, unless that pass will not run
-    (helical, or symmetry_check fell back to C1)."""
+    (helical, or no point group to relax)."""
     from celeris import jobs
     s = dataclasses.replace(Refine3DSettings(), sym="C4", sym_relax=True)
     assert jobs.relax_defers_soft(s, False, "C4")

@@ -43,29 +43,36 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Each long list runs in shards (every n-th file of the list, `shard` of `n`) so a shard fits the runner's time limit.
+  # Each long list runs in shards of about the same length (tests/ci_shard.py, by the seconds per file in
+  # tests/ci_times.json), each shard's files side by side (pytest-xdist; a file stays in one process). The Linux jobs do
+  # not run on a tag: the push of its commit to main ran them, and the runners a repository has at once go to Windows
+  # and macOS.
   cpu:
-    if: github.event.repository.visibility == 'public' || github.repository == 'dzyla/celeris'
+    if: >-
+      !startsWith(github.ref, 'refs/tags/') &&
+      (github.event.repository.visibility == 'public' || github.repository == 'dzyla/celeris')
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env: &cpu_env
       CELERIS_DEVICE: cpu
       CELERIS_SCRATCH: ""          # set but empty = no scratch staging: a personal setting cannot reach the tests
-      OMP_NUM_THREADS: 2
-      MKL_NUM_THREADS: 2
+      OMP_NUM_THREADS: 1           # the tests run side by side (-n), one thread each
+      MKL_NUM_THREADS: 1
       PYTEST_ADDOPTS: "-rfE --durations=25"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip                              # the wheels (torch is 200 MB) once per pyproject.toml, not per job
+          cache-dependency-path: pyproject.toml
       - run: pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install -e . pytest httpx
-      - run: pytest -q $(sed 's/#.*//' tests/ci_cpu.txt | awk -v n=4 -v k=${{ matrix.shard }} 'NF { if (i++ % n == k - 1) print }')
+      - run: pip install -e . pytest pytest-xdist httpx
+      - run: files=$(python tests/ci_shard.py tests/ci_cpu.txt ${{ matrix.shard }} ${{ strategy.job-total }}) && pytest -q -n ${CI_WORKERS:-4} --dist loadfile $files
 
   # The same `cpu` list on Windows and on macOS (Apple silicon), CPU torch: Celeris installs, imports and runs there.
   # Tests of POSIX-only features skip themselves with a reason (docs/portability.md); `-rs` lists them in the log.
@@ -83,8 +90,8 @@ jobs:
     env:
       CELERIS_DEVICE: cpu
       CELERIS_SCRATCH: ""
-      OMP_NUM_THREADS: 2
-      MKL_NUM_THREADS: 2
+      OMP_NUM_THREADS: 1           # the tests run side by side (-n), one thread each
+      MKL_NUM_THREADS: 1
       PYTHONUTF8: "0"              # the default text encoding of each OS (cp1252 on Windows), as users have it
       PYTEST_ADDOPTS: "-rs --durations=15"
     defaults:
@@ -95,19 +102,23 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip                              # the wheels (torch is 200 MB) once per pyproject.toml, not per job
+          cache-dependency-path: pyproject.toml
       - run: pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install -e . pytest httpx
+      - run: pip install -e . pytest pytest-xdist httpx
       - run: python -c "import celeris, celeris.api, celeris.webapp, celeris.pipeline, celeris.scheduler, celeris.mcp_server" && celeris --help > /dev/null
-      - run: pytest -q $(sed 's/#.*//' tests/ci_cpu.txt | awk -v n=6 -v k=${{ matrix.shard }} 'NF { if (i++ % n == k - 1) print }')
+      - run: files=$(python tests/ci_shard.py tests/ci_cpu.txt ${{ matrix.shard }} 6) && pytest -q -n ${CI_WORKERS:-3} --dist loadfile $files
 
   # The orchestration and newer scientific suites (GPU queue and locks with a stand-in nvidia-smi, updates, presets and
   # forms, pickers, optics, model refinement), apart so a failure says which side broke.
   cpu-orchestration:
-    if: github.event.repository.visibility == 'public' || github.repository == 'dzyla/celeris'
+    if: >-
+      !startsWith(github.ref, 'refs/tags/') &&
+      (github.event.repository.visibility == 'public' || github.repository == 'dzyla/celeris')
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env: *cpu_env
@@ -116,16 +127,20 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip                              # the wheels (torch is 200 MB) once per pyproject.toml, not per job
+          cache-dependency-path: pyproject.toml
       - run: pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install -e . pytest httpx tifffile    # (tifffile: test_multigpu, test_live_purge write small TIFF movies)
+      - run: pip install -e . pytest pytest-xdist httpx tifffile    # (tifffile: test_multigpu, test_live_purge write small TIFF movies)
       - run: git config --global user.email ci@example.invalid && git config --global user.name ci
-      - run: pytest -q $(sed 's/#.*//' tests/ci_cpu_orchestration.txt | awk -v n=3 -v k=${{ matrix.shard }} 'NF { if (i++ % n == k - 1) print }')
+      - run: files=$(python tests/ci_shard.py tests/ci_cpu_orchestration.txt ${{ matrix.shard }} ${{ strategy.job-total }}) && pytest -q -n ${CI_WORKERS:-4} --dist loadfile $files
 
   # The browser pages driven in headless Chromium (software rendering, SwiftShader): the Studio (load, map shown /
   # hidden, interfaces, keyboard, a path-traced export with its samples), the standalone view / cel.render and the model
   # lighting pass (forced on in SwiftShader).
   browser:
-    if: github.event.repository.visibility == 'public' || github.repository == 'dzyla/celeris'
+    if: >-
+      !startsWith(github.ref, 'refs/tags/') &&
+      (github.event.repository.visibility == 'public' || github.repository == 'dzyla/celeris')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -145,11 +160,39 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: pytest -q $(sed 's/#.*//' tests/ci_browser.txt)
 
+  # A version tag does not run the Linux jobs again: this checks that the push of its commit to main runs them (it waits
+  # for a run still queued, which a newer push could cancel; a run in progress on main is never cancelled), so a tag on
+  # an untested commit fails here.
+  tag-commit-tested:
+    if: startsWith(github.ref, 'refs/tags/v') && (github.event.repository.visibility == 'public' || github.repository == 'dzyla/celeris')
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    permissions:
+      actions: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 120); do
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tests.yml/runs?head_sha=$GITHUB_SHA&event=push&branch=main" \
+              --jq '[.workflow_runs[] | select(.conclusion != "cancelled") | (if .status == "completed" then .conclusion else "pending" end)] | join(" ")')
+            case " $runs " in
+              *" success "*) exit 0 ;;
+              *" pending "*) ;;
+              *" "[a-z]*) echo "the tests of $GITHUB_SHA on main ended: $runs" >&2; exit 1 ;;
+            esac
+            sleep 30
+          done
+          echo "no run of these tests for $GITHUB_SHA on main: push the commit to main first" >&2
+          exit 1
+
   # The release install as a user does it: GitHub's "Source code (zip)" of a tag (git archive of HEAD here) unpacked in a
   # folder whose name has a space, the real install script, the GPU test, a repair (same version), the uninstall.
   # CPU build, no GPU, no secrets. Linux here; macOS and Windows below with the same steps.
   installer-linux:
-    if: github.event.repository.visibility == 'public' || github.repository == 'dzyla/celeris'
+    if: >-
+      !startsWith(github.ref, 'refs/tags/') &&
+      (github.event.repository.visibility == 'public' || github.repository == 'dzyla/celeris')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:

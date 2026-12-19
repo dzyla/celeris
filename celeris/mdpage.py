@@ -15,6 +15,9 @@ import re
 GUIDES = (("guide-tutorial", "Tutorials"), ("guide-spa", "Single particle"), ("guide-negative-stain", "Negative stain"), ("guide-helical", "Helical"),
           ("guide-sta", "Tomography / STA"), ("guide-shared", "Shared jobs & tools"))   # the user guides, in this order
 DOCS = ("clusters", "scratch", "gpu-locks", "presets", "workflows", "python-api", "agent-guide", "audit-trail", "multi-user", "studio", "admin-config") + tuple(g for g, _ in GUIDES)
+# pages served beside the Markdown documents that are made beforehand, not from Markdown: /docs/<name> -> its title
+# (built_page; the job connection matrix and flow graph, celeris/jobconnections.py)
+PAGES = {"job-connections": "Job connections"}
 AGENT_DOCS = ("agent-guide",)      # instructions for AI agents (tests/test_guides.py checks them)
 REPO = "https://github.com/dzyla/celeris/blob/main/docs/"
 
@@ -112,6 +115,14 @@ def doc_file(rel: str, roots=None) -> str | None:
         real = os.path.realpath(p)
         return real if real == os.path.join(os.path.realpath(root), *parts) else None
     return None
+
+
+def built_page(name: str) -> str:
+    """The HTML of one of PAGES."""
+    if name == "job-connections":
+        from . import jobconnections
+        return jobconnections.page()
+    raise KeyError(name)
 
 
 def docs_path(name: str) -> str | None:

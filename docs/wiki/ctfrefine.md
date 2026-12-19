@@ -236,7 +236,7 @@ The composition of corrections down a chain of CtfRefine jobs, and the image cor
 | `phase_shift` | off | off / micrograph / particle: refine a phase plate's phase shift (degrees). Keep it off without a phase plate: it then absorbs a mismatch of the amplitude contrast (beta-galactosidase, no plate, passed at $z$ 9.4 with −2.0° and no gain in the map). |
 | `bfactor` | off | off / micrograph: a B-factor and a scale per micrograph relative to the median one, each behind its held-out test, into `ctf_bfactor` (Å²) and `ctf_scale`. Off by default: HCN1 gained (map-model FSC 0.5825 to 0.5863 after Refine3D), beta-galactosidase did not. |
 | `image_window` | auto | The images the fits read: particle = in the particle mask; box = in the box-edge window the 3D jobs use; auto = box when a local term is on. The particle mask cuts the CTF-delocalised signal in proportion to the defocus, which a B-factor fit then mistakes for a real one. |
-| `cls` | 0 | For a refinement with classes: the class (1-based) whose particles and half maps are used. The job then passes on only that class's particles it fitted; on symmetry copies a particle belongs to the class of its best-fitting copy and goes on once. Jobs made before this rule passed on every particle of their input. |
+| `cls` | 0 | For a refinement with classes: the class (1-based) whose particles and half maps are used. The job then passes on only that class's particles it fitted; on symmetry copies a particle belongs to the class of its best-fitting copy and goes on once. |
 | `batch` | 256 | Particles per GPU batch (fewer if memory is short). |
 | `gpus` | auto | The GPUs to use. |
 | `scratch` | auto | Copy the particle stacks to the scratch disk first. |

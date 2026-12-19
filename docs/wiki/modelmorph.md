@@ -50,8 +50,11 @@ $$E(x) = E_{\mathrm{geom}}(x) + w_e \sum_{(i,j)} \left(|x_i - x_j| - d_{ij}\righ
   refinement, Afonine et al. 2018).
 
 The frames' resolution $r$ (`resolution_a`; by default the coarsest resolution at which the modes the frames move
-along reproduce between half sets, for bins the coarsest bin's FSC resolution) sets the blur: the fit runs at
-$2r$, $1.4r$ and $r$. Bins are reconstructions of their own particles, so their FSC resolution is used even when it
+along reproduce between half sets, for bins the coarsest bin's FSC resolution, for the states of a pathway the
+coarsest state's FSC resolution) sets the blur: the fit runs at $2r$, $1.4r$ and $r$. A series or path moves along a
+mode when its coordinate spans more than 0.25 standard deviations over the frames and the mode's change of density
+(the span times the mode's standard deviation) is at least 0.2 of the largest mode's; a path through the mean
+coordinates of bins also wanders a little along every other mode, and those small excursions do not set $r$. Bins are reconstructions of their own particles, so their FSC resolution is used even when it
 is finer than the Modes3D filter; every frame is fitted at the coarsest bin's resolution, so that the fits and the
 displacements between frames are compared at one blur (each bin's own resolution is listed in the frames table, and
 the summary's `frames_res_source` states which rule set $r$). Bins that ModelMorph queues itself (`frame_kind` bins)
@@ -69,8 +72,10 @@ $$y_a = \exp([\omega_p]_{\times})\,(x_a - c_p) + c_p + t_p$$
 
 with the covalent bonds between pieces as soft springs (sd 0.25 Å) instead of stiff restraints, a weak network
 (0.1) and the map blurred to $2r$, by L-BFGS. The flexible fit then mends the links. The stage is undone when the fit
-at the frame's own resolution got worse (at 8 Å, bodies fitted to the 16 Å map drifted apart). [[statepathway]] tries
-every level in every frame and undoes each level on its own instead. Why it is needed: on simulated frames of
+at the frame's own resolution got worse (at 8 Å, bodies fitted to the 16 Å map drifted apart). A level that breaks the
+model is undone whatever the fit says: one that stretches a bond between bodies by more than 8 Å, or that pushes more
+than 2 % of the residues (and at least 5) to within 3 Å of another body's Cα atoms, since the density at the atoms can
+rise when bodies pile into the densest part of a coarse map. Why the stage is needed: on simulated frames of
 beta-galactosidase (PDB 6CVM) with domain 5 turned by 7.5° at 6 Å, the flexible fit alone recovered 1.6° of it.
 
 **The motion analysis** then reads the fitted trajectory, one point per residue per frame. Between the two most
@@ -95,7 +100,8 @@ $$(I - R)\, p = t - \tau u$$
 
 1. The frames from the `frames` input: a Modes3D job (a series along `mode`, `n_frames` frames over
    ±`series_range` sd), a ModeMaps series or path (mean + $\sum_k z_k s_k u_k$ at each point, modes low-passed to
-   where their halves agree) or ModeMaps bins (the bins' reconstructions). Clusters are refused: they have no order.
+   where their halves agree), ModeMaps bins (the bins' reconstructions) or a [[statepathway]] job (its states'
+   reconstructions in the order of its route; below). Clusters are refused: they have no order.
 2. The model: the `model_job`'s (FitModel / RefineModel) or `model` (a PDB id or file), optional `chains`, waters
    removed; shifted from the map it was fitted to into the frames' frame (box centres put on each other), the frames
    mirrored if the fit placed the model in the mirrored map. A `model` file given with a `model_job` keeps its own
@@ -194,6 +200,11 @@ A rigid motion as a screw (angle, axis, translation along it, a point on the axi
   a noise mode moves too, and means nothing. Check [[modes3d]]'s half-set |cc| first.
 - **Fit per frame.** A frame whose CC_mask is more than 0.1 under the median is named: the density there does not
   support the model. The per-residue CC (on the page and in displacement.csv) shows which region.
+- **A failed fit** is named in a warning of its own: a frame whose chain is broken (neighbouring residues 1.5 Å or more
+  further apart than in the input), whose bond angles deviate by more than 4° rms, whose CC_mask is under 0.2, or, for
+  the first frame fitted, whose CC_mask ends more than 0.05 under the unfitted model's in the same map. The model there
+  is not a fit to the frame; check `resolution_a` and the model's placement, or fit without the rigid stage
+  (`rigid_bodies` empty).
 - **Files**: morph.cif / morph.pdb (one model per frame, displacement from frame 1 in the B-factor column),
   frames/frame_NN.pdb and .mrc, morph.cxc (plays models and maps together; open it from the job folder),
   displacement.csv (per residue from frame 1 and from the previous frame), morph.json (bodies per frame).
@@ -206,8 +217,7 @@ Pettersen et al. 2021). The results are data/jNNN_contacts.json (overview: inter
 and data/jNNN_contacts_fAA_fBB.json / .csv for the first frame against the last, the first against the anchor frame (the
 frame nearest the mean, fitted first) and the anchor against the last. The page's *What changes* card compares any two
 frames on request (computed on the CPU from frames/frame_NN.pdb and kept in data/NNN/contacts/), and *Frame by frame…*
-lists every neighbouring pair. Jobs that finished before this comparison existed get it on request, without a noise
-floor. A comparison that no file holds yet is computed by a separate process (`python -m celeris.morphcontacts ROOT JOB`,
+lists every neighbouring pair. A comparison that no file holds yet is computed by a separate process (`python -m celeris.morphcontacts ROOT JOB`,
 one per job at a time); the card shows the
 estimated time left and fills when the result is there, while the 3D view and the player work as usual.
 

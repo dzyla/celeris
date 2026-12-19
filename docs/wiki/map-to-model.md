@@ -47,7 +47,8 @@ Structor is a chain of five steps, each with an output that can be looked at and
 4. **Prune.** Fragments that hold no residue placed in a sequence and are shorter than three residues are set aside.
 5. **Build and refine.** A backbone is built from ideal peptide geometry through the C-alphas, the model is refined in
    the map, side chains are built, and the model is refined again. The copies of each sequence are then assembled again
-   by spatial continuity ([[structor]], "Copies by continuity").
+   by spatial continuity ([[structor]], "Copies by continuity"); glycans, waters and (experimental) nucleic acid are
+   optional steps that [[structor]] describes.
 
 The split has three reasons. First, each step fails in its own way and can be measured on its own on the 25 public
 validation maps, which shows where an improvement has to come from. Second, the discrete steps - matching and alignment - are exact optimisations with
@@ -70,7 +71,7 @@ $1^3$ convolution to 21 channels). The detector has 5,944,670 parameters, 4,505,
 | Output channel | Meaning |
 |---|---|
 | 0 | logit of the C-alpha heat map $p_{CA}$ |
-| 1 | logit of the nucleic-acid phosphorus heat map (read out, not used in building) |
+| 1 | logit of the nucleic-acid phosphorus heat map (used only by the experimental nucleic-acid step, [[structor]] `nucleic`) |
 | 2 - 4 | offset from the voxel to the C-alpha (Å) |
 | 5 - 16 | offsets to the residue's N and C atoms and to the previous and next C-alpha |
 | 17 - 37 | logits of the 20 amino acids and one unknown class |
@@ -287,8 +288,11 @@ cost $c_{rev}$ = 2. The fragment's score $S$ is the best over sequences, directi
 direction, or the same sequence and direction ending more than $\max(L/2, 2)$ positions away. A fragment is placed
 when $S \geq t_{min}$ = 5 and $\Delta \geq m_{min}$ = 2; fragments shorter than 3 residues are not aligned. Placement
 is greedy by score into copies of the sequence: a fragment joins an existing copy when its sequence range overlaps no
-fragment placed there and the copy's neighbouring fragments are within reach ($3.8 \times$ gap $+ 1$ Å), else it starts
-a new copy. Copies of identical sequences are therefore told apart only by where their fragments lie. Figure 1 shows
+fragment placed there, apart from at most 2 positions at one of its ends (those residues stay unplaced), and its end
+C-alphas lie within reach of the copy's neighbouring fragments in the sequence ($3.8 g + 3$ Å for a sequence gap $g$;
+true junctions at gaps of 1 - 5 residues lie a median 5.5 Å apart in the traces, as their end C-alphas are the least
+certain), else it starts a new copy. Copies of identical sequences are therefore told apart only by where their fragments lie, or, with a stated point
+group, as operator images of one subunit ([[structor]], "Copies under a stated point group"). Figure 1 shows
 one alignment.
 
 {{figure map-to-model-register "The register of one simulated fragment: 12 residues whose detector gives the right amino acid a probability of 0.3 (the rest spread at random), aligned by structor_trace.viterbi to a random 150-residue sequence. The best end position, the score and the margin are those align() reports; the dotted line is the placement gate t_min."}}
@@ -337,7 +341,12 @@ training; both are validation maps. Scores against the deposited model: recall =
 C-alpha within 3 Å (one to one), precision = built C-alphas within 3 Å of a deposited one, chained = deposited residues
 in runs of at least three built residues joined by right links, sequence coverage = deposited residues placed at the
 right sequence position (any copy; strict: also the right copy). CC_mask, mean Q-score, Ramachandran statistics and
-clashscore are those of Celeris's own validation ([[modelvalidate]]).
+clashscore are those of Celeris's own validation ([[modelvalidate]]). The rows from the candidates to the chained share,
+and the sequence coverage in any copy, follow from the networks and the register as described here. The strict
+coverage was measured with a stricter junction test of the copies ($3.8 g + 1$ Å, no shared positions), and the rows
+from the side chains on with restraint standard deviations of 1.5 times the measured spread ([[refinemodel]]); with the
+junction test above, the right copy rose by 0.020 below 3 Å on the validation maps ([[structor]]), so these rows
+can differ slightly in a build with this version.
 
 | | EMD-36723 (2.45 Å) | EMD-42797 (3.72 Å) |
 |---|---|---|
@@ -460,7 +469,7 @@ million).
 | `u` | 0.75 | End bias: a larger value makes open ends dearer and fragments longer. |
 | `halo` | 24 | Context voxels on each side of a detector tile. |
 | `prune` | `min_len` 3, `min_score` 0 | Unplaced fragments shorter than this are set aside. |
-| register | `ins` 3, `dele` 1, `dele_open` 2, `max_skip` 6, `rev` 2, `t_min` 5, `m_min` 2 | Gap costs, direction cost and placement gates. |
+| register | `ins` 3, `dele` 1, `dele_open` 2, `max_skip` 6, `rev` 2, `t_min` 5, `m_min` 2, `copy_slack` 3 Å, `copy_overlap` 2 | Gap costs, direction cost, placement gates and the junction test of the copies. |
 | `regroup` | on | The copies of each sequence assembled again by spatial continuity on the finished model (names only). |
 
 The hand check uses the first-stage linker held in the same file with its own values, fixed in the code
@@ -485,7 +494,8 @@ chosen on the 25 validation maps.
   4 - 5 Å, 13 of 26 do; the margin gate does not catch every such case.
 - **Pruning removes real residues on weaker maps** and keeps junk on maps with strong unmodelled density (Figure 3).
 - **Below 4 Å** chains break into pieces of a few residues, and few can be placed.
-- **Nucleic acids, glycans and ligands** are not built; the detector's phosphorus channel is not used.
+- **Ligands and ions** are not built. Nucleic acid is built only with `nucleic` (experimental), glycans and waters only
+  as [[structor]] describes.
 
 ## References
 

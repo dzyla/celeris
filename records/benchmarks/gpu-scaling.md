@@ -358,3 +358,26 @@ session): refine_C model-mask band 0.5955, FSC 0.5 2.77 Å; refine_A 0.6613; ini
 as every card. What limits it: the refinements, bound by the projection and scoring
 reads of a padded volume (the guide's known gap: 8 MB of L2 cache), at 0.15-0.18x the PRO 4000; the 2D jobs on matrix
 products and FFTs (the 2D classifications, InitialModel) level with it or faster (1.00-1.45x); motionctf_E on the node's CPU and disk.
+
+## class3d_D: Class3D on EMPIAR-10076 (one card; records/data/gpu-scaling.json `class3d_D`)
+
+Job class3d_D of the harness: case D, 80,511 particles at 128 px and 3.275 Å/px (EMPIAR-10076, the particles of
+cryoDRGN's filter that carry one of the five published major classes 0-4; the deposited consensus poses and CTF),
+Class3D K 5 at those poses, seed 0, Celeris defaults; scored by the adjusted Rand index (ARI) of its classes against
+the published classes. Code: Celeris 0.4.2 development version (with the Class3D variability start that
+computes 12 components and clusters a component past the first four only when its coefficients are skewed). Same
+harness (`series --jobs class3d_D`: warm-up + 3 timed runs, each job in a fresh process), data bundle (its case-D
+files) and settings; torch 2.15.0+cu132 / CUDA 13.2 instead of the lock's torch 2.11.0+cu128; one card.
+
+Not under the idle protocol: the workstation's three other GPUs ran other jobs, a test process held 2.5 GB of this
+card throughout, and the 1-min load during the runs was 17-34 (the harness marks every run not clean). The times are
+therefore an upper bound for this card and do not compare with the tables above.
+
+| card | median of 3 (s) | runs (s) | peak reserved | ARI | class sizes (median run) |
+|---|--:|---|--:|--:|---|
+| RTX PRO 6000 Blackwell Max-Q | 68.7 | 68.7 / 62.3 / 83.9 | 7.3 GiB | 0.8294 | 20,085 / 20,648 / 27,496 / 10,884 / 1,396 |
+
+The published classes (1,449 / 9,041 / 19,815 / 20,412 / 29,794 particles) are each matched by one class; the 1.8 %
+class (1,449 particles) by a class of 1,396 - 1,400 particles in every run (recall 0.917, precision 0.949 - 0.951).
+Recall of the five classes 0.906 - 0.972, precision 0.808 - 0.982; ARI 0.8294 - 0.8295 over the warm-up and the three
+timed runs.

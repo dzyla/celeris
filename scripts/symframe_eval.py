@@ -39,10 +39,12 @@ def _random_rotation(g):
 
 
 def _scores(info):
-    sc = info.get("scores") or {}
-    a = next((v for k, v in sc.items() if k.endswith("about its axis")), None)
-    c = next((v for k, v in sc.items() if k.startswith("control:")), None)
-    return a, c
+    """The record's scores by meaning (symalign._raw: Cn / Dn n-fold and control, perpendicular 2-fold and median;
+    D1's 2-fold and its 75 deg control), rounded to 4 digits; None for what the group has not."""
+    from celeris.symalign import _raw
+    r = _raw(info)
+    return {k: (None if r.get(k) is None else round(float(r[k]), 4))
+            for k in ("n_fold", "control", "two_fold", "two_fold_median", "two_fold_control")}
 
 
 def main(argv=None):
@@ -84,14 +86,13 @@ def main(argv=None):
             c, ci = symmetry_centre(w, float(apix), sym, log=lambda *x: None)
             wc = move_to_centre(w.cpu(), c, float(apix))[0] if ci.get("moved") else w
             _, f1 = sym_frame(wc, float(apix), sym, log=lambda *x: None)
-            a0, c0 = _scores(f0)
-            a1, c1 = _scores(f1)
+            s0, s1 = _scores(f0), _scores(f1)
             row = dict(case=case, job=job, cls=cls, sym=sym, box=int(v.shape[0]), apix=round(float(apix), 4),
                        trial=name, shift_px=None if d is None else [round(x, 2) for x in d.tolist()],
                        centre_px=[round(x / float(apix), 2) for x in c.tolist()], moved=bool(ci.get("moved")),
-                       n_fold_before=a0, control_before=c0, holds_before=holds(f0),
-                       n_fold=a1, control=c1, two_fold=f1["scores"].get("2-fold perpendicular"),
-                       two_fold_median=f1["scores"].get("2-fold perpendicular, median over directions"),
+                       n_fold_before=s0["n_fold"], control_before=s0["control"], holds_before=holds(f0),
+                       n_fold=s1["n_fold"], control=s1["control"], two_fold=s1["two_fold"],
+                       two_fold_median=s1["two_fold_median"], two_fold_control=s1["two_fold_control"],
                        holds=holds(f1))
             rows.append(row)
             print(json.dumps(row), flush=True)

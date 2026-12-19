@@ -127,10 +127,12 @@ pattern; after a right fit only noise is left. The estimate also stops where the
 one (falls below 1 % of its low-resolution value, or rises again).
 
 **When a fit is not trusted.** A fit is marked failed for one of four reasons: no ring agrees with it (its fit
-resolution is the band's low end); its defocus lies within 3 % of a bound of the search range; no ring window holds
-against the decoys; or two halves of the micrograph do not reproduce it. Fewer than 2 Thon rings in the band (data close
-to focus) is a warning: the smooth background can then absorb the broad CTF hump. [[curate]] leaves out the first two
-kinds by default and keeps the other two as warnings.
+resolution is the band's low end); its defocus lies within 3 % of a bound of the search range (or a fitted phase shift
+at the end of a narrowed phase window, [[phase-contrast]]); no ring window holds against the decoys; or two halves of
+the micrograph do not reproduce it. Fewer than 2 Thon rings in the band (data close to focus) is a warning: the smooth
+background can then absorb the broad CTF hump. A fitted phase shift that rests on fewer than three decoy-tested ring
+windows is also kept with a warning (*Phase shifts not resolved* on the micrograph panel). [[curate]] leaves out the
+first two kinds by default and keeps the other two as warnings.
 
 **Local defocus.** The micrograph is cut into $3 \times 3$ regions (`patch_ctf_grid`), each region's spectrum scored
 for defocus offsets within ±2,000 Å of the global fit, and a plane $\delta(x, y) = a + b_x x + b_y y$ fitted to the
@@ -344,8 +346,8 @@ MotionCtf:
 | `ctf` | fit | fit (cryo-EM), flip (phase-flip only: negative stain, low resolution), none (CTF = 1 everywhere). |
 | `ctf_res_lo_a`, `ctf_res_hi_a` | 30, 4.2 | The CTF fit band (Å). On TMV close to focus, ending at 4.2 Å and masking spots raised the micrographs fitted within 300 Å of CtfRefine from 40 % to 73 % ([[ctf]]). Negative stain: end it at 10 to 15 Å. |
 | `defocus_min_a`, `defocus_max_a` | 1,000, 50,000 | The defocus search range (Å); a fit at a bound is marked failed. |
-| `phase_plate` | off | fit: a phase plate's shift $\varphi$ is fitted per micrograph with the defocus ([[ctf]]) and given to its particles; off: no phase shift. |
-| `phase_min_deg`, `phase_max_deg` | 0, 180 | The phase-shift search range (degrees), at most 180° wide: $\mathrm{CTF}^2$ repeats every 180° while the CTF changes sign, so the range decides between a shift and that shift plus 180° (opposite contrast). 0 to 180 holds a Volta plate's shift. |
+| `phase_shift` | auto | Fit a phase shift only when the movie metadata indicate a phase plate. Use *fit* for every micrograph or *off* for zero shift. See [[phase-contrast]]. |
+| `phase_min_deg`, `phase_max_deg` | 0, 180 | The search interval must lie within 0° to 180°. The power repeats after 180° with the opposite CTF sign. |
 | `patch_ctf` | auto | auto: the local defocus plane is given to the particles only when it is significant and tilted 5° or more; apply; measure (recorded only); off. On flat ice (INX-6, EMPIAR-10291; beta-galactosidase) every plane was worse than the central value against CtfRefine (rms 43 to 52 Å, 32 to 34 Å). |
 | `patch_ctf_grid` | 3 | Regions per side for the local defocus. |
 | `sample_tilt` | off | Also measure each micrograph's sample tilt and an upper bound on its thickness (above): lamellae; a few seconds per micrograph. |
@@ -364,7 +366,7 @@ MotionCtf:
 > CryoSPARC (Structura Biotechnology) was run under its academic licence for the comparisons reported here.
 
 RefitCtf takes `ctf`, `ctf_res_lo_a`, `ctf_res_hi_a`, `defocus_min_a`, `defocus_max_a`, `kv`, `cs_mm`, `amp_contrast`,
-`phase_plate`, `phase_min_deg`, `phase_max_deg`, `patch_ctf`, `patch_ctf_grid`, `junk_mask` and `ice_mfp_a` as above, each empty by default (the source's value), and
+`phase_plate` (the source’s `phase_shift`), `phase_min_deg`, `phase_max_deg`, `patch_ctf`, `patch_ctf_grid`, `junk_mask`, `ice_mfp_a` and `sample_tilt` as above, each empty by default (the source's value), and
 `figures` (sample) and `gpus` (auto).
 
 ## Reading the results

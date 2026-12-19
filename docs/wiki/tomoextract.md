@@ -54,17 +54,18 @@ convention and its defocus handedness (Burt et al. 2024):
 $$U_{pt} = U_t + h\, z_{pt} \qquad V_{pt} = V_t + h\, z_{pt}$$
 
 with $h$ the hand. $U_t$ is here the defocus of the tomogram origin $X = 0$, which projects to the tilt's shift
-$s_t$. A strip fit of TomoMotionCtf measures the specimen at the image centre instead; for a series recorded so
-(`ctf_at`, jobs made since the record exists) the origin's defocus is the fitted one plus the camera-height
+$s_t$. A strip fit of TomoMotionCtf measures the specimen at the image centre instead; for a series that records
+this (`ctf_at`) the origin's defocus is the fitted one plus the camera-height
 difference between the two points, $h \tan\theta_t$ times the shift across the tilt axis (300 Å at 60° for 173 Å;
 `tomo_io.ctf_origin_offset`). A RELION star's values are read as the origin's, as RELION reads them. The image is cut, Fourier-cropped to the binned box, shifted to the box centre, and multiplied in
 Fourier space by
 
 $$W_{pt}(k) = \pm\, c_{pt}(k)\, a_t\, \exp\left(-\frac{N_t}{2 N_e(k)}\right)$$
 
-($c$ the CTF in RELION's convention, $a_t$ the tilt's amplitude scale, 1 when none was fitted, $N_t$ the tilt's
-pre-exposure and $N_e$ the critical exposure of Grant and Grigorieff (2015); the sign -1 makes particles white, RELION's
-default). A premultiplied image is therefore $x = W^2 P + W n$ for projection $P$ and noise $n$: the 3D jobs
+($c$ the CTF in RELION's convention, with the tilt's B-factor envelope when one was fitted; $a_t$ the tilt's
+amplitude scale, 1 when none was fitted; $N_t$ the tilt's pre-exposure and $N_e(k) = 0.245\, k^{-1.665} + 2.81$ e/Å² the
+critical exposure of Grant and Grigorieff (2015) at spatial frequency $k$ in Å⁻¹, scaled for 200 kV and 120 kV data by
+the ratio of $\beta^2$ to its 300 kV value (0.802 and 0.571); the sign -1 makes particles white, RELION's default). A premultiplied image is therefore $x = W^2 P + W n$ for projection $P$ and noise $n$: the 3D jobs
 use exactly that ([[tomorefine]]).
 
 A particle is **visible** in a tilt when its whole crop window (bin x crop / 2 tilt-image pixels around it) lies
@@ -100,15 +101,15 @@ Per tilt series (the picks' own, or the `tilts` input: a newer alignment, a corr
 2. Per tilt image (on the GPU), for the particles that see it:
    1. a square of bin x box tilt-image pixels around the rounded position (halves rounded away from zero, as RELION;
       pixels past the border repeated);
-   2. its FFT with the origin at the square's centre, Fourier-cropped to box (exact binning);
+   2. its FFT, Fourier-cropped to box (exact binning; for `bin` below 1 the spectrum is zero-padded instead);
    3. the sub-pixel rest of the position moved to the box centre by a phase ramp;
    4. multiplied by $\pm w$, $w$ = CTF x dose weight (or just the sign, with `premultiply_ctf` off); `ctf` sets the
       CTF in $w$: fitted (the tilt's fitted CTF), flip ($\mathrm{sign}(\mathrm{CTF})$ x scale), none (the dose weight
-      alone). The defocus is $U_t + h\,z$ at the particle's depth $z$, with the hand $h$ of the tilt series unless
+      alone); flip and none leave out the per-tilt B-factor. The defocus is $U_t + h\,z$ at the particle's depth $z$, with the hand $h$ of the tilt series unless
       `hand` sets +1 or -1;
    5. back to real space, divided by the binning (RELION's grey scale);
-   6. the mean of the pixels outside the crop circle subtracted, a soft circle (5-pixel cosine edge) of the crop
-      diameter applied, and the central crop x crop pixels kept.
+   6. the mean of the pixels outside the crop circle subtracted, a soft circle of the crop diameter applied (a
+      5-pixel cosine edge just inside the radius), and the central crop x crop pixels kept.
 3. Write each particle's stack (one file per particle, `layout` relion, or one per series), the particle table
    (positions, poses, priors, half set, tilts seen) and the per-image table (tilt, position, depth, defocus, dose,
    scale), and RELION's particles.star / optimisation_set.star / tomograms.star.
@@ -119,12 +120,16 @@ Projection of the 3D picks into the tilts, in tilt-image pixels, with their dept
 
 {{code celeris.tomo_extract.project_px}}
 
-The per-series plan: warp and per-image shifts added (`d`), visibility, the defocus at depth `du + hand * depth`.
+The per-series plan: warp and per-image shifts added (`d`), visibility, the defocus at depth
+`defocus_u + d0 + hand * depth` (`d0`: the origin offset of a strip-fitted series, zero otherwise). Tilts that a kept
+particle is cut from but that have no CTF values stop the job when the stacks are premultiplied by the fitted or
+flipped CTF.
 
 {{code celeris.tomo_extract.plan_series}}
 
-One tilt's particles: look for the rounded `origin`, the sub-pixel `frac` and its phase ramp, the CTF on the binned
-box `ctf_2d(..., ky * sb, kx * sb, sb * apix_b)` (frequencies in cycles per box), the division by the binning and the circle crop.
+One tilt's particles: look for the nearest pixel `near`, the translation `move` that brings the exact position to the
+box centre and its phase ramp, the CTF on the binned box `ctf_2d(..., fy, fx, box_a)` (frequencies in cycles per box,
+`box_a` the binned box in Å) times the sign and the dose weight, the division by the binning and the circle crop.
 
 {{code celeris.tomo_extract.extract_tilt}}
 
@@ -150,8 +155,9 @@ The half sets:
 | `hand` | auto | The defocus gradient with depth: auto (each series' own; RELION's -1 unless the series says otherwise), +1 or -1. The wrong hand puts the far side of a thick sample at the wrong defocus; comparing both tests the hand. |
 | `invert` | on | White particles (off: dark, as recorded). |
 | `circle_crop` | on | A soft circle of the crop diameter, with the background mean outside it subtracted. |
-| `local_shifts` | on | Picks from a refinement with local motion, or tilts from a polishing with per-particle motion: each tilt image cut at its own position. |
-| `include_dropped` | on | Picks from a refinement that left its worst-fitting particles out of the map (`drop_frac`): those particles are cut again too, at their last poses, so that the next refinement chooses afresh from all of them. Off, each refinement with `drop_frac` removes a further share (a re-cut refined with 0.2 again kept 15,417 of about 19,000 particles). Duplicates stay out either way. Jobs made before this setting cut only the used particles. |
+| `local_shifts` | on | Picks from a refinement with local motion, or tilts from a polishing with per-particle motion: each tilt image cut at its own position. A tilt series' image warp from TomoPolish is applied either way. |
+| `image_shifts` | empty | Per-image shifts from elsewhere (an .npz with `uid`, `tilt_uid`, `dx_a`, `dy_a` in Å per particle and tilt, for example another program's local deformation model evaluated at these picks), added to every cut position; images without an entry get none. Refinements of this job carry them, so they are not given again when cutting from such a refinement. |
+| `include_dropped` | on | Picks from a refinement that left its worst-fitting particles out of the map (`drop_frac`): those particles are cut again too, at their last poses, so that the next refinement chooses afresh from all of them. Off, the drops compound: each refinement with `drop_frac` removes a further share of what the previous one kept. Duplicates stay out either way. |
 | `layout` | relion | One stack per particle (RELION reads the job as it is) or one per series (far fewer files). |
 | `dtype` | float16 | Stacks on disk: float16 or float32. |
 | `gpus` | auto | auto: one free GPU; "all", "any:n" or a list share the series among GPUs. |
@@ -174,6 +180,8 @@ The half sets:
   them.
 - **Half sets**: the summary gives both halves' particle counts (`halves`) and warns when the smaller is less than half
   the larger, naming the most unequal series.
+- **Dropped particles**: when the picks come from a refinement with `drop_frac`, the summary counts its left-out
+  particles as `low_fit_included` (cut again, `include_dropped` on) or `low_fit_left_out`.
 
 ## Pitfalls
 

@@ -119,8 +119,9 @@ micrograph. The probabilities of the candidates on particles and on background o
 
 On 100 micrographs of each of seven public data sets, with the stated particle diameter and every other setting at its
 default, the general model's kept picks were matched one to one to the deposited particle coordinates within half a
-diameter (the deposited sets are the authors' final selections, so precision is a lower bound). Precision / recall,
-general model against the blob picker:
+diameter (the deposited sets are the authors' final selections, so precision is a lower bound). The region filter
+ran with its ice limit alone, without the junk rule of [[pick]]. Precision / recall, general model against the blob
+picker:
 
 | Data set | DeepPick, general model | Pick, automatic blob |
 |---|---|---|
@@ -157,7 +158,9 @@ network is what to use once good 2D classes exist.
 4. Picking (shared among the job's GPUs): prepare each micrograph, compute the probability map, take local maxima at
    least `min_dist_frac` $\times D$ apart with the blob picker's features, inside the micrograph's real area.
 5. Kept: probability at least the threshold, the contamination filters `max_std` / `max_mean`, and the region map's
-   probability of ice at least 0.05 (`region_filter`; the region map is saved for the page's overlay either way).
+   probability of ice at least 0.05 (`region_filter`; the region map is saved for the page's overlay either way). As
+   in Pick, a pick that the junk network finds on an ice crystal, contamination, an edge, a small dark speck or the
+   carbon film gets a probability of ice of 0 and is left out ([[pick]], "Picks on junk").
 
 **Retraining from a 2D selection.** The route most users repeat: a DeepPick job picks, Extract and Class2D sort its
 picks, you select the good classes, and a new DeepPick job trains on that selection (*Retrain picker from this
@@ -235,7 +238,8 @@ The particles rejected in a picker's earlier rounds, carried as negatives into a
 | `multiscale` | auto | auto: the general model as it is scores at 16, 20, 24 and 28 pixels per diameter and averages (about three times the scoring time); on: also a trained network; off: one scale. |
 | `min_dist_frac` | 0.5 | Picks closer than this times the diameter keep only the best. |
 | `max_std`, `max_mean` | 2, 3 | Contamination filters, as Pick's. |
-| `region_filter` | on | Leave out candidates off pickable ice, as Pick's. |
+| `region_filter` | on | Leave out candidates off pickable ice and picks on junk, as Pick's. |
+| `pick_on_carbon` | off | Keep picks on the carbon film beyond a hole edge, for a sample that adsorbs to the film, as Pick's. |
 | `dark` | on | Particles darker than the background (cryo-EM); off for negative stain. |
 | `seed` | 0 | The training's random choices: the same seed gives the same picker. |
 | `curate` | 0 | A Curate job: only the micrographs it accepts are picked (and extracted). |

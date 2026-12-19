@@ -296,7 +296,7 @@ def beam_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs, 
     topk > 1: the best topk polished survivors that are distinct (more than top_min_deg apart in any symmetry copy, or
     more than top_min_shift A) instead of the best one: A (n, topk, 3, 3), ll (n, topk; -inf where fewer were found),
     current ll (n,), t (n, topk, 2), best first; every level then keeps at least topk survivors."""
-    from .abinitio import _search_particle_scales, global_grid, tilt_inside, _tf32, _is_limit
+    from .abinitio import _search_particle_scales, global_grid, tilt_inside, _mm, _is_limit
     o = opts or BeamOptions()
     dev = dev or clf.dev
     box_a, b = clf.box_a, box or clf.bmax
@@ -457,8 +457,7 @@ def beam_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs, 
                 c1 = min(H, c + hc)
                 Pc_, P2c_ = (Pk[:, c:c1], P2k[:, c:c1]) if keep_proj else proj(c, c1)
                 pw = torch.mm(C20, P2c_).mul_(0.5)
-                with _tf32(o.tf32 and not exhaustive):
-                    ll = torch.mm(Xc, Pc_).view(S, m, -1)
+                ll = _mm(Xc, Pc_, o.tf32 and not exhaustive).view(S, m, -1)
                 del Pc_, P2c_
                 ll = ll - pw
                 if lp_Ah is not None:
@@ -695,7 +694,7 @@ def shift_screen(clf, idx, t, refs, half, res_a: float = 25.0, step_deg: float =
     shift within 1.4 steps of t (near (n,)), and the best elsewhere (far (n,)) with its shift (t_far (n, 2), absolute,
     the peak refined by a parabola through its grid neighbours along x and y). The candidates of a wide translation
     range for beam_search, which itself searches shifts only within a few A of the shift it is given."""
-    from .abinitio import _search_particle_scales, global_grid, _tf32
+    from .abinitio import _search_particle_scales, global_grid, _mm
     dev = dev or clf.dev
     box_a, b = clf.box_a, box or clf.bmax
     n = len(idx)
@@ -755,8 +754,7 @@ def shift_screen(clf, idx, t, refs, half, res_a: float = 25.0, step_deg: float =
             Xs = (X0[None] * Es[:, None]).reshape(S * m, F0)
             Xc = torch.cat([Xs.real, -Xs.imag], 1)
             del Xs
-            with _tf32(True):
-                ll = torch.mm(Xc, Pk).view(S, m, H)
+            ll = _mm(Xc, Pk, True).view(S, m, H)
             ll -= torch.mm(C20, P2k).mul_(0.5)
             sm = ll.max(2).values.T.contiguous()                                         # (m, S)
             del ll, Xc

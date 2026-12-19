@@ -412,7 +412,7 @@ class Checks:
         if tt is None:
             tt = self.tt if T is getattr(self, "T", None) and hasattr(self, "tt") else rs.Tensors(T, torch.device("cpu"))
         with torch.no_grad():
-            rot = rs.rotamer_values(tt, torch.as_tensor(x, dtype=torch.float32))
+            rot = rs.rotamer_values(mg.validation_tensors(tt, x), torch.as_tensor(x, dtype=torch.float32))
         rot_pct = {}
         for _k, (rr_, val) in rot.items():
             for a, b in zip(_np(rr_).tolist(), _np(val).tolist()):
@@ -566,12 +566,13 @@ class Checks:
         for m in mets:
             pairs |= m["clash"]
         atoms = sum(m["atoms"] for m in mets)
+        out_r = sum(1 for v in rot if v < rs.ROT_OUTLIER)
         return dict(q=qs / qn if qn else None, rama_residues=len(rated),
                     rama_favoured_pct=100.0 * sum(1 for v in rated if v == 2) / len(rated) if rated else None,
                     rama_outliers=sum(1 for v in rated if v == 0),
                     rama_outliers_pct=100.0 * sum(1 for v in rated if v == 0) / len(rated) if rated else None,
-                    rotamers=len(rot), rotamer_outliers=sum(1 for v in rot if v < rs.ROT_OUTLIER),
-                    rotamer_outliers_pct=100.0 * sum(1 for v in rot if v < rs.ROT_OUTLIER) / len(rot) if rot else None,
+                    rotamers=len(rot), rotamer_outliers=out_r,
+                    rotamer_outliers_pct=100.0 * out_r / len(rot) if rot else None,
                     clashes=len(pairs), clash_score=1000.0 * len(pairs) / atoms if atoms else None)
 
     def _summed(self, mets) -> dict:
@@ -731,9 +732,20 @@ def _score(eng, r: int, idx: np.ndarray, cands: np.ndarray, x: np.ndarray, freqs
 def rotamer_options(eng, r: int, x: np.ndarray | None = None) -> dict:
     """Residue r's library rotamers built on its N, CA, CB (and Asn / Gln / His with the last chi turned 180 degrees),
     each scored in the map; best first, with the present conformation's score."""
+    from . import modelgeom as mg
     from . import restraints as rs
     x = eng.x if x is None else x
     name, rows, chis, idx = _side(eng, r)
+    tt = mg.validation_tensors(_host_tensors(eng), x)
+    swap = None
+    if name in ("LEU", "VAL") and name in tt.chi:      # the library's chi ends at the IUPAC first methyl, either name
+        atoms, *_, res = tt.chi[name]
+        end = atoms[res == r, -1, -1]
+        if len(end):
+            first = int(np.flatnonzero(idx == int(end[0]))[0])
+            if first != chis[-1][3]:
+                swap = [chis[-1][3], first]
+            chis[-1] = (*chis[-1][:3], first, chis[-1][4])
     P0 = x[idx]
     names, freqs, mus = [], [], []
     for row in rows:
@@ -748,12 +760,22 @@ def rotamer_options(eng, r: int, x: np.ndarray | None = None) -> dict:
             freqs.append(freqs[k])
             mus.append(m2)
     cands = np.stack([_build(P0, chis, m)[3:] for m in mus])
-    all_ms, all_cl, all_sc = _score(eng, r, idx, np.concatenate([cands, P0[None, 3:]]), x, np.r_[freqs, 1.0])
+    both, xs = np.concatenate([cands, P0[None, 3:]]), x
+    if swap:
+        # methyls named the other way round (a legacy Leu / Val): scored with the two positions exchanged, so the
+        # refinement's energy (its rotamer term ends at the named CD1 / CG1, its angle targets differ by name) sees
+        # the IUPAC arrangement and the ranking does not depend on the labels; map and clashes are the same either way
+        a, b = swap
+        both = both.copy()
+        both[:, [a - 3, b - 3]] = both[:, [b - 3, a - 3]]
+        xs = x.copy()
+        xs[idx[[a, b]]] = xs[idx[[b, a]]]
+    all_ms, all_cl, all_sc = _score(eng, r, idx, both, xs, np.r_[freqs, 1.0])
     ms, cl, sc = all_ms[:-1], all_cl[:-1], all_sc[:-1]
     ms0, cl0, sc0 = all_ms[-1:], all_cl[-1:], all_sc[-1:]
     now = [_dih(*P0[list(c[:4])]) for c in chis]
     with torch.no_grad():
-        rv = rs.rotamer_values(_host_tensors(eng), torch.as_tensor(x, dtype=torch.float32))
+        rv = rs.rotamer_values(tt, torch.as_tensor(x, dtype=torch.float32))
     pct = None
     for _k, (rr, val) in rv.items():
         rr = _np(rr)

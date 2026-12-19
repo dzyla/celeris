@@ -18,7 +18,7 @@ from .jobinputs_core import (
     Cached, _reg, type_holds, holds, input_refusal, parse_ref, images_of, poses_of, ab_drew, drawn_uids, drawn_from,
     refinement_behind, resolve_particles, join_list, _fields, _f, resolution, _geometry, _ang, _empty, _uids
 )
-from .jobinputs_apply import KEEPS_CLASSES, separate_frames, frames_text
+from .jobinputs_apply import KEEPS_CLASSES, separate_frames, frames_text, _pending_model_input, _helical_hetero
 from .jobinputs_join import joinable, plan_join
 
 
@@ -189,7 +189,7 @@ def candidates(project: Project, job_type: str, input_name: str, summaries: dict
             continue
         j = project.job(int(r.id))
         s = project.summary_of(j)
-        if inp.kind in ("particles", "poses") and _empty(project, j):
+        if (inp.kind in ("particles", "poses") or inp.any_particles) and _empty(project, j):
             continue
         if input_refusal(project, sp, inp, j, reg):     # make's rule (apply): what is listed can be made
             continue
@@ -276,6 +276,15 @@ def resolve_text(project: Project, job_type: str, inputs: dict, settings: dict |
             elif du is not None and n is not None and len(du) > n:
                 parts[0] = (f"{n:,} particles: those {q.name} drew at random from {len(du):,} (max_particles); to "
                             f"use all of them, refine it with Refine3D first and take that job")
+        if q is not None and not r["classes"] and q.status != "finished" and "search_new" in _fields(sp) \
+                and not _helical_hetero(sp, settings or {}) and _pending_model_input(project, q, r["images"], reg):
+            # an InitialModel from particles still to run, on a job still to run: which particles it is given is known
+            # only then; the form ticks search_new as jobinputs.apply does for a job made without it (the run limits
+            # the particles without a pose to that input: model_input_scope)
+            c = project.job(q.params["class2d"])
+            parts[0] = (f"the particles of {c.name} once {q.name} has run (those it did not use search all "
+                        f"orientations first: Particles without poses search)")
+            out["__search_new"] = True
         if r["images"].id != r["job"].id:
             parts.append(f"images of {r['images'].type} {r['images'].id:03d}")
         if q is None:

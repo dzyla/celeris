@@ -88,7 +88,7 @@ rotation with the subtomogram rotation set to the identity.
 
 **Checks.** With $I(v; n)$ true when every coordinate of $v$ lies in $[-0.5, n_i - 0.5)$, a tomogram is refused when
 $I$ fails for more than half of its rows with $(n_x, n_y, n_z)$ and holds for all of them with $(n_x, n_z, n_y)$ (y and
-z exchanged), and when it fails for all of them (with the table pixel size $a_t / 2^k$, $|k| \leq 3$, that would place
+z exchanged, for $n_y \neq n_z$), and when it fails for all of them (with the table pixel size $a_t / 2^k$, $|k| \leq 3$, that would place
 them all, when the tomogram's pixel size is known and there is one). Otherwise the rows for which $I$ fails are left
 out and counted. A class or wedge type that is not a number is stored as -1 (no class) or 1 (single-axis wedge).
 
@@ -151,7 +151,7 @@ The centre in voxels and the angles:
 - The warnings name each rescaling with both pixel sizes, and each tomogram with rows outside it.
 - The job's list of tomograms gives each Dynamo tomogram index with its file, shape, voxel size, the linked series (or
   none), the $z$ offset of its frame and how it was linked; the summary's per-tomogram table carries the content
-  check's offset (`link_offset_a`).
+  check's correlation and offset (`link_cc`, `link_offset_a`).
 
 ## Pitfalls
 

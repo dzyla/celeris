@@ -363,3 +363,22 @@ jobs[0].live_stage = false;
 followForm('Pick', {});
 assert.match(slot.innerHTML, /now beside it/);
 """, text=True, encoding="utf-8", check=True)
+
+
+def test_regular_2d_warns_only_on_running_live_extract():
+    from pathlib import Path
+    from test_live_previews import _node
+    dash = Path(L.__file__).with_name("web").joinpath("dash.js").read_text(encoding="utf-8")
+    _node(dash[dash.index("function followForm("):dash.index("const followValue")] + """
+const assert = require('node:assert/strict');
+const LANES = {lanes:[{scope:'user'}]}, jobs = [{id:4, type:'Extract', live_stage:true, status:'running'}];
+const slot = {}, sel = {value:'4',addEventListener:(e,f)=>sel.draw=f};
+const stream = {checked:false,addEventListener:(e,f)=>stream.draw=f};
+const $ = id => ({'#fwslot':slot,'#in_particles':sel,'#f_stream':stream})[id];
+followForm('Class2D', {});
+assert.match(slot.innerHTML, /wait.*Live extraction.*end/i);
+stream.checked = true; stream.draw();
+assert.doesNotMatch(slot.innerHTML, /wait/i);
+stream.checked = false; jobs[0].status = 'finished'; sel.draw();
+assert.equal(slot.innerHTML, '');
+""")

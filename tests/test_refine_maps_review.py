@@ -90,7 +90,7 @@ def test_particle_only_start_in_a_polyhedral_group_reaches_the_refinement(tmp_pa
     g = torch.arange(b, dtype=torch.float32) - b // 2
     rad = torch.sqrt(g[:, None, None] ** 2 + g[None, :, None] ** 2 + g[None, None, :] ** 2)
     from celeris import jobs_refine3d as jr          # (the ab initio start stubbed: a blob, as made with the group)
-    monkeypatch.setattr(jr, "_abinitio_start", lambda project, job, clf, s, log: (torch.exp(-(rad / 5) ** 2), 4.0))
+    monkeypatch.setattr(jr, "_abinitio_start", lambda project, job, clf, s, log, warnings: (torch.exp(-(rad / 5) ** 2), 4.0))
 
     class Reached(Exception):
         pass

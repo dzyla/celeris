@@ -18033,5 +18033,367 @@
   "sampling": "not sampled: the node has an nvidia-smi binary without an NVIDIA GPU, the harness took that path and every 5-s sample failed (fixed since: AMD GPUs are found from the amdgpu files first); timings are the jobs' own run_started / run_finished",
   "map_scores_note": "scored on the MI100 in a session of its own: compare with the first six maps' session",
   "main_refine_A": "refine_A at main 588e739f fails on the MI100 in all four attempts (warm-up and three passes): out of GPU memory in fastsearch._score_rows (asks 9.20 GiB with 8.10 GiB free of 31.98 GiB, 21.2 GiB allocated by PyTorch)"
+ },
+ "class3d_D": {
+  "commit": "0.4.2 development version",
+  "note": "class3d_D (Class3D K 5, EMPIAR-10076 case D, seed 0) measured afterwards on one card at the 0.4.2 development version with the same harness (series --jobs class3d_D: warm-up + 3 timed runs), bundle and settings; torch 2.15.0+cu132 instead of the lock's 2.11.0+cu128; no idle gate (other GPUs busy, a test process on this card, 1-min load 17-34): every run not clean, times an upper bound, not comparable with the table",
+  "machine": {
+   "card": "RTX PRO 6000 Max-Q",
+   "python": "3.12.13",
+   "arch": "x86_64",
+   "gpu": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
+   "driver": "615.71.09",
+   "gpu_mem_mib": "97887",
+   "power_limit_w": "300.00",
+   "sm_clock_max_mhz": "3090",
+   "gpus_on_machine": 4,
+   "torch": "2.15.0+cu132",
+   "cuda": "13.2",
+   "triton": "3.9.0",
+   "cudnn": 92600,
+   "cpus": "32",
+   "model_name": "AMD Ryzen Threadripper PRO 9955WX 16-Cores",
+   "threads_per_core": "2",
+   "sockets": "1",
+   "ram_gib": 123,
+   "data_fs": "ext4",
+   "data_disk": [
+    "hdd"
+   ]
+  },
+  "cards": {
+   "RTX PRO 6000 Max-Q": {
+    "median_s": 68.7,
+    "runs_s": [
+     68.7,
+     62.3,
+     83.9
+    ],
+    "ari": [
+     0.8295,
+     0.8294,
+     0.8294,
+     0.8294
+    ],
+    "class_sizes": [
+     20085,
+     20648,
+     27496,
+     10884,
+     1396
+    ],
+    "peak_reserved_gib": 7.34
+   }
+  },
+  "runs": [
+   {
+    "job": "class3d_D",
+    "tag": "w",
+    "name": "006_class3d_class3d_D_w",
+    "status": "finished",
+    "run_started": 1797541057.1687794,
+    "run_finished": 1797541130.013823,
+    "seconds": 72.8,
+    "summary_seconds": 72.8,
+    "torch_peak_allocated_gib": 6.55,
+    "torch_peak_reserved_gib": 7.34,
+    "quality": {
+     "classes": 5,
+     "particles": 80509,
+     "ari": 0.8295,
+     "class_sizes": [
+      20088,
+      20654,
+      27489,
+      10879,
+      1399
+     ],
+     "recall": [
+      0.9172,
+      0.9726,
+      0.9451,
+      0.9337,
+      0.9057
+     ],
+     "precision": [
+      0.95,
+      0.8083,
+      0.9322,
+      0.9227,
+      0.9816
+     ]
+    },
+    "per_s": 1105.92,
+    "card": "RTX PRO 6000 Max-Q",
+    "rc": 0,
+    "wall_s": 79.8,
+    "before": {
+     "samples": 12,
+     "load1_max": 34.01,
+     "load1_mean": 33.26,
+     "others_running_mean": 23,
+     "others_running_max": 30,
+     "gpu_util_mean": 6.4,
+     "gpu_mem_max_mib": 5637.0,
+     "power_mean_w": 78.2,
+     "foreign_apps": 8,
+     "ci_samples": 0,
+     "job_rss_max_gib": 9.63,
+     "mem_avail_min_gib": 84.5
+    },
+    "during": {
+     "samples": 14,
+     "load1_max": 33.9,
+     "load1_mean": 30.51,
+     "others_running_mean": 18.86,
+     "others_running_max": 43,
+     "gpu_util_mean": 58.7,
+     "gpu_mem_max_mib": 9691.0,
+     "power_mean_w": 182.6,
+     "foreign_apps": 7,
+     "ci_samples": 0,
+     "job_rss_max_gib": 2.82,
+     "mem_avail_min_gib": 87.0
+    },
+    "warm": true,
+    "clean": false,
+    "not_clean": [
+     "other GPU process during",
+     "other GPU process before",
+     "other runnable tasks"
+    ]
+   },
+   {
+    "job": "class3d_D",
+    "tag": "r1",
+    "name": "007_class3d_class3d_D_r1",
+    "status": "finished",
+    "run_started": 1797541139.7875807,
+    "run_finished": 1797541208.4479692,
+    "seconds": 68.7,
+    "summary_seconds": 68.7,
+    "torch_peak_allocated_gib": 6.55,
+    "torch_peak_reserved_gib": 7.34,
+    "quality": {
+     "classes": 5,
+     "particles": 80509,
+     "ari": 0.8294,
+     "class_sizes": [
+      20085,
+      20648,
+      27496,
+      10884,
+      1396
+     ],
+     "recall": [
+      0.9165,
+      0.9723,
+      0.9449,
+      0.9333,
+      0.9058
+     ],
+     "precision": [
+      0.9513,
+      0.8077,
+      0.9322,
+      0.9226,
+      0.9815
+     ]
+    },
+    "per_s": 1171.92,
+    "card": "RTX PRO 6000 Max-Q",
+    "rc": 0,
+    "wall_s": 72.3,
+    "before": {
+     "samples": 29,
+     "load1_max": 34.01,
+     "load1_mean": 31.23,
+     "others_running_mean": 20.03,
+     "others_running_max": 43,
+     "gpu_util_mean": 32.8,
+     "gpu_mem_max_mib": 9691.0,
+     "power_mean_w": 129.1,
+     "foreign_apps": 8,
+     "ci_samples": 0,
+     "job_rss_max_gib": 9.63,
+     "mem_avail_min_gib": 84.5
+    },
+    "during": {
+     "samples": 14,
+     "load1_max": 22.0,
+     "load1_mean": 19.68,
+     "others_running_mean": 12.07,
+     "others_running_max": 13,
+     "gpu_util_mean": 73.9,
+     "gpu_mem_max_mib": 9961.0,
+     "power_mean_w": 191.9,
+     "foreign_apps": 8,
+     "ci_samples": 0,
+     "job_rss_max_gib": 2.88,
+     "mem_avail_min_gib": 85.8
+    },
+    "warm": false,
+    "clean": false,
+    "not_clean": [
+     "other GPU process during",
+     "other GPU process before",
+     "other runnable tasks"
+    ]
+   },
+   {
+    "job": "class3d_D",
+    "tag": "r2",
+    "name": "008_class3d_class3d_D_r2",
+    "status": "finished",
+    "run_started": 1797541218.3806646,
+    "run_finished": 1797541280.6868052,
+    "seconds": 62.3,
+    "summary_seconds": 62.3,
+    "torch_peak_allocated_gib": 6.55,
+    "torch_peak_reserved_gib": 7.34,
+    "quality": {
+     "classes": 5,
+     "particles": 80509,
+     "ari": 0.8294,
+     "class_sizes": [
+      20086,
+      20656,
+      27488,
+      10879,
+      1400
+     ],
+     "recall": [
+      0.9172,
+      0.9723,
+      0.9449,
+      0.9337,
+      0.9056
+     ],
+     "precision": [
+      0.9493,
+      0.8081,
+      0.9321,
+      0.9226,
+      0.9816
+     ]
+    },
+    "per_s": 1292.31,
+    "card": "RTX PRO 6000 Max-Q",
+    "rc": 0,
+    "wall_s": 66.5,
+    "before": {
+     "samples": 45,
+     "load1_max": 34.01,
+     "load1_mean": 27.09,
+     "others_running_mean": 17.2,
+     "others_running_max": 43,
+     "gpu_util_mean": 44.2,
+     "gpu_mem_max_mib": 9961.0,
+     "power_mean_w": 146.6,
+     "foreign_apps": 9,
+     "ci_samples": 0,
+     "job_rss_max_gib": 9.63,
+     "mem_avail_min_gib": 84.5
+    },
+    "during": {
+     "samples": 13,
+     "load1_max": 18.98,
+     "load1_mean": 17.88,
+     "others_running_mean": 12.77,
+     "others_running_max": 20,
+     "gpu_util_mean": 53.4,
+     "gpu_mem_max_mib": 10637.0,
+     "power_mean_w": 190.7,
+     "foreign_apps": 9,
+     "ci_samples": 0,
+     "job_rss_max_gib": 10.46,
+     "mem_avail_min_gib": 80.2
+    },
+    "warm": false,
+    "clean": false,
+    "not_clean": [
+     "other GPU process during",
+     "other GPU process before",
+     "other runnable tasks"
+    ]
+   },
+   {
+    "job": "class3d_D",
+    "tag": "r3",
+    "name": "009_class3d_class3d_D_r3",
+    "status": "finished",
+    "run_started": 1797541290.9363346,
+    "run_finished": 1797541374.8586693,
+    "seconds": 83.9,
+    "summary_seconds": 83.9,
+    "torch_peak_allocated_gib": 6.55,
+    "torch_peak_reserved_gib": 7.34,
+    "quality": {
+     "classes": 5,
+     "particles": 80509,
+     "ari": 0.8294,
+     "class_sizes": [
+      20085,
+      20648,
+      27496,
+      10884,
+      1396
+     ],
+     "recall": [
+      0.9165,
+      0.9723,
+      0.9449,
+      0.9333,
+      0.9058
+     ],
+     "precision": [
+      0.9513,
+      0.8077,
+      0.9322,
+      0.9226,
+      0.9815
+     ]
+    },
+    "per_s": 959.61,
+    "card": "RTX PRO 6000 Max-Q",
+    "rc": 0,
+    "wall_s": 88.5,
+    "before": {
+     "samples": 59,
+     "load1_max": 34.01,
+     "load1_mean": 24.9,
+     "others_running_mean": 16.17,
+     "others_running_max": 43,
+     "gpu_util_mean": 45.5,
+     "gpu_mem_max_mib": 10637.0,
+     "power_mean_w": 155.6,
+     "foreign_apps": 10,
+     "ci_samples": 0,
+     "job_rss_max_gib": 10.46,
+     "mem_avail_min_gib": 80.2
+    },
+    "during": {
+     "samples": 16,
+     "load1_max": 18.24,
+     "load1_mean": 17.19,
+     "others_running_mean": 13.94,
+     "others_running_max": 22,
+     "gpu_util_mean": 47.2,
+     "gpu_mem_max_mib": 10637.0,
+     "power_mean_w": 185.8,
+     "foreign_apps": 8,
+     "ci_samples": 0,
+     "job_rss_max_gib": 8.45,
+     "mem_avail_min_gib": 72.6
+    },
+    "warm": false,
+    "clean": false,
+    "not_clean": [
+     "other GPU process during",
+     "other GPU process before",
+     "other runnable tasks"
+    ]
+   }
+  ]
  }
 }

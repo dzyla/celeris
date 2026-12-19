@@ -1,0 +1,1225 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026 Dawid Zyla. Part of Celeris.
+  SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+  Source-available: free for noncommercial use under the PolyForm Noncommercial License 1.0.0 with the contribution
+  terms of LICENSE; commercial use requires a separate written licence. See LICENSE in the repository root.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Modes3D works: an interactive explainer · Celeris</title>
+<meta name="description" content="What the Modes3D job of Celeris calculates, shown on a toy molecule: the mean, the second moments of the images, the modes, each particle's coordinates and the half-set check, computed in the browser.">
+<meta name="theme-color" content="#F6F7F9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1014" media="(prefers-color-scheme: dark)">
+<style>
+:root {
+  --plane: #F6F7F9; --surface: #FFFFFF; --well: #EEF0F3; --line: #DDE1E7; --axis: #B9C0CA;
+  --ink: #171A20; --ink2: #4A515E; --ink3: #6B7280;
+  --accent: #0A7F8F; --accent-ink: #FFFFFF; --accent-soft: rgba(10, 127, 143, .10);
+  --warn: #9A5B00; --warn-soft: rgba(180, 87, 11, .10);
+  --grow: #B2182B; --fade: #2166AC; --noise: #8A6D00;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --plane: #0E1014; --surface: #161920; --well: #1C2029; --line: #272C36; --axis: #3A404C;
+    --ink: #ECEEF1; --ink2: #A3A9B5; --ink3: #8C93A0;
+    --accent: #3CCFE0; --accent-ink: #0E1014; --accent-soft: rgba(60, 207, 224, .10);
+    --warn: #E8A33D; --warn-soft: rgba(232, 163, 61, .10);
+    --grow: #F4775E; --fade: #6CA8E8; --noise: #E3C04A;
+    color-scheme: dark;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--plane); color: var(--ink); font: 16px/1.6 var(--font); }
+a { color: var(--accent); text-underline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
+header.top { border-bottom: 1px solid var(--line); background: var(--surface); }
+header.top .wrap { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; padding-top: 12px; padding-bottom: 12px; }
+header.top .brand { font-weight: 700; color: var(--ink); text-decoration: none; }
+header.top .crumb { color: var(--ink3); font-size: 14px; }
+h1 { font-size: clamp(26px, 4vw, 36px); line-height: 1.2; margin: 28px 0 8px; letter-spacing: -.01em; }
+h2 { font-size: 22px; line-height: 1.3; margin: 0 0 6px; }
+h3 { font-size: 16px; margin: 14px 0 4px; }
+p { margin: 0 0 10px; }
+.lede { color: var(--ink2); font-size: 17.5px; max-width: 760px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin: 18px 0; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 22px; align-items: start; }
+@media (max-width: 820px) { .grid2 { grid-template-columns: 1fr; } }
+.text { max-width: 600px; }
+.muted { color: var(--ink3); font-size: 14px; }
+.small { font-size: 14px; }
+.figrow { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+figure { margin: 0; }
+figcaption { font-size: 13.5px; color: var(--ink2); line-height: 1.4; margin-top: 4px; max-width: 220px; }
+canvas.map + figcaption { max-width: 152px; }
+canvas.map.big + figcaption { max-width: 202px; }
+canvas.map.sm + figcaption { max-width: 128px; }
+canvas { display: block; }
+canvas.map { width: 150px; height: 150px; border-radius: 8px; border: 1px solid var(--line); }
+canvas.map.big { width: 200px; height: 200px; }
+canvas.map.sm { width: 104px; height: 104px; }
+canvas.plot { width: 100%; height: 180px; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px 22px; margin-top: 10px; }
+.ctl label { display: block; font-size: 14px; color: var(--ink2); }
+.ctl output { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+select, button { font: inherit; font-size: 15px; }
+select { padding: 4px 8px; border-radius: 8px; border: 1px solid var(--axis); background: var(--surface); color: var(--ink); }
+button { cursor: pointer; border-radius: 8px; border: 1px solid var(--axis); background: var(--surface); color: var(--ink); padding: 6px 14px; }
+button:hover { background: var(--well); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button.primary:hover { filter: brightness(1.08); }
+button[disabled] { opacity: .45; cursor: default; }
+.status { font-size: 14px; color: var(--ink3); min-height: 1.6em; margin-top: 8px; }
+nav.steps ol { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 0; }
+nav.steps button { font-size: 14px; padding: 5px 11px; border-radius: 999px; }
+nav.steps button[aria-current="step"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.stepnav { display: flex; justify-content: space-between; gap: 10px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.kicker { text-transform: uppercase; letter-spacing: .08em; font-size: 12.5px; color: var(--accent); font-weight: 700; margin-bottom: 2px; }
+.num { font-variant-numeric: tabular-nums; font-weight: 600; }
+.def { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 8px 12px; border-radius: 0 8px 8px 0; margin: 10px 0; font-size: 15px; }
+.eq { font-family: var(--mono); font-size: 14px; background: var(--well); border-radius: 8px; padding: 8px 10px; margin: 8px 0 2px; overflow-x: auto; }
+.eqw { font-size: 14px; color: var(--ink2); margin: 0 0 10px; }
+.injob { font-size: 13.5px; color: var(--ink3); border-top: 1px dashed var(--line); margin-top: 12px; padding-top: 8px; }
+code { font-family: var(--mono); font-size: .9em; background: var(--well); padding: 1px 5px; border-radius: 5px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13.5px; color: var(--ink2); margin: 6px 0; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; }
+.box { background: var(--warn-soft); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin: 22px 0; }
+.box h2 { font-size: 19px; }
+.box ul { margin: 6px 0 0; padding-left: 20px; }
+.box li { margin: 4px 0; }
+.refs { font-size: 14.5px; color: var(--ink2); }
+.refs li { margin: 6px 0; }
+.particles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.pc { border: 1px solid var(--line); border-radius: 10px; padding: 8px; background: var(--plane); }
+.pc canvas.map { width: 100%; height: auto; aspect-ratio: 1; }
+.pc canvas.prof { width: 100%; height: 70px; }
+.pc .cap { font-size: 12.5px; color: var(--ink3); margin-top: 2px; }
+.tag { font-size: 11.5px; color: var(--ink3); text-transform: uppercase; letter-spacing: .06em; }
+.bars { width: 100%; max-width: 420px; height: 170px; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 14.5px; margin: 6px 0; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.verdict { font-weight: 600; }
+footer { color: var(--ink3); font-size: 13.5px; padding: 20px 0 40px; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="../index.html">Celeris</a>
+<span class="crumb">Explainers · Modes3D</span>
+</div></header>
+
+<main id="main" class="wrap">
+<h1>How Modes3D finds the ways particles differ</h1>
+<p class="lede">Modes3D takes particles whose orientations are already known from a consensus refinement and asks in
+which few ways their densities differ. This page runs the same calculation on a toy: a flat molecule with one hinged
+domain, imaged as one-dimensional projections. Every picture below is computed in your browser from the simulated
+images. The hidden particles are shown only to check the answer; the calculation never uses them.</p>
+
+<section class="card" aria-labelledby="toy-h">
+  <div class="grid2">
+    <div class="text">
+      <div class="kicker">The toy</div>
+      <h2 id="toy-h">A molecule with a swinging domain</h2>
+      <p>A body (left) carries a domain on a hinge. In each particle the domain sits at its own angle. A real
+      molecule is three-dimensional and its images are two-dimensional; here the molecule is flat and its images are
+      lines, so that everything fits on a screen.</p>
+      <p>Change how far the domain swings, how much noise the images carry and how many particles there are. Every
+      step below is computed again.</p>
+      <div class="controls">
+        <div class="ctl"><label for="amp">Swing of the domain, either side: <output id="ampOut" for="amp"></output></label>
+          <input id="amp" type="range" min="0" max="60" step="5" value="35"></div>
+        <div class="ctl"><label for="kind">How it moves</label>
+          <select id="kind"><option value="cont">continuously, any angle in the range</option><option value="two">two states, at the two ends</option></select></div>
+        <div class="ctl"><label for="noise">Noise: <output id="noiseOut" for="noise"></output></label>
+          <input id="noise" type="range" min="0.25" max="4" step="0.25" value="1"></div>
+        <div class="ctl"><label for="npart">Number of particles: <output id="npartOut" for="npart"></output></label>
+          <input id="npart" type="range" min="1000" max="12000" step="500" value="5000"></div>
+      </div>
+      <p style="margin-top:12px"><button id="reseed" type="button">New random particles</button></p>
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+    </div>
+    <div>
+      <div class="figrow">
+        <figure><canvas id="molCv" class="map big" width="200" height="200" role="img" aria-label="The toy molecule"></canvas>
+          <figcaption>One hidden particle, with the domain at <output id="thetaOut" for="theta"></output>. The dotted arc is the range of the swing.</figcaption></figure>
+      </div>
+      <div class="ctl" style="max-width:320px;margin-top:8px"><label for="theta">Show the domain at angle</label>
+        <input id="theta" type="range" min="-60" max="60" step="1" value="0"></div>
+      <p class="muted" style="margin-top:8px">Noise is given as a multiple of the spread (standard deviation) of the
+      noise-free images per pixel. The signal-to-noise ratio per pixel is one over its square.</p>
+    </div>
+  </div>
+</section>
+
+<nav class="steps" aria-label="Steps of the calculation"><ol id="stepNav"></ol></nav>
+<p class="check" style="margin-top:10px"><input type="checkbox" id="showAll"><label for="showAll">Show every step on one page</label></p>
+
+<!-- step 1 -->
+<section class="card step" id="step1" aria-labelledby="s1h" data-title="1 · Particles">
+  <div class="kicker">Step 1 of 7 · the data</div>
+  <h2 id="s1h">Each particle is seen once, from one direction, in noise</h2>
+  <div class="grid2">
+    <div class="text">
+      <p>An image is a projection: the density summed along the viewing direction. Here each particle is turned to
+      its own direction and its density is summed down each column, which gives a profile of 32 pixels. Noise is
+      then added to every pixel.</p>
+      <p>The directions are known: in a real data set they come from the consensus refinement. The domain angle of a
+      particle is not known, and one noisy profile shows little of it.</p>
+      <p class="check"><input type="checkbox" id="showClean" checked><label for="showClean">Show the noise-free profile (the program never has it)</label></p>
+      <p><button type="button" id="moreParticles">Other particles</button></p>
+    </div>
+    <div>
+      <div class="legend"><span><span class="sw" style="background:var(--accent)"></span>the image (noisy profile)</span><span><span class="sw" style="background:var(--ink3)"></span>without noise</span></div>
+      <div class="particles" id="pcards"></div>
+    </div>
+  </div>
+  <div class="injob">In the job: the particles keep the orientations and shifts of the consensus refinement, and each
+  image is multiplied by its own CTF. The toy has no CTF and no shifts.</div>
+</section>
+
+<!-- step 2 -->
+<section class="card step" id="step2" aria-labelledby="s2h" data-title="2 · Mean">
+  <div class="kicker">Step 2 of 7 · the mean</div>
+  <h2 id="s2h">All particles together give one blurred mean map</h2>
+  <div class="grid2">
+    <div class="text">
+      <p>Putting every image back at its known direction and averaging gives one map, the <b>mean</b>. It is a
+      reconstruction like any refinement's, computed from the images alone.</p>
+      <p>Where particles agree (the body), the mean is sharp. Where they differ (the domain), the mean is weak and
+      smeared over the whole range of the swing. The mean shows that something varies, but not how.</p>
+      <p id="meanNums" class="small"></p>
+    </div>
+    <div class="figrow">
+      <figure><canvas id="endsCv" class="map" width="150" height="150" role="img" aria-label="Hidden particles at the two ends of the swing"></canvas>
+        <figcaption>Hidden: the particle at the two ends of the swing, overlaid.</figcaption></figure>
+      <figure><canvas id="trueMeanCv" class="map" width="150" height="150" role="img" aria-label="Average of the hidden particles"></canvas>
+        <figcaption>Hidden: the average of all particles' true densities.</figcaption></figure>
+      <figure><canvas id="meanCv" class="map" width="150" height="150" role="img" aria-label="Mean reconstructed from the images"></canvas>
+        <figcaption><b>Computed:</b> the mean reconstructed from the noisy images.</figcaption></figure>
+    </div>
+  </div>
+  <div class="injob">In the job: one back-projection of all particles, regularised per Fourier shell and cut to the
+  particle sphere (<code>covmodes.solve</code>, step 1). Each image's contrast is scaled to the mean's projection, so
+  that a difference of ice thickness does not become a mode; the toy has no contrast scale.</div>
+</section>
+
+<!-- step 3 -->
+<section class="card step" id="step3" aria-labelledby="s3h" data-title="3 · Differences">
+  <div class="kicker">Step 3 of 7 · differences from the mean</div>
+  <h2 id="s3h">Two pixels that change together</h2>
+  <div class="grid2">
+    <div class="text">
+      <p>Project the mean in a particle's own direction and subtract it from the particle's image. What remains, the
+      <b>residual</b>, is the noise plus that particle's own difference from the mean.</p>
+      <p>Take the particles seen from nearly one direction and pick two pixels, <i>p</i> and <i>q</i>. If the domain
+      passes through both, their residuals rise and fall together from particle to particle: the average of their
+      product is far from zero. Pixels the domain never reaches (try 3 and 5) show no pattern.</p>
+      <p>Set <i>p</i> equal to <i>q</i>: the product becomes a square, and the noise of the pixel adds to it in every
+      particle. For two different pixels the noise is independent and averages out.</p>
+      <p>Try <i>p</i> = 13 with <i>q</i> = 20: when the domain sits at one end, one pixel gains density and the other
+      loses it, so the product is on average negative.</p>
+      <div class="controls">
+        <div class="ctl"><label for="view">Viewing direction: <output id="viewOut" for="view"></output></label>
+          <input id="view" type="range" min="0" max="179" step="1" value="90"></div>
+        <div class="ctl"><label for="pool">Particles within: <output id="poolOut" for="pool"></output></label>
+          <input id="pool" type="range" min="2" max="20" step="1" value="8"></div>
+        <div class="ctl"><label for="pp">Pixel <i>p</i>: <output id="ppOut" for="pp"></output></label>
+          <input id="pp" type="range" min="1" max="31" step="1" value="19"></div>
+        <div class="ctl"><label for="qq">Pixel <i>q</i>: <output id="qqOut" for="qq"></output></label>
+          <input id="qq" type="range" min="1" max="31" step="1" value="21"></div>
+      </div>
+      <p id="pairNums" class="small" style="margin-top:10px"></p>
+    </div>
+    <div>
+      <div class="figrow">
+        <figure><canvas id="viewCv" class="map" width="150" height="150" role="img" aria-label="Mean seen from the chosen direction"></canvas>
+          <figcaption>The mean turned to the chosen direction. Each column sums into one pixel of the profile; <i>p</i> and <i>q</i> are marked.</figcaption></figure>
+        <figure style="flex:1;min-width:220px"><canvas id="scatCv" class="plot" style="height:220px" role="img" aria-label="Residual at p against residual at q"></canvas>
+          <figcaption style="max-width:none">Each dot is one particle: its residual at <i>p</i> (across) and at <i>q</i> (up).</figcaption></figure>
+      </div>
+      <figure style="margin-top:10px"><canvas id="residCv" class="plot" style="height:170px" role="img" aria-label="Residual profiles of a few particles"></canvas>
+        <figcaption style="max-width:none">Residuals of eight of these particles (thin lines), and the same without noise (thick, hidden from the program).</figcaption></figure>
+    </div>
+  </div>
+  <div class="injob">In the job: the residual of each image against the mean's projection, divided by the noise level
+  per Fourier shell (whitened). The numbers that are paired are not pixels but the image's Fourier coefficients within
+  the band of the filter resolution, whose noise is independent from one coefficient to the next. The pictures here use
+  pixels because they are easier to read; the toy's fit in step 5 uses Fourier coefficients, as the job does.</div>
+</section>
+
+<!-- step 4 -->
+<section class="card step" id="step4" aria-labelledby="s4h" data-title="4 · Covariance">
+  <div class="kicker">Step 4 of 7 · the covariance</div>
+  <h2 id="s4h">All pairs at once, and why the diagonal is left out</h2>
+  <div class="grid2">
+    <div class="text">
+      <div class="def"><b>Covariance</b> of two pixels: the average, over particles, of the product of their
+      residuals. Positive when they rise and fall together, negative when one rises as the other falls, near zero
+      when they are unrelated.</div>
+      <p>The table holds the covariance of every pair of pixels of the profile, for the particles of the direction
+      chosen in step 3. Red: pairs that rise together. Blue: one rises as the other falls.</p>
+      <p>The diagonal is each pixel with itself. There the noise adds its full power in every particle, and with the
+      diagonal shown, the noise sets the colour scale. Leave it out and the pattern of the domain appears. The fit
+      uses only products of two <i>different</i> numbers of an image, so the noise level never enters it.</p>
+      <p class="check"><input type="checkbox" id="dropDiag"><label for="dropDiag">Leave out the diagonal</label></p>
+      <p id="covNums" class="small"></p>
+      <div class="eq">covariance(p, q) = average over particles of r<sub>p</sub> × r<sub>q</sub>,  for p ≠ q</div>
+      <p class="eqw">r<sub>p</sub> is a particle's residual at pixel p. Only pairs of different pixels are used.</p>
+    </div>
+    <div>
+      <div class="figrow">
+        <figure><canvas id="covCv" class="map big" width="200" height="200" role="img" aria-label="Covariance table from the noisy images"></canvas>
+          <figcaption><b>Computed</b> from the noisy images of these particles. Pixel 1 to 31 along both axes; the cross marks <i>p</i>, <i>q</i>.</figcaption></figure>
+        <figure><canvas id="covCleanCv" class="map big" width="200" height="200" role="img" aria-label="Covariance table without noise"></canvas>
+          <figcaption>Hidden: the same particles without noise, on its own colour scale.</figcaption></figure>
+      </div>
+      <p class="muted" style="margin-top:10px">This table pools particles of one direction so that the pattern can be seen.
+      The program never pools: each image contributes the products of its own pixels, at its own direction, and all
+      images are fitted together. At high noise this one-direction table drowns, while the fit over all directions
+      (step 5) can still find the domain.</p>
+    </div>
+  </div>
+  <div class="injob">In the job: the full covariance of a 3D map would be a table with as many rows as voxels (about
+  10<sup>12</sup> numbers for a 100-voxel box), so it is never formed. The program fits <i>K</i> maps directly, whose
+  covariance best matches every image's off-diagonal products (the method of moments: Katsevich et al. 2015; Andén
+  and Singer 2018).</div>
+</section>
+
+<!-- step 5 -->
+<section class="card step" id="step5" aria-labelledby="s5h" data-title="5 · Mode">
+  <div class="kicker">Step 5 of 7 · the mode</div>
+  <h2 id="s5h">One difference map explains the pattern</h2>
+  <div class="grid2">
+    <div class="text">
+      <div class="def"><b>Mode</b>: a map of how density changes from particle to particle. Red where density grows,
+      blue where it fades, as one moves along the mode. Its <b>spread</b> <i>s</i> is how much the particles vary
+      along it (one standard deviation).</div>
+      <p>The program looks for the one map whose projections, in every particle's own direction, best reproduce the
+      products of different pixels of every image. It starts from a few rounds of power iteration on those products
+      and refines the map by least squares. It stops when the fit no longer improves the likelihood of 10 % of the
+      particles held out of it; fitted further, the map would start to follow the noise.</p>
+      <p>Move along the mode with the slider. A large swing does not appear as a domain that travels along its arc.
+      It appears as a <b>cross-fade</b>: density fades at one end and grows at the other. Blue in the map is negative
+      density, which no real particle has.</p>
+      <div class="ctl" style="margin-top:8px"><label for="tt">Position along the mode, <i>t</i> = <output id="ttOut" for="tt"></output> standard deviations</label>
+        <input id="tt" type="range" min="-2" max="2" step="0.05" value="0"></div>
+      <p style="margin-top:8px"><button type="button" id="playT" aria-pressed="false">Play</button></p>
+      <div class="eq">map(t) = mean + t × s × mode</div>
+      <p class="eqw">The mean plus <i>t</i> standard deviations of the mode; the job writes this series for <i>t</i> from −2 to +2.</p>
+      <p id="modeNums" class="small"></p>
+    </div>
+    <div>
+      <div class="figrow">
+        <figure><canvas id="modeCv" class="map" width="150" height="150" role="img" aria-label="The mode"></canvas>
+          <figcaption><b>Computed:</b> the mode. Red: grows with <i>t</i>. Blue: fades.</figcaption></figure>
+        <figure><canvas id="seriesCv" class="map" width="150" height="150" role="img" aria-label="Mean plus t times the mode"></canvas>
+          <figcaption><b>Computed:</b> mean + <i>t</i> × <i>s</i> × mode. Negative density in blue.</figcaption></figure>
+        <figure><canvas id="truePartCv" class="map" width="150" height="150" role="img" aria-label="Hidden particle for comparison"></canvas>
+          <figcaption>Hidden, for comparison: the particle at the matching end of the swing (<span id="tpAngle"></span>).</figcaption></figure>
+      </div>
+      <h3>How the map was found</h3>
+      <p class="muted">The sign of a mode is arbitrary (moving along it the other way is the same change). On this page
+      each computed mode is shown with the sign that matches the hidden one, and the coordinates follow it.</p>
+      <div class="figrow">
+        <figure><canvas id="startCv" class="map sm" width="104" height="104" role="img" aria-label="Start from power iteration"></canvas>
+          <figcaption id="startCap">Start: power iteration, 3 passes.</figcaption></figure>
+        <figure><canvas id="fitCv" class="map sm" width="104" height="104" role="img" aria-label="After least squares"></canvas>
+          <figcaption id="fitCap">After least squares.</figcaption></figure>
+        <figure><canvas id="trueModeCv" class="map sm" width="104" height="104" role="img" aria-label="True mode of the hidden particles"></canvas>
+          <figcaption id="trueCap">Hidden: the main way the true densities differ.</figcaption></figure>
+      </div>
+    </div>
+  </div>
+  <div class="injob">In the job: <code>covmodes.solve</code> fits <i>K</i> modes together (<code>n_modes</code>, 3 by
+  default): the start by block power iteration on the second-moment operator with the diagonal removed
+  (<i>K</i> + 4 random smooth maps, 3 passes), the plain off-diagonal least squares (<code>plain_grad</code>,
+  conjugate gradients with an exact line search, <code>quartic_min</code>), then a weighted refit
+  (<code>weighted_grad</code>), each stage stopped on the held-out particles, and the whole fit repeated on all
+  particles with the steps they chose. The modes are kept inside the mask, below the filter resolution
+  (<code>filter_res_a</code>) and in the symmetry. The toy fits one mode and skips the weighted refit.</div>
+</section>
+
+<!-- step 6 -->
+<section class="card step" id="step6" aria-labelledby="s6h" data-title="6 · Coordinates">
+  <div class="kicker">Step 6 of 7 · each particle's coordinate</div>
+  <h2 id="s6h">How far along the mode is each particle?</h2>
+  <div class="grid2">
+    <div class="text">
+      <div class="def"><b>Coordinate</b>: one number per particle and mode, how far along the mode the particle
+      sits, in standard deviations of the mode.</div>
+      <p>With the mode fixed, each particle's residual is compared with the mode's projection in that particle's
+      direction: a weighted least-squares fit with one unknown. An image that says little about the mode (a
+      direction from which the change is hard to see, or strong noise) gets a coordinate pulled towards 0.</p>
+      <div class="eq">coordinate = (b · r) / (1 + b · b)</div>
+      <p class="eqw">b is the mode's projection (times its spread) in the particle's direction, r the residual, both
+      divided by the noise level; the 1 pulls weak evidence towards 0.</p>
+      <p id="coordNums" class="small"></p>
+    </div>
+    <div>
+      <div class="figrow" style="gap:18px">
+        <figure style="flex:1;min-width:230px"><canvas id="histCv" class="plot" role="img" aria-label="Histogram of the coordinates"></canvas>
+          <figcaption style="max-width:none"><b>Computed:</b> the coordinates of all particles.</figcaption></figure>
+        <figure style="flex:1;min-width:230px"><canvas id="zthCv" class="plot" role="img" aria-label="Coordinate against hidden angle"></canvas>
+          <figcaption style="max-width:none">Check: each particle's coordinate (up) against its hidden domain angle (across).</figcaption></figure>
+      </div>
+      <h3>What the coordinates are for: averages in bins</h3>
+      <p class="small">The particles sorted by coordinate into five bins of equal size, and each bin reconstructed from
+      its own images. Unlike the cross-fade of step 5, the bins show the domain at different places.</p>
+      <div class="figrow" id="binsRow"></div>
+    </div>
+  </div>
+  <div class="injob">In the job: one pass over the particles on the fixed modes gives each particle's posterior
+  mean (columns <code>mode_1</code> … <code>mode_K</code>) and its standard deviation; the noise level is first
+  estimated again as the residual power less the modes' share. The bins are a ModeMaps job (kind
+  <code>bins</code>), which reconstructs each bin with gold-standard halves; ModeMaps also clusters the coordinates
+  (kind <code>clusters</code>).</div>
+</section>
+
+<!-- step 7 -->
+<section class="card step" id="step7" aria-labelledby="s7h" data-title="7 · Half-set check">
+  <div class="kicker">Step 7 of 7 · is the mode real?</div>
+  <h2 id="s7h">Two halves, solved apart, must find the same map</h2>
+  <div class="grid2">
+    <div class="text">
+      <p>Noise also has a direction in which it varies most, so the fit returns a mode even when nothing moves. To
+      tell the two apart, the particles are split into two halves. Each half is solved on its own: its own mean, its
+      own random start, its own fit. Then the two modes are compared.</p>
+      <p>The comparison is their correlation, |cc|: 1 for the same map, near 0 for unrelated maps. A mode with |cc|
+      of at least 0.5 is called reproducible. Noise does not reproduce between independent halves; a real change
+      does. On the right, the same calculation on particles in which the domain does not move.</p>
+      <p><button type="button" id="resplit">Split the halves again</button></p>
+      <p id="halfNums" class="small"></p>
+      <p class="muted">The limit of 0.5 is a rule of thumb, not a significance test. A reproducible mode can still come
+      from something every particle shares, such as ice or defocus; the job also tests each mode's coordinates
+      against such values.</p>
+    </div>
+    <div>
+      <div class="figrow">
+        <figure><canvas id="h1Cv" class="map sm" width="104" height="104" role="img" aria-label="Mode of half 1"></canvas><figcaption>Half 1</figcaption></figure>
+        <figure><canvas id="h2Cv" class="map sm" width="104" height="104" role="img" aria-label="Mode of half 2"></canvas><figcaption>Half 2</figcaption></figure>
+        <figure><canvas id="c1Cv" class="map sm" width="104" height="104" role="img" aria-label="Mode of half 1, no motion"></canvas><figcaption>No motion: half 1</figcaption></figure>
+        <figure><canvas id="c2Cv" class="map sm" width="104" height="104" role="img" aria-label="Mode of half 2, no motion"></canvas><figcaption>No motion: half 2</figcaption></figure>
+      </div>
+      <figure style="margin-top:12px"><canvas id="barCv" class="bars" role="img" aria-label="Half-set agreement"></canvas>
+        <figcaption style="max-width:none">Half-set |cc| of the mode, with the domain moving and without motion; the line marks 0.5.</figcaption></figure>
+    </div>
+  </div>
+  <div class="injob">In the job: <code>half_check</code> (on by default) solves each gold-standard half set from its
+  own random start; <code>modes.half_reproducibility</code> matches the halves' modes to the full solve's and reports
+  |cc| per mode, overall and per Fourier shell. A mode under 0.5 is labelled noise. The toy splits its particles at
+  random.</div>
+</section>
+
+<section class="box" aria-labelledby="out-h">
+  <h2 id="out-h">What this toy leaves out</h2>
+  <ul>
+    <li><b>Three dimensions.</b> Real particles are 3D maps and their images 2D projections at three known angles.
+    The calculation is the same, with many more numbers.</li>
+    <li><b>The CTF and shifts.</b> Every image is the projection multiplied by its own CTF and shifted; the job puts
+    both into each projection of the mean and of the modes.</li>
+    <li><b>Real noise.</b> Real images usually carry more noise than the default here, and its power differs between
+    spatial frequencies. The job measures it per Fourier shell and divides it out; the toy's noise is the same at
+    every frequency.</li>
+    <li><b>Pixels per image.</b> A toy image has 32 pixels; a real particle image has thousands, and each adds
+    evidence about the particle. With so few, the toy finds its mode only at low noise and with thousands of
+    particles: raise the noise above about 1.5 and the half-set check of step 7 fails.</li>
+    <li><b>Contrast and ice.</b> The job fits a contrast scale per particle against the mean's projection, so that a
+    difference of ice thickness does not become a mode.</li>
+    <li><b>Several modes.</b> The job solves <i>K</i> modes together (3 by default), ordered by their spread. Read them
+    in order and stop at the first that does not reproduce between the halves.</li>
+    <li><b>The weighted refit</b> (a generalised method of moments, Hansen 1982), the solvent mask (the toy uses a
+    circle) and the band limit: particles are loaded only to <code>filter_res_a</code> (8 Å by default), so the
+    modes say nothing about finer changes.</li>
+  </ul>
+  <p style="margin-top:10px">The real job writes the mean, the mask and one map per mode, a volume series along each
+  mode, each particle's coordinates and their standard deviations, the half-set |cc| of every mode and a check of
+  each mode against defocus, ice, micrograph and viewing direction. A ModeMaps job turns the coordinates into maps of
+  bins, clusters or a path. Settings, measured results and pitfalls: <a href="../wiki/modes3d">Modes3D and ModeMaps
+  in the wiki</a>.</p>
+</section>
+
+<section aria-labelledby="ref-h">
+  <h2 id="ref-h" style="font-size:19px">References</h2>
+  <ol class="refs">
+    <li>Katsevich E, Katsevich A, Singer A (2015). Covariance Matrix Estimation for the Cryo-EM Heterogeneity Problem.
+    <i>SIAM Journal on Imaging Sciences</i> 8, 126-185. <a href="https://doi.org/10.1137/130935434">doi:10.1137/130935434</a></li>
+    <li>Andén J, Singer A (2018). Structural Variability from Noisy Tomographic Projections. <i>SIAM Journal on
+    Imaging Sciences</i> 11, 1441-1492. <a href="https://doi.org/10.1137/17M1153509">doi:10.1137/17M1153509</a></li>
+    <li>Hansen LP (1982). Large Sample Properties of Generalized Method of Moments Estimators. <i>Econometrica</i> 50,
+    1029-1054. <a href="https://doi.org/10.2307/1912775">doi:10.2307/1912775</a></li>
+  </ol>
+</section>
+</main>
+<footer class="wrap">Celeris · interactive explainer. The toy runs entirely in this page; nothing is sent anywhere.</footer>
+
+<script id="core">
+// ============================================================================ core: the calculation (no DOM)
+// A flat toy of the Modes3D covariance fit (celeris/covmodes.py) with one mode: 2D density on a 32 x 32 grid,
+// 1D projections at known directions, white noise. Same steps: mean by reconstruction, whitened residuals, start by
+// block power iteration on the debiased second-moment operator (K + 4 maps, 3 passes, preconditioned by the sampling
+// density on both sides, Rayleigh-Ritz, exact scale), plain off-diagonal least squares by Polak-Ribiere conjugate
+// gradients with an exact quartic line search, stopped on the held-out particles' marginal log-likelihood (patience
+// 2), refit on all particles with the chosen steps, noise re-estimated, ridge coordinates, half-set |cc|.
+const Core = (() => {
+  "use strict";
+  const N = 32, C0 = 16, NANG = 360, RMASK = 14.5, NB = N;
+  const maskIdx = [], px = [], py = [];
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const x = j - C0, y = i - C0;
+    if (x * x + y * y <= RMASK * RMASK) { maskIdx.push(i * N + j); px.push(x); py.push(y); }
+  }
+  const M = maskIdx.length;
+  // projection tables: pixel k at direction a lands at profile position s = x cos + y sin + C0 (linear interpolation)
+  const tabLo = new Int16Array(NANG * M), tabW = new Float32Array(NANG * M);
+  for (let a = 0; a < NANG; a++) {
+    const c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180);
+    for (let k = 0; k < M; k++) {
+      const t = px[k] * c + py[k] * s + C0, lo = Math.floor(t);
+      tabLo[a * M + k] = lo; tabW[a * M + k] = t - lo;
+    }
+  }
+  function proj(v, a, out) {                 // out (NB) = P_a v
+    out.fill(0);
+    const o = a * M;
+    for (let k = 0; k < M; k++) {
+      const vk = v[k]; if (vk === 0) continue;
+      const lo = tabLo[o + k], w = tabW[o + k];
+      out[lo] += vk * (1 - w); out[lo + 1] += vk * w;
+    }
+    return out;
+  }
+  function backproj(p, a, acc, f = 1) {      // acc (M) += f P_a^T p
+    const o = a * M;
+    for (let k = 0; k < M; k++) {
+      const lo = tabLo[o + k], w = tabW[o + k];
+      acc[k] += f * (p[lo] * (1 - w) + p[lo + 1] * w);
+    }
+  }
+  // ---- random numbers
+  function rng(seed) {
+    let s = seed >>> 0;
+    const u = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    let spare = null;
+    u.gauss = () => { if (spare !== null) { const v = spare; spare = null; return v; }
+      let a, b, r; do { a = 2 * u() - 1; b = 2 * u() - 1; r = a * a + b * b; } while (r >= 1 || r === 0);
+      const f = Math.sqrt(-2 * Math.log(r) / r); spare = b * f; return a * f; };
+    return u;
+  }
+  // ---- FFT (32 x 32) for the filters per Fourier shell
+  function fft1(re, im, off, stride, inv) {
+    const n = N;
+    for (let i = 1, j = 0; i < n; i++) {
+      let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit;
+      if (i < j) { const a = off + i * stride, b = off + j * stride;
+        let t = re[a]; re[a] = re[b]; re[b] = t; t = im[a]; im[a] = im[b]; im[b] = t; }
+    }
+    for (let len = 2; len <= n; len <<= 1) {
+      const ang = (inv ? 2 : -2) * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
+      for (let i = 0; i < n; i += len) {
+        let cr = 1, ci = 0;
+        for (let j = 0; j < len / 2; j++) {
+          const a = off + (i + j) * stride, b = off + (i + j + len / 2) * stride;
+          const tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
+          re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+          const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr;
+        }
+      }
+    }
+  }
+  const kr = new Float64Array(N * N);
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const ky = i < N / 2 ? i : i - N, kx = j < N / 2 ? j : j - N; kr[i * N + j] = Math.hypot(kx, ky);
+  }
+  function makeFilter(fn) { const f = new Float64Array(N * N); for (let i = 0; i < N * N; i++) f[i] = fn(kr[i]); return f; }
+  const KC = 7;                              // the filter frequency (cycles per box): the toy's filter_res_a
+  const F_LP = makeFilter(k => 0.5 * (1 + Math.cos(Math.PI * Math.min(1, Math.max(0, (k - 0.9 * KC) / (0.2 * KC))))));  // covmodes.lowpass
+  const F_DINV = makeFilter(k => Math.max(k, 0.5));                // 1 / sampling density of N lines through the origin
+  const F_DINVH = makeFilter(k => Math.sqrt(Math.max(k, 0.5)));
+  const F_LPM = makeFilter(k => k <= 1.1 * KC ? 1 : k >= 1.1 * KC + 2 ? 0 : Math.cos((k - 1.1 * KC) / 2 * Math.PI / 2) ** 2);
+  const re = new Float64Array(N * N), im = new Float64Array(N * N);
+  function shell(v, filt) {                  // mask(F^-1 filt F v), v and result on the mask pixels
+    re.fill(0); im.fill(0);
+    for (let k = 0; k < M; k++) re[maskIdx[k]] = v[k];
+    for (let i = 0; i < N; i++) fft1(re, im, i * N, 1, false);
+    for (let j = 0; j < N; j++) fft1(re, im, j, N, false);
+    for (let i = 0; i < N * N; i++) { re[i] *= filt[i]; im[i] *= filt[i]; }
+    for (let i = 0; i < N; i++) fft1(re, im, i * N, 1, true);
+    for (let j = 0; j < N; j++) fft1(re, im, j, N, true);
+    const out = new Float64Array(M);
+    for (let k = 0; k < M; k++) out[k] = re[maskIdx[k]] / (N * N);
+    return out;
+  }
+  const S = v => shell(v, F_LP);             // the modes' parametrisation: mask and band limit
+  const lpMean = v => shell(v, F_LPM);       // a map at the resolution of the cropped particles
+  const dot = (a, b) => { let s = 0; for (let k = 0; k < a.length; k++) s += a[k] * b[k]; return s; };
+  const norm = a => Math.sqrt(dot(a, a));
+  const cc = (a, b) => dot(a, b) / Math.max(1e-30, norm(a) * norm(b));
+
+  // ---- the toy molecule: a body of three blobs, a linker and a domain on a hinge
+  const BODY = [[-5, 2.5, 3.0, 1.0], [-2, -2.2, 3.0, 1.0], [-6.8, -3.2, 2.4, 0.8]];
+  const HINGE = [1.2, 0.4], ARM = 7.5;
+  function blobs(theta) {                    // theta in degrees
+    const t = theta * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
+    return BODY.concat([[HINGE[0] + 3.4 * c, HINGE[1] + 3.4 * s, 1.5, 0.55],
+                        [HINGE[0] + ARM * c, HINGE[1] + ARM * s, 2.3, 1.35]]);
+  }
+  function density(theta) {
+    const d = new Float64Array(M);
+    for (const [bx, by, sg, am] of blobs(theta)) {
+      const f = 1 / (2 * sg * sg);
+      for (let k = 0; k < M; k++) { const dx = px[k] - bx, dy = py[k] - by; d[k] += am * Math.exp(-(dx * dx + dy * dy) * f); }
+    }
+    return d;
+  }
+  const TH0 = -64, TH_STEP = 0.5, NTH = 257;       // densities tabulated every 0.5 degrees, -64 .. +64
+  const DTAB = []; for (let q = 0; q < NTH; q++) DTAB.push(density(TH0 + q * TH_STEP));
+  const thIndex = th => Math.max(0, Math.min(NTH - 1, Math.round((th - TH0) / TH_STEP)));
+
+  // ---- simulation: n particles, each one view (whole degrees), one domain angle, white noise
+  function simulate(p) {
+    const n = p.n, r = rng(p.seed);
+    const view = new Int16Array(n), thq = new Int16Array(n), theta = new Float64Array(n);
+    const clean = new Float32Array(n * NB), prof = new Float32Array(n * NB), tmp = new Float64Array(NB);
+    for (let i = 0; i < n; i++) {
+      view[i] = Math.floor(r() * NANG) % NANG;
+      let th;
+      if (p.kind === "two") th = (r() < 0.5 ? -1 : 1) * p.amp + (2 * r() - 1) * 2;
+      else th = p.amp * (2 * r() - 1);
+      thq[i] = thIndex(th); theta[i] = TH0 + thq[i] * TH_STEP;
+      proj(DTAB[thq[i]], view[i], tmp);
+      for (let b = 0; b < NB; b++) clean[i * NB + b] = tmp[b];
+    }
+    let s1 = 0, s2 = 0;
+    for (let i = 0; i < n * NB; i++) { s1 += clean[i]; s2 += clean[i] * clean[i]; }
+    const sdClean = Math.sqrt(s2 / (n * NB) - (s1 / (n * NB)) ** 2);
+    const sigma = p.noise * sdClean, rn = rng(p.seed * 7919 + 17);
+    for (let i = 0; i < n * NB; i++) prof[i] = clean[i] + sigma * rn.gauss();
+    return { n, view, thq, theta, clean, prof, sigma, sdClean, params: p };
+  }
+
+  // ---- mean: least-squares reconstruction (Tikhonov), conjugate gradients preconditioned by the ramp; the normal
+  // operator summed per view (each particle's own image enters the right-hand side)
+  function reconstruct(D, sel) {
+    const cnt = new Float64Array(NANG), sum = new Float64Array(NANG * NB);
+    for (const i of sel) { const a = D.view[i]; cnt[a]++; for (let b = 0; b < NB; b++) sum[a * NB + b] += D.prof[i * NB + b]; }
+    const rhs = new Float64Array(M), tmp = new Float64Array(NB);
+    for (let a = 0; a < NANG; a++) if (cnt[a]) backproj(sum.subarray(a * NB, a * NB + NB), a, rhs);
+    const lam = 0.005 * sel.length;
+    const A = v => { const out = new Float64Array(M);
+      for (let a = 0; a < NANG; a++) if (cnt[a]) { proj(v, a, tmp); backproj(tmp, a, out, cnt[a]); }
+      for (let k = 0; k < M; k++) out[k] += lam * v[k]; return out; };
+    const prec = v => shell(v, F_DINV);
+    let x = new Float64Array(M), r = rhs.slice(), z = prec(r), d = z.slice(), rz = dot(r, z);
+    for (let it = 0; it < 40; it++) {
+      const Ad = A(d), al = rz / dot(d, Ad);
+      for (let k = 0; k < M; k++) { x[k] += al * d[k]; r[k] -= al * Ad[k]; }
+      z = prec(r); const rz2 = dot(r, z); if (Math.abs(rz2) < 1e-12 * Math.abs(rz)) break;
+      const be = rz2 / rz; rz = rz2; for (let k = 0; k < M; k++) d[k] = z[k] + be * d[k];
+    }
+    return lpMean(x);                        // the job's particles are cropped to just past the band
+  }
+
+  // ---- the covariance fit of one mode on particles sel
+  function quarticMin(c) {                   // argmin over alpha >= 0 of c0 + c1 a + c2 a^2 + c3 a^3 + c4 a^4
+    const f = a => c[0] + a * (c[1] + a * (c[2] + a * (c[3] + a * c[4])));
+    const df = a => c[1] + a * (2 * c[2] + a * (3 * c[3] + a * 4 * c[4]));
+    let best = 0, fb = f(0), prev = 1e-9, dprev = df(prev);
+    for (let e = -8.95; e <= 9; e += 0.05) {
+      const a = Math.pow(10, e), d = df(a);
+      if (dprev < 0 && d >= 0) {               // a minimum in (prev, a): bisection
+        let lo = prev, hi = a; for (let it = 0; it < 60; it++) { const m = 0.5 * (lo + hi); if (df(m) < 0) lo = m; else hi = m; }
+        const m = 0.5 * (lo + hi); if (f(m) < fb) { fb = f(m); best = m; }
+      }
+      prev = a; dprev = d;
+    }
+    return best;
+  }
+  // each image as the real and imaginary parts of its Fourier coefficients k = 1 .. KBAND (the band; no k = 0), an
+  // orthonormal basis, so white noise stays white and independent from one number to the next
+  const KBAND = Math.floor(1.1 * KC), NF = 2 * KBAND, FB = new Float64Array(NF * NB);
+  for (let q = 0; q < NF; q++) { const k = (q % KBAND) + 1;
+    for (let b = 0; b < NB; b++) { const ph = 2 * Math.PI * k * (b - C0) / NB;
+      FB[q * NB + b] = Math.sqrt(2 / NB) * (q < KBAND ? Math.cos(ph) : Math.sin(ph)); } }
+  function solve(D, sel, seed, opt = {}) {
+    const n = sel.length, nPower = 3, nMax = opt.nMax || 12, patience = 2;
+    const mean = reconstruct(D, sel);
+    const mp = new Float64Array(NANG * NB), tmp = new Float64Array(NB);
+    for (let a = 0; a < NANG; a++) { proj(mean, a, tmp); mp.set(tmp, a * NB); }
+    // residuals in the band, whitened per shell (the noise per shell from the residual power)
+    const rho = new Float64Array(n * NF), vw = new Int16Array(n), s2 = new Float64Array(KBAND);
+    for (let ii = 0; ii < n; ii++) { const i = sel[ii], a = D.view[i]; vw[ii] = a;
+      for (let b = 0; b < NB; b++) tmp[b] = D.prof[i * NB + b] - mp[a * NB + b];
+      for (let q = 0; q < NF; q++) { let c = 0; for (let b = 0; b < NB; b++) c += FB[q * NB + b] * tmp[b];
+        rho[ii * NF + q] = c; s2[q % KBAND] += c * c / (2 * n); } }
+    const ws = new Float64Array(NF); for (let q = 0; q < NF; q++) ws[q] = 1 / Math.sqrt(s2[q % KBAND]);
+    for (let ii = 0; ii < n; ii++) for (let q = 0; q < NF; q++) rho[ii * NF + q] *= ws[q];
+    // held-out particles (10 %), as the job when there are at least 200
+    const r = rng(seed * 31 + 5), hold = new Uint8Array(n);
+    if (n >= 200) { const idx = Array.from({ length: n }, (_, k) => k);
+      for (let k = n - 1; k > 0; k--) { const j = Math.floor(r() * (k + 1)); [idx[k], idx[j]] = [idx[j], idx[k]]; }
+      for (let k = 0; k < Math.round(0.1 * n); k++) hold[idx[k]] = 1; }
+    const all = [], fitL = [], holdL = [];
+    for (let k = 0; k < n; k++) { all.push(k); (hold[k] ? holdL : fitL).push(k); }
+    const t32 = new Float64Array(NB), b = new Float64Array(NF), e = new Float64Array(NF), gb = new Float64Array(NF);
+    function fwd(U, a, out) {                 // B = whitened band coefficients of P_a U
+      proj(U, a, t32);
+      for (let q = 0; q < NF; q++) { let c = 0; for (let k = 0; k < NB; k++) c += FB[q * NB + k] * t32[k]; out[q] = c * ws[q]; }
+      return out;
+    }
+    function adj(g, a, acc) {                 // acc += P_a^T F^T W g
+      t32.fill(0);
+      for (let q = 0; q < NF; q++) { const w = g[q] * ws[q]; if (w === 0) continue; for (let k = 0; k < NB; k++) t32[k] += FB[q * NB + k] * w; }
+      backproj(t32, a, acc);
+    }
+    // power: H U = sum_i Q_i^T (rho rho^T - diag(rho^2)) Q_i U ; fit: L(U) = sum_i sum_{p != q} (rho_p rho_q - b_p b_q)^2
+    function pass(U, list, kind) {
+      const g = new Float64Array(M); let f = 0;
+      for (const ii of list) {
+        const a = vw[ii], o = ii * NF; fwd(U, a, b);
+        let t = 0, G = 0, rb2 = 0, b4 = 0;
+        for (let q = 0; q < NF; q++) { const rq = rho[o + q], bq = b[q]; t += rq * bq; G += bq * bq; rb2 += rq * rq * bq * bq; b4 += bq ** 4; }
+        if (kind === "power") for (let q = 0; q < NF; q++) { const rq = rho[o + q]; gb[q] = rq * t - rq * rq * b[q]; }
+        else { f += -2 * (t * t - rb2) + G * G - b4;
+          for (let q = 0; q < NF; q++) { const rq = rho[o + q], bq = b[q]; gb[q] = 4 * (bq * G - rq * t + (rq * rq - bq * bq) * bq); } }
+        adj(gb, a, g);
+      }
+      return { f, g };
+    }
+    function linePass(U, Dl, list) {          // coefficients of L(U - alpha Dl), a quartic in alpha
+      const c = [0, 0, 0, 0, 0];
+      for (const ii of list) {
+        const a = vw[ii], o = ii * NF; fwd(U, a, b); fwd(Dl, a, e);
+        let t0 = 0, t1 = 0, A0 = 0, A1 = 0, A2 = 0, g0 = 0, g1 = 0, g2 = 0, Q0 = 0, Q1 = 0, Q2 = 0, Q3 = 0, Q4 = 0;
+        for (let q = 0; q < NF; q++) {
+          const rq = rho[o + q], bq = b[q], eq = e[q], r2 = rq * rq;
+          t0 += rq * bq; t1 += rq * eq; A0 += r2 * bq * bq; A1 += r2 * bq * eq; A2 += r2 * eq * eq;
+          g0 += bq * bq; g1 += bq * eq; g2 += eq * eq;
+          Q0 += bq ** 4; Q1 += bq ** 3 * eq; Q2 += bq * bq * eq * eq; Q3 += bq * eq ** 3; Q4 += eq ** 4;
+        }
+        c[0] += -2 * t0 * t0 + 2 * A0 + g0 * g0 - Q0;
+        c[1] += 4 * t0 * t1 - 4 * A1 - 4 * g0 * g1 + 4 * Q1;
+        c[2] += -2 * t1 * t1 + 2 * A2 + 4 * g1 * g1 + 2 * g0 * g2 - 6 * Q2;
+        c[3] += -4 * g1 * g2 + 4 * Q3;
+        c[4] += g2 * g2 - Q4;
+      }
+      return c;
+    }
+    function noiseShare(U, list) {            // per number, the noise's share of the whitened power: data less model, in [0.3, 1]
+      const mpw = new Float64Array(KBAND), dpw = new Float64Array(KBAND);
+      for (const ii of list) { fwd(U, vw[ii], b); const o = ii * NF;
+        for (let q = 0; q < NF; q++) { mpw[q % KBAND] += b[q] * b[q]; dpw[q % KBAND] += rho[o + q] ** 2; } }
+      const nu = new Float64Array(NF);
+      for (let q = 0; q < NF; q++) { const k = q % KBAND, d = dpw[k] / (2 * list.length), m = mpw[k] / (2 * list.length);
+        nu[q] = Math.min(d, Math.max(d - m, 0.3 * d)); }
+      return nu;
+    }
+    function heldLL(U) {                      // mean marginal log-likelihood of the held-out images under N(0, diag(nu) + b b^T)
+      if (!holdL.length) return NaN;
+      const nu = noiseShare(U, fitL);
+      let ll = 0;
+      for (const ii of holdL) { fwd(U, vw[ii], b); let t = 0, G = 0; const o = ii * NF;
+        for (let q = 0; q < NF; q++) { t += rho[o + q] * b[q] / nu[q]; G += b[q] * b[q] / nu[q]; }
+        ll += -0.5 * (Math.log(1 + G) - t * t / (1 + G)); }
+      return ll / holdL.length;
+    }
+    function start(list) {                    // block power iteration, K + 4 = 5 smooth random maps, 3 passes
+      const rs = rng(seed * 101 + 3), Kp = 5;
+      let X = []; for (let j = 0; j < Kp; j++) { const v = new Float64Array(M); for (let k = 0; k < M; k++) v[k] = rs.gauss(); X.push(S(v)); }
+      const orth = Y => { const Q = []; for (const y of Y) { const v = Float64Array.from(y);
+        for (const q of Q) { const d = dot(v, q); for (let k = 0; k < M; k++) v[k] -= d * q[k]; }
+        const nv = norm(v); for (let k = 0; k < M; k++) v[k] /= nv; Q.push(v); } return Q; };
+      let x = null;
+      for (let it = 0; it < nPower; it++) {
+        X = orth(X);
+        const Y = X.map(v => shell(S(pass(S(shell(v, F_DINVH)), list, "power").g), F_DINVH));
+        if (it === nPower - 1) {              // Rayleigh-Ritz: the best direction of span(X)
+          const T = X.map(xa => Y.map(yb => dot(xa, yb)));
+          for (let i = 0; i < Kp; i++) for (let j = 0; j < i; j++) { const m = 0.5 * (T[i][j] + T[j][i]); T[i][j] = T[j][i] = m; }
+          const w = topEig(T); x = new Float64Array(M); for (let j = 0; j < Kp; j++) for (let k = 0; k < M; k++) x[k] += w[j] * X[j][k];
+        } else X = Y;
+      }
+      let V = S(shell(x, F_DINVH)); const nV = norm(V); for (let k = 0; k < M; k++) V[k] /= nV;
+      const neg = V.map(v => -v), al = quarticMin(linePass(new Float64Array(M), neg, list));
+      return V.map(v => al * v);
+    }
+    function fit(U0, list, nSteps, watch) {   // Polak-Ribiere CG on L with exact line search
+      let U = Float64Array.from(U0), gPrev = null, zPrev = null, Dv = null;
+      let best = U, bestLL = watch ? heldLL(U) : NaN, bestStep = 0, worse = 0; const lls = [bestLL];
+      for (let it = 0; it < nSteps; it++) {
+        const gV = S(pass(U, list, "fit").g), z = shell(gV, F_DINV);
+        let beta = 0;
+        if (gPrev) { let num = 0; for (let k = 0; k < M; k++) num += gV[k] * (z[k] - zPrev[k]); beta = Math.max(0, num / dot(gPrev, zPrev)); }
+        Dv = Dv ? z.map((v, k) => v + beta * Dv[k]) : z;
+        const DU = S(Dv), al = quarticMin(linePass(U, DU, list));
+        U = U.map((v, k) => v - al * DU[k]); gPrev = gV; zPrev = z;
+        if (watch) { const ll = heldLL(U); lls.push(ll);
+          if (ll > bestLL) { bestLL = ll; best = U; bestStep = it + 1; worse = 0; } else if (++worse >= patience) break; }
+        else best = U;
+      }
+      return { U: best, steps: watch ? bestStep : nSteps, lls };
+    }
+    // start and fit on the fitted particles, the held-out ones choosing the steps; then the same on all particles
+    const U0h = start(fitL), fh = fit(U0h, fitL, nMax, holdL.length > 0);
+    const U0 = holdL.length ? start(all) : U0h;
+    const U = holdL.length ? fit(U0, all, fh.steps, false).U : fh.U;
+    // the mode (unit norm, largest-magnitude pixel positive) and its spread s (map units)
+    const signed = W => { let mx = 0, sg = 1; for (const x of W) if (Math.abs(x) > mx) { mx = Math.abs(x); sg = Math.sign(x); } return W.map(x => x * sg); };
+    const um = signed(U), sd = norm(um), mode = um.map(x => x / Math.max(1e-30, sd));
+    const startMap = signed(U0), startMode = startMap.map(x => x / Math.max(1e-30, norm(startMap)));
+    // noise again: residual power less the model's; coordinates by the ridge solve on the fixed basis W = s u
+    const nu = noiseShare(U, all), Wm = mode.map(x => x * sd);
+    const z = new Float64Array(n), zsd = new Float64Array(n);
+    for (let ii = 0; ii < n; ii++) { fwd(Wm, vw[ii], b); let t = 0, G = 0; const o = ii * NF;
+      for (let q = 0; q < NF; q++) { t += rho[o + q] * b[q] / nu[q]; G += b[q] * b[q] / nu[q]; }
+      z[ii] = t / (1 + G); zsd[ii] = 1 / Math.sqrt(1 + G); }
+    let nuMean = 0; for (const v of nu) nuMean += v / NF;
+    return { mean, mode, sd, startMode, z, zsd, steps: fh.steps, lls: fh.lls, nu: nuMean, nHold: holdL.length, n };
+  }
+  function topEig(T) {                       // leading eigenvector of a small symmetric matrix (Jacobi)
+    const n = T.length, A = T.map(r => r.slice()), V = A.map((_, i) => A.map((_, j) => i === j ? 1 : 0));
+    for (let sweep = 0; sweep < 60; sweep++) {
+      let off = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) off += A[i][j] ** 2; if (off < 1e-22) break;
+      for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) {
+        if (Math.abs(A[p][q]) < 1e-300) continue;
+        const th = (A[q][q] - A[p][p]) / (2 * A[p][q]), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1));
+        const c = 1 / Math.sqrt(t * t + 1), s = t * c;
+        for (let k = 0; k < n; k++) { const akp = A[k][p], akq = A[k][q]; A[k][p] = c * akp - s * akq; A[k][q] = s * akp + c * akq; }
+        for (let k = 0; k < n; k++) { const apk = A[p][k], aqk = A[q][k]; A[p][k] = c * apk - s * aqk; A[q][k] = s * apk + c * aqk; }
+        for (let k = 0; k < n; k++) { const vkp = V[k][p], vkq = V[k][q]; V[k][p] = c * vkp - s * vkq; V[k][q] = s * vkp + c * vkq; }
+      }
+    }
+    let best = 0; for (let i = 1; i < n; i++) if (A[i][i] > A[best][best]) best = i;
+    return V.map(r => r[best]);
+  }
+  // ---- toy-only checks from the hidden densities
+  function truth(D) {                        // the average density and the leading eigenvector of the (band-limited) density covariance
+    const w = new Float64Array(NTH); for (let i = 0; i < D.n; i++) w[D.thq[i]]++;
+    const used = []; for (let q = 0; q < NTH; q++) if (w[q]) used.push(q);
+    const avg = new Float64Array(M); for (const q of used) for (let k = 0; k < M; k++) avg[k] += w[q] * DTAB[q][k] / D.n;
+    const X = used.map(q => S(DTAB[q].map((v, k) => v - avg[k])));
+    let v = new Float64Array(M).map((_, k) => Math.sin(k * 0.37) + 0.1), lam = 0;
+    for (let it = 0; it < 300; it++) { const y = new Float64Array(M);
+      used.forEach((q, j) => { const d = dot(X[j], v) * w[q] / D.n; for (let k = 0; k < M; k++) y[k] += d * X[j][k]; });
+      lam = norm(y); if (lam < 1e-20) break; v = y.map(x => x / lam); }
+    let mx = 0, sg = 1; for (const x of v) if (Math.abs(x) > mx) { mx = Math.abs(x); sg = Math.sign(x); }
+    return { avg, mode: v.map(x => x * sg), sd: Math.sqrt(lam) };
+  }
+  function pearson(a, b) { const n = a.length; let ma = 0, mb = 0; for (let i = 0; i < n; i++) { ma += a[i]; mb += b[i]; } ma /= n; mb /= n;
+    let sab = 0, saa = 0, sbb = 0; for (let i = 0; i < n; i++) { const x = a[i] - ma, y = b[i] - mb; sab += x * y; saa += x * x; sbb += y * y; }
+    return sab / Math.sqrt(saa * sbb); }
+  return { N, C0, NB, NANG, M, maskIdx, px, py, proj, rng, simulate, reconstruct, solve, truth, density, DTAB, thIndex,
+           S, lpMean, cc, dot, norm, pearson };
+})();
+if (typeof module !== "undefined") module.exports = Core;
+</script>
+
+<script>
+// ============================================================================ page: drawing and controls
+(() => {
+  "use strict";
+  const { N, C0, NB, M, maskIdx } = Core;
+  const $ = id => document.getElementById(id);
+  const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const fmt = (x, d = 2) => Number(x).toFixed(d);
+  const state = { amp: 35, kind: "cont", noise: 1, n: 5000, seed: 1, split: 0, pOff: 0, view: 90, pool: 8, p: 19, q: 21, t: 0 };
+  let D = null, R = null, T = null, H = null;
+
+  // ---- colour maps (theme-independent inside the framed maps)
+  const RDBU = [[33, 102, 172], [146, 197, 222], [247, 247, 247], [244, 165, 130], [178, 24, 43]];
+  function diverging(v) {                     // v in [-1, 1]
+    const x = (Math.max(-1, Math.min(1, v)) + 1) * 2, i = Math.min(3, Math.floor(x)), f = x - i, a = RDBU[i], b = RDBU[i + 1];
+    return [a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1]), a[2] + f * (b[2] - a[2])];
+  }
+  function densityColor(v) {                  // v relative to the scale: grey for positive, blue for negative density
+    if (v >= 0) { const g = 255 * Math.min(1, v); return [g, g, g]; }
+    const f = Math.min(1, -v); return [40 * f, 110 * f, 255 * f];
+  }
+  // a map on the mask pixels -> 32 x 32 grid; drawn by bilinear sampling, optionally turned by phi
+  function toGrid(v) { const g = new Float64Array(N * N); for (let k = 0; k < M; k++) g[maskIdx[k]] = v[k]; return g; }
+  function sample(g, i, j) {
+    const i0 = Math.floor(i), j0 = Math.floor(j), fi = i - i0, fj = j - j0;
+    const at = (a, b) => (a >= 0 && a < N && b >= 0 && b < N) ? g[a * N + b] : 0;
+    return (1 - fi) * ((1 - fj) * at(i0, j0) + fj * at(i0, j0 + 1)) + fi * ((1 - fj) * at(i0 + 1, j0) + fj * at(i0 + 1, j0 + 1));
+  }
+  function drawMap(cv, v, opt = {}) {
+    const W = cv.width, H = cv.height, ctx = cv.getContext("2d"), img = ctx.createImageData(W, H), g = toGrid(v);
+    const kind = opt.kind || "density", phi = (opt.phi || 0) * Math.PI / 180, c = Math.cos(phi), s = Math.sin(phi);
+    const scale = opt.scale || 1, bg = kind === "density" ? [0, 0, 0] : [247, 247, 247];
+    for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < W; xx++) {
+      const X = (xx + 0.5) / W * N - C0, Y = (yy + 0.5) / H * N - C0;
+      const x = X * c - Y * s, y = X * s + Y * c;                     // display column X runs along the profile
+      let col;
+      if (x * x + y * y > 15.2 * 15.2) col = bg;
+      else { const val = sample(g, y + C0, x + C0) / scale; col = kind === "density" ? densityColor(val) : diverging(val); }
+      const o = (yy * W + xx) * 4; img.data[o] = col[0]; img.data[o + 1] = col[1]; img.data[o + 2] = col[2]; img.data[o + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    return ctx;
+  }
+  const maxAbs = v => { let m = 0; for (const x of v) m = Math.max(m, Math.abs(x)); return m || 1; };
+  // ---- plots (theme colours)
+  function prepPlot(cv) {
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 300, h = cv.clientHeight || 150;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    ctx.font = "12px " + css("--font"); return { ctx, w, h };
+  }
+  function axes(ctx, x0, y0, x1, y1) {
+    ctx.strokeStyle = css("--axis"); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0, y1); ctx.moveTo(x0, y0); ctx.lineTo(x1, y0); ctx.stroke();
+  }
+  function line(ctx, ys, X, Y, color, width, dash) {
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []); ctx.beginPath();
+    ys.forEach((y, i) => { const px = X(i), py = Y(y); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  // ---- the toy molecule panel
+  function drawMolecule() {
+    const th = +$("theta").value; $("thetaOut").textContent = (th > 0 ? "+" : "") + th + "°";
+    const d = Core.DTAB[Core.thIndex(th)], cv = $("molCv"), ctx = drawMap(cv, d, { scale: 1.25 });
+    // the arc of the swing
+    const W = cv.width, f = W / N, hx = (1.2 + C0) * f, hy = (0.4 + C0) * f, r = 7.5 * f, a = state.amp * Math.PI / 180;
+    ctx.strokeStyle = "rgba(60,207,224,0.9)"; ctx.setLineDash([3, 4]); ctx.lineWidth = 1.5; ctx.beginPath();
+    ctx.arc(hx, hy, r, -a, a); ctx.stroke(); ctx.setLineDash([]);
+    cv.setAttribute("aria-label", `The toy molecule: a body and a domain on a hinge, the domain at ${th} degrees; it swings ${state.amp} degrees either side.`);
+  }
+
+  // ---- step 1: particles
+  function drawParticles() {
+    const box = $("pcards"); box.innerHTML = "";
+    const showClean = $("showClean").checked, acc = css("--accent"), ink3 = css("--ink3");
+    for (let c = 0; c < 6; c++) {
+      const i = (state.pOff * 6 + c) % D.n, a = D.view[i];
+      const div = document.createElement("div"); div.className = "pc";
+      const cv = document.createElement("canvas"); cv.className = "map"; cv.width = 120; cv.height = 120;
+      cv.setAttribute("role", "img"); cv.setAttribute("aria-label", `Hidden particle ${i + 1}, turned to its viewing direction ${a} degrees, domain at ${fmt(D.theta[i], 1)} degrees`);
+      const pf = document.createElement("canvas"); pf.className = "prof";
+      pf.setAttribute("role", "img"); pf.setAttribute("aria-label", `Its image: a noisy profile of 32 pixels`);
+      const tag = document.createElement("div"); tag.className = "tag"; tag.textContent = "hidden particle";
+      const tag2 = document.createElement("div"); tag2.className = "tag"; tag2.style.marginTop = "4px"; tag2.textContent = "its image";
+      const cap = document.createElement("div"); cap.className = "cap"; cap.textContent = `Particle ${i + 1}, seen at ${a}°`;
+      div.append(tag, cv, tag2, pf, cap); box.append(div);
+      drawMap(cv, Core.DTAB[D.thq[i]], { phi: a, scale: 1.25 });
+      const { ctx, w, h } = prepPlot(pf);
+      const prof = Array.from(D.prof.subarray(i * NB, i * NB + NB)), clean = Array.from(D.clean.subarray(i * NB, i * NB + NB));
+      const lo = Math.min(...prof, ...clean), hi = Math.max(...prof, ...clean);
+      const X = k => 4 + k / (NB - 1) * (w - 8), Y = y => h - 4 - (y - lo) / (hi - lo || 1) * (h - 8);
+      if (showClean) line(ctx, clean, X, Y, ink3, 2);
+      line(ctx, prof, X, Y, acc, 1.5);
+    }
+  }
+
+  // ---- step 2: mean
+  function drawMean() {
+    const sc = maxAbs(T.avg) * 1.05;
+    const lo = Core.DTAB[Core.thIndex(-state.amp)], hi = Core.DTAB[Core.thIndex(state.amp)];
+    drawMap($("endsCv"), lo.map((v, k) => Math.max(v, hi[k])), { scale: sc * 1.2 });
+    drawMap($("trueMeanCv"), T.avg, { scale: sc });
+    drawMap($("meanCv"), R.mean, { scale: sc });
+    const c = Core.cc(R.mean, T.avg);
+    $("meanNums").innerHTML = `The mean from the images correlates <span class="num">${fmt(c, 3)}</span> with the average of the hidden particles (1 would be identical).`;
+    $("meanCv").setAttribute("aria-label", `Mean reconstructed from ${D.n} noisy images; correlation with the true average ${fmt(c, 3)}`);
+  }
+
+  // ---- steps 3 and 4: one viewing direction, pooled
+  function pooled() {
+    const rows = [], ph = state.view, w = state.pool, mp = new Float64Array(NB), tmp = new Float64Array(NB);
+    for (let i = 0; i < D.n; i++) {
+      const a = D.view[i];
+      let d0 = Math.abs(a - ph); d0 = Math.min(d0, 360 - d0);
+      let d1 = Math.abs(a - ph - 180); d1 = Math.min(d1 % 360, 360 - (d1 % 360));
+      if (d0 <= w) rows.push([i, false]); else if (d1 <= w) rows.push([i, true]);
+    }
+    // residuals against the mean's projection in each particle's own direction; flipped rows mirrored onto the profile
+    const res = [], cln = [];
+    for (const [i, flip] of rows) {
+      Core.proj(R.mean, D.view[i], tmp);
+      const r = new Float64Array(NB), c = new Float64Array(NB);
+      for (let b = 1; b < NB; b++) { const s = flip ? NB - b : b; r[b] = D.prof[i * NB + s] - tmp[s]; c[b] = D.clean[i * NB + s]; }
+      res.push(r); cln.push(c);
+    }
+    const cm = new Float64Array(NB); for (const c of cln) for (let b = 0; b < NB; b++) cm[b] += c[b] / cln.length;
+    for (const c of cln) for (let b = 0; b < NB; b++) c[b] -= cm[b];
+    return { rows, res, cln };
+  }
+  let P = null;
+  function drawPair() {
+    const { p, q } = state;
+    $("ppOut").textContent = p; $("qqOut").textContent = q;
+    // the mean turned to the direction with the columns p and q
+    const cv = $("viewCv"), ctx = drawMap(cv, R.mean, { phi: state.view, scale: maxAbs(R.mean) * 1.05 }), W = cv.width;
+    for (const [pix, lab] of [[p, "p"], [q, "q"]]) {
+      const x = (pix + 0.5) / N * W; ctx.strokeStyle = lab === "p" ? "#F4A261" : "#3CCFE0"; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, W); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = ctx.strokeStyle; ctx.font = "bold 13px sans-serif"; ctx.fillText(lab, x + 3, 14 + (lab === "q" ? 14 : 0));
+    }
+    // scatter
+    const xs = P.res.map(r => r[p]), ys = P.res.map(r => r[q]);
+    { const { ctx, w, h } = prepPlot($("scatCv")), m = Math.max(maxAbs(xs), maxAbs(ys)) * 1.05, pad = 26;
+      const X = x => pad + (x + m) / (2 * m) * (w - pad - 8), Y = y => h - pad - (y + m) / (2 * m) * (h - pad - 8);
+      ctx.strokeStyle = css("--line"); ctx.beginPath(); ctx.moveTo(X(-m), Y(0)); ctx.lineTo(X(m), Y(0)); ctx.moveTo(X(0), Y(-m)); ctx.lineTo(X(0), Y(m)); ctx.stroke();
+      ctx.fillStyle = css("--accent"); ctx.globalAlpha = 0.55;
+      xs.forEach((x, k) => { ctx.beginPath(); ctx.arc(X(x), Y(ys[k]), 2.2, 0, 7); ctx.fill(); }); ctx.globalAlpha = 1;
+      ctx.fillStyle = css("--ink2"); ctx.fillText(`residual at p = ${p}`, pad + 4, h - 6);
+      ctx.save(); ctx.translate(11, h - pad - 4); ctx.rotate(-Math.PI / 2); ctx.fillText(`residual at q = ${q}`, 0, 0); ctx.restore();
+    }
+    // residual curves
+    { const { ctx, w, h } = prepPlot($("residCv")), K = Math.min(8, P.res.length);
+      const all = P.res.slice(0, K).concat(P.cln.slice(0, K)), m = Math.max(...all.map(maxAbs)) * 1.05, pad = 8;
+      const X = k => pad + (k - 1) / (NB - 2) * (w - 2 * pad), Y = y => h / 2 - y / m * (h / 2 - 6);
+      ctx.strokeStyle = css("--line"); ctx.beginPath(); ctx.moveTo(pad, h / 2); ctx.lineTo(w - pad, h / 2); ctx.stroke();
+      for (const [pix, col] of [[p, "#F4A261"], [q, "#3CCFE0"]]) { ctx.strokeStyle = col; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(X(pix), 4); ctx.lineTo(X(pix), h - 4); ctx.stroke(); ctx.setLineDash([]); }
+      const pal = ["#4E79A7", "#F28E2B", "#59A14F", "#E15759", "#B07AA1", "#76B7B2", "#EDC948", "#9C755F"];
+      for (let k = 0; k < K; k++) {
+        const rr = Array.from(P.res[k]).slice(1), cc = Array.from(P.cln[k]).slice(1), XX = i => X(i + 1);
+        ctx.globalAlpha = 0.45; line(ctx, rr, XX, Y, pal[k], 1); ctx.globalAlpha = 1; line(ctx, cc, XX, Y, pal[k], 2.5);
+      }
+    }
+    const n = P.res.length; let spq = 0, spp = 0, sqq = 0;
+    P.res.forEach(r => { spq += r[p] * r[q]; spp += r[p] * r[p]; sqq += r[q] * r[q]; });
+    const s2 = D.sigma * D.sigma;
+    let txt = `<span class="num">${n}</span> particles seen within ±${state.pool}° of ${state.view}° (or from the opposite side). `;
+    if (p === q) txt += `Average of r<sub>p</sub> × r<sub>p</sub>: <span class="num">${fmt(spq / n, 1)}</span>, of which the noise alone gives <span class="num">${fmt(s2, 1)}</span> in every particle.`;
+    else txt += `Average of r<sub>p</sub> × r<sub>q</sub>: <span class="num">${fmt(spq / n, 1)}</span>; correlation <span class="num">${fmt(spq / Math.sqrt(spp * sqq), 2)}</span>. The noise per pixel has a variance of ${fmt(s2, 1)}, but for two different pixels it averages towards 0.`;
+    $("pairNums").innerHTML = txt;
+    $("scatCv").setAttribute("aria-label", `Scatter of ${n} particles, residual at pixel ${p} against pixel ${q}; average product ${fmt(spq / n, 1)}`);
+    drawCov();
+  }
+  function drawCov() {
+    const n = P.res.length, drop = $("dropDiag").checked;
+    const C = new Float64Array(NB * NB), Cc = new Float64Array(NB * NB);
+    for (let k = 0; k < n; k++) { const r = P.res[k], c = P.cln[k];
+      for (let a = 1; a < NB; a++) for (let b = 1; b < NB; b++) { C[a * NB + b] += r[a] * r[b] / n; Cc[a * NB + b] += c[a] * c[b] / n; } }
+    const draw = (cv, M_, dropD) => {
+      let m = 0; for (let a = 1; a < NB; a++) for (let b = 1; b < NB; b++) if (!(dropD && a === b)) m = Math.max(m, Math.abs(M_[a * NB + b]));
+      const ctx = cv.getContext("2d"), W = cv.width, cs = W / (NB - 1);
+      for (let a = 1; a < NB; a++) for (let b = 1; b < NB; b++) {
+        const col = dropD && a === b ? [200, 200, 200] : diverging(M_[a * NB + b] / (m || 1));
+        ctx.fillStyle = `rgb(${col.map(Math.round).join(",")})`; ctx.fillRect((b - 1) * cs, (a - 1) * cs, cs + 0.5, cs + 0.5);
+      }
+      ctx.strokeStyle = "#111"; ctx.lineWidth = 1.5; ctx.strokeRect((state.q - 1) * cs, (state.p - 1) * cs, cs, cs);
+      return m;
+    };
+    draw($("covCv"), C, drop); draw($("covCleanCv"), Cc, false);
+    let dg = 0, off = 0; for (let a = 1; a < NB; a++) { dg += C[a * NB + a] / (NB - 1); for (let b = 1; b < NB; b++) if (a !== b) off = Math.max(off, Math.abs(C[a * NB + b])); }
+    const s2 = D.sigma * D.sigma;
+    $("covNums").innerHTML = `Diagonal, on average: <span class="num">${fmt(dg, 1)}</span>, of which noise <span class="num">${fmt(s2, 1)}</span>. Largest value off the diagonal: <span class="num">${fmt(off, 1)}</span>.` + (drop ? " The diagonal is shown in grey." : "");
+    $("covCv").setAttribute("aria-label", `Covariance of the residuals of ${n} particles, ${drop ? "diagonal left out" : "with the diagonal"}; diagonal average ${fmt(dg, 1)}, largest off-diagonal ${fmt(off, 1)}`);
+  }
+
+  // ---- step 5: mode
+  function drawMode() {
+    drawMap($("modeCv"), R.mode, { kind: "div", scale: maxAbs(R.mode) });
+    drawSeries();
+    drawMap($("startCv"), R.startMode, { kind: "div", scale: maxAbs(R.startMode) });
+    drawMap($("fitCv"), R.mode, { kind: "div", scale: maxAbs(R.mode) });
+    drawMap($("trueModeCv"), T.mode, { kind: "div", scale: maxAbs(T.mode) });
+    const cs = Math.abs(Core.cc(R.startMode, T.mode)), cf = Math.abs(Core.cc(R.mode, T.mode));
+    $("startCap").innerHTML = `Start: power iteration, 3 passes. |cc| with the hidden mode <span class="num">${fmt(cs, 2)}</span>.`;
+    const moves = state.amp > 0, nst = `${R.steps} least-squares step${R.steps === 1 ? "" : "s"}`;
+    $("fitCap").innerHTML = `After <span class="num">${nst}</span> (chosen by the held-out particles)` + (moves ? `. |cc| <span class="num">${fmt(cf, 2)}</span>.` : ".");
+    if (!moves) $("startCap").innerHTML = "Start: power iteration, 3 passes.";
+    $("trueCap").innerHTML = moves ? "Hidden: the main way the true densities differ (band-limited as the fit)." : "Hidden: nothing moves, so there is no true mode.";
+    if (!moves) $("trueModeCv").getContext("2d").clearRect(0, 0, 104, 104);
+    const rel = R.sd / Core.norm(R.mean) * 100, relT = T.sd / Core.norm(T.avg) * 100;
+    $("modeNums").innerHTML = moves
+      ? `Spread along the mode: <span class="num">${fmt(rel, 1)} %</span> of the mean map's size (hidden truth: ${fmt(relT, 1)} %). Agreement with the hidden mode: |cc| <span class="num">${fmt(cf, 2)}</span>.`
+      : `The domain does not move, yet the fit returns a mode with a spread of <span class="num">${fmt(rel, 1)} %</span> of the mean map's size: a mode of the noise. Step 7 tells the two cases apart.`;
+    $("modeCv").setAttribute("aria-label", `The computed mode: correlation ${fmt(cf, 2)} with the true mode of the hidden particles`);
+  }
+  function drawSeries() {
+    const t = state.t; $("ttOut").textContent = (t > 0 ? "+" : "") + fmt(t, 2);
+    const v = R.mean.map((m, k) => m + t * R.sd * R.mode[k]);
+    drawMap($("seriesCv"), v, { scale: maxAbs(R.mean) * 1.05 });
+    // the hidden particle at the matching end: the end whose density correlates better with the series' change
+    const lo = Core.DTAB[Core.thIndex(-state.amp)], hi = Core.DTAB[Core.thIndex(state.amp)];
+    const dir = Core.dot(R.mode, hi.map((x, k) => x - lo[k])) >= 0 ? 1 : -1;
+    const th = t === 0 ? 0 : Math.sign(t) * dir * state.amp;
+    const show = t === 0 ? T.avg : Core.DTAB[Core.thIndex(th)];
+    drawMap($("truePartCv"), show, { scale: maxAbs(R.mean) * 1.05 });
+    $("tpAngle").textContent = t === 0 ? "at t = 0: the average of the hidden particles" : `domain at ${th > 0 ? "+" : ""}${th}°`;
+    $("seriesCv").setAttribute("aria-label", `Mean plus ${fmt(t, 2)} standard deviations along the mode`);
+  }
+
+  // ---- step 6: coordinates
+  function drawCoords() {
+    const z = R.z;
+    { const { ctx, w, h } = prepPlot($("histCv")), nb = 40, lo = -3, hi = 3, cnt = new Array(nb).fill(0), pad = 22;
+      for (const x of z) { const b = Math.floor((x - lo) / (hi - lo) * nb); if (b >= 0 && b < nb) cnt[b]++; }
+      const m = Math.max(...cnt) || 1, bw = (w - 2 * pad) / nb;
+      ctx.fillStyle = css("--accent");
+      cnt.forEach((c, b) => ctx.fillRect(pad + b * bw + 0.5, h - pad - c / m * (h - pad - 8), bw - 1, c / m * (h - pad - 8)));
+      axes(ctx, pad, h - pad, w - pad, 6); ctx.fillStyle = css("--ink2");
+      for (const v of [-3, -2, -1, 0, 1, 2, 3]) ctx.fillText(String(v), pad + (v - lo) / (hi - lo) * (w - 2 * pad) - 3, h - 6);
+    }
+    const th = Array.from({ length: D.n }, (_, i) => D.theta[i]);
+    { const { ctx, w, h } = prepPlot($("zthCv")), pad = 26, A = Math.max(5, state.amp + 5);
+      const X = x => pad + (x + A) / (2 * A) * (w - pad - 8), Y = y => h - pad - (y + 3) / 6 * (h - pad - 8);
+      axes(ctx, pad, h - pad, w - 8, 6);
+      ctx.fillStyle = css("--accent"); ctx.globalAlpha = 0.35;
+      const step = Math.max(1, Math.floor(D.n / 2500));
+      for (let i = 0; i < D.n; i += step) ctx.fillRect(X(th[i]) - 1, Y(Math.max(-3, Math.min(3, z[i]))) - 1, 2, 2);
+      ctx.globalAlpha = 1; ctx.fillStyle = css("--ink2");
+      ctx.fillText(`hidden angle, ${-A}° to +${A}°`, pad + 4, h - 6);
+      ctx.save(); ctx.translate(11, h - pad - 4); ctx.rotate(-Math.PI / 2); ctx.fillText("coordinate", 0, 0); ctx.restore();
+    }
+    const r = state.amp > 0 ? Core.pearson(z, th) : NaN;
+    let zs = 0, zz = 0; for (let i = 0; i < D.n; i++) { zs += R.zsd[i]; zz += z[i] * z[i]; }
+    let txt = `Spread of the coordinates: <span class="num">${fmt(Math.sqrt(zz / D.n), 2)}</span> (below 1 because weak images are pulled towards 0); typical uncertainty of one particle's coordinate: <span class="num">${fmt(zs / D.n, 2)}</span>. `;
+    if (state.amp > 0) txt += `Correlation with the hidden domain angle: <span class="num">${fmt(Math.abs(r), 2)}</span>.`;
+    if (state.kind === "two" && state.amp > 0) {
+      const sgn = Math.sign(r) || 1; let ok = 0; for (let i = 0; i < D.n; i++) if (Math.sign(z[i]) === sgn * Math.sign(th[i])) ok++;
+      txt += ` The sign of the coordinate puts <span class="num">${fmt(100 * ok / D.n, 0)} %</span> of the particles in their true state.`;
+    }
+    $("coordNums").innerHTML = txt;
+    $("histCv").setAttribute("aria-label", `Histogram of the coordinates of ${D.n} particles`);
+    // ModeMaps bins: five quantile bins of the coordinate, each reconstructed
+    const order = Array.from({ length: D.n }, (_, i) => i).sort((a, b) => z[a] - z[b]);
+    const row = $("binsRow"); row.innerHTML = ""; const sc = maxAbs(R.mean) * 1.05;
+    for (let k = 0; k < 5; k++) {
+      const sel = order.slice(Math.floor(k * D.n / 5), Math.floor((k + 1) * D.n / 5));
+      const m = Core.reconstruct(D, sel);
+      let mt = 0; for (const i of sel) mt += D.theta[i] / sel.length;
+      const fig = document.createElement("figure"), cv = document.createElement("canvas"), cap = document.createElement("figcaption");
+      cv.className = "map sm"; cv.width = 104; cv.height = 104; cv.setAttribute("role", "img");
+      cv.setAttribute("aria-label", `Bin ${k + 1} of 5 reconstructed; hidden mean angle ${fmt(mt, 0)} degrees`);
+      cap.innerHTML = `Bin ${k + 1}${state.amp > 0 ? `<br><span class="muted">hidden: ${mt >= 0 ? "+" : ""}${fmt(mt, 0)}° on average</span>` : ""}`;
+      fig.append(cv, cap); row.append(fig); drawMap(cv, m, { scale: sc });
+    }
+  }
+
+  // ---- step 7: half sets
+  function computeHalves() {
+    const r = Core.rng(state.seed * 13 + state.split * 977 + 1), idx = Array.from({ length: D.n }, (_, i) => i);
+    for (let k = D.n - 1; k > 0; k--) { const j = Math.floor(r() * (k + 1)); [idx[k], idx[j]] = [idx[j], idx[k]]; }
+    const h1 = idx.slice(0, D.n >> 1), h2 = idx.slice(D.n >> 1);
+    const a = Core.solve(D, h1, 11 + state.split * 2), b = Core.solve(D, h2, 12 + state.split * 2);
+    const D0 = Core.simulate({ ...D.params, amp: 0 });
+    const c = Core.solve(D0, h1, 21 + state.split * 2), d = Core.solve(D0, h2, 22 + state.split * 2);
+    const sgn = (x, y) => Math.sign(Core.dot(x, y)) || 1;
+    H = { a: a.mode.map(v => v * sgn(T.mode, a.mode)), b: b.mode.map(v => v * sgn(T.mode, b.mode)), c: c.mode, d: d.mode.map(v => v * sgn(c.mode, d.mode)),
+          cc: Math.abs(Core.cc(a.mode, b.mode)), cc0: Math.abs(Core.cc(c.mode, d.mode)) };
+  }
+  function drawHalves() {
+    if (!H) return;
+    for (const [id, v] of [["h1Cv", H.a], ["h2Cv", H.b], ["c1Cv", H.c], ["c2Cv", H.d]]) drawMap($(id), v, { kind: "div", scale: maxAbs(v) });
+    const { ctx, w, h } = prepPlot($("barCv")), pad = 30, bars = [[state.amp > 0 ? "domain moves" : "your settings", H.cc], ["no motion", H.cc0]];
+    const Y = v => h - pad - v * (h - pad - 10), bw = Math.min(90, (w - pad - 20) / 3);
+    axes(ctx, pad, h - pad, w - 10, 6); ctx.fillStyle = css("--ink2");
+    for (const v of [0, 0.5, 1]) ctx.fillText(fmt(v, 1), 4, Y(v) + 4);
+    bars.forEach(([lab, v], k) => { const x = pad + 20 + k * (bw + 30);
+      ctx.fillStyle = v >= 0.5 ? css("--accent") : css("--ink3"); ctx.fillRect(x, Y(v), bw, h - pad - Y(v));
+      ctx.fillStyle = css("--ink"); ctx.fillText(fmt(v, 2), x + bw / 2 - 12, Y(v) - 5);
+      ctx.fillStyle = css("--ink2"); ctx.fillText(lab, x, h - 10); });
+    ctx.strokeStyle = css("--warn"); ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(pad, Y(0.5)); ctx.lineTo(w - 10, Y(0.5)); ctx.stroke(); ctx.setLineDash([]);
+    const v1 = H.cc >= 0.5 ? "reproducible" : "not reproducible", v0 = H.cc0 >= 0.5 ? "reproducible" : "not reproducible";
+    $("halfNums").innerHTML = `${state.amp > 0 ? `With the domain moving (±${state.amp}°)` : "With your settings (no swing)"}: |cc| <span class="num">${fmt(H.cc, 2)}</span>, <span class="verdict">${v1}</span>. ` +
+      `Without motion (same noise, same number of particles): |cc| <span class="num">${fmt(H.cc0, 2)}</span>, <span class="verdict">${v0}</span>. Each half holds ${D.n >> 1} particles.`;
+    $("barCv").setAttribute("aria-label", `Half-set agreement: ${fmt(H.cc, 2)} with motion, ${fmt(H.cc0, 2)} without motion; threshold 0.5`);
+  }
+
+  // ---- steps navigation
+  const steps = [...document.querySelectorAll("section.step")];
+  let cur = 0;
+  function buildNav() {
+    const ol = $("stepNav");
+    steps.forEach((s, k) => {
+      const li = document.createElement("li"), b = document.createElement("button");
+      b.type = "button"; b.textContent = s.dataset.title; b.setAttribute("aria-controls", s.id);
+      b.addEventListener("click", () => show(k, true)); li.append(b); ol.append(li);
+      const nav = document.createElement("div"); nav.className = "stepnav";
+      const pv = document.createElement("button"); pv.type = "button"; pv.textContent = "← Back"; pv.disabled = k === 0;
+      pv.addEventListener("click", () => show(k - 1, true));
+      const nx = document.createElement("button"); nx.type = "button"; nx.className = "primary";
+      nx.textContent = k < steps.length - 1 ? "Next: " + steps[k + 1].dataset.title.replace(/^\d+ · /, "") + " →" : "Back to the start";
+      nx.addEventListener("click", () => show(k < steps.length - 1 ? k + 1 : 0, true));
+      nav.append(pv, nx); s.append(nav);
+    });
+  }
+  function show(k, focus) {
+    cur = k; const all = $("showAll").checked;
+    steps.forEach((s, j) => { s.hidden = !all && j !== k; });
+    $("stepNav").querySelectorAll("button").forEach((b, j) => { if (j === k) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current"); });
+    if (R) renderStep(k);
+    if (focus) { const h = steps[k].querySelector("h2"); h.setAttribute("tabindex", "-1"); h.focus({ preventScroll: true });
+      steps[k].scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }
+  }
+  function renderStep(k) {
+    const all = $("showAll").checked, ks = all ? steps.map((_, j) => j) : [k];
+    for (const j of ks) {
+      if (j === 0) drawParticles();
+      if (j === 1) drawMean();
+      if (j === 2 || j === 3) { if (!P) P = pooled(); drawPair(); }
+      if (j === 4) drawMode();
+      if (j === 5) drawCoords();
+      if (j === 6) { if (!H) { setStatus("Solving the two halves, with and without motion…"); setTimeout(() => { computeHalves(); drawHalves(); setStatus(lastStatus); }, 20); } else drawHalves(); }
+    }
+  }
+  let lastStatus = "";
+  const setStatus = s => { $("status").textContent = s; };
+
+  // ---- run everything for the current settings
+  function run() {
+    setStatus("Computing…");
+    setTimeout(() => {
+      const t0 = performance.now();
+      D = Core.simulate({ amp: state.amp, kind: state.kind, noise: state.noise, n: state.n, seed: state.seed });
+      T = Core.truth(D);
+      R = Core.solve(D, Array.from({ length: D.n }, (_, i) => i), 1);
+      if (Core.dot(R.mode, T.mode) < 0) { R.mode = R.mode.map(v => -v); R.z = R.z.map(v => -v); }
+      if (Core.dot(R.startMode, T.mode) < 0) R.startMode = R.startMode.map(v => -v);
+      P = null; H = null;
+      lastStatus = `Computed in ${fmt((performance.now() - t0) / 1000, 1)} s: ${D.n.toLocaleString("en")} particles, signal-to-noise ratio per pixel ${fmt(1 / (state.noise * state.noise), 2)}.`;
+      setStatus(lastStatus);
+      drawMolecule(); renderStep(cur);
+    }, 20);
+  }
+  let timer = null; const later = () => { clearTimeout(timer); timer = setTimeout(run, 250); };
+  function bindRange(id, key, out, f) {
+    const el = $(id), upd = () => { state[key] = +el.value; if (out) $(out).textContent = f(state[key]); };
+    el.addEventListener("input", () => { upd(); later(); }); upd();
+  }
+  bindRange("amp", "amp", "ampOut", v => v + "°");
+  bindRange("noise", "noise", "noiseOut", v => fmt(v, 2) + " × the signal's spread");
+  bindRange("npart", "n", "npartOut", v => v.toLocaleString("en"));
+  $("kind").addEventListener("change", e => { state.kind = e.target.value; later(); });
+  $("reseed").addEventListener("click", () => { state.seed++; run(); });
+  $("theta").addEventListener("input", drawMolecule);
+  $("showClean").addEventListener("change", drawParticles);
+  $("moreParticles").addEventListener("click", () => { state.pOff++; drawParticles(); });
+  for (const [id, key, out, f] of [["view", "view", "viewOut", v => v + "°"], ["pool", "pool", "poolOut", v => "±" + v + "°"]]) {
+    const el = $(id), upd = () => { state[key] = +el.value; $(out).textContent = f(state[key]); };
+    upd(); el.addEventListener("input", () => { upd(); if (R) { P = pooled(); drawPair(); } });
+  }
+  for (const id of ["pp", "qq"]) $(id).addEventListener("input", e => { state[id === "pp" ? "p" : "q"] = +e.target.value; if (R) drawPair(); });
+  $("dropDiag").addEventListener("change", () => { if (R) drawCov(); });
+  $("tt").addEventListener("input", e => { state.t = +e.target.value; if (R) drawSeries(); });
+  let play = null;
+  $("playT").addEventListener("click", e => {
+    const b = e.currentTarget;
+    if (play) { clearInterval(play); play = null; b.textContent = "Play"; b.setAttribute("aria-pressed", "false"); return; }
+    b.textContent = "Pause"; b.setAttribute("aria-pressed", "true"); let dir = 1;
+    play = setInterval(() => { let t = state.t + dir * 0.05; if (t > 2) { t = 2; dir = -1; } if (t < -2) { t = -2; dir = 1; }
+      state.t = Math.round(t * 100) / 100; $("tt").value = state.t; drawSeries(); }, 60);
+  });
+  $("resplit").addEventListener("click", () => { state.split++; H = null; renderStep(6); });
+  $("showAll").addEventListener("change", () => { show(cur, false); });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (R) renderStep(cur); });
+  window.addEventListener("resize", () => { clearTimeout(window._rz); window._rz = setTimeout(() => { if (R) renderStep(cur); }, 200); });
+  buildNav();
+  const hashStep = /^#step([1-7])$/.exec(location.hash);
+  if (/[?&]all=1/.test(location.search)) $("showAll").checked = true;
+  show(hashStep ? +hashStep[1] - 1 : 0, false);
+  run();
+})();
+</script>
+</body>
+</html>

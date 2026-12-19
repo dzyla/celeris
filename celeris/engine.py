@@ -325,6 +325,19 @@ def half_to_full_centered(h: torch.Tensor, b: int) -> torch.Tensor:
     return torch.fft.fftshift(full, dim=(-2, -1))
 
 
+def apply_keep(x: torch.Tensor, keep) -> torch.Tensor:
+    """x (n, b, b // 2 + 1) with keep applied: None (x itself), a dense mask of x's shape, or (positions, masks (k, b,
+    b // 2 + 1)) for those images only. Never in place (x may be a view of the loaded store)."""
+    if keep is None:
+        return x
+    if isinstance(keep, tuple):
+        sel, m = keep[0].to(x.device), keep[1].to(x.device)
+        x = x.clone()
+        x[sel] = x[sel] * m
+        return x
+    return x * keep.to(x.device).reshape(x.shape)
+
+
 def soft_circle(b: int, radius_px: float, edge_px: float, device) -> torch.Tensor:
     r = torch.arange(b, device=device, dtype=torch.float32) - b // 2
     rr = torch.sqrt(r[:, None] ** 2 + r[None, :] ** 2)
@@ -2062,7 +2075,8 @@ class Classifier2D:
             return
         d.prefetch(idx, b // 2 if b < d.shape[1] and b % 2 == 0 else 0)
 
-    def _fetch_align(self, idx: torch.Tensor, dev, b: int, kmax: float | None = None) -> torch.Tensor:
+    def _fetch_align(self, idx: torch.Tensor, dev, b: int, kmax: float | None = None,
+                     keep: torch.Tensor | None = None) -> torch.Tensor:
         """_fetch for alignment: images loaded without the particle mask (image_mask_a != 0, the 3D jobs: they
         reconstruct from the unmasked images, as RELION does) get a soft circle here, at box b, 1.5 x the particle mask
         radius (self.align_circle, default ALIGN_CIRCLE; 0: no circle): neighbours and solvent far from the particle
@@ -2071,8 +2085,12 @@ class Classifier2D:
         4.06 vs 4.01 / 4.11 A (4.5 A FSC 0.50 / 0.50 / 0.41), our D2 set 5.12 (5 A 0.122 / 0.091 / 0.130), one of
         our data sets 3.41 vs 3.38 / 3.35 (4 A 0.545 / 0.550 / 0.546). kmax: the caller's band (cycles per box); the
         images are read to kmax + ALIGN_MARGIN shells, as the circle mixes neighbouring frequencies
-        (tests/test_specstore.py: the band's values within ~1e-3 of the full read's power)."""
+        (tests/test_specstore.py: the band's values within ~1e-3 of the full read's power). keep (n, b, b // 2 + 1):
+        coefficients set to 0 before the circle (refine_particles' held-out sectors: the circle mixes neighbouring
+        frequencies, so a held-out coefficient would otherwise reach the searched ones); the caller zeroes them after
+        it too. keep may also be (positions, masks): masks for those images of the batch only (apply_keep)."""
         x = self._fetch(idx, dev, b, None if kmax is None else kmax + ALIGN_MARGIN)
+        x = apply_keep(x, keep)
         if not self.p.image_mask_a:
             return x
         win = (self.p.image_mask_a < 0 and window_skipped(self.box_a, self.p.diameter_a)

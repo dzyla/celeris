@@ -17,7 +17,8 @@ import numpy as np
 from .project import SET_JOBS, Job, Project, class_table, has_classes
 from .jobinputs_core import (
     refused, _reg, type_holds, holds, TOMO_3D, input_refusal, parse_ref, subset_ref, ref_list, images_of, poses_of,
-    drawn_from, refinement_behind, resolve_particles, _fields, _truthy, _class_list, _uids
+    drawn_from, drawn_uids, refinement_behind, resolve_particles, _fields, _truthy, _class_list, _uids,
+    whole_class2d_of
 )
 
 
@@ -107,6 +108,60 @@ def pooled_models(project: Project, images: Job | None, q: Job, classes=()) -> l
         if a is not None:
             c = c[np.isin(u, a)]
     return sorted(int(x) for x in np.unique(c))
+
+
+def zero_class(spec, i, v) -> None:
+    """Refuses an explicit class 0 ("25:0"): classes are numbered from 1, and parse_ref reads 0 as no class at all -
+    the whole job would be taken."""
+    if isinstance(v, str) and re.fullmatch(r"\s*[^:\s]+:\s*0+\s*", v):
+        raise ValueError(f"{spec.type}: {i.name} = {v.strip()}: class numbers start at 1 (no class 0); give the job "
+                         f"alone for all of its particles")
+
+
+def _pending_model_input(project: Project, q: Job, pj: Job, reg: dict | None = None) -> bool:
+    """A refinement made on InitialModel q, from particles and not run yet, whose input is a job still to run with
+    fewer particles than the images job behind it (a refinement, classification ...: not the images job itself), the
+    particles bound to that images job (pj): which particles q was given is known only when it runs (drawn_uids None),
+    so make_drawn made no Select of them. With or without a cap: one may be set by editing q while it is queued
+    (scheduler.edit_job does not revisit the refinements queued on it). Uncapped, search_new at run takes only the
+    particles of q's input without a pose in q (model_input_scope): none, unless q left some of its input out (its
+    own duplicate removal, a micrograph made again), which then join searching all orientations first. Not for a
+    whole Class2D made on the images job itself (no classes chosen): it holds every particle of that job, not a subset,
+    and is left as for q on the images job (as before: the refinement takes what q drew)."""
+    if q.type != "InitialModel" or q.status == "finished" or str(q.params.get("start") or "").lower() != "particles" \
+            or q.params.get("select") not in (None, "", 0) or q.params.get("class2d") in (None, "", 0):
+        return False
+    try:
+        im = images_of(project, q, reg)
+        c = project.job(q.params["class2d"])
+        if pj.id != im.id or c.id == im.id or drawn_uids(project, q, reg) is not None:
+            return False
+        if whole_class2d_of(project, q, c, im):
+            return False                            # (every particle of the images job, not a subset of it)
+        return True
+    except (ValueError, KeyError, OSError):
+        return False
+
+
+def _helical_hetero(spec, st: dict) -> bool:
+    """A HeteroRefine with helical classes (a rise set): its make refuses search_new (jobs_hetero)."""
+    if spec.type != "HeteroRefine":
+        return False
+    v = st.get("helical_rise_a")
+    try:
+        return any(float(x or 0) > 0 for x in (v if isinstance(v, (list, tuple)) else (v,)))
+    except (TypeError, ValueError):
+        return False
+
+
+def pending_class(c: Job, ks) -> None:
+    """InitialModel on 3D classes ks of a classification c still to run: refused (check_made, and an edit of a queued
+    InitialModel's classes: scheduler._initial_model_classes) - which particles a class holds is known only then, and a
+    refinement queued on the ab initio would be made on the whole images job behind it."""
+    if ks and has_classes(c) and c.status != "finished":
+        raise ValueError(f"InitialModel: {c.name} has not finished: which particles its class "
+                         f"{', '.join(map(str, ks))} holds is known only then. Make the ab initio once it has "
+                         f"finished, or take all of its particles")
 
 
 def apply(project: Project, spec, inputs: dict, settings: dict, reg: dict | None = None) -> tuple[dict, dict]:
@@ -199,6 +254,7 @@ def apply(project: Project, spec, inputs: dict, settings: dict, reg: dict | None
         if v in (None, "", 0, "0", "none"):
             ins.pop(i.name, None)
             continue
+        zero_class(spec, i, v)
         v = subset_ref(project, v)                  # subset k of a split ParticleSets job: that subset's own job
         jr, k = parse_ref(v)
         j = project.job(jr)
@@ -302,6 +358,10 @@ def apply(project: Project, spec, inputs: dict, settings: dict, reg: dict | None
         dj = None if qk else drawn_from(project, project.job(qr), reg)
         if dj is not None and project.job(ins[pin_.name]).id == dj.id:    # the whole input it drew from (make_drawn)
             st["search_new"] = True
+        elif dj is None and not qk and not _helical_hetero(spec, st) \
+                and _pending_model_input(project, project.job(qr), project.job(ins[pin_.name]), reg):
+            st["search_new"] = True                 # (its input's set is read when the model has run:
+            #                                         jobinputs.model_input_scope limits the newcomers to it)
     if st.get("curate") and ins.get("micrographs") not in (None, "", 0):
         cj = project.job(st["curate"])
         if cj.type not in SET_JOBS:                 # (a Pick of the same micrographs passed, and failed at run)
@@ -480,6 +540,16 @@ def check_made(project: Project, spec, inputs: dict, s, given: dict | None = Non
         from .reconstruct import default_poses         # (an Extract of template-matched picks: their poses)
         return default_poses(project, pj)
 
+    if spec.type == "InitialModel":                 # start and input together (classes need 2D classes): what make
+        c_ = _ref_job(project, inputs.get("class2d"))   # refuses, refused here too, so a check says it (api / MCP)
+        if c_ is not None:
+            from .jobs_initial import check_start
+            ks_ = _class_list(val("classes"))
+            pending_class(c_, ks_)
+            if "classes" in fields and ks_:         # (stored as numbers: "2.0" read as 2 when the job runs)
+                s = dataclasses.replace(s, classes=tuple(ks_))
+            check_start(project, c_, s)
+
     # -- classes: of the poses job (2D classes of a 2D classification for InitialModel / ClassAverages / Export)
     ks = _class_list(val("classes")) if "classes" in fields else []
     if ks:
@@ -492,6 +562,8 @@ def check_made(project: Project, spec, inputs: dict, s, given: dict | None = Non
                                      f"{c.name} is a selection of classes {', '.join(map(str, own))}: its classes are "
                                      f"used. Leave it empty, or choose the Class2D job itself with the classes listed")
                 drop("classes", f"{c.name}'s own classes are used")
+            elif c is not None and c.type != "Class2D" and has_classes(c):   # 3D classes: those classes' particles
+                check_class_range(project, spec, "classes", ks, c)
             elif c is not None and c.type != "Class2D":
                 drop("classes", f"{c.name} is not a 2D classification: all its particles are used")
             elif c is not None:

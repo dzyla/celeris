@@ -116,7 +116,7 @@ function candidatesOf(type, name) {
 function classFieldOf(t, i) {
   const names = t.settings.map(f => f.name);
   if (!i.classes || i.many) return null;
-  if (i.kind === 'particles' && !(i.require || []).includes('poses')) return names.includes('classes') ? 'classes' : null;
+  if ((i.kind === 'particles' || i.any_particles) && !(i.require || []).includes('poses')) return names.includes('classes') ? 'classes' : null;
   if (i.name === 'reference' && names.includes('reference_class')) return 'reference_class';
   if (names.includes(i.name + '_class')) return i.name + '_class';           // TemplateMatch: template_class
   if (names.includes('cls')) return 'cls';
@@ -145,6 +145,8 @@ function initialRef(t, i, params) {
 }
 
 // ---------------------------------------------------------------------------------------------- the form's rows
+// the job connection page opened on this one input: every job type it takes, and why others are refused
+const feedsLink = (t, i) => t && t.type ? ` <a class="guidelink" href="/docs/job-connections#matrix/${encodeURIComponent(t.type + '.' + i.name)}" target="_blank" rel="noopener" title="every job type this input takes, and why others are refused (job connections)">Which jobs feed this input</a>` : '';
 function inputRow(t, i, params, fixed) {
   const id = esc(i.name), lab = `<label for="in_${id}">${esc(i.label || i.name)}${i.optional ? '' : ' *'}</label>`;
   if (i.many) {
@@ -153,13 +155,13 @@ function inputRow(t, i, params, fixed) {
       <div class="tray" id="tray_${id}"></div>
       <div class="cprow">${fixed ? '' : `<button type="button" class="go" data-add="${id}">Add ${i.kind === 'map' ? 'maps' : 'jobs'}…</button>`}
         ${(i.special || []).map(s => fixed ? '' : `<button type="button" class="quiet" data-special="${esc(s)}" data-in="${id}" title="${s === 'decoy' ? 'a junk class: the first map\'s size and power with its structure scrambled, so particles that fit no structure gather there' : ''}">+ ${esc(s)}</button>`).join('')}</div>
-      <div class="help">${esc(i.help || i.doc)}</div></div></div>`;
+      <div class="help">${esc(i.help || i.doc)}${feedsLink(t, i)}</div></div></div>`;
   }
   if (chosenByCards(i)) {
     return `<div class="fr ingroup">${lab}<div>${inputRequirements(i)}<input type="hidden" id="in_${id}" value="${esc(initialRef(t, i, params))}"${fixed ? ' data-fixed="1"' : ''}${i.join && params.each ? ' data-each="1"' : ''}>
       <div class="insel" id="iv_${id}"></div>
       <div class="innote" id="inote_${id}"></div>
-      <div class="help">${esc(i.help || i.doc)}</div></div></div>`;
+      <div class="help">${esc(i.help || i.doc)}${feedsLink(t, i)}</div></div></div>`;
   }
   return null;                                      // dash.js draws its select
 }

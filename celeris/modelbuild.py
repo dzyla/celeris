@@ -19,9 +19,8 @@ live refinement, which Accept keeps together with the change (one undo).
     find_waters(eng)               peaks of the map above a level, 2.4-3.4 A from an N / O, no atom closer than 2.4 A
     add_atoms(eng, kind, points)   waters or ions (MG NA CA ZN CL) at points, tethered by the restraints
 
-There are no ideal coordinates in the restraint library (restraint_data/monomers.json.gz has bonds, angles, torsions,
-chirality and planes, not positions): `ideal` makes a residue's coordinates from its restraints by minimising them from
-random starts (the lowest energy kept; ~0.1-0.5 s per residue type, cached in the process).
+`ideal` uses pre-minimised coordinates for the standard amino acids. Other library residues are minimised from
+seeded random starts and cached.
 """
 from __future__ import annotations
 
@@ -91,12 +90,56 @@ def _lib_atoms(name: str):
     return mon, [mon["atoms"][k] for k in keep], [mon["el"][k] for k in keep]
 
 
+@lru_cache(maxsize=1)
+def _amino_ideals():
+    # The restraints alone allow either hand for the LEU and VAL methyl labels.
+    # Freeze the CPU minima with IUPAC branch numbering, independent of the optimiser.
+    import json
+    from pathlib import Path
+    from . import restraints as rs
+    return json.loads((Path(rs._DATA) / "aa_templates.json").read_text(encoding="utf-8"))
+
+
+# a nucleotide's phosphate (P, O5', OP1, OP2): (O5' - P) . (OP1 - P) x (OP2 - P) < 0 in the PDB's naming of
+# chain-internal phosphates (1EHZ 75 of 76, 1BNA 22 of 22), > 0 for a 5'-terminal phosphate that carries OP3 (14 of 15
+# RNA 5' ends in 1EHZ, 4TNA, 5JUP, 6UGG, 1FIR, 1GID, 3D0U, 3L0U, 1EVV - 1EVV's the exception; no DNA 5' end checked)
+PHOSPHATE_NAMES = ("P", "O5'", "OP1", "OP2")
+
+
+def _pdb_names(names, x) -> np.ndarray:
+    """A minimised ideal residue's coordinates with OP1 / OP2 under the PDB's names (the terminal convention when the
+    residue has OP3). The restraints hold either way round, so a minimisation from random starts ends in one or the
+    other, not the same one on every machine (the standard amino acids are frozen in aa_templates.json)."""
+    x = np.array(x, np.float64)
+    at = {a: k for k, a in enumerate(names)}
+    if all(a in at for a in PHOSPHATE_NAMES):
+        p, o5, a, b = (at[k] for k in PHOSPHATE_NAMES)
+        sign = -1.0 if "OP3" in at else 1.0
+        if sign * np.dot(x[o5] - x[p], np.cross(x[a] - x[p], x[b] - x[p])) > 0:
+            x[[a, b]] = x[[b, a]]
+    return x
+
+
 @lru_cache(maxsize=64)
-def _ideal(name: str, starts: int, seed: int):
+def _ideal(name: str, starts: int, seed: int, sigma_scale: float = 1.0):
     from . import modelrefine as mr
     from . import modelval as mv
     from . import restraints as rs
-    _mon, names, els = _lib_atoms(name)
+    mon, names, els = _lib_atoms(name)
+    if name in AMINO and name not in rs.user_monomers():
+        d = _amino_ideals()[name]
+        # Keep the original minimum's coordinate order (LEU has CD2 before CD1).
+        names = [row[0] for row in d["atoms"]]
+        els = [mon["el"][mon["ix"][a]] for a in names]
+        x = np.array([row[1:] for row in d["atoms"]], np.float32)
+        e = d["energy"]
+        if sigma_scale != 1.0:  # only the energy metadata depends on the job's sigmas
+            with rs.using_sigma_scale(sigma_scale):
+                en = mr.Energy(rs.build(_make(names, els, x, name, "Z", 1, 30)), torch.device("cpu"))
+                xr = torch.from_numpy(x)
+                en.refresh(xr)
+                e = float(en.geom(xr))
+        return names, els, x.astype(np.float64), e
     n = len(names)
     g = np.random.default_rng(seed)
     best = None
@@ -115,11 +158,11 @@ def _ideal(name: str, starts: int, seed: int):
             best = (e, xr.numpy().astype(np.float64))
         if s >= 1 and best[0] < 0.5 * n:      # two starts agree on a low energy: good enough
             break
-    return names, els, best[1], best[0]
+    return names, els, _pdb_names(names, best[1]), best[0]
 
 
 def _cache_path() -> str | None:
-    """The ideal residues' disk cache: CELERIS_CACHE_DIR, else XDG_CACHE_HOME / ~/.cache, celeris/ideal_<library>.json,
+    """The ideal residues' disk cache: CELERIS_CACHE_DIR, else XDG_CACHE_HOME / ~/.cache, celeris/ideal_v2_<library>.json,
     the library's size and mtime in the name (a new library makes a new file). None: no cache folder can be made."""
     import os
     from . import restraints as rs
@@ -129,7 +172,7 @@ def _cache_path() -> str | None:
         d = os.environ.get("CELERIS_CACHE_DIR") or os.path.join(
             os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache"), "celeris")
         os.makedirs(d, exist_ok=True)
-        return os.path.join(d, f"ideal_{st.st_size}_{int(st.st_mtime)}.json")
+        return os.path.join(d, f"ideal_v2_{st.st_size}_{int(st.st_mtime)}.json")
     except OSError:
         return None
 
@@ -143,6 +186,10 @@ def _ideal_cached(name: str):
     import json
     import os
     global _DISK
+    if name in AMINO:  # never read a machine-local minimum for a standard residue
+        from . import restraints as rs
+        names, els, x, e = _ideal(name, 6, 7, rs.SIGMA_SCALE)
+        return names, els, x.copy(), e
     path = _cache_path()
     if _DISK is None:
         _DISK = {}
@@ -154,7 +201,7 @@ def _ideal_cached(name: str):
                 _DISK = {}
     if name in _DISK:
         d = _DISK[name]
-        return d["names"], d["els"], np.asarray(d["x"], np.float64), float(d["e"])
+        return d["names"], d["els"], _pdb_names(d["names"], d["x"]), float(d["e"])      # (files written before)
     names, els, x, e = _ideal(name, 6, 7)
     _DISK[name] = dict(names=list(names), els=list(els), x=np.asarray(x).tolist(), e=float(e))
     if path:

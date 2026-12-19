@@ -1031,3 +1031,24 @@ def test_region_maps_are_stamped_against_the_map_subtract_used(small_class_refer
     assert o == pytest.approx((30 * apix + c_a - 10 * apix, 30 * apix - 10 * apix, 30 * apix - 10 * apix))
     prj.set_status(sub, "finished", dict(recentred=True, mask_centre_a=[c_a, 0.0, 0.0]))     # (no map recorded:
     assert hetero.images_region(prj, ex, apix, 20).consensus_job.id == cons.id               # whole_map_job)
+
+
+def test_hetero_refine_records_ref_denmod_of_its_class_refinements(tmp_path, two_objects, monkeypatch):
+    """ref_denmod in HeteroRefine's per-class refinements (class_refine_iters): every application goes into the summary
+    labelled by its class, and a job made before the within-half estimator (settings version 6) says so in its summary
+    (refdenmod.old_job_note)."""
+    from celeris import jobs_hetero
+    from celeris.jobs import HeteroRefineSettings, hetero_refine_job, run_hetero_refine
+    monkeypatch.setattr(jobs_hetero, "CLASS_REFINE_MIN", 40)
+    prj, ex, refs = _two_object_project(tmp_path, two_objects, "hr")
+    st = HeteroRefineSettings(references=tuple(refs), n_iter=3, sharpen=False, local_res=False, diameter_a=120,
+                              scratch="off", global_res_a=16.0, res_start_a=12.0, class_refine_iters=2,
+                              ref_denmod=True, ref_denmod_from_a=30.0)
+    job = hetero_refine_job(prj, ex, "none", st)
+    prj.update_params(job, settings_version=6)              # (made before the within-half estimator)
+    summ = run_hetero_refine(prj, prj.job(job.id), log=lambda *a, **k: None)
+    assert summ.get("class_refinement"), summ.get("class_refinement")
+    recs = summ.get("ref_denmod") or []
+    assert recs and all(r.get("cls") in (1, 2) and r["estimator"] == "within-half (fscadd)" for r in recs), recs
+    assert any(h.get("applied") for r in recs for h in r["halves"]), recs      # (a record is not a modification)
+    assert "within-half" in (summ.get("ref_denmod_note") or ""), summ.get("ref_denmod_note")

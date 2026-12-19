@@ -228,6 +228,13 @@ Celeris licence. The data they were trained on:
                              above), EMPIAR-10025 (T20S) and our own data sets. The file records this
                              list ("data"); the list also names EMPIAR-10028, whose micrographs did not load in that
                              training run, so it did not contribute (training/regions).
+    celeris/junknet.pt       the junk network of Pick and DeepPick (celeris/junknet.py, a U-Net), 0.8 MB, trained by us
+                             (training/regions/train_junk.py) on the hand-drawn masks of the MicrographCleaner data set
+                             (CC BY 4.0; attribution below), on the micrographs and curated particles of the CryoPPP
+                             entries EMPIAR-10005, 10017, 10028, 10059, 10075, 10077, 10093, 10184, 10240, 10289,
+                             10387, 10406, 10532 and 10947 (as above), EMPIAR-10025 (T20S) and one of our own data
+                             sets. No MicrographCleaner code or weights are in the file. The file records this list
+                             ("data").
     celeris/denoise.pt       the Denoise job's general network (celeris/denoise.py, a U-Net with a Wiener-filtered
                              input), 3.7 MB, trained by us (training/denoise) on the even / odd
                              frame sums of 182 micrographs of EMPIAR entries 10204, 10025, 10288, 10673, 10031, 10146
@@ -268,6 +275,14 @@ https://creativecommons.org/licenses/by/4.0/); CryoPPP's code is under the MIT l
 Celeris. Changes: the coordinates were rescaled to the micrographs Fourier-cropped to at most 4 Å/px
 (training/picknet/fetch_cryoppp.py), not otherwise changed; no CryoPPP file is distributed with Celeris. No endorsement
 by the CryoPPP authors is implied.
+
+MicrographCleaner data set attribution (its hand-drawn masks are training labels of junknet.pt above): "Dataset for
+MicrographCleaner: A python package for cryo-EM micrograph cleaning using deep learning", Sanchez Garcia R, Zenodo (2025),
+https://doi.org/10.5281/zenodo.17093439; article: Sanchez-Garcia R, Segura J, Maluenda D, Sorzano COS, Carazo JM, J. Struct.
+Biol. 210:107498 (2020), https://doi.org/10.1016/j.jsb.2020.107498. Licensed under the Creative Commons Attribution 4.0
+International licence (https://creativecommons.org/licenses/by/4.0/). Changes: micrographs and masks were resampled to
+8.5 Å/px (training/regions/junk_masks.py); no file of the data set is distributed with Celeris. No endorsement by its
+authors is implied.
 
 
 4b. Other data files made by Celeris (Celeris licence)

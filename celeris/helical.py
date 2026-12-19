@@ -1351,7 +1351,10 @@ def helical_log_prior(Ac: torch.Tensor, t_hyp: torch.Tensor, t_ref: torch.Tensor
         perp = (nrm[:, :, :, None, :] * d[:, :, None, :, :]).sum(-1) - c["perp"][:, None, None, None]
         out += (-0.5 * w / s.sigma_perp_a ** 2) * perp * perp
     if s.sigma_phase_deg > 0 and c.get("theta") is not None:
-        th = lattice_phase(Ac[:, :, :, None], t_hyp[:, :, None], *c["sym"])                  # (nb, M, J, Sh)
+        sy_ = c["sym"]                  # (rise, twist), or (nb, 2): each segment's half set's own
+        if torch.is_tensor(sy_):
+            sy_ = (sy_[:, 0].reshape(-1, 1, 1, 1), sy_[:, 1].reshape(-1, 1, 1, 1))
+        th = lattice_phase(Ac[:, :, :, None], t_hyp[:, :, None], *sy_)                  # (nb, M, J, Sh)
         dth = _wrap(th - c["theta"][:, None, None, None], 360.0 / parse_point_group(s.sym)[0])    # Cn: modulo 360 / n
         dth = dth * c["theta_w"][:, None, None, None]
         out += (-0.5 * w / s.sigma_phase_deg ** 2) * dth * dth
@@ -1882,7 +1885,7 @@ def screw_map(v: torch.Tensor, apix: float, rise_a: float, twist_deg: float, j: 
     return F.grid_sample(v[None, None].float(), grid, mode="bilinear", padding_mode="border", align_corners=False)[0, 0]
 
 
-def register_vote(ll: torch.Tensor, a0: torch.Tensor, track, filament, rise_a: float, k: int,
+def register_vote(ll: torch.Tensor, a0: torch.Tensor, track, filament, rise_a, k: int,
                   sin_tilt: torch.Tensor | None = None) -> tuple:
     """The register (0 .. k-1, (n,)) each segment takes from ll (n, k), its log-likelihood at the screw moves by j
     subunits (screw_move_poses), when its filament's segments must agree: along a filament the subunit at the image
@@ -1891,7 +1894,8 @@ def register_vote(ll: torch.Tensor, a0: torch.Tensor, track, filament, rise_a: f
     largest summed ll; segments without a filament take their own best. Returns (j (n,), the share of segments whose
     filament's vote overruled their own best register - None: no filament information). sin_tilt (n,): |(A e_z)_xy|,
     the axis' tilt out of the image: the track (image plane) is that times the distance along the axis (as
-    neighbour_centres). A negative filament id (none) is a filament of its own segment."""
+    neighbour_centres). A negative filament id (none) is a filament of its own segment. rise_a: one number, or (n,)
+    per segment (each half set's own screw)."""
     n = len(ll)
     best = ll.argmax(1)
     if filament is None or track is None:
@@ -1904,6 +1908,8 @@ def register_vote(ll: torch.Tensor, a0: torch.Tensor, track, filament, rise_a: f
     if sin_tilt is not None:                        # image-plane track -> distance along the axis
         tr = tr / torch.as_tensor(sin_tilt, dtype=torch.float64).cpu().clamp_min(0.2)
     a = a0.cpu().double()
+    ra = torch.as_tensor(rise_a, dtype=torch.float64).cpu()
+    ra = ra.expand(n) if ra.ndim == 0 else ra
     L = ll.cpu().double()
     jj = torch.arange(k)
     out = best.clone().cpu()
@@ -1911,7 +1917,7 @@ def register_vote(ll: torch.Tensor, a0: torch.Tensor, track, filament, rise_a: f
         sel = torch.as_tensor(np.flatnonzero(fil == f))
         top, choice = -math.inf, None
         for e in (1, -1):
-            u0 = torch.round((tr[sel] + e * a[sel]) / rise_a).long()        # the image subunit at j = 0
+            u0 = torch.round((tr[sel] + e * a[sel]) / ra[sel]).long()       # the image subunit at j = 0
             for cls in range(k):
                 j_ = torch.remainder(e * (u0 - cls), k)                        # the j that puts class cls there
                 s_ = float(L[sel, j_].sum())

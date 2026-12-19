@@ -15,6 +15,7 @@ whose nodes run other code refused. CPU, ~2-3 min.
 """
 import json
 import os
+import shutil
 import sys
 import time
 
@@ -29,6 +30,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 FAKE = os.path.join(HERE, "fake_sched")
 PER = 30                      # particles per micrograph (livenode.py)
+
+
+def _node_bin():
+    """The node program, which runs the page's own functions; without it the test is skipped."""
+    return shutil.which("node") or pytest.skip("node is not installed")
 
 
 @pytest.fixture(autouse=True)
@@ -558,3 +564,801 @@ def test_the_inbox_carries_the_continuous_2d_cap(tmp_path):
     p.update_params(p.job(c2.id), live_cap=20000)                       # the stage's subset_cap changed
     assert cluster.feed(p, p.job(mc.id), group, force=True) and ib.merge()
     assert node.job(c2.id).params.get("live_cap") == 20000
+
+
+@pytest.fixture
+def login_node(tmp_path, monkeypatch):
+    from test_live_control import _session as collected
+    p, _, _, _, ex, _ = collected(tmp_path)
+    lanes.save(p, _lane(name="hpc-gpu", kind="lsf", live_long=True, gpus=1, setup=""))
+    lanes.save_local_value("default_lane", "hpc-gpu")
+    monkeypatch.setattr(scheduler, "queue_gpus", lambda: [])
+    p.set_params(ex, lane=dict(name="hpc-gpu"), live=True)
+    p.set_status(ex, "running")
+    return p, p.job(ex)
+
+
+@pytest.mark.parametrize("lane,expected", [("", "hpc-gpu"), ("local", None), ("other", "other")])
+def test_first_2d_job_uses_stage_or_default_once(login_node, lane, expected):
+    p, ex = login_node
+    lanes.save(p, _lane(name="other", gpus=1))
+    L.set_stage(p, "class2d", state="running", options=dict(min_particles=10, lane=lane))
+    L._t_class2d(L._Tick(p, print))
+    j = L._Tick(p, print).job("class2d")
+    assert (cluster.lane_of(j) or {}).get("name") == expected
+    assert j.params["live"] and j.params["stream"] and j.params["particles"] == ex.id
+    assert scheduler.next_job(p, where="cluster" if expected else "local").id == j.id
+    scheduler.change_lane(p, j, "local")
+    L._t_class2d(L._Tick(p, print))
+    assert cluster.lane_of(p.job(j)) is None
+
+
+@pytest.mark.parametrize("client", ["form", "python", "mcp", "classify"])
+def test_explicit_stream_on_running_live_extract(login_node, monkeypatch, tmp_path, client):
+    p, ex = login_node
+    from celeris import api
+    L.set_stage(p, "class2d", options=dict(step=321))
+    plain = api.Project.from_store(p).queue("Class2D", particles=ex.id, lane="hpc-gpu")
+    assert not p.job(plain.id).params.get("live") and scheduler.next_job(p, where="cluster") is None
+    inputs, settings = dict(particles=ex.id), dict(stream=True, n_classes=7)
+    if client == "python":
+        ref = api.Project.from_store(p).queue("Class2D", particles=[ex.id], stream="y", n_classes=7, lane="hpc-gpu").id
+    elif client == "form":
+        from fastapi.testclient import TestClient
+        from celeris.webapp import create
+        web = tmp_path / "web"
+        web.mkdir()
+        monkeypatch.setattr(cluster, "submit_ready", lambda *a, **kw: [])
+        with TestClient(create(str(web), project_dir=p.root)) as http:
+            body = dict(type="Class2D", inputs=inputs, settings=settings, lane=dict(name="hpc-gpu"))
+            result = http.post("/api/project/new", json=body)
+            assert result.status_code == 200, result.text
+            ref = result.json()["job"]
+    else:
+        pytest.importorskip("mcp")
+        from celeris import mcp_server as mcp
+        monkeypatch.setattr(mcp, "_p", lambda: p)
+        monkeypatch.setattr(cluster, "submit_ready", lambda *a, **kw: [])
+        monkeypatch.setattr(mcp, "_background_job", lambda *a: pytest.fail("bypassed the queue"))
+        result = (mcp.new_job("Class2D", inputs, settings, lane="hpc-gpu") if client == "mcp"
+                  else mcp.classify_job(ex.name, settings=settings))
+        ref = json.loads(result)["job"]
+    j = p.job(ref)
+    assert j.params["stream"] and j.params.get("live") and j.params["live_step"] == 321
+    assert j.params["n_classes"] == 7 and L.load(p)["stages"]["class2d"]["job"] == j.id
+    assert (cluster.lane_of(j) or {}).get("name") == (None if client == "classify" else "hpc-gpu")
+    assert scheduler.next_job(p, where="local" if client == "classify" else "cluster").id == j.id
+
+
+def test_live_2d_new_defaults(login_node):
+    from test_live_previews import _node
+    p, ex = login_node
+    row = next(s for s in L.status(p)["stages"] if s["stage"] == "class2d")
+    _node("""
+const assert = require('node:assert/strict');
+let liveReturn, liveTemplate, shown;
+function jobForm(type, params, edit) { shown = {type, params, edit}; }
+const s = %s, sel = {dataset:{s:'class2d'}, value:'+new'}, jobs = [];
+const document = {querySelectorAll:k => k === '.lv-job' ? [sel] : []};
+wire({stages:[s]}); sel.onchange();
+assert.equal(shown.params.stream, true);
+assert.equal(shown.params.particles, %d);
+assert.equal(shown.params.lane.name, 'hpc-gpu');
+""" % (json.dumps(row), ex.id))
+
+
+def test_cluster_stream_keeps_first_round_and_a_new_one_replaces_it(login_node, monkeypatch):
+    from celeris import api
+    p, ex = login_node
+    L.set_stage(p, "class2d", state="running", options=dict(min_first=100, first_after_s=180))
+    monkeypatch.setattr(L, "_quiet_s", lambda *args: 200)
+    a = api.Project.from_store(p)
+    c = a.queue("Class2D", particles=ex.id, stream=True, lane="hpc-gpu")
+    assert p.job(c.id).params["live_min"] == 120
+    monkeypatch.setattr(L, "_quiet_s", lambda *args: 0)
+    L._t_class2d(L._Tick(p, None))
+    assert p.job(c.id).params["live_min"] == 120
+    c2 = a.queue("Class2D", particles=ex.id, stream=True, lane="hpc-gpu")       # (⚙ on the 2D card: a new stream)
+    assert L.load(p)["stages"]["class2d"]["job"] == c2.id and p.job(c2.id).params.get("live")
+    old = p.job(c.id)                                     # the former one retired once the new one was made
+    assert old.status == "cancelled" and old.params.get("live_replaced")
+
+
+@pytest.mark.parametrize("host", ["gpu", "short", "cpu", "mismatch"])
+def test_first_2d_only_falls_back_to_compatible_long_lane(login_node, monkeypatch, host):
+    p, ex = login_node
+    if host == "gpu":
+        monkeypatch.setattr(scheduler, "queue_gpus", lambda: [0])
+    elif host in ("short", "cpu"):
+        lanes.save(p, _lane(name="hpc-gpu", live_long=host != "short", gpus=int(host != "cpu"), setup=""))
+    else:
+        old = p.new_job("MaskCreate", {}, [])
+        p.set_params(old, lane=dict(name="hpc-gpu"), run_code=dict(commit="0"*40, path="/other"))
+        assert cluster.lane_code_problem(p, "hpc-gpu")
+    L.set_stage(p, "class2d", state="running", options=dict(min_particles=10))
+    L._t_class2d(L._Tick(p, None))
+    j = L._Tick(p, None).job("class2d")
+    assert not cluster.lane_of(j) and j.params["live"] and j.params["particles"] == ex.id
+    if host != "gpu":
+        assert scheduler.claim_job(p, j, []) is None
+        assert p.summary_of(j)["gpu_wait"] == "this machine has no GPU: choose a cluster lane under Run on"
+
+
+def _dash_postback(answer):
+    """The job form's step after /api/project/new on a Live 2D form (dash.js), with the server's real answer: what it
+    posts to /api/project/session (None: nothing)."""
+    import subprocess
+    from pathlib import Path
+    from test_live_previews import _node  # noqa: F401 - (skips without node)
+    js = Path(L.__file__).with_name("web").joinpath("dash.js").read_text(encoding="utf-8")
+    snippet = js[js.index("if (liveReturn) {", js.index("if (!edit && window.CelerisDrafts) CelerisDrafts.done()")):]
+    snippet = snippet[:snippet.index("await load(); return livePage(lr);")]
+    src = """let liveReturn = "class2d", stage, sent = null;
+const d = %s, api = async (url, body) => {sent = body};
+(async () => {
+%s
+}
+console.log(JSON.stringify(sent));
+})();""" % (json.dumps(answer), snippet)
+    return json.loads(subprocess.run([_node_bin(), "-"], input=src, text=True, capture_output=True, check=True).stdout)
+
+
+@pytest.mark.parametrize("case", ["stream", "regular", "each"])
+def test_live_form_answer_keeps_the_stage_it_made(login_node, monkeypatch, tmp_path, case):
+    """A Live 2D form on the running Live extraction: the server gives a requested stream the stage (one job per input
+    too: the one on the extraction) and says so; the page assigns nothing after it, so a regular job is never made the
+    stage's stream and the stream is never replaced by its sibling."""
+    from test_job_each import _client, _post
+    p, ex = login_node
+    monkeypatch.setattr(cluster, "submit_ready", lambda *a, **kw: [])
+    monkeypatch.setattr(scheduler, "claim_job", lambda *a, **kw: None)
+    project = {"prj": p}
+    http = _client(project, tmp_path)
+    sel = p.select(ex, L._extracted_uids(p, ex))
+    body = dict(type="Class2D", inputs=dict(particles=ex.id), settings=dict(stream=case != "regular"),
+                lane=dict(name="hpc-gpu"))
+    if case == "each":
+        body.update(inputs=dict(particles=[str(sel.id), str(ex.id)]), each=True)
+    r = _post(http, project, "/api/project/new", body)
+    assert r.status_code == 200, r.text
+    answer = r.json()
+    assert answer.get("live_extract") and _dash_postback(answer) is None
+    made = [p.job(x) for x in answer.get("jobs") or [answer["job"]]]
+    on_ex = next(j for j in made if j.params["particles"] == ex.id)
+    L._t_class2d(L._Tick(p, None))
+    stage = L.load(p)["stages"]["class2d"]["job"]
+    if case == "regular":
+        assert stage != on_ex.id and not p.job(on_ex).params.get("live") and not p.job(on_ex).params["stream"]
+    else:
+        assert stage == on_ex.id and p.job(on_ex).params.get("live") and p.job(on_ex).status == "queued"
+        assert all(not p.job(j).params.get("live") for j in made if j.id != on_ex.id)
+
+
+def test_unchecked_stream_waits_for_its_extraction(login_node):
+    """Streaming unchecked on the job page of a stream the stage no longer holds: a regular job, after the extraction."""
+    from celeris import api
+    p, ex = login_node
+    c = api.Project.from_store(p).queue("Class2D", particles=ex.id, stream=True, lane="hpc-gpu")
+    assert p.job(c.id).params.get("live")
+    L.set_stage(p, "class2d", job="")
+    saved = scheduler.edit_job(p, c.id, settings=dict(stream=False))
+    assert scheduler.next_job(p, where="cluster") is None, saved.params
+    p.set_status(ex, "finished")
+    assert scheduler.next_job(p, where="cluster").id == c.id
+
+
+def test_no_gpu_here_is_said_only_with_cluster_lanes(login_node, tmp_path, monkeypatch):
+    """The queue's and the machine's answers carry no_gpu (an empty pool with cluster lanes); the GPU picker and the
+    Live header say that GPU jobs wait. Without the flag both read as before."""
+    import subprocess
+    from pathlib import Path
+    from test_job_each import _client
+    from test_live_previews import _node  # noqa: F401 - (skips without node)
+    p, _ = login_node
+    project = {"prj": p}
+    http = _client(project, tmp_path)
+    hdr = {"X-Celeris-Project": p.root}
+    assert http.get("/api/project/machine", headers=hdr).json().get("no_gpu")
+    assert http.get("/api/project/queue", headers=hdr).json().get("no_gpu")
+    web = Path(L.__file__).with_name("web")
+    pick = (web / "gpupick.js").read_text().replace("window.CelerisGpuPick = {html,", "window.CelerisGpuPick = {render, html,")
+    live = (web / "live.js").read_text()
+    header = live[live.index("liveHtml($('#lgpu')"):live.index("if ($('#lyield'))")]
+    out = subprocess.run([_node_bin(), "-"], text=True, capture_output=True, check=True, input="const window = {};\n" + pick + """
+for (const m of [{kind:'cpu', gpus:[], no_gpu:true}, {kind:'cpu', gpus:[]}]) {
+  const box = {dataset: {multi:'1'}};
+  window.CelerisGpuPick.render(box, {value:'auto'}, m);
+  console.log(box.innerHTML);
+}
+const sta = false, d = {}, share = 0, $ = String, esc = String;
+function liveHtml(id, html) { console.log(html.split('·')[0].trim()); }
+for (const q of [{n_gpus:0, no_gpu:true}, {n_gpus:2}]) {""" + header + "}").stdout.splitlines()
+    assert "will wait" in out[0] and "the job runs on the CPU" in out[1]
+    assert out[2] == "No GPU here" and out[3] == "2 GPUs"
+
+
+def test_without_user_lanes_live_forms_are_as_before(tmp_path, monkeypatch):
+    """No cluster lanes in the user's lanes.yaml: no form prefill, no stream assignment, no new answers, the template
+    request as before - the Live 2D additions are off."""
+    import subprocess
+    from pathlib import Path
+    from celeris import api
+    from test_job_each import _client, _post
+    from test_live_control import _session as collected
+    from test_live_previews import _node  # noqa: F401 - (skips without node)
+    p, _, _, _, ex, _ = collected(tmp_path)
+    p.set_status(ex, "running")
+    assert not lanes.user_clusters()
+    assert all("form" not in s for s in L.status(p)["stages"])
+    c = api.Project.from_store(p).queue("Class2D", particles=ex.id, stream=True)
+    assert not p.job(c.id).params.get("live") and L.load(p)["stages"]["class2d"]["job"] != c.id
+    project = {"prj": p}
+    http = _client(project, tmp_path)
+    r = _post(http, project, "/api/project/new", dict(type="Class2D", inputs=dict(particles=ex.id),
+                                                       settings=dict(stream=True)))
+    assert r.status_code == 200 and "live_extract" not in r.json()
+    assert "no_gpu" not in http.get("/api/project/queue", headers={"X-Celeris-Project": p.root}).json()
+    web = Path(L.__file__).with_name("web")
+    out = subprocess.run([_node_bin(), "-"], text=True, capture_output=True, check=True, input=(web / "live.js").read_text() + """
+let liveReturn, liveTemplate;
+console.log(JSON.stringify(liveTemplateRequest('class2d', {stream: true, n_classes: 9}, {name: 'x'})));""").stdout
+    assert json.loads(out) == {"stage": "class2d", "options": {"settings": {"stream": True, "n_classes": 9}}}
+
+
+@pytest.fixture
+def gpu_host(tmp_path, monkeypatch):
+    """A Live session on a GPU workstation whose user has one cluster lane (hpc-gpu, live_long) in lanes.yaml; the
+    extract stage's job runs live; the dashboard's queue starts nothing."""
+    from test_live_control import _session as collected
+    p, _, _, _, ex, _ = collected(tmp_path)
+    lanes.save(None, dict(name="hpc-gpu", kind="lsf", queue="gpu", gpus=1, cpus=1, mem_gb=2, time="00:30:00",
+                          live_long=True, setup="", python=sys.executable))
+    assert lanes.user_clusters()
+    monkeypatch.setattr(scheduler, "queue_gpus", lambda: [0])
+    monkeypatch.setattr(cluster, "submit_ready", lambda *a, **kw: [])
+    monkeypatch.setattr(scheduler, "claim_job", lambda *a, **kw: None)
+    p.set_params(ex, live=True)
+    p.set_status(ex, "running")
+    return p, p.job(ex.id)
+
+
+def _form_row(p, stage):
+    return next(s for s in L.status(p)["stages"] if s["stage"] == stage)
+
+
+@pytest.fixture
+def sleeper():
+    """Real processes a local job's run_pid can name (scheduler.stop signals them)."""
+    import subprocess
+    procs = []
+
+    def make():
+        procs.append(subprocess.Popen(["sleep", "600"], start_new_session=True))
+        return procs[-1]
+    yield make
+    for pr in procs:
+        try:
+            pr.kill()
+            pr.wait(5)
+        except Exception:
+            pass
+
+
+def _running_2d(p, ex, lane, sleeper=None, chain_with=None):
+    """The stage's continuous 2D job, running: on this machine (a real process) or on the cluster lane (cluster job
+    4242; chain_with: in one submission headed by that job)."""
+    import socket
+    L.set_stage(p, "class2d", state="running", options=dict(min_particles=10, lane=lane))
+    L._t_class2d(L._Tick(p, None))
+    old = L._Tick(p, None).job("class2d")
+    assert old is not None and old.params.get("live") and old.params.get("stream")
+    p.set_status(old, "running")
+    if lane == "local":
+        p.update_params(p.job(old.id), run_pid=sleeper().pid, run_host=socket.gethostname())
+    else:
+        head = chain_with if chain_with is not None else old
+        group = [chain_with, old] if chain_with is not None else [old]
+        for j in group:
+            p.update_params(p.job(j.id), run_device="cluster", cluster_id="4242", cluster_lane="hpc-gpu",
+                            cluster_head=head.id, cluster_chain=[g.id for g in group], lane=dict(name="hpc-gpu"))
+    return p.job(old.id)
+
+
+def _2d_at_work(p, ex):
+    return [j.name for j in (p.job(int(i)) for i, t, st in p.jobs()[["id", "type", "status"]].itertuples(index=False)
+                             if t == "Class2D" and st in ("queued", "running", "waiting"))
+            if j.params.get("live") and int(j.params.get("particles") or 0) == ex.id]
+
+
+@pytest.mark.parametrize("lane", ["local", "hpc-gpu"])
+def test_live_gear_on_the_running_2d_job_replaces_it(gpu_host, tmp_path, monkeypatch, sleeper, lane):
+    """⚙ on the 2D card while its continuous job runs: the form (stream ticked) makes a new continuous job that takes
+    the stage, and the running one is stopped - its process here, its cluster job there - on This machine (as before)
+    and on the cluster lane."""
+    from test_job_each import _client, _post
+    p, ex = gpu_host
+    killed = []
+    monkeypatch.setattr(lanes, "cancel", lambda lane_, cid: killed.append(cid) or "")
+    old = _running_2d(p, ex, lane, sleeper=sleeper)
+    pid = old.params.get("run_pid")
+    project = {"prj": p}
+    http = _client(project, tmp_path)
+    r = _post(http, project, "/api/project/new", dict(type="Class2D", inputs=dict(particles=ex.id),
+                                                       settings=dict(stream=True, n_classes=9),
+                                                       lane=None if lane == "local" else dict(name=lane)))
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d.get("live_extract")                         # (the server gave it the stage: the page assigns nothing)
+    L._t_class2d(L._Tick(p, None))
+    new = L._Tick(p, None).job("class2d")
+    assert new.name == d["job"] and new.params.get("live") and new.params.get("stream")
+    assert new.params["n_classes"] == 9
+    assert (cluster.lane_of(new) or {}).get("name") == (None if lane == "local" else lane)
+    o = p.job(old.id)
+    assert o.params.get("live_replaced") and o.status == "cancelled"     # (stopped as the session's own replacement)
+    if lane == "local":
+        for _ in range(100):                              # (SIGTERM to its process group)
+            if not os.path.exists(f"/proc/{pid}") or open(f"/proc/{pid}/stat").read().split()[2] == "Z":
+                break
+            time.sleep(0.05)
+        else:
+            pytest.fail("the replaced job's process still runs")
+    else:
+        assert killed == ["4242"]
+    assert _2d_at_work(p, ex) == [new.name]
+
+
+def test_2d_gear_before_the_extraction_runs_saves_the_template(gpu_host):
+    """⚙ on the 2D card while the extract stage's job is still queued and the 2D stage has no job: the form is the
+    stage's template (its settings become the first continuous job's), as before; once the extraction runs, that job is
+    continuous on the stage's cluster lane."""
+    import subprocess
+    from pathlib import Path
+    from test_live_previews import _node  # noqa: F401 - (skips without node)
+    p, ex = gpu_host
+    p.set_status(ex, "queued")
+    L.set_stage(p, "class2d", state="running", options=dict(min_particles=10, lane="hpc-gpu"))
+    row = _form_row(p, "class2d")
+    assert "particles" not in row["form"] and row["form"]["stream"] is True
+    src = (Path(L.__file__).with_name("web") / "live.js").read_text(encoding="utf-8") + """
+let liveReturn, liveTemplate, shown;
+function jobForm(type, params, edit) { shown = {type, params, edit}; }
+const s = %s, btn = {dataset: {cfg: 'class2d'}};
+const document = {querySelectorAll: k => k === '[data-cfg]' ? [btn] : []};
+wire({stages: [s]});
+btn.onclick().then(() => console.log(JSON.stringify({liveTemplate})));""" % json.dumps(row)
+    out = subprocess.run([_node_bin(), "-"], input=src, text=True, capture_output=True, check=True).stdout
+    assert json.loads(out.strip().splitlines()[-1])["liveTemplate"] is True
+    # the template's save (live.js liveTemplateRequest -> /api/project/session = set_stage; called here: the endpoint
+    # wakes the dashboard's own Live tick, which would race this test's tick)
+    L.set_stage(p, "class2d", options=dict(settings=dict(n_classes=9), continuous=True))
+    p.set_status(ex, "running")
+    assert _form_row(p, "class2d")["form"]["particles"] == ex.id
+    L._t_class2d(L._Tick(p, None))
+    j = L._Tick(p, None).job("class2d")
+    assert j.params.get("live") and j.params["n_classes"] == 9 and cluster.lane_of(j)["name"] == "hpc-gpu"
+
+
+def test_reconstruct_card_lane_change_applies_to_next_round(tmp_path, monkeypatch):
+    """Template route: a lane chosen on the Reconstruct card after the first round places the next round there."""
+    from test_live_2dtm import _route, _tick
+    from test_live_audit import _session
+    monkeypatch.setattr(cluster, "submit_ready", lambda *a, **kw: [])
+    monkeypatch.setattr(scheduler, "claim_job", lambda *a, **kw: None)
+    p, mc, pk, ex = _session(tmp_path, monkeypatch)
+    lanes.save(None, dict(name="hpc-gpu", kind="lsf", queue="gpu", gpus=1, cpus=1, mem_gb=2, time="00:30:00",
+                          live_long=True, setup="", python=sys.executable))
+    assert lanes.user_clusters()
+    n = _route(p, pk, ex, monkeypatch)
+    L.set_stage(p, "refine", state="stopped")
+    rec = _tick(p).job("reconstruct")
+    assert cluster.lane_of(rec) is None
+    p.set_status(rec, "finished", dict(particles=81, resolution_a=6.))
+    L.set_stage(p, "reconstruct", options=dict(lane="hpc-gpu"))     # the card's Runs on
+    n[0] += 100
+    rec2 = _tick(p).job("reconstruct")
+    assert rec2.id != rec.id and (cluster.lane_of(rec2) or {}).get("name") == "hpc-gpu"
+
+
+def test_2d_form_prefill_on_a_batch_lane_leaves_stream_off(gpu_host, tmp_path):
+    """The 2D stage on a lane with live_long off runs batch rounds: its form does not tick "Run while extraction is
+    going", and the prefilled form is accepted."""
+    from test_job_each import _client, _post
+    p, ex = gpu_host
+    lanes.save(None, dict(name="batch", kind="lsf", queue="gpu", gpus=1, cpus=1, mem_gb=2, time="00:30:00",
+                          live_long=False, setup="", python=sys.executable))
+    L.set_stage(p, "class2d", state="running", options=dict(min_particles=10 ** 6, lane="batch"))
+    form = _form_row(p, "class2d")["form"]
+    assert form["stream"] is False and form["particles"] == ex.id
+    project = {"prj": p}
+    http = _client(project, tmp_path)
+    r = _post(http, project, "/api/project/new", dict(type="Class2D", inputs=dict(particles=form["particles"]),
+                                                       settings=dict(stream=form["stream"]), lane=form["lane"]))
+    assert r.status_code == 200, r.text
+
+
+def test_class2d_edit_form_draws_no_takeover_note():
+    """With a user lane a new Class2D form on the running Live extraction says that it takes over the 2D stage; a
+    settings edit does not take the stage (the edit path is the ordinary one), so its form draws no such note."""
+    import subprocess
+    from pathlib import Path
+    from test_live_previews import _node  # noqa: F401 - (skips without node)
+    dash = (Path(L.__file__).with_name("web") / "dash.js").read_text(encoding="utf-8")
+    cond = next(ln for ln in dash.splitlines() if "fwslot" in ln and "FOLLOWS[type]" in ln)
+    cond = cond[cond.index("${") + 2:cond.index(" ? '<div id=\"fwslot\"")]
+    ff = dash[dash.index("function followForm("):dash.index("const followValue =")]
+    out = []
+    for edit in ("null", "'009_class2d'"):
+        src = ff + """
+const FOLLOWS = {}, LANES = {lanes: [{name: 'hpc-gpu', scope: 'user'}]}, esc = String;
+const jobs = [{id: 4, type: 'Extract', live_stage: true, status: 'running'}];
+const el = {fwslot: {innerHTML: ''}, in_particles: {value: '4', addEventListener() {}},
+            f_stream: {checked: true, addEventListener() {}}};
+const $ = q => el[q.slice(1)];
+const type = 'Class2D', edit = %s, stage = undefined;
+if (%s) followForm(type, {});
+console.log(JSON.stringify(el.fwslot.innerHTML));""" % (edit, cond)
+        out.append(json.loads(subprocess.run([_node_bin(), "-"], input=src, text=True, capture_output=True,
+                                             check=True).stdout))
+    assert "takes over the 2D stage" in out[0] and out[1] == ""
+
+
+# ---------------------------------------------------------------------------------- the replaced 2D job's stop
+def test_replaced_2d_job_is_stopped_by_the_tick_when_its_stop_never_ran(gpu_host, monkeypatch):
+    """The old job is marked live_replaced in the transaction that gives the new job the stage; when the dashboard ends
+    before the stop that follows the commit (a crash, an OOM kill, during a slow bkill), the next tick stops it: never
+    two live 2D jobs on the extraction."""
+    from celeris import api
+    p, ex = gpu_host
+    old = _running_2d(p, ex, "hpc-gpu")
+    real = L._retire
+    monkeypatch.setattr(L, "_retire", lambda *a, **kw: None)           # (the process ended before the stop)
+    new = api.Project.from_store(p).queue("Class2D", particles=ex.id, stream=True, n_classes=9, lane="hpc-gpu")
+    monkeypatch.setattr(L, "_retire", real)
+    L._retiring.clear()                                                # (the dashboard started again)
+    assert p.job(old.id).params.get("live_replaced") and p.job(old.id).status == "running"
+    assert sorted(_2d_at_work(p, ex)) == sorted([old.name, new.name])
+    killed = []
+    monkeypatch.setattr(lanes, "cancel", lambda lane_, cid: killed.append(cid) or "")
+    t = L._Tick(p, None)
+    L._t_class2d(t)
+    t.flush()
+    assert killed == ["4242"] and p.job(old.id).status == "cancelled"
+    assert _2d_at_work(p, ex) == [new.name]
+    assert any(f"{old.name} (replaced) stopped" in e["text"] for e in L.load(p)["events"])
+
+
+def test_replaced_2d_cluster_cancel_holds_neither_queue_nor_session(gpu_host, monkeypatch):
+    """The bkill / scancel of the replaced job runs after the queue's HOLD and the live.json lock are released (it may
+    take minutes on a slow lane), with the new job committed and holding the stage."""
+    import threading
+    from celeris import api
+    p, ex = gpu_host
+    _running_2d(p, ex, "hpc-gpu")
+    seen = {}
+
+    def probe(lock, key):
+        got = lock.acquire(timeout=0.1)
+        if got:
+            lock.release()
+        seen[key] = got
+
+    def cancel(lane_, cid):
+        for lock, key in ((scheduler.HOLD, "hold"), (L._lock, "session")):
+            th = threading.Thread(target=probe, args=(lock, key))
+            th.start()
+            th.join()
+        seen["stage"] = L.load(p)["stages"]["class2d"]["job"]
+        return ""
+    monkeypatch.setattr(lanes, "cancel", cancel)
+    new = api.Project.from_store(p).queue("Class2D", particles=ex.id, stream=True, lane="hpc-gpu")
+    assert seen == dict(hold=True, session=True, stage=new.id)
+
+
+def test_failed_cluster_cancel_is_said_and_retried(gpu_host, monkeypatch):
+    """bkill fails: the Live card's events and the old job's page say so (the cluster job to cancel by hand), the job
+    stays marked replaced, and the tick tries again - once it stops, the warning goes."""
+    from celeris import api
+    p, ex = gpu_host
+    old = _running_2d(p, ex, "hpc-gpu")
+
+    def refuse(lane_, cid):
+        raise lanes.LaneError(f"the cluster did not cancel job {cid}: no answer within 60 s")
+    monkeypatch.setattr(lanes, "cancel", refuse)
+    new = api.Project.from_store(p).queue("Class2D", particles=ex.id, stream=True, lane="hpc-gpu")
+    assert L.load(p)["stages"]["class2d"]["job"] == new.id
+    o = p.job(old.id)
+    assert o.status == "running" and o.params.get("live_replaced")
+    said = [e["text"] for e in L.load(p)["events"] if old.name in e["text"]]
+    assert said and "could not be stopped" in said[0] and "cancel cluster job 4242 on hpc-gpu" in said[0]
+    assert any(w.startswith(L.STOP_WARNING) and "4242" in w for w in p.summary_of(o)["warnings"])
+    t = L._Tick(p, None)                                    # (too soon: the sweep waits RETIRE_RETRY_S)
+    L._t_class2d(t)
+    assert p.job(old.id).status == "running"
+    monkeypatch.setattr(L, "RETIRE_RETRY_S", 0.0)
+    L._t_class2d(L._Tick(p, None))                          # (fails again, same reason: not said twice)
+    assert sum(old.name in e["text"] for e in L.load(p)["events"]) == 1
+    monkeypatch.setattr(lanes, "cancel", lambda lane_, cid: "")
+    t = L._Tick(p, None)
+    L._t_class2d(t)
+    t.flush()
+    o = p.job(old.id)
+    assert o.status == "cancelled"
+    assert not any(str(w).startswith(L.STOP_WARNING) for w in p.summary_of(o).get("warnings") or [])
+    assert _2d_at_work(p, ex) == [new.name]
+
+
+@pytest.mark.parametrize("via", ["form", "page"])
+def test_2d_job_sharing_a_submission_with_the_extraction_is_not_replaced(gpu_host, monkeypatch, via):
+    """The continuous 2D job went in one cluster submission with the Live Extract (lane chain): cancelling it would end
+    the extraction too, so the replacement is refused and says why (⚙ form and the page's stage choice alike); the
+    Extract, the 2D job and the stage stay as they were."""
+    from celeris import api
+    p, ex = gpu_host
+    old = _running_2d(p, ex, "hpc-gpu", chain_with=ex)
+    monkeypatch.setattr(lanes, "cancel", lambda lane_, cid: pytest.fail("the submission was cancelled"))
+    a = api.Project.from_store(p)
+    with pytest.raises(ValueError, match="one cluster submission .4242. with " + ex.name):
+        if via == "form":
+            a.queue("Class2D", particles=ex.id, stream=True, lane="hpc-gpu")
+        else:
+            other = a.queue("Class2D", particles=ex.id, n_classes=9)
+            L.set_stage(p, "class2d", job=other.id)
+    assert p.job(ex.id).status == "running" and p.job(old.id).status == "running"
+    assert not p.job(old.id).params.get("live_replaced")
+    assert L.load(p)["stages"]["class2d"]["job"] == old.id
+
+
+def test_without_user_lanes_the_tick_leaves_a_replaced_2d_job_as_before(tmp_path, monkeypatch):
+    """No user lanes.yaml: the sweep is off - a replaced live 2D job still running is the tick's no business (main)."""
+    from test_live_control import _session as collected
+    p, _, _, _, ex, _ = collected(tmp_path)
+    assert not lanes.user_clusters()
+    p.set_params(ex, live=True)
+    p.set_status(ex, "running")
+    monkeypatch.setattr(scheduler, "claim_job", lambda *a, **kw: None)
+    L.set_stage(p, "class2d", state="running", options=dict(min_particles=10))
+    L._t_class2d(L._Tick(p, None))
+    old = L._Tick(p, None).job("class2d")
+    p.set_status(old, "running")
+    p.set_params(p.job(old.id), live_replaced=True, run_device="cluster", cluster_id="4242", cluster_lane="x")
+    L.set_stage(p, "class2d", job="")
+    d = L.load(p)
+    d["stages"]["class2d"]["retired"] = [old.id]                       # (as a replacement with lanes lists it)
+    L.save(p, d)
+    monkeypatch.setattr(lanes, "cancel", lambda lane_, cid: pytest.fail("stopped without user lanes"))
+    L._t_class2d(L._Tick(p, None))
+    assert p.job(old.id).status == "running"
+
+
+# ---------------------------------------------------------------------------------- the sweep and the refusal
+def _gear(p, ex, n_classes=9):
+    """⚙ on the 2D card: the form (stream ticked, Run on = hpc-gpu) saved (queue_user_job -> stream_stage)."""
+    from celeris import api
+    return p.job(api.Project.from_store(p).queue("Class2D", particles=ex.id, stream=True, n_classes=n_classes,
+                                                  lane="hpc-gpu").id)
+
+
+def _no_answer(lane_, cid):
+    raise lanes.LaneError(f"the cluster did not cancel job {cid}: no answer within 60 s")
+
+
+def _tick_2d(p):
+    t = L._Tick(p, None)
+    try:
+        L._t_class2d(t)
+    except L._Halted:
+        pass
+    t.flush()
+    return t
+
+
+def _stop_warned(p, j):
+    return any(str(w).startswith(L.STOP_WARNING) for w in p.summary_of(p.job(j.id)).get("warnings") or [])
+
+
+def _at_once(monkeypatch):
+    monkeypatch.setattr(L, "RETIRE_RETRY_S", 0.0)
+    monkeypatch.setattr(L, "RETIRE_BUSY_S", 0.0)
+
+
+def test_a_job_replaced_again_after_the_ticks_read_stays_listed(gpu_host, monkeypatch):
+    """A tick read live.json while A was the stage's job (chosen again after a failed stop); ⚙ replaced A once more
+    (its bkill failing again) before that tick's sweep: the sweep decides on the file and catalog read under its lock,
+    so A stays listed and a later tick stops it - one live 2D job."""
+    p, ex = gpu_host
+    a = _running_2d(p, ex, "hpc-gpu")
+    monkeypatch.setattr(lanes, "cancel", _no_answer)
+    _gear(p, ex)                                                     # B: A not stopped (listed, marked)
+    L.set_stage(p, "class2d", job=a.id)                              # A chosen again (B cancelled)
+    stale = L._Tick(p, None)                                         # (a tick reads live.json: stage A)
+    c = _gear(p, ex)                                                 # A replaced again, bkill fails again
+    L._sweep_replaced(stale)                                         # (the stale tick reaches its 2D step)
+    assert a.id in L.load(p)["stages"]["class2d"]["retired"]
+    monkeypatch.setattr(lanes, "cancel", lambda lane_, cid: "")
+    _at_once(monkeypatch)
+    for _ in range(2):
+        _tick_2d(p)
+    assert p.job(a.id).status == "cancelled" and _2d_at_work(p, ex) == [c.name]
+
+
+def test_a_refused_stage_choice_keeps_the_replaced_job_marked(gpu_host, monkeypatch):
+    """Choosing the replaced A on the Live page while the stage's job B shares a cluster submission with the Extract is
+    refused before anything is written: A keeps its mark and the sweep still stops it (its own submission only)."""
+    p, ex = gpu_host
+    a = _running_2d(p, ex, "hpc-gpu")
+    monkeypatch.setattr(lanes, "cancel", _no_answer)
+    b = _gear(p, ex)
+    p.set_status(b, "running")                                       # B went in one submission with the Extract
+    for j in (ex, b):
+        p.update_params(p.job(j.id), run_device="cluster", cluster_id="4343", cluster_lane="hpc-gpu",
+                        cluster_head=ex.id, cluster_chain=[ex.id, b.id], lane=dict(name="hpc-gpu"))
+    with pytest.raises(ValueError, match="one cluster submission .4343."):
+        L.set_stage(p, "class2d", job=a.id)
+    assert L.load(p)["stages"]["class2d"]["job"] == b.id and p.job(a.id).params.get("live_replaced")
+    cancelled = []
+    monkeypatch.setattr(lanes, "cancel", lambda lane_, cid: cancelled.append(cid) or "")
+    _at_once(monkeypatch)
+    _tick_2d(p)
+    assert cancelled == ["4242"] and p.job(a.id).status == "cancelled" and p.job(ex.id).status == "running"
+
+
+def test_a_job_chosen_during_the_sweeps_bkill_is_not_marked_stopped(gpu_host, monkeypatch):
+    """The sweep retries A's stop; during its bkill the user chooses A again. A is not marked cancelled / stopped by the
+    user (the stage is not paused), and the card says plainly that its cluster job was cancelled before the choice. A
+    job chosen again before the sweep's stop is not stopped at all."""
+    p, ex = gpu_host
+    a = _running_2d(p, ex, "hpc-gpu")
+    monkeypatch.setattr(lanes, "cancel", _no_answer)
+    _gear(p, ex)
+    _at_once(monkeypatch)
+
+    def cancel(lane_, cid):
+        if cid == "4242":
+            L.set_stage(p, "class2d", job=a.id)                      # the user keeps A, during the sweep's bkill
+        return ""
+    monkeypatch.setattr(lanes, "cancel", cancel)
+    _tick_2d(p)
+    o = p.job(a.id)
+    assert L.load(p)["stages"]["class2d"]["job"] == a.id
+    assert o.status == "running" and not o.params.get("live_replaced") and not o.params.get("cluster_error")
+    assert L.load(p)["stages"]["class2d"]["state"] == "running"
+    said = [e["text"] for e in L.load(p)["events"] if "chosen again while the session was stopping it" in e["text"]]
+    assert said and "4242" in said[0] and not _stop_warned(p, a)
+    # chosen again before the stop: nothing cancelled
+    monkeypatch.setattr(lanes, "cancel", _no_answer)
+    b = _gear(p, ex)
+    L.set_stage(p, "class2d", job=a.id)
+    monkeypatch.setattr(lanes, "cancel", lambda lane_, cid: pytest.fail(f"{cid} cancelled"))
+    assert L._stop_replaced(p, a.id, check=True) is None and p.job(a.id).status == "running"
+    assert p.job(b.id).status == "cancelled"
+
+
+@pytest.mark.parametrize("how", ["chosen_again", "ended"])
+def test_the_stop_warning_goes_when_the_job_leaves_the_list(gpu_host, monkeypatch, how):
+    """A failed stop's warning on the old job's page goes when the job leaves the sweep's list any way: chosen again
+    on the Live page, or ended on its own (wall time, a bkill by hand)."""
+    p, ex = gpu_host
+    a = _running_2d(p, ex, "hpc-gpu")
+    monkeypatch.setattr(lanes, "cancel", _no_answer)
+    _gear(p, ex)
+    assert _stop_warned(p, a)
+    monkeypatch.setattr(lanes, "cancel", lambda lane_, cid: "")
+    if how == "chosen_again":
+        L.set_stage(p, "class2d", job=a.id)
+    else:
+        p.set_status(p.job(a.id), "cancelled", dict(p.summary_of(p.job(a.id)), error="cancelled"))
+    _at_once(monkeypatch)
+    _tick_2d(p)
+    assert a.id not in (L.load(p)["stages"]["class2d"].get("retired") or []) and not _stop_warned(p, a)
+
+
+def test_an_error_of_the_sweep_does_not_fail_the_2d_step(gpu_host, monkeypatch):
+    """An error the sweep does not expect is said once on the Live card; the 2D step goes on (its first job made)."""
+    p, ex = gpu_host
+
+    def boom(t):
+        raise OSError("disk full")
+    monkeypatch.setattr(L, "_sweep_replaced", boom)
+    L.set_stage(p, "class2d", state="running", options=dict(min_particles=10, lane="hpc-gpu"))
+    for _ in range(2):
+        _tick_2d(p)
+    assert L._Tick(p, None).job("class2d") is not None
+    said = [e["text"] for e in L.load(p)["events"] if "the stop of replaced 2D jobs failed" in e["text"]]
+    assert len(said) == 1 and "disk full" in said[0]
+
+
+def _left_behind(p, ex, c2):
+    """The Extract headed the 2D job's submission 4242, ended there and was submitted again alone (5151)."""
+    p.update_params(p.job(ex.id), cluster_id="5151", cluster_head=ex.id, cluster_chain=[ex.id])
+    return p.job(c2.id)
+
+
+def test_the_refusal_counts_only_the_2d_jobs_own_submission(gpu_host, monkeypatch):
+    """The 2D job is alone in 4242 (its Extract resubmitted as 5151): ⚙ replaces it, cancelling 4242 only."""
+    p, ex = gpu_host
+    c2 = _left_behind(p, ex, _running_2d(p, ex, "hpc-gpu", chain_with=ex))
+    assert L._shares_submission(p, c2) is None
+    cancelled = []
+    monkeypatch.setattr(lanes, "cancel", lambda lane_, cid: cancelled.append(cid) or "")
+    new = _gear(p, ex)
+    assert cancelled == ["4242"] and p.job(ex.id).status == "running"
+    assert p.job(c2.id).status == "cancelled" and L.load(p)["stages"]["class2d"]["job"] == new.id
+
+
+def test_stopping_a_job_left_in_an_old_submission_cancels_that_one(gpu_host, monkeypatch):
+    """cluster.stop of the 2D job left in 4242 cancels 4242 - not its former head's new submission
+    5151, which keeps running with the Extract."""
+    p, ex = gpu_host
+    c2 = _left_behind(p, ex, _running_2d(p, ex, "hpc-gpu", chain_with=ex))
+    cancelled = []
+    monkeypatch.setattr(lanes, "cancel", lambda lane_, cid: cancelled.append(cid) or "")
+    scheduler.stop(p, p.job(c2.id))
+    assert cancelled == ["4242"]
+    assert p.job(ex.id).status == "running" and p.job(c2.id).status == "cancelled"
+
+
+def test_the_refusals_advice_replaces_a_chained_2d_job(gpu_host, monkeypatch):
+    """What the refusal says to do works: stopping the chained 2D job on its page cancels the submission (the Extract
+    stopped with it) and pauses the 2D stage; the session starts the Extract again; once it runs, ⚙ makes the new 2D
+    job and the stage goes on with it."""
+    p, ex = gpu_host
+    c2 = _running_2d(p, ex, "hpc-gpu", chain_with=ex)
+    with pytest.raises(ValueError) as e:
+        _gear(p, ex)
+    assert "stop " + c2.name + " on its page" in str(e.value) and "the stage goes on with it" in str(e.value)
+    monkeypatch.setattr(lanes, "cancel", lambda lane_, cid: "")
+    time.sleep(0.01)
+    scheduler.stop(p, p.job(c2.id))                                   # (its page's Stop)
+    assert p.job(ex.id).status == "cancelled" and "stopped with" in p.summary_of(p.job(ex.id))["error"]
+    L.tick(p, log=lambda *a: None)
+    assert L.load(p)["stages"]["class2d"]["state"] == "paused"
+    assert p.job(ex.id).status in ("queued", "running")              # (started again by the session)
+    p.set_status(p.job(ex.id), "running")                            # (its new submission runs)
+    p.update_params(p.job(ex.id), run_device="cluster", cluster_id="5151", cluster_head=ex.id, cluster_chain=[ex.id])
+    new = _gear(p, ex)
+    st = L.load(p)["stages"]["class2d"]
+    assert st["job"] == new.id and st["state"] == "running"
+    _tick_2d(p)
+    assert not p.job(new.id).params.get("live_paused") and _2d_at_work(p, ex) == [new.name]
+
+
+def _left_in_4242(p, ex, pk, lane="x"):
+    """The Pick was submitted with its head the Extract as 4242; the Extract was submitted again alone as 5151."""
+    for j, cid, chain in ((ex, "5151", [ex.id]), (pk, "4242", [ex.id, pk.id])):
+        p.set_status(p.job(j.id), "running")
+        p.update_params(p.job(j.id), run_device="cluster", cluster_id=cid, cluster_lane=lane, cluster_head=ex.id,
+                        cluster_chain=chain)
+
+
+def test_without_user_lanes_cluster_stop_cancels_the_jobs_own_submission(tmp_path, monkeypatch):
+    """No user lanes.yaml: cluster.stop of a job left in an older submission cancels that submission (4242), not its
+    head's newer one (5151) - the same as with user lanes, for every lane source."""
+    from test_live_control import _session as collected
+    p, _, _, pk, ex, _ = collected(tmp_path)
+    assert not lanes.user_clusters()
+    _left_in_4242(p, ex, pk)
+    cancelled = []
+    monkeypatch.setattr(lanes, "get", lambda project, name: dict(name=name))
+    monkeypatch.setattr(lanes, "cancel", lambda lane_, cid: cancelled.append(cid) or "")
+    cluster.stop(p, p.job(pk.id))
+    assert cancelled == ["4242"]
+    assert p.job(ex.id).status == "running" and p.job(pk.id).status == "cancelled"
+
+
+def test_with_project_json_lanes_cluster_stop_cancels_the_jobs_own_submission(tmp_path, monkeypatch):
+    """A lane only in project.json (no user lanes.yaml): cluster.stop of the job left in 4242 cancels 4242 on that lane;
+    its former head's submission 5151 keeps running."""
+    monkeypatch.setenv("CELERIS_CONFIG_DIR", str(tmp_path / "config"))
+    monkeypatch.delenv("CELERIS_LANES", raising=False)
+    from test_live_control import _session as collected
+    p, _, _, pk, ex, _ = collected(tmp_path)
+    lanes.save(p, _lane(name="ours"), scope="project", approve_=True)
+    assert not lanes.user_clusters() and lanes.load(p)["ours"]["scope"] == "project"
+    _left_in_4242(p, ex, pk, lane="ours")
+    cancelled = []
+    monkeypatch.setattr(lanes, "cancel", lambda lane_, cid: cancelled.append((lane_["name"], lane_["scope"], cid)) or "")
+    cluster.stop(p, p.job(pk.id))
+    assert cancelled == [("ours", "project", "4242")]
+    assert p.job(ex.id).status == "running" and p.job(pk.id).status == "cancelled"
+    assert "4242 cancelled" in p.summary_of(p.job(pk.id))["error"]

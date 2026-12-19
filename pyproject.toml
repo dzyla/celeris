@@ -9,7 +9,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "celeris"
-version = "0.4.2"
+version = "0.4.3"
 description = "Celeris: fast GPU cryo-EM processing, from movies to 2D classes and 3D maps (RELION / cryoSPARC compatible)"
 readme = "README.md"
 # the noncommercial terms of LICENSE section 1 (PolyForm Noncommercial 1.0.0); commercial use needs a licence (LICENSE
@@ -63,5 +63,6 @@ include = ["celeris", "celeris.*"]
 namespaces = true
 
 [tool.setuptools.package-data]
-celeris = ["data/*.json", "web/*.html", "web/*.js", "web/*.json", "web/*.css", "web/*.svg", "web/*.ico", "web/*.png", "web/*.bin", "regions.pt", "restraint_data/*", "licenses/*", "picknet.pt", "denoise.pt", "tomopicknet.pt", "structor_data/*",
-           "_docs/*.md", "_docs/wiki/*.md", "_docs/wiki/figures/*"]   # (_docs: docs/ copied in by scripts/build_dist.py)
+celeris = ["data/*.json", "web/*.html", "web/*.js", "web/*.json", "web/*.css", "web/*.svg", "web/*.ico", "web/*.png", "web/*.bin", "regions.pt", "junknet.pt", "restraint_data/*", "licenses/*", "picknet.pt", "denoise.pt", "tomopicknet.pt", "structor_data/*",
+           "_docs/*.md", "_docs/wiki/*.md", "_docs/wiki/figures/*",
+           "_docs/explain/*.html"]   # (_docs: docs/ copied in by scripts/build_dist.py)

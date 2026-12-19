@@ -51,6 +51,19 @@ class SymExpandSettings:
     seed: int = 0                   # half split for poses without gold-standard halves (a particle's copies share it)
 
 
+def already_expanded(project: Project, job) -> bool:
+    """True when the job's particles are symmetry copies: its particle table has a copy column (written for expanded
+    rows only; all copy 0 is a choice of the first copy), or it is a Select that kept chosen copies (copies.npz) -
+    a SymExpand, a Subtract that expanded, a classification or refinement of copies."""
+    try:
+        j = project.job(job)
+        if j.type == "Select" and j.find("copies.npz"):
+            return True
+        return "copy" in project.table(j, "particles").columns
+    except Exception:                       # noqa: BLE001 - a job without a particle table holds no expansion
+        return False
+
+
 def symexpand_job(project: Project, poses, particles, s: SymExpandSettings, label: str = "") -> Job:
     """poses: the refinement whose poses are expanded (POSE_JOBS); particles: the
     particles (default: that refinement's)."""
@@ -66,6 +79,12 @@ def symexpand_job(project: Project, poses, particles, s: SymExpandSettings, labe
         raise ValueError(f"SymExpand: {sym} has one operator - nothing to expand")
     from .jobinputs import images_of
     p = project.job(particles) if particles not in (None, "", 0) else images_of(project, q)   # (InitialModel: class2d)
+    if already_expanded(project, p):
+        raise ValueError(f"SymExpand: the particles {p.name} are already symmetry-expanded (one row per particle and "
+                         "copy): expand the refinement's poses once, on its own particles")
+    if already_expanded(project, q):
+        raise ValueError(f"SymExpand: the poses {q.name} are already symmetry-expanded (one row per particle and copy): "
+                         "expand the refinement's own poses once")
     ins = [p] + ([q] if q.id != p.id else [])
     tag = f"{sym}" + (f"_cls{'-'.join(str(c) for c in s.classes)}" if s.classes else "")
     return project.new_job("SymExpand", dict(params_of(s), sym=sym, poses=q.id, particles=p.id), ins,
@@ -83,8 +102,11 @@ def run_symexpand(project: Project, job, log=print) -> dict:
     t0 = time.perf_counter()
     pj, qj = project.job(job.params["particles"]), project.job(job.params["poses"])
     tab = project.table(qj, "particles")
-    if "copy" in tab.columns and (np.asarray(tab.read(["copy"])["copy"]) > 0).any():
+    if already_expanded(project, qj):
         raise ValueError(f"{qj.name} is already symmetry-expanded")
+    if already_expanded(project, pj):
+        raise ValueError(f"The particles {pj.name} are already symmetry-expanded (one row per particle and copy): "
+                         "expand the refinement's poses once, on its own particles")
     src, poses, t, half, n_dup, dist = _posed_particles(project, job, pj, qj, tuple(s.classes), log)
     n = src.N
     A0 = ab.euler_to_matrix(torch.as_tensor(poses["rot"]), torch.as_tensor(poses["tilt"]),

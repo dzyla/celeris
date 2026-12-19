@@ -31,6 +31,10 @@ or, for those without a DOI, against the publisher's page.
   Dose weighting by the critical-exposure curve (MotionCtf, TomoMotionCtf, TomoExtract, TomoReconstruct).
 - Rohou A, Grigorieff N (2015) CTFFIND4: Fast and accurate defocus estimation from electron micrographs. *Journal of Structural Biology* 192:216-221. [doi:10.1016/j.jsb.2015.08.008](https://doi.org/10.1016/j.jsb.2015.08.008)<br>
   CTF fit to the tile-averaged power spectrum and the fit-resolution estimate, as CTFFIND4.
+- Danev R, Tegunov D, Baumeister W (2017) Using the Volta phase plate with defocus for cryo-EM single particle analysis. *eLife* 6:e23006. [doi:10.7554/eLife.23006](https://doi.org/10.7554/eLife.23006)<br>
+  Dose-dependent phase shifts and defocus in Volta phase-plate imaging.
+- Schwartz O, Axelrod JJ, Campbell SL, Turnbaugh C, Glaeser RM, Müller H (2019) Laser phase plate for transmission electron microscopy. *Nature Methods* 16:1016-1020. [doi:10.1038/s41592-019-0552-2](https://doi.org/10.1038/s41592-019-0552-2)<br>
+  Electron phase shifts from a focused laser field in phase-contrast imaging.
 - Mindell JA, Grigorieff N (2003) Accurate determination of local defocus and specimen tilt in electron microscopy. *Journal of Structural Biology* 142:334-347. [doi:10.1016/S1047-8477(03)00069-8](https://doi.org/10.1016/S1047-8477(03)00069-8)<br>
   Local defocus and specimen tilt from regions of a micrograph (MotionCtf's defocus plane).
 - Elferich J, Kong L, Zottig X, Grigorieff N (2024) CTFFIND5 provides improved insight into quality, tilt, and thickness of TEM samples. *eLife* 13:RP97227. [doi:10.7554/eLife.97227](https://doi.org/10.7554/eLife.97227)<br>
@@ -422,6 +426,9 @@ or, for those without a DOI, against the publisher's page.
 
 - Terwilliger TC, Ludtke SJ, Read RJ, Adams PD, Afonine PV (2020) Improvement of cryo-EM maps by density modification. *Nature Methods* 17:923-927. [doi:10.1038/s41592-020-0914-9](https://doi.org/10.1038/s41592-020-0914-9)<br>
   Density modification of half maps, as Phenix resolve_cryo_em (DensityModify, Refine3D ref_denmod).
+
+- Ramani S, Blu T, Unser M (2008) Monte-Carlo SURE: a black-box optimization of regularization parameters for general denoising algorithms. *IEEE Transactions on Image Processing* 17:1540-1554. [doi:10.1109/TIP.2008.2001404](https://doi.org/10.1109/TIP.2008.2001404)<br>
+  Monte Carlo Stein (SURE) estimate of a modification's covariance with the signal from one half map alone (ref_denmod of Refine3D / LocalRefine / HeteroRefine / MultiBody / TomoRefine3D).
 - Zhang KYJ, Main P (1990) Histogram matching as a new density modification technique for phase refinement and extension of protein molecules. *Acta Crystallographica Section A* 46:41-46. [doi:10.1107/S0108767389009311](https://doi.org/10.1107/S0108767389009311)<br>
   The density histogram of known protein structures as the prior of density modification (DensityModify prior library / auto).
 - Bovy J, Hogg DW, Roweis ST (2011) Extreme deconvolution: Inferring complete distribution functions from noisy, heterogeneous and incomplete observations. *The Annals of Applied Statistics* 5:1657-1677. [doi:10.1214/10-AOAS439](https://doi.org/10.1214/10-AOAS439)<br>
@@ -605,6 +612,8 @@ or, for those without a DOI, against the publisher's page.
   The CryoET Data Portal, the source of DownloadCZPortal's tomograms, tilt series and annotations.
 - Dhakal A, Gyawali R, Wang L, Cheng J (2023) A large expert-curated cryo-EM image dataset for machine learning protein particle picking. *Scientific Data* 10:392. [doi:10.1038/s41597-023-02280-2](https://doi.org/10.1038/s41597-023-02280-2)<br>
   CryoPPP, the picking benchmark (DeepPick).
+- Sanchez-Garcia R, Segura J, Maluenda D, Sorzano COS, Carazo JM (2020) MicrographCleaner: A python package for cryo-EM micrograph cleaning using deep learning. *Journal of Structural Biology* 210:107498. [doi:10.1016/j.jsb.2020.107498](https://doi.org/10.1016/j.jsb.2020.107498)<br>
+  Hand-drawn masks that the junk network of Pick and DeepPick learned from.
 - Burendei B, Shinozaki R, Watanabe M, Terada T, Tani K, Fujiyoshi Y, Oshima A (2020) Cryo-EM structures of undocked innexin-6 hemichannels in phospholipids. *Science Advances* 6:eaax3157. [doi:10.1126/sciadv.aax3157](https://doi.org/10.1126/sciadv.aax3157)<br>
   INX-6 in nanodiscs (EMPIAR-10291), a benchmark dataset.
 - Lee CH, MacKinnon R (2017) Structures of the Human HCN1 Hyperpolarization-Activated Channel. *Cell* 168:111-120.e11. [doi:10.1016/j.cell.2016.12.023](https://doi.org/10.1016/j.cell.2016.12.023)<br>

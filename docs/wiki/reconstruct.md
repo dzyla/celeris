@@ -81,24 +81,14 @@ a numerator grid (image times CTF) and a weight grid (CTF squared). With a per-p
 refinement with `particle_scale`), $c_i$ becomes $a_i c_i$ in both.
 
 The term $\lambda$ is the **regulariser**. Where many images reach a voxel it hardly matters; where few do, it stops
-the noise there from being divided by a small weight and amplified. Three choices exist:
+the noise there from being divided by a small weight and amplified. Two choices exist:
 
 - **fixed** (the default, as in Refine3D): 2 % of the shell's mean weight.
 - **FSC Wiener term** (`wiener` > 0): $\lambda = \bar{d}\,(1 - \mathrm{FSC}) / (T\, \mathrm{FSC})$ per shell from the
   half maps' FSC, with $\bar{d}$ the shell's mean weight: the maximum a posteriori term of Scheres (2012a) with
-  regularisation parameter $T$ = `wiener`. It assumes the views sample Fourier space evenly.
-- **sampling** (the Wiener filter measured from the data): with $x_1, x_2$ the two half maps' estimates $num / den$ of
-  a voxel and $d_1, d_2$ their weights,
-
-$$\tau^2 = E\,[\mathrm{Re}(x_1 \bar{x}_2)], \qquad c = E\left[\frac{|x_1 - x_2|^2}{1/d_1 + 1/d_2}\right], \qquad \lambda = c / \tau^2$$
-
-  per shell: the signal power from the cross term (noise does not correlate between independent halves) and the noise
-  constant from the difference. It stays right however unevenly the views sample Fourier space, which matters under
-  preferred orientation ([[fsc]], [[rebalanceviews]]). On simulated particles with 85 to 97 % of the views within 20°
-  of one direction, at true poses, the real-space correlation with the truth rose from 0.66 to 0.77 (fixed) to 0.76 to
-  0.81 (sampling); with uniform views the two were the same.
-
-All three are direct solves of the gridded numerator and weight, voxel by voxel; Reconstruct and the single-particle
+  regularisation parameter $T$ = `wiener`, never less than the fixed term. It assumes the views sample Fourier space
+  evenly.
+Both are direct solves of the gridded numerator and weight, voxel by voxel; Reconstruct and the single-particle
 refinements (Refine3D, LocalRefine, HeteroRefine) use one of them. An iterative least-squares solver with a matched projector
 (`celeris/reconstruction_cg.py`, an explicit real-space prior) exists for experiments only; no job uses it.
 
@@ -174,11 +164,9 @@ One batch of images into a volume: the trilinear insertion on the padded half gr
 
 {{code celeris.abinitio.Volume.insert}}
 
-The fixed and FSC regularisers, and the one measured from the halves:
+The fixed and FSC regularisers:
 
 {{code celeris.abinitio._regularise_solve}}
-
-{{code celeris.abinitio.sampling_wiener}}
 
 The side bands' weights and the choice between the signs:
 
@@ -195,6 +183,7 @@ the FSC against.
 |---|---|---|
 | `sym` | C1 | The point group imposed on the map; the poses job's own symmetry is not taken over. |
 | `classes` | () | With poses from a job with classes (HeteroRefine, Class3D, ModeMaps): only the particles of these 1-based classes. |
+| `align_classes` | empty | A point group (e.g. C4), with poses from a job with classes whose classes hold one partner at one of $n$ symmetric sites: each class's poses are turned by the group's operator that brings its class map onto the largest class's, chosen on maps cut at 10 Å with each half set from its own class half maps, and all classes are reconstructed together as one map. |
 | `max_res_a`, `box_px` | 0, 0 | The working box, as a resolution limit or in pixels (0: the particles' Nyquist). Finer means larger, slower volumes. |
 | `halves`, `seed` | auto, 0 | auto keeps each particle in its refinement half; random makes a new split with this seed. |
 | `min_fit` | 0 | Only particles whose pose score (the poses job's fit; for TemplateMatch the z-score) is at least this. |
@@ -203,9 +192,9 @@ the FSC against.
 | `particle_weights` | off | A relative B-factor per particle, fitted from the other quarter of its own half set ([[refine3d]]). At Refine3D poses, map-model FSC: beta-galactosidase 0.5378 to 0.5421 (weights given to random particles: 0.5352), apoferritin (EMPIAR-10216) 0.6933 to 0.6980. |
 | `mask` | auto | The solvent mask of the FSC and map.mrc: auto (from the map), none (the soft particle sphere), or a MaskCreate job or .mrc. |
 | `diameter_a` | 0 | The particle diameter for the sphere and the mask (0: from the extraction). |
-| `regulariser`, `wiener` | fixed, 0 | fixed, sampling, or the FSC Wiener term with this parameter (see the model). |
+| `regulariser`, `wiener` | fixed, 0 | fixed (the only regulariser), or the FSC Wiener term with this parameter (see the model). |
 | `pad` | 0 | Padding of the 3D spectra (0: 2 if it fits the GPU, else 1). |
-| `soft_final`, `soft_step_deg` | 0, 0.5° | 1: after the reconstruction, one iteration in which each half is searched locally (at this step) against its own half map and each particle inserted at the local poses holding 99 % of its posterior; the written poses stay the input's. Not with the Ewald correction, per-particle defocus, `reweight` or `wiener`. |
+| `soft_final`, `soft_step_deg` | 0, 0.5° | 1: after the reconstruction, one iteration in which each half is searched locally (at this step) against its own half map and each particle inserted at the local poses holding 99 % of its posterior; the written poses stay the input's. Not with the Ewald correction, per-particle defocus, `particle_weights`, `reweight` or `wiener`. |
 | `ewald` | off | Ewald sphere correction: off, +1, −1, both (the best of flat, +1 and −1; ewald_fsc.png), auto (the sign a CtfRefine measured). |
 | `refocus_a` | 0 | Experimental: the images multiplied by their CTF, cut to a compact box of this size (Å) and whitened. |
 | `sharpen`, `local_res`, `mtf`, `mtf_apix` | on, off, empty, 0 | Sharpen with the job's mask; local resolution; the detector MTF and its pixel size ([[sharpen]]). |

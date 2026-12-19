@@ -15,13 +15,13 @@ import os
 import threading
 import zlib
 from contextlib import contextmanager
-from dataclasses import asdict
 
 import numpy as np
 
 from . import picking as pk
 from . import pickon
 from . import preprocess as pp
+from .jobspec import params_of
 from .project import PARTICLE_JOBS, Job, Project, has_classes
 from .pipeline_settings import (MotionSettings, CTF_MODES, PHASE_PLATE_MODES, ctf_mode, PickSettings, ExtractSettings,
                                 optics_of)
@@ -37,7 +37,7 @@ def motion_job(project: Project, movies: Job, s: MotionSettings, label: str = ""
         if nf != 1:
             raise ValueError("total dose (dose_total) is needed for movies" + (f" ({nf} frames)" if nf else "")
                              + ": 0 is only for single images (micrographs)")
-    return project.new_job("MotionCtf", dict(asdict(s), movies=movies.id, dose_model=pp.DOSE_MODEL,
+    return project.new_job("MotionCtf", dict(params_of(s), movies=movies.id, dose_model=pp.DOSE_MODEL,
                                                 exposure_model=pp.EXPOSURE_MODEL,
                                                 gain_orient_model=pp.GAIN_ORIENT_MODEL,
                                                 gain_defect_model=pp.GAIN_DEFECT_MODEL), [movies],
@@ -68,7 +68,7 @@ def check_gain_file(project: Project, movies, gain: str) -> None:
                "movies, \"none\" runs without a gain)")
 
 
-def check_motion(s: MotionSettings) -> None:
+def check_motion(s: MotionSettings, *, legacy_phase=False) -> None:
     """MotionCtf's refusals that read only the settings: at make (motion_job) and on a settings change
     (scheduler._settings_checks, which does not call make)."""
     from .jobspec import refuse
@@ -87,12 +87,12 @@ def check_motion(s: MotionSettings) -> None:
         raise ValueError(f"ctf {s.ctf!r}: one of {', '.join(CTF_MODES)}")
     if s.ctf != "none":                              # (refused here, not in every micrograph's fit)
         pp.check_ctf_search((s.defocus_min_a, s.defocus_max_a), s.ctf_res_lo_a, s.ctf_res_hi_a)
-    if s.phase_plate not in PHASE_PLATE_MODES:
-        raise ValueError(f"phase_plate {s.phase_plate!r}: one of {', '.join(PHASE_PLATE_MODES)}")
-    if s.phase_plate == "fit":
-        if s.ctf == "none":
-            refuse("phase_plate fit fits the phase shift with the CTF: ctf none fits no CTF (choose ctf fit)")
-        pp.check_phase_range((s.phase_min_deg, s.phase_max_deg))
+    if s.phase_shift not in PHASE_PLATE_MODES:
+        raise ValueError(f"phase_shift {s.phase_shift!r}: one of {', '.join(PHASE_PLATE_MODES)}")
+    if s.phase_shift != "off":
+        if s.ctf == "none" and s.phase_shift == "fit":
+            refuse("phase_shift fit fits the phase shift with the CTF: ctf none fits no CTF (choose ctf fit)")
+        pp.check_phase_range((s.phase_min_deg, s.phase_max_deg), legacy=legacy_phase)
 
 
 def pick_settings_of(params: dict) -> PickSettings:
@@ -152,7 +152,6 @@ def pick_job(project: Project, micrographs: Job, s: PickSettings, label: str = "
     if s.pick_on == "denoised":
         extra, den = pickon.fix(project, micrographs, cur or None)
         ins.append(den)
-    from .jobspec import params_of
     j = project.new_job("Pick", dict(params_of(s), micrographs=micrographs.id, **extra), ins, label or pick_label(s))
     if not s.diameter_a > 0:
         project.set_status(j, "waiting", dict(waiting="set the particle size (measure it on a micrograph)"))
@@ -563,7 +562,6 @@ def extract_job(project: Project, picks: Job, s: ExtractSettings, label: str = "
     so every micrograph of the job has the same ones. Re-centring (s.recenter) takes a job holding 2D / 3D shifts of
     these picks' particles (recenter_sources). Label by default: raw box (px), saved box, pixel size, precision, and
     the selection it extracts."""
-    from .jobspec import params_of
     picks, s = extract_input(project, picks, s)
     mic_job = project.job(picks.params["micrographs"])
     if s.recenter and not _recenter_later(project, picks, s.recenter) and \

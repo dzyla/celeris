@@ -46,19 +46,19 @@ from . import pathmap
 # local regularisation). No preset sets only defaults: "Default" (no preset) is the job's defaults, the measured choice.
 BUILTIN: list[dict] = [
     # ---------------------------------------------------------------- MotionCtf
-    dict(type="MotionCtf", name="Super-resolution movies (bin 2)",
+    dict(type="MotionCtf", version=2, name="Super-resolution movies (bin 2)",
          when='Super-resolution movies: Fourier-binned 2x to the physical pixel.',
          description="Movies recorded in super-resolution: Fourier-bins the frames 2x to the physical pixel. Give the "
                      "super-resolution pixel size as the pixel size.",
          values=dict(bin=2.0),                      # field comment: "2: super-resolution -> physical pixels"
          ask=["apix"]),
-    dict(type="MotionCtf", name="Match RELION (TIFF, flip y)",
+    dict(type="MotionCtf", version=2, name="Match RELION (TIFF, flip y)",
          when='TIFF movies whose picks or astigmatism must match a RELION project.',
          description="TIFF movies whose picks, astigmatism angles or map hand must match a RELION project of the same "
                      "movies: mirrors the frames in y as RELION reads them.",
          values=dict(flip_y=True)),                 # benchmark-bgal-movies.md: pick recall vs RELION 12 % -> 64 %,
                                                     # astigmatism angle difference 30 -> 2 deg with flip_y
-    dict(type="MotionCtf", name="No usable gain reference (estimate from the movies)",
+    dict(type="MotionCtf", version=2, name="No usable gain reference (estimate from the movies)",
          when="No gain file, or one that matches no orientation of the movies.",
          description="The gain reference is estimated from the movies themselves (an even sample of 200 over the "
                      "session, one gain per frame shape and segment). For movies recorded without gain correction "
@@ -206,7 +206,7 @@ BUILTIN: list[dict] = [
          description="Is the map right, is the symmetry right? Particles loaded only to 6 \u00c5, no rescue searches, no local "
                      "resolution: 41 s on beta-gal, 48 s on 39k HCN1 particles (without the soft final iteration and late rescues: 2 min; with them 1.5 to 2 times that). Stops near 6 \u00c5 by design: "
                      "not a result to compare.",
-         values=dict(insertion="best", late_rescue_auto=False, max_res_a=6.0, rescue_frac=0.0, local_res=False), version=11),
+         values=dict(insertion="best", late_rescue_auto=False, max_res_a=6.0, rescue_frac=0.0, local_res=False), version=12),
          # max_res_a sets the working box (and keeps it within GPU memory): 5.8 A at
          # Nyquist on both; rescue_frac field comment: HCN1 39k refinement 196 -> 319 s with it
     dict(type="Refine3D", name="High resolution",
@@ -221,7 +221,7 @@ BUILTIN: list[dict] = [
                      "CB1 0.592, INX-6 0.498) it scored 0.03 to 0.11 above the defaults of the time (local regularisation off), at 1.6 to 1.9 times their time. Judge it against a model: the "
                      "half-map FSC gains more than the map does.",
          values=dict(late_rescue_auto=False, marginalize=4, insertion="final", ref_denmod=True, noise_groups="micrograph",
-                     mask_tighten="edges", ewald="auto", mtf="auto"), version=11,
+                     mask_tighten="edges", ewald="auto", mtf="auto"), version=12,
          ask=["max_res_a"]),
          # (subpixel, particle_scale, sharpen, local_res: defaults, so not in the preset)
     # A/B (a workstation's RTX PRO 4000, dashboards, scripts/soft_insert_eval.py score: map-model band mean against one
@@ -263,7 +263,7 @@ BUILTIN: list[dict] = [
                      "rigid particles within 0.003 of High resolution (beta-gal, T20S, INX-6). About 1.3 to 2 times the "
                      "time of High resolution.",
          values=dict(late_rescue_auto=False, local_reg_mask_floor=0.6, align_res_factor=2.0, noise_groups="micrograph",
-                     ref_denmod=True, marginalize=4, insertion="final", mask_tighten="edges"), version=11),
+                     ref_denmod=True, marginalize=4, insertion="final", mask_tighten="edges"), version=12),
          # (local_reg, particle_scale, sharpen, local_res: defaults, so not in the preset)
          # the A/B: above, at High resolution. Version 2:
          # (docs/local-regularisation.md; map-model band mean HCN1 5U6O / CB1 6N4B 4.5-3.6 A, beta-gal 6CVM
@@ -294,13 +294,13 @@ BUILTIN: list[dict] = [
                      "so poses do not drift on a flat likelihood. Measured on one data set (our D2 set, "
                      "38,000 particles, from cryoSPARC's poses): 5.04 -> 4.83 Å. On the same set High resolution "
                      "also reached 4.83 Å (defaults 5.63 Å) in another comparison; the two were not run together.",
-         values=dict(insertion="best", late_rescue_auto=False, min_step_deg=1.3), version=11),
+         values=dict(insertion="best", late_rescue_auto=False, min_step_deg=1.3), version=12),
          # agent-guide "Fine angular steps drift on a flat likelihood": the default steps drifted a median 0.5 deg;
          # 1.3 kept them. Measured without min_step_deg "auto" (its floor is 0.5, so it does not cover
          # this). docs/benchmark-vs-cryosparc.md version 1: High resolution 4.83 A vs defaults 5.63 A on the same set.
          # local_reg is the default, so not in the preset.
-    # Not a preset: "Uneven views" (High resolution + regulariser "sampling") on beta-gal 4,452 (the A/B below):
-    # map-model 3.5-2.8 A 0.558 -> 0.423, 2.97 -> 3.14 A; it helped only simulated preferred-orientation sets
+    # (regulariser "sampling", tried as an "Uneven views" preset - beta-gal 4,452 map-model 3.5-2.8 A 0.558 -> 0.423 -
+    # is not offered)
     dict(type="Refine3D", name="Thick particle, Ewald correction (experimental)",
          when='Thick particles finer than ~√(2 λ D): the Ewald sign tried both ways.', level='experimental',
          description="Experimental: High resolution with the Ewald sphere correction tried both ways at the end (flat, "
@@ -309,7 +309,7 @@ BUILTIN: list[dict] = [
                      "2.32 / 2.43 Å; beta-gal 2.874 -> 2.855 Å. A CTF refinement's Ewald check gives the sign without this. No soft final "
                      "iteration: it cannot yet be combined with the Ewald correction.",
          values=dict(insertion="best", late_rescue_auto=False, marginalize=4, ref_denmod=True, noise_groups="micrograph", mask_tighten="edges",
-                     ewald="both", mtf="auto"), version=11, ask=["max_res_a"]),
+                     ewald="both", mtf="auto"), version=12, ask=["max_res_a"]),
          # ewald field comment (TMV 11,557 segments; -1 worse than none, so "both" picks by FSC); the earlier
          # 2.33 -> 2.24 A was not reproduced: off / +1 / -1 2.333 / 2.318 / 2.428 A
     # helical (docs/guide-helical.md): filament segments from a filament Pick; the inputs are the C1 refinement
@@ -323,7 +323,7 @@ BUILTIN: list[dict] = [
                      "C1 or ab initio job keep their tilt and in-plane angle; their rotation about the axis and shift "
                      "along it are searched within the priors in the first two iterations. An earlier helical "
                      "refinement's poses are kept.",
-         values=dict(insertion="best", late_rescue_auto=False, helical_start="map", helical_search=True), version=11,
+         values=dict(insertion="best", late_rescue_auto=False, helical_start="map", helical_search=True), version=12,
          # Helical: TMV 11.6k segments at 1.83 A/px from the C1 poses in 22 s, FSC vs EMD-55006 0.92 at 4 A;
          # helical_search: every start (1.399 / 22.01, 1.408 / 22.03, 1.42 / 21.6) refined to 1.3997 +- 0.0001 A /
          # 22.036 deg (the nominal 1.408 A rise is off by the pixel size); the same settings ran the 0.91 A/px chain
@@ -335,7 +335,7 @@ BUILTIN: list[dict] = [
                      "carrying the helical lattice, every segment searched within its tilt and in-plane priors in "
                      "the first 10 iterations. Needs only the segments (Particles, from a filament Pick: their direction "
                      "priors) and the rise, twist and symmetry about the axis.",
-         values=dict(insertion="best", late_rescue_auto=False, helical_start="lattice", helical_search=True, n_iter=22, global_iters=10, global_res_a=12.0), version=11,
+         values=dict(insertion="best", late_rescue_auto=False, helical_start="lattice", helical_search=True, n_iter=22, global_iters=10, global_res_a=12.0), version=12,
          # helical_search on (rise / twist must be refined, not assumed); every
          # iteration as RELION's helical_symmetry_search, joined halves too, within helical_rise_min_a ... _twist_max_deg
          # (0: start +- 3 % / 3 deg; helical.BOUND_*) - an unresolved lattice is a log note, not a skip (the tau ridge)
@@ -350,7 +350,7 @@ BUILTIN: list[dict] = [
                      "independently. Needs only the segments and the rise, twist and symmetry about the axis. Three random starts run "
                      "through the joined iterations and the best-fitting one goes on. Check the map "
                      "against a known structure: a wrong map can report the same resolution.",
-         values=dict(insertion="best", late_rescue_auto=False, helical_start="cylinder", helical_search=True, n_iter=22, global_iters=10, global_res_a=12.0), version=11,
+         values=dict(insertion="best", late_rescue_auto=False, helical_start="cylinder", helical_search=True, n_iter=22, global_iters=10, global_res_a=12.0), version=12,
          # helical_search on (rise / twist must be refined, not assumed); every
          # iteration as RELION's helical_symmetry_search, joined halves too, within helical_rise_min_a ... _twist_max_deg
          # (0: start +- 3 % / 3 deg; helical.BOUND_*) - an unresolved lattice is a log note, not a skip (the tau ridge)
@@ -364,7 +364,7 @@ BUILTIN: list[dict] = [
          description="Your map plus two decoy classes (its size and power with the structure scrambled): particles that "
                      "fit no structure gather in the decoys. Give one good map as the reference.",
          values=dict(global_search=True, decoy_res_a=30.0, soft=False),
-         special=dict(references=["decoy", "decoy"]), version=6),   # 2: search_new (not set: as before)
+         special=dict(references=["decoy", "decoy"]), version=7),   # 2: search_new (not set: as before)
          # references field comment: our D2 set 153k, (map, decoy, decoy): one class held 76 % of the particles that
          # fit the map at 34 % fit, vs 51 % at 18 % with three copies of the map; "use with global_search"
     # The per-class refinement (class_refine_iters: each class that is not a decoy refined alone through the refinement
@@ -387,7 +387,7 @@ BUILTIN: list[dict] = [
          values=dict(global_search=True, decoy_res_a=30.0, soft=False, class_refine_iters=8, subpixel=True,
                      particle_scale=True, ref_denmod=True, insertion="final", noise_groups="micrograph",
                      mask_tighten="edges"),
-         special=dict(references=["decoy", "decoy"]), version=6),
+         special=dict(references=["decoy", "decoy"]), version=7),
     dict(type="HeteroRefine", name="Clean with decoys, then refine (membrane or flexible)",
          description="Your map plus two decoy classes, then the class that keeps your particles is refined alone with "
                      "every option of Refine3D's Membrane or flexible preset. Against an atomic model the refined "
@@ -396,11 +396,11 @@ BUILTIN: list[dict] = [
          values=dict(global_search=True, decoy_res_a=30.0, soft=False, class_refine_iters=8, subpixel=True,
                      particle_scale=True, ref_denmod=True, insertion="final", noise_groups="micrograph",
                      local_reg=True, local_reg_mask_floor=0.6, align_res_factor=2.0),
-         special=dict(references=["decoy", "decoy"]), version=6),
+         special=dict(references=["decoy", "decoy"]), version=7),
     dict(type="HeteroRefine", name="Separate conformations",
          description="Two to four maps that differ (classes of a 3D classification or a multi-model ab initio, in the "
                      "frame of the poses): each class refined locally from the poses, particles sorted among them.",
-         values=dict(global_search=False, soft=False), version=6),
+         values=dict(global_search=False, soft=False), version=7),
          # global_search field comment: off - all start from the poses' orientation (references in that frame);
          # INX-6 HeteroRefine K3 "local, from the 3.61 A map x 3" (benchmark-inx6.md)
     # ---------------------------------------------------------------- Class3D
@@ -425,11 +425,14 @@ BUILTIN: list[dict] = [
     dict(type="LocalRefine", name="High resolution",
          when='The last local refinement of a region: everything measured to help it.',
          description="The last local refinement of a region: each particle at its 4 best poses, density-modified "
-                     "references of the region (in the focus mask), a contrast scale per particle. Against a model in "
-                     "the region: HCN1 cytoplasmic domain 0.413 -> 0.476, CB1 receptor 0.434 -> 0.482, a beta-gal half "
-                     "0.495 -> 0.543. About 1.4x the time of the defaults. Judge it against a model: the half-map FSC gains "
-                     "more than the map does.",
-         values=dict(marginalize=4, particle_scale=True, ref_denmod=True), version=6),
+                     "references of the region (in the focus mask), a contrast scale per particle. About 1.4x the time "
+                     "of the defaults. Judge it against a model: the half-map FSC gains more than the map does.",
+         values=dict(marginalize=4, particle_scale=True, ref_denmod=True, local_reg=False), version=8),
+         # version 8: LocalRefine's defaults turned local_reg (its power chosen by held-out particles) on; this preset
+         # keeps it off, as measured below ("this + local_reg" cost beta-gal 0.030 at power 1; the held-out power with
+         # marginalize 4 and particle_scale is not measured)
+         # (the table below was measured with the ref_denmod that combined each half against the other half; with the
+         # within-half one, ref_denmod alone on the HCN1 cytoplasmic domain reads 0.4150 -> 0.4218 (refdenmod.py))
          # scripts/localrefine_presets_eval.py: same particles, consensus poses, focus mask, start; map-model
          # FSC mean in the focus mask x the model's mask against a model docked once into the consensus (HCN1 5U6O and CB1
          # 6N4B 4.5-3.6 A, beta-gal 6CVM 4.0-3.2 A); repeats of Standard and of this preset gave the same numbers to 1e-4.
@@ -454,11 +457,14 @@ BUILTIN: list[dict] = [
                      "refinement; on HCN1 with the whole particle as the region it scored 0.599 against its model (High "
                      "resolution 0.592) at 1.6 times the time - on a domain's mask it is not measured yet.",
          values=dict(particle_scale=True, ref_denmod=True, insertion="final", local_reg=True, local_reg_mask_floor=0.6,
-                     align_res_factor=2.0, noise_groups="micrograph"), version=6),
+                     align_res_factor=2.0, noise_groups="micrograph", local_reg_choose="fixed"), version=8),
+         # version 8: the power fixed (1) with the micelle floor, as measured; the held-out choice is not
     dict(type="LocalRefine", name="Keep every particle",
          when='No particles left out of the reconstructions (the default drops the worst 10 %).',
          description="No particles left out of the reconstructions (the default leaves out the worst-fitting 10 %).",
-         values=dict(drop_frac=0.0), version=6),               # Refine3D drop_frac field comment: 0.1 bought nothing (INX-6 3.61 A
+         values=dict(drop_frac=0.0, local_reg=False), version=8),
+         # (version 8: local_reg off, as this preset ran before - the held-out choice leaves a tenth of the particles out
+         # of the reconstructions while it chooses)               # Refine3D drop_frac field comment: 0.1 bought nothing (INX-6 3.61 A
                                                     # either way, beta-gal 2.87 A) and 10 % went silently missing
     # ---------------------------------------------------------------- CtfRefine
     dict(type="CtfRefine", name="Defocus only (fast)",
@@ -544,7 +550,7 @@ BUILTIN: list[dict] = [
          values=dict(local_res_mask="whole")),      # CB1: +20 k A^3 (+4 %) of density at 8.4 A mean local resolution
                                                     # (5.3 A in the plain mask), everything the plain mask holds kept
     # ---------------------------------------------------------------- negative stain (docs/guide-negative-stain.md)
-    dict(type="MotionCtf", name="Negative stain (single images or few frames)",
+    dict(type="MotionCtf", version=2, name="Negative stain (single images or few frames)",
          when='Negative-stain micrographs: marked as stain, whole-frame, CTF phase-flipped.',
          description="Negative-stain micrographs, often single images (an .mrc each) or a few frames: marked as stain "
                      "(the jobs after it start from stain defaults), whole-frame alignment only, the CTF fitted for "
@@ -618,7 +624,7 @@ BUILTIN: list[dict] = [
          # low_resol_join_halves 40); HIV tutorial, RELION's Picks/job009 at bin 6, C6, diameter 500: 16.20 A (Nyquist)
          # in 8 min, map vs RELION's job012 map (16.54 A) cc 0.982, FSC 0.78 at 16.9 A; the workflow's later jobs from
          # it: 3.65 A in RELION's mask (from RELION's refined poses: 3.62 A)
-         ask=["sym", "diameter_a"], version=6),
+         ask=["sym", "diameter_a"], version=7),
     dict(type="TomoRefine3D", name="Bin 2 from picks",
          when='First refinement of template-matched or sphere picks.',
          description="First refinement of template-matched or sphere picks with gold-standard halves: tilt prior 10° "
@@ -627,7 +633,7 @@ BUILTIN: list[dict] = [
          values=dict(sigma_tilt_deg=10.0, duplicate_distance_a=30.0),
          # tomo_refine_eval.py refine: C6, sigma_tilt 10, duplicates 30 A (RELION's tutorial removes duplicates at
          # 30 A after its bin-2 refinement): Nyquist 5.4 A in 17 min, 21,336 particles kept vs RELION's 21,659
-         ask=["sym"], version=6),
+         ask=["sym"], version=7),
     dict(type="TomoRefine3D", name="Bin 1 from a bin-2 refinement",
          when='Bin-1 stacks refined from a bin-2 refinement, 1° down to 0.25°.',
          description="Refinement of bin-1 stacks from a bin-2 refinement (as Stacks the new extraction, as Reference "
@@ -636,7 +642,7 @@ BUILTIN: list[dict] = [
          values=dict(res_start_a=8.0, step_start_deg=1.0, min_step_deg=0.25, sigma_tilt_deg=10.0),
          # tomo_refine_eval.py finer: res_start 8, step_start 1.0, min_step 0.25, sigma_tilt 10, diameter 230 (C6):
          # 4.47 -> 4.32 A refined; 4.20 A after a second round of tilt fits at crop 224
-         ask=["sym", "diameter_a"], version=6),
+         ask=["sym", "diameter_a"], version=7),
     dict(type="TomoRefine3D", name="Bin 1 with local motion",
          when='The last bin-1 step after the tilt fits: local motion, worst 20 % left out.',
          description="The bin-1 refinement plus local motion (each tilt image's own shift from its neighbours within "
@@ -646,7 +652,7 @@ BUILTIN: list[dict] = [
                      local_radius_a=500.0, drop_frac=0.2),
          # Tomography: local motion 4.20 -> 4.14 A, + drop_frac 0.2 4.03 A (unmasked 4.38); the radius of
          # that run is not recorded: 500 A is tomo_refine_eval.py's documented example ("local_radius_a=500")
-         ask=["sym", "diameter_a"], version=6),
+         ask=["sym", "diameter_a"], version=7),
     # TomoPick presets: version 7 (null_rule, default count = the cut-off before it) reviewed - none sets it
     # version 8 (template pick_apix 0 = 12.8 A, before it the tomogram's voxel) reviewed - none sets pick_apix; the
     # template preset now matches at 12.8 A (its HIV numbers below were measured at the tomograms' 10 A)
@@ -850,7 +856,11 @@ def _plain(v):
 # ran with the default before that version - a preset is a layer over the defaults of the code running it, so every saved version did -
 # and keeps it: {type: {setting: (the version that changed its default, the default before)}}. Jobs are not presets:
 # their own migrate keeps how each ran (TemplateMatch stage_cuts: fixed before settings version 6, scaled at 6 - 7).
-KEEP_OLD_DEFAULT = {"TemplateMatch": {"stage_cuts": (8, "scaled")}}
+KEEP_OLD_DEFAULT = {"TemplateMatch": {"stage_cuts": (8, "scaled")},
+                    # LocalRefine version 8 turned local_reg (its power chosen by held-out particles) on: a preset saved
+                    # before keeps what it ran with
+                    "LocalRefine": {"local_reg": (8, False), "local_reg_choose": (8, "fixed"),
+                                    "local_reg_power": (8, 1.0)}}
 
 
 def check(p: dict, spec=None) -> dict:
@@ -880,15 +890,21 @@ def check(p: dict, spec=None) -> dict:
             x = vals.pop(old, None)
             if x and new not in out:
                 out[new] = float(x)
+    rn = vals                                       # (the preset's values under today's names: e.g. LocalRefine's
+    if v < cur and hasattr(cls, "renamed"):          # nu is local_reg - a renamed value is the preset's own, kept)
+        try:
+            rn = cls.renamed(dict(vals))
+        except Exception:                            # noqa: BLE001 - as named
+            rn = vals
     kept = sorted(k for k, (ver, _) in KEEP_OLD_DEFAULT.get(out["type"], {}).items()
-                  if v < ver and vals.get(k) in (None, ""))
+                  if v < ver and vals.get(k) in (None, "") and rn.get(k) in (None, ""))
     for k in kept:                                   # (unset or blank: the default it ran with before the change)
         vals[k] = KEEP_OLD_DEFAULT[out["type"]][k][1]
     if kept:
         out["kept_old_default"] = kept
     if v < cur and hasattr(cls, "migrate"):
         try:
-            given = set(vals)
+            given = set(vals) | set(rn)
             vals = cls.migrate(dict(vals), v)
             # a preset is partial: what migrate fills in for a setting the preset never named (an old job's "keep the old
             # behaviour" value, e.g. RefineModel cdl / peptide_flips off) is not the preset's - such settings get today's
@@ -921,6 +937,8 @@ def check(p: dict, spec=None) -> dict:
         elif val is None or (isinstance(val, str) and not val.strip()):
             out["values"][k] = None                 # an emptied field: its default
     for k in p.get("ask") or []:
+        if spec.type == "MotionCtf" and v < 2 and k == "phase_plate":
+            k = "phase_shift"
         if k in names:
             out["ask"].append(k)
         else:

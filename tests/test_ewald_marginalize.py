@@ -54,9 +54,9 @@ def test_marginalised_insertion_has_the_side_bands(data, monkeypatch):  # noqa: 
     seen = []
     ins0 = ab.Volume.insert
 
-    def ins(self, x, w, A, kmax, ops=None, kz=None):
+    def ins(self, x, w, A, kmax, ops=None, kz=None, **kw):
         seen.append(kz is not None)
-        return ins0(self, x, w, A, kmax, ops=ops, kz=kz)
+        return ins0(self, x, w, A, kmax, ops=ops, kz=kz, **kw)
     monkeypatch.setattr(ab.Volume, "insert", ins)
     score = {}
     for e in (0.0, 1.0, -1.0):

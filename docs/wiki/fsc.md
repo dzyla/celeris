@@ -128,7 +128,8 @@ How Celeris keeps the halves apart:
 - Every particle carries its half (`half` in the poses). Refine3D, LocalRefine, CtfRefine and Polish compare each
   particle with **its own half's** map; a Reconstruct with `halves` auto keeps the split.
 - A refinement that continues from another refinement starts each half from that refinement's half map. Otherwise
-  both halves start from the same map low-passed to 8 Å or to the reference's resolution, whichever is coarser.
+  both halves start from the same map low-passed to 8 Å or to the reference's resolution, whichever is coarser (a
+  Refine3D from a map without poses: 30 Å, or a start set by the particle size, [[refine3d]]).
 - **Filament segments** overlap their neighbours, so the split is made by filament (`jobs_sources.filament_halves`): segments
   of one filament are never in different halves.
 - **Symmetry-expanded copies** of a particle are the same image, so all copies stay in that particle's half.
@@ -164,11 +165,18 @@ FSC: the mask spreads correlation into it from the intact shells below, the form
 
 **Dips that the curve leaves again.** Where the halves share signal past $k_r$ and the mask cuts into density, the
 formula can still dip over several shells past $k_r$ and then climb back: the leakage of the intact shells and the
-shared signal past $k_r$ add coherently in the real halves but not in the randomised ones. A focus mask that leaves
-out a flexible domain through connected density (one of our data sets, box 256 at 1.32 Å per voxel, 17.6 % of the
-low-pass-filtered density outside the mask) gave 0.52, 0.63, 0.76, 0.81, 0.84, 0.88 and 0.90 at shells $k_r + 1$ to
-$k_r + 7$ (21 to 15 Å) under a masked FSC of 0.94; relion_postprocess shows the same dip one shell later. Such a dip
-is not a measurement, and the curve weights the references and the final map, where it acts as a notch filter.
+shared signal past $k_r$ add coherently in the real halves but not in the randomised ones. A phantom shows it; every
+number given below for this phantom comes from `scripts/fsc_wiki_phantoms.py`. A rigid body of Gaussian atoms under a
+B-factor of 60 Å² is joined by connected density to a domain low-passed to 12 Å (a flexible domain averaged out), in a
+box of 256 at 1.32 Å per voxel, with independent white noise in each half map; the focus mask covers the body alone
+and cuts through the connected density (the mask holds 1.9 % of the box, and 26 % of the density, low-passed to 8 Å,
+lies outside it). From $k_r$ = 12 (28 Å), the corrected FSC read 0.78, 0.83, 0.86, 0.87, 0.87 and 0.89 at shells
+$k_r + 1$ to $k_r + 6$ (26 to 19 Å) and 0.90 from $k_r + 7$ on, under a masked FSC of 0.99, while the FSC implied by
+the masked map's correlation with the truth stayed at 0.99 over these shells. The phase-randomisation-only curve
+(below) and relion_postprocess show the same dip one shell later. The dip's depth, from its lowest shell to the value
+the curve recovers to, was 0.08 to 0.16 over four noise seeds. With the mask on body and domain together it was 0.01;
+with noise three times stronger at the particle than in the solvent, 0.16 (0.69 at $k_r + 1$). Such a dip is not a
+measurement, and the curve weights the references and the final map, where it acts as a notch filter.
 Shells from $k_r + 1$ up to the first local maximum of the curve (searched while $\mathrm{FSC}_{rand} \geq 0.3$) that
 lie at or above 0.143 and below that maximum are raised to it, never above the masked FSC; the same is done at the
 second correction's first shells $k_l$ and $k_l + 1$ (maximum searched to $k_l + 3$), never above the first
@@ -176,8 +184,9 @@ correction's curve. The value the curve recovers to is measured one or more shel
 with resolution is no higher, so the raised value is a lower bound of the shells it replaces. Shells below 0.143 are
 never raised, so every 0.143 crossing, and with it every reported resolution, is unchanged; a real fall at $k_r$, which
 does not climb back, is left as it is. The raised shells are listed in the curve's record (`dip_filled`,
-`leak_dip_filled`). On the data set above the curve reads 0.908 over those seven shells and 0.494 instead of 0.297 and
-0.465 at $k_l$ and $k_l + 1$ (4.0 Å); the resolution stays 3.19 Å. On phantoms (`scripts/fsc_dip_eval.py`: box 96,
+`leak_dip_filled`). On the phantom above the raised curve reads 0.90 over those six shells and 0.83 instead of 0.73
+and 0.82 at $k_l$ and $k_l + 1$ (6.5 Å); the resolution stays 3.93 Å (3.84 to 3.93 Å over the four noise seeds, none
+changed by the raising). On other phantoms (`scripts/fsc_dip_eval.py`: box 96,
 four seeds, masks from loose to cutting density, a rigid core with a mask on the core alone) no crossing moved, and in a
 tight mask the raised shells came closer to the truth (mean absolute error 0.068 to 0.032). A real gap of three shells
 right past $k_r$ is hidden in the curve; its crossing was already read far past the gap before. Two refinements of
@@ -190,11 +199,11 @@ changed the run: a refinement of EMPIAR-10309 (A2A receptor–mini-Gs–Nb35, C1
 against the deposited model (0.231 against 0.267 in the 5.14–4.11 Å band; the spread over three seeds was 0.008). The
 curves therefore keep the formula's dips; the paragraph above describes what the option does.
 
-The mask's soft edge sets the depth of these dips. With our mask binarised at half height and given an
-outward cosine edge of 2, 4, 8, 12 or 16 voxels (2.6 to 21 Å), the first dip was 0.36, 0.33, 0.21, 0.12 and 0.06 deep
-and spanned 7, 7, 4, 3 and 2 shells, and the reported resolution 3.22, 3.22, 3.22, 3.28 and 3.31 Å: a wider edge
-lets in more solvent noise. A focus mask through density therefore keeps the curve smoother with an edge of about
-10 Å, at a small cost in reported resolution.
+The mask's soft edge sets the depth of these dips. With the phantom's mask binarised at half height and given an
+outward cosine edge of 2, 4, 8, 12 or 16 voxels (2.6 to 21 Å), the first dip was 0.13, 0.13, 0.10, 0.06 and 0.03 deep
+and spanned 12, 12, 12, 6 and 5 shells, and the reported resolution was 3.93, 3.93, 3.98, 4.02 and 4.07 Å: a wider
+edge lets in more solvent noise. A focus mask through density therefore keeps the curve smoother with an edge of 15 to
+20 Å, at a cost of 0.1 to 0.15 Å in reported resolution on this phantom.
 
 Figure 3 applies a deliberately tight mask (5 % of the box, with a raised-cosine edge two voxels
 wide) to the half maps of Figure 1. The
@@ -269,22 +278,20 @@ synthetic measurements.
 
 On half maps with signal in their own masks, the second correction left the reported resolution unchanged on 6 of 8
 sets and coarsened two maps in masks of 1.1 % of the box, from 2.965 to 2.987 Å and from 2.882 to 2.902 Å. The sets
-were beta-galactosidase at 5,000 to 153,000 particles, T20S and our C3 data set before and after CTF refinement, in
-masks of 1.1 to 3.4 % of the box. The two-shell rule gave the same numbers as the one-shell rule on all 8.
+included beta-galactosidase (EMPIAR-10204) at 5,000 to 153,000 particles and T20S (EMPIAR-10025), in masks of 1.1 to
+3.4 % of the box. The two-shell rule gave the same numbers as the one-shell rule on all 8.
 
-The job parameter `fsc_leakage` records which rule a job uses: 0 none (jobs made before the second correction), 1 the
-one-shell rule, 2 the current rule. A job keeps its value when it is run again, restarted, or made again with other
-inputs, so jobs made before the current rule, including those still queued, keep version 1. Resolutions of jobs made
-with different versions can therefore differ for that reason alone. This applies to the rounds of a Live session or a
-RefineChain begun before the change, whose best round is chosen by resolution, so compare such jobs knowing their
-`fsc_leakage`.
+The job parameter `fsc_leakage` records which rule a job uses: 0 none, 1 the one-shell rule, 2 the two-shell rule
+above (the default). A job keeps its value when it is run again, restarted, or made again with other inputs.
+Resolutions of jobs with different values can differ for that reason alone, which matters where a best round is
+chosen by resolution (a Live session, a RefineChain); compare such jobs knowing their `fsc_leakage`.
 
 **The phase-randomisation-only number.** relion_postprocess makes the first correction only. So that a map can be
 compared with RELION's numbers, jobs also report the first correction alone on the same half maps and mask
 (job parameter `fsc_relion`): the curve `corrected_relion` in fsc.json, drawn dotted in the FSC card as *Phase
 randomisation only (Chen et al. 2013)* and hidden until chosen in the legend, and `resolution_relion_a` / `resolution_relion_interp_a`
 in the summary. It is never the resolution, and the loops inside a refinement do not use it. When it reads more than
-0.3 Å finer than the reported resolution, the card notes that the mask is tight. Jobs made before this curve was added have none.
+0.3 Å finer than the reported resolution, the card notes that the mask is tight.
 On five half-map pairs with their masks, the phase-randomisation-only curve against relion_postprocess 5.0.1 (resolutions in Å,
 shell rule / interpolated crossing; band = mean FSC from 1.3 times RELION's crossing to the crossing):
 
@@ -293,18 +300,19 @@ shell rule / interpolated crossing; band = mean FSC from 1.3 times RELION's cros
 | HIV-1 capsid, RELION's tutorial refinement, tutorial FSC mask (4.4 % of the box) | 3.32 / 3.30 | 3.32 / 3.28 | 3.32 / 3.31 | 0.428 / 0.431 |
 | HIV-1 capsid, Celeris refinement of 8,997 particles, same mask | 3.32 / 3.30 | 3.32 / 3.30 | 3.32 / 3.31 | 0.474 / 0.471 |
 | β-galactosidase (EMPIAR-10204), 4,802 particles, automatic mask (2.0 %) | 2.91 / 2.89 | 2.91 / 2.89 | 2.91 / 2.89 | 0.428 / 0.426 |
-| β-galactosidase, an earlier refinement in the same project, automatic mask | 2.99 / 2.99 | 3.02 / 2.99 | 3.02 / 3.00 | 0.390 / 0.390 |
+| β-galactosidase, a second refinement of the same data, automatic mask | 2.99 / 2.99 | 3.02 / 2.99 | 3.02 / 3.00 | 0.390 / 0.390 |
 | EMPIAR-13735 ribosomes (tomography), the job's FSC mask (17 %) | 9.38 / 9.26 | 9.38 / 9.19 | 9.38 / 9.19 | 0.354 / 0.358 |
 
 The shell-rule numbers agree on four pairs; on the fourth the curve lies on 0.143 at that shell. The largest
 difference of a single shell, 0.12, lay just past $k_r$. The phase-randomisation-only curve randomises the phases of every
 coefficient whose exact radius is $k_r$ or more, keeps the masked FSC through shell $k_r + 1$ and corrects it from
 shell $k_r + 2$.
-Against relion_postprocess with four random seeds on three pairs (our focus mask above, β-galactosidase in its
-automatic mask and in a mask cutting 20 % of the density) the largest difference of a shell is 0.027 to 0.051, 0.014
-to 0.023 and 0.015 to 0.024 (RELION uses one phase-randomisation draw, Celeris the mean of four), and the resolution
-is that of RELION's seeds. Before, on the focus mask, the two curves were 0.42 apart at shell $k_r + 1$. The
-phase-randomisation-only curve keeps RELION's own dip at $k_r + 2$; the reported curve does not.
+Against relion_postprocess with four random seeds on three pairs (the phantom's focus mask above, with
+relion_postprocess 5.1.0; β-galactosidase in its automatic mask and in a mask cutting 20 % of the density) the largest
+difference of a shell is 0.023 to 0.060, 0.014 to 0.023 and 0.015 to 0.024 (RELION uses one phase-randomisation draw,
+Celeris the mean of four), and the resolution lies within the range of RELION's seeds (on the phantom 3.88 Å against
+3.75 to 3.93 Å). The phase-randomisation-only curve keeps RELION's dip from $k_r + 2$ on; the reported curve corrects
+from $k_r + 1$, and its dip begins one shell earlier.
 
 **Why the reported number keeps the second correction.** The two curves were compared with the truth on phantoms
 (`scripts/fsc_leakage_truth_eval.py`: box 96 at 2 Å per voxel, a particle of Gaussian blobs, 8 noise seeds per
@@ -424,24 +432,25 @@ Condition 4 keeps a focus mask whose edge crosses better-ordered density next to
 when the reported resolution is the core's. The consequence is that an imprint which does not change the reported
 number (a core at or near the reported resolution) is not flagged, even when the edge shell reads finer.
 
-Calibration on the half maps and masks of finished jobs (corrected FSC 0.143, RELION's shell rule; the reported
-number is the job's own corrected curve, for the first four rows the corrected FSC computed again in the same mask; z
-is the band difference in standard errors):
+Calibration on simulated half maps and on the half maps and masks of finished jobs (corrected FSC 0.143, RELION's
+shell rule; z is the band difference in standard errors). The reported number of a simulated pair is the corrected
+FSC in the whole mask, that of a job the job's own corrected curve. The simulated pairs come from
+`scripts/fsc_wiki_phantoms.py`: at box 80 a lumpy particle of Gaussian atoms 68 Å across in a soft spherical mask; the
+imprint is white noise low-passed to 6 Å, the same in both halves, in a band 6 Å wide about the mask's half-height
+surface; at box 360 an ordered particle 180 Å across whose layers carry B-factors of 30, 80 and 200 Å² from the
+centre out, and a ring of density low-passed to 20 Å (a disordered detergent belt) around its equator.
 
 | Data | Job, mask | Reported | Core | Edge shell | z | Warns |
 |---|---|---|---|---|---|---|
-| a tomography sub-particle set, box 80 at 2.149 Å/px | TomoRefine3D, tight mask of 6 % of the box | 7.16 Å | 14.33 Å | 5.93 Å | 12.5 | yes |
-| the same | the same settings from a reference turned by 90° (control) | 7.47 Å | 12.28 Å | 5.93 Å | 11.2 | yes |
-| the same settings at sites without particles (decoy) | TomoRefine3D, the same mask | 6.88 Å | 13.22 Å | 5.54 Å | 15.0 | yes |
-| the same particles at lattice poses | TomoReconstructParticle, the same mask | 11.46 Å | 9.05 Å | 11.46 Å | – | no (not measured) |
+| simulated, box 80 at 2 Å/px: halves share the particle to 15 Å and the imprint | soft sphere of 6 % of the box | 5.93 Å | 10.67 Å | 5.16 Å | 7.8 | yes |
+| the same imprint without the particle (decoy): halves share the imprint and the particle's 20 Å low-pass at half amplitude | the same mask | 5.93 Å | 8.89 Å | 5.00 Å | 13.8 | yes |
+| the particle to 15 Å, no imprint | the same mask | 14.55 Å | 14.55 Å | 14.55 Å | – | no (not measured) |
+| the particle at full detail (to Nyquist, 4 Å), no imprint | the same mask | 4.00 Å | 4.00 Å | 4.00 Å | – | no |
+| simulated, box 360 at 1 Å/px: the ordered particle | automatic masks (two noise seeds) | 3.64 Å | 3.46-3.50 Å | 4.80-4.87 Å | – | no |
+| the same particle with the belt | a focus mask on the belt, its inner edge through the particle's outer layer | 6.32 Å | 7.50 Å | 5.63 Å | 34.9 | no (condition 4) |
 | beta-galactosidase (EMPIAR-10204), box 256 and 450, three refinements | Refine3D, automatic masks | 2.90-2.99 Å | 2.72-2.82 Å | 3.09-3.16 Å | – | no |
 | HCN1 (EMPIAR-10081), box 256 | Refine3D, automatic masks (two runs) | 3.74-3.78 Å | 3.62-3.66 Å | 4.16-4.32 Å | – | no |
 | the same | LocalRefine, a focus mask on part of the channel (four runs) | 3.66-3.96 Å | 3.36-3.47 Å | 3.66-4.27 Å | – | no |
-| a C3 membrane protein from our laboratory, box 360 | Refine3D, automatic masks (four runs) | 2.88-3.03 Å | 2.69-2.88 Å | 2.88-3.15 Å | – | no |
-| the same | LocalRefine, a focus mask on the detergent belt | 17.05 Å | 18.60 Å | 6.20 Å | 7.4 | no (condition 4) |
-| the same, box 86 | the same, a second run | 19.49 Å | 17.05 Å | 9.52 Å | – | no (not measured) |
-| the same, box 142 | InitialModel, C3 | 6.71 Å | 13.20 Å | 13.20 Å | – | no |
-| the same, box 218 | HeteroRefine with decoy references, three classes | 3.90-10.77 Å | 3.75-21.54 Å | 4.26-21.54 Å | – | no (one not measured) |
 | beta-galactosidase, box 96 | InitialModel, D2 | 7.08 Å | 7.08 Å | 7.08 Å | – | no |
 | HIV-1 capsid (RELION tomography tutorial), box 128 at bin 2 | TomoRefine3D, C6 | 5.40 Å | 5.40 Å | 5.40 Å | – | no |
 | EMPIAR-10988, box 96 at 6.74 Å/px (two refinements) | TomoRefine3D | 22.31, 26.96 Å | 21.57, 107.8 Å | 29.41, 35.95 Å | – | no (not measured) |

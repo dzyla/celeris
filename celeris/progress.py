@@ -17,6 +17,7 @@ A stage's third item (ref, factor) says it costs about factor x the duration of 
 `last` (the stage ends with it), the job's whole time left is known before the later stages start."""
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import threading
@@ -25,6 +26,7 @@ from . import pathmap
 
 WRITE_S = 5.0           # progress.json at most this often
 FIRST_S = 20.0          # a loop's first estimate is logged after this long
+LOG_BEAT_S = 30.0       # working(): a line this often while a stretch without a loop runs
 LOG_S = 300.0           # then at most this often (loops that log their own lines append left_text() to them)
 
 _lock = threading.Lock()
@@ -74,6 +76,75 @@ def stage(key: str):
     _write(True)
 
 
+def prior(key: str, seconds: float | None):
+    """A stage's expected duration known before it runs (e.g. from the project's earlier jobs); with it a stage that
+    has no (ref, factor) still counts in the whole job's time left. It is replaced by the measured duration when the
+    stage is done."""
+    with _lock:
+        if seconds is None:
+            _st.setdefault("prior", {}).pop(key, None)
+        else:
+            _st.setdefault("prior", {})[key] = max(0.0, float(seconds))
+    _write(True)
+
+
+def current() -> str | None:
+    """The key of the stage the job is in (None before the first stage / outside a job)."""
+    with _lock:
+        return _st.get("stage") if _path is not None else None
+
+
+def has_stage(key: str) -> bool:
+    """The job declared a stage `key` (progress.stages)."""
+    with _lock:
+        return _path is not None and any(s[0] == key for s in _st.get("stages", []))
+
+
+class Beat:
+    """working() started and stopped by hand (a stretch that ends in another thread): `.text` can change."""
+
+    def __init__(self, log, text: str, tag: str = "", every: float | None = None):
+        self.log, self.text, self.tag, self.t0 = log, text, tag, time.time()
+        self.every = LOG_BEAT_S if every is None else every
+        self._stop, self._th = threading.Event(), None
+
+    def start(self):
+        self._th = threading.Thread(target=self._run, daemon=True, name="progress-beat")
+        try:
+            self._th.start()
+        except RuntimeError:                         # (no thread to be had: the work goes on without its beat)
+            self._th = None
+        return self
+
+    def _run(self):
+        while not self._stop.wait(self.every):
+            if self._stop.is_set():
+                return
+            _write(True)
+            if self.log is not None:
+                try:
+                    self.log(f"{self.tag} still {self.text}, {span(time.time() - self.t0)} so far".strip())
+                except Exception:                    # noqa: BLE001 - a log line never stops the work
+                    pass
+
+    def stop(self):
+        self._stop.set()
+        if self._th is not None and self._th is not threading.current_thread():
+            self._th.join(timeout=5.0)
+
+
+@contextlib.contextmanager
+def working(log, text: str, tag: str = "", every: float | None = None):
+    """A stretch with no loop of its own (one long fit, a figure): while the block runs, a line every `every` seconds
+    ("[gain] still fitting ..., 42 s so far") and a fresh progress.json, so the run log and the job page's timer move.
+    The yielded object's `.text` can be changed as the block goes on."""
+    b = Beat(log, text, tag, every).start()
+    try:
+        yield b
+    finally:
+        b.stop()
+
+
 def note(**kw):
     """Running counts for the job page's run strip (progress.json "note"; `text` is shown as it is), e.g.
     note(picks=412, units=3, text="picks so far: 412 in 3 tomograms")."""
@@ -85,25 +156,43 @@ def note(**kw):
 def estimate() -> float | None:
     """Seconds left in the whole job, or None while a later stage's cost is not known."""
     with _lock:
-        return _estimate(time.time())
+        return _estimate(time.time()) if _path is not None else None
 
 
 def _estimate(now: float) -> float | None:
     cur, lp = _st.get("stage"), _st.get("loop")
-    if cur is None or not lp or lp.get("left") is None or not lp.get("last"):
+    pri = _st.get("prior", {}).get(cur)
+    if cur is None or (lp and not lp.get("last")):
         return None
-    total = {**_st["done"], cur: now - _st["t_stage"] + lp["left"]}
-    left, later = lp["left"], False
+    if lp and lp.get("left") is not None:
+        lleft = _loop_left(lp, now)
+    else:                                            # (before the loop's pace is known: the stage's prior, or its share of
+        if pri is None:                              # the stage it is a factor of, less the time it has had)
+            ref = next((x[2] for x in _st["stages"] if x[0] == cur and len(x) > 2), None)
+            if not ref or ref[0] not in _st["done"]:
+                return None
+            pri = ref[1] * _st["done"][ref[0]]
+        lleft = max(0.0, pri - (now - _st["t_stage"]))
+    total = {**_st["done"], cur: now - _st["t_stage"] + lleft}
+    left, later = lleft, False
     for s in _st["stages"]:
         if s[0] == cur:
             later = True
             continue
         if not later:
             continue
-        if len(s) < 3 or s[2][0] not in total:
+        if len(s) >= 3 and s[2][0] in total:
+            left += s[2][1] * total[s[2][0]]
+        elif s[0] in _st.get("prior", {}):
+            left += _st["prior"][s[0]]
+        else:
             return None
-        left += s[2][1] * total[s[2][0]]
     return left
+
+
+def _loop_left(lp: dict, now: float) -> float:
+    """A loop's time left as of `now` (it was measured when the loop last reported: `at`)."""
+    return max(0.0, lp["left"] - max(0.0, now - lp.get("at", now)))
 
 
 def _write(force: bool = False):
@@ -116,6 +205,10 @@ def _write(force: bool = False):
             return
         _wrote = now
         lp = _st.get("loop")
+        if lp:                                       # (a beat between two reports: the time left counted down)
+            lp = {k: v for k, v in lp.items() if k != "at"}
+            if lp.get("left") is not None and _st["loop"].get("at"):
+                lp["left"] = _loop_left(_st["loop"], now)
         d = dict(stages=_st["stages"], stage=_st["stage"], done={k: round(v, 1) for k, v in _st["done"].items()},
                  stage_seconds=round(now - _st["t_stage"], 1) if _st.get("t_stage") else None,
                  loop=None if not lp else {k: (round(v, 1) if isinstance(v, float) else v) for k, v in lp.items()},
@@ -166,8 +259,14 @@ class Steps:
         self._took: list = []                       # finished units' durations (s)
         self._skip: set = set()                     # units that do no work (skip_unit): done, not in the mean
         self.t0 = time.time()
+        self.base = 0                               # steps done when the pace began (rebase)
         self.i, self.logged = 0, None
         self._set(0)
+
+    def rebase(self, i: int):
+        """The pace counts from now, `i` steps done: the first step of a loop carries the start-up (workers, compiling)
+        and read 3 times too slow (a movie chain: 47 s a movie for the first, 5 s after it)."""
+        self.t0, self.base = time.time(), int(i)
 
     def begin_unit(self, key):
         """A step started (any thread)."""
@@ -201,7 +300,7 @@ class Steps:
                 return max((new * d + sum(rest)) / self.workers, max(rest, default=0.0))
             if run or skip:                         # none with work finished yet: not known
                 return None
-        return (self.n - i) * el / i if i > 0 and el > 2.0 else None
+        return (self.n - i) * el / (i - self.base) if i > self.base and el > 2.0 else None
 
     def _set(self, i):
         now = time.time()
@@ -211,7 +310,7 @@ class Steps:
         if _path is not None:
             with _lock:
                 _st["loop"] = dict(label=self.label, it=int(i), n=self.n, what=self.what, per=self.per,
-                                   elapsed=el, left=left, last=self.last,
+                                   elapsed=el, left=left, last=self.last, at=now,
                                    **({"workers": self.workers} if self.workers > 1 else {}))
             _write(i >= self.n)
         return now, el, left

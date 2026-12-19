@@ -262,7 +262,8 @@ tools (`new_job` and the `refine3d` shortcut) starts from the same settings defa
 refinement on every route. The engine function underneath, `celeris.abinitio.refine_particles`, is not one of these
 routes: its own keyword defaults are those of the shared refinement settings (`refinecore.RefineCore`), which differ
 from Refine3D's where Refine3D overrides them. Local regularisation of the references (`local_reg`), for example, is on
-in Refine3D and off in `refine_particles` and in the RefineCore defaults that LocalRefine and HeteroRefine keep. A
+in Refine3D and LocalRefine (LocalRefine: with its exponent chosen by held-out particles, `local_reg_heldout` in
+`refine_particles`) and off in `refine_particles` and in the RefineCore defaults that HeteroRefine keeps. A
 script that calls `refine_particles` directly therefore passes the settings it wants, `local_reg=True` included, to
 reproduce a Refine3D job.
 

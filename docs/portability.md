@@ -137,7 +137,7 @@ PRO 4000, with the same maps (refine_C 2.67 Å).
 
 `.github/workflows/tests.yml` runs its test lists (`tests/ci_*.txt`) in these jobs. `cpu`, `cpu-orchestration` and
 `browser` run on Linux (Ubuntu). The job `cpu-windows-macos` runs the same list of test files as `cpu`
-(`tests/ci_cpu.txt`, so the list is kept in one place; split into shards, each running every n-th file) on
+(`tests/ci_cpu.txt`, so the list is kept in one place; split into shards of about the same length) on
 `windows-latest` and on `macos-latest` (Apple silicon), with the CPU build of PyTorch and `CELERIS_DEVICE=cpu`. It
 first imports the main modules and runs `celeris --help`, so a module that fails to import on that system fails the
 job before any test runs.

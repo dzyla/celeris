@@ -78,6 +78,13 @@ _SOFT_KEYS = ("j", "w", "A0", "t0", "Rc", "sg")
 # 3^3 local grid, 13 % of unmoved particles read as moved)
 RELAX_MORE_FRAC = 0.05
 SOFT_FINAL_MASS = 0.99    # refine_particles soft_final: the share of each particle's local posterior its last iterations insert
+# (research, off) refine_particles soft_final 1: the last hard pass (over every particle, the second at the finest step)
+# keeps the soft support and the last reconstruction is made from it - no soft iteration of its own (its E-step and the
+# hard reconstruction before it). CELERIS_SOFT_FROM_LAST=1 turns it on (read at import). 5-15 % faster, but lower on the
+# models: paired runs (RTX PRO 4500 Blackwell, base / repeat / this, map-model band 1, one docking) SIR 0.3245 /
+# 0.3233 / 0.3206, CNGA1 0.6495 / 0.6499 / 0.6485; CB1 resolution 3.636 / 3.641 / 3.699 A
+# (paired gate runs): the soft weights of the pass one reconstruction earlier.
+SOFT_FROM_LAST = os.environ.get("CELERIS_SOFT_FROM_LAST", "0") == "1"
 
 
 def grid_sample_1(inp: torch.Tensor, g: torch.Tensor) -> torch.Tensor:
@@ -497,6 +504,8 @@ class Volume:
         self.ft = (torch.zeros((2, G, G, G), device=dev) if spectrum else None) if ft is None else ft
         self.cl = False             # set_real writes the spectrum in the projection layout (projection_layout)
         self.acc = None             # insert() accumulators (G G G/2, 3): numerator (re, im) and weight (den)
+        self.nch = 3                # (4: also the noise variance per unit noise power, sum of each point's squared
+        #                             value weight x trilinear weight^2 - ref_denmod's noise groups; refdenmod.combine_groups)
         self._mcache = []           # (mask, its masked frequencies) for the last few masks (_masked)
         self._kcache = {}           # kmax (or a ring (lo, hi)) -> frequency mask of insert()
         fy, fx = freqs(b, dev)
@@ -749,34 +758,49 @@ class Volume:
     def den(self):
         return None if self.acc is None else self.acc[:, 2]
 
+    @property
+    def var(self):
+        """(nch 4) per grid point the sum of every inserted point's squared value weight x its trilinear weight^2: the
+        numerator's noise variance per unit noise power of the images when the inserted points are independent (one
+        image coefficient inserted more than once - marginalised supports, side bands, symmetry copies - is correlated
+        and counted as if it were not: refdenmod.combine_groups)."""
+        return None if self.acc is None or self.nch < 4 else self.acc[:, 3]
+
     def _acc(self):
         if self.acc is None:
             G, H = self.G, self.G // 2
-            self.acc = torch.zeros((G * G * H, 3), device=self.dev)
+            self.acc = torch.zeros((G * G * H, self.nch), device=self.dev)
             self._open = False                  # points inserted since the x = 0 plane was completed
 
     def insert(self, x: torch.Tensor, w: torch.Tensor, A: torch.Tensor, kmax: float, ops: torch.Tensor | None = None,
-               kz: torch.Tensor | None = None):
+               kz: torch.Tensor | None = None, v2: torch.Tensor | None = None):
         """Accumulate spectra x (n, b, bh) (already CTF-multiplied: x*ctf) with weights w (n, b, bh) (e.g. ctf^2)
         at orientations A, trilinear (with their Friedel mates, implicitly); frequencies beyond kmax (cycles/box) are
         skipped. ops: symmetry operators S (each image is also inserted at A @ S). Chunked to ~4M points per pass.
         kz (b, bh): every frequency inserted off the central plane by kz (cycles / box) along the beam (one Ewald
-        sphere side band, reconstruct.backproject(ewald=)); None: the plane."""
+        sphere side band, reconstruct.backproject(ewald=)); None: the plane. v2 (n, b, bh; nch 4 only): each point's
+        squared value weight |x / image|^2 (the noise variance it carries per unit noise power), added with the
+        trilinear weight squared."""
         self._acc()
         keep = self._band(kmax)
         if self._masked(keep)[5] == 0:          # (a ring without frequencies)
             return
+        if self.nch > 3 and v2 is None:
+            raise ValueError("a noise-variance Volume (nch 4) needs each point's squared value weight (v2)")
+        v2 = v2 if self.nch > 3 else None
         kzf = None if kz is None else kz.to(self.dev).reshape(-1)[self._masked(keep)[0]].float()
-        if self._insert_fused(x, w, A, keep, ops, kzf):
+        if self._insert_fused(x, w, A, keep, ops, kzf, v2):
             return
         if ops is not None and len(ops) > 1:
             S = len(ops)
             A = (A[:, None] @ ops[None]).reshape(-1, 3, 3)
             x, w = x.repeat_interleave(S, 0), w.repeat_interleave(S, 0)
+            v2 = None if v2 is None else v2.repeat_interleave(S, 0)
         P = self._masked(keep)[5]
         chunk = max(1, 4_000_000 // max(P, 1))
         for i in range(0, len(A), chunk):
-            self._insert(x[i:i + chunk], w[i:i + chunk], A[i:i + chunk], keep, kzf)
+            self._insert(x[i:i + chunk], w[i:i + chunk], A[i:i + chunk], keep, kzf,
+                         None if v2 is None else v2[i:i + chunk])
             gpu.finish_mps_batch(self.dev)
         self._open = True
 
@@ -857,7 +881,7 @@ class Volume:
         self._open = True
         return True
 
-    def _insert_fused(self, x, w, A, keep, ops, kz=None) -> bool:
+    def _insert_fused(self, x, w, A, keep, ops, kz=None, v2=None) -> bool:
         """insert() by splat.py's kernel (each point's 8 corners added in place; every operator of ops without
         copies of the images; kz (P,): insert()'s side-band lift of the kept frequencies). False: not available
         here, the torch path runs."""
@@ -877,8 +901,11 @@ class Volume:
             for i in range(0, len(A), chunk):
                 v = x[i:i + chunk].reshape(-1, x.shape[-2] * x.shape[-1])[:, flat] * (chk * hwk)
                 ww = w[i:i + chunk].reshape(-1, w.shape[-2] * w.shape[-1])[:, flat].float() * hwk
+                vv = None if v2 is None else \
+                    v2[i:i + chunk].reshape(-1, v2.shape[-2] * v2.shape[-1])[:, flat].float() * hwk
                 for S in Ss:
-                    splat.insert(self.acc, v, ww, A[i:i + chunk] if S is None else A[i:i + chunk] @ S, kx, ky, G, H, kzp)
+                    splat.insert(self.acc, v, ww, A[i:i + chunk] if S is None else A[i:i + chunk] @ S, kx, ky, G, H, kzp,
+                                 v2=vv)
                     added = True
         except Exception as e:
             if added:          # (it was i > 0: a failure at the second operator of the first chunk fell back silently)
@@ -889,7 +916,7 @@ class Volume:
         self._open = True
         return True
 
-    def _insert(self, x, w, A, keep, kz=None):
+    def _insert(self, x, w, A, keep, kz=None, v2=None):
         G, H = self.G, self.G // 2
         flat, _, _, chk, hwk, _, cr = self._masked(keep)
         if cr is not None:
@@ -900,6 +927,7 @@ class Volume:
         neg = q[:, 0] < 0                                   # into the x >= 0 half as the Friedel mate
         q = torch.where(neg[:, None], -q, q)
         val = torch.cat([torch.view_as_real(torch.where(neg, v.conj(), v).resolve_conj()), ww[:, None]], 1)  # (nP, 3)
+        vv = None if v2 is None else (v2.reshape(len(v2), -1)[:, flat] * hwk).float().reshape(-1)
         del v, ww, neg
         p = q + torch.tensor([0.0, G // 2, G // 2], device=q.device)
         p0 = torch.floor(p)
@@ -922,7 +950,11 @@ class Volume:
                 for dx in (0, 1):
                     ok = okzy & okx[dx]
                     idx = torch.where(ok, base + ((dz * G + dy) * H + dx), 0)
-                    self.acc.index_add_(0, idx, val * torch.where(ok, wzy * wx[dx], 0.0)[:, None])
+                    wt = torch.where(ok, wzy * wx[dx], 0.0)
+                    if vv is None:
+                        self.acc.index_add_(0, idx, val * wt[:, None])
+                    else:                   # (nch 4: the squared value weight with the trilinear weight squared)
+                        self.acc.index_add_(0, idx, torch.cat([val * wt[:, None], (vv * wt * wt)[:, None]], 1))
 
     @staticmethod
     def _mirror_yz(P: torch.Tensor) -> torch.Tensor:
@@ -934,12 +966,12 @@ class Volume:
         if self.acc is None or not self._open:
             return
         G, H = self.G, self.G // 2
-        a0 = self.acc.view(G, G, H, 3)[:, :, 0]
+        a0 = self.acc.view(G, G, H, self.acc.shape[1])[:, :, 0]
         n0 = a0.clone()
         m0 = self._mirror_yz(n0)
         a0[..., 0] = n0[..., 0] + m0[..., 0]
         a0[..., 1] = n0[..., 1] - m0[..., 1]
-        a0[..., 2] = n0[..., 2] + m0[..., 2]
+        a0[..., 2:] = n0[..., 2:] + m0[..., 2:]
         self._open = False
 
     def symmetrize(self, ops: torch.Tensor):
@@ -972,7 +1004,7 @@ class Volume:
         cx = torch.arange(H, device=dev, dtype=torch.float32)                      # x: index j -> kx = j
         half = torch.tensor([0.0, G // 2, G // 2], device=dev)
         nz = max(1, int(4_000_000 // (G * H)))
-        a4 = src.view(G, G, H, 3)
+        a4 = src.view(G, G, H, src.shape[1])
         r2y = cy[None, :, None] ** 2 + cx[None, None, :] ** 2                    # (1, G, H)
         r2max = -1.0
         for z0 in range(0, G, nz):                                                  # radius of the non-zero entries
@@ -982,6 +1014,19 @@ class Volume:
         if r2max < 0:
             return                                                                  # all zero: nothing to do
         reach2 = (math.sqrt(r2max) + 2.0) ** 2
+        if _SYM_KERNEL_STATE["on"] and SYM_KERNEL and splat.enabled(src):
+            # the same sum, point by point in the same order (to float rounding), in one kernel (splat.symmetrize): no per-corner
+            # index / value arrays (one accumulator array filled to Nyquist, one GPU: D7 at G 576 3.85 s by the loop
+            # below, 0.10 s here; D2 / C4 at G 512 0.66 / 0.03 s; I at G 512 13.6 / 1.6 s)
+            try:
+                rot_ = torch.stack(rot) if rot else torch.zeros((0, 3, 3), device=dev)
+                new_ = splat.symmetrize(src, rot_, n_id, G, H, reach2)
+                self.acc.copy_(new_)
+                del new_
+                return
+            except Exception as e:  # noqa: BLE001 - (this kernel not available here: the loop below from now on)
+                _SYM_KERNEL_STATE["on"] = False
+                gpu.kernel_fallback("symmetrisation by resampling (splat.symmetrize)", e)
 
         def slab(z0):                                                               # the slab's points within reach
             inside = (cy[z0:min(G, z0 + nz), None, None] ** 2 + r2y) <= reach2     # (nz, G, H)
@@ -1055,6 +1100,21 @@ class Volume:
         self.acc.zero_()
         self._open = False
 
+    def keep_within(self, kmax: float):
+        """The accumulators' grid points beyond kmax shells set to 0 - those add_acc(kmax=) would not add (+ one grid
+        point, where the trilinear insertion of a point at kmax still adds), in slabs."""
+        if self.acc is None:
+            return
+        G, H = self.G, self.G // 2
+        a = self.acc.view(G, G, H, -1)
+        r = (torch.arange(G, device=self.acc.device, dtype=torch.float32) - G // 2) ** 2
+        rx = torch.arange(H, device=self.acc.device, dtype=torch.float32) ** 2
+        lim = (float(kmax) * self.pad + 1.0) ** 2
+        cz = max(1, int(8e6 // (G * H)))
+        for z0 in range(0, G, cz):
+            out = (r[z0:z0 + cz, None, None] + r[None, :, None] + rx[None, None, :]) > lim
+            a[z0:z0 + cz].masked_fill_(out[..., None], 0)
+
     def add_acc(self, other: "Volume", kmax: float | None = None):
         """Add another volume's accumulators (same grid, any device: another GPU's share of a back-projection).
         kmax: only its grid points within kmax shells (cycles per box; + one grid point, where the trilinear
@@ -1062,11 +1122,15 @@ class Volume:
         if other.acc is None:
             return
         self._acc()
+        k_ = min(self.acc.shape[1], other.acc.shape[1])      # (a noise-group Volume's 4th channel: not into a 3-channel one)
         if kmax is None:
-            self.acc += other.acc.to(self.dev)
+            if k_ == self.acc.shape[1] == other.acc.shape[1]:
+                self.acc += other.acc.to(self.dev)
+            else:
+                self.acc[:, :k_] += other.acc[:, :k_].to(self.dev)
         else:
             G, H = self.G, self.G // 2
-            a, o = self.acc.view(G, G, H, 3), other.acc.view(G, G, H, 3)
+            a, o = self.acc.view(G, G, H, -1)[..., :k_], other.acc.view(G, G, H, -1)[..., :k_]
             r = (torch.arange(G, device=self.dev, dtype=torch.float32) - G // 2) ** 2
             rx = torch.arange(H, device=self.dev, dtype=torch.float32) ** 2
             lim = (float(kmax) * self.pad + 1.0) ** 2
@@ -1117,6 +1181,7 @@ class Volume:
             gpu.finish_mps_batch(self.dev)
         self.ft = out
         self.pre = False
+        self.last_reg = reg             # (the regulariser this spectrum was solved with: refdenmod.noise_from_groups)
 
     def filter_shells(self, f: torch.Tensor):
         """Multiply the spectrum by a per-shell factor f (cycles/box b), in slabs of z (the whole grid's shell indices
@@ -2508,7 +2573,16 @@ def _regularise_solve(vol: Volume, frac: float = 0.05, fsc: torch.Tensor | None 
     """num / (den + frac * mean den of the shell): damps sparsely sampled Fourier voxels. fsc (the half maps' FSC per
     shell, cycles / box b): the Wiener / MAP regulariser instead (RELION's tau2 term), mean den x (1 - FSC) / (T FSC) per
     shell - the half map's noise-to-signal ratio from SSNR = FSC / (1 - FSC) - so a voxel weighs its data by how well
-    it is sampled against how much signal the shell holds; never less than frac x mean den."""
+    it is sampled against how much signal the shell holds; never less than frac x mean den. The regulariser (this
+    half's own den and the FSC curve only) is kept as vol.noise_reg: what ref_denmod's noise sample is solved with."""
+    reg = own_regulariser(vol, frac, fsc, tau2_fudge)
+    vol.solve(reg)
+    vol.noise_reg = reg
+
+
+def own_regulariser(vol: Volume, frac: float = 0.05, fsc: torch.Tensor | None = None,
+                    tau2_fudge: float = 1.0) -> torch.Tensor:
+    """_regularise_solve's regulariser per shell, from this volume's own accumulators (its den) and an FSC curve."""
     vol._acc()                    # a volume nothing was inserted into (a class's empty half set): a zero map
     vol._finish()
     G, H = vol.G, vol.G // 2
@@ -2536,7 +2610,7 @@ def _regularise_solve(vol: Volume, frac: float = 0.05, fsc: torch.Tensor | None 
         f[:k] = torch.as_tensor(fsc[:k], dtype=torch.float32, device=vol.dev).nan_to_num(0)
         f = f.clamp(1e-3, 0.999)
         lam = torch.maximum(lam, m * (1 - f) / (tau2_fudge * f))
-    vol.solve(lam + 1e-6 * m.max() + 1e-30)     # + 1e-30: an empty volume solves to 0, not 0 / 0
+    return lam + 1e-6 * m.max() + 1e-30         # + 1e-30: an empty volume solves to 0, not 0 / 0
 
 
 def shell_scaled_solve(vol: Volume):
@@ -2603,142 +2677,87 @@ def require_finite_halves(models, what: str = "refinement", detail=""):
                                 f"written from it.")
 
 
-# x the calibrated regulariser. The cut b^3 half maps' noise is still over-counted where the padded grid's noise is
-# correlated (trilinear splats); synthetic bgal 96 px at the true poses, 10-40k particles, 85-97 % within 20 deg of one
-# view, SNR 0.005-0.03: x 0.3 was best in all four (x 0.1 close, x 1 0.02-0.03 lower real cc); against the 0.02 x mean
-# den solve + FSC weighting: real-space cc to the truth 0.66-0.77 -> 0.76-0.81, mean FSC 8-5 A 0.34-0.56 -> 0.56-0.66,
-# median cone 6.8-9.6 -> 4.6-8.5 A; the worst cone unchanged (data that are not there)
-SAMPLING_WIENER_SCALE = 0.3
+# ref_denmod's noise groups and the particle scales. The scales are fitted per image against the half's own reference:
+# on pure noise they weight up what resembles it, noise both groups share, which a split weighted by them cannot see.
+# "shrunk" (default): each scale shrunk to 1 by its own estimate's variance 1 / (2 pw) against its half set's spread of
+# scales beyond it (scale_reliability; empirical Bayes, k (a - 1) + 1: on pure noise k ~ 0, CB1 k ~ 0.45); "unit": scale
+# 1; "raw": the half map's scales.
+# Honesty harness (tests/test_refine_honesty _run, F = ref_denmod, pure-noise cases passed of 40 over seeds 0-19,
+# phantoms all within the bar): local searches only raw 16 / 20 (seeds 0-9), unit 38 / 40, shrunk 37 / 40; with rescues
+# raw 15 / 20, unit 37 / 40, shrunk 37 / 40; the product file's seed-0 masked case: raw 14.9 / unit 13.7 (fails) / shrunk
+# passes. Map-model band (RTX 5090, split 1-3): CB1 raw .6448 / .6443 / .6403, unit -.0083, shrunk -.0065 (3 of 3 above
+# unit); HCN1 split 1 raw .7097, unit .7093, shrunk .7103; beta-gal .5531 all. Scales fitted on 12 A and coarser only
+# kept CB1 (.6452) but failed honesty (local 14 / 20, rescues 15 / 20). Each half's own median and spread:
+# F local-only 20 / 20, with rescues 19 / 20 (seeds 0-9), CB1 split 1 / 2 .6401 / .6356. CELERIS_NOISE_GROUP_SCALES
+# overrides.
+NOISE_GROUP_SCALES = "shrunk"
 
 
-def sampling_wiener(v1: Volume, v2: Volume, min_frac: float = 1e-3, floor_frac: float = 0.0, calibrate: bool = True):
-    """The Wiener regulariser of two half-set accumulators from the data themselves, whatever the Fourier sampling
-    (preferred orientation). Per voxel x_i = num_i / den_i estimates the signal S with noise of variance c / den_i, so
-    per shell the signal power tau2 = E Re(x1 conj x2) (cross term: no noise bias) and the noise constant
-    c = E |x1 - x2|^2 / (1 / den1 + 1 / den2), each voxel counted where both halves sampled it; every voxel is then
-    solved as num / (den + c / tau2). With uniform sampling this is the FSC-based Wiener term (_regularise_solve(fsc=));
-    with a few dense planes and sparse directions that inversion (mean den of the shell) under-estimated tau2 many-fold
-    and the fixed fraction (0.02 x mean den) left the sparse voxels' noise amplified ~1 / den - the streaks of a
-    preferred-orientation map. Returns (reg per shell, tau2, c, voxel share sampled) as tensors; both volumes are
-    solved in place. floor_frac: the regulariser is at least that fraction of each shell's mean den."""
-    for v in (v1, v2):
-        v._acc()
-        v._finish()
-    G, H, dev = v1.G, v1.G // 2, v1.dev
-    sh_all = v1.acc_shells()                    # (G, G, H)
-    n = int(sh_all.max()) + 1
-    wx = torch.full((H,), 2.0, device=dev)
-    wx[0] = 1.0
-    acc = [torch.zeros(n, device=dev, dtype=gpu.wide(dev)) for _ in range(7)]   # m1, m2, cnt, tw, tws, cw, cws
-    d1v, d2v = v1.den.view(G, G, H), v2.den.view(G, G, H)
-    n1v, n2v = v1.num.view(G, G, H, 2), v2.num.view(G, G, H, 2)
-    cx = max(1, int(16e6 // (G * G)))
-    for x0 in range(0, H, cx):                  # pass 1: mean den per shell
-        x1_ = min(H, x0 + cx)
-        s = sh_all[:, :, x0:x1_].reshape(-1)
-        w = wx[x0:x1_].expand(G, G, -1).reshape(-1)
-        acc[0].index_add_(0, s, (d1v[:, :, x0:x1_].reshape(-1) * w).to(acc[0].dtype))
-        acc[1].index_add_(0, s, (d2v[:, :, x0:x1_].reshape(-1) * w).to(acc[0].dtype))
-        acc[2].index_add_(0, s, w.to(acc[0].dtype))
-    cnt = acc[2].clamp_min(1)
-    m1, m2 = acc[0] / cnt, acc[1] / cnt
-    m1f, m2f = m1.float(), m2.float()
-    for x0 in range(0, H, cx):                  # pass 2: tau2 and c per shell
-        x1_ = min(H, x0 + cx)
-        s = sh_all[:, :, x0:x1_].reshape(-1)
-        w = wx[x0:x1_].expand(G, G, -1).reshape(-1)
-        d1 = d1v[:, :, x0:x1_].reshape(-1)
-        d2 = d2v[:, :, x0:x1_].reshape(-1)
-        ok = (d1 > min_frac * m1f[s]) & (d2 > min_frac * m2f[s]) & (d1 > 0) & (d2 > 0)
-        d1c, d2c = d1.clamp_min(1e-30), d2.clamp_min(1e-30)
-        a = n1v[:, :, x0:x1_].reshape(-1, 2) / d1c[:, None]
-        bb = n2v[:, :, x0:x1_].reshape(-1, 2) / d2c[:, None]
-        cross = (a * bb).sum(1)
-        diff = ((a - bb) ** 2).sum(1) / (1 / d1c + 1 / d2c)
-        wt = w * ok * (d1c * d2c / (d1c + d2c))
-        wc = w * ok
-        acc[3].index_add_(0, s, wt.to(acc[0].dtype))
-        acc[4].index_add_(0, s, (wt * cross).to(acc[0].dtype))
-        acc[5].index_add_(0, s, wc.to(acc[0].dtype))
-        acc[6].index_add_(0, s, (wc * diff).to(acc[0].dtype))
-        del a, bb, cross, diff
-    tau2 = acc[4] / acc[3].clamp_min(1e-30)
-    c = acc[6] / acc[5].clamp_min(1e-30)
-    m = 0.5 * (m1 + m2)
-    big = 1e6 * m.max()
-    good = (acc[5] > 0) & (tau2 > 0) & (c > 0)
-    reg = torch.where(good, c / tau2.clamp_min(1e-300), big)
-    reg = torch.maximum(reg, floor_frac * m + 1e-6 * m.max()).float()
-    share = (acc[5] / cnt).float()
-    keep_on = v1.acc.device if v1.acc.numel() * 4 < 512e6 else "cpu"     # big boxes: the copies in host memory
-    acc1, acc2 = (v1.acc.to(keep_on, copy=True), v2.acc.to(keep_on, copy=True)) if calibrate else (None, None)
-    for v in (v1, v2):
-        v.solve(reg + 1e-30)
-    if calibrate:
-        # the per-voxel statistics live on the padded grid; the map is cut back to b^3 in real space, which averages
-        # neighbouring padded voxels' noise but not the signal: measure noise and signal again on the cut half maps
-        # (b grid), each voxel's shrinkage den / (den + reg) known, and solve once more with that regulariser
-        reg_b = _calibrated_reg(v1, v2, reg)
-        if reg_b is not None:
-            reg = torch.maximum(SAMPLING_WIENER_SCALE * reg_b, floor_frac * m.float() + 1e-6 * float(m.max()))
-            for v, a_ in ((v1, acc1), (v2, acc2)):
-                v.acc = a_.to(v.dev)
-                v._open = False
-                v.solve(reg + 1e-30)
-    return reg, tau2.float(), c.float(), share
+NOISE_GROUP_MODES = ("shrunk", "unit", "raw")
+VE_CAP = 25.0     # scale_reliability: a scale's estimate variance counted at most this much in the half's mean (a
+#                   particle with almost no signal in the band does not swamp the others' spread)
 
 
-def _calibrated_reg(v1: Volume, v2: Volume, reg: torch.Tensor):
-    """The Wiener regulariser per shell (den units) measured on the solved half maps cut to b^3: noise
-    c_b = mean |H1 - H2|^2 / 2 / (den / (den + reg)^2), signal tau2_b = mean Re(H1 conj H2) / (w1 w2) over voxels
-    weighted by w1 w2 (w = den / (den + reg): the shrinkage each half had). den at the b grid's frequencies is the
-    padded accumulators' value at pad x k. None when the statistics are empty."""
-    b, pad, G, H, dev = v1.b, v1.pad, v1.G, v1.G // 2, v1.dev
-    h1, h2 = v1.real(), v2.real()
-    F1, F2 = torch.fft.rfftn(h1), torch.fft.rfftn(h2)
-    del h1, h2
-    kz = torch.round(torch.fft.fftfreq(b, device=dev) * b).long()
-    kx = torch.arange(b // 2 + 1, device=dev)
-    if isinstance(pad, int):
-        iz = (G // 2 + pad * kz).clamp(0, G - 1)
-        ix = (pad * kx).clamp(max=H - 1)
-    else:                                           # a fractional pad: the nearest grid point of pad x k
-        iz = (G // 2 + torch.round(pad * kz).long()).clamp(0, G - 1)
-        ix = torch.round(pad * kx).long().clamp(max=H - 1)
-    rr = torch.sqrt(kz[:, None, None].float() ** 2 + kz[None, :, None].float() ** 2 + kx[None, None, :].float() ** 2)
-    sh = torch.round(rr).long()
-    n = len(reg)
+def half_medians(a: torch.Tensor, half: torch.Tensor, valid: torch.Tensor | None = None) -> torch.Tensor:
+    """(2,) each half set's median of a over its valid particles (valid: the scale estimates to count - those fitted,
+    with a finite precision; >= 1e-6; a half without any: 1, never the other half's) - the particle scales'
+    normalisation, each half from its own particles."""
     out = []
-    for v in (v1, v2):
-        d = v.den.view(G, G, H)
-        out.append(d[iz][:, iz][:, :, ix])          # (b, b, bh)
-    d1, d2 = out
-    shc = sh.clamp(max=n - 1)
-    L = reg[shc]
-    w1, w2 = d1 / (d1 + L), d2 / (d2 + L)
-    q1, q2 = d1 / (d1 + L) ** 2, d2 / (d2 + L) ** 2
-    ok = (d1 > 0) & (d2 > 0) & (sh < n)
-    wx = torch.full((b // 2 + 1,), 2.0, device=dev)
-    wx[0] = 1.0
-    wv = wx[None, None, :].expand_as(rr) * ok
-    cross = (F1 * F2.conj()).real
-    diff = (F1 - F2).abs() ** 2
-    nb = int(sh.max()) + 1
-
-    def bc(x):
-        return torch.bincount(sh.reshape(-1), weights=x.reshape(-1).to(gpu.wide(x)), minlength=nb)[:n]
-    c_b = bc(wv * diff) / bc(wv * (q1 + q2)).clamp_min(1e-300)
-    t_b = bc(wv * cross) / bc(wv * w1 * w2).clamp_min(1e-300)
-    good = (bc(wv) > 0) & (t_b > 0) & (c_b > 0)
-    if not bool(good.any()):
-        return None
-    big = 1e6 * float(reg.max())
-    return torch.where(good, c_b / t_b.clamp_min(1e-300), torch.full_like(c_b, big)).float()
+    for h in (0, 1):
+        sel = (half == h) if valid is None else ((half == h) & valid)
+        out.append(a[sel].median().clamp_min(1e-6).float() if bool(sel.any())
+                   else torch.tensor(1.0, device=a.device))
+    return torch.stack(out).float()
 
 
-def _both_sampled(pair) -> bool:
-    """Both half Volumes hold data (a class or half set that received no particle is solved the plain way)."""
-    return all(v.acc is not None and bool((v.den > 0).any()) for v in pair)
+def scale_reliability(ps: torch.Tensor, raw: torch.Tensor, pw: torch.Tensor, med, half: torch.Tensor) -> torch.Tensor:
+    """Each particle's scale reliability k in [0, 1] for ref_denmod's noise groups (empirical Bayes): its estimate's
+    variance v_e = 1 / (2 pw med^2) (med: its half's median, a number or (2,) by half; pw: the fit's curvature, the
+    half log-likelihood's - exact for a fixed pose under the Gaussian noise model; with marginalised poses the expected
+    complete-data curvature, an approximation: the hypotheses reuse the same noisy image; the scales clipped to
+    [0.2, 5] and VE_CAP change the moment estimate a little too) against the spread
+    of its half set's scales beyond their estimates, v_s = max(0, var(a) - mean(min(v_e, VE_CAP))) over that half's
+    valid particles only - the other half's scales never enter -, k = v_s / (v_s + v_e). Invalid particles (a raw
+    scale or precision not finite, pw <= 0) and halves with fewer than two valid ones: k = 0 (unit scale); so is a
+    resumed run's particle until its scale is fitted again (RESUME carries the scales, not their precision)."""
+    ps, raw, pw = ps.float(), raw.float(), pw.float()
+    k = torch.zeros_like(ps)
+    hv = torch.as_tensor(half).to(ps.device).long().reshape(-1)
+    m = torch.as_tensor(med, dtype=torch.float32, device=ps.device).reshape(-1)
+    m = m.expand(2) if m.numel() == 1 else m
+    mr = m[hv]
+    valid = torch.isfinite(raw) & torch.isfinite(pw) & (pw > 0) & torch.isfinite(mr) & (mr > 0)
+    ve = torch.where(valid, 1.0 / (2.0 * pw.clamp_min(1e-30) * mr * mr), torch.full_like(ps, float("inf")))
+    valid &= torch.isfinite(ve)
+    for h in (0, 1):
+        sel = valid & (hv == h)
+        if int(sel.sum()) < 2:
+            continue
+        ps_s, ve_s = gpu.exact(ps[sel]), gpu.exact(ve[sel])          # (float64; on the CPU for MPS)
+        vs = (ps_s.var() - ve_s.clamp(max=VE_CAP).mean()).clamp_min(0.0)
+        kk = (vs / (vs + ve_s)).nan_to_num(0.0).clamp(0.0, 1.0)
+        k[sel] = gpu.back(kk, k)
+    return k
+
+
+def _group_scales(ps: torch.Tensor, k: torch.Tensor) -> torch.Tensor:
+    mode = os.environ.get("CELERIS_NOISE_GROUP_SCALES", NOISE_GROUP_SCALES).strip().lower()
+    if mode not in NOISE_GROUP_MODES:
+        raise ValueError(f"CELERIS_NOISE_GROUP_SCALES {mode!r}: one of {', '.join(NOISE_GROUP_MODES)}")
+    if mode == "raw":
+        return ps
+    if mode == "shrunk":
+        return 1.0 + k * (ps - 1.0)
+    return torch.ones_like(ps)
+
+
+def register_screws(hr: dict) -> tuple[list, list]:
+    """helical_registers' screw per half set: ([rise half 1, half 2], [twist half 1, half 2]) - each half's own (a
+    single number: both, as given)."""
+    r, w = hr["rise"], hr["twist"]
+    r = [float(x) for x in r] if isinstance(r, (list, tuple)) else [float(r)] * 2
+    w = [float(x) for x in w] if isinstance(w, (list, tuple)) else [float(w)] * 2
+    return r, w
 
 
 def _real_space_constraints(vol: Volume, mask: torch.Tensor, positive: bool, center: bool):
@@ -3044,7 +3063,8 @@ class _IterState:
     support) as host copies (no GPU memory held), the iteration-level values and lists, the lengths of the histories it
     appends to, the helical symmetry state and both random generators. restore() puts the side effects back (histories
     cut, helical state, search-limit counts, random states, the envelope) and returns the values to rebind."""
-    TENSORS = ("A", "t", "z", "pscale", "pscale_new", "score", "wpart", "pose_sd", "post", "sigma2", "marg_w", "marg_D",
+    TENSORS = ("A", "t", "z", "pscale", "pscale_new", "pscale_pw", "pscale_k", "score", "wpart", "pose_sd", "post",
+               "sigma2", "marg_w", "marg_D",
                "marg_dt", "marg_mass", "sig_g")
     VALUES = ("step", "settled", "converged", "floor_hit", "prev_step", "T0", "env", "mask", "fmask", "ewald",
               "step_min", "sm_rec")
@@ -3146,9 +3166,10 @@ _PARALLEL = [0]      # shares running on several GPUs at once (on_devices)
 def _group_noise_add(rpg: torch.Tensor, rcg: torch.Tensor, g_r: torch.Tensor, r_sh: torch.Tensor,
                      cnt: torch.Tensor) -> None:
     """refine_particles' noise_groups: a batch's residual power per particle and shell (r_sh) and its shells' pixel
-    counts (cnt) added to its groups' sums (rows g_r), in place - undone with the batch on out of memory."""
+    counts (cnt: per shell, or per particle and shell) added to its groups' sums (rows g_r), in place - undone with the
+    batch on out of memory."""
     rpg.index_add_(0, g_r, r_sh)
-    rcg.index_add_(0, g_r, cnt[None].expand(len(g_r), -1))
+    rcg.index_add_(0, g_r, cnt[None].expand(len(g_r), -1) if cnt.dim() == 1 else cnt)
 
 
 def _free(dev, release: bool = True) -> float:
@@ -3393,43 +3414,25 @@ def _search_particle_scales(scales, n: int, dev):
     return a
 
 
-_TF32_STATE = {"users": 0, "saved": False}
-_TF32_LOCK = threading.Lock()
+def _mm(a: torch.Tensor, b: torch.Tensor, tf32: bool) -> torch.Tensor:
+    """a @ b (2D, float32) at the precision asked for, per call: tf32 on CUDA = tf32mm.mm (a Triton kernel on TF32
+    tensor cores, float32 accumulation; no process-wide switch is touched, so no other thread's products change);
+    else float32 (torch.mm; Celeris keeps PyTorch's TF32 switch off: celeris/__init__.py). The searches' candidate
+    lists use tf32 (global_search's rescue search, RESCUE_TF32; fastsearch); their power terms and every decision are
+    float32."""
+    if tf32 and a.is_cuda:
+        from . import tf32mm
+        return tf32mm.mm(a, b)
+    return torch.mm(a, b)
 
 
-class _tf32:
-    """Context: float32 matrix products on TF32 tensor cores (10-bit mantissa inputs, float32 accumulation and output)
-    while any thread is inside one; torch's switch is process-wide, so it is set by the first thread in and put back by
-    the last out (the GPU threads of global_search_multi run the same scan). on=False: a no-op."""
-
-    def __init__(self, on: bool = True):
-        self.on = bool(on) and gpu.kind() == "cuda"      # (not torch.cuda.is_available(): it starts CUDA, even in a host process)
-
-    def __enter__(self):
-        if self.on:
-            with _TF32_LOCK:
-                if _TF32_STATE["users"] == 0:
-                    _TF32_STATE["saved"] = gpu.tf32()
-                    gpu.set_tf32(True)
-                _TF32_STATE["users"] += 1
-        return self
-
-    def __exit__(self, *a):
-        if self.on:
-            with _TF32_LOCK:
-                _TF32_STATE["users"] -= 1
-                if _TF32_STATE["users"] == 0:
-                    gpu.set_tf32(_TF32_STATE["saved"])
-        return False
-
-
-def _global_scan_kept(Xs, C2, Pk, P2k, hc, S, sel, scaled, lp_Ah, topk, tops, bests, tf32=False):
+def _global_scan_kept(Xs, C2, Pk, P2k, hc, S, sel, scaled, lp_Ah, topk, tops, bests, tf32=False, h0=0):
     """global_search's scan of one chunk of m particles over every orientation of the grid, against the projections
     kept for its half set: Pk = [Re P; Im P] (2F, H), P2k = |P|^2 (F, H). Xs (S m, F): the particles' weighted spectra
     at each of the S offsets (offset-major), C2 (m, F). Re<X, P> = [Re X, -Im X] . [Re P; Im P]: one GEMM per chunk of
     hc orientations. Updates tops = (top_ll, top_h, top_s) (topk > 1) or bests = (best_ll, best_h, best_s) at rows sel,
     as the chunked loop of global_search does. tf32: the cross-term GEMM on TF32 tensor cores (the power term stays
-    float32)."""
+    float32). h0: the grid index of Pk's first column (a block of the grid; lp_Ah is the block's)."""
     m = len(sel)
     H = Pk.shape[1]
     Xc = torch.cat([Xs.real, -Xs.imag], 1)                                              # (S m, 2F)
@@ -3437,9 +3440,8 @@ def _global_scan_kept(Xs, C2, Pk, P2k, hc, S, sel, scaled, lp_Ah, topk, tops, be
     for c in range(0, H, hc):
         c1 = min(H, c + hc)
         gpu.finish_mps_batch(dev)
-        pw = torch.mm(C2, P2k[:, c:c1]).mul_(0.5)                                       # (m, Hc)
-        with _tf32(tf32):
-            ll = torch.mm(Xc, Pk[:, c:c1])                                              # (S m, Hc)
+        pw = _mm(C2, P2k[:, c:c1], False).mul_(0.5)                                     # (m, Hc)
+        ll = _mm(Xc, Pk[:, c:c1], tf32)                                                 # (S m, Hc)
         if S > 1:
             ll = ll.view(S, m, -1)
         if scaled:
@@ -3454,7 +3456,7 @@ def _global_scan_kept(Xs, C2, Pk, P2k, hc, S, sel, scaled, lp_Ah, topk, tops, be
         if topk > 1:
             top_ll, top_h, top_s = tops
             v, k = torch.topk(torch.cat([top_ll[sel], ll], 1), topk, dim=1)
-            hh = torch.cat([top_h[sel], torch.arange(c, c1, device=dev).expand(m, -1)], 1)
+            hh = torch.cat([top_h[sel], torch.arange(h0 + c, h0 + c1, device=dev).expand(m, -1)], 1)
             top_ll[sel], top_h[sel] = v, hh.gather(1, k)
             if sb is not None:
                 top_s[sel] = torch.cat([top_s[sel], sb], 1).gather(1, k)
@@ -3463,7 +3465,7 @@ def _global_scan_kept(Xs, C2, Pk, P2k, hc, S, sel, scaled, lp_Ah, topk, tops, be
         v, k = ll.max(1)
         upd = v > best_ll[sel]
         best_ll[sel[upd]] = v[upd]
-        best_h[sel[upd]] = k[upd] + c
+        best_h[sel[upd]] = k[upd] + c + h0
         if sb is not None:
             best_s[sel[upd]] = sb.gather(1, k[:, None])[:, 0][upd]
 
@@ -3502,11 +3504,163 @@ def global_grid(step_deg: float, ops: torch.Tensor | None = None, tilt_limit=0.0
     return Ah
 
 
+def _global_scan_blocks(clf, idx, A, t, refs, half, res_a, b, box_a, band, fy, fx, ph, isig, Ah, H, hb, hc, npc,
+                        proj_chunk, S, sh, Es, scales, scaled, ori_prior, lp_Ah, topk, dev, top_ll, top_h, top_s,
+                        best_ll, best_h, best_s, cur_ll, t_in, tf32=False):
+    """global_search's loop without kept projections (the same chunks, products and merges, in the same order), with
+    each block of hb orientations' projections made once per half set and kept as P.real, P.imag and |P|^2 (hb, F);
+    a chunk's operands are the slices of the block, made as that loop makes them from a fresh projection. Returns
+    global_search's results."""
+    for h in (0, 1):
+        sel_h = torch.nonzero(half.to(dev) == h).squeeze(1)
+        if not len(sel_h):
+            continue
+        for o0 in range(0, H, hb):
+            o1 = min(H, o0 + hb)
+            Pre = Pim = Pab = None
+            Pre = torch.empty((o1 - o0, int(band.sum())), device=dev)
+            Pim = torch.empty_like(Pre)
+            Pab = torch.empty_like(Pre)
+            for c in range(o0, o1, proj_chunk):
+                e_ = min(o1, c + proj_chunk)
+                P = refs[h].project(Ah[c:e_], band)                                            # (Hc, F)
+                Pre[c - o0:e_ - o0], Pim[c - o0:e_ - o0], Pab[c - o0:e_ - o0] = P.real, P.imag, P.abs() ** 2
+                del P
+            for p0 in range(0, len(sel_h), npc):
+                sel = sel_h[p0:p0 + npc]
+                j = idx[sel.cpu()]
+                x = clf._fetch_align(j, dev, b, **_kband(clf, box_a / res_a))
+                ctf = ctf_2d(clf.ctf_p[j].to(dev), clf.optics, fy, fx, box_a, bfactor=has_bfactor(clf.ctf_p))
+                tt = t_in[sel]
+                e_t = torch.exp(-1j * ph * (fx[None, None, :] * tt[:, 0, None, None] + fy[None, :, None] * tt[:, 1, None, None]))
+                X = (x.conj() * e_t * ctf)[:, band] * isig
+                C2 = (ctf * ctf)[:, band] * isig
+                if scales is not None:
+                    a = scales[sel, None]
+                    X, C2 = X * a, C2 * a.square()
+                del x, e_t, ctf
+                if o0 == 0:
+                    P = refs[h].project(A[sel], band)
+                    c_, p_ = (X * P).real.sum(1), (C2 * P.abs() ** 2).sum(1)
+                    cur_ll[sel] = c_.clamp_min(0) ** 2 / (2 * p_.clamp_min(1e-30)) if scaled else c_ - 0.5 * p_
+                    if ori_prior is not None:
+                        cur_ll[sel] = cur_ll[sel] + ori_prior(A[sel])
+                    del P
+                Xs = X if sh is None else (X[None] * Es[:, None]).reshape(S * len(sel), -1)
+                Xr = [Xs.real.contiguous()]
+                Xi = [Xs.imag.contiguous()]
+                del X, Xs
+                for c in range(o0, o1, hc):
+                    gpu.finish_mps_batch(dev)
+                    c1 = min(o1, c + hc)
+                    Pr, Pi = Pre[c - o0:c1 - o0].T.contiguous(), Pim[c - o0:c1 - o0].T.contiguous()
+                    pw = 0.5 * _mm(C2, Pab[c - o0:c1 - o0].clone().T, False)     # (a fresh operand as that loop's: the same
+                                                                          # BLAS path, bit for bit)
+                    if S > 1:
+                        c_ = (_mm(Xr[0], Pr, tf32) - _mm(Xi[0], Pi, tf32)).view(S, len(sel), -1)   # (S, m, Hc)
+                        ll = c_.clamp_min(0) ** 2 / (4 * pw[None].clamp_min(1e-30)) if scaled else c_ - pw[None]
+                        if lp_Ah is not None:
+                            ll = ll + lp_Ah[None, None, c:c + hc]
+                        del c_
+                        ll, sb = ll.max(0)                                                   # (m, Hc)
+                        if topk > 1:
+                            v, k = torch.topk(torch.cat([top_ll[sel], ll], 1), topk, dim=1)
+                            hh = torch.cat([top_h[sel], torch.arange(c, c + ll.shape[1], device=dev).expand(len(sel), -1)], 1)
+                            ss = torch.cat([top_s[sel], sb], 1)
+                            top_ll[sel], top_h[sel], top_s[sel] = v, hh.gather(1, k), ss.gather(1, k)
+                            continue
+                        v, k = ll.max(1)
+                        upd = v > best_ll[sel]
+                        best_ll[sel[upd]] = v[upd]
+                        best_h[sel[upd]] = k[upd] + c
+                        best_s[sel[upd]] = sb.gather(1, k[:, None])[:, 0][upd]
+                        continue
+                    ll = _mm(Xr[0], Pr, tf32) - _mm(Xi[0], Pi, tf32)                       # (n_chunk, Hc)
+                    ll = ll.clamp_min(0) ** 2 / (4 * pw.clamp_min(1e-30)) if scaled else ll - pw
+                    if lp_Ah is not None:
+                        ll = ll + lp_Ah[None, c:c + hc]
+                    if topk > 1:
+                        v, k = torch.topk(torch.cat([top_ll[sel], ll], 1), topk, dim=1)
+                        hh = torch.cat([top_h[sel], torch.arange(c, c + ll.shape[1], device=dev).expand(len(sel), -1)], 1)
+                        top_ll[sel], top_h[sel] = v, hh.gather(1, k)
+                        continue
+                    v, k = ll.max(1)
+                    upd = v > best_ll[sel]
+                    best_ll[sel[upd]] = v[upd]
+                    best_h[sel[upd]] = k[upd] + c
+            Pre = Pim = Pab = None
+    gpu.finish_mps_batch(dev)
+    if topk > 1:
+        if sh is not None:
+            return Ah[top_h], top_ll, cur_ll, t_in[:, None] + sh[top_s]
+        return Ah[top_h], top_ll, cur_ll
+    if sh is not None:
+        return Ah[best_h], best_ll, cur_ll, t_in + sh[best_s]
+    return Ah[best_h], best_ll, cur_ll
+
+
+def _global_scan_kept_blocks(clf, idx, A, t, refs, half, res_a, b, box_a, band, fy, fx, ph, isig, Ah, H, hb, hc, npc,
+                             proj_chunk, S, sh, Es, scales, scaled, ori_prior, lp_Ah, topk, dev, top_ll, top_h, top_s,
+                             best_ll, best_h, best_s, cur_ll, t_in, tf32):
+    """global_search's kept-projection loop (Pk = [Re P; Im P], P2k = |P|^2, _global_scan_kept, its precision tf32)
+    over blocks of hb orientations, each made once per half set. Returns global_search's results."""
+    Fb = int(band.sum())
+    tops = (top_ll, top_h, top_s) if topk > 1 else None
+    for h in (0, 1):
+        sel_h = torch.nonzero(half.to(dev) == h).squeeze(1)
+        if not len(sel_h):
+            continue
+        for o0 in range(0, H, hb):
+            o1 = min(H, o0 + hb)
+            Pk = P2k = None
+            Pk = torch.empty((2 * Fb, o1 - o0), device=dev)
+            P2k = torch.empty((Fb, o1 - o0), device=dev)
+            for c in range(o0, o1, proj_chunk):
+                e_ = min(o1, c + proj_chunk)
+                P = refs[h].project(Ah[c:e_], band)                                            # (Hc, F)
+                Pk[:Fb, c - o0:e_ - o0], Pk[Fb:, c - o0:e_ - o0] = P.real.T, P.imag.T
+                P2k[:, c - o0:e_ - o0] = (P.real ** 2 + P.imag ** 2).T
+                del P
+            for p0 in range(0, len(sel_h), npc):
+                sel = sel_h[p0:p0 + npc]
+                j = idx[sel.cpu()]
+                x = clf._fetch_align(j, dev, b, **_kband(clf, box_a / res_a))
+                ctf = ctf_2d(clf.ctf_p[j].to(dev), clf.optics, fy, fx, box_a, bfactor=has_bfactor(clf.ctf_p))
+                tt = t_in[sel]
+                e_t = torch.exp(-1j * ph * (fx[None, None, :] * tt[:, 0, None, None] + fy[None, :, None] * tt[:, 1, None, None]))
+                X = (x.conj() * e_t * ctf)[:, band] * isig
+                C2 = (ctf * ctf)[:, band] * isig
+                if scales is not None:
+                    a = scales[sel, None]
+                    X, C2 = X * a, C2 * a.square()
+                del x, e_t, ctf
+                if o0 == 0:
+                    P = refs[h].project(A[sel], band)
+                    c_, p_ = (X * P).real.sum(1), (C2 * P.abs() ** 2).sum(1)
+                    cur_ll[sel] = c_.clamp_min(0) ** 2 / (2 * p_.clamp_min(1e-30)) if scaled else c_ - 0.5 * p_
+                    if ori_prior is not None:
+                        cur_ll[sel] = cur_ll[sel] + ori_prior(A[sel])
+                    del P
+                Xs = X if sh is None else (X[None] * Es[:, None]).reshape(S * len(sel), -1)
+                _global_scan_kept(Xs, C2, Pk, P2k, hc, S, sel, scaled, None if lp_Ah is None else lp_Ah[o0:o1], topk,
+                                  tops, (best_ll, best_h, best_s), tf32, o0)
+                del X, Xs
+            Pk = P2k = None
+    gpu.finish_mps_batch(dev)
+    if topk > 1:
+        if sh is not None:
+            return Ah[top_h], top_ll, cur_ll, t_in[:, None] + sh[top_s]
+        return Ah[top_h], top_ll, cur_ll
+    if sh is not None:
+        return Ah[best_h], best_ll, cur_ll, t_in + sh[best_s]
+    return Ah[best_h], best_ll, cur_ll
+
+
 def global_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs, half: torch.Tensor, res_a: float,
                   step_deg: float, sigma2: torch.Tensor | None = None, box: int | None = None, log=print,
                   topk: int = 1, shifts: torch.Tensor | None = None, scaled: bool = False, dev=None, particle_scales=None,
                   ops: torch.Tensor | None = None, ori_prior=None, tf32: bool = False, tilt_limit=0.0,
-                  cache_free: bool | None = None):
+                  cache_free: bool | None = None, blocks: bool = True):
     """Exhaustive orientation search (whole sphere x all in-plane angles, shift kept) of particles against the
     half-set references refs = [ref_half0, ref_half1], as two GEMMs per chunk of orientations:
     ll = Re<ctf conj(x) e_t, P> / sigma2 - 0.5 <ctf^2 / sigma2, |P|^2>. Returns (best A (n, 3, 3), best ll (n,),
@@ -3537,9 +3691,10 @@ def global_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs
     protocol). Cached blocks a large allocation cannot use (fragmentation, a backend without expandable segments) make
     the first attempt run out of memory, not the search fail. Inside on_devices' shares the cached blocks always count
     as free (_free), so there no second attempt is made."""
+    args_ = dict(locals())
     if cache_free is None:
         kw_ = dict(locals())
-        del kw_["cache_free"]
+        del kw_["cache_free"], kw_["args_"]
         if _PARALLEL[0]:
             return global_search(**kw_, cache_free=True)
         try:
@@ -3606,6 +3761,52 @@ def global_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs
     if not cache_free and gpu.is_mps(dev):          # the retry: fewer particles and orientations in each product
         npc, hc = max(1, min(n, npc) // 2), max(1, min(H, hc) // 2)
     proj_chunk = hc if gpu.is_mps(dev) else 8192
+    # (GLOBAL_KEEP_BLOCKS) a grid whose projections do not fit in a quarter of the free memory: the path below as it is
+    # (the same chunks of particles and of hc orientations, the same products and merges in the same order: the same
+    # results, ties too), with each block of orientations' projections made once and kept - Re P, Im P and |P|^2, 12
+    # bytes a point, hb a multiple of hc in a quarter of the free memory - instead of again for every chunk of ~64
+    # particles. The late rescue's 12 A search of a 153k-particle D2 set (box 320, 24 GB card) spent most of its 298 s
+    # projecting. Out of memory while the blocks are held: the search again without them (blocks=False).
+    # With tf32 (the rescue's search, RESCUE_TF32) the blocks are scanned as the whole kept grid is
+    # (_global_scan_kept: one [Re; Im] GEMM per hc orientations on TF32, the power term float32), so the search has the
+    # same precision whether or not its grid fits: refine_C (153k beta-gal, D2, box 320) on a 24 GB RTX PRO 4000, the late
+    # rescue's search 298 -> 135 s and 308 -> 146 s.
+    hb, kept_blocks = H, False
+    if not keep_proj and blocks and GLOBAL_KEEP_PROJ and GLOBAL_KEEP_BLOCKS and tf32:
+        hck = gpu.limit_batch(dev, int(min(H, GLOBAL_KEEP_HC)), Fb * 24)
+        if not cache_free and gpu.is_mps(dev):
+            hck = max(1, min(H, hck) // 2)
+        hbk = int(0.25 * free // (Fb * 12))
+        hck = max(1, min(hck, hbk))          # (a quarter of the memory under one chunk: smaller chunks, the same scan)
+        hbk = hbk // hck * hck
+        if hck <= hbk < H:
+            hb, hc, kept_blocks = hbk, hck, True
+            left = free - hb * Fb * 12
+            npc = int(max(16, min(n, 0.3 * left / (b * (b // 2 + 1) * 40 + S * Fb * 8 + S * hc * 4 * 3))))
+            npc = gpu.limit_batch(dev, npc, b * (b // 2 + 1) * 40 + S * Fb * 8 + S * hc * 20)
+            if not cache_free and gpu.is_mps(dev):
+                npc = max(1, min(n, npc) // 2)
+    if not kept_blocks and not keep_proj and blocks and GLOBAL_KEEP_PROJ and GLOBAL_KEEP_BLOCKS and H > hc:
+        hb = int(0.25 * free // (Fb * 12)) // hc * hc
+        hb = hb if hb >= hc else H
+    blocked = hb < H
+    if blocked:
+        try:
+            return (_global_scan_kept_blocks if kept_blocks else _global_scan_blocks)(
+                clf, idx, A, t, refs, half, res_a, b, box_a, band, fy, fx, ph, isig, Ah, H, hb, hc, npc, proj_chunk, S,
+                sh if shifts is not None else None, Es if shifts is not None else None, scales, scaled, ori_prior, lp_Ah,
+                topk, dev, top_ll if topk > 1 else None, top_h if topk > 1 else None, top_s if topk > 1 else None,
+                best_ll, best_h, best_s, cur_ll, t, tf32)
+        except Exception as e:                      # noqa: BLE001 - out of memory only; the rest re-raised
+            if not _is_oom(e):
+                raise
+        # (outside the handler: its traceback would hold the blocks' tensors through the search again; and this
+        # attempt's grid, priors, shift phases, device copies and results let go before the search makes them anew)
+        top_ll = top_h = top_s = best_ll = best_h = best_s = cur_ll = None
+        Ah = lp_Ah = Es = sh = isig = band = kr = fy = fx = A = t = scales = None
+        log(f"[3d] global search: out of GPU memory with the grid's projections kept in blocks of {hb}; searching "
+            f"again without them")
+        return global_search(**dict(args_, blocks=False))
     for h in (0, 1):
         sel_h = torch.nonzero(half.to(dev) == h).squeeze(1)
         if keep_proj:
@@ -3650,12 +3851,12 @@ def global_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs
             for c in range(0, H, hc):
                 gpu.finish_mps_batch(dev)
                 P = refs[h].project(Ah[c:c + hc], band)                           # (Hc, F)
-                Pr, Pi, pw = P.real.T.contiguous(), P.imag.T.contiguous(), 0.5 * (C2 @ (P.abs() ** 2).T)
+                Pr, Pi, pw = P.real.T.contiguous(), P.imag.T.contiguous(), 0.5 * _mm(C2, (P.abs() ** 2).T, False)
                 if S > 1:
                     # each orientation with its best offset, then one selection per chunk: a top-k over the
                     # (orientation, offset) pairs per offset took 2/3 of a rescue (one of our data sets, 49 offsets: 334 s of 533)
                     # and filled the list with one orientation at neighbouring offsets
-                    c_ = (Xr[0] @ Pr - Xi[0] @ Pi).view(S, len(sel), -1)                 # (S, m, Hc)
+                    c_ = (_mm(Xr[0], Pr, tf32) - _mm(Xi[0], Pi, tf32)).view(S, len(sel), -1)   # (S, m, Hc)
                     ll = c_.clamp_min(0) ** 2 / (4 * pw[None].clamp_min(1e-30)) if scaled else c_ - pw[None]
                     if lp_Ah is not None:
                         ll = ll + lp_Ah[None, None, c:c + hc]
@@ -3673,7 +3874,7 @@ def global_search(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, refs
                     best_h[sel[upd]] = k[upd] + c
                     best_s[sel[upd]] = sb.gather(1, k[:, None])[:, 0][upd]
                     continue
-                ll = Xr[0] @ Pr - Xi[0] @ Pi                                       # (n_chunk, Hc)
+                ll = _mm(Xr[0], Pr, tf32) - _mm(Xi[0], Pi, tf32)                   # (n_chunk, Hc)
                 ll = ll.clamp_min(0) ** 2 / (4 * pw.clamp_min(1e-30)) if scaled else ll - pw
                 if lp_Ah is not None:
                     ll = ll + lp_Ah[None, c:c + hc]
@@ -4065,8 +4266,9 @@ def solvent_mask(vmap: torch.Tensor, apix: float, lowpass_a: float = 15.0, dilat
 
 
 def noise_spectrum(clf, idx: torch.Tensor, half: torch.Tensor | None = None, box: int | None = None, n_per_half: int = 2000,
-                   trim: float = 0.05, min_pixels: int = 12, floor: float = 1e-3, log=print):
-    """A noise power per shell (index = round(|k|), cycles / box, as the residual spectrum refine_particles fits; the
+                   trim: float = 0.05, min_pixels: int = 12, floor: float = 1e-3, skip: torch.Tensor | None = None,
+                   log=print):
+    """(skip: rows left out - refine_particles' held-out particles.) A noise power per shell (index = round(|k|), cycles / box, as the residual spectrum refine_particles fits; the
     shell value is the mean |x|^2 per Fourier pixel), measured on the images before any search or reference.
 
     Deterministic sample: in each half set the particles sorted by defocus, n_per_half of them evenly spaced (no random
@@ -4106,7 +4308,8 @@ def noise_spectrum(clf, idx: torch.Tensor, half: torch.Tensor | None = None, box
     pix = torch.bincount(sh, minlength=ns)
     spectra, used = [], 0
     for h in sorted(set(half.tolist())):
-        k_ = torch.nonzero(half == h).squeeze(1)
+        k_ = torch.nonzero((half == h) & (torch.zeros_like(half, dtype=torch.bool) if skip is None
+                                          else torch.as_tensor(skip).bool().to(half.device)).logical_not()).squeeze(1)
         k_ = k_[torch.argsort(dfz[k_], stable=True)]
         k_ = k_[torch.as_tensor(np.linspace(0, len(k_) - 1, min(n_per_half, len(k_))).round().astype(np.int64))]
         used += len(k_)
@@ -4330,7 +4533,11 @@ def _apply_ref_prior(fn, maps: list, it: int, ctx: dict):
     """refine_particles' ref_prior hook on the two maps that are about to become the half sets' alignment references
     (real b^3, maps[h] = half h's; ctx["halves"] = maps, for per-shell statistics only). Returns (maps, weights, changed):
     each half's map (the input tensor where the hook returned None or it), the per-shell curve to weight it by instead
-    of the images' FSC (None: that FSC), and whether any map changed."""
+    of the images' FSC (None: that FSC), and whether any map changed. A hook marked single_half with an `apply` method
+    (denmod.reference_prior: each half from its own map) is handed the maps and the caller's context as they are, and
+    gives no half the other's map (no ctx["halves"])."""
+    if getattr(fn, "single_half", False) is True and callable(getattr(fn, "apply", None)):
+        return fn.apply(list(maps), it, dict(ctx))
     ctx = dict(ctx, halves=maps)
     out, wts = [], []
     for h, x in enumerate(maps):
@@ -4341,6 +4548,24 @@ def _apply_ref_prior(fn, maps: list, it: int, ctx: dict):
         out.append(x if r is None else r)
         wts.append(w)
     return out, wts, any(o is not x for o, x in zip(out, maps))
+
+
+def local_search_grid(step: float, n_local: int, pose_window: float, pose_fine: int, shift_per_deg, box_a: float,
+                      b: int, dev):
+    """refine_particles' local search grid at angular step `step`: (nr, ns, Rc (J, 3, 3) applied on the left of a pose,
+    ts (2 ns + 1,) the shifts per axis (A), sg (Sh, 2) A)."""
+    nr_ = max(0, int(round(pose_window * n_local * pose_fine)))
+    ns_ = max(1, int(round(pose_window * pose_fine)))
+    Rl = local_rotations(step / pose_fine, nr_).to(dev)       # ((2n+1)^2, 3, 3) out-of-plane
+    dpsi = torch.arange(-nr_, nr_ + 1, dtype=torch.float32) * (step / pose_fine)
+    Rc = (rotz(dpsi).to(dev)[:, None] @ Rl[None]).reshape(-1, 3, 3)   # (J, 3, 3) applied on the left: A' = Rc @ A
+    gs_ = torch.arange(-ns_, ns_ + 1, dtype=torch.float32, device=dev) / pose_fine
+    if shift_per_deg:   # a region of radius r: a turn of `step` moves its edge by r step (in rad)
+        ts = gs_ * max(0.1 * box_a / b, step * shift_per_deg)
+    else:
+        ts = gs_ * (box_a / b) * max(LOCAL_SHIFT_MIN_PX, step / 3)
+    sx, sy = torch.meshgrid(ts, ts, indexing="xy")
+    return nr_, ns_, Rc, ts, torch.stack([sx.reshape(-1), sy.reshape(-1)], 1)
 
 
 class PosePrior:
@@ -4386,6 +4611,16 @@ class PosePrior:
             limit_t = None if limit_t is None else t.detach().clone().to(limit_t.device)
         return limit_A, limit_t
 
+    def log_prior_rows(self, Ac: torch.Tensor, tt: torch.Tensor, sg: torch.Tensor, rows: torch.Tensor, d) -> torch.Tensor:
+        """(nb, J, Sh) log-prior of one model's hypotheses Ac (nb, J, 3, 3) x shifts tt (nb, 2) + sg (Sh, 2) of the
+        particles `rows` (any rows, not a range: local_reg_heldout's scores)."""
+        cA_, ct_ = self.cA, self.ct
+        try:
+            self.cA, self.ct = cA_[rows.to(cA_.device)], ct_[rows.to(ct_.device)]
+            return self.log_prior(Ac[:, None], tt[:, None], sg, 0, len(rows), d)[:, 0]
+        finally:
+            self.cA, self.ct = cA_, ct_
+
     def log_prior(self, Ac: torch.Tensor, tt: torch.Tensor, sg: torch.Tensor, i: int, i2: int, d) -> torch.Tensor:
         """(nb, M, J, Sh) log-prior (score units) of hypotheses Ac (nb, M, J, 3, 3) x shifts tt (nb, M, 2) + sg (Sh, 2)
         of particles i..i2."""
@@ -4407,6 +4642,8 @@ class PosePrior:
 
 
 SYM_RESAMPLE = True      # refine_particles: symmetry by resampling the accumulators (False: insert at every operator)
+SYM_KERNEL = True        # Volume.symmetrize by splat.symmetrize where the kernels run (False: the torch loop everywhere)
+_SYM_KERNEL_STATE = {"on": True}     # (off for the process after the kernel failed once)
 ALIGN_RES_RULE = "worst"   # (research) several models: the alignment band of the worst live model (default) or "best";
                            # "best_fsc": the best one's band, each model's reference weighted by its own half-set FSC
                            # (sqrt(2 FSC / (1 + FSC)), as one model's is): a class contributes little past its own
@@ -4628,6 +4865,9 @@ GLOBAL_KEEP_PROJ = os.environ.get("CELERIS_GLOBAL_KEEP", "1") != "0"
                          # chunk; False: projected again for every chunk of particles (with S shift offsets ~64 particles
                          # a chunk). Same scores up to float32 summation order.
 GLOBAL_KEEP_HC = 8192    # ... orientations per GEMM of that path
+GLOBAL_KEEP_BLOCKS = os.environ.get("CELERIS_GLOBAL_KEEP_BLOCKS", "1") != "0"
+                         # global_search: a grid whose kept projections do not fit kept in blocks of orientations
+                         # (0: projected again for every chunk of particles, as before)
 RESCUE_TF32 = os.environ.get("CELERIS_RESCUE_TF32", "1") != "0"
 REDUCE_BLOCK_BYTES = 1e9   # score_poses_multi(reduce=...): host bytes of one block's scores and shifts at most
 RESCUE_HOOK = None        # f(dict(it, w, take, current, found)) at each rescue (checks: the decisions of two codes)
@@ -4643,6 +4883,33 @@ RESCUE_CROP = True       # (CELERIS_RESCUE_CROP=0: off, read at each rescue)
                          # alignment's, + 4 shells) with references cropped to it, not the full box: the same frequencies
                          # are scored, each particle's FFTs, CTF and shift grids are (b / b_r)^2 smaller
 ALT_CACHE_CPU = False    # tests: anneal_basins alt_cache (kept insertions) on the CPU too (else GPU only)
+# ref_denmod (denmod.reference_prior): each half's noise sample (refdenmod.noise_from_groups) needs that half's particles
+# back-projected in two fixed groups of physical particles (refdenmod.group_of of noise_keys) by the half map's own
+# operator (supports, weights, particle scales, band, Ewald side bands). refine_particles inserts each half's particles
+# into its two groups instead of the half map, which is then their sum, when the next reference will be
+# density-modified and the memory allows (and not with active-set kept or anneal-cached insertions); otherwise (and with
+# CELERIS_REFDENMOD_NOISE_PASS=separate) the groups alone are back-projected by the same code when the noise is asked for.
+NOISE_GROUPS_PREDICT = 1.5      # groups made in the half maps' pass while the last resolution is within this factor of
+                                # the prior's from_a (it applies at <= from_a after this reconstruction's FSC; a crossing
+                                # iteration makes them in a pass of their own)
+
+
+def _noise_groups_in_pass() -> bool:
+    return os.environ.get("CELERIS_REFDENMOD_NOISE_PASS", "").strip().lower() not in ("separate", "0", "off")
+
+
+def _noise_groups_room(d, need: float) -> bool:
+    """Whether device d has `need` bytes free for ref_denmod's four noise-group accumulators beside the back-projection
+    (the CPU: always)."""
+    return not gpu.is_gpu(d) or _free(d, release=False) >= need
+
+
+def _noise_rows(sel, hh, gk, h: int, g: int):
+    """(refine_particles' back-projection, ref_denmod) the rows of a batch that go into half h's noise group g: those
+    of sel (already of half h: hh) in group g (gk: refdenmod.group_of of each row's physical particle)."""
+    return sel & (gk == g)
+
+
 KEPT_HOST_SHARE = 0.5    # accumulators kept on the host between reconstructions (active_set keep, alt_cache): kept only
                          # when the pairs together fit in this share of the host memory available when they are first
                          # kept (engine._host_available: a cgroup limit's), else every particle is inserted at each
@@ -4829,6 +5096,8 @@ def _coarse_sample_run(kw: dict):
            "seed starts" if kw["seed_starts"] is not None else
            "symmetry relaxation" if (kw["relax_ops"] is not None and kw["relax_iters"] > 0) else
            "annealed marginalisation" if kw["anneal_basins"] else
+           "held-out power choice" if kw["local_reg_heldout"] is not None and kw["local_reg_heldout"] is not False
+           and kw["local_reg"] else
            f"{n} particles, not more than twice the sample" if n <= 2 * ns else
            "no iteration before the first one over every particle" if until < 2 else
            f"its first iteration over every particle ({until}) is after the last ({kw['n_iter']})"
@@ -4851,6 +5120,8 @@ def _coarse_sample_run(kw: dict):
         return x[perm.to(x.device)] if torch.is_tensor(x) else x[perm.numpy()]
     kw.update(idx=fw(torch.as_tensor(kw["idx"])), A=fw(kw["A"]), t=fw(kw["t"]), half=half[perm],
               coarse_until=until, _coarse_rows=ns)
+    if kw.get("noise_keys") is not None:        # (each row's physical particle travels with its row)
+        kw.update(noise_keys=fw(torch.as_tensor(kw["noise_keys"])))
     log(f"[3d] coarse_sample: iterations 1-{until - 1} search and reconstruct from {ns:,} of the {n:,} particles "
         f"(random, seed 7); every particle from iteration {until}")
     maps, A_, t_, z_, fscs_, res_, vols_ = refine_particles(**kw)
@@ -4913,7 +5184,8 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                      marginalize: int = 0, noise_model: str = "residual",
                      rescue_frac: float = 0.0, rescue_at: tuple = (), rescue_shift: float = 24.0,
                      rescue_res: float = 15.0, rescue_topk: int = 1, coarse: float = 0.0, coarse_keep: int = 8,
-                     helical=None, prior=None, focus=None, solvent_within=None, mask_tighten: str = "off",
+                     helical=None, prior=None, focus=None, solvent_within=None, ref_level_window=None, noise_keys=None,
+                     mask_tighten: str = "off",
                      mask_grow: bool | None = None, noise_start: bool = False, ewald: float | str = 0.0, regulariser: str = "fixed",
                      local_reg: bool = False, local_reg_opts: dict | None = None, align_factor: float = 1.0,
                      noise_groups=None, noise_group_prior: float = 50.0, seed_starts=None,
@@ -4921,7 +5193,7 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                      pose_temperature: float = 0.0, soft_final: int = 0, membrane_auto: dict | None = None,
                      anneal_basins=None, active_set=None, coarse_sample: int = 0,
                      coarse_until: int = 0, _coarse_rows: int = 0, class_diff: bool = False, class_prior: bool = False,
-                     log=print):
+                     local_reg_heldout: dict | None = None, log=print):
     """Local refinement of particle orientations A and shifts t (A, model shift) against CTF-modulated projections,
     gold-standard halves (half: (n,) 0/1 per particle, e.g. the split of the refinement the poses come from - a
     particle must stay in the half it was aligned or polished against; default a random split, seed 1). inits:
@@ -5035,6 +5307,14 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
     1 / (mask_band x res) (graded_reference) -, stats, noise_region). With ref_prior (stage "half") the
     gains are measured on the raw half and applied to the modified map, its SNR scaled by the modified map's
     per-shell weights. refine_particles.last_lr / last_lr_map: the last statistics and local resolution map (A).
+    local_reg_heldout (with local_reg, one model, not helical): the local regularisation's power chosen each iteration
+    and half by the likelihood of held-out particles of that half (heldout.py: a free set left out of the
+    reconstructions, each free image's held-out sector left out of its search) among local_reg_heldout["powers"]
+    (default heldout.POWERS), frozen once a half chose the same for local_reg_heldout["stable"] iterations (each half on its own), the
+    free particles then back in every reconstruction (also before the run's last search when it is still open); keys
+    frac / n_max: the free set's size, groups: each row's physical particle (default idx). Local searches only (no
+    global or rescue searches); while the choice is open the particle-weight fit waits.
+    refine_particles.last_heldout: the choices, their scores and the frozen powers (None: not run).
     membrane_auto (one model, not helical; Refine3D membrane "auto"): the first iteration whose resolution is finer
     than membrane_auto["at_a"] with a solvent mask measures how much of the mask holds density without signal at that
     resolution (localreg.halves_evidence averages the halves' signal fractions voxel by voxel). When the measured
@@ -5076,9 +5356,8 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
     wiener: > 0 - the half reconstructions regularised by the previous iteration's FSC (Wiener / MAP, RELION's tau2 with
     this fudge factor; _regularise_solve), and the references then used as they are (they hold the FSC weighting);
     0 - a fixed 2 % of the shell's mean weight, references and the final map weighted by sqrt(2 FSC / (1 + FSC)).
-    regulariser: "fixed" (above) or "sampling" - each iteration's halves solved by sampling_wiener (the Wiener
-    regulariser measured from the two halves, right under any Fourier sampling: preferred orientation) instead of the
-    fixed 2 %; references and the final map FSC-weighted as before.
+    regulariser: "fixed" (above), the only one (a Wiener term measured from both halves' voxels, "sampling", was
+    removed: it reached the alignment references - ValueError).
     max_angle (deg) / max_shift (A) (one model; local refinement, e.g. focused on a masked region): only poses within
     this angle of limit_A (n, 3, 3) and shifts within this distance of limit_t (n, 2) (default: the starting poses) are
     searched - local searches with hard limits.
@@ -5108,6 +5387,10 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
     prior (one model): a PosePrior or its keyword arguments (sigma_deg, sigma_a, recentre_rot, recentre_shift) -
     Gaussian priors on the orientation and shift about the starting poses (or the poses at the start of each
     iteration, which then also re-centres max_angle / max_shift) added to every local-search score.
+    noise_keys (n,): each row's physical particle (rows of symmetry copies that read images of their own, LocalRefine
+    height_defocus: the same key), ref_prior's noise groups split by it (refdenmod.group_of); None: idx.
+    ref_level_window (b^3, a fixed mask: LocalRefine's focus): the window ref_prior's noise level is read in (the two
+    halves' FSC in it, one number per shell; denmod.reference_prior), instead of the particle sphere.
     solvent_within (with solvent_mask="auto"): every dynamic mask is multiplied by this (b^3) mask, and it is the mask
     while the resolution is coarser than solvent_from_a (a focused refinement's dynamic mask stays in its region).
     mask_tighten (with solvent_mask="auto"): how the dynamic mask follows the resolution (masking.tighten_settings:
@@ -5163,8 +5446,8 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
     half Volumes [[h0, h1] per model]); maps are multiplied by the solvent mask (the sphere / a helix's cylinder
     without one). refine_particles.last_maps_nomask (per model, host) holds the same maps before the solvent mask -
     in the particle sphere (a helix: its cylinder) only, as Reconstruct's map_nomask - for the map_nomask files.
-    coarse_sample (one model, no helical symmetry, search limits, priors, noise groups or seed starts; sets of more
-    than twice the sample): the iterations before coarse_until (1-based; 0: the last rescue iteration, without
+    coarse_sample (one model, no helical symmetry, search limits, priors, noise groups, seed starts or held-out power
+    choice; sets of more than twice the sample): the iterations before coarse_until (1-based; 0: the last rescue iteration, without
     rescues settle_from) search and reconstruct from a random sample of this many particles only; the others keep
     their starting poses (the search before this call) until that iteration, whose rescue and local search cover
     every particle (_coarse_sample_run; the gold-standard split is the one without the option)."""
@@ -5197,6 +5480,9 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
     refine_particles.last_membrane = None if mem_ is None else dict(
         detected=None, why=f"not measured: the refinement never reached {mem_.get('at_a', 0):g} A with a solvent mask")
     prof = _Prof()                                   # CELERIS_PROFILE_3D=1: section times per iteration
+    if str(regulariser or "fixed").lower() != "fixed":
+        raise ValueError(f"regulariser {regulariser!r}: only 'fixed' (the sampling-aware Wiener term, measured from both "
+                         f"halves, was removed)")
     refine_particles.last_profile = []
     refine_particles.last_graded_band = 0            # graded references built with local_reg_opts mask_band > 0
     # per iteration and model: the shells where the alignment references agreed beyond their halves (RefShare,
@@ -5219,6 +5505,57 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
     if half is None:
         half = torch.randperm(n, generator=torch.Generator().manual_seed(1)) % 2
     half = torch.as_tensor(half).long().cpu()
+    # (local_reg_heldout) the free set: particles of each half left out of its reconstructions while local_reg's power
+    # is chosen by their likelihood (heldout.py); each free image's search does not read its held-out sector
+    free_rows = fhold_ = lr_ho_ = ho_sig_ = None
+    ho_res_ = {}                            # (local_reg_heldout) per device: each half's residual power and counts
+    import threading as _thr
+    ho_lock_ = _thr.Lock()
+    refine_particles.last_heldout = None
+    refine_particles.last_heldout_inserted = []     # (iteration, free rows in its reconstruction, free rows)
+    refine_particles.last_free = None               # (the free set's rows, when there was one)
+    refine_particles.last_heldout_groups = []       # (iteration, free rows in its in-pass noise groups)
+    refine_particles.last_heldout_inserted_halves = []   # (iteration, [free rows of half 1, half 2 in its reconstruction], [free rows])
+    if local_reg_heldout is not None and local_reg_heldout is not False and local_reg and len(inits) == 1 \
+            and helical is None:
+        from . import heldout as ho_
+        cfg_ = dict(local_reg_heldout) if isinstance(local_reg_heldout, dict) else {}
+        if rescue_frac > 0 or tuple(rescue_at) or tuple(global_at) or tuple(late_rescue):
+            raise ValueError("local_reg_heldout: local searches only (the rescue and global searches read the held-out "
+                             "sectors)")
+        grp_ho_ = cfg_.get("groups")
+        grp_ho_ = idx.cpu() if grp_ho_ is None else torch.as_tensor(np.asarray(grp_ho_, np.int64))
+        if len(grp_ho_) != n:
+            raise ValueError(f"local_reg_heldout groups: {len(grp_ho_)} values for {n} rows")
+        free_rows = ho_.select_free(grp_ho_, half, float(cfg_.get("frac", ho_.FREE_FRAC)),
+                                    int(cfg_.get("n_max", ho_.FREE_MAX)))
+        if int((free_rows & (half == 0)).sum()) and int((free_rows & (half == 1)).sum()):
+            fhold_ = fhold0_ = ho_.HoldOut(grp_ho_, free_rows, b)
+            free0_ = free_rows.clone()
+            refine_particles.last_free = free0_.clone()
+            lr_ho_ = ho_.PowerChoice(cfg_.get("powers", ho_.POWERS), int(cfg_.get("stable", ho_.STABLE)))
+            # every read of a free image (any search, fit or noise estimate) without its held-out sector while the
+            # choice is open: one place for every reader (heldout.HeldOutImages; the scorer reads clf.raw)
+            clf = ho_.HeldOutImages(clf, idx, fhold0_, lambda: fhold_ is not None)
+            log(f"[3d] local_reg power chosen by held-out particles among {list(lr_ho_.powers)}: "
+                f"{int((free_rows & (half == 0)).sum())} / {int((free_rows & (half == 1)).sum())} rows of the half "
+                f"sets left out of the reconstructions until the choice holds for {lr_ho_.stable} iterations")
+        else:
+            free_rows = None
+            log("[3d] local_reg power not chosen by held-out particles: too few particles in a half set")
+    def release_free(halves):
+        """(local_reg_heldout) the free particles of these halves back in (their choice is frozen): each half on its
+        own, nothing of the other half read - the other half's free particles stay out until its own choice is frozen."""
+        nonlocal free_rows, fhold_
+        if free_rows is None:
+            return
+        fr_ = free_rows.clone()
+        for h_ in halves:
+            fr_ &= (half != h_)
+        free_rows = fr_ if bool(fr_.any()) else None
+        fhold_ = None if free_rows is None else fhold0_
+        fhold0_.set_active(torch.zeros_like(free0_) if free_rows is None else free_rows)
+
     lr_its = tuple(int(x) for x in late_rescue)          # late rescues (1-based iterations)
     lr_frac = min(1.0, max(0.0, float(late_rescue_frac)))
     cr_ = int(_coarse_rows or 0)            # (coarse_sample) rows [0, cr_) are the sample (_coarse_sample_run)
@@ -5462,6 +5799,28 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
     # stay independent from the first iteration on
     v_init = [[_start_at(h, b, dev) for h in v] if isinstance(v, (list, tuple)) else [_start_at(v, b, dev)] * 2
               for v in inits]
+    refine_particles.last_start_scales = None
+    refine_particles.last_start_warnings = []
+    if local_reg_heldout is not None and local_reg_heldout is not False and M == 1:
+        # (local_reg_heldout) each half's start on its own kept particles' scale - the caller fits none (LocalRefine):
+        # least squares of that half's start map to them at their poses, the sign kept and warned about as
+        # refinecore.scale_start does, so neither the free images nor the other half enter a half's first search
+        from . import refinecore as rc_
+        scs_ = []
+        for h_ in (0, 1):
+            kr_ = torch.nonzero((half == h_) & (torch.zeros_like(half, dtype=torch.bool) if free_rows is None
+                                                 else ~free_rows)).squeeze(1)
+            if not len(kr_):
+                scs_.append(1.0)
+                continue
+            v_, _, sc_ = rc_.scale_start(clf, idx[kr_], A[kr_.to(A.device), 0], t[kr_.to(t.device), 0], v_init[0][h_],
+                                         b, float(res_start), f"half {h_ + 1}'s start map at its own particles' poses",
+                                         log, refine_particles.last_start_warnings)
+            v_init[0][h_] = v_
+            scs_.append(float(sc_))
+            log(f"[3d] half {h_ + 1}'s start scaled by {sc_:.4g} to its own kept particles")
+            del v_
+        refine_particles.last_start_scales = scs_
     # the 3D sphere (references, the region of the automatic solvent mask, maps without one) holds the start map's
     # density, not only the 2D particle mask's diameter (envelope_diameter); it grows with the maps every iteration
     env = diam
@@ -5490,8 +5849,13 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
     sph_raw = [False] * M      # fscs[m] was measured in the sphere (a dynamic mask's iterations above solvent_from_a)
     alive = [True] * M                    # a model that loses (almost) all its particles is retired
     wpart = torch.ones(n, device=dev)     # per-particle reconstruction weight (dropped particles 0, rebalancing < 1)
+    if free_rows is not None:             # (local_reg_heldout) the free set in none of the reconstructions (weight 0:
+        wpart = wpart * (~free_rows).to(dev).float()    # the half maps, their noise groups, the weight fit) until freed
     pscale = torch.ones(n, device=dev)    # per-particle contrast scale (particle_scale)
     pscale_new = torch.ones(n, device=dev)
+    pscale_pw = torch.zeros(n, device=dev)  # each scale's precision: its estimate's variance is 1 / (2 pw) (half log-lik.)
+    pscale_k = torch.zeros(n, device=dev)   # (ref_denmod's noise groups) how much of each scale they take: its
+    #                                         reliability (empirical Bayes shrinkage to 1; NOISE_GROUP_SCALES)
     score = torch.zeros(n, device=dev)    # normalised fit of the best pose (for dropping particles)
     # marginalisation: the K best local hypotheses as a rotation relative to the best pose and a shift relative to the
     # stored shift (absolute: where each was scored), and their weights
@@ -5519,6 +5883,8 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
         log("[3d] soft_final needs one model, hard model choice, no helical symmetry and no Ewald correction: off")
         soft_final = 0
     soft_from = None            # (soft_final) the iteration whose E-step was the first soft one
+    soft_last_used = False      # (soft_final, SOFT_FROM_LAST) the last hard pass's soft support made the last reconstruction
+    soft_step_try = None
     # annealed multi-basin marginalisation (anneal_basins): the candidates of the last annealed E-step - poses A (n, K,
     # 3, 3), shifts (n, K, 2), weights of the candidates other than the particle's pose (n, K), its pose's weight (n,)
     from . import annealmarg as _am
@@ -5550,16 +5916,17 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                               (ew_both or ew_now_ != 0.0, "Ewald correction"), (soft_on, "soft_mass"),
                               (limited, "search limits"), (pz is not None, "pose priors"), (bool(tl_), "view limits"),
                               (anti_trap > 0, "anti_trap"), (bool(particle_weights), "particle weights"),
+                              (free_rows is not None, "held-out power choice"),
                               (act is not None and n < int(act["min_particles"]), "fewer particles than its minimum"))
             if c_] if act is not None else []
     refine_particles.last_active_status = None if act is None else dict(used=not why_, why_not=why_)
     if act is not None and (M > 1 or soft or helical is not None or ew_both or ew_now_ != 0.0 or soft_on or limited
-                            or pz is not None or tl_ or anti_trap > 0 or particle_weights
+                            or pz is not None or tl_ or anti_trap > 0 or particle_weights or free_rows is not None
                             or n < int(act["min_particles"])):
         if n >= int(act["min_particles"]):
             # (its kept insertions would keep the old weights)
             log("[3d] active_set off: it needs one model, hard model choice, no helical symmetry, no Ewald correction, "
-                "no soft_mass, no search limits, no pose priors and no particle weights")
+                "no soft_mass, no search limits, no pose priors, no particle weights and no held-out power choice")
         else:
             log(f"[3d] active sets: {n} particles (fewer than {int(act['min_particles'])}): every pass searches every "
                 f"particle")
@@ -5596,7 +5963,8 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
     sigma2 = None
     refine_particles.last_noise_start = None
     if noise_start and noise_model == "residual":
-        sigma2, refine_particles.last_noise_start = noise_spectrum(clf, idx, half, box=b, log=log)
+        # (local_reg_heldout: without the free set - their held-out coefficients would weight the first search)
+        sigma2, refine_particles.last_noise_start = noise_spectrum(clf, idx, half, box=b, skip=free_rows, log=log)
     elif noise_start:
         log(f"[3d] noise_start ignored: noise_model {noise_model!r} keeps sigma2 at 1")
     post = F.one_hot(z, M).float()       # posterior over models (one-hot unless soft)
@@ -5693,6 +6061,145 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
         act_cache.pop("acc", None)
         act_cache.pop("rec", None)
 
+    # (ref_denmod) each half's two noise groups inserted in the back-projection itself (NOISE_GROUPS_PREDICT): on, the
+    # devices' group volumes, then per half the combined groups (refdenmod.combine_groups) or the Bypass they raised,
+    # and what they were made from (own_noise_ uses them only for the same rows, poses and grid)
+    from . import refdenmod as _rdm
+    grp_ = {}
+    bp_snap_ = {}                   # the rows, poses and grid of the last back-projection of the half maps
+    noise_paths = refine_particles.last_noise_paths = []   # per noise sample: "in-pass" or "separate"
+    keys_ = (idx if noise_keys is None else torch.as_tensor(noise_keys)).cpu()   # each row's physical particle
+
+    def noise_groups_wanted(kept_, alt_) -> bool:
+        if not _noise_groups_in_pass() or ref_prior is None or not getattr(ref_prior, "single_half", False):
+            return False
+        if grp_block[0] == it:          # (their scatter ran out of memory in this iteration: the plain pass)
+            return False
+        fa_ = getattr(ref_prior, "from_a", None)
+        if fa_ is None or M != 1 or kept_ or alt_ is not None or fscs[0] is None \
+                or not float(res[0]) <= float(fa_) * NOISE_GROUPS_PREDICT:
+            return False
+        if it == n_stop or converged:       # the last reconstruction: no reference is made from it
+            return False
+        if relax_ops is not None and len(relax_ops) > 1 and it <= relax_iters:     # half 2 turned after it
+            return False
+        return helical_registers is None
+
+    def noise_groups_new(d):
+        """Four empty group Volumes (half x group) on device d, or None when they would take the memory the half maps'
+        back-projection and the rest of the iteration need (that GPU's groups then go to own_noise_'s own pass)."""
+        G_ = vols[0][0].G
+        acc_ = G_ * G_ * (G_ // 2) * 16
+        spec_ = b * (b // 2 + 1) * 8
+        need_ = 4 * acc_ + (0 if torch.device(d) == torch.device(dev) else 2 * acc_) + 12 * spec_ * bp_n + 2e9
+        if not _noise_groups_room(d, need_):
+            grp_["on"] = False
+            grp_.setdefault("why", f"{4 * acc_ / 2 ** 30:.1f} GB of GPU memory not free on {d}")
+            return None
+        try:
+            gv_ = [[Volume(b, d, pad=pad, grid_correct=gc, spectrum=False) for _ in (0, 1)] for _ in (0, 1)]
+            for p_ in gv_:
+                for v_ in p_:
+                    v_.nch = 4          # (+ the numerator's noise variance: refdenmod.combine_groups)
+                    v_.clear()
+            return gv_
+        except Exception as e:  # noqa: BLE001
+            if not _is_oom(e):
+                raise
+            grp_["on"] = False
+            grp_.setdefault("why", "out of GPU memory")
+            return None
+
+    def noise_groups_finish(parts_):
+        """After the back-projection: the devices' groups added on the master (in share order, as
+        reconstruct.backproject), symmetrised as it does, each half's two combined (refdenmod.combine_groups) and kept
+        - on the GPU when it has room, else in host memory - until own_noise_ takes them."""
+        gvs_ = [p_[2] for p_ in parts_]
+        if not grp_.get("on") or not gvs_ or any(g_ is None for g_ in gvs_):
+            why_ = grp_.get("why")
+            only_ = grp_.get("only")
+            grp_.clear()
+            grp_["why"] = why_ or "not made"
+            if why_ and not grp_note[0] and not only_:
+                grp_note[0] = True
+                log(f"[3d] density-modified references: the noise groups in a back-projection of their own ({why_})")
+            return
+        try:
+            gm_ = next(g_ for g_ in gvs_ if torch.device(g_[0][0].dev) == torch.device(dev))
+            for g_ in gvs_:
+                if g_ is not gm_:
+                    for h_ in (0, 1):
+                        for k_ in (0, 1):
+                            gm_[h_][k_].add_acc(g_[h_][k_])
+            del gvs_
+            if grp_.get("kept_band") and float(kmax_used[0]) < b / 2 - 1 - 1e-6:
+                for p_ in gm_:                  # (as the kept accumulators give the half maps their band: add_acc's)
+                    for v_ in p_:
+                        v_.keep_within(float(kmax_used[0]))
+            if grp_["sym_after"]:
+                for p_ in gm_:
+                    for v_ in p_:
+                        v_.symmetrize(grp_["ops"])
+            q_ = []
+            for h_ in (0, 1):
+                try:
+                    q_.append(_rdm.combine_groups(gm_[h_][0], gm_[h_][1], seed=_rdm.stream_seed("noise", int(it), h_)))
+                except _rdm.Bypass as e:
+                    for v_ in gm_[h_]:
+                        v_.free_acc()
+                    e.__traceback__ = None          # (a kept traceback keeps the groups' accumulators alive)
+                    q_.append(e)
+            del gm_
+            held_ = sum(int(v_.acc.numel()) * 4 for v_ in q_ if isinstance(v_, Volume))
+            if gpu.is_gpu(dev) and held_ and _free(dev) < 2 * held_ + 4e9:
+                from . import engine as engine_
+                if held_ > KEPT_HOST_SHARE * engine_._host_available():
+                    raise gpu.OutOfMemoryError("no room for the noise groups on the GPU or the host")
+                for v_ in q_:
+                    if isinstance(v_, Volume):
+                        v_.acc = v_.acc.cpu()
+            grp_.update(q=q_, wok_all=grp_["wok"], A0=A[:, 0].clone(), t0=t[:, 0].clone(), half0=half.clone(),
+                        pad=vols[0][0].pad, G=vols[0][0].G)
+        except Exception as e:  # noqa: BLE001
+            if not _is_oom(e):
+                raise
+            grp_.clear()
+            grp_["why"] = "out of GPU memory"
+            if not grp_note[0]:
+                grp_note[0] = True
+                log("[3d] density-modified references: the noise groups in a back-projection of their own (out of "
+                    "memory)")
+
+    def same_as_made(snap_, ok_, h_):
+        """Whether half h_'s rows, their poses and the grid now are those snap_ (a back-projection's) was made with -
+        half h_'s own data only (the other half's poses may move after, e.g. symmetry relaxation's operator)."""
+        if not snap_ or snap_["pad"] != vols[0][0].pad or snap_["G"] != vols[0][0].G:
+            return False
+        was_ = snap_["wok_all"] & (snap_["half0"].cpu() == h_)
+        now_ = ok_ & (half.cpu() == h_)
+        if not torch.equal(was_, now_):
+            return False
+        r_ = torch.nonzero(now_).squeeze(1)
+        return torch.equal(snap_["A0"][r_.to(snap_["A0"].device)], A[r_.to(A.device), 0]) and \
+            torch.equal(snap_["t0"][r_.to(snap_["t0"].device)], t[r_.to(t.device), 0])
+
+    def noise_groups_take(h_, ok_):
+        """Half h_'s combined groups (moved back to the GPU) or the Bypass their combination raised; None when not
+        made, or when the rows / poses / grid differ from those they were made with."""
+        q_ = grp_.get("q")
+        if q_ is None or q_[h_] is None:
+            return None
+        if not same_as_made(grp_, ok_, h_):
+            q_[h_] = None
+            return None
+        pre_, q_[h_] = q_[h_], None
+        if isinstance(pre_, Volume) and pre_.acc is not None and pre_.acc.device != torch.device(pre_.dev):
+            pre_.acc = pre_.acc.to(pre_.dev)
+        return pre_
+
+    grp_note = [False]
+    grp_block = [None]                  # the iteration whose in-pass noise groups ran out of memory
+
     def backproject():
         # A failed scatter may have written only some of its corners. Restart with empty accumulators,
         # including the optional incremental sums, instead of inserting a batch twice or changing padding.
@@ -5700,8 +6207,20 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
         while True:
             try:
                 return backproject_once()
-            except RuntimeError as e:
-                if bp_n <= 1 or not gpu.is_mps_watchdog(e, dev):
+            except Exception as e:  # noqa: BLE001
+                if _is_oom(e) and grp_.get("on") and not grp_.get("only") and grp_block[0] != it:
+                    # out of memory with ref_denmod's four group accumulators beside the half maps: the same
+                    # back-projection again without them (the groups by a pass of their own when the references are
+                    # made) - never a smaller padding for them
+                    grp_.clear()
+                    grp_block[0] = it
+                    gpu.empty_cache()
+                    if not grp_note[0]:
+                        grp_note[0] = True
+                        log("[3d] density-modified references: the noise groups in a back-projection of their own (out "
+                            "of memory beside the half maps)")
+                    continue
+                if not isinstance(e, RuntimeError) or bp_n <= 1 or not gpu.is_mps_watchdog(e, dev):
                     raise
             bp_n = max(1, min(bp_n, bp_rows) // 2)
             for key in ("acc", "rows", "band"):     # keep a memory refusal ("off") across retries
@@ -5709,108 +6228,137 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
             drop_kept()
             log(f"[3d] macOS stopped the GPU during back-projection, retrying with {bp_n} particles per batch")
 
-    def backproject_once():
-        for vm in vols:
-            for v in vm:
-                v.clear()
-        # (active_set keep) every particle's own insertion kept from the last reconstruction: only the particles whose
-        # insertion changed are inserted (activeset.delta; kept_insert below)
-        kept = bool(act is not None and act["keep"] and not act_cache.get("off") and M == 1 and not soft
-                    and soft_sup is None and not ewald and (act_next or act_cache.get("rec") is not None))
-        host_new_ = 0.0                 # kept accumulators promised in this reconstruction, not yet on the host
-        if kept and act_cache.get("rec") is None:
-            need_ = kept_bytes(vols[0][0].G)
-            if gpu.is_gpu(dev) and _free(dev) < 1.5 * need_:
-                kept = False
-                act_cache["off"] = True
-                log(f"[3d] active sets: {need_ / 2 ** 30:.1f} GB of GPU memory for the kept accumulators is not free - "
-                    f"every particle inserted at each reconstruction")
-            elif not kept_host_room(need_):     # (kept on the host between the reconstructions, on any device)
-                kept = False
-                act_cache["off"] = True
-                log(f"[3d] active sets: {need_ / 2 ** 30:.1f} GB of host memory for the kept accumulators is not free "
-                    f"- every particle inserted at each reconstruction")
-            else:
-                host_new_ = need_
-        if not kept:
-            drop_kept()
-        # (anneal_basins alt_cache) the other candidates' insertions kept from the last reconstruction: only the rows
-        # whose weight changed are inserted, into accumulators of their own (annealmarg.alt_delta)
-        # (their band is this reconstruction's: kept insertions of a narrower band get the ring of shells between the
-        # two inserted as well, of a wider band are made again - a crop of the accumulators is not the insertion of a
-        # narrower band, the trilinear gridding carries frequencies across the cut)
-        alt = alt_new = va0 = alt_ring = None
-        k_alt = insert_kmax(0)[0]
-        if ann_sup is not None and ann is not None and ann.get("alt_cache") and (gpu.is_gpu(dev) or ALT_CACHE_CPU) \
-                and not ann_cache.get("off"):
-            # two more accumulators on the master while it back-projects (beside the half maps' two)
-            need_ = kept_bytes(vols[0][0].G)
-            if _free(dev) < 1.5 * need_:
-                ann_cache.clear()
-                ann_cache["off"] = True
-                log(f"[3d] other candidates: {need_ / 2 ** 30:.1f} GB of GPU memory for their kept insertions is not free "
-                    f"- every one inserted at each reconstruction")
-        if ann_sup is not None and ann is not None and ann.get("alt_cache") and not ann_cache.get("off") \
-                and ann_cache.get("acc") is None:
-            # kept on the host between the reconstructions, on any device: checked while none are held there, beside
-            # the active set's pair promised in this reconstruction
-            need_ = kept_bytes(vols[0][0].G)
-            if not kept_host_room(need_, host_new_):
-                ann_cache.clear()
-                ann_cache["off"] = True
-                log(f"[3d] other candidates: {need_ / 2 ** 30:.1f} GB of host memory for their kept insertions is not "
-                    f"free - every one inserted at each reconstruction")
-        if ann_sup is None or ann is None or not ann.get("alt_cache") or M != 1 or ewald or ann_cache.get("off"):
-            off_ = ann_cache.get("off")
-            ann_cache.clear()
-            if off_:
-                ann_cache["off"] = True
+    def backproject_once(groups_only=False):
+        if groups_only:                 # (the noise groups alone: no half map, kept or cached insertion touched)
+            kept, host_new_ = False, 0.0
+            alt = alt_new = va0 = alt_ring = None
+            k_alt = insert_kmax(0)[0]
         else:
-            ps_ = pscale.to(dev).float().reshape(-1)
-            wv_ = (wpart.to(dev).float() * ps_)[:, None] * ann_sup[2]
-            c_band = ann_cache.get("band")
-            if ann_cache.get("rows") is not None and (c_band is None or k_alt < c_band - 1e-6):
-                ann_cache.pop("rows", None)          # a narrower band: every row inserted again
-                ann_cache.pop("acc", None)
-            elif ann_cache.get("rows") is not None and k_alt > c_band + 1e-6:
-                alt_ring = (float(c_band), ann_cache["rows"])     # a wider one: the kept rows in the shells between
-            alt, alt_new, n_alt = _am.alt_delta(ann_cache.get("rows"), ann_sup[0], ann_sup[1], wv_, wv_ * ps_[:, None],
-                                                float(ann["alt_tol"]))
-            n_all = int((ann_sup[2] > 0).sum())
-            if ann_cache.get("rows") is not None and n_alt > n_all:
-                # most rows moved (a new candidate search): taking the old ones out and putting the new ones in costs
-                # more than inserting every row once into accumulators made anew
-                ann_cache.pop("rows", None)
-                ann_cache.pop("acc", None)
-                alt_ring = None
-                alt, alt_new, n_alt = _am.alt_delta(None, ann_sup[0], ann_sup[1], wv_, wv_ * ps_[:, None],
-                                                    float(ann["alt_tol"]))
-            if refine_particles.last_anneal:
-                refine_particles.last_anneal[-1].update(alt_rows=n_all, alt_inserted=n_alt, alt_band=round(float(k_alt), 3))
-            log(f"[3d] other candidates: {n_alt} insertions for {n_all} kept rows (the rest as inserted before, "
-                f"weights within {float(ann['alt_tol']):g})")
-            del wv_, ps_
-            # the kept accumulators (the master's; other GPUs add their shares' rows to them afterwards)
-            va0 = [Volume(b, dev, pad=pad, grid_correct=gc, spectrum=False) for _ in (0, 1)]
-            for h_, v_ in enumerate(va0):
-                if ann_cache.get("acc") is not None:
-                    v_.acc = ann_cache["acc"][h_].to(dev)
-                    v_._open = True
+            grp_.clear()
+            for vm in vols:
+                for v in vm:
+                    v.clear()
+            # (active_set keep) every particle's own insertion kept from the last reconstruction: only the particles whose
+            # insertion changed are inserted (activeset.delta; kept_insert below)
+            kept = bool(act is not None and act["keep"] and not act_cache.get("off") and M == 1 and not soft
+                        and soft_sup is None and not ewald and (act_next or act_cache.get("rec") is not None))
+            host_new_ = 0.0                 # kept accumulators promised in this reconstruction, not yet on the host
+            if kept and act_cache.get("rec") is None:
+                need_ = kept_bytes(vols[0][0].G)
+                if gpu.is_gpu(dev) and _free(dev) < 1.5 * need_:
+                    kept = False
+                    act_cache["off"] = True
+                    log(f"[3d] active sets: {need_ / 2 ** 30:.1f} GB of GPU memory for the kept accumulators is not free - "
+                        f"every particle inserted at each reconstruction")
+                elif not kept_host_room(need_):     # (kept on the host between the reconstructions, on any device)
+                    kept = False
+                    act_cache["off"] = True
+                    log(f"[3d] active sets: {need_ / 2 ** 30:.1f} GB of host memory for the kept accumulators is not free "
+                        f"- every particle inserted at each reconstruction")
                 else:
-                    v_.clear()
-            # the host copies dropped once on the GPU (with what they hold: a retry of this reconstruction inserts every
-            # row again), so the host never holds the old pair beside the new one made below
-            ann_cache.pop("acc", None)
-            ann_cache.pop("rows", None)
+                    host_new_ = need_
+            if not kept:
+                drop_kept()
+            # (anneal_basins alt_cache) the other candidates' insertions kept from the last reconstruction: only the rows
+            # whose weight changed are inserted, into accumulators of their own (annealmarg.alt_delta)
+            # (their band is this reconstruction's: kept insertions of a narrower band get the ring of shells between the
+            # two inserted as well, of a wider band are made again - a crop of the accumulators is not the insertion of a
+            # narrower band, the trilinear gridding carries frequencies across the cut)
+            alt = alt_new = va0 = alt_ring = None
+            k_alt = insert_kmax(0)[0]
+            if ann_sup is not None and ann is not None and ann.get("alt_cache") and (gpu.is_gpu(dev) or ALT_CACHE_CPU) \
+                    and not ann_cache.get("off"):
+                # two more accumulators on the master while it back-projects (beside the half maps' two)
+                need_ = kept_bytes(vols[0][0].G)
+                if _free(dev) < 1.5 * need_:
+                    ann_cache.clear()
+                    ann_cache["off"] = True
+                    log(f"[3d] other candidates: {need_ / 2 ** 30:.1f} GB of GPU memory for their kept insertions is not free "
+                        f"- every one inserted at each reconstruction")
+            if ann_sup is not None and ann is not None and ann.get("alt_cache") and not ann_cache.get("off") \
+                    and ann_cache.get("acc") is None:
+                # kept on the host between the reconstructions, on any device: checked while none are held there, beside
+                # the active set's pair promised in this reconstruction
+                need_ = kept_bytes(vols[0][0].G)
+                if not kept_host_room(need_, host_new_):
+                    ann_cache.clear()
+                    ann_cache["off"] = True
+                    log(f"[3d] other candidates: {need_ / 2 ** 30:.1f} GB of host memory for their kept insertions is not "
+                        f"free - every one inserted at each reconstruction")
+            if ann_sup is None or ann is None or not ann.get("alt_cache") or M != 1 or ewald or ann_cache.get("off"):
+                off_ = ann_cache.get("off")
+                ann_cache.clear()
+                if off_:
+                    ann_cache["off"] = True
+            else:
+                ps_ = pscale.to(dev).float().reshape(-1)
+                wv_ = (wpart.to(dev).float() * ps_)[:, None] * ann_sup[2]
+                c_band = ann_cache.get("band")
+                if ann_cache.get("rows") is not None and (c_band is None or k_alt < c_band - 1e-6):
+                    ann_cache.pop("rows", None)          # a narrower band: every row inserted again
+                    ann_cache.pop("acc", None)
+                elif ann_cache.get("rows") is not None and k_alt > c_band + 1e-6:
+                    alt_ring = (float(c_band), ann_cache["rows"])     # a wider one: the kept rows in the shells between
+                alt, alt_new, n_alt = _am.alt_delta(ann_cache.get("rows"), ann_sup[0], ann_sup[1], wv_, wv_ * ps_[:, None],
+                                                    float(ann["alt_tol"]))
+                n_all = int((ann_sup[2] > 0).sum())
+                if ann_cache.get("rows") is not None and n_alt > n_all:
+                    # most rows moved (a new candidate search): taking the old ones out and putting the new ones in costs
+                    # more than inserting every row once into accumulators made anew
+                    ann_cache.pop("rows", None)
+                    ann_cache.pop("acc", None)
+                    alt_ring = None
+                    alt, alt_new, n_alt = _am.alt_delta(None, ann_sup[0], ann_sup[1], wv_, wv_ * ps_[:, None],
+                                                        float(ann["alt_tol"]))
+                if refine_particles.last_anneal:
+                    refine_particles.last_anneal[-1].update(alt_rows=n_all, alt_inserted=n_alt, alt_band=round(float(k_alt), 3))
+                log(f"[3d] other candidates: {n_alt} insertions for {n_all} kept rows (the rest as inserted before, "
+                    f"weights within {float(ann['alt_tol']):g})")
+                del wv_, ps_
+                # the kept accumulators (the master's; other GPUs add their shares' rows to them afterwards)
+                va0 = [Volume(b, dev, pad=pad, grid_correct=gc, spectrum=False) for _ in (0, 1)]
+                for h_, v_ in enumerate(va0):
+                    if ann_cache.get("acc") is not None:
+                        v_.acc = ann_cache["acc"][h_].to(dev)
+                        v_._open = True
+                    else:
+                        v_.clear()
+                # the host copies dropped once on the GPU (with what they hold: a retry of this reconstruction inserts every
+                # row again), so the host never holds the old pair beside the new one made below
+                ann_cache.pop("acc", None)
+                ann_cache.pop("rows", None)
+
+        if groups_only or noise_groups_wanted(kept, alt):
+            grp_.clear()
+            # (the half maps' own decision: inserted per operator, or resampled once after - an odd box asked at pad 1
+            # is made at pad 2, and the groups must not resample what was inserted at every operator)
+            grp_.update(on=True, ops=ops.to(dev), sym_after=bool(sym_after),
+                        wok=(wpart.cpu() > 0) & (torch.arange(n) < int(bp_rows)), only=bool(groups_only),
+                        kept_band=bool(groups_only and bp_snap_.get("kept_band")))
+            if lr_ho_ is not None:      # (local_reg_heldout) which of the free set the noise groups hold
+                refine_particles.last_heldout_groups.append((it, int((grp_["wok"] & free0_).sum())))
+
+        # (ref_denmod in-pass groups) the half map is the sum of its two groups only without particle scales (the
+        # groups take shrunk or unit scales); with scales the half map gets its own insertion beside them
+        grp_sum_ = not bool(particle_scale)
 
         def bp(lo, hi, d):
             """Particles lo..hi inserted on GPU d: into vols on the master, else into this GPU's own accumulators
-            (added to the master's afterwards)."""
-            if torch.device(d) == torch.device(dev):
+            (added to the master's afterwards). With grp_ on (ref_denmod's noise groups) each half's particles go into
+            the half's two group accumulators (the half map's operator, particle scales shrunk to 1 by their
+            reliability: NOISE_GROUP_SCALES) - instead of the half's,
+            which is then their sum, when there are no particle scales; beside it otherwise; groups_only: into the
+            groups alone. The groups are returned third."""
+            if groups_only:
+                vd = None
+            elif torch.device(d) == torch.device(dev):
                 vd = vols
             else:
                 vd = [[Volume(b, d, pad=pad, grid_correct=gc, spectrum=False) for _ in (0, 1)] for _ in range(M)]
             va = None
+            gv = noise_groups_new(d) if grp_.get("on") else None
+            if groups_only and gv is None:
+                return vd, va, None
             if alt is not None:
                 if torch.device(d) == torch.device(dev):
                     va = va0
@@ -5873,7 +6421,8 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                         1j * ph * (fxv[None, None, :] * tr_[:, 0, None, None] + fyv[None, :, None] * tr_[:, 1, None, None]))
                     c_ = cf[rw_]
                     vol.insert(xf[rw_] * ek * c_ * w1[r_][:, None, None],
-                               c_ * c_ * (w2[r_] * g_.sum(1))[:, None, None], Rc_s[j_] @ A0[r_], kmax=kmax, ops=ops_)
+                               c_ * c_ * (w2[r_] * g_.sum(1))[:, None, None], Rc_s[j_] @ A0[r_], kmax=kmax, ops=ops_,
+                               v2=None if vol.nch < 4 else (ek * c_ * w1[r_][:, None, None]).abs() ** 2)
                     del ek, c_
 
             def ins_support(vol, xf, cf, fyv, fxv, sel, AA, tt, wp, ps, mw, mD, mdt, kmax, ops_):
@@ -5919,15 +6468,20 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                         ek = ek + grp[:, k2, None, None] * torch.exp(1j * ph * (fxv[None, None, :] * tk[:, 0, None, None]
                                                                               + fyv[None, :, None] * tk[:, 1, None, None]))
                     w3 = wp[sk][:, None, None]
+                    # (a noise-group Volume: each point's squared value weight, nch 4)
+                    vk_ = None if vol.nch < 4 else (ek[sk] if torch.is_tensor(ek) else torch.ones_like(cf[sk])).abs() \
+                        ** 2 * (w3 * ps[sk]) ** 2
                     if zeta_d is None:
                         vol.insert((xf * ek * cf)[sk] * (w3 * ps[sk]),
-                                   (cf * cf)[sk] * (w3 * wk[sk][:, None, None] * ps[sk] ** 2), Ak[sk], kmax=kmax, ops=ops_)
+                                   (cf * cf)[sk] * (w3 * wk[sk][:, None, None] * ps[sk] ** 2), Ak[sk], kmax=kmax, ops=ops_,
+                                   v2=None if vk_ is None else vk_ * cf[sk] ** 2)
                         continue
                     xk = (xf * ek)[sk] * (w3 * ps[sk])
                     w2 = sbw[sk] * (w3 * wk[sk][:, None, None] * ps[sk] ** 2)
                     c_, q_ = cf[sk], cq[sk]
-                    vol.insert(xk * (0.5 * (c_ + 1j * q_)), w2, Ak[sk], kmax=kmax, ops=ops_, kz=zeta_d)
-                    vol.insert(xk * (0.5 * (c_ - 1j * q_)), w2, Ak[sk], kmax=kmax, ops=ops_, kz=-zeta_d)
+                    vb_ = None if vk_ is None else vk_ * 0.25 * (c_ * c_ + q_ * q_)
+                    vol.insert(xk * (0.5 * (c_ + 1j * q_)), w2, Ak[sk], kmax=kmax, ops=ops_, kz=zeta_d, v2=vb_)
+                    vol.insert(xk * (0.5 * (c_ - 1j * q_)), w2, Ak[sk], kmax=kmax, ops=ops_, kz=-zeta_d, v2=vb_)
                     del xk, w2, c_, q_
             def ins_alt(vol, xf, cf, fyv, fxv, sel, Aa, ta, wp, ps, aw, kmax, ops_):
                 """(anneal_basins) particles sel inserted at their other candidate poses Aa (nb, K, 3, 3), shifts ta
@@ -5946,7 +6500,7 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                     ek = torch.exp(1j * ph * (fxv[None, None, :] * tk[:, 0, None, None] + fyv[None, :, None] * tk[:, 1, None, None]))
                     w3 = (wp[sk] * aw[sk, k])[:, None, None]
                     vol.insert(xf[sk] * ek * cf[sk] * (w3 * ps[sk]), (cf * cf)[sk] * (w3 * ps[sk] ** 2), Aa[sk, k],
-                               kmax=kmax, ops=ops_)
+                               kmax=kmax, ops=ops_, v2=None if vol.nch < 4 else (cf[sk] * w3 * ps[sk]) ** 2)
             def ins_rows(vol, xf, cf, fyv, fxv, sel, Ar, tr, wv, wd, kmax, ops_):
                 """(anneal_basins alt_cache) particles sel inserted at the rows Ar (nb, R, 3, 3), tr (nb, R, 2) with
                 value weights wv and weights wd (nb, R; any sign, wd 0: left out)."""
@@ -5964,7 +6518,8 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                                Ar[sk, k], kmax=kmax, ops=ops_)
             # the highest frequency this back-projection inserts (a packed store reads no further): the models' band,
             # every shell at the last reconstruction - the same expression as the insertion's kmax below
-            k_read = max(insert_kmax(m)[0] for m in range(M))
+            k_read = (b / 2 - 1 if grp_.get("kept_band") else float(kmax_used[0])) if groups_only else \
+                max(insert_kmax(m)[0] for m in range(M))      # (kept: inserted to Nyquist, as the kept accumulators)
             if alt is not None:
                 k_read = max(k_read, k_alt)
             for i in range(lo, hi, bp_n):
@@ -5980,6 +6535,12 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                 hh = half[i:i2].to(d)
                 wp = wpart[i:i2].to(d)
                 ps = pscale[i:i2].to(d)[:, None, None]
+                # (ref_denmod) the noise groups go in with their scales shrunk to 1 by each scale's reliability
+                # (NOISE_GROUP_SCALES): the scales are fitted per image against the half's own reference, so on noise
+                # they weight up what resembles it - noise both groups share, which a split weighted by them cannot see
+                ps_g = ps if gv is None else _group_scales(ps, pscale_k[i:i2].to(d)[:, None, None])   # (groups only)
+                if groups_only:
+                    ps = ps_g
                 pp = post[i:i2].to(d)
                 At, tt_all = A[i:i2].to(d), t[i:i2].to(d)
                 arl = torch.arange(i2 - i, device=d)
@@ -5991,20 +6552,68 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                     wp = wp * a0_
                 # splat.py's kernel shifts and weights each particle in place (central plane only: with Ewald side
                 # bands the shifted images go through insert(kz=), whose fused kernel lifts them)
-                fused = splat.enabled(x, scatter=True) and zeta_d is None
-                xs = None
+                fz = [splat.enabled(x, scatter=True) and zeta_d is None]
+                xsl = [None]
                 if not soft:
                     tt, AA = tt_all[arl, zz], At[arl, zz]
-                    if not fused:
-                        xs = x * torch.exp(1j * ph * (fx_d[None, None, :] * tt[:, 0, None, None] + fy_d[None, :, None] * tt[:, 1, None, None]))
+                    if not fz[0]:
+                        xsl[0] = x * torch.exp(1j * ph * (fx_d[None, None, :] * tt[:, 0, None, None] + fy_d[None, :, None] * tt[:, 1, None, None]))
+                # (ref_denmod) each row's noise group, by its physical particle (noise_keys)
+                gk = None if gv is None else _rdm.group_of(keys_[i:i2]).to(d)
                 for m in range(M):
-                    kmax, kb = insert_kmax(m)
-                    kmax_used[m], k_band[m] = kmax, kb
+                    if groups_only:             # the band the half maps were inserted to (kept: to Nyquist, cropped after)
+                        kmax = b / 2 - 1 if grp_.get("kept_band") else float(kmax_used[0])
+                    else:
+                        kmax, kb = insert_kmax(m)
+                        kmax_used[m], k_band[m] = kmax, kb
                     if soft:     # every particle at its pose in this model, weighted by its posterior
                         tt, AA = tt_all[:, m], At[:, m]
-                        if not fused:
-                            xs = x * torch.exp(1j * ph * (fx_d[None, None, :] * tt[:, 0, None, None] + fy_d[None, :, None] * tt[:, 1, None, None]))
+                        if not fz[0]:
+                            xsl[0] = x * torch.exp(1j * ph * (fx_d[None, None, :] * tt[:, 0, None, None] + fy_d[None, :, None] * tt[:, 1, None, None]))
+
+                    def put(vol, sel, ps=ps):
+                        """Particles sel into vol by the half maps' operator (support, weights, band, Ewald; scales ps:
+                        a noise group's are 1)."""
+                        if soft_sup is not None:    # (soft_mass) every particle at its soft support
+                            ins_soft(vol, x, ctf, fy_d, fx_d, sel, wp, ps, kmax, ops_d, i, i2)
+                            return
+                        if marg_w is not None:     # every particle at its K best poses, weighted by their posterior
+                            ins_support(vol, x, ctf, fy_d, fx_d, sel, AA, tt, wp, ps, mw_, mD_, mdt_, kmax, ops_d)
+                            return
+                        if fz[0]:
+                            w1_ = wp * (pp[:, m] if soft else 1.0) * ps.reshape(-1)
+                            if vol.insert_support(x, ctf, torch.nonzero(sel).squeeze(1), AA[:, None], tt[:, None],
+                                                  w1_[:, None], (w1_ * ps.reshape(-1))[:, None], kmax, ph, ops_d):
+                                return
+                            fz[0] = False
+                        if xsl[0] is None:
+                            xsl[0] = x * torch.exp(1j * ph * (fx_d[None, None, :] * tt[:, 0, None, None] + fy_d[None, :, None] * tt[:, 1, None, None]))
+                        xs = xsl[0]
+                        w3 = (wp[sel] * (pp[sel, m] if soft else 1.0))[:, None, None]
+                        if zeta_d is None:
+                            vol.insert((xs * ctf)[sel] * (w3 * ps[sel]), (ctf * ctf)[sel] * (w3 * ps[sel] ** 2),
+                                       AA[sel], kmax=kmax, ops=ops_d,
+                                       v2=None if vol.nch < 4 else (ctf[sel] * w3 * ps[sel]) ** 2)
+                        else:            # the two side bands on the sphere's caps (weights: ewald.sideband_weight)
+                            from .ewald import sideband_weight
+                            rq = clf.ctf_p[j].to(d)[sel].clone()
+                            rq[:, 3] += 90.0
+                            cq = ctf_2d(rq, clf.optics, fy_d, fx_d, box_a, bfactor=has_bfactor(clf.ctf_p))
+                            c_, wsc = ctf[sel], w3 * ps[sel]
+                            w2 = sideband_weight(rq, clf.optics, fy_d, fx_d, box_a, diam, c_, cq) * (w3 * ps[sel] ** 2)
+                            vb_ = None if vol.nch < 4 else 0.25 * (c_ * c_ + cq * cq) * wsc ** 2
+                            vol.insert(xs[sel] * (0.5 * (c_ + 1j * cq)) * wsc, w2, AA[sel], kmax=kmax, ops=ops_d,
+                                       kz=zeta_d, v2=vb_)
+                            vol.insert(xs[sel] * (0.5 * (c_ - 1j * cq)) * wsc, w2, AA[sel], kmax=kmax, ops=ops_d,
+                                       kz=-zeta_d, v2=vb_)
+                            del rq, cq, c_, w2
+
                     for h in (0, 1):
+                        # where this half's rows go: its half map, or its two noise groups (_noise_rows) - which, with
+                        # particle scales, take their rows beside the half map (unit scales: not its sum)
+                        tg_ = [(vd[m][h], None)] if gv is None else \
+                            ([(vd[m][h], None)] if not grp_sum_ and not groups_only else []) \
+                            + [(gv[h][g_], g_) for g_ in (0, 1)]
                         if alt is not None:
                             dA_, dt_, dv_, dd_ = (x_[i:i2].to(d) for x_ in alt)
                             sa_ = (hh == h) & (dd_ != 0).any(1)
@@ -6021,44 +6630,26 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                         elif ann_sup is not None:
                             sa_ = (hh == h) & (wp_all > 0) & (aw_.sum(1) > 0)
                             if sa_.any():
-                                ins_alt(vd[m][h], x, ctf, fy_d, fx_d, sa_, aA_, at_, wp_all, ps, aw_, kmax, ops_d)
+                                for vol_, g_ in tg_:
+                                    s_ = sa_ if g_ is None else _noise_rows(sa_, hh, gk, h, g_)
+                                    if s_.any():
+                                        ins_alt(vol_, x, ctf, fy_d, fx_d, s_, aA_, at_, wp_all, ps if g_ is None else ps_g,
+                                                aw_, kmax, ops_d)
                         if kept:        # (active_set keep) the particles' own insertions: kept_insert
                             continue
                         sel = (hh == h) & (wp > 0) & ((pp[:, m] > 1e-3) if soft else (zz == m))
                         if not sel.any():
                             continue
-                        if soft_sup is not None:    # (soft_mass) every particle at its soft support
-                            ins_soft(vd[m][h], x, ctf, fy_d, fx_d, sel, wp, ps, kmax, ops_d, i, i2)
-                            continue
-                        if marg_w is not None:     # every particle at its K best poses, weighted by their posterior
-                            ins_support(vd[m][h], x, ctf, fy_d, fx_d, sel, AA, tt, wp, ps, mw_, mD_, mdt_, kmax, ops_d)
-                            continue
-                        if fused:
-                            w1_ = wp * (pp[:, m] if soft else 1.0) * ps.reshape(-1)
-                            if vd[m][h].insert_support(x, ctf, torch.nonzero(sel).squeeze(1), AA[:, None], tt[:, None],
-                                                       w1_[:, None], (w1_ * ps.reshape(-1))[:, None], kmax, ph, ops_d):
-                                continue
-                            fused = False
-                        if xs is None:
-                            xs = x * torch.exp(1j * ph * (fx_d[None, None, :] * tt[:, 0, None, None] + fy_d[None, :, None] * tt[:, 1, None, None]))
-                        w3 = (wp[sel] * (pp[sel, m] if soft else 1.0))[:, None, None]
-                        if zeta_d is None:
-                            vd[m][h].insert((xs * ctf)[sel] * (w3 * ps[sel]), (ctf * ctf)[sel] * (w3 * ps[sel] ** 2),
-                                            AA[sel], kmax=kmax, ops=ops_d)
-                        else:            # the two side bands on the sphere's caps (weights: ewald.sideband_weight)
-                            from .ewald import sideband_weight
-                            rq = clf.ctf_p[j].to(d)[sel].clone()
-                            rq[:, 3] += 90.0
-                            cq = ctf_2d(rq, clf.optics, fy_d, fx_d, box_a, bfactor=has_bfactor(clf.ctf_p))
-                            c_, wsc = ctf[sel], w3 * ps[sel]
-                            w2 = sideband_weight(rq, clf.optics, fy_d, fx_d, box_a, diam, c_, cq) * (w3 * ps[sel] ** 2)
-                            vd[m][h].insert(xs[sel] * (0.5 * (c_ + 1j * cq)) * wsc, w2, AA[sel], kmax=kmax, ops=ops_d,
-                                            kz=zeta_d)
-                            vd[m][h].insert(xs[sel] * (0.5 * (c_ - 1j * cq)) * wsc, w2, AA[sel], kmax=kmax, ops=ops_d,
-                                            kz=-zeta_d)
-                            del rq, cq, c_, w2
+                        for vol_, g_ in tg_:
+                            s_ = sel if g_ is None else _noise_rows(sel, hh, gk, h, g_)
+                            if g_ is None or s_.any():
+                                put(vol_, s_, ps if g_ is None else ps_g)
                 sec_.__exit__()
-            return vd, va
+            if gv is not None and not groups_only and grp_sum_:      # the half = the sum of its two groups
+                for h_ in (0, 1):
+                    vd[0][h_].add_acc(gv[h_][0])
+                    vd[0][h_].add_acc(gv[h_][1])
+            return vd, va, gv
 
         def kept_insert():
             """(active_set keep) the particles' own insertions from the kept accumulators: the particles whose insertion
@@ -6140,18 +6731,22 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
             act_cache["rec"] = rec_new
             return info
 
+        if groups_only:                 # the noise groups alone, kept until own_noise_ takes them
+            with prof("bp.noise_groups_only"):
+                noise_groups_finish(on_devices(clf, bp_rows, bp))
+            return None
         with prof("bp.shares"):
             parts_bp = on_devices(clf, bp_rows, bp) if not kept or alt is not None or ann_sup is not None else []
             info = kept_insert() if kept else None
         sec_ = prof("bp.add_sym")
         sec_.__enter__()
-        for vd, va in parts_bp:
+        for vd, va, _ in parts_bp:
             if vd is not vols:                       # another GPU's share
                 for m in range(M):
                     for h in (0, 1):
                         vols[m][h].add_acc(vd[m][h])
         if alt is not None:
-            for vd, va in parts_bp:
+            for vd, va, _ in parts_bp:
                 if va is not None and va is not va0:
                     for h in (0, 1):
                         va0[h].add_acc(va[h])
@@ -6162,6 +6757,18 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
             ann_cache["rows"] = alt_new
             ann_cache["band"] = k_alt
             va0 = alt_ring = None
+        if "on" in grp_:
+            with prof("bp.noise_groups_finish"):
+                noise_groups_finish(parts_bp)
+        if ref_prior is not None and getattr(ref_prior, "single_half", False):    # (what the half maps were made from)
+            bp_snap_.clear()
+            bp_snap_.update(wok_all=(wpart.cpu() > 0) & (torch.arange(n) < int(bp_rows)), A0=A[:, 0].clone(),
+                            t0=t[:, 0].clone(), half0=half.clone(), pad=vols[0][0].pad, G=vols[0][0].G,
+                            # (active sets' kept accumulators alone: every particle inserted as it is now, to Nyquist,
+                            # the band cropped - the groups' own pass does the same; with other candidates' cache or
+                            # annealed alternatives, weights within tolerances: an operator a new pass cannot repeat)
+                            kept_band=bool(kept and alt is None and ann_sup is None),
+                            cached=bool((kept and ann_sup is not None) or alt is not None))
         parts_bp = None
         for vm in (vols if sym_after else []):
             for v in vm:
@@ -6227,7 +6834,8 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
 
     def state_now():
         """The state at the start of this iteration (_IterState): an out-of-memory retry's, a seed trial's."""
-        return _IterState(dict(A=A, t=t, z=z, pscale=pscale, pscale_new=pscale_new, score=score, wpart=wpart,
+        return _IterState(dict(A=A, t=t, z=z, pscale=pscale, pscale_new=pscale_new, pscale_pw=pscale_pw,
+                               pscale_k=pscale_k, score=score, wpart=wpart,
                                pose_sd=pose_sd, post=post, sigma2=sigma2, marg_w=marg_w, marg_D=marg_D, marg_dt=marg_dt,
                                marg_mass=marg_mass, sig_g=sig_g, limit_A=limit_A if limited else None,
                                soft_sup=None if soft_sup is None else [soft_sup[k_] for k_ in _SOFT_KEYS],
@@ -6240,7 +6848,9 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                                prev_step=prev_step, T0=T0, env=env, mask=mask, fmask=fmask, ewald=ewald,
                                step_min=step_min, sm_rec=copy.deepcopy(sm_rec),
                                res=res, fscs=fscs, sph_raw=sph_raw, cur_masks=cur_masks, kmax_used=kmax_used,
-                               k_band=k_band, alive=alive, v_init=v_init),
+                               k_band=k_band, alive=alive, v_init=v_init,
+                               soft_state=(soft_from, soft_t0, soft_on, soft_mass, soft_last_used),
+                               ho=None if lr_ho_ is None else (lr_ho_.state(), free_rows, ho_sig_)),
                           clf=clf, history=history, iters=iters, guarded=fsc_guarded,
                           profile=refine_particles.last_profile, limits=refine_particles.last_search_limits,
                           hels=hels, dev=dev)
@@ -6365,6 +6975,9 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
             # taken; a seed trial: the next start's or the chosen one's)
             refs = r = rm = hr_ = hp_ = f_ = var_ = src_ = pri_ = h1_ = h2_ = avg_ = dif_ = mft_ = None
             h1_e = h2_e = rrefs_ = r_ = v_ = infos = parts_ = lrs_ = None
+            f_c_ = i_c_ = best_ = ref_c_ = gm_c_ = rmk_c_ = terms_ = sc_h_ = None     # (local_reg_heldout: a failed choice's candidates)
+            ref_masks = [None] * M          # (each half's dynamic reference mask: None at an iteration's start, made again)
+            ref_masks_ = None               # (its default arguments hold the masked average and half difference)
             comp_ = reals_ = cmask_ = None          # (focus: the failed attempt's composite references' parts)
             v = vm = None                           # (loop variables over the volumes: a failed pad-2 Volume)
             if oom_ is not None:                    # released before the restore allocates its tensors again (and the
@@ -6379,8 +6992,8 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
             if ann_off_:
                 ann_cache["off"] = True
             st_ = back_.restore()
-            (A, t, z, pscale, pscale_new, score, wpart, pose_sd, post, sigma2, marg_w, marg_D, marg_dt, marg_mass,
-             sig_g) = (st_[k_] for k_ in _IterState.TENSORS)
+            (A, t, z, pscale, pscale_new, pscale_pw, pscale_k, score, wpart, pose_sd, post, sigma2, marg_w,
+             marg_D, marg_dt, marg_mass, sig_g) = (st_[k_] for k_ in _IterState.TENSORS)
             if limited:
                 limit_A = st_["limit_A"]
             if pz is not None:
@@ -6393,7 +7006,17 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                 l_[:] = st_[k_]
             if v_init is None and st_["v_init"] is not None:
                 v_init = st_["v_init"]
+            if st_.get("ho") is not None:           # (local_reg_heldout) the choice, the free set and its noise as they were
+                lr_ho_.set_state(st_["ho"][0])
+                free_rows, ho_sig_ = st_["ho"][1], st_["ho"][2]
+                fhold_ = None if free_rows is None else fhold0_
+                fhold0_.set_active(torch.zeros_like(free0_) if free_rows is None else free_rows)
+                refine_particles.last_heldout = (lr_ho_.summary() if lr_ho_.history or any(
+                    x_ is not None for x_ in lr_ho_.halves) else None)      # (a freeze without evidence too)
             soft_sup = None if st_.get("soft_sup") is None else dict(zip(_SOFT_KEYS, st_["soft_sup"]))
+            # (soft_final) as at the iteration's start: a soft support taken by the failed attempt's pass is not kept
+            soft_from, soft_t0, soft_on, soft_mass, soft_last_used = st_.get(
+                "soft_state", (soft_from, soft_t0, soft_on, soft_mass, soft_last_used))
             ann_sup, ann_pw, ann_amb = st_.get("ann_sup"), st_.get("ann_pw"), st_.get("ann_amb")
             ann_n = st_.get("ann_n", 0)
             # (the annealing's schedule and gate as they were: a retry of the iteration that tested or extended it)
@@ -6502,7 +7125,9 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                             f"{box_a / align_shell(box_a, res[m], b):.2f} A)")
             else:
                 final_rec[0] = full_final and (it == n_stop or converged)
-                if particle_weights and res[0] == res[0] and res[0] <= particle_weights_from_a:
+                if particle_weights and res[0] == res[0] and res[0] <= particle_weights_from_a and free_rows is None:
+                    # (local_reg_heldout: not while a free set is out - the fit reads every image's whole spectrum and
+                    # pools both halves' statistics (its B floor, its edges): LocalRefine runs without weights)
                     fit_weights(it)
                 if ew_both and final_rec[0]:
                     # Ewald both: the last reconstruction flat, +1 and -1 at the final poses, each solved and measured in
@@ -6525,23 +7150,21 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                     ewald = float(e_rep["sign"])
                     refine_particles.last_ewald = dict(report=e_rep, curves=e_curves)
                     log(f"[3d] {e_rep['text']}")
+                if lr_ho_ is not None:      # (local_reg_heldout) which of the free set this reconstruction holds
+                    refine_particles.last_heldout_inserted.append(
+                        (it, int(((wpart.cpu() > 0) & free0_).sum()), int(free0_.sum())))
+                    refine_particles.last_heldout_inserted_halves.append(
+                        (it, [int(((wpart.cpu() > 0) & free0_ & (half == h_)).sum()) for h_ in (0, 1)],
+                         [int((free0_ & (half == h_)).sum()) for h_ in (0, 1)]))
                 backproject()
                 sec_ = prof("solve")
                 sec_.__enter__()
                 mask_rec = [None] * M       # per model: this iteration's dynamic mask (volume, settings), else None
                 for m in range(M):
-                    if regulariser == "sampling" and _both_sampled(vols[m]):
-                        sw_ = sampling_wiener(vols[m][0], vols[m][1])
-                        if it in (1, n_iter) or it % 5 == 0:
-                            log(f"[3d] sampling-aware Wiener{f' model {m + 1}' if M > 1 else ''}: Fourier voxels sampled "
-                                f"by both halves {float(sw_[3][1:max(2, int(kmax_used[m]))].mean()):.0%} within the band")
-                        for v in vols[m]:
-                            v.free_acc()
-                    else:
-                        for v in vols[m]:
-                            _regularise_solve(v, 0.02, fsc=fscs[m] if wiener > 0 else None, tau2_fudge=wiener or 1.0)
-                            v.free_acc()    # 3/2 of the volume's size; made again by the next back-projection (box 256:
-                                            # 3.2 GB for two halves that sat idle through the alignment)
+                    for v in vols[m]:
+                        _regularise_solve(v, 0.02, fsc=fscs[m] if wiener > 0 else None, tau2_fudge=wiener or 1.0)
+                        v.free_acc()    # 3/2 of the volume's size; made again by the next back-projection (box 256:
+                                        # 3.2 GB for two halves that sat idle through the alignment)
                     sec_.__exit__()
                     sec_ = prof("mask_fsc")
                     sec_.__enter__()
@@ -6600,7 +7223,8 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                             # half 2 moved to half 1's register: the screw move by j subunits under which the halves agree
                             # best on the shells coarser than relax_register_res (what their common start shared)
                             hr_ = helical_registers
-                            kk_, r0_, w0_ = int(hr_["k"]), float(hr_["rise"]), float(hr_["twist"])
+                            kk_ = int(hr_["k"])
+                            r0_, w0_ = (x_[1] for x_ in register_screws(hr_))     # (half 2's own screw moves it)
                             kc_ = min(b // 2, box_a / max(res[m], 2.2 * box_a / b, float(relax_register_res or 0)))
                             v0r_, v1r_ = vols[m][0].real(), vols[m][1].real()
                             msk_ = hel_masks[m][1] if hel_masks is not None else None
@@ -6966,6 +7590,88 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
             pctx_ = None if ref_prior is None or M > 1 or fscs[0] is None else dict(
                 mask=mask if cur_masks[0] is None else cur_masks[0], fsc=fscs[0], res=res[0], apix=box_a / b, box_a=box_a,
                 k_al=k_al)
+            if pctx_ is not None:
+                # fixed geometry for a prior that works from one half (denmod.reference_prior): the particle mask's
+                # diameter as configured (not the envelope grown from the two halves' average), a solvent mask the
+                # job holds fixed, a fixed focus region, the gridding kernel's noise scale
+                fx_ = solvent_mask is not None and not isinstance(solvent_mask, str) and cur_masks[0] is not None
+                pctx_.update(diameter_a=float(diam), fixed_mask=cur_masks[0] if fx_ else None,
+                             within=None if solvent_within is None else
+                             torch.as_tensor(solvent_within, dtype=torch.float32, device=dev),
+                             level_window=None if ref_level_window is None else
+                             torch.as_tensor(ref_level_window, dtype=torch.float32, device=dev))
+                if gc:
+                    k1p_ = vols[0][0]._kernel()
+                    pctx_["var_map"] = 1.0 / (k1p_[:, None, None] * k1p_[None, :, None] * k1p_[None, None, :]) ** 2
+
+                noise_z_ = {}           # (each half's sample, once made: a retry asks again)
+
+                def own_noise_(h_):
+                    """Half h_'s own noise realisation (refdenmod.noise_from_groups): its particles (those in this
+                    reconstruction) in two fixed groups of physical particles, back-projected by the half map's own
+                    operator, solved with the half's own regulariser (noise_reg: never one measured from both halves)
+                    - no particle and no number of the other half. Made once per half and iteration (a second call -
+                    the parallel halves' out-of-memory retry - gets a copy)."""
+                    from . import refdenmod as rdm_
+                    if h_ in noise_z_:              # (kept in host memory)
+                        z0_, fs_ = noise_z_[h_]
+                        z1_ = z0_.to(dev)
+                        z1_.filled_share = fs_
+                        return z1_
+                    # the rows this reconstruction inserted: [0, bp_rows) (a coarse-sampled iteration: its sample),
+                    # with a reconstruction weight
+                    in_ = torch.zeros(len(half), dtype=torch.bool)
+                    in_[:int(bp_rows)] = True
+                    ok_ = (wpart.cpu() > 0) & in_
+                    rows_ = torch.nonzero((half.cpu() == h_) & ok_).squeeze(1)
+                    g_ = rdm_.group_of(keys_[rows_])
+                    if min(int((g_ == 0).sum()), int((g_ == 1).sum())) < 10:
+                        raise rdm_.Bypass(f"{len(rows_)} particles in the half: too few for its own noise estimate")
+                    reg_ = getattr(vols[0][h_], "noise_reg", None)
+                    # the half map's own reconstruction is the reference: its rows and poses then (a groups' pass made
+                    # for the other half after a registration moved this one would pass its own snapshot)
+                    if not same_as_made(bp_snap_, ok_, h_):
+                        raise rdm_.Bypass("the poses or rows changed after the half maps were made: no noise sample "
+                                          "by their operator")
+                    pre_ = noise_groups_take(h_, ok_)     # the groups made with the half map, if made
+                    if pre_ is not None:
+                        noise_paths.append("separate" if grp_.get("only") else "in-pass")
+                    else:
+                        if bp_snap_.get("cached"):
+                            raise rdm_.Bypass("the half map holds insertions kept from earlier reconstructions (active "
+                                              "sets / other candidates): no noise sample by its operator")
+                        noise_paths.append("separate")
+                        with prof("refs.noise_pass"):
+                            backproject_once(groups_only=True)
+                        pre_ = noise_groups_take(h_, ok_)
+                        if pre_ is None:
+                            raise rdm_.Bypass(f"the noise groups were not made ({grp_.get('why') or 'not made'})")
+                    if reg_ is None:
+                        raise rdm_.Bypass(rdm_.NO_REG)
+                    if isinstance(pre_, rdm_.Bypass):
+                        raise pre_
+                    with prof("refs.noise_solve"):
+                        z_ = rdm_.solve_noise(pre_, reg_, kmax=float(kmax_used[0]))
+                    if hel is not None:     # the screw the half map got (hel_impose: its rise / twist and 2-fold axis)
+                        hm_ = hels[0]
+                        ax_ = hm_.dihedral_axes[h_]
+                        if hx.parse_point_group(hm_.sym)[1] and ax_ is None:
+                            raise rdm_.Bypass("the half map's dihedral axis is not known: no noise sample by its screw")
+                        z_ = torch.as_tensor(hx.symmetrize_reported(z_, box_a / b, *hm_.halves_sym[h_], hm_.sym,
+                                                                    hm_.z_percentage, final=False, outer_a=None,
+                                                                    dihedral_axis=ax_), device=z_.device)
+                    z_.filled_share = getattr(pre_, "filled_share", 0.0)
+                    noise_z_[h_] = (z_.detach().cpu(), z_.filled_share)
+                    return z_
+                pctx_["noise"] = own_noise_
+            if lr_ho_ is not None and free_rows is not None and it + 1 >= n_stop:
+                # (local_reg_heldout) the choice still open before the run's last search: kept as it stands, the free
+                # particles back in, so that search reads their whole spectra and the final reconstruction holds them
+                fz_ = lr_ho_.freeze_last(it + 1, float((local_reg_opts or {}).get("power", 1.0)))
+                release_free(lr_ho_.last_new)
+                refine_particles.last_heldout = lr_ho_.summary()
+                log(f"[3d] local_reg power {fz_[0]:g} / {fz_[1]:g} kept before the last search "
+                    f"({lr_ho_.frozen_why}); the held-out particles back in from it")
             use_lr = (local_reg and M == 1 and hel is None and fscs[0] is not None
                       and res[0] < solvent_from_a)
             if use_lr:
@@ -7003,13 +7709,123 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                     # (box-sized) never sit beside a padded spectrum (8 G^3 bytes; made one after the other, the second half's
                     # sat beside the first reference). Each half's from its own inputs: the same numbers
                     lrs_ = []
+                    # (local_reg_heldout) the power: the run's (local_reg_power), or the frozen held-out choice
+                    p0_ = float(lro_.get("power", 1.0))
+                    p_use_ = tuple(p0_ if lr_ho_ is None or lr_ho_.half_frozen(h_) is None else lr_ho_.half_frozen(h_)
+                                   for h_ in (0, 1))       # (each half's own frozen power, else the run's)
                     for h in (0, 1):
                         mod_ = own_ and hw_[h] is not None
                         lrs_.append(lreg.local_regularise(hp_[h], box_a / b, res[0], h=None if mod_ else hr_[h],
                                                           mask=nm_, fsc=hw_[h] if mod_ else fscs[0],
-                                                          weights=None if mod_ else hw_[h],
+                                                          weights=None if mod_ or hw_[h] is fscs[0] else hw_[h],
                                                           k_top=min(b / 2, 1.25 * k_al), diameter_a=env,
-                                                          var_map=var_, info=infos[h], **lro_))
+                                                          var_map=var_, info=infos[h],
+                                                          **dict(lro_, power=float(p_use_[h]))))
+                    if lr_ho_ is not None and free_rows is not None and ho_sig_ is not None:
+                        # (local_reg_heldout; from the first search on: each half's own noise spectrum) each half's power chosen among the candidates by the likelihood of that
+                        # half's free images (their held-out sectors) under the reference each candidate gives, made
+                        # as the E-step's reference and searched on the E-step's grid with its priors and limits;
+                        # only the half's own data and its own noise spectrum. One candidate map at a time: the best
+                        # kept
+                        from . import heldout as ho_
+                        _, _, Rc_ho_, _, sg_ho_ = local_search_grid(step, n_local, pose_window, pose_fine,
+                                                                    shift_per_deg, box_a, b, dev)
+                        chosen_, scores_ = [], []
+                        with prof("refs.local_reg_heldout"):
+                            for h in (0, 1):
+                                if lr_ho_.half_frozen(h) is not None:   # (this half has chosen: its power stands)
+                                    chosen_.append(lr_ho_.half_frozen(h))
+                                    scores_.append([float("nan")] * len(lr_ho_.powers))
+                                    continue
+                                mod_ = own_ and hw_[h] is not None
+                                rows_ = torch.nonzero(free_rows & (half == h)).squeeze(1)
+                                if len(rows_) > ho_.FREE_MAX:          # (expanded copies: rows, not particles)
+                                    rows_ = rows_[torch.linspace(0, len(rows_) - 1, ho_.FREE_MAX).long()]
+                                rd_ = rows_.to(dev)
+                                rmk_c_ = ref_mask(0, h)
+                                sig_h_ = ho_sig_[h]
+
+                                def terms_(i_, i2_, Ac_, tt_, _r=rd_):
+                                    """The E-step's log-priors and hard limits of these rows' hypotheses - centred as
+                                    the next search centres them (re-centring: on the current poses)."""
+                                    r_ = _r[i_:i2_]
+                                    out_ = torch.zeros((len(r_), Ac_.shape[1], len(sg_ho_)), device=dev)
+                                    rot_now_ = pz is not None and pz.recentre_rot
+                                    sh_now_ = pz is not None and pz.recentre_shift
+                                    if pz is not None:
+                                        cA_, ct_ = pz.cA, pz.ct
+                                        try:
+                                            if rot_now_:
+                                                pz.cA = A[:, 0].detach().float()
+                                            if sh_now_:
+                                                pz.ct = t[:, 0].detach().float()
+                                            out_ = out_ + pz.log_prior_rows(Ac_, tt_, sg_ho_.to(dev), r_, dev)
+                                        finally:
+                                            pz.cA, pz.ct = cA_, ct_
+                                    if limited and max_angle is not None:
+                                        lA_ = (A[r_.to(A.device), 0] if rot_now_ else limit_A[r_.to(limit_A.device)]).to(dev)
+                                        tr_ = (Ac_ * lA_[:, None]).sum((-1, -2))
+                                        out_ = out_.masked_fill(~(tr_ >= cos_lim)[..., None], -math.inf)
+                                    if limited and max_shift is not None:
+                                        lt_ = (t[r_.to(t.device), 0] if sh_now_ else limit_t[r_.to(limit_t.device)]).to(dev)
+                                        dsh_ = tt_[:, None, :] + sg_ho_.to(dev)[None] - lt_[:, None]
+                                        out_ = out_.masked_fill(~(dsh_.norm(dim=-1) <= max_shift + 1e-3)[:, None, :],
+                                                                -math.inf)
+                                    if tl_:                     # the view limit, after the others (as the E-step)
+                                        ex_ = (~tilt_inside(Ac_[:, None], tl_))[:, 0][..., None]
+                                        out_ = _mask_keep(out_[:, None], ex_[:, None])[:, 0]
+                                    return out_
+
+                                best_ = (lrs_[h], dict(infos[h]))
+                                sc_h_, best_ll_ = [], -math.inf
+                                for p_ in lr_ho_.powers:
+                                    if p_ == p0_:
+                                        f_c_, i_c_ = lrs_[h], infos[h]
+                                    else:
+                                        i_c_ = {}
+                                        f_c_ = lreg.local_regularise(
+                                            hp_[h], box_a / b, res[0], h=None if mod_ else hr_[h], mask=nm_,
+                                            fsc=hw_[h] if mod_ else fscs[0],
+                                            weights=None if mod_ or hw_[h] is fscs[0] else hw_[h],
+                                            k_top=min(b / 2, 1.25 * k_al), diameter_a=env, var_map=var_,
+                                            info=i_c_, **dict(lro_, power=p_))
+                                    if mfl_ < 1.0 and "signal_fraction" in i_c_:
+                                        # (graded alignment mask) the reference as the E-step gets it
+                                        ref_c_, gm_c_ = graded_reference(f_c_, rmk_c_,
+                                                                         mfl_ + (1.0 - mfl_) * i_c_["signal_fraction"],
+                                                                         box_a / b, mbd_ * float(res[0]))
+                                        gm_c_ = None
+                                    else:
+                                        ref_c_ = f_c_ * rmk_c_
+                                    ll_ = ho_.free_loglik(clf.raw, idx[rows_.to(idx.device)], A[rd_, 0], t[rd_, 0],
+                                                          pscale[rd_], sig_h_, ref_c_, b, box_a, k_al, Rc_ho_,
+                                                          sg_ho_, dev, fhold_, rows_, terms=terms_, pad=pad,
+                                                          grid_correct=gc)
+                                    ref_c_ = None
+                                    sc_h_.append(ll_)
+                                    if math.isfinite(ll_) and ll_ > best_ll_:
+                                        best_ll_, best_ = ll_, (f_c_, i_c_)
+                                    del f_c_, i_c_
+                                ch_h_ = ho_.PowerChoice.best(sc_h_, lr_ho_.powers)
+                                if ch_h_ is not None and ch_h_ != p0_:          # else the run's power stays
+                                    lrs_[h], infos[h] = best_
+                                chosen_.append(ch_h_)
+                                scores_.append(sc_h_)
+                                del best_, terms_
+                                rmk_c_ = None
+                        froze_ = lr_ho_.record(it + 1, chosen_, scores_)
+                        refine_particles.last_heldout = lr_ho_.summary()
+                        log("[3d] local_reg power by held-out particles: " + ", ".join(
+                            f"half {h + 1} {'no evidence' if c_ is None else f'{c_:g}'}"
+                            + (" (kept)" if lr_ho_.half_frozen(h) is not None else "") for h, c_ in enumerate(chosen_))
+                            + f" (scores per power {[[round(x, 3) if x == x else None for x in s_] for s_ in scores_]})")
+                        if lr_ho_.last_new:         # (each half's own choice frozen: its free particles back in)
+                            new_h_ = list(lr_ho_.last_new)
+                            release_free(new_h_)
+                            log("[3d] local_reg power " + " / ".join(f"{lr_ho_.half_frozen(h_):g} (half {h_ + 1})"
+                                                                     for h_ in new_h_)
+                                + " kept for the rest of the run; that half's held-out particles back in from the "
+                                  "next search")
                     del hp_, var_                   # (hr_: each half beside its reference for the RefShare check)
                     for h in (0, 1):
                         f_, lrs_[h] = lrs_[h], None
@@ -7049,6 +7865,7 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                 pri_ = None if not pri_[2] and all(w_ is None for w_ in pri_[1]) else \
                     ([None if o is x else o for o, x in zip(pri_[0], src_)], pri_[1])
                 del src_
+            grp_.clear()                # (the noise groups of this reconstruction: used, or not needed)
             comp_ = reals_ = cmask_ = None
             if focus is not None and not use_lr:
                 # focused classification: outside the focus mask every model's reference is the models' mean (weighted
@@ -7121,7 +7938,7 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                     if pri_ is not None:
                         if pri_[0][h] is not None:
                             r.set_real(pri_[0][h])
-                        if pri_[1][h] is not None:
+                        if pri_[1][h] is not None and pri_[1][h] is not fscs[m]:
                             w_ = torch.as_tensor(pri_[1][h], dtype=torch.float32, device=dev)
                     if w_ is not None and (M == 1 or ALIGN_RES_RULE == "best_fsc") and not wiener:
                         r.filter_shells(torch.sqrt((2 * w_ / (1 + w_)).clamp(0, 1).nan_to_num(0)))
@@ -7654,13 +8471,19 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                         g1_ = max(3.0, r_res / 3)       # r_res / 5: same poses and maps, the search 2x slower (HCN1 = EMPIAR-10081, and one of our data sets)
                         gg_ = torch.arange(-rescue_shift_, rescue_shift_ + 0.01, g1_)
                         wide_ = torch.stack(torch.meshgrid(gg_, gg_, indexing="xy"), -1).reshape(-1, 2)
+                        # (CELERIS_LATE_POLISH=K[:search], research) a late rescue keeps K candidates, and with
+                        # :search polishes them at its search resolution on the search's box
+                        kq_, pol_s_ = rescue_topk, False
+                        if late_ and os.environ.get("CELERIS_LATE_POLISH"):
+                            lp_ = os.environ["CELERIS_LATE_POLISH"].split(":")
+                            kq_, pol_s_ = max(2, int(lp_[0])), "search" in lp_[1:]
                         Ak_, _, _, tk_ = global_search_multi(clf, idx[w_], A[w_, mm_], t[w_, mm_], srefs_, half[w_], r_res, s1_, sigma2,
-                                                       box=sb_, log=log, shifts=wide_, topk=4 * rescue_topk,
+                                                       box=sb_, log=log, shifts=wide_, topk=4 * kq_,
                                                        particle_scales=pscale[w_], ops=g_ops, ori_prior=ori_prior,
                                                        tf32=RESCUE_TF32, tilt_limit=tl_)
                         ts_ = [time.perf_counter() - tr_]
                         # neighbours of one basin crowd the top of the list: keep rescue_topk distinct ones
-                        kk_ = distinct_candidates(Ak_, tk_, ops, rescue_topk, 2 * s1_, 2 * g1_, dev=dev).cpu()
+                        kk_ = distinct_candidates(Ak_, tk_, ops, kq_, 2 * s1_, 2 * g1_, dev=dev).cpu()
                         ar0_ = torch.arange(len(w_))[:, None]
                         Ak_ = Ak_[ar0_.to(Ak_.device), kk_.to(Ak_.device)].cpu()             # (indexed where they are: not
                         tk_ = tk_[ar0_.to(tk_.device), kk_.to(tk_.device)].cpu()             # all 4 x K copied to the host)
@@ -7668,6 +8491,8 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                         tc_ = torch.cat([t[w_, mm_].cpu()[:, None], tk_.cpu()], 1)
                         Ak_ = tk_ = kk_ = None
                         m_res = max(al_res, min(6.0, r_res)) if late_ else max(al_res, min(12.0, r_res))
+                        if pol_s_:
+                            m_res = max(al_res, r_res)
                         h1_ = s1_ / 2
                         R1_ = (rotz(torch.tensor([-h1_, 0.0, h1_]))[:, None] @ local_rotations(h1_, 1)[None]).reshape(-1, 3, 3)
                         o1_ = torch.tensor([-g1_ / 2, 0.0, g1_ / 2])
@@ -7683,8 +8508,9 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                             v1, k1 = ll.max(2)                                                 # best neighbour per candidate
                             ar, kr = torch.arange(m_)[:, None], torch.arange(nK_)[None]
                             return v1, nb_.pick(lo, hi, kr * nR_ + k1), ts[ar, kr, k1]
-                        v1_, A1_, t1_ = score_poses_multi(clf, idx[w_], nb_, _CandShifts(tc_, nR_), rrefs_, half[w_], m_res,
-                                                          sigma2=sigma2, box=rb_, shifts=off1_, particle_scales=pscale[w_],
+                        v1_, A1_, t1_ = score_poses_multi(clf, idx[w_], nb_, _CandShifts(tc_, nR_), srefs_ if pol_s_ else rrefs_,
+                                                          half[w_], m_res, sigma2=sigma2, box=sb_ if pol_s_ else rb_,
+                                                          shifts=off1_, particle_scales=pscale[w_],
                                                           ori_prior=sc_prior, t_blocks=nK_, reduce=red1_)
                         ts_.append(time.perf_counter() - tr_)
                         ar_ = torch.arange(len(w_))[:, None]
@@ -7749,7 +8575,7 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                                                    for q_ in (0.1, 0.3, 0.5)) + " % of them among the worst-fitting 10 / 30 / 50 %)"
                     log(f"[3d] rescue{' (late, decided at %.1f A)' % p_res if late_ else ''}: {who_} screened over all "
                         f"orientations at {r_res:.0f} A with shifts +-{rescue_shift_:.0f} A"
-                        f"{f', best {rescue_topk} polished' if rescue_topk > 1 else ''}; {int(take.sum())} "
+                        f"{f', best {kq_} polished' if rescue_topk > 1 else ''}; {int(take.sum())} "
                         f"({float(take.float().mean()) * 100:.1f}%) fit clearly better than their pose and took the new one"
                         f"{f' ({near_} better within {LATE_RESCUE_MIN_DEG:g} deg and {LATE_RESCUE_MIN_A:g} A of their pose left to the local search)' if near_ else ''}"
                         f"{worst_}, the rest kept theirs "
@@ -7772,15 +8598,26 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
             # centres of the Gaussian priors (fixed: 90 / psi prior / start; smooth: the neighbours')
             hel_reg_ = None
             if hel is not None and (hel.register or hel_pw):
-                hsym_ = hx.mean_symmetry(hel.halves_sym)
+                # each segment by its own half set's screw (a filament lies in one half: its neighbours too)
+                rh_ = torch.tensor([float(r_) for r_, _ in hel.halves_sym], device=dev)
+                wh_ = torch.tensor([float(w_) for _, w_ in hel.halves_sym], device=dev)
+                hv_ = half.to(dev).long()
+                hsym_ = (rh_[hv_], wh_[hv_])                       # (n,) rise and twist per segment
                 n_ax_ = hx.parse_point_group(hel.sym)[0]
-                nc_ = None if hel_nb is None else hx.neighbour_centres(A[:, 0], t[:, 0], hel_tref, hel_nb, hel_track, *hsym_, fil=hel_fil, n_axis=n_ax_)
+
+                def nc_halves():
+                    out_ = [hx.neighbour_centres(A[:, 0], t[:, 0], hel_tref, hel_nb, hel_track, float(rh_[h_]),
+                                                 float(wh_[h_]), fil=hel_fil, n_axis=n_ax_) for h_ in (0, 1)]
+                    one_ = hv_ == 1
+                    return {k_: torch.where(one_.view(-1, *([1] * (v_.dim() - 1))), out_[1][k_], v_)
+                            for k_, v_ in out_[0].items()}
+                nc_ = None if hel_nb is None else nc_halves()
                 if hel.register and nc_ is not None:
                     tr_ = time.perf_counter()
                     th_ = nc_["theta"]
                     tc_ = torch.where(nc_["valid"], nc_["theta_cand"], th_[:, None])        # no candidate: the pose itself
                     # (only another register: a quarter twist off or more; small moves are the local search's)
-                    need_ = (nc_["valid"] & (hx._wrap(tc_ - th_[:, None]).abs() > 0.25 * abs(hsym_[1]))).any(1)
+                    need_ = (nc_["valid"] & (hx._wrap(tc_ - th_[:, None]).abs() > 0.25 * hsym_[1].abs()[:, None])).any(1)
                     w_ = torch.nonzero(need_).squeeze(1).cpu()
                     ts_r = torch.tensor([-0.5, 0.0, 0.5]) * (box_a / b)
                     sr_ = torch.stack(torch.meshgrid(ts_r, ts_r, indexing="xy"), -1).reshape(-1, 2)
@@ -7788,8 +8625,8 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                     for c0 in range(0, len(w_), 1024):
                         ww = w_[c0:c0 + 1024]
                         wd = ww.to(dev)
-                        cand = torch.cat([A[wd, 0][:, None], hx.register_candidates(A[wd, 0], t[wd, 0], tc_[wd], *hsym_)],
-                                         1).cpu()
+                        cand = torch.cat([A[wd, 0][:, None], hx.register_candidates(A[wd, 0], t[wd, 0], tc_[wd],
+                                                                                    hsym_[0][wd], hsym_[1][wd])], 1).cpu()
                         ll_, tb_ = score_poses_multi(clf, idx[ww], cand, t[wd, 0].cpu(), refs[0], half[ww], al_res,
                                                      sigma2=sigma2, box=b, shifts=sr_, particle_scales=pscale[ww])
                         ll_, tb_ = ll_.cpu(), tb_.cpu()
@@ -7805,7 +8642,7 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                     log(f"[helical] register: {len(w_)} segments off their neighbours' lattice phase scored there, {took_} "
                         f"({took_ / n * 100:.1f}%) moved ({time.perf_counter() - tr_:.1f}s)")
                     if took_:
-                        nc_ = hx.neighbour_centres(A[:, 0], t[:, 0], hel_tref, hel_nb, hel_track, *hsym_, fil=hel_fil, n_axis=n_ax_)
+                        nc_ = nc_halves()
                 if hel_pw:
                     if hel.smooth and nc_ is not None:
                         some_ = nc_["n_ok"] > 0                # no neighbour of the same polarity: the fixed centres
@@ -7813,11 +8650,11 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                                       g=torch.where(some_[:, None], nc_["g"], hel_gp if hel_gp is not None else nc_["g"]),
                                       perp=torch.where(some_, nc_["perp"], torch.zeros_like(nc_["perp"])),
                                       theta=nc_["theta_pred"] if hel.sigma_phase_deg > 0 else None,
-                                      theta_w=nc_["theta_ok"].float(), sym=hsym_)
+                                      theta_w=nc_["theta_ok"].float(), sym=torch.stack(hsym_, 1))
                     else:
                         g0_ = hel_gp if hel_gp is not None else A[:, 0, :2, 2] / A[:, 0, :2, 2].norm(dim=-1, keepdim=True).clamp_min(1e-6)
                         hel_pc = dict(tilt=torch.zeros(n, device=dev), g=g0_.to(dev), perp=torch.zeros(n, device=dev),
-                                      theta=None, sym=hsym_)
+                                      theta=None, sym=torch.stack(hsym_, 1))
                 nc_ = None
             # ---- symmetry relaxation with held-out references: each particle's copy chosen against references
             # without its fold, then the local search about that copy only (Class3D's loo_folds)
@@ -7873,10 +8710,12 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
             # ---- helical sub-symmetry relaxation: each segment scored at its k registers, the filament's tied together
             if hel is not None and helical_registers is not None and M == 1:
                 hr_ = helical_registers
-                kk_, r0_, w0_ = int(hr_["k"]), float(hr_["rise"]), float(hr_["twist"])
+                kk_ = int(hr_["k"])
+                rh_, wh_ = register_screws(hr_)          # (each half set's own screw: its segments move by it)
                 trg_ = time.perf_counter()
                 jj_ = torch.arange(kk_, dtype=torch.float32)
-                Rj_ = hx._rz(-jj_ * w0_)                                            # (k, 3, 3)
+                Rjh_ = torch.stack([hx._rz(-jj_ * w_) for w_ in wh_])               # (2, k, 3, 3)
+                r0h_ = torch.tensor(rh_, dtype=torch.float32)
                 ts_g = torch.tensor([-0.5, 0.0, 0.5]) * (box_a / b)
                 sg_ = torch.stack(torch.meshgrid(ts_g, ts_g, indexing="xy"), -1).reshape(-1, 2)
                 ll_r = torch.zeros(n, kk_)
@@ -7888,8 +8727,9 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                         A_ = A[sl_.to(dev), 0].cpu()
                         t_ = t[sl_.to(dev), 0].cpu()
                         g_ = A_[:, :2, 2]
-                        cand_ = A_[:, None] @ Rj_[None]
-                        tc_ = t_[:, None, :] - (jj_ * r0_)[None, :, None] * g_[:, None, :]
+                        hs_ = half[sl_].cpu().long()
+                        cand_ = A_[:, None] @ Rjh_[hs_]
+                        tc_ = t_[:, None, :] - (jj_[None, :] * r0h_[hs_][:, None])[..., None] * g_[:, None, :]
                         l_, tb_ = score_poses_multi(clf, idx[sl_], cand_, tc_, refs_, half[sl_],
                                                     max(al_res, float(hr_.get("res_a") or 0)), sigma2=sigma2,
                                                     box=b, shifts=sg_, particle_scales=pscale[sl_])
@@ -7920,7 +8760,7 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                                 ids_ = np.flatnonzero(fh_ == h_)
                                 pf_[ids_] = np.arange(len(ids_)) % max(nf_, 1)
                         hel_folds = torch.as_tensor(pf_[fk_]) if nf_ else torch.zeros(n, dtype=torch.long) - 1
-                    ksym_ = (kk_ * r0_, float(hx.wrap_deg(kk_ * w0_)))
+                    ksym_ = [(kk_ * rh_[h], float(hx.wrap_deg(kk_ * wh_[h]))) for h in (0, 1)]
                     rest_ = torch.nonzero(hel_folds < 0).squeeze(1)     # (no folds: too few filaments per half)
                     if len(rest_):
                         _score_rows(rest_, refs[0])
@@ -7934,7 +8774,7 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                         solve_rows_(vf_)
                         rf_ = []
                         for h in (0, 1):
-                            x_ = hx.symmetrize_helical(vf_[h].real(), box_a / b, *ksym_, hel.sym,
+                            x_ = hx.symmetrize_helical(vf_[h].real(), box_a / b, *ksym_[h], hel.sym,
                                                        z_percentage=hel.z_percentage, outer_a=hel.outer_a or None,
                                                        dihedral_axis=(hel.dihedral_axes or [None, None])[h])
                             r_ = Volume(b, dev, pad=pad, grid_correct=gc)
@@ -7948,23 +8788,27 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                         del rf_
                 else:
                     _score_rows(torch.arange(n), refs[0])
-                spread_ = float((ll_r - ll_r.mean(1, keepdim=True)).abs().median())
+                dev_r_ = (ll_r - ll_r.mean(1, keepdim=True)).abs()
+                spread_ = float(dev_r_.median())
+                hc_ = half.cpu().long()
+                spread_h_ = torch.stack([dev_r_[hc_ == h_].median() if bool((hc_ == h_).any()) else dev_r_.median()
+                                         for h_ in (0, 1)])[hc_][:, None]   # (each half's own spread)
                 if it == 0:
                     # a start map with the full screw scores every register of a segment alike up to interpolation, and
                     # a tie broken the same way everywhere keeps the full screw's average for ever: Gumbel noise on the
                     # scale of the registers' own spread breaks it (a start that already holds the alternation keeps
                     # most choices); the data decide from the next iteration on
                     gm_ = torch.Generator().manual_seed(int(hr_.get("seed", 0)) + 1)
-                    ll_r = ll_r - spread_ * torch.log(-torch.log(torch.rand(ll_r.shape, generator=gm_).clamp_min(1e-12)))
+                    ll_r = ll_r - spread_h_ * torch.log(-torch.log(torch.rand(ll_r.shape, generator=gm_).clamp_min(1e-12)))
                 gA_ = A[:, 0, :2, 2].cpu()
                 a0_ = (t[:, 0].cpu() * gA_).sum(1) / (gA_ * gA_).sum(1).clamp_min(1e-6)
                 if str(hr_.get("vote", "filament")) == "filament" and hel.filament is not None and hel.track is not None:
-                    jsel_, over_ = hx.register_vote(ll_r, a0_, hel.track, hel.filament, r0_, kk_,
+                    jsel_, over_ = hx.register_vote(ll_r, a0_, hel.track, hel.filament, r0h_[half.cpu().long()], kk_,
                                                     sin_tilt=gA_.norm(dim=1))
                 else:
                     jsel_, over_ = ll_r.argmax(1), None
                 ar_ = torch.arange(n)
-                A[:, 0] = (A[:, 0].cpu() @ Rj_[jsel_]).to(A.dtype).to(A.device)
+                A[:, 0] = (A[:, 0].cpu() @ Rjh_[half.cpu().long(), jsel_.cpu()]).to(A.dtype).to(A.device)
                 t[:, 0] = tb_r[ar_, jsel_].to(t.dtype).to(t.device)
                 refine_particles.last_register_j = jsel_.clone()       # (this iteration's choice per segment)
                 mv_ = float((jsel_ != 0).float().mean())
@@ -7982,11 +8826,7 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                 step = max(step_min, step_scale * math.degrees(al_res / diam))
             # (pose_fine / pose_window, EXPERIMENTAL: nr_ rotation points per side step / f apart, ns_ shift points per
             # side ts / f apart; f = w = 1: n_local and the 3 x 3 shift grid as always)
-            nr_ = max(0, int(round(pose_window * n_local * pose_fine)))
-            ns_ = max(1, int(round(pose_window * pose_fine)))
-            Rl = local_rotations(step / pose_fine, nr_).to(dev)       # ((2n+1)^2, 3, 3) out-of-plane
-            dpsi = torch.arange(-nr_, nr_ + 1, dtype=torch.float32) * (step / pose_fine)
-            Rc = (rotz(dpsi).to(dev)[:, None] @ Rl[None]).reshape(-1, 3, 3)   # (J, 3, 3) applied on the left: A' = Rc @ A
+            nr_, ns_, Rc, ts, sg = local_search_grid(step, n_local, pose_window, pose_fine, shift_per_deg, box_a, b, dev)
             # each hypothesis' place on the grid (tilt about x, about y, psi; in steps): Rc's order, psi slowest
             g1_ = torch.arange(-nr_, nr_ + 1, dtype=torch.float32)
             Cg = torch.stack(torch.meshgrid(g1_, g1_, g1_, indexing="ij"), -1)[..., [1, 2, 0]].reshape(-1, 3).to(dev)
@@ -8005,13 +8845,6 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
             jc = (J0 // 2) * (len(relax_ops) if xo else 1)                 # index of the unperturbed pose
             if xo:
                 ops_x = relax_ops.to(dev).float()
-            gs_ = torch.arange(-ns_, ns_ + 1, dtype=torch.float32, device=dev) / pose_fine
-            if shift_per_deg:   # a region of radius r: a turn of `step` moves its edge by r step (in rad)
-                ts = gs_ * max(0.1 * box_a / b, step * shift_per_deg)
-            else:
-                ts = gs_ * (box_a / b) * max(LOCAL_SHIFT_MIN_PX, step / 3)
-            sx, sy = torch.meshgrid(ts, ts, indexing="xy")
-            sg = torch.stack([sx.reshape(-1), sy.reshape(-1)], 1)    # (Sh, 2)
             Sh = len(sg)
             fyb = fy[:, None].expand(b, b // 2 + 1)[band]
             fxb = fx[None, :].expand(b, b // 2 + 1)[band]
@@ -8040,11 +8873,12 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                 rw_ = act_part[0]
                 rc_ = rw_.cpu()
                 full_ = dict(A=A, t=t, z=z, idx=idx, half=half, pscale=pscale, score=score, pscale_new=pscale_new,
+                             pscale_pw=pscale_pw,
                              pose_sd=pose_sd, grp=grp, marg_D=marg_D, marg_dt=marg_dt, marg_w=marg_w, marg_mass=marg_mass,
                              llm_all=llm_all, n=n)
                 A, t, z = A[rw_], t[rw_], z[rw_]
                 idx, half = idx[rw_.to(idx.device)], half[rc_]
-                pscale, score, pscale_new = pscale[rw_], score[rw_], pscale_new[rw_]
+                pscale, score, pscale_new, pscale_pw = pscale[rw_], score[rw_], pscale_new[rw_], pscale_pw[rw_]
                 pose_sd = torch.full((len(rw_),), float("nan"), device=dev)
                 grp = None if grp is None else grp[rw_.to(grp.device)]
                 n = len(rw_)
@@ -8070,6 +8904,23 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                         and not limited and settled and step <= step_min * 1.001 and prev_step is not None
                         and abs(step - prev_step) < 1e-6 and it + 1 < n_iter and it + 1 >= relax_iters
                         and (trials is None or trials["chosen"] is not None) and not xo and not two)
+            # (soft_final 1, SOFT_FROM_LAST: research, off) a refinement whose iterations end with this pass: the last
+            # hard pass, over every particle at the finest step it searched at before (where the soft iteration would
+            # search), keeps the soft support too; its support makes the last reconstruction and the soft iteration
+            # (its E-step and the hard reconstruction before it) is not run. The soft iteration's E-step would score
+            # against the maps one reconstruction later: at the finest step's second pass the poses have stopped moving
+            # (median change 0.00 - 0.04 deg in the last hard pass of 100k-particle runs). A pass that ends up not
+            # being the last (the iterations extended after it) goes on as a hard one; its scale and noise came from
+            # the soft support's moments, as the soft iteration's do.
+            soft_last = bool(SOFT_FROM_LAST and not soft_try and soft_final == 1 and soft_from is None and not soft_on
+                             and M == 1 and it + 1 == n_stop and not marg and (ann is None or ann_sup is None)
+                             and full_ is None and n_e >= n and step_scale is None and FAST_STEPS and not limited
+                             and settled and step <= step_min * 1.001 and not floor_hit and prev_step is not None
+                             and abs(step - prev_step) < 1e-6 and it + 1 >= relax_iters
+                             and (trials is None or trials["chosen"] is not None) and not xo and not two)
+            if soft_last:
+                soft_try = True
+                soft_step_try = step
             if soft_try:
                 soft_mass = soft_mass if soft_mass and soft_mass > 0 else SOFT_FINAL_MASS
                 soft_t0_try = time.time()
@@ -8155,11 +9006,21 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                         j = idx[i:i2]
                         nb = len(j)
                         by_h = [torch.nonzero(half[i:i2] == h).squeeze(1).to(d) for h in (0, 1)]   # on the host
-                        with prof("e.fetch", d):
+                        kp_ = rh_ = kpf_ = None
+                        if fhold_ is not None:   # (local_reg_heldout) a free image's held-out sector: not searched
+                            rows_h_ = torch.arange(i, i2) if full_ is None else rc_[i:i2]   # (zeroed by the reads -
+                            if bool(fhold_.active[rows_h_.cpu().long()].any()):    # heldout.HeldOutImages, before the
+                                kpf_ = fhold_.keep(rows_h_, d)                       # alignment circle - and after it); a
+                            rows_h_ = None                                           # batch of released rows needs none
+                        with prof("e.fetch", d):                                              # circle - and after it)
                             x = clf._fetch_align(j, d, b, **_kband(clf, k_al)).flatten(1)[:, bix_d]           # (nb, F)
                         with prof("e.ctf", d):
                             ctf = ctf_2d(clf.ctf_p[j].to(d), clf.optics, fy_d, fx_d, box_a,
                                          bfactor=has_bfactor(clf.ctf_p)).flatten(1)[:, bix_d]
+                        if kpf_ is not None:
+                            kp_ = kpf_.flatten(1)[:, bix_d]
+                            kpf_ = None
+                            x, ctf = x * kp_, ctf * kp_
                         # copies, not views: A[i:i2] and t[i:i2] are overwritten with the new poses below and the
                         # trace reads the starting ones after that (`.to(d)` of a slice already on d is the slice
                         # itself: on the master it read the new ones, on another GPU the starting ones; the sub-pixel
@@ -8451,6 +9312,7 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                             # posterior spread (and not |x - a E_q m|^2, which leaves out its variance)
                             pscale_new[i:i2] = ((wk_ * cross[ar[:, None], 0, jk_, sk_]).sum(1)
                                                 / (wk_ * pw[ar[:, None], 0, jk_]).sum(1).clamp_min(1e-30)).to(dev)
+                            pscale_pw[i:i2] = (wk_ * pw[ar[:, None], 0, jk_]).sum(1).to(dev)
                             ce_ = ctf * e_t[:, 0] * ps_i[:, None]
                             r2 = torch.zeros_like(x.real)
                             for k_ in range(marg):
@@ -8463,6 +9325,7 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                             Wj_ = Ws_.sum(2)                                                                    # (nb, J)
                             pscale_new[i:i2] = ((Ws_ * cross[:, 0]).sum((1, 2))
                                                 / (Wj_ * pw[:, 0]).sum(1).clamp_min(1e-30)).to(dev)
+                            pscale_pw[i:i2] = (Wj_ * pw[:, 0]).sum(1).to(dev)
                             if H_ is None:
                                 G_ = torch.matmul(Ws_.transpose(1, 2).to(torch.complex64), P[:, 0])           # (nb, Sh, F)
                                 H_ = (G_ * E_d[None]).sum(1)
@@ -8474,19 +9337,39 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                             del Wj_, H_, p2_, a1_
                         else:
                             pscale_new[i:i2] = (best_cross / pw[ar, bm, bj].clamp_min(1e-30)).to(dev)   # LS scale at the pose
+                            pscale_pw[i:i2] = pw[ar, bm, bj].to(dev)
                             r2 = (x - mdl).abs() ** 2
                         rp.index_add_(0, shb_d, r2.sum(0))
-                        rc.index_add_(0, shb_d, torch.full_like(shb_d, nb, dtype=torch.float32))
+                        # (local_reg_heldout: a free image's held-out coefficients are no residual - not counted)
+                        rc.index_add_(0, shb_d, torch.full_like(shb_d, nb, dtype=torch.float32) if kp_ is None
+                                      else kp_.sum(0).float())
                         if grp is not None:
                             # per particle and shell first (one index_add along the frequencies), then per group:
                             # an atomic add per particle and frequency was 2.5x the refinement's time on 91k particles
                             g_r = grp[i:i2].to(d)
                             r_sh = torch.zeros((nb, len(sigma2)), device=d).index_add_(1, shb_d, r2.float())
-                            _group_noise_add(rpg, rcg, g_r, r_sh, cnt_sh_d)
+                            _group_noise_add(rpg, rcg, g_r, r_sh, cnt_sh_d if kp_ is None else torch.zeros(
+                                (nb, len(sigma2)), device=d).index_add_(1, shb_d, kp_.float()))
                             del g_r, r_sh
+                        if kp_ is not None:
+                            # (local_reg_heldout) each half's own residual spectrum: the held-out scores' noise model
+                            # (nothing of the other half in a half's choice); added last, once the batch is done
+                            rh_ = torch.zeros((2, 2, len(sigma2)), device=d)
+                            for h_ in (0, 1):
+                                sel_ = by_h[h_]
+                                if len(sel_):
+                                    rh_[h_, 0].index_add_(0, shb_d, r2[sel_].sum(0).float())
+                                    rh_[h_, 1].index_add_(0, shb_d, kp_[sel_].sum(0).float())
+                            sel_ = None
+                        kp_ = None
                         sec_e.__exit__()
                         P = Pb = Pk = cross = pw = ll = e_t = mdl = r2 = x = ctf = cis = c2i = Ac = isr_ = Ws_ = None
                         gpu.finish_mps_batch(d)
+                        if rh_ is not None:     # (local_reg_heldout) once the batch is done: a retried batch adds once
+                            with ho_lock_:
+                                ho_res_[str(d)] = rh_ if str(d) not in ho_res_ else ho_res_[str(d)] + rh_.to(
+                                    ho_res_[str(d)].device)
+                            rh_ = None
                     except RuntimeError as e:
                         watchdog = gpu.is_mps_watchdog(e, d)
                         if not watchdog and not isinstance(e, gpu.OutOfMemoryError):
@@ -8503,6 +9386,7 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                         wk_ = iks_ = wks_ = km_ = keep_ = nrot_ = t_new = t_grid = iy = ix = ds = ax = ic = None
                         line = l0 = l2 = curv = off = ok = joint = valid = t_joint = off_ = cgb_ = ns1_ = sgb_ = None
                         phase = delta = best_cross = ce_ = Wj_ = G_ = a1_ = g_r = r_sh = pr_ = mu_ = pf_ = isr_ = None
+                        kp_ = rows_h_ = rh_ = sel_ = h_ = kpf_ = None
                         if bt <= 1 or (watchdog and i2 - i <= 1):
                             raise
                         A[i:i2], t[i:i2], z[i:i2] = undo_[:3]
@@ -8523,6 +9407,7 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                 return float(ch_), int(sw_), rp, rc
 
             z_it0 = z.clone()
+            ho_res_.clear()
             with prof("estep"):
                 parts_ = on_devices(clf, min(n_e, n), estep)     # (active_set: n is the block's here)
             sec_ = prof("post")
@@ -8535,14 +9420,17 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
             if full_ is not None:
                 # (active_set) the block's results into the set's arrays; the share off the grid centre extrapolated
                 # from the block (activeset.pick's weights)
-                blk_ = dict(A=A, t=t, z=z, score=score, pscale_new=pscale_new, pose_sd=pose_sd, marg_D=marg_D,
+                blk_ = dict(A=A, t=t, z=z, score=score, pscale_new=pscale_new, pscale_pw=pscale_pw,
+                            pose_sd=pose_sd,
+                            marg_D=marg_D,
                             marg_dt=marg_dt, marg_w=marg_w, marg_mass=marg_mass, llm_all=llm_all)
                 (A, t, z, idx, half, pscale, score, pscale_new, pose_sd, grp, marg_D, marg_dt, marg_w, marg_mass,
-                 llm_all, n) = (full_[k_] for k_ in ("A", "t", "z", "idx", "half", "pscale", "score", "pscale_new",
-                                                     "pose_sd", "grp", "marg_D", "marg_dt", "marg_w", "marg_mass",
-                                                     "llm_all", "n"))
+                 llm_all, n, pscale_pw) = (full_[k_] for k_ in (
+                    "A", "t", "z", "idx", "half", "pscale", "score", "pscale_new", "pose_sd", "grp", "marg_D", "marg_dt",
+                    "marg_w", "marg_mass", "llm_all", "n", "pscale_pw"))
                 A[rw_], t[rw_], z[rw_] = blk_["A"], blk_["t"], blk_["z"]
                 score[rw_], pscale_new[rw_], pose_sd[rw_] = blk_["score"], blk_["pscale_new"], blk_["pose_sd"]
+                pscale_pw[rw_] = blk_["pscale_pw"]
                 llm_all[rw_] = blk_["llm_all"]
                 if copy_k is not None:      # (symmetry relaxation) the particles not searched kept their copy
                     ck_ = torch.full((n, M), copy_id, dtype=torch.long, device=dev)
@@ -8677,21 +9565,39 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                 sigma2 = torch.where(res_cnt > 0, res_pow / res_cnt.clamp_min(1), sigma2)
             if particle_scale:
                 a_ = pscale_new.nan_to_num(1.0)
-                if n_e < n:         # (coarse_sample) the sample's scales, about the sample's median; the others stay 1
-                    act_med = a_[:n_e].median().clamp_min(1e-6)
-                    pscale[:n_e] = (a_[:n_e] / act_med).clamp(0.2, 5.0)
+                hv_ = half.to(a_.device).long()
+                ok_a_ = torch.isfinite(pscale_new) & torch.isfinite(pscale_pw) & (pscale_pw > 0)    # (fitted estimates)
+                # each half set's scales about its OWN median (half_medians: no number of the other half's particles)
+                if n_e < n:         # (coarse_sample) the sample's scales, about the sample's medians; the others stay 1
+                    act_med = half_medians(a_[:n_e], hv_[:n_e], ok_a_[:n_e])
+                    pscale[:n_e] = (a_[:n_e] / act_med[hv_[:n_e]]).clamp(0.2, 5.0)
                 elif act_info is None:
-                    act_med = a_.median().clamp_min(1e-6)
-                    pscale = (a_ / act_med).clamp(0.2, 5.0)
+                    act_med = half_medians(a_, hv_, ok_a_)
+                    pscale = (a_ / act_med[hv_]).clamp(0.2, 5.0)
                 else:
-                    pscale[rw_] = (a_[rw_] / act_med).clamp(0.2, 5.0)
+                    pscale[rw_] = (a_[rw_] / act_med[hv_[rw_]]).clamp(0.2, 5.0)
+                # (ref_denmod) each scale's reliability (scale_reliability, each half set from its own particles):
+                # the noise groups take k (a - 1) + 1 - on pure noise k ~ 0 (unit scales), CB1 ~ 0.45
+                pscale_k = scale_reliability(pscale, pscale_new, pscale_pw, act_med, half)
                 q_ = torch.quantile(pscale[gpu.sample(n, 100000, it, dev)], torch.tensor([0.05, 0.5, 0.95], device=dev))
                 if it == 0 or it == n_iter - 1:
-                    log(f"[3d] per-particle scale: 5 / 50 / 95 % {float(q_[0]):.2f} / {float(q_[1]):.2f} / {float(q_[2]):.2f}")
+                    qk_ = torch.quantile(pscale_k[gpu.sample(n, 100000, it, dev)], torch.tensor([0.05, 0.5, 0.95],
+                                                                                                device=dev))
+                    log(f"[3d] per-particle scale: 5 / 50 / 95 % {float(q_[0]):.2f} / {float(q_[1]):.2f} / {float(q_[2]):.2f}"
+                        f"; its reliability k {float(qk_[0]):.2f} / {float(qk_[1]):.2f} / {float(qk_[2]):.2f}")
+                refine_particles.last_scale_k = float(pscale_k.mean())
             elif act_info is None:
                 act_med = 1.0
             if act_info is None:
                 sigma2[res_cnt == 0] = sigma2[res_cnt > 0][-1] if (res_cnt > 0).any() else 1.0
+            if ho_res_:             # (local_reg_heldout) each half's own residual spectrum; a shell without its own
+                rh_ = sum(v_.to(dev) for v_ in ho_res_.values())        # residuals is not scored (NaN), never pooled
+                ho_sig_ = [torch.where(rh_[h_, 1] > 0, rh_[h_, 0] / rh_[h_, 1].clamp_min(1),
+                                       torch.full_like(rh_[h_, 0], float("nan"))).clamp_min(1e-30)
+                           for h_ in (0, 1)]
+                del rh_
+            else:
+                ho_sig_ = None
             if grp is not None and act_info is None:
                 # each group's residual spectrum, shrunk towards the global one with noise_group_prior particles' weight (a
                 # particle adds one count per Fourier voxel of the shell: the pseudo-count is the prior x voxels per shell)
@@ -8917,9 +9823,18 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                         and it + 1 >= max(relax_iters, conv_from) \
                         and it + 1 < n_iter and (trials is None or trials["chosen"] is not None) \
                         and not (cr_ and it + 1 < coarse_until):
-                    converged = True
-                    log(f"[3d] poses converged at the finest step ({step:g} deg): no more iterations needed "
-                        f"({it + 1} of {n_iter})")
+                    if free_rows is not None and lr_ho_ is not None:
+                        # (local_reg_heldout) not with the free set still out: the choice is kept as it stands and the
+                        # free particles go back in; the run may stop after a search of their whole spectra
+                        fz_ = lr_ho_.freeze_last(it + 1, float((local_reg_opts or {}).get("power", 1.0)))
+                        release_free(lr_ho_.last_new)
+                        refine_particles.last_heldout = lr_ho_.summary()
+                        log(f"[3d] poses converged with the held-out choice open: local_reg power {fz_[0]:g} / "
+                            f"{fz_[1]:g} kept ({lr_ho_.frozen_why}), the held-out particles back in for one more search")
+                    else:
+                        converged = True
+                        log(f"[3d] poses converged at the finest step ({step:g} deg): no more iterations needed "
+                            f"({it + 1} of {n_iter})")
                 prev_step = step
                 settled = settled or (changed / n < 0.3 and it + 1 >= settle_from)
                 if settled and not floor_hit and step > step_min * 1.001 and pose_floor > 0 and psd_ == psd_ \
@@ -8940,16 +9855,25 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                 finer_step_min(step, psd_, it)
                 step = max(step_min, step / 2)
             if soft_try:
-                if converged and soft_sup is not None:
+                # (soft_last) still the last pass, at the step the soft iteration would search at (a finer finest step
+                # chosen after it, or more iterations: the soft iteration runs as before)
+                last_ = soft_last and (converged or it + 1 == n_stop) and abs(step - soft_step_try) < 1e-6
+                if (converged and not soft_last or last_) and soft_sup is not None:
                     # the pass that showed the poses converged was a soft one: the last reconstruction is made from it
                     soft_from, soft_t0 = it, soft_t0_try
                     n_stop, converged, soft_on = it + 1, False, True
                     if marg:
                         marg, marg_w, marg_D, marg_dt, marg_mass = 0, None, None, None, None
                     history[-1]["soft_final"] = True
-                    log(f"[3d] soft_final: the pass that showed the poses converged (iteration {it + 1}) kept the soft "
-                        f"support (share {soft_mass:g} of each particle's local posterior): the last reconstruction is "
-                        f"made from it")
+                    if soft_last:
+                        soft_last_used = True
+                        log(f"[3d] soft_final: the last pass (iteration {it + 1}, step {step:g} deg) kept the soft support "
+                            f"(share {soft_mass:g} of each particle's local posterior): the last reconstruction is made "
+                            f"from it, without a soft iteration of its own")
+                    else:
+                        log(f"[3d] soft_final: the pass that showed the poses converged (iteration {it + 1}) kept the "
+                            f"soft support (share {soft_mass:g} of each particle's local posterior): the last "
+                            f"reconstruction is made from it")
                 else:
                     soft_sup = None         # not converged (or no support): the hard refinement goes on
             wpart = torch.ones(n, device=dev)
@@ -8966,6 +9890,8 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
                 wpart = wpart * _view_weights(A[ar_n, z], rebalance)
             if view_gamma > 0:      # EXPERIMENTAL (Refine3D rebalance): continuous weights, measured worse than none
                 wpart = wpart * _view_gamma_weights(A[ar_n, z], view_gamma, sym=sym)
+            if free_rows is not None:       # (local_reg_heldout) the free set out of the next reconstruction too
+                wpart = wpart * (~free_rows).to(wpart.device).float()
             sec_.__exit__()
             if prof.on:
                 pr_ = dict(prof.take(), peak_gb=round(gpu.max_memory_allocated(dev) / 1e9, 2), pad=pad)
@@ -9081,7 +10007,8 @@ def refine_particles(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, i
     if soft_from is not None:       # (soft_final) what it cost against the hard iterations before it
         refine_particles.last_soft_final = dict(
             after_iteration=int(soft_from), iterations=int(it - soft_from), step_deg=round(float(step), 3),
-            mass=float(soft_mass), seconds=round(time.time() - soft_t0, 1), hard_seconds=round(soft_t0 - soft_rp0, 1))
+            mass=float(soft_mass), seconds=round(time.time() - soft_t0, 1), hard_seconds=round(soft_t0 - soft_rp0, 1),
+            **({"from_last_pass": True} if soft_last_used else {}))
     refine_particles.last_history = history
     refine_particles.last_step_min = step_min_record(sm_rec, [h_["step"] for h_ in history if "step" in h_],
                                                      min(res_meas), diam)

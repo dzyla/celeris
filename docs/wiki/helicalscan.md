@@ -22,7 +22,9 @@ the axis, the **twist** $\Delta\phi$ in degrees per subunit about it, and the po
 range the user gives, ranked by how well each predicts the filament's 2D class averages. Its input is a 2D
 classification of filament segments, or a selection of its classes. The job proposes; the user chooses one candidate
 on its page, and from then on the job is the `helix` input of a helical refinement, as for [[helicalindex]]. Helical
-work is experimental in Celeris.
+work is experimental in Celeris. In the dashboard this scan runs as the scan method of [[helicalsymmetry]], with the
+same settings (its rise window reaching 30 Å by default); the HelicalScan job type itself is not offered in the New job
+list and is made from the Python API or MCP.
 
 ## The idea in simple terms
 
@@ -109,7 +111,7 @@ class averages of 48 pixels at 4 Å) the truth ranked first for a C1 helix of 12
 | `cn_max` | 6 | The largest $C_n$ searched. |
 | `res_a` | 0 | The scan's resolution (Å): the class averages are Fourier-cropped to it (0: their Nyquist). |
 | `radius_a` | 0 | The filament's outer radius (Å), which bounds the Bessel orders (0: from the picking or the class averages). |
-| `max_classes` | 16 | The largest classes scored. |
+| `max_classes` | 16 | The largest classes scored, each holding at least 1 % of the segments (1 to 64). |
 | `n_keep` | 20 | Candidates listed. |
 | `max_scored` | 20000 | Grid points scored per point group at most. |
 | `whiten` | on | Divide the class averages by the square root of their mean amplitude spectrum. |

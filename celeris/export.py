@@ -349,6 +349,14 @@ def _relion_movies(project, job):
                      dict(rlnMicrographMovieName=mv["path"], rlnOpticsGroup=og))})
 
 
+def _micrograph_phase(meta):
+    """RELION micrograph columns. A measured zero participates in limits, an absent value does not."""
+    phases = [m.get("phase_shift_deg") for m in meta]
+    if any(v is not None for v in phases):
+        return {"rlnPhaseShift": np.asarray(phases, dtype=float)}
+    return {}
+
+
 def _relion_micrographs(project, job, movies=None, into=None, prefix=""):
     """A MotionCtf job's micrographs as RELION files (movies: only these movie ids; into: written in that job's folder,
     named prefix + the usual names - a Starred job's set)."""
@@ -366,9 +374,7 @@ def _relion_micrographs(project, job, movies=None, into=None, prefix=""):
     ctf = pd.DataFrame(dict(base, rlnDefocusU=mi["defocus_u"], rlnDefocusV=mi["defocus_v"],
                             rlnCtfAstigmatism=mi["defocus_u"] - mi["defocus_v"], rlnDefocusAngle=mi["defocus_angle"],
                             rlnCtfFigureOfMerit=[m.get("ctf_score") or 0 for m in meta],
-                            rlnCtfMaxResolution=mi["ctf_fit_res"]))
-    if any(m.get("phase_shift_deg") for m in meta):  # imported phase-plate micrographs (importmics: per-micrograph
-        ctf["rlnPhaseShift"] = [m.get("phase_shift_deg") or 0.0 for m in meta]   # degrees, as ExportPicks writes them)
+                            rlnCtfMaxResolution=mi["ctf_fit_res"], **_micrograph_phase(meta)))
     return _star(into.out(prefix + "micrographs_ctf.star"), {"optics": opt, "micrographs": ctf})
 
 

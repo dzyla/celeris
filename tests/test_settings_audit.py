@@ -313,11 +313,24 @@ def test_more_late_refusals_at_make():
     particlesets._check(particlesets.ParticleSetsSettings(particles=(1,), split="optics_group"))
 
 
-def test_regulariser_sampling_with_wiener_refused():
-    """regulariser sampling with wiener: the engine ignored wiener, Reconstruct ignored sampling - refused when made."""
-    with pytest.raises(ValueError, match="regulariser sampling and wiener"):
-        jobs.check_refine3d(jobs.Refine3DSettings(regulariser="sampling", wiener=1.0))
-    jobs.check_refine3d(jobs.Refine3DSettings(regulariser="sampling"))
+def test_regulariser_sampling_is_refused_and_old_jobs_run_fixed():
+    """regulariser "sampling" (a Wiener term measured from both halves' voxels, reaching the references) was removed:
+    refused when made, with or without wiener; a job that stored it reads "fixed" and its summary says so
+    (jobspec.RETIRED_VALUES); the engines refuse it too."""
+    from celeris import jobspec, reconstruct
+    for w in (0.0, 1.0):
+        with pytest.raises(ValueError, match="regulariser"):
+            jobs.check_refine3d(jobs.Refine3DSettings(regulariser="sampling", wiener=w))
+    jobs.check_refine3d(jobs.Refine3DSettings(regulariser="fixed"))
+
+    class Old:
+        params = dict(regulariser="sampling", settings_version=jobspec.version_of(jobs.Refine3DSettings))
+    assert jobspec.settings_of(Old, jobs.Refine3DSettings).regulariser == "fixed"
+    assert "removed" in jobspec.retired_note(Old)
+    Old.params = dict(regulariser="fixed")
+    assert jobspec.retired_note(Old) is None
+    with pytest.raises(ValueError, match="regulariser"):
+        reconstruct.solve_halves([], regulariser="sampling")
 
 
 def test_tomo_import_star_takes_its_own_optics():
@@ -690,7 +703,7 @@ def test_final_review_edits_and_input_remakes(tmp_path):
     t3 = p.new_job("TomoRefine3D", params_of(tomo_registry()["TomoRefine3D"].settings()), [], "t3")
     for x in (lr, rc, hr, t3):
         p.set_status(x, "queued", {})
-    with pytest.raises(ValueError, match="wiener"):
+    with pytest.raises(ValueError, match="regulariser"):
         scheduler.change_settings(p, lr.id, dict(regulariser="sampling", wiener=1.0))
     with pytest.raises(ValueError, match="soft_final"):
         scheduler.change_settings(p, rc.id, dict(soft_final=1, wiener=1.0))

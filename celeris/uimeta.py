@@ -529,20 +529,22 @@ TYPES["MotionCtf"] = dict(
                                  section="Motion"),
         "ctf_res_lo_a": F("CTF fit from (Å)", "Low-resolution end of the band the CTF is fitted in.", section="CTF"),
         "ctf_res_hi_a": F("CTF fit to (Å)", "High-resolution end of the fit band. 4.2 Å stops short of the ice ring; "
-                                           "for negative stain, where the rings fade by 10-15 Å, end it there.",
+                                           "for negative stain, where the rings fade by 10-15 Å, end it there. A "
+                                           "phase-plate fit holding few rings is fitted again to 3 Å (or 2.2 pixels) "
+                                           "whatever this end, and kept only when it holds more rings.",
                            section="CTF"),
         "defocus_min_a": F("Defocus search from (Å)", "Nearest-to-focus defocus the CTF fit tries.", section="CTF"),
         "defocus_max_a": F("Defocus search to (Å)", "Furthest-from-focus defocus the CTF fit tries.", section="CTF"),
-        "phase_plate": F("Phase plate", "Data taken with a phase plate (Volta): the phase shift is fitted on every "
-                                        "micrograph together with its defocus, and every particle extracted from it "
-                                        "carries that shift. Off: no phase shift in the CTF.", section="CTF",
-                         choices=[["off", "Off"], ["fit", "Fit the phase shift per micrograph"]]),
+        "phase_shift": F("Phase shift", "Automatic fits a phase shift with defocus when the movie metadata state "
+                                        "a phase plate. Without that statement the shift stays zero: a plate is never "
+                                        "inferred from the images. Choose Fit when a phase plate was used, or Off to "
+                                        "keep the shift at zero.", section="CTF",
+                         choices=[["auto", "Automatic"], ["fit", "Fit per micrograph"], ["off", "Off"]]),
         "phase_min_deg": F("Phase shift from (°)", "Smallest phase shift the fit tries (phase plate on).",
                            section="CTF"),
-        "phase_max_deg": F("Phase shift to (°)", "Largest phase shift the fit tries (phase plate on). The range is "
-                                                "at most 180° wide: a shift and that shift + 180° give the same Thon "
-                                                "rings with opposite contrast, so the range decides between them. "
-                                                "0-180° holds a Volta plate's shift.", section="CTF"),
+        "phase_max_deg": F("Phase shift to (°)", "Both bounds must lie within 0–180°. The power repeats after "
+                                                "180° with the opposite CTF sign. A fit within 10° of either "
+                                                "endpoint warns and repeats the fit with zero shift.", section="CTF"),
         "patch_ctf": F("Local defocus (ice tilt)",
                        "Fits a defocus plane across each micrograph from a grid of regions. Automatic gives particles "
                        "their local defocus only when the ice is clearly tilted (5° or more, e.g. tilted collection); "
@@ -643,14 +645,15 @@ TYPES["RefitCtf"] = dict(
                           ["none", "None"]]),
         "ctf_res_lo_a": B("CTF fit from (Å)", "Low-resolution end of the band the CTF is fitted in. " + SAME),
         "ctf_res_hi_a": B("CTF fit to (Å)", "High-resolution end of the fit band: 4.2 Å stops short of the ice ring; "
-                                           "end it at 8-15 Å for negative stain or micrographs whose rings fade early. "
-                                           + SAME),
+                                           "end it at 8-15 Å for negative stain or micrographs whose rings fade early. A "
+                                           "phase-plate fit holding few rings is fitted again to 3 Å (or 2.2 pixels) "
+                                           "whatever this end, and kept only when it holds more rings. " + SAME),
         "defocus_min_a": B("Defocus search from (Å)", "Nearest-to-focus defocus the fit tries. " + SAME),
         "defocus_max_a": B("Defocus search to (Å)", "Furthest-from-focus defocus the fit tries. Fits at a bound of the "
                                                    "range are flagged as failed: widen it when many are. " + SAME),
         "phase_plate": B("Phase plate", "Fit each micrograph's phase-plate shift with its defocus (see Motion "
                                         "correction & CTF). " + SAME,
-                         choices=[["", "As the source"], ["off", "Off"], ["fit", "Fit the phase shift per micrograph"]]),
+                         choices=[["", "As the source"], ["auto", "Automatic"], ["off", "Off"], ["fit", "Fit per micrograph"]]),
         "phase_min_deg": F("Phase shift from (°)", "Smallest phase shift the fit tries (phase plate on). " + SAME,
                            section="CTF"),
         "phase_max_deg": F("Phase shift to (°)", "Largest phase shift the fit tries (phase plate on). " + SAME,
@@ -720,6 +723,10 @@ TYPES["Curate"] = dict(
                                                     "Imported micrographs carry the score of the program that fitted "
                                                     "them (another scale); one without a score is never rejected by "
                                                     "it.", section="CTF"),
+        "min_phase_shift_deg": F("Minimum phase shift (°)", "Reject smaller fitted or imported phase shifts. "
+                                 "Leave blank for no lower limit. A missing shift never rejects a micrograph.", section="CTF"),
+        "max_phase_shift_deg": F("Maximum phase shift (°)", "Reject larger fitted or imported phase shifts. "
+                                 "Leave blank for no upper limit. A missing shift never rejects a micrograph.", section="CTF"),
         "min_ctf_rings": F("Fewest Thon rings", "Reject micrographs with fewer Thon rings than this in the CTF fit "
                                                 "band (close to focus): their defocus is not constrained. 2 rejects "
                                                 "what Motion correction & CTF warns about. 0: no limit.",
@@ -905,8 +912,12 @@ TYPES["Pick"] = dict(
         "region_min": F("Lowest P(ice)", "With the region filter: picks with a lower probability of lying on pickable ice "
                                          "go. The Pick page shows the regions and moves this limit without picking again.",
                         section="Filters"),
-        "region_filter": F("Filter by micrograph regions", "Also drop picks on support film, thick ice, edges or "
-                                                           "contamination, from a region map of each micrograph. "
+        "pick_on_carbon": F("Keep picks on carbon", "For a sample that sticks to the carbon film. Off: the region filter "
+                                                    "leaves out picks on the carbon beyond the edge of a hole.",
+                            section="Filters"),
+        "region_filter": F("Filter by micrograph regions", "Also drop picks on support film, thick ice, ice crystals, "
+                                                           "edges and the carbon beyond a hole, from a region map of "
+                                                           "each micrograph. "
                                                            "Filaments: each trace is cut where it lies on "
                                                            "contamination.",
                            section="Filters"),
@@ -1377,12 +1388,13 @@ TYPES["InitialModel"] = dict(
     blurb="Builds a first 3D map from scratch, without a starting model: from 2D classes and their particles, or from "
           "the particles alone (a random start and minibatch projection matching).",
     needs="A 2D classification (choose its classes), a Select classes job, or any particles (an extraction, a "
-          "selection).",
+          "selection, a refinement, a 3D classification or one of its classes).",
     typical="After 2D selection; or straight after extraction, without 2D classes. Gives the starting map (and poses) "
             "for 3D refinement.",
     inputs={"class2d": I("2D classes or particles", "A 2D classification (pick its classes below) or a selection of its "
-                                                    "classes; or any particles (an extraction, a selection), which then "
-                                                    "start from a random map, no 2D run.")},
+                                                    "classes; or any particles (an extraction, a selection, a refinement, "
+                                                    "a 3D classification or one of its classes), which then start from "
+                                                    "a random map, no 2D run; their poses are not used.")},
     fields={
         # (on the benchmark panel the particle start gave a correct map more often than the 2D classes)
         "start": B("Start from", "2D classes: a map from the class averages, then the particles. Particles: a random "
@@ -1396,8 +1408,10 @@ TYPES["InitialModel"] = dict(
         "sym": SYM("Point-group symmetry imposed on the map (C1, Cn, Dn, T, O, I). It is applied only when you state it "
                    "(the job does not test other groups): set it from what you know or see in the 2D "
                    "classes, e.g. an n-fold top view; C1 is the safe start."),
-        "classes": B("2D classes to use", "Classes of the 2D classification (1-based numbers, e.g. \"1, 4, 9\"). "
-                                          "Empty: all populated classes."),
+        "classes": B("Classes to use", "Classes of the input (1-based numbers, e.g. \"1, 4, 9\"): of a 2D "
+                                       "classification, the 2D classes; of a 3D classification (HeteroRefine, Class3D, "
+                                       "...), the 3D classes whose particles enter the random start. Empty: all "
+                                       "populated classes."),
         "n_models": B("Number of maps", "More than 1: that many maps, with the particles sorted among them (ab "
                                         "initio 3D classes)."),
         "seeds": F("How the maps start", "With several maps. Independent: every map is built from its own share of "
@@ -1465,10 +1479,11 @@ TYPES["InitialModel"] = dict(
                         choices=[["mass", "Centre of mass"], ["shift", "Particle centres (experimental)"], ["none", "None"]],
                         section="From particles"),
         "sgd_sym_fallback": F("Symmetry fallback", "Starting from particles, Cn symmetry: when the first map (made without "
-                                                   "symmetry) does not show the symmetry you chose, grow the map again with "
+                                                   "symmetry) scores close to or below its control, grow the map again with "
                                                    "the symmetry imposed from the start, at a finer resolution, and "
                                                    "keep whichever of the two maps held-out particles fit better. On by "
-                                                   "default; it runs only when the first map lacks the symmetry.",
+                                                   "default; it runs only when the first map's margin is that "
+                                                   "small.",
                               section="From particles"),
     })
 
@@ -1588,8 +1603,8 @@ TYPES["Refine3D"] = dict(
         "symmetry_check": F("Check the symmetry axes", "With Align map to symmetry axes: first centre the start "
                                                         "map on its symmetry axes, then check that they hold. If they "
                                                         "do not, two iterations run without symmetry and the check is "
-                                                        "repeated; if they still do not, the refinement goes on "
-                                                        "without symmetry and says so. Leave on.", section=S_START),
+                                                        "repeated. If the axes still fail, the job warns you and "
+                                                        "imposes your symmetry in the best frame found. Leave on.", section=S_START),
         "sym_relax": F("Relax the symmetry", "For a particle that is nearly symmetric (one subunit changed, a protein "
                                              "bound to one site): after the refinement with the symmetry above, more "
                                              "iterations reconstruct without it (or with the smaller group below), "
@@ -1612,7 +1627,10 @@ TYPES["Refine3D"] = dict(
                                                           "refinement, each first searching all orientations (a "
                                                           "selection that has grown since, as in a live session, or the "
                                                           "particles an ab initio job did not use: on by default then). "
-                                                          "Off: they are left out.", section=S_START),
+                                                          "Off: they are left out. At the poses of an ab initio job "
+                                                          "given a subset of these particles (a random draw, a "
+                                                          "refinement's particles, chosen classes), only that subset "
+                                                          "joins.", section=S_START),
         # Resolution and speed
         # (beta-gal: 2.36 A at 320 px fits with pad 2)
         "max_res_a": F("Highest resolution loaded (Å)", "How much of each particle image is kept in memory. 0: "
@@ -1784,8 +1802,8 @@ TYPES["Refine3D"] = dict(
                                                                "the SNR, so that noise alone is weighted ~0.",
                              section=S_LR),
         "local_reg_rho_max": F("Density-modified SNR gain (max)", "With density-modified references: the largest SNR "
-                                                                  "gain of the modified map over the raw half credited "
-                                                                  "to a band.", section=S_LR),
+                                                                  "gain of the reference's weight over the images' FSC "
+                                                                  "credited to a band.", section=S_LR),
         "local_reg_gain": F("Gain curve", "wiener: the Wiener-type gain of the local SNR; hard: each band kept whole "
                                           "where the local SNR supports it. Experimental.", section=S_LR,
                             choices=[["wiener", "Wiener (default)"], ["hard", "Kept or dropped (experiment)"]]),
@@ -1799,17 +1817,20 @@ TYPES["Refine3D"] = dict(
         "align_res_factor": F("Alignment band factor", "Aligns to this factor times the usual band beyond the current "
                                                        "resolution (Membrane or flexible: 2).", section=S_POSE),
         "local_reg_stats": F("Statistics of density-modified references", "raw: the gains from the raw half map, its "
-                                                                           "SNR scaled up by the modification's gain; "
-                                                                           "modified: from the modified map itself, its "
-                                                                           "noise from its cross-validated FSC.",
+                                                                           "SNR scaled up by the modification's own "
+                                                                           "gain; modified: from the modified map "
+                                                                           "itself, its noise from its weight.",
                              section=S_LR, choices=[["raw", "Raw half map"], ["modified", "Modified map"]]),
         # Reference improvements
         "ref_denmod": F("Density-modified references (RefineX)", "Each half set aligns against its own half map after "
                                                                  "density modification (solvent flattening and a "
-                                                                 "density histogram prior), every iteration. The maps "
-                                                                 "and their FSC still come from the images alone. Judge "
-                                                                 "by a model: its half-map FSC gain overstates. About "
-                                                                 "0.7 s more per iteration (box 256).", section=S_REF),
+                                                                 "density histogram prior), every iteration. Each half "
+                                                                 "is modified from its own data alone: its noise from "
+                                                                 "a split of its own particles, set to the level the "
+                                                                 "global FSC gives. The maps and their FSC still come "
+                                                                 "from the images alone; judge by a model. Each "
+                                                                 "iteration adds one back-projection of the particles "
+                                                                 "and a few seconds.", section=S_REF),
         "ref_denmod_from_a": F("Start below (Å)", "Density-modified references once the map is finer than this.",
                                section=S_REF),
         "ref_denmod_strength": F("Strength", "1: the reference is the modified map; 0.5: halfway between the map and the "
@@ -1903,14 +1924,9 @@ TYPES["Refine3D"] = dict(
         "wiener": F("FSC regularisation (T)", "Above 0: half maps regularised by their FSC, as RELION does (this is "
                                               "RELION's T; 1 = RELION's default). 0: a fixed small regulariser.",
                     section=S_RECON),
-        # (less noise along the missing directions on simulated particles; on real beta-gal with even views 0.558 ->
-        # 0.423 against the model)
-        "regulariser": F("Reconstruction regulariser", "How the half maps are solved. Sampling-aware: the Wiener "
-                                                       "filter measured from the two halves, right when some "
-                                                       "directions have few particles (preferred orientation). It can "
-                                                       "make maps of evenly sampled particles much worse: leave it off "
-                                                       "unless you are testing it.", section="Reconstruction",
-                         choices=[["fixed", "Fixed (default)"], ["sampling", "Sampling-aware Wiener"]]),
+        "regulariser": F("Reconstruction regulariser", "How the half maps are solved: 2 % of each shell's mean weight "
+                                                       "(the only one).", section="Reconstruction",
+                         choices=[["fixed", "Fixed"]]),
         "ewald": EWALD(S_RECON),
         # (measured neutral or worse)
         "grid_correct": F("Gridding correction", "Corrects the interpolation's fall-off in the 3D spectra. Off by "
@@ -2091,7 +2107,10 @@ TYPES["HeteroRefine"] = dict(
         "search_new": F("Particles without poses search", "On: particles that have no pose in the poses job join, their "
                                                           "poses from the global search (needs Global search first; on "
                                                           "by default for the particles an ab initio job did not use). "
-                                                          "Off: they are left out.", section="Alignment"),
+                                                          "Off: they are left out. At the poses of an ab initio job "
+                                                          "given a subset of these particles (a random draw, a "
+                                                          "refinement's particles, chosen classes), only that subset "
+                                                          "joins.", section="Alignment"),
         **_view_fields("Alignment"),
         "decoy_res_a": F("Decoy resolution (Å)", "\"decoy\" references keep the first reference only to this "
                                                  "resolution.", section="Classification"),
@@ -2208,6 +2227,13 @@ TYPES["Class3D"] = dict(
                                               "symmetry-related poses independently, to classify one subunit of a "
                                               "symmetric particle. Empty: none.", section="Focused classification",
                         choices=SYM_CHOICES[1:], free=True),
+        "relax_sym": F("Relaxed symmetry", "E.g. \"D2\": a symmetric particle whose state is asymmetric (one bound "
+                                           "partner, one changed subunit): each particle is compared with every class "
+                                           "at each of its symmetry-related poses, the copy is marginalised and the "
+                                           "class maps stay C1. For poses refined with that symmetry, or that put the "
+                                           "state at a random copy. The imposed symmetry stays C1; not with "
+                                           "symmetry expansion or symmetry copies as input. Empty: none.",
+                       section="Focused classification", choices=SYM_CHOICES[1:], free=True),
         "subtract": F("Subtract outside the mask", "With a focus mask: subtract the consensus map outside the mask "
                                                    "from every particle before comparing. Turn off for particles "
                                                    "that are already subtracted.", section="Focused classification"),
@@ -2343,6 +2369,18 @@ TYPES["LocalRefine"] = dict(
         "local_reg": F("Local regularisation", "Weight each part of the region's references by its own SNR from each "
                                                "half alone (as Refine3D's).",
                        section="Reconstruction"),
+        "local_reg_choose": F("Local regularisation strength", "Held-out: each half chooses the gain exponent (1, 4, 6 "
+                                                               "or 9) under which a tenth of its own particles, left out "
+                                                               "of its maps while it chooses, are most likely; kept once "
+                                                               "that half chose the same twice, its particles then "
+                                                               "back in (each half on its own). Fixed: the gain exponent below. Auto: held-out "
+                                                               "while the gain exponent is -1, else that exponent.",
+                              section="Reconstruction",
+                              choices=[["auto", "Auto"], ["heldout", "Chosen by held-out particles"],
+                                       ["fixed", "Fixed exponent"]]),
+        "local_reg_power": F("Gain exponent", "The local regularisation's gain (2 s / (1 + 2 s)) to this power. -1: "
+                                              "chosen by held-out particles (with strength Auto), or 1 with a fixed "
+                                              "exponent. A value of 0 or more is used as it is.", section="Reconstruction"),
         "insertion": B("How particles go into the map",
                        "Best pose: each particle at its single best orientation (the default). Soft final iteration: "
                        "after the local refinement, one more iteration puts each particle in at all its likely "
@@ -2355,9 +2393,10 @@ TYPES["LocalRefine"] = dict(
                                                  "0: off.", section="Reconstruction"),
         "ref_denmod": F("Density-modified references (RefineX)", "Each half set aligns against its own half map of "
                                                                  "the region after density modification (in the focus "
-                                                                 "mask), every iteration, as in 3D refinement. The maps "
-                                                                 "and their FSC still come from the images alone: judge "
-                                                                 "by a model.", section="Reconstruction"),
+                                                                 "mask), every iteration, as in 3D refinement: each "
+                                                                 "half from its own data alone. The maps and their FSC "
+                                                                 "still come from the images alone: judge by a model.",
+                        section="Reconstruction"),
         "ref_denmod_from_a": F("Start below (Å)", "Density-modified references once the region's map is finer than "
                                                   "this.", section="Reconstruction"),
         "ref_denmod_strength": F("Strength", "1: the reference is the modified map; 0.5: halfway between the map and "
@@ -3348,14 +3387,9 @@ TYPES["Reconstruct"] = dict(
         "wiener": F("Wiener filter (fudge)", "> 0: half maps regularised by their own FSC (RELION's tau2 term with "
                                              "this fudge factor; 1 = RELION's default). 0: as 3D refinement makes its "
                                              "maps.", section="Reconstruction"),
-        # (less noise along the missing directions on simulated particles; on real beta-gal with even views 0.558 ->
-        # 0.423 against the model)
-        "regulariser": F("Reconstruction regulariser", "How the half maps are solved. Sampling-aware: the Wiener "
-                                                       "filter measured from the two halves, right when some "
-                                                       "directions have few particles (preferred orientation). It can "
-                                                       "make maps of evenly sampled particles much worse: leave it off "
-                                                       "unless you are testing it.", section="Reconstruction",
-                         choices=[["fixed", "Fixed (default)"], ["sampling", "Sampling-aware Wiener"]]),
+        "regulariser": F("Reconstruction regulariser", "How the half maps are solved: 2 % of each shell's mean weight "
+                                                       "(the only one).", section="Reconstruction",
+                         choices=[["fixed", "Fixed"]]),
         "pad": F("Padding", "Padding of the 3D spectra: 0 automatic (2 when it fits the GPU), 1 or 2.",
                  section="Reconstruction", choices=[[0, "automatic"], [1, "1"], [2, "2"]]),
         "soft_final": F("Soft iteration at the poses", "1: after the reconstruction, one more pass in which each half set "
@@ -6749,13 +6783,15 @@ TYPES["TomoRefine3D"] = dict(
                                                       "particles divided by the starts).",
                               section="Search"),
         "seed": F("Random seed", "The de novo starts' particle subset and in-plane start angles.", section="Search"),
-        # (HIV CA at bin 1: mean map-model FSC 4.5-3.5 A 0.467 -> 0.507; EMPIAR-11983 70S: 6-4.5 A 0.182 -> 0.191)
+        # (HIV CA at bin 1, mean map-model FSC 4.5-3.5 A in the 5L93 model mask: without 0.467, with 0.504)
         "ref_denmod": F("Density-modified references (RefineX)", "Each half set aligns against its own half map after "
                                                                  "density modification (Density modification's prior, "
                                                                  "with its local signal scale), every iteration once "
-                                                                 "the map is finer than the start below. The maps and "
-                                                                 "their FSC still come from the images alone; judge by "
-                                                                 "a model.", section="References"),
+                                                                 "the map is finer than the start below, each half "
+                                                                 "from its own data alone (its noise from a split of "
+                                                                 "its own particles). The maps and their FSC still "
+                                                                 "come from the images alone; judge by a model.",
+                        section="References"),
         "half_start": F("Each half from its own half map", "Continue a refinement: each half set starts from its own half "
                                                            "map of the reference job (low-passed to the starting "
                                                            "resolution), which keeps each half set's own map; at least "
@@ -7158,6 +7194,9 @@ LANE_FIELDS = {
     "cpus": dict(label="CPU cores", job=True, help="CPU cores per job (reading and decoding movies uses several)."),
     "mem_gb": dict(label="Memory (GB)", job=True, help="Memory per job. A job over it is stopped by the cluster and "
                                                        "shows as failed: out of memory."),
+    "mem_per_cpu_gb": dict(label="Memory per CPU core (GB)", job=True,
+                           help="For clusters that give out memory by core: when over 0 it is used instead of Memory "
+                                "(Slurm --mem-per-cpu; on LSF and PBS the total for the job's cores). 0: Memory is used."),
     "time": dict(label="Time limit", job=True, help="Longest run, hours:minutes:seconds (24:00:00) or "
                                                     "days-hours:minutes:seconds. A job still running then is stopped "
                                                     "by the cluster and shows as failed at its time limit."),
@@ -7514,7 +7553,7 @@ TYPES["MultiBody"]["fields"].update(
     particle_scale=dict(_R3["particle_scale"], help="One contrast scale per particle for all its bodies, fitted "
                                                     "every iteration against the sum of the bodies' models."),
     ref_denmod=dict(_R3["ref_denmod"], help="Each body's scoring references density-modified (its mask the "
-                                            "envelope), below ref_denmod_from_a."),
+                                            "envelope; each half from its own data), below ref_denmod_from_a."),
 )
 for _t in ("LocalRefine", "HeteroRefine", "MultiBody"):
     for _k in _CORE:
@@ -7522,7 +7561,7 @@ for _t in ("LocalRefine", "HeteroRefine", "MultiBody"):
 for _t, _extra in (("HeteroRefine", {"keep_duplicates": S_RECON, "mask_tighten": S_MASK, "soft": S_CLASS, "decoy_res_a": S_CLASS, "global_search": S_POSE,
                                      "global_res_a": S_POSE, "search_new": S_POSE, "check_halves": S_CLASS}),
                    ("Class3D", {"keep_duplicates": S_CLASS, "init": S_CLASS, "reg_t": S_CLASS, "soft": S_CLASS, "class_priors": S_CLASS, "n_iter": S_CLASS,
-                                "check_halves": S_CLASS, "sym_expand": S_FOCUS,
+                                "check_halves": S_CLASS, "sym_expand": S_FOCUS, "relax_sym": S_FOCUS,
                                 "subtract": S_FOCUS}),
                    ("LocalRefine", {"keep_duplicates": S_RECON, "prior_angle_deg": S_LIMITS, "prior_shift_a": S_LIMITS, "recentre_angles": S_LIMITS,
                                     "recentre_shifts": S_LIMITS, "prior_centre": S_LIMITS, "mask": S_MASK, "mask_tighten": S_MASK,

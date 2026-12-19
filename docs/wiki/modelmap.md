@@ -66,7 +66,11 @@ contrast.
 
 1. A **grid** input (another map job): its box, pixel size and header origin. The model stays in that map's frame, so
    the new map overlays it voxel for voxel. If `apix` or `box` differ from the grid map's, the new grid keeps that
-   map's frame: its centre voxel lies at the same point in space as the grid map's centre voxel.
+   map's frame: its centre voxel lies at the same point in space as the grid map's centre voxel. A model that
+   [[fitmodel]] placed in the mirror image of a map (its hand check chose the other hand) has its coordinates in the
+   mirrored frame; its map on the grid of the original map is therefore mirrored back (about the centre voxel along
+   z), unless the grid is that mirrored map itself. On the grid map's own box and pixel size both hands are then
+   correlated with the grid map, and a hand that correlates better by more than 0.02 decides; the summary records it.
 2. A **particles** input: the particles' box and pixel size, with the model centred, as a refinement reference needs.
 3. Neither: pixel size `apix`, or $d/3$ but at least 0.5 Å; box `box`, or twice the largest distance of an atom from
    the model's centroid plus $2d$ plus 10 Å, rounded up to an even number of voxels.

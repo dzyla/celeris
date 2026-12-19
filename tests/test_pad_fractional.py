@@ -147,7 +147,7 @@ def test_symmetry_resampling_matches_per_operator_insertion():
 
 
 def test_helpers_on_a_fractional_grid():
-    """sampling_wiener (with the calibration on the cut maps), _regularise_solve, filter_shells, lowpass, rotate, on()
+    """Each half's own solve, _regularise_solve, filter_shells, lowpass, rotate, on()
     and acc_shells at pad 1.5 on an odd box whose grid (28) is not 1.5 x 17: the maps as close to the truth as pad 2's."""
     dev = gpu.default()
     b = 17
@@ -165,7 +165,8 @@ def test_helpers_on_a_fractional_grid():
             halves.append(V)
         G = halves[0].G
         assert halves[0].acc_shells().shape == (G, G, G // 2)
-        ab.sampling_wiener(halves[0], halves[1], calibrate=True)
+        for V in halves:
+            ab._regularise_solve(V, 0.02)
         err[p, "wiener"] = max(float((V.real().cpu().double() - v).norm() / v.norm()) for V in halves)
         U = ab.Volume(b, dev, pad=p, grid_correct=True, spectrum=False)
         U.insert(x, w, A.float().to(dev), kmax=b / 2)

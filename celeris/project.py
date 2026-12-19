@@ -3284,8 +3284,8 @@ class Project:
         # for 1.232 A K2 images: 0.3-0.7 um fitted for 1.2-2.8 um; refinements stalled at the first CTF zero, ~10 A). Close to
 # focus on purpose: EMPIAR-13339, TMV at 0.46 A/px, 0.35-0.85 um nominal.
         warnings = []
-        from .pipeline import phase_range, phase_plate_hint
-        pp_fit = phase_range(self.job(job).params) is not None
+        from .pipeline import phase_mode, phase_plate_hint
+        pp_fit = phase_mode(self.job(job).params) == "fit" or np.any(np.isfinite(ph) & (ph != 0))
         if "defocus_a" in st and st["defocus_a"]["median"] < 6000 and not pp_fit:
             warnings.append(f"median defocus {st['defocus_a']['median'] / 1e4:.2f} um is unusually low: check the pixel "
                             f"size ({st['apix']} A here; a pixel size 2x too small gives 4x too little defocus) unless "
@@ -3305,9 +3305,21 @@ class Project:
         if hint:                                     # failed plain fits that a phase shift fits (pipeline.phase_probe)
             st["phase_plate_hint"] = hint
             warnings.append(hint)
-        weak = np.array([bool(m.get("ctf_warning")) and not m.get("ctf_failed") for m in meta])
-        if weak.any():                           # pipeline.ctf_warning: kept, but the defocus is not constrained
-            st["ctf_warning_micrographs"] = int(weak.sum())
+        ambiguous = np.array([(m.get("ctf_phase_test") or {}).get("reason") == "ambiguous_sign" for m in meta])
+        if ambiguous.any():
+            warnings.append(f"{int(ambiguous.sum())} of {len(mi)} micrographs had an ambiguous phase shift near "
+                            "0 or 180 deg. Refitted with zero shift. Check the plate history before using them.")
+        warned = np.array([bool(m.get("ctf_warning")) for m in meta]) & ~failed
+        if warned.any():
+            st["ctf_warning_micrographs"] = int(warned.sum())
+        unresolved = np.array([bool(m.get("ctf_phase_unresolved")) for m in meta]) & ~failed
+        if unresolved.any():
+            from .pipeline_movie import PHASE_MIN_WINDOWS
+            warnings.append(f"{int(unresolved.sum())} of {len(mi)} micrographs have a fitted phase shift whose defocus "
+                            f"and phase rest on fewer than {PHASE_MIN_WINDOWS} ring windows that hold against decoys: near focus the two "
+                            f"trade against each other, so these pairs are not established by the data")
+        weak = warned & ~ambiguous & ~unresolved
+        if weak.any():
             warnings.append(f"{int(weak.sum())} of {len(mi)} micrographs have fewer than 2 Thon rings in the CTF fit band "
                             f"(close to focus): their defocus is not constrained - a finer ctf_res_hi_a holds more "
                             f"rings; Curate's min_ctf_rings leaves them out")

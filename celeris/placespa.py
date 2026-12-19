@@ -81,7 +81,9 @@ def _rows(project: Project, t: dict, s) -> tuple:
         from .pipeline import mic_job_of
         mc = mic_job_of(project, pj)
         mics = project.micrographs(mc)
+        from .pipeline_movie import _phase_shift_of
         by = {int(r.movie_id): r for r in mics.itertuples()}
+        phases = {mid: _phase_shift_of(r._asdict()) for mid, r in by.items()}
         mv = np.asarray(tab["movie"], np.int64)
         ok = np.array([int(m) in by for m in mv], bool)
         tab = {k: v[ok] for k, v in tab.items()}
@@ -93,6 +95,8 @@ def _rows(project: Project, t: dict, s) -> tuple:
                     mic_nx=np.array([by[int(m)].nx for m in mv], np.int64),
                     mic_du=np.array([by[int(m)].defocus_u for m in mv], np.float64),
                     mic_dv=np.array([by[int(m)].defocus_v for m in mv], np.float64), movie_id=mv)
+        if "phase_shift" not in rows:
+            rows["phase_shift"] = np.array([phases[int(m)] for m in mv])
     else:
         parts = project.particles(pj)
         pu = np.asarray(parts["uid"], np.int64)
@@ -103,6 +107,9 @@ def _rows(project: Project, t: dict, s) -> tuple:
         cls = cls[hit]
         pr = parts.iloc[o[pos[hit]]]
         rows = dict(tab)
+        if "phase_shift" not in rows:
+            extra = export.ctf_extra(project, pr, project.ancestor(pj, "Extract"), tab["uid"])
+            rows["phase_shift"] = extra.get("phase_shift", np.zeros(len(pr)))
         for c in ("x_a", "y_a", "stem", "mic_path", "mic_apix", "mic_ny", "mic_nx", "movie_id"):
             rows[c] = np.asarray(pr[c])
         mc = {}
@@ -116,6 +123,9 @@ def _rows(project: Project, t: dict, s) -> tuple:
         for c in ("defocus_u", "defocus_v", "defocus_angle"):
             if c not in rows:
                 rows[c] = np.asarray(pr[c], np.float64)
+    # Mixed tables written by older jobs can carry NaN for a plain exposure.
+    ph = rows["phase_shift"]
+    rows["phase_shift"] = np.where(np.isfinite(ph), ph, 0.)
     rows["cls"] = cls
     rows["own_defocus"] = own_df
     return rows, pj
@@ -123,7 +133,7 @@ def _rows(project: Project, t: dict, s) -> tuple:
 
 def spa_instances(project: Project, t: dict, s, rng) -> dict:
     """{micrograph stem: dict(xyz (n, 3) Å, M (n, 3, 3), uid, score, half, cls, depth_a, pick (n, 2), shift (n, 2),
-    ctf (n, 3: defocus U, V, angle), path, apix, ny, nx)} of one type, and the particle job (key "_job")."""
+    ctf (n, 4: defocus U, V, angle, phase shift), path, apix, ny, nx)} of one type, and the particle job (key "_job")."""
     from .tomo_pick import matrices
     r, pj = _rows(project, t, s)
     n = len(r["uid"])
@@ -135,6 +145,7 @@ def spa_instances(project: Project, t: dict, s, rng) -> dict:
     # half sets as 1 / 2 (RELION's rlnRandomSubset, the tomography tables' subset, the page's two colours); 0: not known.
     # The particle tables hold 0 / 1, which drew both halves in the first colour
     half = np.asarray(r["half"], np.int32) % 2 + 1 if "half" in r else np.zeros(n, np.int32)
+    ctf = np.c_[r["defocus_u"], r["defocus_v"], r["defocus_angle"], r["phase_shift"]].astype(np.float64)
     stems = np.asarray(r["stem"]).astype(str)
     from .placemol import series_rule
     rule, want = series_rule(s.series)
@@ -150,7 +161,7 @@ def spa_instances(project: Project, t: dict, s, rng) -> dict:
         out[st] = dict(xyz=np.c_[pick[idx] + sh[idx], z], M=M[idx], uid=np.asarray(r["uid"], np.int64)[idx],
                        score=score[idx], half=half[idx], cls=np.asarray(r["cls"], np.int32)[idx], depth_a=z,
                        pick=pick[idx], shift=sh[idx],
-                       ctf=np.c_[r["defocus_u"], r["defocus_v"], r["defocus_angle"]].astype(np.float64)[idx],
+                       ctf=ctf[idx],
                        path=str(r["mic_path"][idx[0]]), apix=float(r["mic_apix"][idx[0]]),
                        ny=int(r["mic_ny"][idx[0]]), nx=int(r["mic_nx"][idx[0]]), movie=int(r["movie_id"][idx[0]]))
     return out, pj
@@ -369,7 +380,7 @@ class Projector:
             sl = slice(i, i + 512)
             F = torch.fft.rfft2(imgs[sl], norm="forward")
             c = np.asarray(ctf[sl], np.float64)
-            p = torch.tensor(np.c_[c[:, 0], c[:, 1], c[:, 2], np.zeros((len(c), 2)), np.ones(len(c))],
+            p = torch.tensor(np.c_[c, np.zeros((len(c), 5 - c.shape[1])), np.ones(len(c))],
                              dtype=torch.float32, device=self.dev)
             F = F * ctf_2d(p, self.optics, fy, fx, b * w)
             t = torch.as_tensor(np.asarray(off_a[sl], np.float32) / w, device=self.dev)

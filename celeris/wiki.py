@@ -70,7 +70,7 @@ EMBED_MARKERS = (
 _FIGURE = re.compile(r'^\{\{figure\s+([a-z0-9][a-z0-9-]*)\s+"([^"]*)"\s*\}\}[ \t]*$', re.M)
 _DEMO = re.compile(r'^\{\{demo\s+([a-z0-9][a-z0-9-]*)\s+"([^"]*)"\s*\}\}[ \t]*$', re.M)
 # the interactive figures web/wikidemo.js has (its `demos`; tests/test_wiki_demo.py)
-DEMOS = ("ctf", "averaging", "projection", "class2d", "reconstruct", "fsc", "fourier", "motion", "pick", "bias", "sharpen",
+DEMOS = ("ctf", "phase-contrast", "averaging", "projection", "class2d", "reconstruct", "fsc", "fourier", "motion", "pick", "bias", "sharpen",
          "helix", "wedge", "slices", "refine", "abinitio", "classes3d", "localreg", "model", "symmetry", "moving", "sides", "piles", "sorting")
 _REFS = re.compile(r"^\{\{refs((?:\s+[a-z0-9_]+)+)\s*\}\}[ \t]*$", re.M)
 
@@ -80,7 +80,8 @@ BOOKKEEPING = ("Import", "Select", "Starred", "ExportParticles", "ExportPicks", 
 
 # concept pages, in reading order (the index lists them first)
 CONCEPTS = (("overview", "From movies to a map"), ("fourier", "Fourier transforms, sampling and filters"),
-            ("ctf", "The contrast transfer function"), ("projection", "Projections and the central slice"),
+            ("ctf", "The contrast transfer function"), ("phase-contrast", "Phase contrast and phase plates"),
+            ("projection", "Projections and the central slice"),
             ("likelihood", "Maximum likelihood and expectation-maximisation"),
             ("fsc", "Resolution: the Fourier shell correlation"), ("symmetry", "Symmetry and the asymmetric unit"),
             ("masks-sharpening", "Masks, B-factors and sharpening"),
@@ -212,6 +213,14 @@ def figure_path(fname: str) -> str | None:
     return doc_file(f"wiki/figures/{fname}")
 
 
+def explain_path(name: str) -> str | None:
+    """The file a /docs/explain/<name> request serves: an interactive explainer page, docs/explain/<name>.html
+    (mdpage.doc_file: no other folder, no symbolic link), else None."""
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name or ""):
+        return None
+    return doc_file(f"explain/{name}.html")
+
+
 def figures_of(md: str) -> list[tuple[str, str]]:
     """[(name, caption)] of a page's {{figure}} lines, in order."""
     return _FIGURE.findall(md)
@@ -338,6 +347,15 @@ section.plain { background: var(--well); border-left: 3px solid var(--data); bor
 figure.wdemo { margin: 22px 0; border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
 figure.wdemo figcaption { font-size: 13.5px; color: var(--ink3); margin-top: 10px; line-height: 1.5; }
 .dctl { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: end; margin-bottom: 14px; font-size: 13.5px; }
+.phase-views { display: grid; grid-template-columns: minmax(0, 1fr) 28%; gap: 16px; }
+.phase-views .dp canvas { display: block; width: 100%; height: auto; border-radius: 6px; }
+.phase-views .dplot { height: clamp(180px, 25vw, 232px); }
+.phase-readout { display: flex; gap: 10px; justify-content: space-between; align-items: center;
+  margin: 12px 0; padding: 10px 0; border-block: 1px solid var(--line); font-size: 14px; }
+.phase-readout .dsay { min-height: 0; margin: 0; font-variant-numeric: tabular-nums; }
+#demo-phase-contrast :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+@media (max-width: 620px) { .phase-views { grid-template-columns: minmax(0, 1fr); }
+  .phase-views .dp { width: min(100%, 220px); justify-self: center; } .phase-views .dplot { height: 180px; } }
 .dslide { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; flex: 1 1 100%; }
 .dslide input { grid-column: 1 / -1; width: 100%; margin: 4px 0; accent-color: var(--data); }
 .dslide span, .dseg legend { color: var(--ink3); } .dslide output { font-weight: 600; font-variant-numeric: tabular-nums; }

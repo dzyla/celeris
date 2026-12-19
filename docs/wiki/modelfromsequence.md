@@ -21,7 +21,9 @@ of their density. *Model from sequence* cuts every prediction into the parts tha
 places each part in the map where the density says it belongs, and joins the placed parts into chains along the
 sequence. It returns a starting model, every placement with a measure of how far it stands above the alternatives, and
 the parts it could not place, and it can hand the model to [[refinemodel]]. Where no prediction matches the density,
-[[structor]] builds the model from the map itself; [[map-to-model]] describes how.
+[[structor]] builds the model from the map itself; [[map-to-model]] describes how. With `source` structor this job
+does that instead of docking predictions: the chains are traced in the map, and the components' sequences are threaded
+on them.
 
 ## The idea in simple terms
 
@@ -208,6 +210,7 @@ The map comes from the map input (any job with a map), or from `map_path`.
 
 | Setting | Default | What it changes |
 |---|---|---|
+| `source` | predicted | predicted: predicted or deposited structures docked into the map (this page); structor: the chains traced in the map by [[structor]], with these sequences threaded on and the model refined in the job; the structure, fragment, placement and morph settings are then not used, and the map's resolution must be known. |
 | `components` | (empty: all) | The sample's components to build (names); empty: every protein component with a sequence. |
 | `fasta` | (empty) | A FASTA text or file instead of the sample's components: one component per entry, copies from `copies=N` in a header (else 1). |
 | `structures` | (empty) | A structure per component over the sample's choice: `name=AF-P00722-F1` (an AlphaFold DB id), `name=PDB 1ABC.H` (a deposited chain) or a model file (a PAE JSON beside it with the same name and the ending `_pae.json` is read too). |
@@ -215,7 +218,7 @@ The map comes from the map input (any job with a map), or from `map_path`.
 | `email` | (empty) | An e-mail address: also BLAST the whole AlphaFold DB at the EBI (its terms of use ask for one); with an address the search runs for every component looked up, whatever the other lookups found. |
 | `cls` | 0 | For a map input with classes: the class (1-based); 0: the class with most particles. |
 | `map_path` | (empty) | An .mrc file instead of the map input. |
-| `resolution_a` | 0 | The map's resolution. 0: the map job's, else 4 Å. |
+| `resolution_a` | 0 | The map's resolution. 0: the map job's, else 4 Å (with `source` structor a map without a resolution is refused). |
 | `plddt_min` | 70 | Residues below this pLDDT are left out (loops, termini, disorder). |
 | `pae_cutoff` | 5 Å | Residue pairs with a PAE below this are linked in the domain graph. Larger: fewer, larger domains. |
 | `min_residues` | 25 | Domains smaller than this are left out: too small to place alone. |

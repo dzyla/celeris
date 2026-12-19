@@ -273,6 +273,35 @@ def _queue_params(gpu_param, jobs_per_gpu, gpu_busy_ok, follow) -> dict:
     return own
 
 
+def _suits(project, spec, inp, job, settings: dict) -> bool:
+    """Whether job fits the settings an input's "latest" is asked with: an InitialModel's start "classes" (2D classes)
+    or classes listed (a job that has classes: a Class2D, a Select of one, a 3D classification)."""
+    if spec.type != "InitialModel" or inp.name != "class2d":
+        return True
+    from .jobs_initial import _has_2d_classes
+    from .jobinputs_core import _truthy
+    from .project import has_classes
+    start = str(settings.get("start") or "auto").strip().lower()
+    if start == "classes" or _truthy(settings.get("start_check", False)):     # (text booleans: "false" is off)
+        return _has_2d_classes(project, job)
+    if settings.get("classes") not in (None, "", 0, [], ()):
+        if not (_has_2d_classes(project, job) or has_classes(job)):
+            return False
+        from .jobinputs import _reg
+        from .jobinputs_apply import check_class_range, classes_2d
+        from .jobinputs_core import _class_list
+        try:                                        # (classes the job has: a 2-class Class3D does not hold class 3)
+            ks = _class_list(settings["classes"])
+            if job.type == "Class2D":
+                check_class_range(project, _reg()[spec.type], "classes", ks, job, classes_2d(project, job)[0],
+                                  two_d=True)
+            elif has_classes(job):
+                check_class_range(project, _reg()[spec.type], "classes", ks, job)
+        except ValueError:
+            return False
+    return True
+
+
 class Project:
     """A Celeris project (cel.open). `store` is the underlying project.Project (catalog, tables) for anything this
     API does not wrap. Job types are methods: prj.refine3d(...), prj.sharpen(...), ... (help(prj.sharpen))."""
@@ -415,7 +444,7 @@ class Project:
         from .jobs import check_job
         try:
             spec = _spec_of(job_type)
-            ins, st = self._split(spec, inputs, settings, kwargs)
+            ins, st = self._split(spec, inputs, settings, kwargs, preset=preset)
             if preset:
                 from .jobpresets import apply as _apply_preset
                 ins, st, _ = _apply_preset(self.store, spec.type, preset, ins, st)
@@ -464,7 +493,7 @@ class Project:
         delete_preset(job_type, name, scope=scope, project=self)
 
     # ---------------------------------------------------------------- running
-    def _resolve_input(self, spec, inp, value):
+    def _resolve_input(self, spec, inp, value, settings: dict | None = None):
         """An input value -> what jobs.new_job takes: job number(s), or a "job:class" string as given."""
         if value is None:
             return None
@@ -473,21 +502,41 @@ class Project:
             if not types:
                 raise ValueError(f"{spec.type}: input {inp.name!r} names no job types: give a job, not \"latest\"")
             try:
-                return self.latest(types, finished=True).id
+                return self._latest_taken(spec, inp, types, finished=True, settings=settings)
             except LookupError:
                 if getattr(inp, "kind", "") == "tilts":     # a tilt series: a finished one only (a queued / running
                     raise LookupError(f"{spec.type}: no finished tilt series for input {inp.name!r} (\"latest\"): "
                                       f"give the job") from None   # correction is never taken by default)
                 try:
-                    return self.latest(types, finished=False).id
+                    return self._latest_taken(spec, inp, types, finished=False, settings=settings)
                 except LookupError:
                     raise LookupError(f"{spec.type}: no {'/'.join(types)} job for input {inp.name!r} (\"latest\")") \
                         from None
         if isinstance(value, (list, tuple)):                 # an input of several jobs
-            return [self._resolve_input(spec, inp, v) for v in value]
+            return [self._resolve_input(spec, inp, v, settings) for v in value]
         return _ids(self.store, value)
 
-    def _split(self, spec, inputs, settings, kwargs) -> tuple[dict, dict]:
+    def _latest_taken(self, spec, inp, types, finished: bool, settings: dict | None = None) -> int:
+        """The newest job of these types that the input takes (jobinputs.input_refusal: what a job of the type holds by
+        its own state counts - a VolumeTools job that moved no poses holds no particles) with the settings asked for
+        (InitialModel start "classes" or classes listed: a job with those classes), else LookupError."""
+        st = dict(settings or {})
+        from .jobinputs import Cached, input_refusal
+        df = self._job_rows()
+        df = df[df["type"].isin(types)]
+        df = df[df["status"] == "finished"] if finished else df[~df["status"].isin(DONE_BAD)]
+        prj = Cached(self.store)
+        for jid in reversed([int(x) for x in df["id"]]):
+            try:
+                j_ = prj.job(jid)
+                if input_refusal(prj, spec, inp, j_) or not _suits(prj, spec, inp, j_, st):
+                    continue
+                return jid
+            except (ValueError, KeyError, OSError):    # a job that cannot be judged (a refusal raised, a missing row or
+                continue                               # file) is not the latest; any other error is a bug: raised
+        raise LookupError(f"no {'finished ' if finished else ''}job the input takes")
+
+    def _split(self, spec, inputs, settings, kwargs, preset: str | None = None) -> tuple[dict, dict]:
         """run's and check's arguments -> (inputs as jobs.new_job takes them, settings): **kwargs split by the
         type's input names, map= for the one map input, "latest" and JobResults resolved."""
         names = {i.name for i in spec.inputs}
@@ -509,10 +558,17 @@ class Project:
         bad = set(inputs) - names
         if bad:
             raise TypeError(f"{spec.type} has no input {sorted(bad)} (inputs: {sorted(names)})")
+        eff = settings                  # "latest" with the settings the job will have: a preset's under the given ones
+        if preset:
+            try:
+                from .jobpresets import apply as _apply_preset
+                _, eff, _ = _apply_preset(self.store, spec.type, preset, {}, dict(settings))
+            except (TypeError, ValueError, LookupError, KeyError):
+                eff = settings
         ins = {}
         for i in spec.inputs:
             if i.name in inputs and inputs[i.name] is not None:
-                ins[i.name] = self._resolve_input(spec, i, inputs[i.name])
+                ins[i.name] = self._resolve_input(spec, i, inputs[i.name], eff)
         settings = {k: _ids(self.store, v) for k, v in settings.items()}
         return ins, settings
 
@@ -551,13 +607,16 @@ class Project:
 
         inline=True: run it here, in this process (scheduler.run_job) - see the module docstring for the trade-off;
         its queued inputs are run (from the queue) and waited for first. Exceptions propagate as raised."""
-        from .scheduler import queue_job, run_job
+        from .scheduler import run_job
+        from .livesession import queue_user_job, requested_stream
         from .jobs import new_job
         spec = _spec_of(job_type)
         if lane not in (None, "", "local") and inline:
             raise ValueError("inline=True runs the job in this process: not on a cluster lane")
         ins, settings, gpu_param = self._run_args(spec, inputs, settings, kwargs, gpus, preset, log)
         if inline:
+            if requested_stream(self.store, spec.type, ins, settings):
+                raise ValueError("Live 2D uses the queue. Use inline=False and wait=False.")
             for v in ins.values():                       # its inputs first (queued ones run from the queue)
                 for jid in (v if isinstance(v, list) else [v]):
                     if isinstance(jid, (int, np.integer)):
@@ -580,7 +639,7 @@ class Project:
         own = _queue_params(gpu_param, jobs_per_gpu, gpu_busy_ok, follow)
         from . import audit as _audit
         with _audit.making(preset=preset):
-            j = queue_job(self.store, spec.type, ins, settings, label, lane=lane, params=own or None)
+            j = queue_user_job(self.store, spec.type, ins, settings, label, lane=lane, params=own or None)
         res = JobResult(self, j.id)
         if wait:
             res.wait(timeout=timeout, log=log)
@@ -590,7 +649,7 @@ class Project:
         """run's and run_each's inputs and settings (keyword arguments split), gpus given here (the job's gpus setting
         when it has one, else returned as the queue's parameter) and the preset under the settings given, its notes
         printed: (inputs, settings, gpus parameter or None)."""
-        ins, settings = self._split(spec, inputs, settings, kwargs)
+        ins, settings = self._split(spec, inputs, settings, kwargs, preset=preset)
         fields = {f.name for f in dataclasses.fields(spec.settings)}
         gpu_param = None
         if gpus is not None:                         # given here: as explicit as a setting (a preset's gpus under it)

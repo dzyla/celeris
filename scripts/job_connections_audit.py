@@ -128,6 +128,9 @@ def expected(prj, i, job, reg, spec_type="") -> bool:
     if job.type == "RefitCtf":                         # stored as a MotionCtf job (refit_from): holds / is taken as one
         from dataclasses import replace
         job = replace(job, type="MotionCtf")
+    if getattr(i, "any_particles", False):            # a job input taking any particles job (InitialModel's class2d):
+        from dataclasses import replace as _replace    # what a particles input takes
+        i = _replace(i, kind="particles")
     chk = getattr(ji, "STATE_CHECKS", {}).get((spec_type, i.name))   # (absent before the audit: a baseline run)
     if chk is not None and job.type in i.types and chk(prj, job):
         return False                                   # this job's own state (no filaments, a clusters ModeMaps ...)
@@ -247,6 +250,13 @@ class Audit:
         from celeris import jobinputs as ji
         prj, reg = self.prj, self.reg
         v = params.get(i.name)
+        if getattr(i, "any_particles", False):         # stored as the job chosen (an import: the extraction it made;
+            want = job.id                              # a Select of 2D classes: its Class2D, select = it)
+            if job.type == "ImportParticles":
+                want = ji.images_of(prj, job, reg).id
+            if job.type == "Select" and params.get("select") == job.id:
+                want = int(params.get(i.name))
+            return "yes" if v is not None and int(ji.parse_ref(v)[0]) == want else f"stored {v} instead of {want}"
         if i.kind == "particles" and not i.require and not i.many:
             if v is not None and int(ji.parse_ref(v)[0]) == job.id and "classes2d" in self.J_holds(job):
                 return "yes"                           # a 2D classification taken as itself (export, per-class shares)

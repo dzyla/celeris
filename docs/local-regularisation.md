@@ -23,8 +23,9 @@ band below 25 Å keeps the global FSC weight). For band j and voxel x:
   limit as with the uniform weight.
 
 With density-modified references (`ref_denmod`) the gains are measured on the raw half map and the SNR is multiplied by
-the modification's per-shell SNR gain (cross-validated FSC over the images' FSC, at most `local_reg_rho_max`) before the
-gains are applied to the modified map.
+the modification's per-shell SNR gain (the modified reference's weight over the images' FSC - the images' SNR plus the
+modification's own gain, each half from its own data - at most `local_reg_rho_max`) before the gains are applied to the
+modified map.
 
 Each half is regularised from its own map. The other half enters only through one global per-shell curve, the FSC (the
 noise level and the low band's weight), as in the uniform weighting. No filtered map is compared with an independent
@@ -146,7 +147,8 @@ compromise. High resolution and Standard keep the global weighting.
 
 ## Default in Refine3D, and the membrane check
 
-`local_reg` is on by default in Refine3D (LocalRefine and HeteroRefine keep it off), and Refine3D's `membrane` auto
+`local_reg` is on by default in Refine3D and in LocalRefine (whose gain exponent is chosen by held-out particles,
+`local_reg_choose`; HeteroRefine keeps it off), and Refine3D's `membrane` auto
 turns on `local_reg_mask_floor` 0.6 and `align_res_factor` 2 when the run measures a micelle, nanodisc or flexible part
 at the first iteration finer than 6 Å with a solvent mask. Each half supplies a signal fraction from the mean local
 gain of the bands between twice the resolution and the resolution. At each voxel, `localreg.membrane_evidence`

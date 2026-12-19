@@ -1763,7 +1763,7 @@ def morph_into_map(model, vol, apix: float, origin, res_a: float, s: FitModelSet
         x, rec = morphfit.morph_model(energy, x, v, apix, origin, res_a, s.morph_resolution_a, s.morph_domains, "on",
                                       T=T, log=log)
         x = mr.lbfgs(energy, x, None, 0.0, 25)               # the links between bodies mended (refine_model's step)
-        geo, w = mr.validate_fast(energy.tt, x), None
+        geo, w = mr.validate_fast(mr.rated(energy.tt, x), x), None
         out = _with_xyz(mv.subset(T.model, np.arange(T.n)), x.detach().cpu().numpy())
         if gpu.is_gpu(dev):
             gpu.empty_cache()

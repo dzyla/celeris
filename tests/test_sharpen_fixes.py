@@ -247,11 +247,12 @@ def test_gpu_supported_gain_and_local_memory():
     # Accept device tensors, and bound actual peak allocation as well as the budget estimate.
     a, b = (torch.as_tensor(h, device=dev) for h in (h1, h2))
     gpu.reset_peak_memory_stats(dev)
+    before = gpu.memory_allocated(dev)                 # (what earlier tests of this process still hold)
     result = localres(a, b, None, 1, 4, window_px=56, stride=14, memory_mb=32, filtered=False, dev=dev)
     gpu.synchronize(dev)
     assert result["stats"]["batch_size"] < 10
     assert torch.allclose(cpu["map"], result["map"].cpu(), atol=.002)
-    assert gpu.max_memory_allocated(dev) < 128 * 1024 ** 2
+    assert gpu.max_memory_allocated(dev) - before < 128 * 1024 ** 2
 
 
 def test_job_summary_and_directional_reuse(tmp_path, monkeypatch):

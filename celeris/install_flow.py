@@ -1738,6 +1738,9 @@ def _lane_step(args, console: Console, state: dict, prefix: str, rec: dict, vers
     c = state["cluster"]
     where = args.lane or ("here" if _yes(console.ask(" Will you run the Celeris dashboard on this login node? [Y/n] ",
                                                       "y")) else "remote")
+    if where == "here":
+        console.say(" Some sites allow no computation or long-running programs on a login node: check your site's rules.")
+        console.say(" Where they do not, start the dashboard inside a job on a compute node.")
     values = IC.lane_values(prefix, c["kind"])
     values.update({k: c[k] for k in ("queue", "account") if c[k]})
     if where == "here":

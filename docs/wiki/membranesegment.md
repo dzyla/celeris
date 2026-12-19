@@ -19,7 +19,8 @@ membrane's thickness, computed from second derivatives at the right scale (Linde
 tell sheets from tubes and blobs (Frangi et al. 1998); the measure is reinforced along each sheet's own plane so that
 coherent membranes stand out of the noise and short gaps close, then thresholded at two levels, and connected surfaces
 are kept by their area. The result is a label map on the tomogram's grid, a surface mesh per membrane and a table of
-their areas. The job is marked experimental in the dashboard.
+their areas. The input is a Reconstruct tomograms (TomoReconstruct) job, or a Denoise or TomoDewedge job of one.
+The job is marked experimental in the dashboard.
 
 A lipid bilayer in a tomogram binned to about 10 Å voxels is a dark sheet 40-50 Å thick, a few voxels across. Its
 contrast is low (a membrane is a few tenths of the noise's standard deviation darker than the solvent in a raw
@@ -85,23 +86,29 @@ automatic threshold.
 
 **The threshold.** The tomogram is scaled to noise units (median and 1.4826 x the median absolute deviation) and
 clipped to ±3 of them, so that gold beads and contamination do not dominate. Voxels within one thickness of a
-region brighter than 5 noise units after a low-pass (a bead) get no response. On a denoised tomogram (a Denoise
+region that deviates by more than 5 noise units, either way, after a Gaussian low-pass to 2.5 voxels (a bead and its
+streaks) get no response; the test is made before the clipping. On a denoised tomogram (a Denoise
 job's) the median absolute deviation measures the structure, not the noise, so this test uses the raw tomogram's
 noise level, which the Denoise job's units give (one raw half's noise; the full tomogram's is $1/\sqrt{2}$ of it).
 The automatic threshold starts from the response of a phase-randomised copy of the tomogram's central 192³ voxels (the
-same power spectrum and missing wedge, but no structure): the value that 0.02 % of its voxels exceed, times 1.5. The
+same power spectrum and missing wedge, but no structure; made of the clipped tomogram and without the bead test, and
+read inside a border margin): the value that 0.02 % of its voxels exceed, times 1.5. The
 factor is there because structure that is not membrane (crowded cytoplasm, protein layers) also gives sheet-like pieces
 that a noise-only copy lacks. The 0.02 % level of the phase-randomised copy is a noise-only reference,
 not a false-discovery rate. Regions above `low_frac` times the threshold that reach the threshold somewhere are kept
-(hysteresis), and of those the connected pieces (voxels sharing a corner for a thinned response) whose area is at
-least `min_area_nm2`. The area of a membrane is half the area of a mesh around its voxels (a mesh around a thin
-sheet has two sides).
+(hysteresis), and of those the connected pieces (voxels sharing a corner for a thinned response, a face otherwise)
+whose area is at least `min_area_nm2`. The voxels within the largest filter's reach of each face of the tomogram, or
+2 % of the axis if that is more, are left out. The area of a membrane is half the area of a mesh around its voxels (a
+mesh around a thin sheet has two sides). Membranes are numbered by area, the largest first.
 
 **The missing wedge.** With tilts to $\pm \theta_{max}$ about y, a sheet whose normal makes an angle larger than
 $\theta_{max}$ with x in the xz plane has no data in the tilt series. Nothing here fills it in: closing a vesicle
-over its caps would need a shape model. Each membrane's `normal_z_share` (the share of its mesh area whose normal is
-within 30° of z) and the page's share of the area facing the wedge indicate how much of it lies there; the share within
-30° of z is a proxy, since the wedge is decided by the normal's direction in the xz plane alone.
+over its caps would need a shape model. Each membrane's `wedge_share` is the share of its mesh area whose normal lies
+in the wedge by this rule, with $\theta_{max}$ the largest enabled tilt of its series; `wedge_area_share` is the same
+share of all membranes of a tomogram. `normal_z_share` (the share of the mesh area whose normal is within 30° of z) is
+a simpler proxy, since the wedge is decided by the normal's direction in the xz plane alone. On a TomoDewedge input
+the wedge holds the network's prediction, so the part of each membrane in it is predicted density, and the table marks
+such rows (`wedge_filled`).
 
 ## A worked example
 
@@ -162,8 +169,13 @@ particles, whose membrane carries the Gag lattice), `thickness_a` 45 Å found 1 
 
 The tomogram page shows the membranes as a coloured overlay on the slices and as points in the 3D view, with a
 panel to change the threshold for one tomogram or all of them (seconds: the stored response is labelled again) and
-the list of membranes with their areas. The job's figure per tomogram shows its central xy and xz sections with and
-without the labels. Membranes whose normals face the beam are missing from the labels as they are from the tomogram:
+the list of membranes with their areas. The job's figure per tomogram (`membranes_<name>.png`) shows its central xy
+and xz sections with and without the labels. Per tomogram the job writes a label map (`<name>_labels.mrc`, 0 for
+background, $k$ for row $k$ of the table) and the response (`<name>_response.mrc`), both on the tomogram's grid and
+origin, and an OBJ mesh per membrane in Å; the table `membranes.csv` (and `.json`) lists each membrane's area, voxel
+count, mean and largest response, `normal_z_share`, `wedge_share` and bounding box. The summary holds the number of
+tomograms, membranes and their total area, membranes per tomogram, and per tomogram its threshold, automatic
+threshold and `wedge_area_share`; the log gives each tomogram's automatic threshold. Membranes whose normals face the beam are missing from the labels as they are from the tomogram:
 in the xz section, a vesicle appears as two arcs, open at the top and bottom. A large, flat, low-response "membrane"
 along a lamella's surface or the edge of a carbon hole is real density of that shape; raise the threshold or
 `min_area_nm2`, or leave such pieces out by their table rows.

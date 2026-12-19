@@ -80,6 +80,8 @@ class CurateSettings:
                                         # jobs made before settings version 2 keep their 2,000 A limit
     min_ctf_score: float = 0.0          # reject a lower CTF fit score (0: no limit; imported micrographs: the score of
                                         # the program that fitted them, none when the file has none - never rejected)
+    min_phase_shift_deg: float | None = None  # reject a smaller phase shift (degrees). Empty leaves the lower end open.
+    max_phase_shift_deg: float | None = None  # reject a larger phase shift (degrees). Empty leaves the upper end open.
     drop_failed_ctf: bool = True        # reject a micrograph whose CTF fit failed with no Thon ring agreeing or its
                                         # defocus at a bound of the search (pipeline.ctf_fit_failed, FAILED_DROPPED):
                                         # a limit, not a flag - an untrusted CTF is not a judgment call. These are the
@@ -149,6 +151,7 @@ FLAG_UNDER_LIMIT = {"ctf_fit_a"}   # flagged only between the flag and a looser 
 # statistic: (column, the settings that limit it from below / above)
 _LIMITS = dict(ctf_fit_a=(None, "max_ctf_fit_a"), defocus_a=("min_defocus_a", "max_defocus_a"),
                astigmatism_a=(None, "max_astigmatism_a"), ctf_score=("min_ctf_score", None),
+               phase_shift_deg=("min_phase_shift_deg", "max_phase_shift_deg"),
                ctf_tilt_deg=(None, "max_ctf_tilt_deg"), drift_a=(None, "max_drift_a"),
                local_rms_a=(None, "max_local_rms_a"), ice_a=("min_ice_a", "max_ice_a"),
                ice_ring=(None, "max_ice_ring"), ctf_rings=("min_ctf_rings", None), ctf_failed=(None, "drop_failed_ctf"))
@@ -159,7 +162,7 @@ _LABEL = dict(ctf_fit_a="CTF fit resolution (Å)", defocus_a="defocus (Å)", ast
               ctf_score="CTF fit score", ctf_tilt_deg="local-defocus tilt (deg)", drift_a="total drift (Å)",
               local_rms_a="local motion residual (Å)", ice_a="ice thickness (Å above the thinnest)",
               ice_ring="water ring at 3.7 Å (%)", ctf_rings="Thon rings in the CTF fit band",
-              ctf_failed="CTF fit failed (untrusted)")
+              phase_shift_deg="phase shift (°)", ctf_failed="CTF fit failed (untrusted)")
 
 
 # A tilted micrograph's CTF fit cannot reach finer than its defocus spread allows: over a spread dz (A) across the
@@ -208,18 +211,22 @@ def tilt_fit_floor(patch, kv: float) -> float | None:
     return round(TILT_FIT_MARGIN * float(np.sqrt(lam * dz)), 2)
 
 
-_pending: dict = {}     # (MotionCtf job id, movie_id) -> its catalog row (micrographs' columns these tables read), made
-_pending_lk = threading.Lock()  # in this process and not written yet: the movie chain's I/O thread writes the files, then
-                                # the row (pipeline.process_movie_motion), and the chain judges the micrograph before
+# The I/O thread writes the row after the movie chain has already judged it.
+_pending: dict = {}  # (project root, MotionCtf id) -> movie id -> pending catalog row
+_pending_lk = threading.Lock()
 
 
-def pending_count(mc_id: int) -> int:
-    """How many rows of this MotionCtf job are noted and not written yet (a cache key: miclimits.verdicts)."""
+def _pending_key(mc: Job):
+    return os.path.abspath(mc.root), mc.id
+
+
+def pending_ids(mc: Job) -> set[int]:
+    """Movie ids with an uncommitted measurement in this worker."""
     with _pending_lk:
-        return sum(1 for k in _pending if k[0] == int(mc_id))
+        return set(_pending.get(_pending_key(mc), ()))
 
 
-def note_pending(mc_id: int, movie_id: int, stem: str, ctf, meta: dict | None):
+def note_pending(mc: Job, movie_id: int, stem: str, ctf, meta: dict | None):
     """A micrograph whose catalog row (Project.add_micrograph's arguments ctf, meta) is on its way: micrograph_table
     reads it as if it were written, so a Curate job / the panel's limits judge it at once (forget_pending when written)."""
     row = dict(movie_id=int(movie_id), stem=str(stem),
@@ -227,14 +234,18 @@ def note_pending(mc_id: int, movie_id: int, stem: str, ctf, meta: dict | None):
                ctf_fit_res=ctf.fit_res_a if ctf else None,
                meta=json.dumps(meta or {}, default=str))     # (as add_micrograph stores it: the same values read back)
     with _pending_lk:
-        _pending[(int(mc_id), int(movie_id))] = row
+        _pending.setdefault(_pending_key(mc), {})[int(movie_id)] = row
 
 
-def forget_pending(mc_id: int, movie_id: int | None = None):
+def forget_pending(mc: Job, movie_id: int | None = None):
     """The row is in the catalog (or the run ended: movie_id None = every one of the job)."""
+    key = _pending_key(mc)
     with _pending_lk:
-        for k in [k for k in _pending if k[0] == int(mc_id) and (movie_id is None or k[1] == int(movie_id))]:
-            _pending.pop(k, None)
+        rows = _pending.get(key, {})
+        if movie_id is not None:
+            rows.pop(int(movie_id), None)
+        if movie_id is None or not rows:
+            _pending.pop(key, None)
 
 
 def _with_pending(project: Project, mc: Job, movies=None) -> pd.DataFrame:
@@ -242,14 +253,12 @@ def _with_pending(project: Project, mc: Job, movies=None) -> pd.DataFrame:
     are taken first: a row leaves them only after its commit, so none is missed between the two reads."""
     want = None if movies is None else {int(m) for m in movies}
     with _pending_lk:
-        pend = [r for (j, m), r in _pending.items() if j == mc.id and (want is None or m in want)]
+        pend = [r for m, r in _pending.get(_pending_key(mc), {}).items() if want is None or m in want]
     mi = project.micrographs(mc, movies)
     if not pend:
         return mi
-    have = set(mi["movie_id"].astype(int).tolist())
-    pend = [r for r in pend if r["movie_id"] not in have]
-    if not pend:
-        return mi
+    # During a rebuild the pending measurement supersedes the previous catalog row.
+    mi = mi[~mi["movie_id"].isin([r["movie_id"] for r in pend])]
     cols = ["movie_id", "stem", "defocus_u", "defocus_v", "ctf_fit_res", "meta"]
 
     def typed(f):                                # (numbers as float64 on both sides: a pending row without CTF holds
@@ -296,7 +305,7 @@ def micrograph_table(project: Project, mc, movies=None, job_ice: bool = True) ->
     kv = mc.params.get("kv") or 300.0
     return pd.DataFrame(dict(movie_id=mi["movie_id"].to_numpy(int), stem=mi["stem"].to_numpy(),
                              ctf_fit_a=mi["ctf_fit_res"].to_numpy(float), defocus_a=(du + dv) / 2,
-                             astigmatism_a=np.abs(du - dv),
+                             astigmatism_a=np.abs(du - dv), phase_shift_deg=g("phase_shift_deg"),
                              ctf_score=_scores(g("ctf_score"), mc), ctf_tilt_deg=g("ctf_tilt_deg"),
                              drift_a=g("motion_path_a"),
                              local_rms_a=g("local_rms_a"), ice_a=ice, ice_ring=g("ice_ring"),
@@ -320,14 +329,18 @@ def _table(project: Project, job: Job, movies=None) -> pd.DataFrame:
     return micrograph_table(project, job.params["micrographs"], movies)
 
 
+def supported_phase_fit(meta: dict) -> bool:
+    """The decoy-tested windows support this plate fit even with few rings in the fit band."""
+    from .preprocess import NULL_SKIP_WINDOWS
+    return meta.get("phase_shift_deg") is not None and int(meta.get("ctf_windows") or 0) >= NULL_SKIP_WINDOWS
+
+
 def _rings(meta: list, rings: np.ndarray) -> np.ndarray:
     """The Thon-ring counts min_ctf_rings judges: a phase plate's fit (phase_plate fit, Stats ctf_windows) whose
     decoy-tested ring windows hold (preprocess.NULL_SKIP_WINDOWS, the fit resolution's own evidence, to Nyquist) is
     not judged by its count in the band (NaN: never rejected by it) - near focus a phase plate's spectrum has few rings
     in the band and a right fit (pipeline.ctf_warning says nothing about them either)."""
-    from .preprocess import NULL_SKIP_WINDOWS
-    held = np.array([m.get("phase_shift_deg") is not None and int(m.get("ctf_windows") or 0) >= NULL_SKIP_WINDOWS
-                     for m in meta], bool)
+    held = np.array([supported_phase_fit(m) for m in meta], bool)
     return np.where(held, np.nan, rings) if held.any() else rings
 
 
@@ -429,11 +442,19 @@ def _no_ctf(df: pd.DataFrame, mc, meta: list | None = None) -> pd.DataFrame:
                 df.loc[zero, "ctf_failed"] = 0.0                 # before (failed_drops_row: the page alike)
     if str(mc.params.get("ctf") or "fit") == "none":
         for c in ("ctf_fit_a", "defocus_a", "astigmatism_a", "ctf_score", "ctf_tilt_deg", "ctf_rings", "ctf_fit_floor_a",
-                  "ctf_failed"):
+                  "ctf_failed", "phase_shift_deg"):
             df[c] = np.nan
         if "ctf_failed_why" in df:
             df["ctf_failed_why"] = ""
     return df
+
+
+def _bound(col, value):
+    """A phase range can cross zero, so only an empty bound opens that side."""
+    if value is None or value == "":
+        return None
+    v = float(value)
+    return v if v or col == "phase_shift_deg" else None
 
 
 def limits(s: CurateSettings, df: pd.DataFrame) -> dict:
@@ -450,7 +471,7 @@ def limits(s: CurateSettings, df: pd.DataFrame) -> dict:
             if len(v) >= 10:
                 med = float(np.median(v))
                 b = med + s.outlier_mad * max(1.4826 * float(np.median(np.abs(v - med))), 1e-3 * abs(med), 1e-6)
-        out[col] = [float(a) if a else None, float(b) if b else None]
+        out[col] = [_bound(col, a), _bound(col, b)]
     return out
 
 
@@ -552,7 +573,7 @@ def flag_text(counts: dict, lim: dict | None = None, total: int | None = None, w
 
 def settings_for(lim: dict) -> dict:
     """The settings that make these limits {statistic: [low or None, high or None]} (the inverse of limits(); a
-    statistic left out or None, and a side the statistic has no setting for, is 0 = no limit). Unknown statistics
+    missing bound is 0 except for signed phase shifts, where it is None). Unknown statistics
     are an error: a limit the job could not apply must not pass silently."""
     bad = set(lim) - set(_LIMITS)
     if bad:
@@ -562,7 +583,10 @@ def settings_for(lim: dict) -> dict:
         a, b = (list(lim.get(col) or [None, None]) + [None, None])[:2]
         for name, v in ((lo, a), (hi, b)):
             if name:
-                out[name] = (v is not None) if col in _SWITCHES else 0.0 if v is None else float(v)
+                if col in _SWITCHES:
+                    out[name] = v is not None
+                else:
+                    out[name] = float(v) if v is not None else (None if col == "phase_shift_deg" else 0.0)
     return out
 
 
@@ -632,7 +656,7 @@ LIMIT_SETTINGS = tuple(n for lo, hi in _LIMITS.values() for n in (lo, hi) if n) 
 
 
 def current_settings(project: Project, job: Job) -> dict:
-    """The limit settings a Curate job judges by now ({setting: value}, 0 = no limit): its own, or (mode panel) its
+    """The limit settings a Curate job judges by now ({setting: value}, as in settings_for): its own, or (mode panel) its
     MotionCtf job's micrograph panel's limits as settings."""
     if is_panel(job):
         from . import miclimits as ml
@@ -644,7 +668,7 @@ def current_settings(project: Project, job: Job) -> dict:
 
 
 def set_live_settings(project: Project, job, settings: dict) -> dict:
-    """New limits for a Live micrograph gate ({setting: value} of CurateSettings' limits; 0 = no limit), applied at
+    """New limits for a Live micrograph gate ({setting: value} of CurateSettings' limits), applied at
     once to every micrograph made so far and to come: mode panel writes them on its MotionCtf job's micrograph panel
     (miclimits.save, the one place a panel gate's limits are kept); a live Curate (review / auto: is_live) gets them
     as its settings and every micrograph judged again (its table, figure and summary; the picking job given it reads
@@ -671,8 +695,7 @@ def set_live_settings(project: Project, job, settings: dict) -> dict:
             for side, name in ((0, lo), (1, hi)):
                 if name and name in settings and stat in inv:
                     cur = lim.setdefault(inv[stat], list(st["limits"].get(inv[stat]) or [None, None]))
-                    v = float(settings[name] or 0)
-                    cur[side] = v if v else None
+                    cur[side] = _bound(stat, settings[name])
         ml.save(project, job.params["micrographs"], limits=lim)
         refresh_live(project, project.job(job.id), force=True)
     else:
@@ -971,21 +994,98 @@ _cache: dict = {}       # (project root, job id) -> (stamp, limits, judged micro
 
 def _stamp(job: Job):
     """When the job's verdicts last changed: its summary (limits) and decisions.json - also when another process (the
-    dashboard, a job) changed them."""
+    dashboard, a job) changed them. Time, inode and size of each, as miclimits.stamp: a file replaced within one tick
+    of a coarse file-system clock keeps its time."""
     out = []
     for p in (os.path.join(job.path, "summary.json"), job.find("decisions.json")):
         try:
-            out.append(os.stat(p).st_mtime_ns if p else 0)
+            st = os.stat(p) if p else None
         except OSError:
-            out.append(0)
+            st = None
+        out.append((st.st_mtime_ns, st.st_ino, st.st_size) if st is not None else 0)
     return tuple(out) + (job.status,)
+
+
+_live: dict = {}        # (project root, live Curate id) -> its judged micrographs (_live_entry)
+_live_lk = threading.Lock()
+LIVE_FULL_S = 300.0     # every micrograph judged again at least this often (as miclimits.FULL_S)
+
+
+def _live_entry(project: Project, job: Job) -> dict:
+    """A live Curate gate's cached verdicts, started again when its limits or the user's verdicts change (_stamp) or
+    LIVE_FULL_S passed. Each verdict is kept with the catalog revision (the row's `created`) it was judged from."""
+    key, stamp, now = (os.path.realpath(project.root), job.id), _stamp(job), time.monotonic()
+    e = _live.get(key)
+    if e is not None and e["stamp"] == stamp and now - e["full"] < LIVE_FULL_S:
+        return e
+    # (the stamped file, not batch()'s copy: one read earlier in a batch would pair the new stamp with old limits)
+    lim = Project._summary_file(os.path.join(job.path, "summary.json")).get("limits") or {}
+    e = dict(stamp=stamp, full=now, lim=lim, dec=decisions(job), mc=project.job(job.params["micrographs"]),
+             ice=any(x is not None for x in lim.get("ice_a") or []), seen={}, rev={})
+    with _live_lk:
+        if len(_live) > 8:
+            _live.clear()
+        _live[key] = e
+    return e
+
+
+def _live_rejected(project: Project, job: Job, movie_ids) -> set:
+    """The movie ids among these that a live Curate gate leaves out now. A Live gate follows replacements as well as
+    appends: a cached verdict is used only while its row's catalog revision (`created`) is the same and no write of it
+    is pending in this process - one revision query per call, so a whole pass asks once (rejected). Changed rows are
+    judged together; with an ice limit (thickness above the job's thinnest ice: every row counts) the revisions of the
+    whole job are checked and any change judges the whole job again in one read, so the ice reference is computed
+    once per pass. Hand decisions win, also before the row is committed."""
+    ids = {int(i) for i in movie_ids}
+    if not ids:
+        return set()
+    e = _live_entry(project, job)
+    mc = e["mc"]
+    pending = pending_ids(mc)                        # (first: a row leaves them only after its commit)
+    whole = e["ice"] or len(ids) > 2000
+    q = "SELECT movie_id, created FROM micrographs WHERE job_id=?"
+    if not whole:
+        q += f" AND movie_id IN ({','.join(str(i) for i in ids)})"
+    with project._db() as c:
+        current = {int(m): t for m, t in c.execute(q, (mc.id,))}
+    for m in (pending if whole else pending & ids):
+        current[m] = None                            # (a pending row is judged again until it is committed)
+    seen, rev = e["seen"], e["rev"]
+    with _live_lk:
+        look = list(current) if whole else [m for m in ids if m in current]
+        changed = [m for m in look if current[m] is None or m not in seen or rev.get(m) != current[m]]
+        gone = [m for m in (list(seen) if whole else ids) if m in seen and m not in current]
+    if changed or (e["ice"] and gone):
+        all_rows = e["ice"] or len(changed) > 2000
+        df = micrograph_table(project, mc, None if all_rows else changed, job_ice=e["ice"])
+        ok, _ = judge(df, e["lim"])
+        got = dict(zip(df["movie_id"].astype(int).tolist(), ok.tolist()))
+        with _live_lk:
+            if all_rows:
+                seen.clear()
+                rev.clear()
+            seen.update(got)
+            rev.update({m: current.get(m) for m in got})
+    dec = e["dec"]
+    with _live_lk:
+        for m in gone:                               # (a row taken out: no verdict, as a micrograph not made yet)
+            seen.pop(m, None)
+            rev.pop(m, None)
+        return {i for i in ids if not dec.get(i, seen.get(i, True))}
 
 
 def accepted(project: Project, job, movie_id: int) -> bool:
     """Is this micrograph accepted by a Curate job (with the limits stored when it ran; also for micrographs that
     were not there then)? A Starred job given as a picking job's curation: is it in its set (starred.accepted)? A Best
     micrographs job: is it in its set (bestmics.accepted)? A Curate job in mode panel: does its MotionCtf job's
-    micrograph panel keep it now (miclimits.verdicts; a micrograph without a row yet is not left out)?"""
+    micrograph panel keep it now (miclimits.verdicts; a micrograph without a row yet is not left out)? A live Curate
+    gate checks the micrograph's catalog revision (_live_rejected). One catalog connection per call: a pass over many
+    micrographs asks rejected() once instead."""
+    with project.batch():
+        return _accepted(project, job, movie_id)
+
+
+def _accepted(project: Project, job, movie_id: int) -> bool:
     if not (isinstance(job, Job) and (job.type in ("Starred", "BestMicrographs") or is_panel(job))):   # (as given: no
         job = project.job(job)                                                            # catalog read per micrograph)
     if is_panel(job):
@@ -997,10 +1097,12 @@ def accepted(project: Project, job, movie_id: int) -> bool:
     if job.type == "BestMicrographs":
         from .bestmics import accepted as best_accepted
         return best_accepted(project, job, movie_id)
+    if is_live(job):
+        return not _live_rejected(project, job, [movie_id])
     key, stamp = (os.path.realpath(project.root), job.id), _stamp(job)     # job ids repeat across projects
     entry = _cache.get(key)                          # (one read: another thread may empty the cache meanwhile)
     if entry is None or entry[0] != stamp:
-        summ = project.summary_of(job)
+        summ = Project._summary_file(os.path.join(job.path, "summary.json"))       # (the stamped file: _live_entry)
         if job.status != "finished" or "limits" not in summ:
             raise ValueError(f"{job.name} has not run yet")
         lim = {c: summ["limits"].get(c, [None, None]) for c in _LIMITS}
@@ -1017,22 +1119,28 @@ def accepted(project: Project, job, movie_id: int) -> bool:
     return bool(seen.get(movie_id, True))
 
 
-def rejected(project: Project, job, movie_ids) -> set:
+def rejected(project: Project, job, movie_ids, strict: bool = False) -> set:
     """The movie ids among these that a Curate (any mode) / Starred / Best micrographs job leaves out now (one
-    judgement of the whole set, then lookups). A Curate job that has not run leaves none out."""
+    judgement of the whole set, then lookups). A Curate job that has not run leaves none out (strict: raises
+    ValueError as accepted() does)."""
     if not isinstance(job, Job):
         job = project.job(job)
     if is_panel(job):                                # (the whole panel judged once, not a catalog read per micrograph)
         from . import miclimits as ml
         v = ml.verdicts(project, int(job.params["micrographs"]))
         return {int(m) for m in movie_ids if not v.get(int(m), (True,))[0]}
+    if is_live(job):
+        return _live_rejected(project, job, movie_ids)
     out = set()
-    for m in movie_ids:
-        try:
-            if not accepted(project, job, int(m)):
-                out.add(int(m))
-        except ValueError:                           # (it has not run: nothing is left out yet)
-            return set()
+    with project.batch():                            # (one catalog connection for the whole set)
+        for m in movie_ids:
+            try:
+                if not accepted(project, job, int(m)):
+                    out.add(int(m))
+            except ValueError:                       # (it has not run: nothing is left out yet)
+                if strict:
+                    raise
+                return set()
     return out
 
 

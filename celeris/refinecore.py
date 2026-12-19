@@ -120,17 +120,16 @@ class RefineCore:
                                     # residual noise spectrum (shrunk towards the global one with 50 particles' weight);
                                     # "off": one spectrum. HCN1 / CB1 / beta-gal +0.002 / +0.006 / +0.001 (align 1.5)
     ref_denmod: bool = False        # "RefineX": each half set's alignment reference density-modified every iteration
-                                    # (denmod.reference_prior: that half's map, the refinement's mask, weighted by the
-                                    # cross-validated FSC); the reconstructions and their FSC are the images' as always.
-                                    # Corrected FSC 0.143 / 0.5, mean half-map FSC in the band, map-model FSC (model
-                                    # docked into the half-map average, model mask) vs the same run without: beta-gal
-                                    # (4k, 340 A box, CtfRefine + Polish, marginalize 4) 2.878 / 3.374 A / 0.517
-                                    # (4-2.95 A) / 0.635 (6CVM, 3.5-2.8 A) -> 2.869 / 3.362 / 0.528 / 0.644; HCN1
-                                    # (39k) uniform 4.344 -> 4.125 A; INX-6 C8 (100k) 6KFH 0.624 -> 0.635 (the half-map
-                                    # FSC gains ~5x what the model sees: judge by the model). With local_reg: HCN1 /
-                                    # CB1 Membrane or flexible without it 0.588 / 0.525, with it 0.609 / 0.560.
-                                    # Time: the hook 0.6-0.7 s per iteration at box 240-256 on an RTX PRO 4000:
-                                    # beta-gal 4.4k 20.1 -> 25.6 s (+27 %), CB1 91k 171 -> 179 s (+4 %)
+                                    # from that half's own data (denmod.reference_prior -> refdenmod.refine_half: its
+                                    # noise from two groups of its own particles at the global per-shell FSC level, its
+                                    # own masks and prefilter, the combination Stein-corrected; weighted by the images'
+                                    # SNR plus the modification's own additive gain); the reconstructions and their FSC
+                                    # are the images' as always. Map-model band mean, 3 half splits, pad 2 (RTX PRO
+                                    # 4000): beta-gal (D2, 4.4k, 6CVM, 3.5-2.8 A) off 0.5447, on 0.5526; HCN1 (C4, 39k,
+                                    # 5U6O, 4.5-3.6 A) 0.6907 -> 0.7085; CB1 (C1, 91k, 6N4B, 4.5-3.6 A) 0.6410 on, 0.6075
+                                    # off (RTX PRO 6000). Judge it by a model: the half-map FSC gains more than the map.
+                                    # The hook adds one back-projection of each half's particles per iteration and 5-30 s
+                                    # at box 240-256 (RTX PRO 4000).
     ref_denmod_from_a: float = 6.0  # ... once the refinement is finer than this (A)
     ref_denmod_strength: float = 1.0     # ... the reference moved this far from the input map to the modified one (0-1)
     marginalize: int = 0           # each particle inserted at its this many best local poses, weighted by their posterior
@@ -177,14 +176,12 @@ class RefineCore:
                                           # from 4 A it stayed at 12 A^2 with the same map (0.5576 vs 0.5578, fit with pooled halves)
     wiener: float = 0.0             # > 0: half maps regularised by the FSC (Wiener / MAP, the tau2 term of Scheres
                                     # 2012a with this fudge factor, 1 = as published); 0: a fixed small regulariser
-    regulariser: str = "fixed"      # how the half maps are solved: "fixed" (2 % of each shell's mean weight) or
-                                    # "sampling" - the Wiener regulariser measured from the two halves, right under
-                                    # uneven Fourier sampling (preferred orientation; abinitio.sampling_wiener).
-                                    # Synthetic, true poses, 85-97 % of views within 20 deg of one: real-space cc to
-                                    # the truth 0.66-0.77 -> 0.76-0.81, median cone FSC 0.5 6.8-9.6 -> 4.6-8.5 A;
-                                    # uniform views the same (cc 0.859 -> 0.866). Real beta-gal 4,452 (D2, even
-                                    # views) with the High resolution preset, map-model 3.5-2.8 A: 0.558 -> 0.423,
-                                    # 2.97 -> 3.14 A: not the same maps on real data
+    regulariser: str = "fixed"      # how the half maps are solved: "fixed" (2 % of each shell's mean weight), the only
+                                    # one: "sampling" (a Wiener term measured from both halves' voxels, which reached the
+                                    # alignment references) was removed - refused at make; an older job with it runs
+                                    # "fixed" with a note (jobspec.RETIRED_VALUES). Measured before: synthetic preferred
+                                    # views cc to the truth 0.66-0.77 -> 0.76-0.81, the in-house set no different, real
+                                    # beta-gal 4,452 (even views, High resolution) map-model 0.558 -> 0.423
     pad: int = 0                    # padding of the 3D spectra: 0 automatic (2 if it fits the GPU, else 1), 1 or 2
     pose_fine: int = 1              # EXPERIMENTAL: the local search
     #                                 grid subdivided this many times inside the same bounds (rotations step / n apart,
@@ -352,6 +349,7 @@ def _rows():
                                                                          c.get("log", print))),
         ("ref_prior", ("ref_denmod", "ref_denmod_from_a", "ref_denmod_strength"),
          lambda s, c: J._ref_denmod_prior(s, c.get("log", print))),
+        ("noise_keys", ("ref_denmod",), lambda s, c: noise_keys(s, c)),
         ("marginalize", ("marginalize", "insertion"), lambda s, c: iv(s, "marginalize")),
         ("noise_model", ("noise_model",), lambda s, c: s.noise_model),
         ("noise_start", ("noise_start",), lambda s, c: s.noise_start),
@@ -379,6 +377,19 @@ DRIVER_FIELDS = ("res_start_a", "max_res_a", "diameter_a", "mask", "ewald", "sha
 def engine_fields() -> dict:
     """{core field: the engine argument made from it} (the fields engine_args reads)."""
     return {f: a for a, fs, _ in _rows() for f in fs}
+
+
+def noise_keys(s, ctx):
+    """refine_particles(noise_keys=): each row's physical particle (its uid in the source; the rows of symmetry copies,
+    also those with images of their own, share it) - ref_denmod's noise groups split particles, never copies. None
+    without ref_denmod or a source with uids (then the rows' image indices)."""
+    import numpy as np
+    import torch
+    src, img = ctx.get("src"), ctx.get("img")
+    parts_ = getattr(src, "parts", None)
+    if not getattr(s, "ref_denmod", False) or img is None or parts_ is None or "celUid" not in parts_:
+        return None
+    return torch.as_tensor(parts_["celUid"].to_numpy(np.int64)[np.asarray(img, np.int64)])
 
 
 def engine_args(s, **ctx) -> dict:

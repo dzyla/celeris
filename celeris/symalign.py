@@ -104,8 +104,7 @@ def _best_axis(v, mask, ang, axes, seed=0) -> tuple[torch.Tensor, float]:
 
 
 def applied_sym(project, job, default: str = "C1") -> str:
-    """The point group a job's maps and poses have: its summary's sym (a Refine3D whose symmetry_check fell back to C1
-    records C1 there, its setting keeps the group asked for), else its sym setting, else default."""
+    """The point group of the maps and poses, including any requested relaxation, else the setting or default."""
     try:
         sm = project.summary_of(job) or {}
     except Exception:       # noqa: BLE001 - a job without a summary: its setting
@@ -124,8 +123,10 @@ def parse(sym: str) -> tuple[str, int]:
 
 
 def sym_frame(vol, apix: float, sym: str, res_a: float = 12.0, nb: int = 72, n_axes: int = 2500,
-              log=print) -> tuple[torch.Tensor, dict]:
-    """R (3, 3), columns = the map's directions of the symmetry frame's x, y, z axes; info with the scores."""
+              log=print, weak_d1_spin: bool = False) -> tuple[torch.Tensor, dict]:
+    """R (3, 3), columns = the map's directions of the symmetry frame's x, y, z axes; info with the scores.
+    weak_d1_spin: a D1 2-fold that fails its control is put on x by the shortest turn (only the Refine3D retry that
+    imposes the group in a weak frame asks for it; every other caller turns as before)."""
     kind, n = parse(sym)
     dev = gpu.default()
     vt = torch.as_tensor(np.asarray(vol) if not torch.is_tensor(vol) else vol, dtype=torch.float32).to(dev)
@@ -141,15 +142,17 @@ def sym_frame(vol, apix: float, sym: str, res_a: float = 12.0, nb: int = 72, n_a
         return torch.eye(3), dict(info, scores={})
     v, mask = _prep(vt, apix, res_a, nb)
     axes = _fib(n_axes, dev)
+    info["scores"] = {}
+    raw = {}                                        # full precision for holds, rounded scores for display
     if n > 1:
         z, sc = _best_axis(v, mask, 2 * math.pi / n, axes)
-    else:                                                # D1: the 2-fold is the only axis; put it on x below
-        z, sc = torch.tensor([0.0, 0.0, 1.0], device=dev), float("nan")
-    ca = CONTROL_FRAC * 2 * math.pi / n
-    ctrl = float(_scores(v, mask, _rotmat(z[None], ca))[0]) if n > 1 else float("nan")
-    info["scores"] = {f"C{n} about its axis": round(sc, 3),
-                      f"control: {math.degrees(ca):.0f} deg about it": round(ctrl, 3)}
-    raw = dict(n_fold=sc, control=ctrl)              # (full precision: holds compares these; scores are for reading)
+        ca = CONTROL_FRAC * 2 * math.pi / n
+        ctrl = float(_scores(v, mask, _rotmat(z[None], ca))[0])
+        info["scores"] = {f"C{n} about its axis": round(sc, 3),
+                          f"control: {math.degrees(ca):.0f} deg about it": round(ctrl, 3)}
+        raw.update(n_fold=sc, control=ctrl)
+    else:                                            # D1 has only the x twofold
+        z = torch.tensor([0.0, 0.0, 1.0], device=dev)
     # x: a 2-fold perpendicular to z (Dn), else any perpendicular direction
     u = torch.linalg.svd(z[None].cpu())[2][1:].to(dev)
     th = torch.linspace(0, math.pi, 361, device=dev)[:-1]
@@ -169,13 +172,15 @@ def sym_frame(vol, apix: float, sym: str, res_a: float = 12.0, nb: int = 72, n_a
                 ss = _scores(v, mask, _rotmat(pp, math.pi))
                 if float(ss.max()) >= s2:
                     x, s2, t0 = pp[int(ss.argmax())], float(ss.max()), tt[int(ss.argmax())]
-        if n == 1:                                   # D1: no n-fold - the control is the C2 one, a turn by
-            med = float(_scores(v, mask, _rotmat(x[None], CONTROL_FRAC * math.pi))[0])   # CONTROL_FRAC x 180 deg
+        if n == 1:                                   # D1 uses the C2 control about x
+            control = float(_scores(v, mask, _rotmat(x[None], CONTROL_FRAC * math.pi))[0])
+            info["scores"].update({"2-fold": round(s2, 3), "control: 75 deg about it": round(control, 3)})
+            raw.update(two_fold=s2, two_fold_control=control)
         else:
             med = float(_scores(v, mask, _rotmat(perp[::8], math.pi)).median())
-        info["scores"]["2-fold perpendicular"] = round(s2, 3)
-        info["scores"]["2-fold perpendicular, median over directions"] = round(med, 3)
-        raw.update(two_fold=s2, two_fold_median=med)
+            info["scores"]["2-fold perpendicular"] = round(s2, 3)
+            info["scores"]["2-fold perpendicular, median over directions"] = round(med, 3)
+            raw.update(two_fold=s2, two_fold_median=med)
     else:
         # Cn fixes only the axis: x = the box's x turned by the smallest rotation taking the box z onto the axis, so a
         # map whose axis is already on z keeps its frame (R = I). An arbitrary perpendicular (SVD) turned such maps by
@@ -184,7 +189,12 @@ def sym_frame(vol, apix: float, sym: str, res_a: float = 12.0, nb: int = 72, n_a
     x = x - (x @ z) * z
     x = x / x.norm()
     y = torch.linalg.cross(z, x)
-    R = _closest_frame(torch.stack([x, y, z], 1).cpu(), kind, n)
+    R = torch.stack([x, y, z], 1).cpu()
+    if weak_d1_spin and kind == "D" and n == 1 and not _beats(s2, control):
+        # Only a weak D1 candidate gets the free spin of a cyclic axis (exchange x and z).
+        R = _closest_frame(R.flip((0, 1)), "C", 2).flip((0, 1))
+    else:
+        R = _closest_frame(R, kind, n)
     ops = _ops(sym).to(dev)
     s_new = float(_scores(_rotated(v, R.to(dev)), mask, ops[1:]).mean()) if len(ops) > 1 else 1.0
     s_box = float(_scores(v, mask, ops[1:]).mean()) if len(ops) > 1 else 1.0
@@ -197,12 +207,16 @@ def sym_frame(vol, apix: float, sym: str, res_a: float = 12.0, nb: int = 72, n_a
     z = R[:, 2].to(dev)
     info["rotation"] = [[round(float(a), 6) for a in row] for row in R.tolist()]
     info["rotation_deg"] = round(_angle(R), 2)
-    if info["kept_frame"]:
+    if info["kept_frame"] and not holds(info):
+        log(f"[sym] {sym.upper()} operator means in the box {s_box:.3f}, in the candidate {s_new:.3f}. "
+            f"The improvement did not exceed {KEEP_TOL:g}. Kept the box frame.")
+    elif info["kept_frame"]:
         log(f"[sym] the map is in a {sym.upper()} frame already (operators about the box axes {s_box:.3f}, about the "
             f"axes found {s_new:.3f}): kept, no rotation")
     tilt = math.degrees(math.acos(min(1.0, abs(float(z[2])))))
     info["axis_from_box_z_deg"] = round(tilt, 2)
-    log(f"[sym] {sym.upper()} frame: n-fold axis {tilt:.1f} deg from the box z axis; " +
+    axis = "2-fold on x" if n == 1 else f"n-fold axis {tilt:.1f} deg from the box z axis"
+    log(f"[sym] {sym.upper()} frame: {axis}; " +
         ", ".join(f"{k} {v_}" for k, v_ in info["scores"].items()))
     return R, info
 
@@ -258,20 +272,52 @@ def _raw(info: dict) -> dict:
     if r:
         return r
     sc = info.get("scores") or {}                    # (a record without the full-precision scores: the rounded ones)
+    if "2-fold" in sc:
+        return dict(two_fold=sc["2-fold"], two_fold_control=sc.get("control: 75 deg about it"))
     return dict(n_fold=next((v for k, v in sc.items() if k.endswith("about its axis")), None),
                 control=next((v for k, v in sc.items() if k.startswith("control:")), None),
                 two_fold=sc.get("2-fold perpendicular"),
                 two_fold_median=sc.get("2-fold perpendicular, median over directions"))
 
 
+def axis_scores(info: dict) -> str:
+    """Report the same comparisons for the frame check and the job warning. D1 has only the 2-fold."""
+    r = _raw(info)
+    parts = []
+    for label, key, control, desc in (("primary axis", "n_fold", "control", "control"),
+                                      ("perpendicular 2-fold", "two_fold", "two_fold_median", "median"),
+                                      ("2-fold", "two_fold", "two_fold_control", "75 deg control")):
+        a, c = r.get(key), r.get(control)
+        if a is None or c is None or not math.isfinite(a) or not math.isfinite(c):
+            continue
+        cutoff = c + GATE_MARGIN * (1 - c)
+        failed = not _beats(a, c)
+        close = failed and round(a, 3) == round(cutoff, 3)
+        part = f"The {label} scored {a if close else round(a, 3)} against a {desc} of {round(c, 3)}"
+        if failed:
+            part += f", below the required {cutoff if close else round(cutoff, 3)}"
+        parts.append(part)
+    return ". ".join(parts)
+
+
+def frame_warning(info: dict, sym: str, after_c1: bool = False) -> str:
+    """A weak frame calls for checking the start, never for changing the group."""
+    group = sym.upper()
+    when = "after two C1 iterations" if after_c1 else "on the C1 intermediate"
+    target = "" if after_c1 else " for this trial"
+    return (f"{group} frame check {when}. {axis_scores(info)}. "
+            f"{group} was imposed in the selected frame{target}. "
+            "Compare with another ab initio start or refine in C1.")
+
+
 def failed_axes(info: dict) -> list[str]:
-    """The axes of a sym_frame record that do not hold: "n-fold" (against its control, the same axis at half the
-    angle) and, for Dn, "2-fold" (against the median perpendicular direction)."""
+    """The axes of a sym_frame record that do not hold: "n-fold" (against its control, the same axis at CONTROL_FRAC
+    of the angle) and, for Dn, "2-fold" (against the median perpendicular direction)."""
     r = _raw(info)
     out = []
     if not _beats(r.get("n_fold"), r.get("control")):
         out.append("n-fold")
-    if not _beats(r.get("two_fold"), r.get("two_fold_median")):
+    if not _beats(r.get("two_fold"), r.get("two_fold_control", r.get("two_fold_median"))):
         out.append("2-fold")
     return out
 
@@ -283,6 +329,71 @@ def holds(info: dict) -> bool:
     and loses the 2-fold: T20S class maps 0.45 - 0.72 against medians 0.44 - 0.64, where good frames scored
     0.82 - 0.90 against 0.69 - 0.74."""
     return not failed_axes(info)
+
+
+def weak_frame(summary):
+    """The symmetry_frame record of a refinement whose retry after two C1 iterations still failed its check and that
+    imposed the requested group in that frame anyway (or such a record it inherited: inherited_symmetry_frame), else
+    None. Jobs before this imposed C1 there (applied "C1"): None. A fresh search of its own supersedes an inherited
+    one. Every start whose check passed (first pass or retry) gives None, so callers keep the code path they had."""
+    f = (summary or {}).get("symmetry_frame") or (summary or {}).get("inherited_symmetry_frame") or {}
+    if f.get("applied") != "C1" and ((f.get("after_c1") or {}).get("holds") is False or f.get("warning")):
+        return f
+    return None
+
+
+def initial_frame_warning(summary) -> str | None:
+    """An InitialModel's weak-frame warning (sgd3d._symmetric_start: starts.frame_warning, or that of the particle
+    start its start_check chose), else None."""
+    sm = summary or {}
+    check = sm.get("start_check") or {}
+    starts = sm.get("starts") or (check.get("starts") if check.get("chosen") == "particles" else None) or {}
+    return starts.get("frame_warning") or None
+
+
+def frame_warning_of(summary) -> str | None:
+    """The weak-frame warning a job's summary carries, for display (the Live session's card): its own or inherited
+    weak record's (weak_frame), an InitialModel start's carried into a refinement (initial_model_frame), or an
+    InitialModel's own (initial_frame_warning); None for every other job."""
+    sm = summary or {}
+    if f := weak_frame(sm):
+        w = f.get("warning")
+        if w and not sm.get("symmetry_frame") and f.get("source_job"):
+            w = f"From {f['source_job']}. {w}"
+        return w or None
+    if (im := sm.get("initial_model_frame")) and im.get("warning"):
+        return f"From {im['source_job']}. {im['warning']}" if im.get("source_job") else im["warning"]
+    return initial_frame_warning(sm)
+
+
+def weak_moves(summary) -> list:
+    """[(centre shift (x, y, z) A, rotation or None), ...]: what a refinement with a weak frame (weak_frame, its own
+    symmetry_frame only - never an inherited one) did to its start map, mask and poses: both centre shifts (first pass
+    and retry: both precede the turn), the retry's turn, then a requested relaxation's turn. [] for any other job."""
+    f = (summary or {}).get("symmetry_frame")
+    if not f or not weak_frame(summary):
+        return []
+    shift = sum((np.asarray((p.get("centre") or {}).get("applied_a", [0, 0, 0]), np.float64)
+                 for p in (f, f.get("after_c1") or {})))
+    turn = None if f.get("kept_frame") else f.get("rotation")
+    moves = [(shift.tolist(), turn)] if np.any(shift) or turn is not None else []
+    if relaxed := (summary.get("sym_relax") or {}).get("frame"):
+        moves.append(([0.0, 0.0, 0.0], np.asarray(relaxed["rotation"]).T.tolist()))
+    return moves
+
+
+def move_volume(v, apix: float, moves) -> torch.Tensor:
+    """v (z, y, x) moved as weak_moves describes, on its own grid at apix: each centre shift (A; a whole number of
+    voxels by a roll as move_to_centre did, a fraction - another grid - by the Fourier shift), then the turn as
+    apply_frame turned the map."""
+    v = torch.as_tensor(v)
+    for centre, turn in moves:
+        c = np.asarray(centre, np.float64) / apix
+        if np.any(np.abs(c) > 1e-6):
+            v = move_to_centre(v, centre, apix)[0] if np.allclose(c, np.round(c), atol=1e-2) else _fshift(v, -c)
+        if turn is not None:
+            v = apply_frame(v, torch.eye(3)[None], torch.as_tensor(turn, dtype=torch.float32))[0]
+    return v
 
 
 def _fshift(v: torch.Tensor, d_xyz) -> torch.Tensor:

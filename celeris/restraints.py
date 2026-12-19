@@ -14,7 +14,8 @@ residues, DNA nucleotides, sugars and ligands (scripts/build_restraints.py), and
     bonds (d - d0)^2 / s^2     angles (a - a0)^2 / s^2 (true angle, degrees)     torsions, wrapped to the period
     chirality (V - V0)^2 / 0.2^2, V0 from the ideal bonds and angles; "both" centres |V|     planes: smallest eigenvalue / s^2
 
-A residue with no library entry (a ligand) is restrained to its own input geometry: bonds found by distance, 1-3 distances,
+A residue with no library entry (a ligand) takes the ideal geometry of its PDB Chemical Component Dictionary entry when its
+atom names match it; otherwise it is restrained to its own input geometry: bonds found by distance, 1-3 distances,
 chiral volumes (reported in `self_restrained`): never dropped. Waters and ions are tethered to their input positions.
 Hydrogens are never read from the model: `ride(x)` places them from their heavy atoms by connectivity, differentiably, so
 that nonbonded energy and the clash count see the atoms MolProbity's Reduce would add. Rotatable OH / SH / NH3 hydrogens and His

@@ -46,8 +46,10 @@ as the `index` input) join that search. The job proposes; the user chooses one c
 the job is the `helix` input of a helical refinement. With a map searched and nothing chosen, the job holds the map
 search's best family. Helical work is experimental in Celeris.
 
-The job replaces three earlier job types, one per method: HelicalIndex, HelicalScan and HelicalSearch. Each method
-here runs the same code with the same settings as its earlier type, so the numbers on their pages hold for this job.
+Each method also exists as a job type of its own, HelicalIndex, HelicalScan and HelicalSearch; these are not offered
+in the New job list (their jobs open, rerun and copy, and the Python API and MCP still make them). Each method here
+runs the same code with the same settings as its own job type, so the numbers on their pages hold for this job. One
+default differs: the shared rise window reaches 30 Å, where HelicalScan alone stops at 20 Å.
 
 ## The idea in simple terms
 
@@ -118,7 +120,7 @@ averages) is reported as a warning and the others stand.
 | `scan` | auto | Scan the class averages: auto, on, off. |
 | `map_layer_lines`, `map_search` | on, on | Index the map's layer lines; search the map. |
 | `index_candidates` | 6 | Layer-line candidates of the segments and of the `index` input that join the map search (each in both hands). |
-| `then_refine` | off | Queue the helical refinement after a map search: fine, coarse first, lattice or automatic. |
+| `then_refine` | off | Queue the helical refinement after a map search: fine, coarse_first, lattice or auto ([[helicalsearch]] says what each does). |
 
 The other settings are those of the three methods, with the same meaning: `res_a`, `consensus`, `coarse_res_a`,
 `azimuths`, `azimuth_groups` ([[helicalindex]]); `scan_res_a` (the scan's `res_a`), `max_classes`, `n_keep`,

@@ -239,24 +239,45 @@ an upper bound on the sample's thickness from where its Thon rings fade: the sam
 page [Motion correction and CTF](/docs/wiki/motionctf)). For EER movies, `eer_grouping` sets
 the number of hardware frames per fraction (default 40).
 
-Data taken with a phase plate (Volta) need `phase_plate` *fit*: the phase shift, which drifts from micrograph to
-micrograph (30-120° over a session is common), is then fitted on every micrograph together with its defocus and
-astigmatism (searched between `phase_min_deg` and `phase_max_deg`, default 0-180°; the range is at most 180° wide,
-since a shift and that shift plus 180° give the same Thon rings with opposite contrast), shown on the micrograph panel
-(median phase shift, the 1D fit's header) and given to every particle extracted from the micrograph (column
-`phase_shift`, written as rlnPhaseShift), so 2D and 3D jobs, CTF refinement and exports use it. Without it the rings of
-a phase-plate spectrum sit a fraction of a period away from any CTF without a phase shift, and most fits fail. On 40
+New MotionCtf jobs use `phase_shift` *auto*. A fit requires explicit phase-plate use in the movie's
+EPU XML or SerialEM MDOC, or a positive `rlnPhaseShift` in RELION STAR or `ctf/phase_shift_rad` in
+cryoSPARC CS. For a table beside the movie, use the movie stem or full filename followed by `.star`
+or `.cs`. A named row must match the movie filename. An unnamed table must contain a single row.
+If both tables supply a shift, the values must agree after conversion to degrees; a table without a phase column or
+without a row for the movie states nothing.
+Comments, names, parked positions and an enable flag alone do not count. Missing, malformed or
+conflicting evidence leaves the phase at zero: Celeris does not infer a phase plate from the micrographs, the user
+states it. The Stats JSON field `"phase_shift_source"` identifies
+the source or conflict. An import with a supplied CTF keeps its measured values.
+Choose *fit* for known phase-plate data with incomplete
+metadata. A phase-plate suggestion after a failed fit leaves the shift at zero. Older jobs retain their stored choice,
+with zero shift when no choice was stored.
+
+A Volta plate's phase shift can drift from 30° to 120° during a session. MotionCtf fits the shift together
+with defocus and astigmatism. The search runs from `phase_min_deg` to `phase_max_deg` (default 0–180°).
+Both bounds must lie within 0–180° because adding 180° gives the same Thon rings with opposite contrast.
+A phase fit whose rings hold in fewer than six windows against decoys (close to focus) is fitted again with the band
+extended to 3 Å or 2.2 pixels, whichever is coarser (whatever the band's set end; no second fit when that is not finer
+than the band's end), and replaced when that fit holds more windows and passes every check; the micrograph's CTF plot
+names the band end.
+A fit within 10° of 0° or 180° triggers a warning and a fresh zero-shift fit. This includes the
+endpoints of the margin, even for a narrower search.
+The micrograph panel plots the shift and accepts limits in degrees. Extract gives every particle its
+micrograph's `phase_shift` for 2D and 3D jobs and CTF refinement. Export writes `rlnPhaseShift` in degrees
+or `ctf/phase_shift_rad` in radians.
+
+Ignoring the shift displaces the predicted rings by a fraction of a period. On 40
 simulated micrographs (0.3-1.5 µm defocus, shifts of 0-120°, Cs 0.01 and 2.7 mm) none failed, the defocus came out
-within 22 Å and the phase within 2.3°; without `phase_plate` 23 of the 32 with a shift failed and the other 9 were
-280-1,130 Å off. A job whose CTF fits fail where a phase shift would fit
+within 22 Å and the phase within 2.3°. With the shift fixed at zero, 23 of the 32 with a shift failed and the other 9 were
+280-1,130 Å off. A job with phase fitting off whose CTF fits fail where a phase shift would fit
 them says so in its summary and suggests a CTF refit with `phase_plate` *fit*. The fit takes longer: on an RTX PRO
 4000, 1.2 s per simulated micrograph and 3.2 s per EMPIAR-10269 micrograph (median), against 0.1-0.5 s without it. On
-the 235 Volta phase-plate micrographs of EMPIAR-10269 on the same card, 29 fits failed (3 of them at a bound of the
-search) and the fits that held reached 3.68 Å (median). A fit that runs into the end of a range narrower than 180° is
-marked failed, and the full 0-180° range folds a step past 180° back to 0°: a fit held at 180° would pass with the
-CTF's sign flipped (inverted contrast after correction). Without the fold 21 fits failed, but 10 of the fits that held
-sat at 180°. Without a phase shift (RTX 5090), 126 fits failed at amplitude contrast 0.7 and 80 at 0.95, and the fits
-that held reached 5.27 Å.
+the 235 Volta phase-plate micrographs of EMPIAR-10269, 17 fits failed and the fits that held reached 3.60 Å (median;
+the wiki page [Phase contrast](/docs/wiki/phase-contrast) compares them with CTFFIND and the deposited values). A fit
+that runs into the end of a range narrower than 180° is marked failed, and the full 0-180° range folds a step past 180°
+back to 0°: a fit held at 180° would pass with the CTF's sign flipped (inverted contrast after correction); without the
+fold, 10 of the fits that held sat at 180°. Without a phase shift (RTX 5090), 126 fits failed at amplitude contrast
+0.7 and 80 at 0.95, and the fits that held reached 5.27 Å.
 
 When the movies are on a spinning hard disk, the job reads them one at a time, each file whole, and the decoding
 processes work on the data in memory (`movie_read`, default automatic). On a single hard disk with 227 MB TIFF movies
@@ -587,7 +608,11 @@ picks on five or ten micrographs, including the worst by CTF fit, before extract
     picks, the page asks whether to apply the threshold to this job (that Extract job keeps its particles, and
     micrographs extracted later use the new picks) or to create a new Pick job.
   - The region filter (`region_filter`, on; `region_min`) excludes picks on non-pickable areas: support film, thick
-    ice, edges and contamination. Tick *Show regions* on the page to display the region map and adjust the limit.
+    ice, ice crystals and other contamination, edges, and the carbon beyond the edge of a hole. Tick *Show regions* on
+    the page to display the region map and adjust the limit; a limit of 0 switches the filter off without picking
+    again. Crystals, contamination and edges are recognised by a network trained on hand-drawn masks
+    ([how it was trained and tested](https://github.com/dzyla/celeris/blob/main/docs/training.md#junk-network-junknetpt)). For a sample that adsorbs to the carbon
+    film, tick `pick_on_carbon` (**Keep picks on carbon**).
   - Membranes (`membrane`, off): for proteins on membrane vesicles. The job traces the
     lipid bilayers in each micrograph (a two-line matched filter for the two head-group layers, `membrane_bilayer_a`
     apart, 37 Å by default; curves followed by orientation voting; threshold from phase-randomised copies of the
@@ -650,7 +675,11 @@ picks on five or ten micrographs, including the worst by CTF fit, before extract
     micrographs as they are made and ends after that job; a stopped or failed one resumes as the same job, keeping the
     micrographs it has picked and its trained network.
 - **Pick by hand, then train** (`ManualPick`): pick a few micrographs by hand. Templates are derived from these picks,
-  the user checks the resulting suggestions, and every micrograph is then picked.
+  the user checks the resulting suggestions, and every micrograph is then picked. Removing wrong suggestions is worth
+  the time: they set the score threshold and teach the picker what is not a particle. Check a micrograph completely
+  (remove the wrong suggestions and add the missed particles), since the threshold follows the proportion of both.
+  The red zones on the micrograph are left out: dense regions, the carbon beyond a hole edge and the junk found by the
+  pickers' junk network (*Junk found by the network*; switch it off for a sample that adsorbs to the carbon film).
 - **High-resolution template matching** (`TemplateMatch`; [wiki](/docs/wiki/templatematch)) matches projections of a 3D map over all orientations and
   several defocus planes, and keeps picks at a z threshold set for ~1 false positive per micrograph or, as an option,
   at a false-discovery rate measured against decoys (below). Each pick has a 3D pose and a
@@ -909,7 +938,13 @@ view. Opposite views are mirror images of each other and remain separate classes
 ## Ab initio 3D
 
 **Ab initio 3D** (`InitialModel`; [wiki](/docs/wiki/initialmodel)) makes a first map without a reference. It starts from
-the last Select job (or a Class2D job) and uses its particles. By default (`start` auto) the map grows from the
+the last Select job (or a Class2D job) and uses its particles. Any other particle job can be chosen as well: an
+extraction, a selection, a refinement, a 3D classification or one of its classes, and so on. The job then takes that
+job's particles and does not use their poses. Symmetry copies of poses (a symmetry expansion and the jobs made on it)
+give each particle once. Images that are several copies of one particle (an expanded particle subtraction holding
+more than one copy of a particle, a reverted subtraction keeping every copy, sub-particles) are refused: an ab initio
+map needs each particle once, so choose the particles they came from. A subtraction holding one copy of each particle
+(one class of an expanded classification) is taken. By default (`start` auto) the map grows from the
 particles themselves, from three random starts (`sgd_starts` 3, `sgd_rounds` 80, `sgd_res_end_a` 10): each round
 aligns a batch of particles to the current map and updates the map from them, at a resolution that rises from about
 25 Å to 10 Å. In C1 the starts are compared with each other after alignment, a start that agrees with the others less
@@ -924,9 +959,13 @@ from the class averages instead. This is faster on large stacks, and at very low
 can show the fold when single particles do not.
 
 The symmetry (`sym`) is set by the user and is never applied unless the user states it (beta-gal with D2 took 32 s,
-INX-6 with C8 266 s). With a cyclic symmetry above C1, the first stage still runs in C1. When that C1 map does not show
-the stated symmetry (*Symmetry fallback*, `sgd_sym_fallback`, on), the job also grows a map with the symmetry imposed
-from the first round on a finer schedule, and held-out particles choose between the two maps. On CALHM1 (EMPIAR-10444,
+INX-6 with C8 266 s). For cyclic and dihedral groups the particle start first runs in C1. If the axes score poorly
+against their controls, the job warns you in the log and summary. The scores describe the C1 intermediate.
+The job continues that trial with your symmetry imposed in the selected frame.
+For cyclic groups above C1, when the C1 map shows little evidence of the stated symmetry
+(*Symmetry fallback*, `sgd_sym_fallback`, on), the job also grows a map with the symmetry imposed
+from the first round on a finer schedule. Held-out particles choose between the maps, and the warning names
+the winning start. On CALHM1 (EMPIAR-10444,
 C8, mostly top views) the C1 stage gave a featureless shell in every run; with the fallback the fold was right in three
 of three runs, at about 2.5 times the ab initio time. Where the C1 map already shows the symmetry (haemagglutinin,
 EMPIAR-10097, C3) nothing changes; on INX-6 (C8) the fallback ran and the refined maps were as good as without it.
@@ -1122,8 +1161,7 @@ Each added step gained or tied on every data set. A local search grid twice as f
 (0.592 → 0.615 with High resolution, 0.635 → 0.646 with Membrane or flexible), lowered HCN1 and took 1.5–2.8 times as
 long: it is not a preset (`pose_fine` 2 on Membrane or flexible, if you test it). **Thick particle, Ewald correction
 (experimental)** is High resolution with `ewald` both and without the soft final iteration (the two are not
-combined). The sampling-aware regulariser (`regulariser` sampling) is not a preset: added to High resolution it
-lowered beta-gal from 0.558 to 0.423 (2.97 → 3.14 Å), and it has helped only simulated preferred-orientation sets. A
+combined). A
 comparison of the presets with cryoSPARC's non-uniform refinement on the same particles is in
 [the benchmark against cryoSPARC](https://github.com/dzyla/celeris/blob/main/docs/benchmark-vs-cryosparc.md).
 
@@ -1258,7 +1296,17 @@ poses. Without poses and without a reference (particles straight from **Extract*
 makes a map ab initio from `start_particles` particles chosen at random, as **Ab initio 3D** does from particles, and
 then every particle searches all orientations against it. The hand of that map is arbitrary. A noisy stack can give a
 wrong start map: 2D classes and an **Ab initio 3D** job remain the safer route. If the symmetry differs from that of the poses' job, the map and poses are first rotated onto the axes of the
-new point group (`align_symmetry`). With `search_new`, particles added since the poses' job first search all
+new point group (`align_symmetry`). With `symmetry_check` on, the job centres the start map and checks the axes.
+If an axis scores poorly against its control, the job runs two iterations in C1 and searches again. It imposes
+your group in the best frame found. If the check still fails, the log and summary identify the weak axis and
+give its score, control and required score. Compare with another ab initio map or refine in C1. Live keeps this
+warning with the round that measured it when later rounds continue from its half maps and shows it on the stage's
+card. A refinement or reconstruction that continues the job in the same group repeats it, also when its reference is
+that job's **Sharpen**, **DensityModify** or **VolumeTools** map or its poses come through a **Polish** job. A
+**3D refinement** that continues an **Ab initio 3D** job in the same group repeats that job's warning when its
+particle start imposed the group in a weak frame. A fixed mask continued with such a job keeps that job's frame.
+
+With `search_new`, particles added since the poses' job first search all
 orientations, while the other particles keep their poses. An **Ab initio 3D** job that started from the particles uses at
 most `max_particles` of them, chosen at random. A **3D refinement** or **Multi-model refinement** given that job as its
 particles turns `search_new` on and takes every particle of the ab initio job's input (exactly that set: a selection of
@@ -1446,12 +1494,16 @@ measured.
 #### Reference improvements
 
 `ref_denmod`: each half set is aligned against its own density-modified half map, while the map and its FSC
-are still computed from the images alone. Map-model mean: beta-gal 0.639 → 0.651, HCN1 0.476 → 0.516, and INX-6
-0.624 → 0.635 in a separate series of runs; with local regularisation on, HCN1 0.588 → 0.609 and CB1 0.525 → 0.560. It adds about
-0.7 s per iteration at a 256-voxel box (on 4,452 beta-gal particles 27 % more time, on 91k CB1 particles 4 %). With
-local regularisation the gains are measured on the unmodified half map and credited with the modification's
-signal-to-noise gain. `ref_denmod_from_a` and `ref_denmod_strength` rarely need changing (weighting by the images'
-FSC, a strength of 0.5 and a start below 4.5 Å were worse on the model).
+are still computed from the images alone. Each half is modified from its own data: its noise is measured from two
+groups of its own particles, at the noise level the two halves' FSC gives for each resolution shell, and how much of the
+modification to use in each shell is estimated from that half alone, so no map is fitted against the other half.
+Against deposited models (mean map-model FSC in the model's mask; the same particles, start and settings with
+`ref_denmod` off and on; three half splits of the same particles, means; pad 2, RTX PRO 4000) it raised the agreement on
+beta-galactosidase (EMPIAR-10204, 4,452 particles, D2) from 0.545 to 0.553 (3.5-2.8 Å, PDB 6CVM) and on HCN1 (39k
+particles, C4) from 0.691 to 0.709 (4.5-3.6 Å, PDB 5U6O); on CB1 (91k particles, C1, 4.5-3.6 Å, PDB 6N4B) the map read
+0.641 with it and 0.608 without it (the runs without it on an RTX PRO 6000 Blackwell, with it on an RTX PRO 4000; the two cards agreed to 0.001 on every arm run on both). Each iteration it adds one back-projection of the particles and the modification (on these sets 30 to 60 %
+more time). With local regularisation the gains are measured on the unmodified half map and credited with the
+modification's own signal-to-noise gain. The earlier `ref_denmod` estimator, which combined each half's modified map with the other half's map, is retired and replaced by the within-half estimator; the other half enters only through the global per-shell FSC. A job made before this estimator says so in its summary when it is run again. `ref_denmod_from_a` and `ref_denmod_strength` rarely need changing.
 
 #### Reconstruction
 
@@ -1725,7 +1777,8 @@ job their half maps came from.
   - Every round's refinement keeps the model settings of the starting refinement: symmetry, mask, local regularisation and the other
     refinement settings. For a filament it keeps every helical setting with the refined rise and twist, and continues
     from the previous map and poses (never from a new cylinder or lattice start). `refine_options` changes these
-    settings for the rounds.
+    settings for the rounds. If a round's symmetry check stays weak and the group is imposed in a new frame, the
+    starting mask follows that round's shifts and rotation, so the FSC compares the same region in every round.
   - A helical start must run with `ctf` or `polish` off, because the reconstruction between the two steps cannot impose
     helical symmetry; enabling both is refused.
   - `scratch` is passed to every stage that reads particle stacks; a `scratch` value in `ctf_options` or
@@ -1774,9 +1827,15 @@ for polishing and +0.013 ± 0.005 for realignment over 3.43-2.75 Å.
 
 - **Local refinement** (`LocalRefine`; [wiki](/docs/wiki/localrefine)) refines a masked region within limits around the input poses (the defaults:
   20°, 10 Å), rotating about the mask centre (*Fulcrum* `fulcrum`; a point can also be picked on the
-  map). The rest of the map is subtracted on the fly (`subtract`). Preset **High resolution** adds pose
-  marginalisation (`marginalize` 4), a per-particle contrast scale (`particle_scale`) and density-modified references
-  of the region (`ref_denmod`, modified within the focus mask). Against deposited models in the refined region (mean
+  map). The rest of the map is subtracted on the fly (`subtract`). By default the region's references are locally
+  regularised (`local_reg`), with the strength of the local regularisation (`local_reg_choose` auto: held-out) chosen
+  in each half set by a tenth of its own particles, left out of its maps while it chooses and put back once each half's
+  choice holds for two iterations. Against deposited models in four regions (HCN1 cytoplasmic domain, CB1 receptor, one half
+  of beta-galactosidase, a ribosome's small subunit) this default raised the mean map-model FSC in the top band by
+  0.034, 0.011, 0.007 and 0.008 over no local regularisation (means of three random half splits), at up to 1.3 times
+  the time. Preset **High resolution**
+  adds pose marginalisation (`marginalize` 4), a per-particle contrast scale (`particle_scale`) and density-modified
+  references of the region (`ref_denmod`, modified within the focus mask), with local regularisation off. Against deposited models in the refined region (mean
   map-model FSC in the top band) it raised the HCN1 cytoplasmic domain from 0.413 to 0.476, the CB1 receptor from 0.434
   to 0.482 and one half of beta-galactosidase from 0.495 to 0.543, at about 1.4 times the time. `insertion` (**How
   particles go into the map**) adds one soft final iteration as in 3D refinement; it is off and not in the presets:

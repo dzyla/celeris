@@ -16,9 +16,9 @@ from test_score_blocks import _case
 
 @pytest.fixture
 def flags():
-    keep = (ab.GLOBAL_KEEP_PROJ, ab.RESCUE_TF32, ab.SCORE_POSES_FUSED)
+    keep = (ab.GLOBAL_KEEP_PROJ, ab.RESCUE_TF32, ab.SCORE_POSES_FUSED, ab.GLOBAL_KEEP_BLOCKS)
     yield
-    ab.GLOBAL_KEEP_PROJ, ab.RESCUE_TF32, ab.SCORE_POSES_FUSED = keep
+    ab.GLOBAL_KEEP_PROJ, ab.RESCUE_TF32, ab.SCORE_POSES_FUSED, ab.GLOBAL_KEEP_BLOCKS = keep
 
 
 @pytest.mark.parametrize("topk,S", [(1, 1), (1, 9), (5, 9)])
@@ -41,6 +41,193 @@ def test_kept_projections_match_chunked_search(flags, topk, S):
     assert torch.allclose(old[2], new[2], rtol=1e-5, atol=1e-5)            # current-pose score
     if S > 1:
         assert torch.allclose(old[3], new[3])                              # and shifts
+
+
+def _blocked_case(monkeypatch, n=13):
+    """A search whose grid does not fit in a quarter of the free memory, cut into several chunks of particles and of
+    orientations (limit_batch capped at 5): the path without kept projections and the blocked one see the same
+    sizes."""
+    from celeris import gpu
+    from celeris.engine import freqs
+    clf, refs, A, t, half = _case(n=n, J=1, b=16)
+    for r in refs:
+        r.projection_layout()
+    fy, fx = freqs(16, "cpu")
+    kr = torch.sqrt(fy[:, None] ** 2 + fx[None, :] ** 2)
+    Fb = int(((kr >= 1) & (kr <= clf.box_a / 8.0)).sum())
+    H = len(ab.global_grid(20.0, None, 0.0, "cpu", refine=True))
+    monkeypatch.setattr(ab, "_free", lambda *a, **k: 4 * Fb * 12 * 23)      # a quarter holds 23 orientations
+    monkeypatch.setattr(gpu, "limit_batch", lambda dev, k, per: max(1, min(int(k), 5)))
+    return clf, refs, A[:, 0], t[:, 0], half, H
+
+
+@pytest.mark.parametrize("topk,S,scaled", [(1, 9, False), (5, 9, False), (5, 1, False), (5, 9, True), (1, 1, True)])
+def test_kept_projections_in_blocks_are_the_chunked_search(flags, monkeypatch, topk, S, scaled):
+    """GLOBAL_KEEP_BLOCKS: the grid's projections kept a block of orientations at a time give exactly the results of
+    the search without kept projections (the same chunks, products and merges in the same order)."""
+    clf, refs, A, t, half, H = _blocked_case(monkeypatch)
+    idx = torch.arange(len(A))
+    g = torch.tensor([-1.5, 0.0, 1.5])
+    shifts = torch.stack(torch.meshgrid(g, g, indexing="xy"), -1).reshape(-1, 2) if S > 1 else None
+    calls = []
+    scan = ab._global_scan_blocks
+    monkeypatch.setattr(ab, "_global_scan_blocks", lambda *a: (calls.append(a[16]), scan(*a))[1])
+    out = {}
+    for blocks in (False, True):
+        ab.GLOBAL_KEEP_BLOCKS = blocks
+        out[blocks] = ab.global_search(clf, idx, A, t, refs, half, 8.0, 20.0, shifts=shifts, topk=topk, scaled=scaled,
+                                       log=lambda *a: None)
+    ab.GLOBAL_KEEP_BLOCKS = True
+    assert calls and calls[0] == 20 and H > 3 * calls[0]          # blocks of 20 (a multiple of the chunk of 5)
+    for a, b in zip(out[False], out[True]):
+        assert torch.equal(a, b)
+
+
+def test_blocked_search_ties_and_out_of_memory(flags, monkeypatch):
+    """Exactly tied scores pick the same candidates as the search without kept projections; out of memory while the
+    blocks are held, the search runs again without them."""
+    clf, refs, A, t, half, H = _blocked_case(monkeypatch)
+    idx = torch.arange(len(A))
+    zero = [torch.zeros_like(r.ft) for r in refs]
+    for r, z in zip(refs, zero):
+        r.ft = z
+    out = {}
+    for blocks in (False, True):
+        ab.GLOBAL_KEEP_BLOCKS = blocks
+        out[blocks] = ab.global_search(clf, idx, A, t, refs, half, 8.0, 20.0, topk=5, scaled=True, log=lambda *a: None)
+    ab.GLOBAL_KEEP_BLOCKS = True
+    assert float(out[True][1].abs().max()) == 0.0
+    for a, b in zip(out[False], out[True]):
+        assert torch.equal(a, b)
+    logs = []
+
+    def oom(*a):
+        raise RuntimeError("CUDA out of memory (test)")
+    monkeypatch.setattr(ab, "_global_scan_blocks", oom)
+    got = ab.global_search(clf, idx, A, t, refs, half, 8.0, 20.0, topk=5, scaled=True, log=logs.append)
+    assert any("without them" in l for l in logs)
+    for a, b in zip(out[False], got):
+        assert torch.equal(a, b)
+
+
+@pytest.mark.parametrize("topk,S", [(1, 9), (5, 9), (5, 1)])
+def test_tf32_search_in_blocks_is_the_whole_kept_grid(flags, monkeypatch, topk, S):
+    """With tf32 (the rescue's search) a grid that does not fit is scanned in blocks as the whole kept grid is (one
+    [Re; Im] GEMM per chunk, TF32 on a GPU): the same candidates and shifts as the whole grid kept, at that precision.
+    On the CPU (no TF32) bit for bit; on a GPU the same candidates, scores to TF32's rounding."""
+    from celeris.engine import freqs
+    clf, refs, A, t, half = _case(n=13, J=1, b=16)
+    for r in refs:
+        r.projection_layout()
+    A, t = A[:, 0], t[:, 0]
+    idx = torch.arange(len(A))
+    g = torch.tensor([-1.5, 0.0, 1.5])
+    shifts = torch.stack(torch.meshgrid(g, g, indexing="xy"), -1).reshape(-1, 2) if S > 1 else None
+    fy, fx = freqs(16, "cpu")
+    kr = torch.sqrt(fy[:, None] ** 2 + fx[None, :] ** 2)
+    Fb = int(((kr >= 1) & (kr <= clf.box_a / 8.0)).sum())
+    H = len(ab.global_grid(20.0, None, 0.0, "cpu", refine=True))
+    monkeypatch.setattr(ab, "GLOBAL_KEEP_HC", 64)
+    ab.GLOBAL_KEEP_PROJ = ab.GLOBAL_KEEP_BLOCKS = True
+    calls = []
+    scan = ab._global_scan_kept_blocks
+    monkeypatch.setattr(ab, "_global_scan_kept_blocks", lambda *a: (calls.append(a[16]), scan(*a))[1])
+    out = {}
+    real_free = ab._free
+    for arm, free in (("whole", None), ("blocks", 4 * Fb * 12 * (H // 3 + 1))):
+        monkeypatch.setattr(ab, "_free", real_free if free is None else (lambda *a, f=free, **k: f))
+        out[arm] = ab.global_search(clf, idx, A, t, refs, half, 8.0, 20.0, shifts=shifts, topk=topk, tf32=True,
+                                    log=lambda *a: None)
+    assert calls and calls[0] % 64 == 0 and calls[0] < H
+    w, bl = out["whole"], out["blocks"]
+    assert torch.equal(w[0], bl[0])                                        # the same orientations
+    if S > 1:
+        assert torch.equal(w[3], bl[3])                                    # and shifts
+    if w[1].device.type == "cpu":
+        assert torch.equal(w[1], bl[1]) and torch.equal(w[2], bl[2])
+    else:
+        assert torch.allclose(w[1], bl[1], rtol=1e-3, atol=1e-3)
+
+
+def test_one_precision_on_every_memory_path(flags, monkeypatch):
+    """With tf32 every path of the search (whole grid kept, kept in blocks, kept in blocks of chunks smaller than the
+    kept path's, without kept projections) runs its cross terms on TF32 and its power terms in float32; without tf32
+    everything in float32. A quarter of the free memory under one of the kept path's chunks shrinks the chunks
+    instead of leaving TF32."""
+    from celeris.engine import freqs
+    clf, refs, A, t, half = _case(n=13, J=1, b=16)
+    for r in refs:
+        r.projection_layout()
+    A, t = A[:, 0], t[:, 0]
+    idx = torch.arange(len(A))
+    g = torch.tensor([-1.5, 0.0, 1.5])
+    shifts = torch.stack(torch.meshgrid(g, g, indexing="xy"), -1).reshape(-1, 2)
+    fy, fx = freqs(16, "cpu")
+    kr = torch.sqrt(fy[:, None] ** 2 + fx[None, :] ** 2)
+    Fb = int(((kr >= 1) & (kr <= clf.box_a / 8.0)).sum())
+    H = len(ab.global_grid(20.0, None, 0.0, "cpu", refine=True))
+    calls, kept = [], []
+    mm = ab._mm
+    monkeypatch.setattr(ab, "_mm", lambda a, b, tf32: (calls.append((a.shape[0], bool(tf32))), mm(a, b, tf32))[1])
+    scan = ab._global_scan_kept_blocks
+    monkeypatch.setattr(ab, "_global_scan_kept_blocks", lambda *a: (kept.append(a[16:18]), scan(*a))[1])
+    real_free = ab._free
+    arms = (("whole", True, None, 8192), ("blocks", True, H // 3 + 1, 64),
+            ("small chunks", True, H // 3 + 1, 100000), ("not kept", False, None, 8192))
+    for name, keep, quarter, khc in arms:
+        ab.GLOBAL_KEEP_PROJ = keep
+        monkeypatch.setattr(ab, "GLOBAL_KEEP_HC", khc)
+        monkeypatch.setattr(ab, "_free", real_free if quarter is None else (lambda *a, q=quarter, **k: 4 * Fb * 12 * q))
+        for tf32 in (True, False):
+            calls.clear()
+            ab.global_search(clf, idx, A, t, refs, half, 8.0, 20.0, shifts=shifts, topk=5, tf32=tf32,
+                             log=lambda *a: None)
+            assert calls, name
+            cross = {f for rows, f in calls if rows > 13}           # (S m rows, m of one half set's 13)
+            power = {f for rows, f in calls if rows <= 13}
+            assert cross == {tf32} and power == {False}, (name, tf32, cross, power)
+    # (blocks and small chunks went through the kept scan in blocks; small chunks with chunks under 64 orientations)
+    assert len(kept) == 2 and kept[1][0] < H and kept[1][1] <= H // 3 + 1
+
+
+def test_search_never_touches_the_process_wide_tf32_switch(flags, monkeypatch):
+    """TF32 is chosen per product (tf32mm.py), never by PyTorch's process-wide switch, which would change other
+    threads' float32 products launched meanwhile: a TF32 search on every memory path leaves it alone."""
+    from celeris import gpu
+    touched = []
+    monkeypatch.setattr(gpu, "set_tf32", lambda on: touched.append(on))
+    clf, refs, A, t, half, H = _blocked_case(monkeypatch)
+    idx = torch.arange(len(A))
+    for keep, blocks in ((True, True), (False, True), (True, False)):
+        ab.GLOBAL_KEEP_PROJ, ab.GLOBAL_KEEP_BLOCKS = keep, blocks
+        ab.global_search(clf, idx, A, t, refs, half, 8.0, 20.0, topk=5, tf32=True, log=lambda *a: None)
+    assert touched == []
+    assert not any(hasattr(ab, n) for n in ("_tf32", "_TF32_LOCK"))
+
+
+def test_blocked_fallback_lets_go_of_the_first_attempt(flags, monkeypatch):
+    """Out of memory with the blocks held: the first attempt's grid is released before the search makes it again."""
+    import gc
+    import weakref
+    clf, refs, A, t, half, H = _blocked_case(monkeypatch)
+    idx = torch.arange(len(A))
+    grids = []
+    grid = ab.global_grid
+
+    def record(*a, **k):
+        if grids:
+            gc.collect()
+            assert grids[0]() is None, "the first attempt's grid is still held"
+        out = grid(*a, **k)
+        grids.append(weakref.ref(out))
+        return out
+    monkeypatch.setattr(ab, "global_grid", record)
+
+    def oom(*a):
+        raise RuntimeError("CUDA out of memory (test)")
+    monkeypatch.setattr(ab, "_global_scan_blocks", oom)
+    ab.global_search(clf, idx, A, t, refs, half, 8.0, 20.0, topk=5, log=lambda *a: None)
+    assert len(grids) == 2
 
 
 def test_fused_poses_match_torch(flags):

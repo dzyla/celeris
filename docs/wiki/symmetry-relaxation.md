@@ -115,6 +115,19 @@ D2, 4,452 particles, 1.24 Å per pixel) the relaxed map scored 0.295 in map-mode
 from the same poses and 0.528 with D2 imposed, and the halves' asymmetric parts correlated 0.001; the job warns when
 that correlation is below 0.1.
 
+**Relaxed classification** (Class3D `relax_sym`, [[class3d]]): the asymmetric state is present in some particles
+only (one partner bound, one subunit changed) and the poses put it at an arbitrary copy, as a refinement with the
+symmetry imposed or a C1 refinement that cannot tell the copies apart leaves them. Each particle is compared with
+every class at each of its symmetry-related poses, and the copy is marginalised: the class's likelihood is the mean of
+its copies' likelihoods, each copy equally likely before the data. The class maps are reconstructed in C1, each
+particle at its most likely copy of its class. The result is one class per particle (which state the particle is in),
+where expansion and focused classification give one class per copy (which subunits are in which state). On simulated
+beta-galactosidase particles (D2, 50,000 particles at the poses of a C1 refinement, an asymmetric state, focus mask and
+subtraction, three seeds) it raised the adjusted Rand index of every case over the plain focused classification, for
+example from 0.64 to 0.75 with 10 % of a subunit absent; [[class3d]] gives every case. Its half-set check is not run,
+because each half set can place a state at another copy. HeteroRefine's focused mode takes `relax_sym` too: each
+local search also covers every copy of the pose, so a class can move a particle to another copy.
+
 **Expansion and local refinement** ([[symexpand]], then [[localrefine]] with a mask of one subunit and `sym` C1): one
 subunit moves relative to the rest, so that a consensus pose cannot fit it in every particle. On rigid particles it
 does not beat the symmetric consensus. One subunit of each of four assemblies, map-model FSC in that subunit's model
@@ -204,7 +217,8 @@ whichever of its $k$ registers (the screw moves by 0 to $k - 1$ subunits) fits i
 tied: their spacing along the filament fixes how their registers follow each other, so a filament takes one
 register pattern (`helical_relax_vote` filament), and each segment is scored against maps made without its
 filament's share of the data (`relax_folds`), which keeps a segment's own noise from holding it in its first
-register.
+register. Each half set keeps its own fitted screw through the relaxed iterations (never the mean of the two), and
+half 2 is moved to half 1's register on the shells coarser than `res_start`.
 
 {{figure symrelax-helical-k2 "A helix whose every second subunit carries an extra feature, seen from the side (a projection across the axis), with its full screw imposed (rise 6 Å, twist 40°: the feature at half its density on every subunit) and with the screw of every second subunit (rise 12 Å, twist 80°: the alternation kept); celeris.helical.symmetrize_helical."}}
 
@@ -258,6 +272,8 @@ The halves' agreement on what breaks the symmetry:
 | `helical_relax_k`, `helical_relax_vote` (Refine3D) | 0, filament | Relax a helix to the screw of every $k$-th subunit after the helical refinement; one register pattern per filament, or per segment. |
 | `relax_folds` (Refine3D) | -1 (auto) | Choose copies (registers) against maps without the particle's share of the data: 4 folds for helical relaxation, off for point groups (no gain measured there). |
 | `relax_to` (Refine3D) | C1 | The subgroup kept in the relaxed maps: C1, or a $C_n$ / $D_n$ of `sym` (e.g. C5 of I for a unique vertex). |
+| `relax_sym` (Class3D) | (none) | Classify with each particle's copy marginalised; class maps in C1 (`sym` C1), one class per particle ([[class3d]]). Not with `sym_expand` or symmetry copies as input. |
+| `relax_sym` (HeteroRefine) | (none) | Every local search also covers each symmetry copy of the pose (focused multi-model refinement, [[class3d]]); the search costs the group's order times as much. |
 | `sym` (SymExpand) | (none) | The group the poses are expanded by ([[symexpand]]). |
 | `align_classes` (Reconstruct) | (none) | The group whose operators turn each class's poses onto the largest class's map (a partner at one of the sites, classified over all of them) before one map is made. |
 | `vectors`, `group`, `local_sym` (SubParticles) | | The parts cut out, the group they are copies under, the symmetry imposed on their map ([[subparticles]]). |

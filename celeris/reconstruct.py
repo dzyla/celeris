@@ -82,12 +82,9 @@ class ReconstructSettings:
                                     # with this fudge; then the map is not FSC-weighted again); 0: Refine3D's fixed
                                     # regulariser and the map weighted by sqrt(2 FSC / (1 + FSC)) - the same maps a
                                     # Refine3D makes at its final poses
-    regulariser: str = "fixed"      # how the half maps are solved: "fixed" (2 % of each shell's mean weight) or
-                                    # "sampling" - the Wiener regulariser measured from the two halves, right under
-                                    # uneven Fourier sampling (preferred orientation; abinitio.sampling_wiener).
-                                    # Synthetic, true poses, 85-97 % of views within 20 deg of one: real-space cc to
-                                    # the truth 0.66-0.77 -> 0.76-0.81, median cone FSC 0.5 6.8-9.6 -> 4.6-8.5 A;
-                                    # uniform views the same (cc 0.859 -> 0.866)
+    regulariser: str = "fixed"      # how the half maps are solved: "fixed" (2 % of each shell's mean weight), the only
+                                    # one: "sampling" (a Wiener term measured from both halves' voxels) was removed -
+                                    # refused at make; an older job with it runs "fixed" (jobspec.RETIRED_VALUES)
     soft_final: int = 0             # 1: after the reconstruction at the poses, one iteration with soft insertion: each
                                     # half set searched locally (soft_step_deg) against its own half map and each
                                     # particle put in at the local poses holding 0.99 of its posterior, weighted
@@ -362,16 +359,12 @@ def backproject(clf, idx: torch.Tensor, A: torch.Tensor, t: torch.Tensor, half: 
 
 def solve_halves(vols, fsc: torch.Tensor | None = None, wiener: float = 0.0, regulariser: str = "fixed", log=None):
     """Solve both half Volumes as refine_particles does: num / (den + 2 % of the shell's mean den), or with fsc and
-    wiener > 0 the Wiener / MAP regulariser from that FSC (abinitio._regularise_solve), or regulariser "sampling"
-    (abinitio.sampling_wiener: measured from both halves). The accumulators stay (a second solve with the FSC of the
-    first)."""
+    wiener > 0 the Wiener / MAP regulariser from that FSC (abinitio._regularise_solve). regulariser: "fixed", the only
+    one (the sampling-aware Wiener term measured from both halves was removed). The accumulators stay (a second solve
+    with the FSC of the first)."""
     from . import abinitio as ab
-    if regulariser == "sampling" and not wiener and ab._both_sampled(vols):
-        sw = ab.sampling_wiener(vols[0], vols[1])
-        if log:
-            log(f"[reconstruct] sampling-aware Wiener: {float(sw[3][1:].mean()):.0%} of the Fourier voxels sampled by "
-                "both halves")
-        return
+    if str(regulariser or "fixed").lower() != "fixed":
+        raise ValueError(f"regulariser {regulariser!r}: only 'fixed'")
     for v in vols:
         ab._regularise_solve(v, 0.02, fsc=fsc if wiener > 0 else None, tau2_fudge=wiener or 1.0)
 
@@ -526,6 +519,7 @@ def _align_classes(project, qj, s, poses, half, per_half: bool, log):
 @logged
 def run_reconstruct(project: Project, job, log=print) -> dict:
     from . import abinitio as ab
+    from .jobs_refine3d import _fixed_mask, _inherit_weak_frame
     from .engine import release_cache
     from .jobs import (MASK_MODES, _posed_particles, _reference_map, _sharpen_job_maps, _write_results, load_mask,
                        map_job, map_to_box,
@@ -655,7 +649,7 @@ def run_reconstruct(project: Project, job, log=print) -> dict:
             cands.append(qj.name)
         for ref_ in cands:
             try:
-                pw_mask = torch.as_tensor(load_mask(project, ref_, b, apix, like=qj)) if rf is None \
+                pw_mask = _fixed_mask(project, ref_, b, apix, qj) if rf is None \
                     else rf.mask(project, ref_)
                 pw_mask_of = str(ref_)
                 break
@@ -679,6 +673,8 @@ def run_reconstruct(project: Project, job, log=print) -> dict:
     sph = ab.sphere_mask(b, diam / 2 / apix, 3.0, dev)
     pdiam = diam                                    # the 2D particle mask's diameter (Ewald expectation)
 
+    mask_moves = []
+
     def make_mask(h1, h2, record=None):
         nonlocal sph, diam
         # the 3D sphere holds the map's density (ab.envelope_diameter), not only the 2D particle mask's diameter
@@ -694,7 +690,8 @@ def run_reconstruct(project: Project, job, log=print) -> dict:
         rec_ = {} if record is None else record
         res_sph_ = resolution_from_fsc(ab.fsc_maps(h1 * sph, h2 * sph), box_a)
         avg_ = (h1 + h2) * 0.5 * sph
-        sm = solvent_mask_arg(project, s.mask, b, apix, [avg_], res_sph_, diam, log=log, like=qj,
+        mask_moves.clear()
+        sm = solvent_mask_arg(project, s.mask, b, apix, [avg_], res_sph_, diam, log=log, like=qj, moves=mask_moves,
                               rf=rf)                 # (a MaskCreate job / .mrc: about the region's centre too)
         if isinstance(sm, str):                      # "auto": from this map, noise from its half maps (Refine3D's)
             try:
@@ -899,6 +896,10 @@ def run_reconstruct(project: Project, job, log=print) -> dict:
         omit_in = None
         release_cache()
         summ["seconds"] = round(time.perf_counter() - t_start, 1)
+    from .jobspec import retired_note
+    if retired_note(job):                       # (a removed setting value: what ran instead)
+        summ["retired_note"] = retired_note(job)
+        log(f"[reconstruct] {summ['retired_note']}")
     if omit is not None:
         summ["omit"] = omit
         if not omit.get("failed"):
@@ -928,6 +929,13 @@ def run_reconstruct(project: Project, job, log=print) -> dict:
     vl.attach(project, job, summ, log=log, resolution_a=float(res), box_a=box_a, qj=qj, pj=pj, src=src, img=img, half=half,
               history=vh, fixed=True, split="random_requested" if half_from == "random" and vh["rule"] == "kept" else None,
               start=vl.start_info(project, kind="no reference"))
+    if mask_moves:                               # (a given mask moved as the poses' weak-frame refinement moved it)
+        summ["mask_transforms"] = mask_moves
+    from .jobs_refine3d import _weak_source
+    from .symalign import applied_sym
+    wj = _weak_source(project, qj)[0]     # (the poses' refinement's weak symmetry check, carried as a warning: qj
+    if wj is not None and applied_sym(project, wj) == sym:   # itself, or the refinement behind a Polish / Reconstruct)
+        _inherit_weak_frame(project, wj, summ)
     project.set_status(job, "finished", summ)
     release_cache()
     return summ

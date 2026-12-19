@@ -354,6 +354,38 @@ def cbeta_deviations(T, x) -> tuple[np.ndarray, np.ndarray]:
     return cb[:, 1], dev
 
 
+# how Leu / Val rotamers are rated (a report's summary rotamer_definition; modelval.compare_reports does not difference
+# reports of two definitions): by the methyl that IUPAC numbering makes the first, whatever its name in the file
+ROTAMER_DEFINITION = "iupac-methyl-v1"
+
+
+def validation_tensors(tt, xyz):
+    """A copy of restraints.Tensors `tt` (any device) whose Leu chi2 / Val chi1 end at the IUPAC first methyl at
+    coordinates xyz (numpy): the rotamer rating every report shows (ModelValidate, the editor's Checks and rotamer
+    options, markers, RefineModel's geometry summaries). The topology and `tt` (the refinement's restraints) are not
+    changed."""
+    import copy
+    import torch
+    from . import restraints as rs
+    T = tt.T
+    tt = copy.copy(tt)
+    tt.chi = tt.chi.copy()
+    # IUPAC branch 1 gives a negative signed volume (parent, methyl 1, methyl 2
+    # about the branch point). The CPU indices can share storage with the topology, so work on a copy.
+    for name, other in (("LEU", "CD2"), ("VAL", "CG2")):
+        if name not in tt.chi or name in rs.user_monomers():
+            continue
+        res, rows = T.chi[name]
+        parent, center, first = rows[:, -1, 1:].T
+        second = np.array([T.res_atoms[i].get(other, j) for i, j in zip(res, first)])
+        a, b, c = (xyz[idx] - xyz[center] for idx in (parent, first, second))
+        flip = ((np.cross(a, b) * c).sum(1) > 0) & (T.el[first] == "C") & (T.el[second] == "C")
+        indices = rows.copy()
+        indices[flip, -1, -1] = second[flip]
+        tt.chi[name] = (torch.from_numpy(indices).to(tt.chi[name][0].device), *tt.chi[name][1:])
+    return tt
+
+
 def side_chains(m, r=None) -> dict:
     """Rotamers and C-beta positions of the protein residues: per residue the Top8000 rotamer percentile of its chi
     angles (restraints.rotamer_values: the grids RefineModel restrains against; NaN without one) and the C-beta's
@@ -371,8 +403,8 @@ def side_chains(m, r=None) -> dict:
     tm = T.model
     key_of = lambda a: f"{tm.chain[a]}:{tm.resseq[a]}:{tm.resname[a]}"    # noqa: E731
     if T.chi:
-        tt = rs.Tensors(T, torch.device("cpu"))
-        x = torch.as_tensor(np.asarray(T.x0), dtype=torch.float32)
+        tt = validation_tensors(rs.Tensors(T, torch.device("cpu")), T.x0)
+        x = torch.from_numpy(T.x0)
         for name, (res, val) in rs.rotamer_values(tt, x).items():
             for i, v in zip(np.asarray(res.cpu() if torch.is_tensor(res) else res), val.cpu().numpy()):
                 at = T.res_atoms[int(i)]
@@ -387,7 +419,7 @@ def side_chains(m, r=None) -> dict:
     nr, nc = int(np.isfinite(rot).sum()), int(np.isfinite(cbd).sum())
     out_r = int((rot < rs.ROT_OUTLIER).sum())
     out_c = int((cbd >= CBETA_OUTLIER_A).sum())
-    summ = dict(rotamer_residues=nr, rotamer_outliers=out_r,
+    summ = dict(rotamer_definition=ROTAMER_DEFINITION, rotamer_residues=nr, rotamer_outliers=out_r,
                 rotamer_outliers_pct=round(100.0 * out_r / nr, 2) if nr else None,
                 cbeta_residues=nc, cbeta_outliers=out_c,
                 cbeta_deviation_median_a=round(float(np.nanmedian(cbd)), 3) if nc else None)

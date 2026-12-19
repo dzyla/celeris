@@ -179,7 +179,7 @@ class _SlowWorker:
 def test_model_edits_wait_in_their_own_pool(tmp_path, served, monkeypatch):
     p = _project(tmp_path / "p")
     from celeris import modelzone_api
-    w = _SlowWorker(1.5)
+    w = _SlowWorker(3.0)           # (a request held by an edit takes 3 s or more: the 2 s bound below tells it)
     monkeypatch.setattr(modelzone_api, "worker", lambda prj, job, start=True: w)
     app, url = served(p.root)
     out = {}
@@ -202,7 +202,7 @@ def test_model_edits_wait_in_their_own_pool(tmp_path, served, monkeypatch):
     with httpx.Client(base_url=url, timeout=30, headers={"X-Celeris-Client": "test"}) as c:
         t0 = time.perf_counter()
         assert c.get("/api/project").status_code == 200
-        assert time.perf_counter() - t0 < 1.0
+        assert time.perf_counter() - t0 < 2.0       # (a request held by an edit takes 3 s or more; 1 s failed on a loaded runner)
     for t in ths:
         t.join()
     assert all(o[0] in (200, 202) and o[1] < 2.5 for o in out.values()), out

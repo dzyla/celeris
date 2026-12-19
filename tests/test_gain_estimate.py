@@ -444,15 +444,53 @@ def test_estimate_reports_progress_for_the_run_strip(tmp_path, monkeypatch):
     monkeypatch.setattr(progress, "_write", write)
     progress.begin(str(tmp_path / "progress.json"))
     try:
-        progress.stages([("gain", "Gain estimate"), ("movies", "Micrographs")])
-        progress.stage("gain")
+        progress.stages([("gain_read", "Gain: reading movies"), ("gain_fit", "Gain: fitting"),
+                         ("movies", "Micrographs")])
+        progress.stage("gain_read")
         ge.estimate(prj, mc, log=lambda *a: None)
     finally:
         progress.end()
-    loops = [(d["loop"]["label"], d["loop"]["it"], d["loop"]["n"]) for d in seen if d.get("loop")]
-    assert ("movies read for the gain", 6, 6) in loops
-    assert any(lab == "fitting the gain" and it == 1 for lab, it, n in loops)
-    assert all(d["stage"] == "gain" for d in seen if d.get("loop"))
+    loops = [(d["stage"], d["loop"]["label"], d["loop"]["it"], d["loop"]["n"]) for d in seen if d.get("loop")]
+    assert ("gain_read", "movies read for the gain", 6, 6) in loops
+    fits = [(it, n) for st, lab, it, n in loops if lab == "fitting the gain" and st == "gain_fit"]
+    assert fits and fits[-1] == (3, 3) and any(it == 1 for it, n in fits)    # change points, the gain, its file
+    assert all(st == "gain_read" for st, lab, it, n in loops if lab.startswith("movies read"))
+
+
+def test_estimate_beats_while_a_stage_without_a_loop_runs(tmp_path, monkeypatch):
+    """A long fit (no loop of its own) logs a "[gain] still ..." line and rewrites progress.json
+    every beat, so neither the run log nor the run strip's timer goes quiet; the stage moves on to the fit."""
+    import json
+    import time
+    from celeris import progress
+    prj, imp, mc = _project(tmp_path, [(NY, NX)], n_each=6)
+    monkeypatch.setattr(progress, "LOG_BEAT_S", 0.05)
+    real = ge.segment_gain
+
+    def slow(*a, **k):
+        time.sleep(0.4)
+        return real(*a, **k)
+    monkeypatch.setattr(ge, "segment_gain", slow)
+    stamps, lines = [], []
+    orig = progress._write
+
+    def write(force=False):
+        orig(force)
+        if progress._path and os.path.exists(progress._path):
+            with open(progress._path, encoding="utf-8") as f:
+                d = json.load(f)
+            stamps.append((d["stage"], d["t"]))
+    monkeypatch.setattr(progress, "_write", write)
+    progress.begin(str(tmp_path / "progress.json"))
+    try:
+        progress.stages([("gain_read", "Read"), ("gain_fit", "Fit"), ("movies", "Micrographs")])
+        progress.stage("gain_read")
+        ge.estimate(prj, mc, log=lines.append)
+    finally:
+        progress.end()
+    assert sum("still making the gain" in x for x in lines) >= 3
+    fit_t = sorted({t for st, t in stamps if st == "gain_fit"})
+    assert len(fit_t) >= 4, fit_t                                  # progress.json refreshed inside the long stage
 
 
 def test_estimate_holds_at_most_its_read_workers_and_gives_the_same_gain(tmp_path, monkeypatch):
@@ -486,3 +524,15 @@ def test_estimate_holds_at_most_its_read_workers_and_gives_the_same_gain(tmp_pat
         assert peak[0] <= w, (w, peak[0])
         maps[w] = pp.read_gain(prj.abs(rec["groups"][0]["segments"][0]["file"]))
     assert np.allclose(maps[1], maps[2], rtol=1e-6, atol=1e-6)
+
+
+def test_tiff_header_key_reads_only_the_first_page(tmp_path, monkeypatch):
+    """The frame shape of a TIFF movie comes from its first page: the page count walks every page's header (12 s a K2
+    movie on a network disk, 4 min for a 20-movie sample)."""
+    import tifffile
+    p = str(tmp_path / "m.tif")
+    tifffile.imwrite(p, np.zeros((5, 16, 24), np.uint8))
+    seen = []
+    real = tifffile.TiffPages.__len__
+    monkeypatch.setattr(tifffile.TiffPages, "__len__", lambda self: seen.append(1) or real(self))
+    assert ge._header_key(p, {}) == "16x24" and not seen

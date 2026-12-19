@@ -12,7 +12,7 @@ its own (independent noise):
     off: centred);
   - a start map without the 4-fold (random blobs) at the same poses: two C1 iterations, that map centred and framed,
     D4 kept, the reported pose change small (against the framed start poses);
-  - C3 asked of these particles: refined in C1, summary sym C1 / sym_requested C3, the warning written.
+  - C3 asked of these particles, and D2 asked of C2 particles: the group imposed with a warning.
 
     pytest -q tests/test_symframe_job.py
 """
@@ -57,7 +57,7 @@ def _axis_rot(axis, deg):
 
 
 @pytest.fixture(scope="module")
-def sim(tmp_path_factory):
+def sim(tmp_path_factory, request):
     from celeris import pipeline as pl
     from celeris import preprocess as pp
     from celeris.project import Project
@@ -65,7 +65,13 @@ def sim(tmp_path_factory):
     dev = gpu.default()
     tmp = tmp_path_factory.mktemp("symframe")
     g = torch.Generator().manual_seed(3)
-    vt = _volume(_d4(UNIT), BOX)                     # D4 (4-fold on z, 2-fold on x), centred
+    if getattr(request, "param", "D4") == "C2":
+        rng = np.random.default_rng(9)
+        pts = [(rng.uniform(-10, 10), rng.uniform(-10, 10), rng.uniform(-10, 10), rng.uniform(1, 1.6), 1.)
+               for _ in range(45)]
+        vt = _volume(pts + [(-x, -y, z, s, a) for x, y, z, s, a in pts], BOX)
+    else:
+        vt = _volume(_d4(UNIT), BOX)                 # D4 (4-fold on z, 2-fold on x), centred
     V = ab.Volume(BOX, dev)
     V.set_real(vt.to(dev))
     rot, psi = torch.rand(N, generator=g) * 360 - 180, torch.rand(N, generator=g) * 360 - 180
@@ -149,11 +155,11 @@ def sim(tmp_path_factory):
     return dict(prj=prj, ex=ex, good=good, bad=bad, single=single, mask=mj, t=t, uid=uid)
 
 
-def _run(sim, start, sym="D4", **kw):
+def _run(sim, start, sym="D4", log=lambda *a: None, **kw):
     from celeris import jobs
     s = jobs.Refine3DSettings(sym=sym, n_iter=3, res_start_a=12.0, drop_frac=0.0, local_reg=False, **kw)
     r = jobs.refine3d_job(sim["prj"], sim["ex"], start, start, s)
-    summ = jobs.run_refine3d(sim["prj"], r, log=lambda *a: None)
+    summ = jobs.run_refine3d(sim["prj"], r, log=log)
     return summ, r
 
 
@@ -179,7 +185,8 @@ def test_off_centre_c1_start_is_centred_and_framed(sim):
 def test_subgroups_of_the_particle_hold(sim, sym):
     summ, _ = _run(sim, sim["good"], sym=sym)
     f = summ["symmetry_frame"]
-    assert f["holds"] and "after_c1" not in f and summ.get("sym", sym) == sym, (sym, f.get("note"))
+    assert f["holds"] and "after_c1" not in f and summ["sym"] == sym, (sym, f.get("note"))
+    assert not any(f"{sym} frame check" in w for w in summ.get("warnings", []))
 
 
 @pytest.mark.parametrize("case", ["single_map", "fixed_mask", "static_mask", "ewald_auto"])
@@ -205,10 +212,53 @@ def test_start_without_the_fourfold_falls_back_and_keeps_the_group(sim):
     assert _shift_error(sim, r) < 2.0 * APIX
 
 
-def test_group_the_particles_do_not_have_is_refined_in_c1_with_a_warning(sim):
+def test_weak_cyclic_frame_keeps_the_group_with_a_warning(sim):
     summ, _ = _run(sim, sim["good"], sym="C3")
     f = summ["symmetry_frame"]
-    assert not f["holds"] and not f["after_c1"]["holds"] and f["applied"] == "C1", f
-    assert summ["sym"] == "C1" and summ["sym_requested"] == "C3", (summ.get("sym"), summ.get("sym_requested"))
-    assert any("no 3-fold axis" in w for w in summ.get("warnings", [])), summ.get("warnings")
-    assert summ["resolution_a"] < 20
+    assert not f["holds"] and not f["after_c1"]["holds"], f
+    assert summ["sym"] == f["applied"] == "C3"
+    assert any("C3 frame check" in w for w in summ["warnings"])
+
+
+@pytest.mark.parametrize("sim", ["C2"], indirect=True)
+def test_weak_perpendicular_axis_still_produces_a_d2_map(sim):
+    import mrcfile
+    from celeris.symalign import failed_axes
+
+    lines = []
+    summ, job = _run(sim, sim["good"], sym="D2", log=lines.append)
+    f = summ["symmetry_frame"]
+    assert failed_axes(f) == failed_axes(f["after_c1"]) == ["2-fold"]
+    with mrcfile.open(job.find("map.mrc")) as m:
+        v = m.data.copy()
+    # A half-turn about each box axis, around pixel n // 2.
+    for axes in ((0, 1), (1, 2), (0, 2)):
+        mate = np.roll(np.flip(v, axes), (1, 1), axes)
+        assert np.linalg.norm(v - mate) < 0.01 * np.linalg.norm(v)
+    assert summ["sym"] == f["applied"] == "D2"
+    assert f["rotation_deg"] == f["after_c1"]["rotation_deg"] > 0
+    warning = next(w for w in summ["warnings"] if "D2 frame check" in w)
+    assert any(warning in line and "warning" in line.lower() for line in lines)
+    scores = f["after_c1"]["scores"]
+    for key in ("C2 about its axis", "control: 75 deg about it", "2-fold perpendicular",
+                "2-fold perpendicular, median over directions"):
+        assert str(scores[key]) in warning
+    assert "ab initio" in warning and "C1" in warning
+
+
+@pytest.mark.parametrize("sim", ["C2"], indirect=True)
+def test_initial_model_reports_a_weak_frame_in_the_job_summary(sim, monkeypatch):
+    """Use the saved C1 map for the particle route's first stage, then run the frame search and D2 refinement."""
+    import json
+    from celeris import jobs
+
+    monkeypatch.setenv("CELERIS_SGD", json.dumps(dict(start_map=str(sim["good"].find("map.mrc")))))
+    monkeypatch.setenv("CELERIS_ABINIT", json.dumps(dict(n_iter=2, global_iters=0)))
+    s = jobs.InitialModelSettings(sym="D2", max_particles=240, sgd_rounds=8, sgd_batch_start=80, sgd_batch_end=120,
+                                  sgd_res_end_a=14.0, sgd_starts=1)
+    job = jobs.initial_model_job(sim["prj"], sim["ex"], s)
+    lines = []
+    summ = jobs.run_initial_model(sim["prj"], job, log=lines.append)
+    assert summ["sym"] == "D2"
+    warning = next(w for w in summ["warnings"] if "D2 frame check" in w)
+    assert "control" in warning and "2-fold" in warning and any(warning in line for line in lines)

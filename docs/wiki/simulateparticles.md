@@ -70,7 +70,7 @@ equals the SNR asked for within 15 %.
 
 A deposited map gives the same picture at a realistic SNR: the PRC2 map EMD-7335 (no symmetry), resampled to box 120
 at 2.0 Å/px, gave 10,000 particles at SNR 0.05 with B-factor 50 Å², shifts of 3 Å, ice share 0.3 and contrast spread
-0.1 in 0.8 s on one GPU. A 3D refinement from the map alone found the orientations with a median error of 0.83° (90 %
+0.1. A 3D refinement from the map alone found the orientations with a median error of 0.83° (90 %
 within 1.53°, none beyond 10°), a common rotation of 0.07° and a median shift error of 0.44 Å, and reached 4.07 Å
 (Nyquist 4.0 Å).
 
@@ -83,9 +83,10 @@ within 1.53°, none beyond 10°), a common rotation of 0.07° and a median shift
    `astigmatism_a` at a random angle), each particle's defocus offset and contrast.
 3. Project the map at the orientations and shifts with the projector of the 3D jobs, multiply each projection's
    spectrum by its CTF and by $E$, and set $\sigma$ from the first 512 particles.
-4. Add the noise (drawn per micrograph and block of 256 particles from the seed, so it does not depend on how many
-   particles are processed at once: that number follows the free GPU memory), normalise, and write one .mrcs stack
-   per simulated micrograph.
+4. Add the noise (each particle's drawn on the CPU from a generator seeded by the seed, its micrograph and its place
+   in the micrograph, so it depends neither on how many particles are processed at once, which follows the free GPU
+   memory, nor on the device), subtract the mean of the background ring, and write one .mrcs stack per simulated
+   micrograph.
 5. Write particles.star (RELION 3.1 optics and particles: image and micrograph names, coordinates on a grid two boxes
    apart, defocus, true angles, origins $= -\mathbf{t}$) and truth.csv, then import the star file as an *Import
    particles* job, which holds the particles with their true poses.
@@ -123,7 +124,7 @@ The noise-free images and the noisy ones; the noise level is set once for the se
 | `defocus_spread_a` | 0 | The standard deviation of each particle's defocus about its micrograph's (Å); four times it plus half `astigmatism_a` must stay below the smallest defocus, so no particle is overfocused. |
 | `per_micrograph` | 100 | Particles per simulated micrograph (a defocus group). |
 | `kv`, `cs`, `amp_contrast` | 300, 2.7, 0.1 | The optics of the CTF (kV, mm, fraction). |
-| `seed` | 0 | The random seed: the same settings and seed give the same particles on the same kind of device (CPU and GPU random numbers differ). |
+| `seed` | 0 | The random seed: the same settings and seed give the same particles on every device, to floating-point rounding (the parameters and the noise are drawn on the CPU). |
 
 ## Reading the results
 

@@ -72,11 +72,41 @@ def test_feature_sampling_uses_physical_axes_and_missing_annotations():
     assert np.isnan(x[1]).all()
 
 
-def test_rejected_peak_is_removed_before_neighbor_suppression(monkeypatch):
+def test_picks_of_unchecked_micrographs_do_not_teach_the_micrograph():
+    """Rejections come only from micrographs whose suggestions were checked. With a background that differs between the
+    micrographs and nothing that tells particles apart, the other micrographs' picks must not make a correction."""
+    rng = np.random.default_rng(3)
+    def rows(n, background):
+        x = rng.normal(0, 0.1, (n, len(bx.FEATURES)))
+        x[:, 0], x[:, 7] = rng.uniform(0.4, 0.6, n), background + rng.normal(0, 0.02, n)
+        return x
+    hand, accepted, rejected = rows(300, 0.1), rows(60, 0.5), rows(60, 0.5)
+    names = lambda m, n: [f"{m}:{i // 6}:0" for i in range(n)]      # noqa: E731
+    model, _, d = bx.fit(np.concatenate([hand, accepted]), rejected, names(1, 300) + names(2, 60), names(2, 60))
+    assert model is None and not d["active"]
+    w = bx._micrograph_weights(np.r_[np.ones(360, bool), np.zeros(60, bool)], np.r_[np.ones(300), np.full(120, 2)])
+    assert w[:300].sum() == 0 and w[300:360].sum() == w[360:].sum() == 60
+
+
+def test_held_out_proportions_do_not_reach_the_validation():
+    """Two micrographs that differ in background and in their share of rejections, with nothing that tells particles
+    apart within them: the fold weights must come from the training examples, or the validation improves on nothing."""
+    for seed in range(8):
+        rng = np.random.default_rng(seed)
+        y = np.r_[np.ones(24, bool), np.zeros(8, bool), np.ones(6, bool), np.zeros(32, bool)]
+        x = np.full((70, len(bx.FEATURES)), 0.5)
+        x[32:, 7] = 0.9
+        g = np.array([f"{1 + (i >= 32)}:{b}:0" for i, b in enumerate(rng.integers(0, 6, 70))])
+        assert bx.fit(x[y], x[~y], g[y], g[~y])[0] is None
+
+
+def test_candidates_are_spaced_on_the_template_map_and_rescored(monkeypatch):
+    """A correction changes the candidates' scores and order, never their places: a weaker spot beside a particle does
+    not replace it."""
     image = torch.zeros(64, 64)
     rr = torch.sqrt((torch.arange(64)[:, None] - 32.) ** 2 + (torch.arange(64)[None] - 32.) ** 2)
     raw = image.clone()
-    raw[32, 32], raw[32, 38] = 0.9, 0.7
+    raw[32, 32], raw[32, 38], raw[50, 14] = 0.9, 0.7, 0.8
     def maps(*args, **kwargs):
         return raw.clone(), torch.ones_like(image), rr, torch.fft.rfft2(image), torch.zeros_like(image, dtype=torch.long)
     monkeypatch.setattr(pk, "prepare", lambda *a, **kw: (image, 1.0))
@@ -84,8 +114,9 @@ def test_rejected_peak_is_removed_before_neighbor_suppression(monkeypatch):
     templates = np.ones((1, 16, 16), np.float32)
     before = pk.template_candidates(image, 1.0, 20.0, templates, 1.0)
     def reject(im, wa, score, *args):
-        score[32, 32] = 0
-        return score
+        new = score.clone()
+        new[32, 32] = 0.1
+        return new
     after = pk.template_candidates(image, 1.0, 20.0, templates, 1.0, score_transform=reject)
-    assert len(before.score) == len(after.score) == 1
-    assert before.xy_a[0, 0] == 32 and after.xy_a[0, 0] == 38
+    assert before.xy_a[:, 0].tolist() == [32, 14] and after.xy_a[:, 0].tolist() == [14, 32]
+    np.testing.assert_allclose(after.score, [0.8, 0.1], atol=1e-6)

@@ -58,7 +58,7 @@ def test_the_guard_leaves_the_known_open_problem_out():
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
     import regression_guard as rg
     k = rg.honesty_deselect({})
-    assert k[0] == "-k" and "not pad1_noise_resolution_open_problem" in k[1] and "not external" in k[1]
+    assert k[-2] == "-k" and k[0] == "--deselect" and "not pad1_noise_resolution_open_problem" in k[-1] and "not external" in k[-1]
     assert "test_pad1_noise_resolution_open_problem" not in " ".join(rg.HONESTY_EXPECTED)
 
 

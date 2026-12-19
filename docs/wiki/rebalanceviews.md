@@ -88,27 +88,6 @@ gain, the good ones fall. What RebalanceViews is good for is the comparison: if 
 than a random subset of the same size, the anisotropy came from the view distribution and not from something else
 (flexibility, a mis-posed subset).
 
-### A regulariser for uneven sampling
-
-What can go wrong under preferred orientation is the regularisation, not the weighting. The per-voxel solution is
-$num / (den + \lambda)$. With $\lambda$ a fixed 2 % of the shell's mean weight, the shell mean is set by the dense
-planes, and the sparse voxels just above that floor have their noise amplified by roughly $1/den$: the streaks of a
-preferred-orientation map. The Wiener choice is $\lambda = c / \tau^2$ (noise constant over signal power), measured
-from the two half maps' voxel estimates $x_1 = num_1 / den_1$, $x_2 = num_2 / den_2$, every voxel counted where both
-halves sampled it:
-
-$$\tau^2 = E\left[\mathrm{Re}(x_1 \bar{x}_2)\right] \qquad c = E\left[\frac{|x_1 - x_2|^2}{1/den_1 + 1/den_2}\right]$$
-
-The cross term has no noise bias (the halves' noise is independent) and the difference measures the noise constant,
-so this holds however unevenly the shell is sampled; a Wiener term computed from the FSC through the shell's mean
-weight under-estimates $\tau^2$ many-fold here. It shrinks the poorly measured voxels towards zero instead of
-amplifying them; it does not invent data either (the worst cone is unchanged). It is `regulariser` sampling in
-Reconstruct and Refine3D (fixed by default). On particles simulated from a beta-galactosidase map at their true poses
-(four sets of 10,000 to 40,000 particles with 85 to 97 % of the views within 20° of one, SNR 0.005 to 0.03), the
-real-space correlation with the truth went from 0.66-0.77 with the fixed regulariser to 0.76-0.81 with this one, and
-the median cone's FSC 0.5 from 6.8-9.6 Å to 4.6-8.5 Å (ranges over the four sets); with uniform views the two agreed
-(0.859 and 0.866).
-
 ### The bins
 
 The bins are Fibonacci points on the whole sphere, about `bin_deg` apart (10°: 413 bins of equal area). A direction
@@ -147,9 +126,9 @@ subset of its size: the comparison the job is for. The reweighted maps (each par
 density over its view's, to the power given) fall between the two, as the variance bound predicts. The two maps of
 1,179 particles report no cFAR: at box 64 and about 11 Å each cone's FSC is a noisy number, and for more than half
 of the cones its predicted noise is above the limit a cone is measured at, so the directional FSC is "not
-measured". Before that rule (a cFAR from every cone, including the noisy ones) the columns read 0.588, 0.513 / 0.529,
-0.502 and 0.379, isotropic half maps at these shells read about 0.45, and over 12 noise seeds the rebalanced map read
-the higher cFAR than the full set in 7 and a higher one than the random subset in 11.
+measured". A cFAR taken from every cone, the noisy ones included, would read 0.588, 0.513 / 0.529, 0.502 and 0.379;
+isotropic half maps at these shells read about 0.45, and over 12 noise seeds the rebalanced map read a higher such
+cFAR than the full set in 7 and than the random subset in 11.
 
 Three settings of other jobs reweight by view instead of thinning: Reconstruct `reweight` (with `reweight_gamma`) and
 Refine3D `rebalance` weight each particle by the median view density over its view's, raised to a power, and Refine3D
@@ -190,11 +169,6 @@ The sampling compensation factor: the views' planes counted per Fourier directio
 
 {{code celeris.diagnostics.scf}}
 
-The Wiener regulariser measured from the halves (Reconstruct / Refine3D `regulariser` sampling): look for the
-`cross` and `diff` terms and `reg = c / tau2`.
-
-{{code celeris.abinitio.sampling_wiener}}
-
 Matching 2D class averages to the views of a map (see Pitfalls):
 
 {{code celeris.classviews.match}}
@@ -229,8 +203,7 @@ Matching 2D class averages to the views of a map (see Pitfalls):
 ## Pitfalls
 
 - **Expecting a better map.** Thinning removes data; it cannot fill a direction no image measured. Use the thinned
-  map for the comparison with a random subset, and the `regulariser` sampling setting of Reconstruct or Refine3D for
-  the streaks of uneven sampling.
+  map for the comparison with a random subset.
 - **Views missing from the selection, not from the data.** A map refined from a 2D selection of one view family is
   smeared along the missing directions, and it can no longer recall the missing views: their particles, added back,
   settle at the views the smeared map fits best. Comparing a map with its own reprojections is circular, so check the

@@ -81,7 +81,7 @@ share of structureless particles among those kept is $\pi_0 \cdot \mathrm{FPR} \
 **Per 2D class.** A particle "fits" when $v$ beats the controls' `quantile` (0.99): by chance 1 % of anything does.
 Per class of the particles' Class2D job, the share that fits gets a 95 % Wilson score interval (Wilson 1927). A class is proposed when
 the interval's lower bound exceeds both `propose_over_chance` times the chance rate (10 × 1 %) and `propose_relative`
-(0.4) times the median share of the 10 best classes - the share of real particles that fits depends on the SNR, so the bar is
+(0.4) times the median share of the 10 best classes of at least 100 particles - the share of real particles that fits depends on the SNR, so the bar is
 relative to the data set's best. The proposals are a ranking aid, not a test: the intervals are not corrected for the
 number of classes, and the null is structureless noise only (compact junk of the particle's size can pass, below).
 
@@ -142,7 +142,7 @@ The per-class shares with their Wilson intervals:
 | `keep_fpr` | 0.05 | The default threshold: the score this share of controls reaches. |
 | `quantile` | 0.99 | A particle "fits" for the class shares when it beats this quantile of the controls. |
 | `propose_over_chance` | 10 | A proposed class's lower bound must exceed this multiple of the chance rate. |
-| `propose_relative` | 0.4 | ... and this multiple of the median share of the 10 best classes. |
+| `propose_relative` | 0.4 | ... and this multiple of the median share of the 10 best classes (of at least 100 particles each). |
 | `auto_select` | off | Make the Select job of the particles above the default threshold when finished. |
 | `map_class` | 0 | The class map of a multi-class job (1-based); 0 = the map. |
 | `max_particles` | 0 | Score a random subset of this size; 0 = all. |

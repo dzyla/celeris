@@ -85,8 +85,10 @@ the other maps differ by 0.04 at most), with no point group held (largest margin
 
 ## The algorithm
 
-1. Read the map (a box larger than 128 voxels is first averaged in blocks on the CPU), bin it to 64³ voxels,
-   low-pass it with a Gaussian at `res_a`, and centre it on the centroid of its positive density.
+1. Read the map (a box of 256 voxels or more is first averaged in blocks on the CPU), bin it to 64³ voxels by
+   Fourier cropping, low-pass it with a Gaussian at `res_a`, and centre it on its density: the centroid of what lies
+   more than 1.5 standard deviations above the mean inside a sphere of 0.45 times the box, repeated up to four times
+   and moved at most 0.15 times the box.
 2. Scan 2,000 axis directions over a hemisphere: sample the map on a cylinder grid about each, transform along the
    azimuth, and compute $S_n$, the mean of $C(2\pi k/n)$ over $k = 1 \dots n-1$, for $n = 2 \dots$ `n_max`.
 3. For each n, refine the best axes in real space. Dn is built only for the n whose Cn holds and for the two Cn
@@ -123,6 +125,8 @@ The evidence for one group: each rotation's correlation, each axis's control, th
   A true n-fold gives peaks of nearly 1 at every multiple of 360°/n.
 - **symmetry_candidates.csv**: every group tried, with its rank, margin, smallest rotation margin, mean correlation,
   mean control and the axes found (direction, correlation, control).
+- Each group's evidence is labelled strong (it holds with a margin of 0.8 or more), moderate (it holds below 0.8),
+  implied (a subgroup of a group that holds), weak (it does not hold, margin 0.25 or more) or none.
 - The summary names the suggestion, the groups that hold, and whether the map was found helical.
 
 ## Pitfalls

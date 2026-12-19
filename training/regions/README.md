@@ -67,3 +67,8 @@ under `records/`.
 is no separate pack step. Copying it over `celeris/regions.pt` replaces the shipped network.
 
 `tests/test_training_regions.py` runs the labelling and training for a few steps on synthetic data on the CPU.
+
+## Junk network (`celeris/junknet.pt`)
+
+`junk_masks.py` (hand-drawn masks, MicrographCleaner data set, CC BY 4.0), `train_junk.py`, `junk_eval.py`. Commands, data
+and measured results: docs/training.md, "Junk network".

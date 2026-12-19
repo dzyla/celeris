@@ -51,7 +51,7 @@ in the difference; it is available as `scale` lsq.
 **Difference and halo.** $D = Y - S$, low-passed voxel by voxel to the local resolution where the map job has a
 local-resolution map (Cardone et al. 2013), minus its median in the solvent (outside the particle envelope and more
 than 8 Å from the model). The halo $h(r)$ is the median of $D$ inside the particle at distance $r$ from the nearest
-model atom (bins of 0.5 Å to 30 Å, smoothed over three bins, tapered to 0 beyond 10 Å so that a missing domain is not
+model atom (bins of 0.5 Å to 30 Å, smoothed over three bins, tapered to 0 by a cosine from 10 to 15 Å so that a missing domain is not
 subtracted as halo). What stands above the density every model leaves is $D - h(r)\,e$, with $e$ the particle envelope
 (the map job's mask, else an automatic one).
 
@@ -177,7 +177,7 @@ The classes:
 
 ## Settings
 
-The model comes from the *model job* input (a Fit model, Model from sequence, Refine model or Validate model job, with
+The model comes from the *model job* input (a Fit model, Model from sequence, Structor, Refine model or Validate model job, with
 the map it sits in) or from the `model` setting with the *map* input; the map input also takes over when the model
 job's own map is not the one wanted. The map job's half maps, mask and local-resolution map are used where it has them.
 

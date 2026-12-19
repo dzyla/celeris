@@ -6799,8 +6799,8 @@ ClassAverages,class2d,job,ParticleSets,1,1,made,yes,0,ok,
 ClassAverages,class2d,job,ClassAverages,0,0,refused,,0,refused,"ClassAverages: class2d takes Class2D, Select, ParticleSets, InitialModel, Refine3D, HeteroRefine, Class3D ... jobs; 037_classaverages_x is a ClassAverages job"
 ClassAverages,class2d,job,RebalanceViews,0,0,refused,,0,refused,"ClassAverages: class2d takes Class2D, Select, ParticleSets, InitialModel, Refine3D, HeteroRefine, Class3D ... jobs; 038_rebalanceviews_x is a RebalanceViews job"
 ClassAverages,class2d,job,Select:rebalanced,1,1,made,yes,0,ok,
-ClassAverages,class2d,job,Reconstruct,0,0,refused,,0,refused,"ClassAverages: class2d takes Class2D, Select, ParticleSets, InitialModel, Refine3D, HeteroRefine, Class3D ... jobs; 040_reconstruct_x is a Reconstruct job"
-ClassAverages,class2d,job,Sieve,0,0,refused,,0,refused,"ClassAverages: class2d takes Class2D, Select, ParticleSets, InitialModel, Refine3D, HeteroRefine, Class3D ... jobs; 041_sieve_x is a Sieve job"
+ClassAverages,class2d,job,Reconstruct,1,1,made,yes,0,ok,
+ClassAverages,class2d,job,Sieve,1,1,made,yes,0,ok,
 ClassAverages,class2d,job,LocalRefine,1,1,made,yes,0,ok,
 ClassAverages,class2d,job,Subtract,1,1,made,yes,0,ok,
 ClassAverages,class2d,job,SubParticles,1,1,made,yes,0,ok,
@@ -7650,15 +7650,15 @@ DeepPick,positives,job,Class2D,1,1,made,yes,0,ok,
 DeepPick,positives,job,Select,1,1,made,yes,0,ok,
 DeepPick,positives,job,Select:3d,1,1,made,yes,0,ok,
 DeepPick,positives,job,Refine3D,1,1,made,yes,0,ok,
-DeepPick,positives,job,HeteroRefine,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 007_heterorefine_het is a HeteroRefine job"
-DeepPick,positives,job,Class3D,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 008_class3d_c3 is a Class3D job"
+DeepPick,positives,job,HeteroRefine,1,1,made,yes,0,ok,
+DeepPick,positives,job,Class3D,1,1,made,yes,0,ok,
 DeepPick,positives,job,MaskCreate,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 009_maskcreate_m is a MaskCreate job"
 DeepPick,positives,job,Sharpen,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 010_sharpen_sh is a Sharpen job"
 DeepPick,positives,job,CtfRefine,1,1,made,yes,0,ok,
 DeepPick,positives,job,Polish,1,1,made,yes,0,ok,
-DeepPick,positives,job,SymExpand,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 013_symexpand_sx is a SymExpand job"
-DeepPick,positives,job,InitialModel,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 014_initialmodel_im is an InitialModel job"
-DeepPick,positives,job,InitialModel:2,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 015_initialmodel_im2 is an InitialModel job"
+DeepPick,positives,job,SymExpand,1,1,made,yes,0,ok,
+DeepPick,positives,job,InitialModel,1,1,made,yes,0,ok,
+DeepPick,positives,job,InitialModel:2,1,1,made,yes,0,ok,
 DeepPick,positives,job,Projections,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 018_projections_pj is a Projections job"
 DeepPick,positives,job,Import,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 019_import_x is an Import job"
 DeepPick,positives,job,DownloadEMPIAR,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 020_downloadempiar_x is a DownloadEMPIAR job"
@@ -7681,16 +7681,16 @@ DeepPick,positives,job,ParticleSets,0,0,refused,,0,refused,"DeepPick: positives 
 DeepPick,positives,job,ClassAverages,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 037_classaverages_x is a ClassAverages job"
 DeepPick,positives,job,RebalanceViews,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 038_rebalanceviews_x is a RebalanceViews job"
 DeepPick,positives,job,Select:rebalanced,1,1,made,yes,0,ok,
-DeepPick,positives,job,Reconstruct,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 040_reconstruct_x is a Reconstruct job"
-DeepPick,positives,job,Sieve,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 041_sieve_x is a Sieve job"
-DeepPick,positives,job,LocalRefine,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 042_localrefine_x is a LocalRefine job"
+DeepPick,positives,job,Reconstruct,1,1,made,yes,0,ok,
+DeepPick,positives,job,Sieve,1,1,made,yes,0,ok,
+DeepPick,positives,job,LocalRefine,1,1,made,yes,0,ok,
 DeepPick,positives,job,Subtract,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 043_subtract_x is a Subtract job"
 DeepPick,positives,job,SubParticles,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 044_subparticles_x is a SubParticles job"
 DeepPick,positives,job,SubParticles:no_map,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 045_subparticles_norec is a SubParticles job"
 DeepPick,positives,job,MultiBody,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 046_multibody_x is a MultiBody job"
 DeepPick,positives,job,RefineChain,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 047_refinechain_x is a RefineChain job"
 DeepPick,positives,job,Modes3D,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 048_modes3d_x is a Modes3D job"
-DeepPick,positives,job,ModeMaps,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 049_modemaps_x is a ModeMaps job"
+DeepPick,positives,job,ModeMaps,1,1,made,yes,0,ok,
 DeepPick,positives,job,StatePathway,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 050_statepathway_x is a StatePathway job"
 DeepPick,positives,job,MapScore,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 051_mapscore_x is a MapScore job"
 DeepPick,positives,job,ParticleCurve,0,0,refused,,0,refused,"DeepPick: positives takes Select, Extract, Class2D, Refine3D, Polish, CtfRefine, Pick ... jobs; 052_particlecurve_x is a ParticleCurve job"
@@ -8721,104 +8721,104 @@ Class2D,particles,particles,DownloadCZPortal,0,0,refused,,0,refused,"Class2D: pa
 Class2D,particles,particles,SimulateParticles,0,0,refused,,0,refused,"Class2D: particles takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 097_simulateparticles_x holds nothing another job takes as an input"
 Class2D,particles,particles,SymmetryHint,0,0,refused,,0,refused,"Class2D: particles takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 098_symmetryhint_x holds nothing another job takes as an input"
 Class2D,particles,particles,HelicalSymmetry,0,0,refused,,0,refused,"Class2D: particles takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 099_helicalsymmetry_x holds a map, a chosen helical symmetry"
-InitialModel,class2d,job,MotionCtf,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 001_motionctf_m is a MotionCtf job"
-InitialModel,class2d,job,Pick,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 002_pick_p is a Pick job"
+InitialModel,class2d,job,MotionCtf,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 001_motionctf_m holds micrographs"
+InitialModel,class2d,job,Pick,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 002_pick_p holds picks: extract its picks (Extract) and choose that Extract job"
 InitialModel,class2d,job,Extract,1,1,made,yes,1,ok,
 InitialModel,class2d,job,Class2D,1,1,made,yes,1,ok,
 InitialModel,class2d,job,Select,1,1,made,yes,1,ok,
 InitialModel,class2d,job,Select:3d,1,1,made,yes,0,ok,
-InitialModel,class2d,job,Refine3D,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 006_refine3d_r3 is a Refine3D job"
-InitialModel,class2d,job,HeteroRefine,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 007_heterorefine_het is a HeteroRefine job"
-InitialModel,class2d,job,Class3D,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 008_class3d_c3 is a Class3D job"
-InitialModel,class2d,job,MaskCreate,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 009_maskcreate_m is a MaskCreate job"
-InitialModel,class2d,job,Sharpen,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 010_sharpen_sh is a Sharpen job"
+InitialModel,class2d,job,Refine3D,1,1,made,yes,0,ok,
+InitialModel,class2d,job,HeteroRefine,1,1,made,yes,0,ok,
+InitialModel,class2d,job,Class3D,1,1,made,yes,0,ok,
+InitialModel,class2d,job,MaskCreate,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 009_maskcreate_m holds a mask"
+InitialModel,class2d,job,Sharpen,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 010_sharpen_sh holds a map, half maps"
 InitialModel,class2d,job,CtfRefine,1,1,made,yes,0,ok,
 InitialModel,class2d,job,Polish,1,1,made,yes,0,ok,
 InitialModel,class2d,job,SymExpand,1,1,made,yes,0,ok,
-InitialModel,class2d,job,InitialModel,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 014_initialmodel_im is an InitialModel job"
-InitialModel,class2d,job,InitialModel:2,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 015_initialmodel_im2 is an InitialModel job"
-InitialModel,class2d,job,Projections,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 018_projections_pj is a Projections job"
-InitialModel,class2d,job,Import,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 019_import_x is an Import job"
-InitialModel,class2d,job,DownloadEMPIAR,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 020_downloadempiar_x is a DownloadEMPIAR job"
-InitialModel,class2d,job,ImportMicrographs,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 021_importmicrographs_x is an ImportMicrographs job"
-InitialModel,class2d,job,RefitCtf,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 022_motionctf_ctf_of001 is a MotionCtf job"
-InitialModel,class2d,job,Curate,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 023_curate_x is a Curate job"
-InitialModel,class2d,job,Starred,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 024_starred_x is a Starred job"
-InitialModel,class2d,job,BestMicrographs,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 025_bestmicrographs_x is a BestMicrographs job"
-InitialModel,class2d,job,ManualPick,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 026_manualpick_x is a ManualPick job"
-InitialModel,class2d,job,DeepPick,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 027_deeppick_x is a DeepPick job"
-InitialModel,class2d,job,ReviewPicks,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 028_reviewpicks_x is a ReviewPicks job"
-InitialModel,class2d,job,FilamentPick,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 029_filamentpick_x is a FilamentPick job"
-InitialModel,class2d,job,FilamentNet,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 030_filamentnet_x is a FilamentNet job"
-InitialModel,class2d,job,ImportPicks,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 031_importpicks_x is an ImportPicks job"
-InitialModel,class2d,job,TemplateMatch,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 032_templatematch_x is a TemplateMatch job"
-InitialModel,class2d,job,ExportPicks,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 033_exportpicks_x is an ExportPicks job"
+InitialModel,class2d,job,InitialModel,1,1,made,yes,0,ok,
+InitialModel,class2d,job,InitialModel:2,1,1,made,yes,0,ok,
+InitialModel,class2d,job,Projections,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 018_projections_pj holds 2D templates"
+InitialModel,class2d,job,Import,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 019_import_x holds movies"
+InitialModel,class2d,job,DownloadEMPIAR,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 020_downloadempiar_x holds nothing another job takes as an input"
+InitialModel,class2d,job,ImportMicrographs,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 021_importmicrographs_x holds nothing another job takes as an input"
+InitialModel,class2d,job,RefitCtf,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 022_motionctf_ctf_of001 holds micrographs"
+InitialModel,class2d,job,Curate,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 023_curate_x holds micrographs"
+InitialModel,class2d,job,Starred,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 024_starred_x holds micrographs"
+InitialModel,class2d,job,BestMicrographs,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 025_bestmicrographs_x holds micrographs"
+InitialModel,class2d,job,ManualPick,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 026_manualpick_x holds picks: extract its picks (Extract) and choose that Extract job"
+InitialModel,class2d,job,DeepPick,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 027_deeppick_x holds picks: extract its picks (Extract) and choose that Extract job"
+InitialModel,class2d,job,ReviewPicks,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 028_reviewpicks_x holds picks: extract its picks (Extract) and choose that Extract job"
+InitialModel,class2d,job,FilamentPick,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 029_filamentpick_x holds picks: extract its picks (Extract) and choose that Extract job"
+InitialModel,class2d,job,FilamentNet,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 030_filamentnet_x holds picks: extract its picks (Extract) and choose that Extract job"
+InitialModel,class2d,job,ImportPicks,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 031_importpicks_x holds picks: extract its picks (Extract) and choose that Extract job"
+InitialModel,class2d,job,TemplateMatch,1,0,refused,,0,refused-reason,"InitialModel cannot take 032_templatematch_x as class2d: it holds picks at their poses, no particle images: extract its picks (Extract) and choose that Extract job"
+InitialModel,class2d,job,ExportPicks,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 033_exportpicks_x holds nothing another job takes as an input"
 InitialModel,class2d,job,ImportParticles,1,1,made,yes,0,ok,
 InitialModel,class2d,job,Extract:imported,1,1,made,yes,1,ok,
 InitialModel,class2d,job,ParticleSets,1,1,made,yes,0,ok,
-InitialModel,class2d,job,ClassAverages,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 037_classaverages_x is a ClassAverages job"
-InitialModel,class2d,job,RebalanceViews,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 038_rebalanceviews_x is a RebalanceViews job"
+InitialModel,class2d,job,ClassAverages,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 037_classaverages_x holds nothing another job takes as an input"
+InitialModel,class2d,job,RebalanceViews,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 038_rebalanceviews_x holds nothing another job takes as an input"
 InitialModel,class2d,job,Select:rebalanced,1,1,made,yes,0,ok,
-InitialModel,class2d,job,Reconstruct,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 040_reconstruct_x is a Reconstruct job"
-InitialModel,class2d,job,Sieve,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 041_sieve_x is a Sieve job"
-InitialModel,class2d,job,LocalRefine,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 042_localrefine_x is a LocalRefine job"
+InitialModel,class2d,job,Reconstruct,1,1,made,yes,0,ok,
+InitialModel,class2d,job,Sieve,1,1,made,yes,0,ok,
+InitialModel,class2d,job,LocalRefine,1,1,made,yes,0,ok,
 InitialModel,class2d,job,Subtract,1,1,made,yes,0,ok,
-InitialModel,class2d,job,SubParticles,1,1,made,yes,0,ok,
-InitialModel,class2d,job,SubParticles:no_map,1,1,made,yes,0,ok,
-InitialModel,class2d,job,MultiBody,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 046_multibody_x is a MultiBody job"
-InitialModel,class2d,job,RefineChain,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 047_refinechain_x is a RefineChain job"
-InitialModel,class2d,job,Modes3D,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 048_modes3d_x is a Modes3D job"
-InitialModel,class2d,job,ModeMaps,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 049_modemaps_x is a ModeMaps job"
-InitialModel,class2d,job,StatePathway,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 050_statepathway_x is a StatePathway job"
-InitialModel,class2d,job,MapScore,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 051_mapscore_x is a MapScore job"
-InitialModel,class2d,job,ParticleCurve,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 052_particlecurve_x is a ParticleCurve job"
-InitialModel,class2d,job,ExportParticles,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 053_exportparticles_x is an ExportParticles job"
-InitialModel,class2d,job,AmyloidInitialModel,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 054_amyloidinitialmodel_x is an AmyloidInitialModel job"
-InitialModel,class2d,job,DensityModify,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 055_densitymodify_x is a DensityModify job"
-InitialModel,class2d,job,VolumeTools,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 056_volumetools_x is a VolumeTools job"
-InitialModel,class2d,job,VolumeTools:poses,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 057_volumetools_moved is a VolumeTools job"
-InitialModel,class2d,job,ImportMap,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 058_importmap_full is an ImportMap job"
-InitialModel,class2d,job,ImportMap:bare,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 059_importmap_bare is an ImportMap job"
-InitialModel,class2d,job,HelicalSearch,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 060_helicalsearch_x is a HelicalSearch job"
-InitialModel,class2d,job,HelicalIndex,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 061_helicalindex_x is a HelicalIndex job"
-InitialModel,class2d,job,ModelMap,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 062_modelmap_x is a ModelMap job"
-InitialModel,class2d,job,FitModel,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 063_fitmodel_x is a FitModel job"
-InitialModel,class2d,job,ModelFromSequence,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 064_modelfromsequence_x is a ModelFromSequence job"
-InitialModel,class2d,job,RefineModel,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 065_refinemodel_x is a RefineModel job"
-InitialModel,class2d,job,ModelValidate,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 066_modelvalidate_x is a ModelValidate job"
-InitialModel,class2d,job,Structor,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 067_structor_x is a Structor job"
-InitialModel,class2d,job,Interfaces,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 068_interfaces_x is an Interfaces job"
-InitialModel,class2d,job,LigandReport,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 069_ligandreport_x is a LigandReport job"
-InitialModel,class2d,job,UnexplainedDensity,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 070_unexplaineddensity_x is an UnexplainedDensity job"
-InitialModel,class2d,job,ModelMorph,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 071_modelmorph_x is a ModelMorph job"
-InitialModel,class2d,job,PlaceMolecules,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 072_placemolecules_x is a PlaceMolecules job"
-InitialModel,class2d,job,TomoImport,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 073_tomoimport_x is a TomoImport job"
-InitialModel,class2d,job,TomoMotionCtf,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 074_tomomotionctf_x is a TomoMotionCtf job"
-InitialModel,class2d,job,TomoAlign,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 075_tomoalign_x is a TomoAlign job"
-InitialModel,class2d,job,TomoReconstruct,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 076_tomoreconstruct_x is a TomoReconstruct job"
-InitialModel,class2d,job,TomoPick,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 077_tomopick_x is a TomoPick job"
-InitialModel,class2d,job,TomoHandPick,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 078_tomohandpick_x is a TomoHandPick job"
-InitialModel,class2d,job,MembraneSegment,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 079_membranesegment_x is a MembraneSegment job"
-InitialModel,class2d,job,TomoDewedge,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 080_tomodewedge_x is a TomoDewedge job"
-InitialModel,class2d,job,Denoise,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 081_denoise_x is a Denoise job"
-InitialModel,class2d,job,TomoExtract,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 082_tomoextract_x is a TomoExtract job"
-InitialModel,class2d,job,TomoReconstructParticle,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 083_tomoreconstructparticle_x is a TomoReconstructParticle job"
-InitialModel,class2d,job,TomoRefine3D,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 084_tomorefine3d_x is a TomoRefine3D job"
-InitialModel,class2d,job,TomoCtfRefine,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 085_tomoctfrefine_x is a TomoCtfRefine job"
-InitialModel,class2d,job,TomoPolish,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 086_tomopolish_x is a TomoPolish job"
-InitialModel,class2d,job,TomoClass3D,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 087_tomoclass3d_x is a TomoClass3D job"
-InitialModel,class2d,job,Refine3D:chain,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 088_refine3d_chain is a Refine3D job"
-InitialModel,class2d,job,AttributeGains,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 089_attributegains_x is an AttributeGains job"
-InitialModel,class2d,job,HelicalScan,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 090_helicalscan_x is a HelicalScan job"
-InitialModel,class2d,job,TomoImportDynamo,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 091_tomoimportdynamo_x is a TomoImportDynamo job"
-InitialModel,class2d,job,TomoCropSubvolumes,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 092_tomocropsubvolumes_x is a TomoCropSubvolumes job"
-InitialModel,class2d,job,SubtomoRefine,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 093_subtomorefine_x is a SubtomoRefine job"
-InitialModel,class2d,job,TomoExportDynamo,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 094_tomoexportdynamo_x is a TomoExportDynamo job"
-InitialModel,class2d,job,TomoExportWarp,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 095_tomoexportwarp_x is a TomoExportWarp job"
-InitialModel,class2d,job,DownloadCZPortal,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 096_downloadczportal_x is a DownloadCZPortal job"
-InitialModel,class2d,job,SimulateParticles,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 097_simulateparticles_x is a SimulateParticles job"
-InitialModel,class2d,job,SymmetryHint,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 098_symmetryhint_x is a SymmetryHint job"
-InitialModel,class2d,job,HelicalSymmetry,0,0,refused,,0,refused,"InitialModel: class2d takes Class2D, Extract, Polish, CtfRefine, Subtract, Select, SymExpand ... jobs; 099_helicalsymmetry_x is a HelicalSymmetry job"
+InitialModel,class2d,job,SubParticles,0,0,refused,,0,refused,"InitialModel: 044_subparticles_x holds sub-particles, several images cut from each particle: ab initio needs one image per particle - use the particles they were cut from (the refinement or extraction behind 044_subparticles_x)"
+InitialModel,class2d,job,SubParticles:no_map,0,0,refused,,0,refused,"InitialModel: 045_subparticles_norec holds sub-particles, several images cut from each particle: ab initio needs one image per particle - use the particles they were cut from (the refinement or extraction behind 045_subparticles_norec)"
+InitialModel,class2d,job,MultiBody,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 046_multibody_x holds a map, half maps"
+InitialModel,class2d,job,RefineChain,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 047_refinechain_x holds nothing another job takes as an input"
+InitialModel,class2d,job,Modes3D,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 048_modes3d_x holds modes of variation"
+InitialModel,class2d,job,ModeMaps,1,1,made,yes,0,ok,
+InitialModel,class2d,job,StatePathway,1,1,made,yes,0,ok,
+InitialModel,class2d,job,MapScore,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 051_mapscore_x holds nothing another job takes as an input"
+InitialModel,class2d,job,ParticleCurve,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 052_particlecurve_x holds nothing another job takes as an input"
+InitialModel,class2d,job,ExportParticles,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 053_exportparticles_x holds nothing another job takes as an input"
+InitialModel,class2d,job,AmyloidInitialModel,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 054_amyloidinitialmodel_x holds a map"
+InitialModel,class2d,job,DensityModify,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 055_densitymodify_x holds a map, half maps, a mask"
+InitialModel,class2d,job,VolumeTools,0,0,refused,,0,refused,"InitialModel: 056_volumetools_x holds no 3D poses (it moved no poses: move_poses off, or an operation that moves none) (class2d)"
+InitialModel,class2d,job,VolumeTools:poses,1,1,made,yes,0,ok,
+InitialModel,class2d,job,ImportMap,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 058_importmap_full holds a map, half maps, a mask"
+InitialModel,class2d,job,ImportMap:bare,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 059_importmap_bare holds a map"
+InitialModel,class2d,job,HelicalSearch,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 060_helicalsearch_x holds a map, a chosen helical symmetry"
+InitialModel,class2d,job,HelicalIndex,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 061_helicalindex_x holds nothing another job takes as an input"
+InitialModel,class2d,job,ModelMap,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 062_modelmap_x holds a map"
+InitialModel,class2d,job,FitModel,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 063_fitmodel_x holds an atomic model"
+InitialModel,class2d,job,ModelFromSequence,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 064_modelfromsequence_x holds an atomic model"
+InitialModel,class2d,job,RefineModel,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 065_refinemodel_x holds an atomic model"
+InitialModel,class2d,job,ModelValidate,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 066_modelvalidate_x holds nothing another job takes as an input"
+InitialModel,class2d,job,Structor,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 067_structor_x holds an atomic model"
+InitialModel,class2d,job,Interfaces,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 068_interfaces_x holds nothing another job takes as an input"
+InitialModel,class2d,job,LigandReport,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 069_ligandreport_x holds nothing another job takes as an input"
+InitialModel,class2d,job,UnexplainedDensity,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 070_unexplaineddensity_x holds nothing another job takes as an input"
+InitialModel,class2d,job,ModelMorph,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 071_modelmorph_x holds nothing another job takes as an input"
+InitialModel,class2d,job,PlaceMolecules,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 072_placemolecules_x holds nothing another job takes as an input"
+InitialModel,class2d,job,TomoImport,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 073_tomoimport_x holds tilt series"
+InitialModel,class2d,job,TomoMotionCtf,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 074_tomomotionctf_x holds tilt series"
+InitialModel,class2d,job,TomoAlign,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 075_tomoalign_x holds tilt series"
+InitialModel,class2d,job,TomoReconstruct,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 076_tomoreconstruct_x holds tomograms"
+InitialModel,class2d,job,TomoPick,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 077_tomopick_x holds nothing another job takes as an input"
+InitialModel,class2d,job,TomoHandPick,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 078_tomohandpick_x holds picks: extract its picks (Extract) and choose that Extract job"
+InitialModel,class2d,job,MembraneSegment,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 079_membranesegment_x holds nothing another job takes as an input"
+InitialModel,class2d,job,TomoDewedge,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 080_tomodewedge_x holds nothing another job takes as an input"
+InitialModel,class2d,job,Denoise,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 081_denoise_x holds nothing another job takes as an input"
+InitialModel,class2d,job,TomoExtract,0,0,refused,,0,refused-reason,"InitialModel: 082_tomoextract_x holds subtomogram particles (tilt stacks: several tilt images per particle, each with its own rotation and premultiplied CTF x dose weight); InitialModel works on single-particle images, one image and one pose per particle. Taking them needs a port of its image model to tilt stacks (not done): TomoRefine3D, TomoReconstructParticle and TomoClass3D take them"
+InitialModel,class2d,job,TomoReconstructParticle,0,0,refused,,0,refused-reason,"InitialModel: 083_tomoreconstructparticle_x holds subtomogram particles (tilt stacks: several tilt images per particle, each with its own rotation and premultiplied CTF x dose weight); InitialModel works on single-particle images, one image and one pose per particle. Taking them needs a port of its image model to tilt stacks (not done): TomoRefine3D, TomoReconstructParticle and TomoClass3D take th"
+InitialModel,class2d,job,TomoRefine3D,0,0,refused,,0,refused-reason,"InitialModel: 084_tomorefine3d_x holds subtomogram particles (tilt stacks: several tilt images per particle, each with its own rotation and premultiplied CTF x dose weight); InitialModel works on single-particle images, one image and one pose per particle. Taking them needs a port of its image model to tilt stacks (not done): TomoRefine3D, TomoReconstructParticle and TomoClass3D take them"
+InitialModel,class2d,job,TomoCtfRefine,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 085_tomoctfrefine_x holds tilt series"
+InitialModel,class2d,job,TomoPolish,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 086_tomopolish_x holds tilt series"
+InitialModel,class2d,job,TomoClass3D,0,0,refused,,0,refused-reason,"InitialModel: 087_tomoclass3d_x holds subtomogram particles (tilt stacks: several tilt images per particle, each with its own rotation and premultiplied CTF x dose weight); InitialModel works on single-particle images, one image and one pose per particle. Taking them needs a port of its image model to tilt stacks (not done): TomoRefine3D, TomoReconstructParticle and TomoClass3D take them"
+InitialModel,class2d,job,Refine3D:chain,1,1,made,yes,0,ok,
+InitialModel,class2d,job,AttributeGains,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 089_attributegains_x holds nothing another job takes as an input"
+InitialModel,class2d,job,HelicalScan,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 090_helicalscan_x holds nothing another job takes as an input"
+InitialModel,class2d,job,TomoImportDynamo,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 091_tomoimportdynamo_x holds picks, tomograms: extract its picks (Extract) and choose that Extract job"
+InitialModel,class2d,job,TomoCropSubvolumes,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 092_tomocropsubvolumes_x holds picks, 3D subtomograms: extract its picks (Extract) and choose that Extract job"
+InitialModel,class2d,job,SubtomoRefine,0,0,refused,,0,refused,"InitialModel: 093_subtomorefine_x holds the poses of 3D subtomograms (cubes cut from tomograms, each with its missing wedge); InitialModel works on single-particle images. Its refined picks go to Extract tilt stacks (TomoExtract) or Crop subtomograms (TomoCropSubvolumes)"
+InitialModel,class2d,job,TomoExportDynamo,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 094_tomoexportdynamo_x holds nothing another job takes as an input"
+InitialModel,class2d,job,TomoExportWarp,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 095_tomoexportwarp_x holds nothing another job takes as an input"
+InitialModel,class2d,job,DownloadCZPortal,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 096_downloadczportal_x holds picks: extract its picks (Extract) and choose that Extract job"
+InitialModel,class2d,job,SimulateParticles,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 097_simulateparticles_x holds nothing another job takes as an input"
+InitialModel,class2d,job,SymmetryHint,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 098_symmetryhint_x holds nothing another job takes as an input"
+InitialModel,class2d,job,HelicalSymmetry,0,0,refused,,0,refused,"InitialModel: class2d takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 099_helicalsymmetry_x holds a map, a chosen helical symmetry"
 Refine3D,particles,particles,MotionCtf,0,0,refused,,0,refused,"Refine3D: particles takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 001_motionctf_m holds micrographs"
 Refine3D,particles,particles,Pick,0,0,refused,,0,refused,"Refine3D: particles takes particles (particle images, or an alignment of them: a refinement, a classification, a selection); 002_pick_p holds picks: extract its picks (Extract) and choose that Extract job"
 Refine3D,particles,particles,Extract,1,1,made,yes,1,ok,

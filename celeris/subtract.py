@@ -67,7 +67,7 @@ import torch
 
 from . import gpu, scratch
 from .frames import frame_of
-from .jobspec import params_of, settings_of
+from .jobspec import params_of, retired_note, settings_of
 from .refinecore import RefineCore, engine_args
 from .maputil import kgrid3, read_mrc
 from .project import PARTICLE_JOBS, Job, Project, class_table, has_classes, logged
@@ -1795,11 +1795,15 @@ EXPANDED_PRIORS = dict(prior_angle_deg=0.5, prior_shift_a=0.5)
 
 @dataclass
 class LocalRefineSettings(RefineCore):
-    VERSION: ClassVar[int] = 6      # 2: nu retired for local_reg (jobs.nu_renamed); 3:
+    VERSION: ClassVar[int] = 8      # 2: nu retired for local_reg (jobs.nu_renamed); 3:
                                     # min_step_deg "auto" (older jobs without it: 0.3, as they ran); 4:
                                     # particle_weights (older jobs: off, as they ran); 5: particle_weights_from_a
                                     # 8 -> 4 A (older jobs: 8, as they were made); 6: local_reg_noise unsupported (it
-                                    # never took effect here: older jobs' value is dropped, they ran as they still do)
+                                    # never took effect here: older jobs' value is dropped, they ran as they still do);
+                                    # 7: within-half ref_denmod (refdenmod: the estimator that combined each half against the other is gone; jobs made
+                                    # before run the within-half one and say so in their summary, ref_denmod_note); 8:
+                                    # local_reg on by default, its power chosen by held-out particles (older jobs:
+                                    # off / fixed, as they ran)
     STEP_MIN_AUTO_BASE: ClassVar[float] = 0.3   # min_step_deg "auto" starts from this finest step (refinecore)
     UNSUPPORTED: ClassVar[dict] = {"prior_deg": "LocalRefine has its own priors (prior, max_angle_deg / max_shift_a)",
                                    "prior_a": "LocalRefine has its own priors (prior, max_angle_deg / max_shift_a)",
@@ -1866,21 +1870,35 @@ class LocalRefineSettings(RefineCore):
                                     # X > 0 side views, tilt X - 180 - X, X < 0 top and bottom views), a pose inside when
                                     # any symmetry copy is; a starting pose outside moves to the nearest edge (then the
                                     # max_angle_deg cone is about it)
-    local_reg: bool = False         # local regularisation of the region's references from each half's own statistics
+    local_reg: bool = True          # local regularisation of the region's references from each half's own statistics
                                     # (Refine3D local_reg, localreg.py): the noise from outside the
-                                    # particle's sphere. Alone (bands as ref_denmod's): HCN1 0.413 -> 0.418, CB1 0.434 ->
-                                    # 0.440, beta-gal 0.495 -> 0.496; on top of the High resolution preset 0.476 -> 0.486,
-                                    # 0.482 -> 0.487, 0.543 -> 0.513
+                                    # particle's sphere. Alone at power 1 (bands as ref_denmod's): HCN1 0.413 -> 0.418,
+                                    # CB1 0.434 -> 0.440, beta-gal 0.495 -> 0.496; on top of the High resolution preset
+                                    # 0.476 -> 0.486, 0.482 -> 0.487, 0.543 -> 0.513
+    local_reg_choose: str = "auto"  # ... its power: "fixed" (local_reg_power), "heldout" - each iteration and half the
+                                    # power of 1, 4, 6, 9 under which a held-out tenth of that half's particles (left
+                                    # out of its reconstructions, each image's held-out sector out of its own search) are
+                                    # most likely; kept once that half chose the same for 2 iterations, its held-out
+                                    # particles then back in (heldout.py; each half on its own) - or "auto": heldout while local_reg_power
+                                    # is -1 (the default), else fixed at the power given (an explicit 0 or 1 included)
+    local_reg_power: float = -1.0   # local_reg's gain exponent (Refine3D's local_reg_power: 0 and up, as before);
+                                    # -1: chosen by held-out particles (local_reg_choose auto), or 1 with
+                                    # local_reg_choose fixed
     ref_denmod: bool = False        # "RefineX" (Refine3D ref_denmod): each half set's alignment reference of the region
-                                    # density-modified every iteration (denmod.reference_prior in the focus mask, or the
-                                    # dynamic mask inside it: the protein / solvent envelope of the prior; each half's
-                                    # protein mask made from that half within it). Only the references change: the maps
-                                    # and their FSC are the images' as always. Map-model FSC in the focus mask x model
-                                    # mask, fixed fit (scripts/localrefine_presets_eval.py): HCN1 cytoplasmic domain (C4,
-                                    # 39k, 5U6O, 4.5-3.6 A) 0.413 -> 0.437, CB1 receptor (91k, 6N4B, 4.5-3.6 A) 0.434 ->
-                                    # 0.467, beta-gal half (C1, 4k, 6CVM, 4-3.2 A) 0.495 -> 0.521; HCN1 70 -> 82 s. An
-                                    # automatic mask of the region's halves x the focus mask as the envelope instead:
-                                    # 0.439 / 0.468 (the same). Off as in Refine3D; the High resolution preset sets it
+                                    # density-modified every iteration from that half's own data (denmod.reference_prior
+                                    # -> refdenmod.refine_half; the focus mask, or the half's own envelope inside it, as
+                                    # the prior's protein / solvent envelope; the noise level from the two halves' FSC
+                                    # in the focus region). Only the references change: the maps and their FSC are the
+                                    # images' as always. HCN1 cytoplasmic domain (C4, 5U6O, 4.5-3.6 A, 3 re-drawn half
+                                    # splits): off 0.4150, on 0.4218 (the noise level read in the focus mask, as it runs
+                                    # in both mask modes; read in the particle sphere instead: 0.4167).
+                                    # Off by default: with local_reg held-out (version 8's default) it raised every
+                                    # region (map-model FSC over neither, one half split: HCN1 +0.036, CB1 receptor
+                                    # +0.019, beta-gal half +0.027, a ribosome's small subunit +0.016; local_reg
+                                    # held-out alone, 3 random splits: +0.034 / +0.011 / +0.007 / +0.008) but read
+                                    # pure noise finer in
+                                    # tests/test_refine_honesty.py with local searches only (8 of 12 passed; alone 11 of
+                                    # 12; local_reg held-out alone 12 of 12) - docs/wiki/localrefine.md
     ref_denmod_from_a: float = 6.0  # ... once the region's resolution is finer than this (A)
     marginalize: int = 0            # each particle inserted at its this many best local poses, weighted by their
                                     # posterior (pose marginalisation); 0: only the best pose
@@ -1924,7 +1942,39 @@ class LocalRefineSettings(RefineCore):
             params.setdefault("particle_weights_from_a", 8.0)
         if from_version < 6:            # local_reg_noise had no effect (run_local_refine sets noise_region "sphere",
             params.pop("local_reg_noise", None)   # where fsc and solvent are the same): UNSUPPORTED now
+        if from_version < 8:            # made with local_reg off by default, the power fixed (1 unless given)
+            params.setdefault("local_reg", False)
+            params.setdefault("local_reg_choose", "fixed")
+            params.setdefault("local_reg_power", 1.0)
         return params
+
+
+def local_reg_choice(s) -> str:
+    """LocalRefine's local_reg_choose resolved: "heldout" or "fixed" ("auto": heldout while local_reg_power is -1, its
+    default - a job that names a power, 0 and 1 included, keeps it)."""
+    c = str(getattr(s, "local_reg_choose", "fixed"))
+    if c == "auto":
+        return "heldout" if float(getattr(s, "local_reg_power", -1.0)) < 0 else "fixed"
+    return c
+
+
+def power_of(s) -> float:
+    """LocalRefine's local_reg power for the engine: the one given (0 and up, as Refine3D's), or 1 for -1 (the held-out
+    choice's base candidate; with local_reg_choose fixed, the default exponent)."""
+    p = float(getattr(s, "local_reg_power", -1.0))
+    return p if p >= 0 else 1.0
+
+
+def heldout_args(s, src, img):
+    """refine_particles' local_reg_heldout for a LocalRefine (None: off): the free set by physical particle - every row
+    of a particle (symmetry copies, also each copy loaded as an image of its own) free or not together."""
+    if not s.local_reg or local_reg_choice(s) != "heldout":
+        return None
+    img = np.asarray(img, np.int64)
+    parts = getattr(src, "parts", None)
+    if parts is not None and "celUid" in parts:
+        return dict(groups=parts["celUid"].to_numpy(np.int64)[img])
+    return dict(groups=img)
 
 
 _PRIOR_WORDS = {"prior_angle_deg": ("Rotation prior width", "°"), "prior_shift_a": ("Shift prior width", " Å")}
@@ -1983,6 +2033,10 @@ def local_refine_job(project: Project, particles, poses, mask, reference, s: Loc
     check_settings(s)
     from .jobs import regulariser_refusal
     regulariser_refusal(s)
+    if str(s.local_reg_choose) not in ("auto", "heldout", "fixed"):
+        raise ValueError(f"local_reg_choose {s.local_reg_choose!r}: 'auto', 'heldout' or 'fixed'")
+    if not (float(s.local_reg_power) >= 0 or float(s.local_reg_power) == -1):
+        raise ValueError(f"local_reg_power {s.local_reg_power!r}: -1 (chosen by held-out particles) or an exponent >= 0")
     if str(s.mask).lower() not in ("static", "dynamic"):
         raise ValueError(f"mask {s.mask!r}: static or dynamic")
     from .masking import tighten_mode
@@ -2340,7 +2394,11 @@ def run_local_refine(project: Project, job, log=print) -> dict:
         f"the region within {radius:.0f} A of it; box {b} at {apix:.3f} A; limits {s.max_angle_deg:g} deg / "
         f"{s.max_shift_a:g} A{' (re-centred every iteration)' if s.recentre_angles or s.recentre_shifts else ''}; "
         f"fulcrum {float(t.norm(dim=1).median()):.1f} A from the image centre (median)")
-    init, _, sc = rc.scale_start(clf, idx, A, t, init, b, res0, "the masked reference at their poses", log, warnings)
+    ho_args = heldout_args(s, src, img)
+    if ho_args is None:
+        init, _, sc = rc.scale_start(clf, idx, A, t, init, b, res0, "the masked reference at their poses", log, warnings)
+    else:       # (held-out power choice: each half's start is scaled to its own kept particles in refine_particles)
+        sc = 1.0
     init = init.to(dev)
     start = "one map"
     if half_maps_start(project, rj, qj, half_in, ref_cls, load=False) is not None and getattr(ab, "HALF_STARTS", False):
@@ -2373,13 +2431,21 @@ def run_local_refine(project: Project, job, log=print) -> dict:
     # and priors about the fulcrum, the noise region of the local regularisation
     core_args = engine_args(s, src=src, img=img, log=log)
     ref_prior = core_args.get("ref_prior")    # the region's references: the focus (or dynamic) mask is the envelope
-    core_args["local_reg_opts"] = dict(core_args.get("local_reg_opts") or {}, noise_region="sphere")
+    from .refdenmod import old_job_note
+    rdm_note = old_job_note(job) if ref_prior is not None else None
+    if rdm_note:
+        log(f"[local] {rdm_note}")
+    core_args["local_reg_opts"] = dict(core_args.get("local_reg_opts") or {}, noise_region="sphere",
+                                       power=power_of(s))
     maps, A, t, z, fscs, res, vols = ab.refine_particles(
         clf, idx, A, t, [init], **core_args, res_start=res0, step_start=step0, box=b,
         half=torch.as_tensor(half), solvent_mask="auto" if dynamic else fmask.to(dev),
         solvent_within=fmask.to(dev) if dynamic else None,
+        ref_level_window=fmask.to(dev) if ref_prior is not None else None,   # (ref_denmod's noise level in the focus)
         max_angle=s.max_angle_deg, max_shift=s.max_shift_a, shift_per_deg=radius * math.pi / 180,
-        prior=prior, ewald="both" if e_mode == "both" else e_sign, log=log)
+        prior=prior, ewald="both" if e_mode == "both" else e_sign,
+        local_reg_heldout=ho_args, log=log)
+    warnings += list(getattr(ab.refine_particles, "last_start_warnings", None) or [])
     eo = rc.engine_out()        # (the common results stage: refinecore.engine_out / pose_columns / close_summary)
     sl_info = eo.search_limits                          # the views searched, the poses the limit moved (None: off)
     if eo.start_A is not None:                          # angle change and the cone measured from the moved-in start
@@ -2500,7 +2566,11 @@ def run_local_refine(project: Project, job, log=print) -> dict:
                                                     shift_sd_a=round(prior["sigma_a"], 2)),
                 recentred=dict(angles=bool(s.recentre_angles), shifts=bool(s.recentre_shifts)),
                 mask_mode="dynamic" if dynamic else "static", local_reg=bool(s.local_reg), subtracted=sub_info,
+                **({"local_reg_heldout": ab.refine_particles.last_heldout}
+                   if getattr(ab.refine_particles, "last_heldout", None) else {}),
                 **({"ref_denmod": ref_prior.history} if ref_prior is not None else {}),
+                **({"ref_denmod_note": rdm_note} if ref_prior is not None and rdm_note else {}),
+                **({"retired_note": retired_note(job)} if retired_note(job) else {}),
                 **({"search_limits": dict(sl_info)} if sl_info else {}),
                 apix=round(apix, 4), box=n_big, local_box=b, fsc_box_a=round(box_a, 3), res_start_a=round(res0, 1),
                 start=start,

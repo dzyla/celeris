@@ -16,6 +16,13 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
+# under pytest-xdist the workers inherit the environment of the process that started them, with the folders below made by
+# it or set by the machine: each worker makes its own, so tests running side by side do not share a project list, presets
+# or session keys (CELERIS_TEST_WORKER: once per worker, not again in the processes its tests start)
+if os.environ.get("PYTEST_XDIST_WORKER") and os.environ.get("CELERIS_TEST_WORKER") != os.environ["PYTEST_XDIST_WORKER"]:
+    for _v in ("CELERIS_SESSION_KEYS", "CELERIS_PROJECTS", "CELERIS_CONFIG_DIR", "CELERIS_TEST_HOME"):
+        os.environ.pop(_v, None)
+    os.environ["CELERIS_TEST_WORKER"] = os.environ["PYTEST_XDIST_WORKER"]
 os.environ.setdefault("CELERIS_GPU_LOCKS", "off")
 os.environ.setdefault("CELERIS_CATALOG_BACKUPS", "off")     # (catalogdb.py: no automatic catalog backups in tests;
                                                            # tests/test_catalog_robust.py turns them on)

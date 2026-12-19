@@ -32,8 +32,10 @@ Prefix `PYTHONPATH=.` when the environment holds an editable install of another 
 (`.github/workflows/tests.yml`, jobs `cpu`, `cpu-orchestration`, `cpu-windows-macos`, `browser`, `installer-linux`,
 `installer`) runs only the test files of its lists, `tests/ci_cpu.txt`, `tests/ci_cpu_orchestration.txt` and
 `tests/ci_browser.txt`: a new CPU test file goes into one of those lists, or into `tests/ci_excluded.txt` with a reason
-(`tests/test_ci_coverage.py` fails otherwise). The long lists run in shards (every n-th file of a list per job), so
-each job fits the runner's time limit. GPU suites are run on GPU machines outside CI.
+(`tests/test_ci_coverage.py` fails otherwise). The long lists run in shards of about the same
+length (`tests/ci_shard.py`, from the seconds per file in `tests/ci_times.json`), and each shard runs its files side by
+side (`pytest -n ${CI_WORKERS:-4} --dist loadfile`, pytest-xdist; the self-hosted runner, which takes one job at a time, sets `CI_WORKERS` to 8 and runs each list as one shard): tests must not share folders, ports or environment settings. The
+Linux jobs run on pushes to main and pull requests, not again on a version tag. GPU suites are run on GPU machines outside CI.
 
 Algorithm changes are validated on real data with the scripts in `scripts/` (usage in each docstring), for example
 `validate.py` (in-plane angle consistency against refined 3D angles), `evaluate_frc.py` (half-set FRC per class from the
@@ -42,7 +44,7 @@ set) and `regression_guard.py` (fixed refinements against docked models). A 3D c
 against an independent model, not by the half-map FSC alone. Result files kept in `records/` hold no paths:
 scripts write their arguments through `scripts/public_record.public_arguments`.
 
-The network files shipped in the package (`celeris/denoise.pt`, `picknet.pt`, `regions.pt`, `tomopicknet.pt`) are
+The network files shipped in the package (`celeris/denoise.pt`, `picknet.pt`, `regions.pt`, `junknet.pt`, `tomopicknet.pt`) are
 reproducible from `training/<network>/` (code, data manifest, split and a `run.sh` with the full recipe);
 `docs/training.md` describes each, and `tests/test_training_*.py` run every training script for a few steps on
 synthetic data. A retrained network updates its folder, `docs/training.md` and section 4a of

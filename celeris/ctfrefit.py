@@ -63,8 +63,8 @@ class RefitCtfSettings:
                                         # weighting they were made with); empty: the source's
     cs_mm: float | None = None          # spherical aberration (mm); empty: the source's
     amp_contrast: float | None = None   # amplitude contrast (fraction); empty: the source's
-    phase_plate: str = ""               # off / fit: a phase plate's shift fitted per micrograph with the defocus
-                                        # (MotionSettings.phase_plate); empty: the source's
+    phase_plate: str = ""               # auto / off / fit: a phase plate's shift fitted per micrograph with the defocus
+                                        # (MotionSettings.phase_shift); empty: the source's
     phase_min_deg: float | None = None  # phase plate fit: the shift searched from (deg); empty: the source's
     phase_max_deg: float | None = None  # ... to (deg); empty: the source's
     patch_ctf: str = ""                 # local defocus plane: auto / apply / measure / off (MotionSettings.patch_ctf);
@@ -82,7 +82,7 @@ class RefitCtfSettings:
 # what the made job keeps of the source's parameters besides MotionSettings' fields: what readers of a MotionCtf job's
 # movies and micrographs use (Polish: gain orientation, frames, dose model; polish.movies_missing: from_micrographs;
 # storage: imported = files another program made; ExportPicks: ctf_source / source = where the micrographs' names come
-# from). Not given_ctf / phase_shift (a CTF from a file: replaced by the fit here) nor run state (run_*, live*, follow,
+# from). Omit given_ctf / given_phase (a supplied CTF is replaced by the fit) and run state (run_*, live*, follow,
 # unreadable, purged, lane, cluster_*).
 # A reader of the refit's movies does not take these copies: it reads the motion / gain settings of the job that
 # corrected the motion at read time (motion_source: polish, denoise, pipeline.movie_gain), so a refit made before
@@ -93,8 +93,9 @@ KEEP = ("movies", "gain_orientation", "gain_orient_model", "gain_defect_model", 
 # per-micrograph values of the CTF part (Stats json and catalog meta), replaced by the refit
 CTF_KEYS = ("ctf_score", "ctf_patch", "ctf_tilt_deg", "ice_ring", "exposure_e_a2", "ice_share", "regions",
             "ctf_ice_share", "ctf_rings", "ctf_null", "ctf_warning", "ctf_failed", "ctf_failed_fit", "ctf_source",
-            "phase_shift_deg", "defocus_u", "defocus_v", "angle", "fit_res_a", "ctf", "seconds", "refit_from",
-            "ctf_sample", "ctf_thickness_max_nm", "ctf_failed_code", "ctf_windows", "ctf_phase_probe")
+            "phase_shift_deg", "phase_shift_source", "defocus_u", "defocus_v", "angle", "fit_res_a", "ctf", "seconds", "refit_from",
+            "ctf_sample", "ctf_thickness_max_nm", "ctf_failed_code", "ctf_windows", "ctf_phase_probe", "ctf_phase_test",
+            "ctf_phase_unresolved", "ctf_band_hi_a")
 PATCH_MODES = ("auto", "apply", "measure", "off")
 
 
@@ -167,17 +168,27 @@ def form_view(job: Job) -> Job:
     is made from (jobworkflows.capture, scheduler.change_inputs / change_settings, the dashboard's Duplicate with
     changes), so the copy fits the CTF again instead of correcting the motion of the movies."""
     from dataclasses import replace
-    return replace(job, type="RefitCtf", params=dict(job.params, micrographs=int(job.params["refit_from"])))
+    from .pipeline_settings import phase_mode
+    # An empty override follows a replacement source. For older refits only
+    # the effective mode survived, so retain that choice on edit or replay.
+    override = job.params.get("refit_phase_plate", phase_mode(job.params))
+    return replace(job, type="RefitCtf", params=dict(job.params, phase_plate=override,
+                                                     micrographs=int(job.params["refit_from"])))
 
 
 def settings_params(project: Project, job: Job, s: RefitCtfSettings) -> dict:
     """The parameters new settings `s` of a refit job write (scheduler.change_settings): refit_params against its
     source, empty values = the source's (or MotionSettings' default where the source has none)."""
     from .pipeline import MotionSettings
+    from .pipeline_settings import legacy_phase
     _check(s)
-    p = refit_params(source_of(project, job), s)
+    legacy = legacy_phase(job.params, s)
+    p = refit_params(source_of(project, job), s, legacy=legacy)
     fd = MotionSettings.__dataclass_fields__
-    return {k: p.get(k, fd[k].default) for k in RefitCtfSettings.__dataclass_fields__ if k in fd}
+    values = {k: p.get(k, fd[k].default) for k in RefitCtfSettings.__dataclass_fields__ if k in fd and k != "phase_plate"}
+    if legacy:
+        return values  # keep the saved phase_plate key and its search convention
+    return dict(values, phase_shift=p["phase_shift"], refit_phase_plate=s.phase_plate)
 
 
 def source_paths(project: Project, job: Job) -> dict:
@@ -234,13 +245,26 @@ def _check(s: RefitCtfSettings):
         raise ValueError(f"phase_plate {s.phase_plate!r}: one of {', '.join(PHASE_PLATE_MODES)} (empty: the source's)")
 
 
-def refit_params(src: Job, s: RefitCtfSettings) -> dict:
+def refit_params(src: Job, s: RefitCtfSettings, *, legacy=False) -> dict:
     """The made MotionCtf job's parameters: the source's motion settings, the given CTF settings over its own."""
     from .jobspec import refuse
     from .pipeline import MotionSettings
     base = {k: v for k, v in src.params.items() if k in MotionSettings.__dataclass_fields__ or k in KEEP}
+    from .pipeline_settings import given_phase, phase_mode
+    if given_phase(src.params) and s.phase_plate != "fit":
+        raise ValueError(f"{src.name}'s micrographs have phase shifts from {src.params.get('ctf_source') or 'a file'} "
+                         "(phase plate): a refit without phase_plate fit has no phase shift, so it cannot refit "
+                         "them (set phase_plate fit)")
+    if src.params.get("catalog_phase") and phase_mode(src.params) == "off" and s.phase_plate not in ("fit", "auto"):
+        raise ValueError(f"{src.name} joins micrographs with fitted phase shifts (phase plate) from sources that do not "
+                         "share one phase-plate mode: set phase_plate fit (or auto) for the refit")
+    # Merge the form's phase_plate override, replacing any Boolean import marker.
+    base.pop("phase_shift", None)
+    base["phase_plate"] = phase_mode(src.params)
     over = {k: v for k, v in asdict(s).items() if v is not None and v != ""}
     p = dict(base, **over, refit_from=src.id, keep_halves=0)    # (no frames: no even / odd sums)
+    p["refit_phase_plate"] = s.phase_plate
+    p["phase_shift"] = p.pop("phase_plate")  # store the current MotionCtf mode, including the sign safeguard
     if not p.get("ctf_res_lo_a", 30.0) > p.get("ctf_res_hi_a", 4.2):
         raise ValueError(f"the fit band runs from ctf_res_lo_a {p.get('ctf_res_lo_a')} A to ctf_res_hi_a "
                          f"{p.get('ctf_res_hi_a')} A: the low-resolution end must be the larger number")
@@ -249,11 +273,11 @@ def refit_params(src: Job, s: RefitCtfSettings) -> dict:
                          f"{p.get('defocus_max_a')} A")
     from .pipeline import ctf_mode, phase_range
     from .preprocess import check_phase_range
+    if phase_mode(p) == "fit" and ctf_mode(p) == "none":                    # (its own or the source's ctf; MotionCtf refuses it alike)
+        refuse("phase_plate fit fits the phase shift with the CTF: ctf none fits no CTF (choose ctf fit)")
     rng = phase_range(p)
     if rng is not None:
-        if ctf_mode(p) == "none":                    # (its own or the source's ctf; MotionCtf refuses it alike)
-            refuse("phase_plate fit fits the phase shift with the CTF: ctf none fits no CTF (choose ctf fit)")
-        check_phase_range(rng)
+        check_phase_range(rng, legacy=legacy)
     return p
 
 
@@ -264,10 +288,6 @@ def refit_job(project: Project, micrographs, s: RefitCtfSettings, label: str = "
         raise ValueError(f"{src.name} is a {src.type} job: a CTF refit takes a Motion correction & CTF job")
     if src.params.get("purged"):
         raise ValueError(f"{src.name} was purged: its micrographs are not there (rebuild it first)")
-    if src.params.get("phase_shift") and (s.phase_plate or "off") != "fit":
-        raise ValueError(f"{src.name}'s micrographs have phase shifts from {src.params.get('ctf_source') or 'a file'} "
-                         "(phase plate): a refit without phase_plate fit has no phase shift, so it cannot refit "
-                         "them (set phase_plate fit)")
     _check(s)
     params = refit_params(src, s)
     return project.new_job("MotionCtf", params, [src], label or f"ctf_of{src.id:03d}")
@@ -289,6 +309,9 @@ def form_defaults(project: Project, inputs: dict) -> dict:
         if k in ("figures", "gpus") or k not in fd:
             continue
         v = src.params.get(k, fd[k].default)
+        if k == "phase_plate":
+            from .pipeline_settings import phase_mode
+            v = phase_mode(src.params)
         if k == "junk_mask" and src.params.get(k) in (None, ""):
             v = "off"                                # (a job made before the setting ran without a map: junk_mode)
         if v is not None:

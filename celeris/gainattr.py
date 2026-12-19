@@ -684,7 +684,13 @@ def run_attribute_gains(project: Project, job, log=print) -> dict:
     reported = [r for r in (_resolution(project, j) for j in refs) if r]
     max_res = float(s.max_res_a) or (0.85 * min(reported) if reported else 0.0)
     max_res = max(max_res, 2.0 * float(meta[0]["src"].apix))
-    from .symalign import applied_sym
+    from .symalign import applied_sym, move_volume, weak_moves
+    # A refinement whose weak symmetry check imposed its group in a new frame moved its map and poses (weak_moves; []
+    # for every other refinement): each state's poses, the starting mask and each refinement's half maps are taken
+    # into the final refinement's frame by the moves made after them, in chain order.
+    to_final = {final.id: []}
+    for prev, _, child in reversed(chain):
+        to_final[prev.id] = weak_moves(project.summary_of(child)) + to_final.get(child.id, [])
     sym = str(s.sym or applied_sym(project, final)).strip().upper()
     syms = {applied_sym(project, j) for j in refs}
     if any(float(j.params.get("helical_rise_a") or 0) > 0 for j in refs):
@@ -743,6 +749,10 @@ def run_attribute_gains(project: Project, job, log=print) -> dict:
         A = ab.euler_to_matrix(torch.as_tensor(poses["rot"]), torch.as_tensor(poses["tilt"]),
                                torch.as_tensor(poses["psi"])).float()
         t = torch.as_tensor(m["t0"]).float()
+        for centre, turn in to_final.get(states[i]["poses"].id, []):
+            from .helical import transform_poses
+            A, t = transform_poses(A, t, torch.eye(3) if turn is None else torch.as_tensor(turn),
+                                   torch.as_tensor(centre))
         ctf_rows = None
         if s.particle_scale and "scale" in poses:
             sc = np.asarray(poses["scale"], np.float32)
@@ -755,6 +765,8 @@ def run_attribute_gains(project: Project, job, log=print) -> dict:
         h1, h2 = (on_grid(x) for x in curve.half_maps(full))
         if mask is None:                                    # the first state (state 0 is first in the order)
             mask, mask_src = _the_mask(project, s, refs[0], grid, h1, h2, dev, log)
+            if to_final.get(refs[0].id) and mask_src != "sphere":
+                mask = move_volume(mask, grid["apix"], to_final[refs[0].id]).clamp(0, 1).to(dev)
             f0_ = ab.corrected_masked_fsc(h1, h2, mask, parts=True)
             k_r = int(f0_[4])
             if (ab.fsc_info_of(f0_[0]) or {}).get("status"):        # (a flagged dip: said, the curves stay masked)
@@ -817,6 +829,8 @@ def run_attribute_gains(project: Project, job, log=print) -> dict:
             break
         a = map_to_box(torch.as_tensor(np.asarray(h1, np.float32), device=dev), apix_r, grid["b"], grid["apix"]).to(dev)
         c = map_to_box(torch.as_tensor(np.asarray(h2, np.float32), device=dev), apix_r, grid["b"], grid["apix"]).to(dev)
+        if moves := to_final.get(rj.id):
+            a, c = (move_volume(v, grid["apix"], moves).to(dev) for v in (a, c))
         cv = dict(full=[state_fsc(a, c, mask, k_r)], mm=None)
         if model is not None:
             from .modelval import model_map

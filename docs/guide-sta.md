@@ -145,7 +145,7 @@ the reported resolution also removes the correlation a tight mask carries and re
 | Workflow **Picks to a refined map** from RELION's sphere picks (30,596 picks), defaults | 18,360 kept | RELION's FSC mask | 3.50 Å (3.55 Å by RELION's shell rule) |
 | the same map | 18,360 | the job's own automatic mask | 3.79 Å |
 | Step by step as in this guide, two rounds of tilt fits, aligned in RELION's alignment mask, `ref_denmod` off | 21,346 | RELION's FSC mask | 3.57 Å |
-| the same with `ref_denmod` (the default) | 21,346 | RELION's FSC mask | 3.37 Å |
+| the same with `ref_denmod` (the default) | 21,346 | RELION's FSC mask | 3.51 Å |
 | Step by step, each job in its automatic mask, last refinement with local motion and 20 % of each series left out | 21,346 | the job's automatic mask | 3.93 Å |
 | RELION 5 tutorial's final map | 9,038 | RELION's FSC mask | 3.28 Å (3.32 Å by RELION's shell rule, the tutorial's value) |
 
@@ -1584,18 +1584,18 @@ the half maps, their FSC and the reported resolution still come from the images 
 
 - `ref_denmod` (on by default): each half set aligns against its own half map after density modification (the prior
   of **Density modification**, with its local signal scale), every iteration once the map is finer than
-  `ref_denmod_from_a` (6 Å).
+  `ref_denmod_from_a` (6 Å). Each half is modified from its own data (its noise from two groups of its own particles,
+  at the level the two halves' FSC gives), so no map is fitted against the other half.
 - `local_reg` (off): each half's reference is weighted region by region and band by band by its local
   signal-to-noise ratio, measured from that half map alone (below 15 Å).
 - `wiener` (0, off): above 0, the half maps are solved with the previous iteration's FSC as the regulariser (RELION's
   T, here a factor on it) instead of a fixed small one.
 
 On the tutorial at bin 1 (21,346 particles, scored against the deposited model 5L93, mean map-model FSC between 4.5
-and 3.5 Å), `ref_denmod` raised the agreement with the model from 0.468 to 0.513 and the resolution in RELION's FSC
-mask from 3.57 to 3.37 Å; `local_reg` gave 0.484. A `wiener` run read the Nyquist limit (2.70 Å) by its half-map FSC
-while its map agreed less with the model (0.373): judge these options by a model, not by the half-map FSC. On
-EMPIAR-11983's 70S ribosomes (12,703 particles, model PDB 7K00) `ref_denmod` raised the map-model FSC between 6 and
-4.5 Å from 0.182 to 0.191.
+and 3.5 Å), `ref_denmod` raised the agreement with the model to 0.504 (one refinement from the same start, with RELION's
+alignment mask), against 0.467 in an earlier refinement without it from that start; `local_reg` gave 0.484. A `wiener` run read the Nyquist limit (2.70 Å) by its
+half-map FSC while its map agreed less with the model (0.373): judge these options by a model, not by the half-map
+FSC.
 
 ## Helical subtomogram averaging
 
