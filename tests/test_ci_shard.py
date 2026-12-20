@@ -20,8 +20,7 @@ LISTS = [p for p in sorted(glob.glob(os.path.join(HERE, "ci_*.txt"))) if not p.e
 
 @pytest.mark.parametrize("path", LISTS, ids=os.path.basename)
 def test_every_file_is_in_exactly_one_shard(path):
-    with open(ci_shard.TIMES, encoding="utf-8") as f:
-        times = json.load(f)
+    times = ci_shard.times_for(path)
     tests, _ = ci_shard.entries(path)
     for n in (1, 3, 8):
         parts = [ci_shard.shard(tests, times, k, n) for k in range(1, n + 1)]

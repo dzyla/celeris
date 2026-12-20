@@ -9,8 +9,8 @@
     python tests/ci_shard.py --times junit1.xml junit2.xml                 # rewrite tests/ci_times.json
 
 Files go to the shards longest first, each to the shard with the least time so far (seconds per file in
-tests/ci_times.json; a file without a time counts as the median). Every shard gets the list's --deselect lines. Standard
-library only: it runs before anything is installed."""
+tests/ci_times.json, for the browser list in tests/ci_browser_times.json; a file without a time counts as the median).
+Every shard gets the list's --deselect lines. Standard library only: it runs before anything is installed."""
 import json
 import os
 import statistics
@@ -18,6 +18,17 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TIMES = os.path.join(HERE, "ci_times.json")
+
+
+def times_for(path: str) -> dict:
+    """Seconds per file for one list: tests/ci_<list>_times.json when it exists (the browser list's files are also in
+    ci_cpu.txt, where they skip in a second; their times as browser tests are kept apart), else tests/ci_times.json."""
+    own = os.path.join(os.path.dirname(os.path.abspath(path)), os.path.basename(path)[:-4] + "_times.json")
+    for f in (own, TIMES):
+        if os.path.exists(f):
+            with open(f, encoding="utf-8") as fh:
+                return json.load(fh)
+    return {}
 
 
 def entries(path: str) -> tuple:
@@ -69,7 +80,7 @@ def main(argv: list) -> int:
             f.write("\n")
         return 0
     path, k, n = argv[0], int(argv[1]), int(argv[2])
-    times = json.load(open(TIMES, encoding="utf-8")) if os.path.exists(TIMES) else {}
+    times = times_for(path)
     tests, des = entries(path)
     mine = shard(tests, times, k, n)
     if not mine:                                    # pytest without files would run every test

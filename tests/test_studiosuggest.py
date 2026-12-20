@@ -148,6 +148,7 @@ def test_suggestions_on_the_page(tmp_path):
         with sync_playwright() as p:
             b = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
             pg = b.new_page(viewport={"width": 1200, "height": 760})
+            pg.set_default_timeout(120000)          # (a software-rendered page on a shared runner is several times slower)
             pg.add_init_script(TRACE_ON_SCREEN)
             errs = []
             pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -203,8 +204,11 @@ def test_suggestions_on_the_page(tmp_path):
             pg.wait_for_function("() => window.celerisStudio.scene.viewer.graphics.raytrace === 'progressive'")
             assert pg.evaluate("() => [...document.querySelectorAll('#cmdlog .in')].some(e => e.textContent.includes('raytrace on'))")
             assert pg.is_checked("#rtsw") and pg.get_attribute("#vtrace", "aria-pressed") == "true"
+            # (polled up to 90 s, until a state with the final wording is seen: the tracer compiles slowly in software)
             seen = pg.evaluate("""async () => { const out = new Set(); const b = document.getElementById('rtbadge');
-              for (let k = 0; k < 150; k++) { if (!b.hidden && b.querySelector('.rtspin')) out.add(b.textContent.replace(/[0-9]+/g, 'N')); await new Promise(r => setTimeout(r, 100)); }
+              const ok = s => /^(preparing the path tracer… N s|path tracing N \\/ N · N s)/.test(s);
+              for (let k = 0; k < 900; k++) { if (!b.hidden && b.querySelector('.rtspin')) out.add(b.textContent.replace(/[0-9]+/g, 'N'));
+                if ([...out].some(ok)) break; await new Promise(r => setTimeout(r, 100)); }
               return [...out]; }""")
             assert any(re.match(r"(preparing the path tracer… N s|path tracing N / N · N s)", x) for x in seen), seen
             pg.uncheck("#rtsw")

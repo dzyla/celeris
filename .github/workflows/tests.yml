@@ -136,17 +136,24 @@ jobs:
 
   # The browser pages driven in headless Chromium (software rendering, SwiftShader): the Studio (load, map shown /
   # hidden, interfaces, keyboard, a path-traced export with its samples), the standalone view / cel.render and the model
-  # lighting pass (forced on in SwiftShader).
+  # lighting pass (forced on in SwiftShader). Four shards (tests/ci_shard.py, as above), run one after another inside a
+  # shard (a browser test starts its own server and Chromium; software rendering already uses the cores); -v names each
+  # test as it ends, so a run that is cut off still shows which ones failed.
   browser:
     if: >-
       !startsWith(github.ref, 'refs/tags/') &&
       (github.event.repository.visibility == 'public' || github.repository == 'dzyla/celeris')
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     env:
       CELERIS_DEVICE: cpu
       CELERIS_SCRATCH: ""
       OMP_NUM_THREADS: 2
+      PYTEST_ADDOPTS: "-rfE --durations=25"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -158,7 +165,7 @@ jobs:
       - run: pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
       - run: pip install -e . pytest httpx playwright
       - run: python -m playwright install --with-deps chromium
-      - run: pytest -q $(sed 's/#.*//' tests/ci_browser.txt)
+      - run: files=$(python tests/ci_shard.py tests/ci_browser.txt ${{ matrix.shard }} ${{ strategy.job-total }}) && pytest -v $files
 
   # A version tag does not run the Linux jobs again: this checks that the push of its commit to main runs them (it waits
   # for a run still queued, which a newer push could cancel; a run in progress on main is never cancelled), so a tag on
