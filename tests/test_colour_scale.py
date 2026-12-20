@@ -26,8 +26,13 @@ def run(body, data=None):
     src = ("global.window = {}; require(process.argv[1]); const C = require(process.argv[2]); const V = window.CelerisVolume;"
            "const D = JSON.parse(require('fs').readFileSync(0, 'utf8'));"
            f"const out = (() => {{ {body} }})(); process.stdout.write(JSON.stringify(out));")
-    r = subprocess.run([NODE, "-e", src, os.path.join(WEB, "volume.js"), os.path.join(WEB, "colourscale.js")],
-                       input=json.dumps(data), capture_output=True, text=True, timeout=60, encoding="utf-8")
+    # node itself was killed by a signal on a hosted macOS runner (return code -11, no output, same input passes on
+    # rerun): that is not the scale's result, so such a run is repeated (up to 3 times); any other failure counts
+    for _ in range(3):
+        r = subprocess.run([NODE, "-e", src, os.path.join(WEB, "volume.js"), os.path.join(WEB, "colourscale.js")],
+                           input=json.dumps(data), capture_output=True, text=True, timeout=60, encoding="utf-8")
+        if r.returncode >= 0:
+            break
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
 
