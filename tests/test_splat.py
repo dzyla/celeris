@@ -784,12 +784,12 @@ def test_class_shift_reference_slice(kernels: str, shifts: int, height: int) -> 
     dst = scores[:, 2:65]
     splat.class_shift(phase, spectra, dst)
     expected = (phase @ spectra.flatten(1)).real.view_as(dst)
-    torch.testing.assert_close(dst, expected, rtol=0, atol=0)
+    assert torch.equal(dst.view(torch.int32), expected.view(torch.int32))
     power = rand(301, 68).real.contiguous()[:, 2:65]
     prior = rand(68).real.contiguous()[2:65]
     splat.class_shift(phase, spectra, dst, power, prior)
     expected = 2 * expected - power.T[None, :, :, None] + prior[None, :, None, None]
-    torch.testing.assert_close(dst, expected, rtol=0, atol=0)
+    assert torch.equal(dst.view(torch.int32), expected.view(torch.int32))
     assert (scores[:, :2] == -1).all() and (scores[:, 65:] == -1).all()
 
 

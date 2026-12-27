@@ -2034,7 +2034,8 @@ def class_group_max(groups: torch.Tensor) -> torch.Tensor:
     return groups.amax((1, 3))
 
 
-CLASS_MARGINAL_BLOCK = {5: 32, 7: 64, 9: 16}
+# Keep 512 partial sums per warp (16 lanes per row for five shifts, 32 otherwise).
+CLASS_MARGINAL_BLOCK = {5: 32, 7: 16, 9: 16}
 
 
 def _class_marginal(ll: torch.Tensor, lse: torch.Tensor) -> torch.Tensor:
@@ -2042,7 +2043,7 @@ def _class_marginal(ll: torch.Tensor, lse: torch.Tensor) -> torch.Tensor:
     out = ll.new_empty((m, n))
     # Round even subnormal expf outputs before adding them to the marginal.
     _launch_1d("class_marginal", m * n, ll, lse, out, m * n, n, t,
-               block=CLASS_MARGINAL_BLOCK[t], enable_fp_fusion=False)
+               block=CLASS_MARGINAL_BLOCK[t], num_warps=1, enable_fp_fusion=False)
     return out
 
 
@@ -2106,19 +2107,16 @@ def class_rows(y: torch.Tensor, phase: torch.Tensor, dtype: torch.dtype) -> tupl
     return g1, g2
 
 
-CLASS_SHIFT_BLOCK = {5: 256, 7: 512, 9: 512}
-
-
 def class_shift(
     phase: torch.Tensor, spectra: torch.Tensor, dst: torch.Tensor, power: torch.Tensor | None = None,
     prior: torch.Tensor | None = None,
 ) -> None:
     """Write the real shift product or its fixed-scale score, 2 * product - power + prior."""
-    # Only the shift grid fixes the tile width. Sharing one binary
-    # across alignment classes avoids recompiling as iteration sizes change.
+    # Each column is independent. Four columns per lane keep the phase
+    # loads shared without coordinating multiple warps per block.
     shifts, height = phase.shape
     rows = dst.view(shifts, -1)
-    if (shifts not in CLASS_SHIFT_BLOCK or height <= 0 or spectra.shape[0] != height
+    if (shifts not in (5, 7, 9) or height <= 0 or spectra.shape[0] != height
             or spectra.dtype != torch.complex64 or phase.dtype != torch.complex64 or dst.dtype != torch.float32
             or dst.shape[0] != shifts or rows.shape[1] * height != spectra.numel()
             or rows.stride(1) != 1 or not spectra.is_contiguous() or not phase.is_contiguous()
@@ -2134,7 +2132,7 @@ def class_shift(
             raise ValueError("invalid Class2D power or prior slice")
     _launch_1d("class_shift", n, torch.view_as_real(phase), torch.view_as_real(spectra), dst, power, prior,
         dst.shape[2], 0 if power is None else power.stride(0), n, height, dst.stride(0),
-        shifts, block=CLASS_SHIFT_BLOCK[shifts])
+        shifts, block=128, num_warps=1)
 
 
 def class_pose_max(
