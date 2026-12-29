@@ -1287,34 +1287,37 @@ def select_classes(project: Project, class2d, classes: list[int], label: str = "
         rejected_u = np.setdiff1d(t["uid"][drop], t["uid"][keep])         # (a particle with copies on both sides is kept)
     else:
         rejected_u = t["uid"][drop]
-    job = project.select(c, t["uid"][keep], label=label or f"selected_{len(classes)}cls_of{c.id:03d}",
-                         note=note or f"classes {chosen} of {c.name}", rejected=rejected_u, job=job,
-                         summary={**(dict(warnings=list(warnings)) if warnings else {}),
-                                  **(dict(selection_margins=decision) if decision else {})} or None,
-                         before_finish=(lambda j: copies_file(project, j, t["uid"][keep], t["copy"][keep]))
-                         if copies else None, **({"strict": True} if rec is not None else {}))
     rejected = [k for k in range(1, K + 1) if k not in chosen]
     rnd = int(round) if snap is not None else sc.get("round") if c.type == "Class2D" and c.params.get("live") else None
     partial = lastiter.partial_of(rec) if rec is not None else None
-    project.update_params(job, classes=chosen, rejected_classes=rejected,     # (a continuous Class2D: the round chosen
-                          **({"source_round": int(rnd)} if rnd else {}),      # from - the Live select stage's record)
-                          **({"partial": partial} if partial else {}))        # (a stopped job's last iteration)
-    from . import audit
-    audit.record(project, "selection.made", job, source=c.name, classes=chosen, rejected_classes=rejected,
-                 kept=int(keep.sum()), removed=int(drop.sum()), note=note, **({"partial": partial} if partial else {}))
     if snap is not None and snap["images"] is not None:
         cm, imgs, apix = snap["path"], snap["images"], snap["apix"]     # (the round chosen on, not the one being written)
     else:
         cm = rec["paths"]["classes"] if rec is not None else c.find("classes.mrcs")
         imgs, apix = read_mrc(cm) if cm else (None, 0)
 
-    def outputs(j, ks, others):
+
+    def outputs(j: Job, ks: list[int], others: list[int], rows: np.ndarray) -> dict:
+        project.update_params(j, classes=ks, rejected_classes=others,
+                              **({"source_round": int(rnd)} if rnd else {}),
+                              **({"partial": partial} if partial else {}),
+                              **({"rejected_of": job.id} if rows is not keep else {}))
         if cm:
             for name, q in (("selected_classes.mrcs", ks), ("rejected_classes.mrcs", others)):
                 if q:
                     project.write_mrc(j.out(name), imgs[np.asarray(q) - 1], apix)
             selection_figures(project, j, kept=snap if snap is not None and snap["images"] is not None else None)
-    outputs(job, chosen, rejected)
+        return copies_file(project, j, t["uid"][rows], t["copy"][rows]) if copies else {}
+
+    job = project.select(c, t["uid"][keep], label=label or f"selected_{len(classes)}cls_of{c.id:03d}",
+                         note=note or f"classes {chosen} of {c.name}", rejected=rejected_u, job=job,
+                         summary={**(dict(warnings=list(warnings)) if warnings else {}),
+                                  **(dict(selection_margins=decision) if decision else {})} or None,
+                         before_finish=lambda j: outputs(j, chosen, rejected, keep),
+                         **({"strict": True} if rec is not None else {}))
+    from . import audit
+    audit.record(project, "selection.made", job, source=c.name, classes=chosen, rejected_classes=rejected,
+                 kept=int(keep.sum()), removed=int(drop.sum()), note=note, **({"partial": partial} if partial else {}))
     # a 2D selection has two outputs: what is left out is a Select job of its own, for any job's particles input (never
     # the form's default: rejected_select; not per round of a Live session)
     # (of symmetry copies: the particles with no copy kept - one with copies on both sides is the kept Select's - and
@@ -1325,12 +1328,8 @@ def select_classes(project: Project, class2d, classes: list[int], label: str = "
                             note=f"classes {rejected} of {c.name}: left out by {job.name}", rejected=t["uid"][keep],
                             summary=dict(rejected_of=job.id,
                                          **({"warnings": [lastiter.partial_warning(c, rec)]} if rec else {})),
-                            before_finish=(lambda j: copies_file(project, j, t["uid"][out_rows], t["copy"][out_rows]))
-                            if copies else None)
-        project.update_params(rj, classes=rejected, rejected_classes=chosen, rejected_of=job.id,
-                              **({"source_round": int(rnd)} if rnd else {}), **({"partial": partial} if partial else {}))
+                            before_finish=lambda j: outputs(j, rejected, chosen, out_rows))
         project.update_params(job, rejected_job=rj.id)
-        outputs(rj, rejected, chosen)
         _confirm_select(project, rj, dict(classes=rejected, rejected_classes=chosen, rejected_of=job.id))
     _confirm_select(project, job, dict(classes=chosen, rejected_classes=rejected))
     if c.type == "Class2D" and rec is None and not str(job.label or "").startswith("live"):   # its particle size,
@@ -1417,9 +1416,9 @@ def _confirm_select(project: Project, job, params: dict):
     print(f"[select] {j.name}: the catalog had status {j.status!r} and {sorted(set(params) - set(j.params))} missing "
           "after the selection was written: written again", file=sys.stderr, flush=True)
     project.update_params(j, **params)
-    project.set_status(j, "finished")
-    if not j.find("kept.png"):
+    if not j.find("kept.png") or (params["rejected_classes"] and not j.find("rejected.png")):
         selection_figures(project, j)
+    project.set_status(j, "finished")
 
 
 # min_share: a rule to check on the heterogeneity testbed before it is a default anywhere but a Live node
@@ -1561,12 +1560,15 @@ def selection_figures(project: Project, job, kept: dict | None = None) -> list[s
             _selection_figure(job.out(name), imgs, pops, ks, head,
                               f"{len(ks)} classes, {n:,} particles ({100 * n / max(1, pops.sum()):.0f}%) of {c.name}")
             out.append(job.out(name))
+    if out:
+        from .plotstyle import wait_for_reports
+        wait_for_reports()
     return out[::-1] if left_out else out
 
 
 def _selection_figure(path, imgs, pops, classes, head, sub, ncol=10):
-    from .plotstyle import themed
-    themed(_draw_selection)(path, imgs, pops, classes, head, sub, ncol)
+    from .plotstyle import themed_report
+    themed_report(_draw_selection, path, imgs, pops, classes, head, sub, ncol)
 
 
 def _draw_selection(path, imgs, pops, classes, head, sub, ncol):

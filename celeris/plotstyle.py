@@ -15,6 +15,9 @@ gray midpoint, fixed status colours. The dark surface is the dashboard's panel c
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any
 import contextlib
 import functools
 import os
@@ -143,6 +146,9 @@ def _export_json():
         Figure.savefig = orig
 
 
+_PNG_LEVEL = 1
+
+
 @contextlib.contextmanager
 def _atomic_savefig():
     """While a figure function draws: every figure saved to a file name is written to a temporary file beside it and
@@ -160,6 +166,10 @@ def _atomic_savefig():
         if "format" not in k and not ext:
             return orig(self, fname, *a, **k)
         k.setdefault("format", ext)
+        # Lossless fast compression for report images. Respect explicit
+        # Pillow options and leave other formats and backends alone.
+        if k["format"] == "png" and "backend" not in k:
+            k.setdefault("pil_kwargs", {"compress_level": _PNG_LEVEL})
         tmp = f"{fname}.tmp{os.getpid()}_{threading.get_ident()}"
         try:
             out = orig(self, tmp, *a, **k)
@@ -176,6 +186,77 @@ def _atomic_savefig():
         yield
     finally:
         Figure.savefig = orig
+
+
+_reports = threading.local()
+
+
+@contextlib.contextmanager
+def background_reports() -> Iterator[None]:
+    """Overlap final CPU plots with computation in an exclusive offline job chain.
+
+    Only the calling thread opts in. Select waits for its galleries. Other jobs may finish before their plots appear.
+    Wait for the scope to exit before reading, moving or removing job directories.
+    Run from a script with a guarded main entry point.
+    A rendering error propagates to the chain. Keep interactive jobs synchronous.
+    """
+    from collections import deque
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
+
+    if hasattr(_reports, "pool"):
+        raise RuntimeError("background_reports is already active")
+    # A fresh interpreter keeps matplotlib off the compute thread and never
+    # forks an initialized CUDA context. Start imports before the first figure.
+    with ProcessPoolExecutor(1, mp_context=get_context("spawn")) as pool:
+        pending = deque([pool.submit(apply)])
+        _reports.pool, _reports.pending = pool, pending
+        try:
+            yield
+        except BaseException as chain:
+            wait_for_reports(chain)
+        else:
+            wait_for_reports()
+        finally:
+            del _reports.pool, _reports.pending
+
+
+def wait_for_reports(chain_error: BaseException | None = None) -> None:
+    """Drain the render queue and propagate all failures, including a pending job error."""
+    pending = getattr(_reports, "pending", None)
+    errors = [] if chain_error is None else [chain_error]
+    while pending:
+        try:
+            pending.popleft().result()
+        except BaseException as exc:
+            errors.append(exc)
+    if len(errors) == 1:
+        raise errors[0]
+    if errors:
+        raise BaseExceptionGroup("background report scope failed", errors)
+
+
+def report_figure(draw: Callable, path: str | Path | int, *args: Any, **kwargs: Any) -> Any:
+    """A write-only plot with a final path and host inputs. Bound the queue to four snapshots."""
+    if not hasattr(_reports, "pool"):
+        return draw(path, *args, **kwargs)
+    from copy import deepcopy
+
+    pending = _reports.pending
+    # One class selection writes two galleries each for kept and rejected jobs.
+    while pending and (len(pending) >= 4 or pending[0].done()):
+        pending.popleft().result()
+    args, kwargs = deepcopy((args, kwargs))
+    pending.append(_reports.pool.submit(draw, path, *args, **kwargs))
+
+
+def _render_themed(path: str | Path, draw: Callable, *args: Any, **kwargs: Any) -> None:
+    themed(draw)(path, *args, **kwargs)
+
+
+def themed_report(draw: Callable, path: str | Path, *args: Any, **kwargs: Any) -> None:
+    """Construct the theme wrapper in the worker so only a module-level function crosses processes."""
+    report_figure(_render_themed, path, draw, *args, **kwargs)
 
 
 def themed(fn):

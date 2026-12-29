@@ -11,13 +11,14 @@ A synthetic project of catalog entries and particle tables: nothing runs, no GPU
     pytest -q tests/test_job_inputs.py
 """
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
 import torch
 
 from celeris import jobinputs as ji
-from celeris import jobs, jobspec, scheduler
+from celeris import jobs, jobspec, plotstyle, scheduler
 from celeris.project import Project
 
 N = 60
@@ -846,22 +847,35 @@ def test_a_selection_that_fails_half_way_ends_failed(tmp_path, monkeypatch):
     assert "_rejected_" in bad and "disk went away" in prj.summary_of(prj.job(bad))["error"]
 
 
-def test_a_selection_whose_catalog_row_was_not_kept_is_written_again(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("background", [False, True])
+def test_a_selection_whose_catalog_row_was_not_kept_is_written_again(tmp_path, monkeypatch, capsys, background):
     """A cluster case: a Select's catalog row stayed as new_job made it (running, no classes) while its files were
     complete. select_classes reads its rows again at the end and writes what is missing, with the figures."""
     prj, c = _class2d_of_40(tmp_path)
+    from contextlib import nullcontext
     real = Project.set_status
 
     def lost(self, job, status, summary=None, pid=None):
-        if status == "finished" and job.type == "Select" and "_selected_" in job.name and not hasattr(lost, "done"):
-            lost.done = True                    # the first "finished" of the chosen Select never reaches the catalog
-            return
+        if status == "finished" and job.type == "Select":
+            assert job.find("kept.png") and job.find("rejected.png")
+            if "_selected_" in job.name and not hasattr(lost, "done"):
+                lost.done = True                    # the first "finished" of the chosen Select never reaches the catalog
+                Path(job.find("rejected.png")).unlink()  # force the repair to render again
+                return
         return real(self, job, status, summary, pid)
     monkeypatch.setattr(Project, "set_status", lost)
-    s = jobs.select_classes(prj, c, [1, 3])
+    with plotstyle.background_reports() if background else nullcontext():
+        s = jobs.select_classes(prj, c, [1, 3])
     j = prj.job(s.id)
     assert j.status == "finished" and j.params["classes"] == [1, 3] and j.params["rejected_classes"] == [2, 4]
     assert j.find("kept.png") and "written again" in capsys.readouterr().err
+
+
+def test_chain_and_render_failures_are_both_visible() -> None:
+    with pytest.raises(ExceptionGroup) as failure, plotstyle.background_reports():
+        plotstyle.report_figure(int, "invalid integer")
+        raise RuntimeError("chain failed")
+    assert [type(e) for e in failure.value.exceptions] == [RuntimeError, ValueError]
 
 
 def test_fixed_pose_jobs_and_symmetry_copies(P):
