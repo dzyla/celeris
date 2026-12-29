@@ -17,3 +17,6 @@ celeris_web/
 .venv/
 celeris-env/
 *.sif
+
+# Optional native extensions
+/celeris/_*.so

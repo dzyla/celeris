@@ -1089,3 +1089,27 @@ def test_values_in_float16s_subnormal_range_are_written_float32(tmp_path):
     assert prj.write_mrc(str(tmp_path / "m.mrc"), tiny, 1.0, "float16") == "float32"
     with mrcfile.open(str(tmp_path / "m.mrc")) as m:
         assert m.data.dtype == np.float32 and np.array_equal(m.data, tiny)
+
+@pytest.mark.parametrize("side", [10, 255, 256, 257])
+def test_map_headers_match_with_and_without_native(side: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+    from celeris import maputil
+
+    native = pytest.importorskip("celeris._mapstats")
+    data = np.random.default_rng(74).standard_normal((side, side, side), dtype=np.float32)
+    data.flat[::131] *= 1000  # exercise cancellation on both sides of the parallel threshold
+
+    if side == 257:  # The full mean follows storage order, unlike a C-order flatten.
+        data = np.asfortranarray(data)
+    if side == 10:
+        data.flat[:] = [0., -0.]
+
+    def header() -> bytes:
+        fields = SimpleNamespace()
+        maputil._header_stats(SimpleNamespace(header=fields), data)
+        return np.array([fields.dmin, fields.dmax, fields.dmean, fields.rms], dtype=np.float32).tobytes()
+
+    monkeypatch.setattr(maputil, "_vector_stats", native.stats)
+    compiled = header()
+    monkeypatch.setattr(maputil, "_vector_stats", None)
+    assert compiled == header()

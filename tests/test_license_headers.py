@@ -7,6 +7,7 @@
 
 The check runs when the header is present (celeris/__init__.py carries it). The tool ships (scripts/), so the public repository checks new files too. The tool's own test (a
 few files in a temporary folder) always runs."""
+from pathlib import Path
 import importlib.util
 import os
 import subprocess
@@ -70,3 +71,13 @@ def test_apply_keeps_what_must_stay_first_and_is_idempotent(tmp_path):
     assert lh.apply(tmp_path) == []                       # (twice changes nothing)
     assert {n: (tmp_path / n).read_bytes().decode("utf-8") for n in files} == read
     assert not lh.scan(tmp_path)["cover"] and not lh.scan(tmp_path)["outdated"]
+
+
+def test_joint_credit_preserves_the_full_licence_header(tmp_path: Path) -> None:
+    lh = _tool()
+    path = tmp_path / "joint.py"
+    header = lh.with_header("x = 1", "hash", path.name).replace("Dawid Zyla.", "Dawid Zyla and Eric Alcaide.")
+    path.write_text(header, encoding="utf-8")
+    assert lh.classify(path.name, tmp_path)[0] == "ok"
+    path.write_text(header.replace("See LICENSE in the repository root.", ""), encoding="utf-8")
+    assert lh.classify(path.name, tmp_path)[0] == "outdated"

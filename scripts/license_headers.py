@@ -136,7 +136,10 @@ def classify(rel: str, root: Path = ROOT) -> tuple[str, str]:
     if ids:
         if OURS not in ids:
             return "skip", f"carries its own SPDX line ({ids[0]})"
-        return ("ok", style) if _render(style, "\n") in text.replace("\r\n", "\n") else ("outdated", style)
+        header = _render(style, "\n")
+        joint = header.replace("Dawid Zyla.", "Dawid Zyla and Eric Alcaide.")
+        normalized = text.replace("\r\n", "\n")
+        return ("ok", style) if header in normalized or joint in normalized else ("outdated", style)
     if GENERATED.search("\n".join(lines[:GEN_LINES])):
         return "skip", "generated (do-not-edit marker near the top)"
     return "cover", style

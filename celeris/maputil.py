@@ -23,7 +23,12 @@
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import BinaryIO, TYPE_CHECKING
 import contextvars
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 import math
 import os
 import threading
@@ -31,6 +36,10 @@ import warnings
 
 import numpy as np
 from . import pathmap
+
+if TYPE_CHECKING:
+    from mrcfile.mrcobject import MrcObject
+    import torch
 
 
 # The reported FSC resolution's rule. "relion": RELION's postprocess (3.1 - 5.0, as its reported numbers show: the
@@ -770,6 +779,34 @@ SIGNIFICANT_SD = 5.0    # map_contrast: a voxel belongs to the particle at >= th
 PARTICLE_TOP = 0.1      # ... and the strongest voxels are at most this share of the particle's voxels
 
 
+def _contrast_median(x: torch.Tensor) -> torch.Tensor | float:
+    """Lower median of a host vector. Preserve torch.median's NaN propagation."""
+    if x.numel() < 65536:
+        return x.median()
+    a = x.numpy()
+    if np.isnan(a.max()):
+        return float("nan")
+    k = (len(a) - 1) // 2
+    return float(np.partition(a, k)[k])
+
+
+def _contrast_lowpass(volume: torch.Tensor, weights: torch.Tensor) -> torch.Tensor:
+    """Apply the CPU contrast filter, keeping the inverse FFT on consecutive frequency planes."""
+    import torch
+    n = volume.shape[0]
+    spectrum = torch.fft.rfftn(volume)
+    if 120 <= n <= 216 and torch.backends.mkl.is_available() and torch.get_num_threads() >= 32:
+        # With many MKL threads a row-major C2R transform can spend
+        # more time rearranging data than transforming it. Place the
+        # product in plane order while multiplying, without a copy.
+        filtered = spectrum.new_empty((n // 2 + 1, n, n)).movedim(0, -1)
+        torch.mul(spectrum, weights, out=filtered)
+    else:
+        filtered = spectrum * weights
+    del spectrum
+    return torch.fft.irfftn(filtered, s=volume.shape)
+
+
 def map_contrast(vol, apix: float, res_a: float = 8.0, top: float = 0.01) -> dict:
     """The sign of a map's strongest density: the share of its strongest voxels by |map| (low-passed to res_a, about
     its median, inside a sphere of 0.45 of the box) that is negative - the top `top` of the sphere, at most the top
@@ -805,16 +842,22 @@ def map_contrast(vol, apix: float, res_a: float = 8.0, top: float = 0.01) -> dic
     n = v.shape[0]
     a = apix * s
     lp = torch.exp(-0.5 * (kgrid3(n, "cpu") / (n * a / res_a)) ** 2)
-    x = torch.fft.irfftn(torch.fft.rfftn(v) * lp, s=(n,) * 3)
+    x = _contrast_lowpass(v, lp)
     c = torch.arange(n, dtype=torch.float32) - n // 2
     r = torch.sqrt(c[:, None, None] ** 2 + c[None, :, None] ** 2 + c[None, None, :] ** 2)
-    if dif is not None:     # (the noise wherever the particle is, also when it reaches the box's outer shell)
-        shell = torch.fft.irfftn(torch.fft.rfftn(dif) * lp, s=(n,) * 3)[r < 0.45 * n]
+    # NumPy packs a Boolean selection directly, without constructing
+    # an int64 (z, y, x) tuple for each selected voxel.
+    inside = (r < 0.45 * n).numpy()
+    if dif is not None:
+        del r
+        shell = torch.from_numpy(_contrast_lowpass(dif, lp).numpy()[inside])
         del dif
     else:
-        shell = x[(r >= 0.38 * n) & (r < 0.45 * n)]
-    x = x[r < 0.45 * n]
-    x = x - x.median()
+        shell = torch.from_numpy(x.numpy()[(r >= 0.38 * n).numpy() & inside])
+        del r
+    x = torch.from_numpy(x.numpy()[inside])
+    del inside, lp, v
+    x = x - _contrast_median(x)
     if not bool(torch.isfinite(x).all()) or float(x.abs().max()) <= 0:
         return none
     # the particle's voxels: >= SIGNIFICANT_SD x the noise (robust sd of the half maps' difference / 2, else of the
@@ -822,14 +865,15 @@ def map_contrast(vol, apix: float, res_a: float = 8.0, top: float = 0.01) -> dic
     # is a share of the particle's volume, not of the box - with the top 1 % of the whole sphere a 20 A ball in a 320 A box
     # (0.3 % of the sphere) filled it with half-negative solvent noise and read 0.28 - 0.35. A masked map (no noise
     # in the shell): its non-zero voxels; fewer than 20 particle voxels: not measured (None, no warning)
-    sh = shell - shell.median()
-    noise = 1.4826 * float(sh.abs().median()) if sh.numel() else 0.0
+    sh = shell - _contrast_median(shell)
+    noise = 1.4826 * float(_contrast_median(sh.abs())) if sh.numel() else 0.0
     sig = x.abs() >= SIGNIFICANT_SD * noise if noise > 0 else x != 0
-    if int(sig.sum()) < 20:     # no particle above the noise (or nothing at all): not measured, no warning
+    significant = int(sig.sum())
+    if significant < 20:     # no particle above the noise (or nothing at all): not measured, no warning
         return none
     # the strongest k voxels: the top `top` of the sphere (as measured on the real maps below), at most the top
     # PARTICLE_TOP of the particle's own voxels (a small particle in a large box: its core, not the solvent)
-    k = max(20, min(int(top * len(x)), int(PARTICLE_TOP * int(sig.sum()))))
+    k = max(20, min(int(top * len(x)), int(PARTICLE_TOP * significant)))
     sel = x[torch.topk(x.abs(), min(k, len(x))).indices]
     neg = float((sel < 0).float().mean())
     return dict(negative_share=round(neg, 3), dark=bool(neg >= DARK_SHARE))
@@ -935,6 +979,73 @@ def mrc_origin(path: str, apix: float) -> tuple:
     return tuple(float(x) for x in o)
 
 
+def _writable_pixels(data: np.ndarray, dtype: np.dtype | type | None) -> np.ndarray:
+    """Reuse the private RAM buffer from mrcfile.open when no conversion is needed."""
+    pixels = np.asarray(data, dtype=dtype, order="C")
+    if pixels.flags.writeable:
+        return pixels
+    # mrcfile marks its in-memory bytearray read-only for mode "r". A view
+    # can own the writable flag without changing the reader or the file.
+    # Other backings (immutable bytes, mapped files) get an independent copy.
+    base = pixels
+    while isinstance(base, np.ndarray):
+        base = base.base
+    if isinstance(base, memoryview) and isinstance(base.obj, bytearray) and not base.readonly:
+        pixels = pixels.view()
+        pixels.setflags(write=True)
+        return pixels
+    return pixels.copy()
+
+
+_READ_TILE_BYTES = 32 << 20
+
+
+def _parallel_pixels(f: MrcObject) -> np.ndarray | None:
+    """Read disjoint byte ranges from the same open file into owned RAM."""
+    import mrcfile
+    from mrcfile.mrcfile import MrcFile
+
+    # Compressed streams and malformed or padded files need the library's
+    # own decoder, size checks and warnings. Positional reads never move
+    # the stream, so a short read can fall back to that same decoder.
+    if type(f) is not MrcFile or int(f.header.mode) != 2:
+        return None
+    stream = getattr(f, "_iostream", None)
+    if stream is None or stream.tell() != f.header.nbytes + int(f.header.nsymbt):
+        return None
+    start = stream.tell()
+    fd = stream.fileno()
+    size = os.fstat(fd).st_size - start
+    if size < 2 * _READ_TILE_BYTES:
+        return None
+    shape = mrcfile.utils.data_shape_from_header(f.header)
+    if len(shape) != 3 or min(shape) <= 0 or 4 * math.prod(map(int, shape)) != size:
+        return None
+    dtype = mrcfile.utils.data_dtype_from_header(f.header)
+    if dtype != np.float32:
+        return None
+    workers = min(8, size // _READ_TILE_BYTES)
+    if hasattr(os, "sched_getaffinity"):
+        workers = min(workers, len(os.sched_getaffinity(0)))
+    if workers < 2:
+        return None
+    data = np.empty(shape, dtype=dtype)
+    raw = memoryview(data).cast("B")
+
+    def read_part(i: int) -> bool:
+        lo, hi = size * i // workers, size * (i + 1) // workers
+        try:
+            return os.preadv(fd, [raw[lo:hi]], start + lo) == hi - lo
+        except OSError:
+            # Some filesystems only support ordinary sequential reads.
+            return False
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        if all(pool.map(read_part, range(workers))):
+            return data
+    return None
+
+
 def read_mrc(path: str, cubic: bool = False):
     """(data as a writable float32 array (z, y, x) or (n, y, x), pixel size A). A 3D map whose MAPC / MAPR / MAPS are
     not 1 2 3 (EMDB has every order) is transposed to (z, y, x); read as if xyz, one swap of two axes is a mirror. The
@@ -943,11 +1054,18 @@ def read_mrc(path: str, cubic: bool = False):
     (to_cubic_voxels), which is then the pixel size."""
     import mrcfile
     from . import pathmap
-    with mrcfile.open(pathmap.native(path), permissive=True) as f:  # (recorded on WSL or Windows: pathmap)
+    from mrcfile.mrcfile import MrcFile
+    delayed = hasattr(os, "preadv") and hasattr(MrcFile, "_read_data")
+    with mrcfile.open(pathmap.native(path), permissive=True, header_only=delayed) as f:
         axes = mrc_axes(f.header)
-        v = np.array(f.data, np.float32)
-        if v.ndim == 3 and axes != (1, 2, 3):
-            v = np.ascontiguousarray(to_zyx(v, axes))
+        raw = _parallel_pixels(f) if delayed else None
+        if raw is None:
+            if delayed:
+                f._read_data()
+            raw = f.data
+        if np.ndim(raw) == 3 and axes != (1, 2, 3):
+            raw = to_zyx(raw, axes)
+        v = _writable_pixels(raw, np.float32)
         vs = header_voxel_sizes(f.header)
         if cubic and v.ndim == 3 and anisotropic(vs):
             return to_cubic_voxels(v, vs)
@@ -980,7 +1098,7 @@ def read_mrc_micrograph(path: str, dtype=None):
     """(pixels (ny, nx) of the MRC file itself, pixel size A): read_micrograph without the compact copy."""
     import mrcfile
     with mrcfile.open(path, permissive=True) as f:
-        return micrograph_image(np.array(f.data, dtype), path), float(f.voxel_size.x)
+        return micrograph_image(_writable_pixels(f.data, dtype), path), float(f.voxel_size.x)
 
 
 def mrc_axes_of(path: str) -> tuple:
@@ -990,30 +1108,163 @@ def mrc_axes_of(path: str) -> tuple:
         return mrc_axes(f.header)
 
 
+try:
+    from ._mapstats import stats as _vector_stats
+except ImportError:
+    _vector_stats = None
+
+
+_OVERLAP_BYTES = 64 << 20
+
+
+def _map_stats_blocks(
+    x: np.ndarray, mean: np.float32, work: np.ndarray, vector_stats: Callable | None,
+) -> tuple[np.float32, np.float32, np.float32]:
+    """Compute extrema and squared deviations using a bounded workspace."""
+    # Preserve the existing NumPy pairwise reduction order across blocks.
+    if x.size > work.size:
+        mid = (x.size // 2) // 8 * 8
+        a, b, left = _map_stats_blocks(x[:mid], mean, work, vector_stats)
+        c, d, right = _map_stats_blocks(x[mid:], mean, work, vector_stats)
+        return np.minimum(a, c), np.maximum(b, d), left + right
+    source, tmp = x, work[:x.size]
+    if x.dtype == np.float16:
+        # Widen exactly, then reuse the same buffer for the squared
+        # deviations. The SIMD routine loads each lane before storing it.
+        np.copyto(tmp, x)
+        x = tmp
+    if vector_stats is None:
+        lo, hi = x.min(), x.max()
+        np.subtract(x, mean, out=tmp)
+        np.square(tmp, out=tmp)
+    else:
+        lo, hi = vector_stats(x, tmp, mean)
+        if lo == 0 or hi == 0:  # SIMD lanes can break signed-zero ties differently from NumPy.
+            return _map_stats_blocks(source, mean, work, None)
+    return lo, hi, tmp.sum()
+
+
+def _parallel_map_stats(x: np.ndarray, mean: np.float32) -> tuple:
+    """Use the same four subtrees and FP32 additions with either leaf implementation."""
+    def halves(a: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        mid = (a.size // 2) // 8 * 8
+        return a[:mid], a[mid:]
+
+    def deviations(part: np.ndarray) -> tuple:
+        return _map_stats_blocks(part, mean, np.empty(1 << 18, np.float32), _vector_stats)
+
+    left, right = halves(x)
+    parts = (*halves(left), *halves(right))
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        pending = [pool.submit(deviations, p) for p in parts[1:]]
+        lows, highs, (a, b, c, d) = zip(deviations(parts[0]), *(task.result() for task in pending))
+    return np.minimum.reduce(lows), np.maximum.reduce(highs), (a + b) + (c + d)
+
+
 def _header_stats(m, data: np.ndarray, chunk: int = 1 << 20):
-    """mrcfile's update_header_stats for float16 data, the same header values (dmin / dmax / dmean / rms), with
+    """mrcfile's update_header_stats for stacks and large maps, the same header fields (dmin / dmax / dmean / rms), with
     min / max taken on float32 copies of 1M-value chunks: numpy's float16 min / max took 0.25 s for a 4092 x 5760
     micrograph and 0.12 s for a 180-particle stack of 240 px (0.04 / 0.02 s this way; exact: float16 -> float32 is)."""
     import warnings
     f = data.reshape(-1)
-    parts = [f[i:i + chunk].astype(np.float32) for i in range(0, f.size, chunk)]
-    lo = np.min(np.array([p.min() for p in parts], np.float32))
-    hi = np.max(np.array([p.max() for p in parts], np.float32))
+    # Keep the full NumPy mean even for large maps. Chunk means round differently.
+    mean = data.mean(dtype=np.float32)
+    if data.dtype == np.float32 or (data.dtype == np.float16 and np.isfinite(mean)):
+        aligned = f.flags.aligned and f.flags.c_contiguous and np.isfinite(mean)
+        if aligned and data.dtype == np.float32 and data.nbytes >= _OVERLAP_BYTES:
+            lo, hi, total = _parallel_map_stats(f, mean)
+        else:
+            work = np.empty(min(f.size, 1 << 19), dtype=np.float32)
+            lo, hi, total = _map_stats_blocks(f, mean, work, _vector_stats if aligned else None)
+        rms = np.sqrt(np.float32(total / np.float64(f.size)))
+    else:
+        lo, hi = np.float32(np.inf), np.float32(-np.inf)
+        for i in range(0, f.size, chunk):
+            part = f[i:i + chunk].astype(np.float32, copy=False)
+            lo, hi = np.minimum(lo, part.min()), np.maximum(hi, part.max())
+            del part
+        rms = data.std(dtype=np.float32)
     if np.isnan(lo):
         warnings.warn("Data array contains NaN values", RuntimeWarning)
     if np.isinf(lo) or np.isinf(hi):
         warnings.warn("Data array contains infinite values", RuntimeWarning)
     m.header.dmin = np.float32(lo)
     m.header.dmax = np.float32(hi)
-    m.header.dmean = data.mean(dtype=np.float32)
-    m.header.rms = data.std(dtype=np.float32)
+    m.header.dmean = mean
+    m.header.rms = rms
+
+
+def _sparse_runs(data: np.ndarray) -> np.ndarray | None:
+    """Byte ranges to write in a mostly empty mask, or None for a dense write."""
+    block = 16384
+    if os.name != "posix" or data.nbytes < 16 << 20:
+        return None
+    raw = data.reshape(-1).view(np.uint8)
+    # Skip the scan for ordinary maps. Test bits, since -0.0 must survive.
+    if raw[:4096].any() or raw[-4096:].any():
+        return None
+    end = len(raw) // block * block
+    words = raw[:end].view(np.uint64).reshape(-1, block // 8)
+    live = np.bitwise_or.reduce(words, axis=1) != 0
+    if np.count_nonzero(live) > len(live) // 2:
+        return None
+    # Always write any partial last block. Bound seeks on fragmented masks.
+    edges = np.flatnonzero(np.diff(np.r_[False, live, end < len(raw), False]))
+    if len(edges) > 2048:
+        return None
+    return (edges * block).reshape(-1, 2)
+
+
+def _write_pixels(f: BinaryIO, start: int, data: np.ndarray, runs: np.ndarray | None = None) -> None:
+    """Write a contiguous volume or just populated ranges in a fresh file."""
+    if runs is None:
+        runs = _sparse_runs(data)
+    raw = memoryview(data).cast("B")
+    if runs is None:
+        f.seek(start)
+        f.write(raw)
+    else:
+        for lo, hi in runs:
+            f.seek(start + int(lo))
+            f.write(raw[lo:hi])
+        f.truncate(start + len(raw))
+
+
+@contextmanager
+def _map_output(tmp: str | Path, data: np.ndarray) -> Iterator[MrcObject]:
+    import mrcfile
+    from mrcfile.mrcobject import MrcObject
+
+    overlap = os.name == "posix" and data.dtype == np.float32 and data.nbytes >= _OVERLAP_BYTES
+    runs = None if overlap else _sparse_runs(data)
+    if (runs is None and not overlap) or not hasattr(MrcObject, "_create_default_attributes"):
+        with mrcfile.new(tmp, overwrite=True) as m:
+            yield m
+        return
+
+    m = MrcObject()
+    m._create_default_attributes()
+    with open(tmp, "wb") as f:
+        start = m.header.nbytes + m.extended_header.nbytes
+        if overlap:
+            # Share the input without a copy. Keep NumPy statistics on the
+            # caller thread for its floating-point and warning settings.
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                pixels = pool.submit(_write_pixels, f, start, data)
+                yield m
+                pixels.result()
+        else:
+            yield m
+            _write_pixels(f, start, m.data, runs)
+        f.seek(0)
+        f.write(m.header)
+        f.write(m.extended_header)
 
 
 def write_mrc(path: str, data, apix: float, dtype: str = "float32", origin_a=None) -> str:
     """A map or stack (array or tensor, any device) as MRC: float32 (mode 2) or float16 (mode 12), pixel size apix,
     origin_a (x, y, z A, the header's origin; None: 0), written to a temporary name and renamed onto path. Returns
     path."""
-    import mrcfile
     if hasattr(data, "detach"):                         # a tensor
         data = data.detach().cpu().numpy()
     data = np.ascontiguousarray(data, dtype=np.float16 if dtype == "float16" else np.float32)
@@ -1022,9 +1273,9 @@ def write_mrc(path: str, data, apix: float, dtype: str = "float32", origin_a=Non
     base, ext = os.path.splitext(path)
     tmp = f"{base}.tmp{os.getpid()}_{threading.get_ident()}{ext}"
     try:
-        with mrcfile.new(tmp, overwrite=True) as m:
-            if data.dtype == np.float16 and data.size:
-                m.update_header_stats = lambda: None    # (set_data's own: numpy's float16 min / max are slow)
+        with _map_output(tmp, data) as m:
+            if data.size and (data.dtype == np.float16 or data.size >= 1 << 20):
+                m.update_header_stats = lambda: None    # avoid set_data allocating a map-sized temporary
                 m.set_data(data)
                 _header_stats(m, data)
             else:
