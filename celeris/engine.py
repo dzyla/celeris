@@ -1512,35 +1512,128 @@ def _on_device(ims: list, dev, step: int):
     fewer), cut across the stack files' boundaries, each sent piece by piece - never a whole stack at once (a small
     stack followed by a large one would otherwise put the large one on the GPU in one go). Compact stacks come as
     particlestore.Coded and are decoded on dev (int8 codes + two floats per image cross to the GPU; the decode is
-    bit-identical to numpy's)."""
+    bit-identical to numpy's). Batches own their storage for in-place normalization."""
     parts, k = [], 0
 
     def joined():
-        if len(parts) == 1:
-            return parts[0].float()
-        return torch.cat([p.float() for p in parts]) if len({p.dtype for p in parts}) > 1 else torch.cat(parts).float()
+        # Keep slices on the host until their final offsets are known.
+        # Decode one stack at a time straight into the owned FP32 batch.
+        batch = torch.empty((k, *parts[0].shape[1:]), device=dev, dtype=torch.float32)
+        start = 0
+        for piece in parts:
+            dst = batch[start:start + len(piece)]
+            if isinstance(piece, Coded):
+                piece.to(dev, out=dst)
+            else:
+                src = torch.as_tensor(piece)
+                # Keep half stacks compact during transfer.
+                dst.copy_(src if src.dtype == dst.dtype else src.to(dev))
+            start += len(piece)
+        parts.clear()
+        return batch
 
     for a in ims:
         i = 0
         while i < len(a):
             take = min(step - k, len(a) - i)
-            piece = a[i:i + take]
-            parts.append(piece.to(dev) if isinstance(piece, Coded) else torch.as_tensor(piece).to(dev))
+            parts.append(a[i:i + take])
             k, i = k + take, i + take
             if k == step:
                 yield joined()
-                parts, k = [], 0
+                k = 0
     if parts:
         yield joined()
 
 
-LOST_MIN = 16           # _lost: a group of at least this many images, every one of them all zeros or non-finite
+LOST_MIN = 16           # _arrival_flags: a group of at least this many images, every one of them all zeros or non-finite
 
 
-def _lost(x: torch.Tensor) -> int:
-    """Images of the batch x that came to their device as all zeros or non-finite."""
+def _large_load(x: torch.Tensor) -> bool:
+    return gpu.uses_cuda(x.device) and x.dtype == torch.float32 and x.nbytes > 512 << 20 and not x.requires_grad
+
+
+def _background_split(n: int, width: int, minimum: int) -> tuple[int, int] | None:
+    """Find a near-even split preserving the original CUDA mean multiplier."""
+    # CUDA mean uses output count / input count, each rounded to FP32.
+    # Two groups with the same row width can therefore differ by one ULP.
+    def factor(rows: int) -> np.float32:
+        return np.float32(rows) / np.float32(rows * width)
+
+    target = factor(n)
+    # A few rows of overlap let both reductions use the same multiplier.
+    # Start the second group at a multiple of four rows for vector loads.
+    size = max(minimum, (n + 1) // 2)
+    sizes = range(size, min(size + 64, n))
+    left = next((k for k in sizes if factor(k) == target), None)
+    right = next((k for k in sizes if (n - k) % 4 == 0 and factor(k) == target), None)
+    if left and right:
+        return left, n - right
+    return None
+
+
+def _background_stats(x: torch.Tensor, bg: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """Bound the gathered pixels without changing the loader's FFT or storage batches."""
+    if (_large_load(x) and x.is_contiguous() and gpu.nvidia_arch(x.device) is not None
+            and not torch.are_deterministic_algorithms_enabled()):
+        # PyTorch's CUDA reduction can split a long row across blocks when
+        # there are too few rows to fill the GPU. Keep both halves above
+        # that threshold to preserve the FP32 reduction tree.
+        minimum = gpu.reduction_min_rows(x.device)
+        if len(x) >= 2 * minimum - 64 and len(x) > minimum:
+            columns = bg.flatten().nonzero().flatten()
+            split = _background_split(len(x), len(columns), minimum) if len(columns) else None
+            if split is not None:
+                end, start = split
+                std, mean = [], []
+                for images in (x[:end], x[start:]):
+                    pixels = images.flatten(1).index_select(1, columns)
+                    std.append(pixels.std(1))
+                    mean.append(pixels.mean(1))
+                    del pixels
+                return torch.cat((std[0][:start], std[1])), torch.cat((mean[0][:start], mean[1]))
+            pixels = x.flatten(1).index_select(1, columns)
+            return pixels.std(1), pixels.mean(1)
+    pixels = x[:, bg]
+    return pixels.std(1), pixels.mean(1)
+
+
+def _image_max_abs(x: torch.Tensor) -> torch.Tensor:
+    """Reduce a large batch without materializing a full copy of the absolute values."""
+    if _large_load(x):
+        lo, hi = torch.aminmax(x.flatten(1), dim=1)
+        return torch.maximum(lo.abs(), hi.abs())
+    return x.flatten(1).abs().amax(1)
+
+
+def _load_fft(x: torch.Tensor, box: int) -> torch.Tensor:
+    """Keep normalisation batches intact. Bound the full-resolution FFT workspace before packing."""
+    b = x.shape[-1]
+    if (_large_load(x) and b >= 320 and b % 2 == 0 and box <= b and x.is_contiguous()
+            and not torch.are_deterministic_algorithms_enabled()
+            and os.environ.get("CELERIS_LOAD_FFT_TILES", "1") != "0"):
+        if gpu.sm80_or_newer(x.device):
+            out = x.new_empty((len(x), box, box // 2 + 1), dtype=torch.complex64)
+            # About 128 MiB of source pixels per transform, with a short tail.
+            step = max(1, (128 << 20) // (4 * b * b))
+            for i in range(0, len(x), step):
+                src, dst = x[i:i + step], out[i:i + step]
+                if box == b:
+                    torch.fft.rfft2(src, norm="forward", out=dst)
+                else:
+                    dst.copy_(ft_resize(torch.fft.rfft2(src, norm="forward"), box))
+            return out
+    return ft_resize(torch.fft.rfft2(x, norm="forward"), box)
+
+
+def _arrival_flags(x: torch.Tensor) -> tuple[int, torch.Tensor]:
+    """Count lost images and reuse the non-finite flags for blanking."""
+    if _large_load(x):
+        peak = _image_max_abs(x)
+        bad = ~torch.isfinite(peak)
+        return int(((peak == 0) | bad).sum()), bad
     v = x.flatten(1)
-    return int(((v == 0).all(1) | ~torch.isfinite(v).all(1)).sum())
+    bad = ~torch.isfinite(v).all(1)
+    return int(((v == 0).all(1) | bad).sum()), bad
 
 
 def _check_arrived(lost: int, n: int, dev):
@@ -1943,18 +2036,7 @@ class Classifier2D:
         else:
             self.data = torch.empty(shape, dtype=torch.float16 if self.half else torch.complex64, device=where,
                                     pin_memory=place == "pinned")
-        self.flip = False
-        self._loaded = {}                 # load sequence number of each group of images -> its host indices
-        self._pool_target = 0             # _sample: active particles in its pool (a prefix of the load order)
-        self._n_loaded = 0
-        # per particle: its spectrum written (self.data is torch.empty: an unwritten row is whatever the allocator left
-        # there - NaN / inf in fp16 - so _fetch never reads one; a refinement started right after load() did)
-        self._row_loaded = torch.zeros(self.N, dtype=torch.bool)
-        self.nonfinite = []               # host indices of particles whose images had NaN / inf (blanked)
-        self._load_lock = threading.Lock()
-        self._load_stop = threading.Event()
-        self._load_err = None
-        self._load_t0 = time.time()
+        self._load_state()
         kind = ("fp16 " if self.half else "") + ("on " + str(where) if gpu.is_gpu(where) else
                                                  f"in a disk-backed file in {os.path.dirname(self._spill)} (larger "
                                                  f"than RAM; slower passes)" if self._spill else "in pinned host RAM"
@@ -1971,12 +2053,14 @@ class Classifier2D:
 
     def _load_state(self):
         self.flip = False
-        self._loaded = {}
-        self._pool_target = 0
+        self._loaded = {}                 # load sequence number of each group of images -> its host indices
+        self._pool_target = 0             # _sample: active particles in its pool (a prefix of the load order)
         self._n_loaded = 0
+        # per particle: its spectrum written (self.data is torch.empty: an unwritten row is whatever the allocator left
+        # there - NaN / inf in fp16 - so _fetch never reads one; a refinement started right after load() did)
         self._row_loaded = torch.zeros(self.N, dtype=torch.bool)
-        self.nonfinite = []
-        self._load_lock = threading.Lock()
+        self.nonfinite = []               # host indices of particles whose images had NaN / inf (blanked)
+        self._load_lock = threading.Condition()
         self._load_stop = threading.Event()
         self._load_err = None
         self._load_t0 = time.time()
@@ -2116,12 +2200,15 @@ class Classifier2D:
                     rows_t = torch.as_tensor(rows, device=self.data.device) if pk is None else None
                     lp("other")
                     lost, blanked = 0, []
-                    for i, x in zip(range(0, len(rows), step), _on_device(imgs, dev, step)):
+                    # zip retains its last tuple, including the original image batch.
+                    starts = iter(range(0, len(rows), step))
+                    for x in _on_device(imgs, dev, step):
+                        i = next(starts)
                         if stop.is_set():
                             raise _LoadStopped()
                         lp("to GPU")
-                        lost += _lost(x)
-                        bad = ~torch.isfinite(x).flatten(1).all(1)
+                        missing, bad = _arrival_flags(x)
+                        lost += missing
                         if bool(bad.any()):  # one NaN image turns every class average into NaN: blank it, count it
                             x[bad] = 0.0
                             blanked.append((torch.as_tensor(rows[i:i + step])[bad.cpu()],
@@ -2131,15 +2218,15 @@ class Classifier2D:
                             g_ = fix_g[torch.as_tensor(rows[i:i + step])]
                             x = torch.cat([correct_images(x[k:k + 256], fix, src_box_a, g_[k:k + 256])
                                            for k in range(0, len(x), 256)])
-                        xb = x[:, bg]
-                        if self.p.normalize and not (rf is not None and rf["stored"]):
-                            sd = xb.std(1)
-                            x = (x - xb.mean(1)[:, None, None]) / sd.clamp_min(1e-6)[:, None, None]
+                        normalize = self.p.normalize and not (rf is not None and rf["stored"])
+                        if normalize:
+                            sd, mean = _background_stats(x, bg)
+                            x.sub_(mean[:, None, None]).div_(sd.clamp_min(1e-6)[:, None, None])
                             # corrupt values (EMPIAR-10180's deposited stacks: 6 of 139,520 slices hold garbage floats up
                             # to ~1e34 among normal pixels) or a (nearly) constant background (sd ~0) leave the normalised
                             # image astronomically large but finite: the int8 store kept such rows and every second moment
                             # overflowed float32 (the fp16 store had dropped them as inf). Blank it, count it
-                            blank = x.flatten(1).abs().amax(1) > NORM_MAX   # (a stack's own units do not matter)
+                            blank = _image_max_abs(x) > NORM_MAX   # (a stack's own units do not matter)
                             if bool(blank.any()):
                                 x[blank] = 0.0
                                 blanked.append((torch.as_tensor(rows[i:i + step])[blank.cpu()],
@@ -2154,10 +2241,14 @@ class Classifier2D:
                                             for k in range(0, len(x), 256)])
                             ft = ft_resize(ft, bm)
                         else:
-                            ft = ft_resize(torch.fft.rfft2(x * mask, norm="forward"), bm)
+                            # Only a normalized batch is guaranteed to be a private tensor.
+                            x = x.mul_(mask) if normalize and mask.dtype == x.dtype else x * mask
+                            ft = _load_fft(x, bm)
+                        del x
                         lp("FFT")
                         if pk is not None:
                             ok = pk.put(torch.as_tensor(rows[i:i + step]), ft)
+                            del ft
                             lp("store")
                             if not bool(ok.all()):
                                 bad = (~ok).cpu()
@@ -2180,6 +2271,7 @@ class Classifier2D:
                             put_rows(self.data, rows[i:i + step], ft)
                         else:
                             self.data[rows_t[i:i + step]] = ft.to(self.data.device)
+                        del ft
                         lp("store")
                     _check_arrived(lost, len(rows), dev)
                     if stream is not None:
@@ -2195,6 +2287,7 @@ class Classifier2D:
                         self._loaded[seq] = torch.as_tensor(rows)
                         self._row_loaded[torch.as_tensor(rows)] = True
                         self._n_loaded += len(rows)
+                        self._load_lock.notify_all()
                         if self._n_loaded >= next_log[0]:
                             self.log(f"[load] {self._n_loaded}/{self.N} particles "
                                      f"({since(self._load_t0):.0f}s{rate.text()})")
@@ -2256,6 +2349,16 @@ class Classifier2D:
             self._load_err = LoadStoppedError(f"particle loading stopped after {self._n_loaded} of {self.N} particles")
         except BaseException as e:  # surfaced in the main thread by _wait_loaded
             self._load_err = e
+        finally:
+            with self._load_lock:
+                self._load_lock.notify_all()
+
+    def _await_progress(self, observed: int) -> None:
+        # A group could have been published between testing the rows and
+        # entering the condition. Never sleep through that notification.
+        with self._load_lock:
+            if self._n_loaded == observed and self._load_err is None:
+                self._load_lock.wait(timeout=0.5)  # also recheck unexpected thread exits
 
     def _load_failure(self) -> Exception:
         """The exception a wait for particles that will not come raises: a stopped load's own LoadStoppedError (its
@@ -2281,12 +2384,12 @@ class Classifier2D:
         n = min(n, self.N)
         t0 = time.perf_counter()
         self._raise_write_error()
-        while self._n_loaded < n:
+        while (observed := self._n_loaded) < n:
             if self._load_err is not None:
                 raise self._load_failure()
             if not self._loader.is_alive() and self._n_loaded < n:
                 raise self._ended_early()
-            time.sleep(0.05)
+            self._await_progress(observed)
         if time.perf_counter() - t0 > 1:
             self.log(f"[load] waited {time.perf_counter() - t0:.1f}s for {n} particles")
 
@@ -2303,12 +2406,14 @@ class Classifier2D:
         self._raise_write_error()
         rows = torch.as_tensor(idx).reshape(-1).cpu()
         t0 = time.perf_counter()
+        observed = self._n_loaded
         while not bool(self._row_loaded[rows].all()):
             if self._load_err is not None:
                 raise self._load_failure()
             if not self._loader.is_alive() and not bool(self._row_loaded[rows].all()):
                 raise self._ended_early()
-            time.sleep(0.02)
+            self._await_progress(observed)
+            observed = self._n_loaded
         if time.perf_counter() - t0 > 1:
             self.log(f"[load] waited {time.perf_counter() - t0:.1f}s for {len(rows)} particles still loading")
 
@@ -2337,6 +2442,7 @@ class Classifier2D:
         n = min(n, self.Na)
         self._pool_target = L = min(self.Na, max(n, self._pool_target + n // 4))
         t0 = time.perf_counter()
+        observed = self._n_loaded
         pool = self._pool(L)
         while len(pool) < L:
             if self._load_err is not None:
@@ -2346,7 +2452,8 @@ class Classifier2D:
                 if len(pool) < L:
                     raise self._ended_early()
                 break
-            time.sleep(0.02)
+            self._await_progress(observed)
+            observed = self._n_loaded
             pool = self._pool(L)
         if time.perf_counter() - t0 > 1:
             self.log(f"[load] waited {time.perf_counter() - t0:.1f}s for the first {L} particles")
@@ -2437,7 +2544,10 @@ class Classifier2D:
             if win:
                 m = m * soft_circle(b, 0.85 * b / 2, 0.15 * b / 2, x.device)    # the window the loader left out
             self._align_masks = {**getattr(self, "_align_masks", {}), key: m}
-        return torch.fft.rfft2(torch.fft.irfft2(x, s=(b, b), norm="forward") * m, norm="forward")
+        real = torch.fft.irfft2(x, s=(b, b), norm="forward")
+        del x                         # the fetched spectrum need not live beside the forward FFT's output
+        real.mul_(m)
+        return torch.fft.rfft2(real, norm="forward")
 
     def ensure_polarity(self, n_wait: int = 20000):
         """Decide the contrast once per loaded dataset, before particle data is used. Everything that reads

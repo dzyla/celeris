@@ -27,6 +27,7 @@
 
     pytest -q tests/test_particlestore.py
 """
+from pathlib import Path
 import json
 import os
 import shutil
@@ -87,6 +88,11 @@ def test_numpy_and_torch_decode_bit_identical():
     for d in devs:
         t = ps.decode_torch(torch.as_tensor(q, device=d), torch.as_tensor(st, device=d), torch.as_tensor(off, device=d))
         assert np.array_equal(t.cpu().numpy(), y), d
+        batch = torch.zeros((len(q) + 2, *q.shape[1:]), dtype=torch.float32, device=d)
+        dst = batch[1:-1]
+        assert ps.Coded(q, st, off).to(d, out=dst) is dst
+        assert np.array_equal(dst.cpu().numpy(), y), d
+        assert not batch[0].any() and not batch[-1].any()
 
 
 def test_cut_short_and_planned_formats(tmp_path):
@@ -1089,6 +1095,115 @@ def test_values_in_float16s_subnormal_range_are_written_float32(tmp_path):
     assert prj.write_mrc(str(tmp_path / "m.mrc"), tiny, 1.0, "float16") == "float32"
     with mrcfile.open(str(tmp_path / "m.mrc")) as m:
         assert m.data.dtype == np.float32 and np.array_equal(m.data, tiny)
+
+
+@pytest.mark.skipif(not _bindings(), reason="no zstd library")
+def test_bounded_stack_encoding_is_byte_identical(tmp_path: Path) -> None:
+    # Force a final partial block and compare the file with serial compression.
+    x = _imgs(129, box=256, seed=9)
+    q, step, offset = ps._encode_batch(x, 256)
+    table = np.empty(len(q), dtype=[("scale", "<f4"), ("offset", "<f4")])
+    table["scale"], table["offset"] = step, offset
+    compress = ps.zstd_codec()[0]
+    frames = [compress(image.tobytes()) for image in q]
+    ref = tmp_path / "serial.i8z"
+    with ref.open("wb") as f:
+        np.save(f, np.array([1, len(q), 256, 1], dtype=np.int64))
+        np.save(f, table)
+        np.save(f, np.cumsum([len(c) for c in frames], dtype=np.int64))
+        f.writelines(frames)
+    actual = tmp_path / "bounded.i8z"
+    ps.Int8Zstd().write(str(actual), x)
+    assert actual.read_bytes() == ref.read_bytes()
+
+
+@pytest.mark.skipif(not _bindings() or not hasattr(os, "pread"), reason="requires zstd and pread")
+def test_parallel_stack_reads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = str(tmp_path / "Particles" / "batch.i8z")
+    ps.write_stack(path, _imgs(83, seed=11), APIX, "int8-zstd")
+    expected = ps.read_images(path)
+    rows = np.repeat(np.arange(82, -1, -2), 2)
+    monkeypatch.setattr(ps, "_PARALLEL_READ_BYTES", 1)
+    original = os.pread
+    calls = []
+
+    def read(fd: int, size: int, offset: int) -> bytes:
+        calls.append(offset)
+        return original(fd, size, offset)
+
+    monkeypatch.setattr(os, "pread", read)
+    np.testing.assert_array_equal(ps.read_images(path, rows), expected[rows])
+    assert len(calls) == len(np.unique(rows))
+    monkeypatch.setattr(os, "pread", lambda *args: b"")
+    with pytest.raises(ValueError, match="cut short"):
+        ps.read_images(path)
+
+
+def test_shell_batches_align_with_reference_tiles(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A 450 px box fits 41 rows in the scratch budget. Repeated 41-row
+    # GEMMs changed a scale and three pixel codes on the tutorial data.
+    batches = []
+    encode = ps._encode_batch
+
+    def record(x: np.ndarray, b: int, codes: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        batches.append(len(x))
+        result = encode(x, b, codes)
+        assert result[0] is codes
+        return result
+
+    monkeypatch.setattr(ps, "_encode_batch", record)
+    x = np.random.default_rng(111).standard_normal((65, 450, 450), dtype=np.float32)
+    actual = ps.encode_int8(x)
+    assert batches == [32, 32, 1]
+    for result, reference in zip(actual, encode(x, 450)):
+        np.testing.assert_array_equal(result, reference)
+
+
+@pytest.mark.parametrize("n,b", [(13, 450), (37, 257), (64, 192)])
+def test_particle_codes_match_full_offset_matrix(n: int, b: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    x = np.random.default_rng(219).standard_normal((n, b, b), dtype=np.float32)
+    x[0] = 0.
+    x[1] = 1.5
+    x[2, 0, 0] = 12345.
+    ring, _, _ = ps._shell_matrix(b)
+    rv = torch.from_numpy(ring.ravel().astype(np.float64))
+    expected = (torch.from_numpy(x).flatten(1).double() @ rv / float(rv.sum())).float()
+    actual = ps.encode_int8(x)
+    np.testing.assert_array_equal(actual[2], expected.numpy())
+    monkeypatch.setattr(ps, "_cpu", None)
+    for packed, plain in zip(actual, ps.encode_int8(x)):
+        assert packed.tobytes() == plain.tobytes()
+
+
+def test_particle_codes_round_even_and_tail() -> None:
+    native = pytest.importorskip("celeris._cpu")
+    x = np.array([[-126.5, -3.5, -2.5, -.5, .5, 1.5, 2.5, 3.5, 126.5, -2.5, -.5]], np.float32)
+    step = np.ones(1, np.float32)
+    off = np.zeros(1, np.float32)
+    out = np.empty_like(x, dtype=np.int8)
+    if not native.pack(x, off, step, out, 1):
+        pytest.skip("no supported SIMD implementation")
+    np.testing.assert_array_equal(out, np.rint(x).astype(np.int8))
+    x[0, 3] = np.nan
+    assert not native.pack(x, off, step, out, 1)
+    with pytest.raises(ValueError):
+        native.pack(x, off, step, out[:, :-1], 1)
+
+
+def test_particle_power_matches_separate_fp32_operations(monkeypatch: pytest.MonkeyPatch) -> None:
+    native = pytest.importorskip("celeris._cpu")
+    ft = torch.randn(133337, dtype=torch.complex64)
+    expected = ft.real.square() + ft.imag.square()
+    actual = torch.empty_like(expected)
+    if not native.power(ft.numpy(), actual.numpy(), 2):
+        pytest.skip("no supported SIMD implementation")
+    monkeypatch.setattr(ps, "_cpu", None)
+    reference = ps._squared_magnitude(ft)
+    assert torch.equal(reference, expected)
+    assert torch.equal(actual.view(torch.int32), reference.view(torch.int32))
+    with pytest.raises(ValueError):
+        native.power(ft.numpy(), ft.view(torch.float32)[:len(ft)].numpy(), 2)
+
 
 @pytest.mark.parametrize("side", [10, 255, 256, 257])
 def test_map_headers_match_with_and_without_native(side: int, monkeypatch: pytest.MonkeyPatch) -> None:

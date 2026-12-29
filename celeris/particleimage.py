@@ -21,11 +21,18 @@ from __future__ import annotations
 import numpy as np
 import torch
 
+from . import gpu
+
 CHUNK = 256             # windows per GPU step
 ICE_BG_MIN = 0.3        # normalise(ice=): ice-only background statistics when at least this share of the ring is ice
 RING_DIAMETER = 0.55    # background_ring: the ring starts at this x the diameter from the centre ...
 RING_BOX = 0.8          # ... or, without a diameter, at this share of the box radius ...
 RING_MAX = 0.9          # ... and never beyond this share of the box radius
+
+
+def host_stack(n: int, box: int, dev: torch.device | str, dtype: torch.dtype = torch.float32) -> torch.Tensor:
+    """Pageable output for one micrograph, filled by successive particle batches."""
+    return gpu.host_buffer((n, box, box), dtype, torch.device(dev))
 
 
 def background_ring(box: int, out_apix: float, diameter_a: float | None, dev=None) -> torch.Tensor:
@@ -109,19 +116,32 @@ def cut_windows(mic: torch.Tensor, apix: float, xy_a: np.ndarray, bi: int, box: 
         iy, ix = _reflect_index(ny, h + 2, h + 2, dev), _reflect_index(nx, h + 2, h + 2, dev)
         m = mic.float()[iy][:, ix]
     ky, kx = _grid(bi, bi, 1.0, dev)
-    W = m.shape[1]
-    grid = (torch.arange(bi, device=dev)[:, None] * W + torch.arange(bi, device=dev)[None, :]).view(1, bi, bi)
-    base = torch.as_tensor((y0 + 2) * W + (x0 + 2), device=dev)
-    flat = m.reshape(-1)
+    if box != bi:
+        # Keep source frequencies, including the negative Nyquist row.
+        ky = crop_half(ky, box, box)
+        kx = kx[:, :box // 2 + 1]
+    # A view of every legal window. Index just the two origins per particle
+    # instead of allocating a batch of bi x bi int64 pixel addresses.
+    windows = m.unfold(0, bi, 1).unfold(1, bi, 1)
+    origins = torch.as_tensor(np.stack((y0 + 2, x0 + 2)), device=dev)
     for i in range(0, len(x), chunk):
         sl = slice(i, min(i + chunk, len(x)))
-        p = flat[base[sl, None, None] + grid]                             # all boxes of the chunk in one gather
+        p = windows[origins[0, sl], origins[1, sl]]
         dx = torch.as_tensor(x[sl] - x0[sl], device=dev, dtype=torch.float32)
         dy = torch.as_tensor(y[sl] - y0[sl], device=dev, dtype=torch.float32)
-        F = torch.fft.rfft2(p, norm="forward") * _shift_phase(ky, kx, -dy, -dx)
+        F = torch.fft.rfft2(p, norm="forward")
+        del p
         if bi != box:
             F = crop_half(F, box, box)
-        yield sl, torch.fft.irfft2(F, s=(box, box), norm="forward") * (-1.0 if dark else 1.0)
+        # Bound temporary complex phase ramps independently of the FFT batch.
+        rows = max(1, (4 << 20) // F[0].numel())
+        for start in range(0, len(F), rows):
+            part = slice(start, start + rows)
+            F[part].mul_(_shift_phase(ky, kx, -dy[part], -dx[part]))
+        images = torch.fft.irfft2(F, s=(box, box), norm="forward")
+        del F
+        yield sl, images.neg_() if dark else images
+        del images
 
 
 def is_dark(value, default: bool = True) -> bool:

@@ -49,6 +49,8 @@ offset that the engine's loader sends to its device and decodes there with `deco
 device (CPU, CUDA, ROCm, XPU, MPS), bit-identical to numpy's (tests/test_particlestore.py)."""
 from __future__ import annotations
 
+from collections.abc import Iterator
+from typing import TYPE_CHECKING
 import json
 import os
 import re
@@ -56,6 +58,14 @@ import threading
 
 import numpy as np
 from . import pathmap
+
+if TYPE_CHECKING:
+    import torch
+
+try:
+    from . import _cpu
+except ImportError:
+    _cpu = None
 
 FORMAT = "celeris-particles"
 VERSION = 1
@@ -120,16 +130,60 @@ def encode_int8(x: np.ndarray) -> tuple:
     2.0 -> 4.8 s per movie on EMPIAR-10444, panel run; box 256 2.25 -> 0.42 ms per particle). Its sums and FFT
     differ from numpy's in the last float bits (step ~1e-6 relative), so about 3 in a million codes at a rounding
     boundary differ by one step from steps() + numpy - a choice of quantisation, not a stored parameter."""
-    import torch
     x = np.ascontiguousarray(x, np.float32)
     n, b = len(x), int(x.shape[-1]) if x.ndim == 3 else 0
     if not n:
         return np.zeros(x.shape, np.int8), np.zeros(0, np.float32), np.zeros(0, np.float32)
+    # Bound the float64 offset conversion, Fourier planes and rounding
+    # scratch together. Each particle is encoded independently.
+    block = max(1, (8 << 20) // max(1, b * b))
+    # Keep sub-batches aligned with the 256-row shell-power GEMM below.
+    # An odd block introduces extra partial SIMD tiles and can change a
+    # scale near a rounding boundary. Only the final block needs a tail.
+    if block < 256:
+        block = 1 << (block.bit_length() - 1)
+    else:
+        block = block // 256 * 256
+    if n <= block:
+        return _encode_batch(x, b)
+    codes = np.empty_like(x, dtype=np.int8)
+    step = np.empty(n, dtype=np.float32)
+    offset = np.empty(n, dtype=np.float32)
+    for start in range(0, n, block):
+        rows = slice(start, start + block)
+        _, step[rows], offset[rows] = _encode_batch(x[rows], b, codes[rows])
+    return codes, step, offset
+
+
+def _squared_magnitude(ft: torch.Tensor) -> torch.Tensor:
+    """One pass over the interleaved FFT. Preserve separate FP32 roundings."""
+    import torch
+    if (_cpu is not None and ft.dtype == torch.complex64 and ft.device.type == "cpu"
+            and ft.is_contiguous() and ft.numel() >= 131072 and not ft.requires_grad):
+        out = torch.empty(ft.shape, dtype=torch.float32, device="cpu")
+        if _cpu.power(ft.numpy(), out.numpy(), torch.get_num_threads()):
+            return out
+    return ft.real.square().add_(ft.imag.square())
+
+
+def _encode_batch(x: np.ndarray, b: int, codes: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    import torch
+    n = len(x)
     ring, W, has = _shell_matrix(b)
     X = torch.from_numpy(x).reshape(n, -1)
     if ring.any():
         rv = torch.from_numpy(ring.reshape(-1).astype(np.float64))
-        off = (X.double() @ rv / float(rv.sum())).float()
+        # Only the offset dot product needs FP64. Convert whole rows in
+        # cache-sized panels, preserving all columns and the FFT batches.
+        rows = max(4, ((8 << 20) // (8 * b * b)) // 4 * 4)
+        if n >= rows + 4:
+            # A one-row tail may take the BLAS vector dot path. Include
+            # the last four rows with it to keep matrix-vector products.
+            stop = (n - 4) // rows * rows
+            sums = torch.cat([a.double() @ rv for a in X[:stop].split(rows)] + [X[stop:].double() @ rv])
+        else:
+            sums = X.double() @ rv
+        off = (sums / float(rv.sum())).float()
     else:
         off = X.mean(1)
     Wt, hs = torch.from_numpy(W), torch.from_numpy(has)
@@ -137,12 +191,27 @@ def encode_int8(x: np.ndarray) -> tuple:
     if bool(has.any()):
         for i in range(0, n, 256):
             F = torch.fft.rfft2(torch.from_numpy(x[i:i + 256]))
-            p = (F.real.square() + F.imag.square()).reshape(len(F), -1) / float(b * b) @ Wt
+            power = _squared_magnitude(F)
+            del F
+            p = power.reshape(len(power), -1).div_(float(b * b)) @ Wt
+            del power
             st[i:i + 256] = torch.sqrt(p[:, hs].amin(1)) / STEP_DIVISOR
+    if (_cpu is not None and LEVELS == 127 and x.size >= 262144 and x.flags.aligned
+            and st.dtype == off.dtype == torch.float32 and st.device.type == "cpu"):
+        if codes is None:
+            codes = np.empty_like(x, dtype=np.int8)
+        scale = st.numpy().copy()
+        if _cpu.pack(x, off.numpy(), scale, codes, torch.get_num_threads()):
+            return codes, scale, off.numpy()
     d = X - off[:, None]
     st = torch.maximum(torch.maximum(st, d.abs().amax(1) / LEVELS), torch.tensor(1e-30))
-    q = torch.round(d / st[:, None]).clamp_(-LEVELS, LEVELS).to(torch.int8)
-    return q.reshape(x.shape).numpy(), st.numpy().astype(np.float32), off.numpy().astype(np.float32)
+    d.div_(st[:, None]).round_().clamp_(-LEVELS, LEVELS)
+    # Convert directly into the final stack slice using the CPU tensor
+    # workers. Avoid a temporary code plane and a serial NumPy copy.
+    if codes is None:
+        codes = np.empty_like(x, dtype=np.int8)
+    torch.from_numpy(codes).copy_(d.reshape(x.shape))
+    return codes, st.numpy().astype(np.float32), off.numpy().astype(np.float32)
 
 
 def decode_int8(q: np.ndarray, scale: np.ndarray, offset: np.ndarray, out=None) -> np.ndarray:
@@ -152,12 +221,17 @@ def decode_int8(q: np.ndarray, scale: np.ndarray, offset: np.ndarray, out=None) 
     return out
 
 
-def decode_torch(q, scale, offset):
+def decode_torch(q, scale, offset, *, out=None):
     """The same decode in plain torch ops on q's device (int8 (n, b, b), scale / offset (n,) float32 there):
     bit-identical to decode_int8 (two separate elementwise ops, as numpy - never a fused multiply-add)."""
     import torch
-    out = q.to(torch.float32) * scale.to(torch.float32)[:, None, None]
-    return out + offset.to(torch.float32)[:, None, None]
+    if out is None:
+        product = q.to(torch.float32) * scale.to(torch.float32)[:, None, None]
+        return product + offset.to(torch.float32)[:, None, None]
+    if out.dtype != torch.float32 or out.shape != q.shape:
+        raise ValueError("expected an FP32 destination matching the code shape")
+    torch.mul(q, scale.to(torch.float32)[:, None, None], out=out)
+    return out.add_(offset.to(torch.float32)[:, None, None])
 
 
 # ------------------------------------------------------------------------------------------------------ the codecs
@@ -396,14 +470,19 @@ class Coded:
     def decode(self) -> np.ndarray:
         return decode_int8(self.q, self.scale, self.offset)
 
-    def to(self, dev):
+    def to(self, dev, *, out=None):
         """float32 torch images on dev, decoded there (plain torch ops on a GPU; numpy on the CPU), = decode()."""
         import torch
         from . import gpu
         if not gpu.is_gpu(dev):
-            return torch.from_numpy(self.decode())
+            if out is None:
+                return torch.from_numpy(self.decode())
+            if out.dtype != torch.float32 or out.shape != self.q.shape:
+                raise ValueError("expected an FP32 destination matching the code shape")
+            decode_int8(self.q, self.scale, self.offset, out=out.numpy())
+            return out
         q = torch.as_tensor(np.ascontiguousarray(self.q)).to(dev, non_blocking=False)
-        return decode_torch(q, torch.as_tensor(self.scale).to(dev), torch.as_tensor(self.offset).to(dev))
+        return decode_torch(q, torch.as_tensor(self.scale).to(dev), torch.as_tensor(self.offset).to(dev), out=out)
 
 
 def _i8z_head(f, path: str = "") -> tuple:
@@ -420,6 +499,9 @@ def _i8z_head(f, path: str = "") -> tuple:
     if table.dtype.names != ("scale", "offset") or len(table) != n or k < 1 or len(ends) != (n + k - 1) // k:
         raise ValueError(f"{path}: an int8-zstd stack with an inconsistent index")
     return n, b, k, table, ends, f.tell()
+
+
+_PARALLEL_READ_BYTES = 8 << 20
 
 
 class _ZstReader:
@@ -455,23 +537,50 @@ class _ZstReader:
             ends = self.ends
             lo = np.where(blocks > 0, ends[np.maximum(blocks - 1, 0)], 0)
             hi = ends[blocks]
-            frames = [None] * len(blocks)
-            cut = np.flatnonzero(np.diff(blocks) > 1) + 1          # runs of neighbouring frames: one read each
-            for a, z in zip(np.r_[0, cut], np.r_[cut, len(blocks)]):
-                self._f.seek(self.base + int(lo[a]))
-                raw = self._f.read(int(hi[z - 1]) - int(lo[a]))
-                if len(raw) < int(hi[z - 1]) - int(lo[a]):
-                    raise ValueError(f"{self.path}: cut short")
-                for j in range(a, z):
-                    frames[j] = raw[int(lo[j] - lo[a]):int(hi[j] - lo[a])]
+            # Decode neighbouring frames straight into their output rows.
+            # Bound each read and avoid a second copy of the compressed stack.
             per = b * b
-            inv = inv.reshape(-1)                       # the rows of each frame, grouped once (a mask per frame
-            order = np.argsort(inv, kind="stable")      # compared every row with every frame: a stack of 200,000
-            cuts = np.searchsorted(inv[order], np.arange(len(blocks) + 1))   # particles read whole, 10.2 -> 2.5 s)
-            for j, fr in enumerate(frames):
-                blk = np.frombuffer(self._dec(fr, per * k), np.int8)
-                sel = order[cuts[j]:cuts[j + 1]]
-                q[sel] = blk.reshape(-1, b, b)[rows[sel] - int(blocks[j]) * k]
+            order = np.argsort(inv.reshape(-1), kind="stable")
+            edges = np.r_[0, np.cumsum(np.bincount(inv.reshape(-1)))]
+            # In a worker thread the caller already parallelises reads.
+            # Otherwise split large single-image frames into four contiguous
+            # ranges. Positional reads share no seek cursor. All requests
+            # for one frame, including duplicate rows, stay in one range.
+            parallel = (hasattr(os, "pread") and len(blocks) >= 32 and k == 1
+                        and per * len(blocks) >= _PARALLEL_READ_BYTES and threading.current_thread() is threading.main_thread())
+            budget = (1 if parallel else 4) << 20
+
+            def decode(start: int | np.int64, end: int | np.int64) -> None:
+                while start < end:
+                    stop = start + 1
+                    while (stop < end and blocks[stop] == blocks[stop - 1] + 1
+                           and hi[stop] - lo[start] <= budget):
+                        stop += 1
+                    offset = self.base + int(lo[start])
+                    size = int(hi[stop - 1] - lo[start])
+                    if parallel:
+                        raw = memoryview(os.pread(self._f.fileno(), size, offset))
+                    else:
+                        self._f.seek(offset)
+                        raw = memoryview(self._f.read(size))
+                    if len(raw) != size:
+                        raise ValueError(f"{self.path}: cut short")
+                    for j in range(start, stop):
+                        frame = raw[int(lo[j] - lo[start]):int(hi[j] - lo[start])]
+                        pixels = np.frombuffer(self._dec(frame, per * k), np.int8).reshape(-1, b, b)
+                        for dest in order[edges[j]:edges[j + 1]]:
+                            q[dest] = pixels[rows[dest] - blocks[j] * k]
+                        del frame, pixels
+                    del raw
+                    start = stop
+
+            if parallel:
+                from concurrent.futures import ThreadPoolExecutor
+                cuts = np.linspace(0, len(blocks), 5, dtype=int)
+                with ThreadPoolExecutor(max_workers=4) as pool:
+                    list(pool.map(decode, cuts[:-1], cuts[1:]))
+            else:
+                decode(0, len(blocks))
         t = self.table[rows]
         return Coded(q, np.ascontiguousarray(t["scale"]), np.ascontiguousarray(t["offset"]))
 
@@ -504,13 +613,34 @@ class _ZstWriter:
 
 def _write_i8z(path: str, q: np.ndarray, table: np.ndarray):
     comp = zstd_codec()[0]
-    frames = [comp(np.ascontiguousarray(q[i]).tobytes()) for i in range(len(q))]
+
+    def compress(image: np.ndarray) -> bytes:
+        return comp(memoryview(np.ascontiguousarray(image)).cast("B"))
+
+    def frames() -> Iterator[bytes]:
+        if q.nbytes < 8 << 20 or len(q) < 8:
+            yield from map(compress, q)
+            return
+        from concurrent.futures import ThreadPoolExecutor
+        # Bound the number of completed frames waiting on the file writer.
+        batch = max(8, min(64, (8 << 20) // q[0].nbytes))
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            for start in range(0, len(q), batch):
+                yield from pool.map(compress, q[start:start + batch])
+
     with open(path, "wb") as f:
         np.save(f, np.array([1, len(q), int(q.shape[-1]) if q.ndim == 3 else 0, 1], np.int64))
         np.save(f, table)
-        np.save(f, np.cumsum([len(c) for c in frames], dtype=np.int64))
-        for c in frames:
-            f.write(c)
+        # Reserve the index, then fill it once frame lengths are known.
+        index = f.tell()
+        ends = np.zeros(len(q), np.int64)
+        np.save(f, ends)
+        base = f.tell()
+        for i, frame in enumerate(frames()):
+            f.write(frame)
+            ends[i] = f.tell() - base
+        f.seek(index)
+        np.save(f, ends)
 
 
 class Int8Zstd(Codec):
@@ -542,9 +672,10 @@ class Int8Zstd(Codec):
     def write(self, tmp, x):
         b = int(x.shape[-1]) if np.ndim(x) == 3 else 0
         t = np.zeros(len(x), [("scale", "<f4"), ("offset", "<f4")])
-        q = np.zeros((len(x), b, b), np.int8)
         if len(x):
             q, t["scale"], t["offset"] = encode_int8(x)
+        else:
+            q = np.empty((0, b, b), np.int8)
         _write_i8z(tmp, q, t)
 
 

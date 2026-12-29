@@ -8,6 +8,7 @@ and the device name "cuda", torch.version.hip set) are "cuda"; Intel (torch.xpu,
 (torch.backends.mps) is "mps"; "cpu" without a GPU. CELERIS_DEVICE=cuda / xpu / mps / cpu chooses one."""
 from __future__ import annotations
 
+from collections.abc import Iterator
 import contextlib
 import functools
 import os
@@ -579,6 +580,23 @@ def nvidia_arch(dev) -> tuple[str, tuple[int, int], list[str]] | None:
         return None
 
 
+def uses_cuda(dev: torch.device | str) -> bool:
+    """PyTorch exposes both NVIDIA and ROCm tensors through this backend."""
+    return _tdev(dev).type == "cuda"
+
+
+def reduction_min_rows(dev: torch.device | str) -> int:
+    """Rows needed to keep a 512-thread reduction from splitting a row across blocks."""
+    props = _mod(dev).get_device_properties(_index(dev))
+    return 1 + props.multi_processor_count * (getattr(props, "max_threads_per_multi_processor", 2048) // 512)
+
+
+def sm80_or_newer(dev: torch.device | str | None) -> bool:
+    """Common dispatch threshold for Ampere and newer NVIDIA GPUs."""
+    arch = nvidia_arch(dev)
+    return arch is not None and arch[1] >= (8, 0)
+
+
 def nvidia_devices() -> tuple[list[tuple[str, tuple[int, int]]], list[str]] | None:
     """Every NVIDIA GPU this process sees as (name, compute capability), and the PyTorch build's architecture list;
     None without NVIDIA CUDA (CPU, MPS, XPU, ROCm) or when the backend cannot say."""
@@ -1044,6 +1062,21 @@ def kernel_fallback(what: str, e: BaseException | None = None) -> str:
     return msg
 
 
+@contextlib.contextmanager
+def optional_kernel(name: str, *, fallback_on_oom: bool = False) -> Iterator[None]:
+    """Report a failed fast path and continue with the caller's reference code.
+
+    Propagate allocation failures to the batch retry loop unless the reference
+    path can recover locally. Only use when partial output is safe to discard.
+    """
+    try:
+        yield
+    except Exception as exc:
+        if not fallback_on_oom and isinstance(exc, OutOfMemoryError):
+            raise
+        kernel_fallback(name, exc)
+
+
 _INTEGRATED: dict = {}
 
 
@@ -1281,6 +1314,32 @@ def describe_release(rel=None) -> str:
     rel = last_release if rel is None else rel
     return "; ".join(f"GPU {i}: {a / 1e9:.1f} of {t / 1e9:.1f} GB free ({(a - b) / 1e9:+.1f} GB released)"
                      for i, b, a, t in rel)
+
+
+def _page_threshold(shape: tuple[int, ...]) -> int:
+    # A 4K FP32 movie sum is typically just under 64 MiB.
+    return (32 if len(shape) == 2 else 64) << 20
+
+
+def host_buffer(shape: tuple[int, ...], dtype: torch.dtype, source: torch.device) -> torch.Tensor:
+    """Pageable destination for a synchronous device transfer."""
+    out = torch.empty(shape, dtype=dtype, device="cpu")
+    if source.type == "cuda" and out.nbytes >= _page_threshold(out.shape) and torch.get_num_threads() > 1:
+        # Fault in large pageable destinations in parallel. Otherwise the
+        # synchronous CUDA copy pays for every new host page serially.
+        out.zero_()
+    return out
+
+
+def host_volume(volume: torch.Tensor) -> torch.Tensor:
+    """Like Tensor.cpu() for a row-major image or contiguous volume, without retaining pinned pages."""
+    # FFT padding leaves a gap between rows in cropped movie sums.
+    # Tensor.cpu() also packs these rows. Preserve other views' strides.
+    packed_rows = (volume.ndim == 2 and volume.stride(1) == 1 and volume.stride(0) >= volume.size(1))
+    if (volume.device.type != "cuda" or not (packed_rows or (volume.ndim == 3 and volume.is_contiguous()))
+            or volume.requires_grad or volume.nbytes < _page_threshold(volume.shape) or torch.get_num_threads() == 1):
+        return volume.cpu()
+    return host_buffer(volume.shape, volume.dtype, volume.device).copy_(volume)
 
 
 def empty_host_cache():
