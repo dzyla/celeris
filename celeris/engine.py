@@ -34,7 +34,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from . import gpu
+from . import gpu, splat
 from .clock import since
 from .particlestore import Coded
 
@@ -520,6 +520,7 @@ FINE_REFS_ROOM = 0.9          # ... past those, the table is still made when it 
 FINE_REFS_PLANNED_BYTES = 8e9  # free memory less what the batch size plans for (_batch_budget plans 0.75 of it) and is
                                # at most this (iterate, after the batch size: the run's numbers do not change)
 REFINE_BYTES = 0.4e9  # Classifier2D._batch_refine: the pair temporaries of one particle chunk (~24 J b_al^2 bytes a pair)
+
 AVERAGE_BYTES = 96    # Classifier2D.average: device bytes per particle per bm^2 at the peak - measured 74 for the
                       # shifted spectra, the 2x real image, the rotation grid and the rotated image (bm 160 - 400, 16 / 64
                       # particles, CUDA), plus the decoded images and the CTF terms. A fixed 512 at bm 320 (3.9 GB) asked
@@ -917,7 +918,7 @@ def refocus_images(x: torch.Tensor, rows: torch.Tensor, optics_src: Optics, apix
 
 def ctf_2d(p: torch.Tensor, optics: Optics, fy: torch.Tensor, fx: torch.Tensor, box_a: float,
            ang_offset_deg: torch.Tensor | None = None, intact_first_peak: bool = False,
-           bfactor: bool | None = None) -> torch.Tensor:
+           bfactor: bool | None = None, *, at: torch.Tensor | None = None) -> torch.Tensor:
     """RELION-convention CTF on a half-plane grid.
 
     p: (n, 6) = defocusU, defocusV [A], defocus angle [deg], phase shift [deg], B-factor, scale.
@@ -925,20 +926,44 @@ def ctf_2d(p: torch.Tensor, optics: Optics, fy: torch.Tensor, fx: torch.Tensor, 
     rotated class frame: astig angle -> angle - offset).
     intact_first_peak: 1 (times the scale and envelope) up to the first peak (RELION --ctf_intact_first_peak).
     bfactor: whether any row of p has a B-factor (has_bfactor of the table p comes from; None: tested here).
+    at: optional 1D integer tensor of flat frequency indices. Returns (n, len(at)) instead of (n, ny, nx),
+    selecting the geometry before forming per-particle tensors (CTF fitting uses only a narrow frequency band).
     """
     if optics.no_ctf:
-        return torch.ones((p.shape[0], len(fy), len(fx)), device=p.device)
+        shape = (len(fy), len(fx)) if at is None else (len(at),)
+        return torch.ones((p.shape[0], *shape), device=p.device)
     lam, cs = optics.wavelength, optics.cs_mm * 1e7
     k3 = math.atan(optics.q0 / math.sqrt(1 - optics.q0 ** 2))
     sy = (fy / box_a)[:, None]
     sx = (fx / box_a)[None, :]
     s2 = sx * sx + sy * sy
+    if at is not None:
+        # The unbatched plane is small; keep its arithmetic identical to the full-grid
+        # path. Gather before the much larger (particles x frequencies) intermediates.
+        s2 = s2.flatten()[at]
+        flat = at.remainder(len(fy) * len(fx))
+        sy, sx = sy[:, 0][flat // len(fx)], sx[0][flat % len(fx)]
     ang = torch.atan2(sy.expand_as(s2), sx.expand_as(s2))
-    du, dv, da, ph, bf, sc = (p[:, i, None, None] for i in range(6))
-    da = torch.deg2rad(da if ang_offset_deg is None else da - ang_offset_deg[:, None, None])
+    row_shape = (len(p),) + (1,) * s2.ndim
+    du, dv, da, ph, bf, sc = (p[:, i].reshape(row_shape) for i in range(6))
+    da = torch.deg2rad(da if ang_offset_deg is None else da - ang_offset_deg.reshape(row_shape))
+    # Keep shared geometry and per-image scalars in torch. Fuse the large
+    # particle-by-frequency arrays when every row shares a quartic phase.
+    aberrations = bool(optics.even_u4 or optics.ctf_mag)
+    if (gpu.uses_cuda(p.device) and bfactor is False and 1 << 20 <= len(p) * s2.numel() < 1 << 31
+            and s2.numel() <= 65535 * 256 and not (aberrations and ang_offset_deg is not None)
+            and not (optics.refocus or optics.phase_flip or optics.premultiplied)
+            and p.dtype == da.dtype == ang.dtype == s2.dtype == torch.float32 and p.device == s2.device
+            and not (p.requires_grad or da.requires_grad or s2.requires_grad or ang.requires_grad)
+            and not torch.are_deterministic_algorithms_enabled() and os.getenv("CELERIS_CTF_PLANE", "1") != "0"):
+        if gpu.sm80_or_newer(p.device) and splat.enabled(p):
+            with gpu.optional_kernel("CTF plane"):
+                quartic = quartic_phase(optics, sx, sy) if aberrations else -0.5 * math.pi * cs * lam ** 3 * s2 * s2
+                return splat.ctf_plane(s2, ang, quartic, du, dv, da, torch.deg2rad(ph), sc,
+                                       math.pi * lam, k3, intact_first_peak)
     df = 0.5 * (du + dv) + 0.5 * (du - dv) * torch.cos(2 * (ang - da))
     if optics.even_u4 or optics.ctf_mag:    # (a frame turned by ang_offset as the astigmatism: the CTF at ang + offset)
-        off = None if ang_offset_deg is None else torch.deg2rad(ang_offset_deg)[:, None, None]
+        off = None if ang_offset_deg is None else torch.deg2rad(ang_offset_deg).reshape(row_shape)
         chi = math.pi * lam * df * s2 + quartic_phase(optics, sx, sy, off) + k3 + torch.deg2rad(ph)
     else:
         chi = math.pi * lam * df * s2 - 0.5 * math.pi * cs * lam ** 3 * s2 * s2 + k3 + torch.deg2rad(ph)
@@ -1732,6 +1757,47 @@ ALIGN_MARGIN = 16   # Classifier2D._fetch_align(kmax=): shells read past the cal
                     # (edge 0.05 x box) holds 1e-3 of its power beyond 16 shells, 4e-5 beyond 24 (box 360 / 450)
 ALIGN_CIRCLE = 1.5  # Classifier2D._fetch_align: the alignment circle's radius / the particle mask radius (the default of
                     # Classifier2D.align_circle; 0 = no circle: InitialModel band high, sgd3d.HIGH_ALIGN_CIRCLE)
+
+
+def _class_numerator(
+    numer: torch.Tensor, wts: torch.Tensor, marginal: torch.Tensor, phase: torch.Tensor, g1: torch.Tensor,
+    g2: torch.Tensor, tile: int, scale: float,
+    *, compact: bool,
+) -> None:
+    """Accumulate class spectra, optionally packing nonzero posterior rows.
+
+    Each row is an independent (class, rotation) pair. Posterior weights
+    are nonnegative, so a zero marginal for every particle removes the row.
+    Keep the GEMM sizes, particle order and dense tail exactly as before.
+    """
+    shifts, m, n, _ = wts.shape
+    b = g1.shape[0]
+
+    def product(weights: torch.Tensor) -> torch.Tensor:
+        width = weights.shape[1]
+        h = (phase @ weights.reshape(shifts, -1).to(g1.dtype)).view(2, b, width, n * shifts)
+        return (torch.bmm(h[0], g1) + torch.bmm(h[1], g2)).float() / scale
+
+    start = 0
+    if compact and m >= 2 * tile:
+        stop = m // tile * tile
+        # Each nonnegative weight is bounded by its particle marginal.
+        # Test that bound in the product's existing input dtype. If it
+        # rounds to zero, every weight going into phase @ weights is zero.
+        # The actual marginal stays untouched for the denominator and
+        # class probabilities. FP32 products keep their FP32 test.
+        bound = marginal[:stop].amax(dim=1)
+        rows = torch.nonzero(bound.to(g1.dtype) != 0).flatten()
+        if len(rows) * 4 <= stop * 3:
+            start = stop
+            for ids in rows.split(tile):
+                if not len(ids):
+                    continue
+                # Discard padded results before scattering unique destinations.
+                packed = F.pad(ids, (0, tile - len(ids))) if len(ids) < tile else ids
+                numer[:, ids] += product(wts.index_select(1, packed))[:, :len(ids)]
+    for i in range(start, m, tile):
+        numer[:, i:i + tile] += product(wts[:, i:i + tile])
 
 
 class Classifier2D:
@@ -3348,10 +3414,29 @@ class Classifier2D:
         kc = max(1, int(COARSE_BYTES / (bh_a * n * T1 * 8)) // R)       # classes per chunk: its (bh_a, kc R, n T1) product
         scores = d.new_empty((K, n))
         poses = torch.empty((K, n), dtype=torch.long, device=d.device)
+        # This path needs only the maximum. Evidence, contrast fitting
+        # and priors on individual orientations keep the full calculation.
+        fused = False
+        if (gpu.uses_cuda(d.device) and T1 == 5 and R * T1 * T1 <= 2048 and bh_a <= 128
+                and lp is None and not self.p.particle_scale and not c["by_evidence"] and c["temp"] == 1.
+                and not torch.are_deterministic_algorithms_enabled() and not torch.is_autocast_enabled()
+                and os.getenv("CELERIS_CLASS_SHIFT", "1") != "0"):
+            phase, prior = c["ExT"], c["logprior"]
+            fused = (gpu.sm80_or_newer(d.device) and refs.dtype == z.dtype == phase.dtype == torch.complex64
+                     and d.dtype == prior.dtype == torch.float32 and d.is_contiguous() and d.numel() < 2**31
+                     and phase.is_contiguous() and prior.is_contiguous() and not phase.is_conj()
+                     and not any(t.requires_grad or t.is_neg() for t in (refs, z, d, phase, prior))
+                     and max(2 * bh_a, T1) * kc * R * n * T1 < 2**31 and splat.enabled(d))
         for k0 in range(0, K, kc):
             k1 = min(K, k0 + kc)
             m0, m1 = k0 * R, k1 * R
             a = torch.matmul(refs[:, m0:m1], z)
+            if fused:
+                with gpu.optional_kernel("Class2D coarse maximum"):
+                    splat.class_pose_max(phase, a, d[:, m0:m1], prior[m0:m1], R, scores[k0:k1], poses[k0:k1])
+                    del a
+                    continue
+                fused = False
             ll = torch.matmul(c["ExT"], a.view(bh_a, -1)).real.reshape(T1, m1 - m0, n, T1)     # [tx, m, n, ty]
             del a
             if self.p.particle_scale:
@@ -3566,12 +3651,11 @@ class Classifier2D:
         g1 = torch.cat([g.real, g.imag], -1).to(self._mdt)                            # (b, nT, 2bh)
         g2 = torch.cat([-g.imag, g.real], -1).to(self._mdt)
         del g
-        numer = acc["numer"]
-        for m0 in range(0, M, mc):
-            m1 = min(M, m0 + mc)
-            h = (E2 @ wts[:, m0:m1].reshape(T1, -1).to(self._mdt)).view(2, b, m1 - m0, n * T1)  # sum over ty
-            numer[:, m0:m1] += (torch.bmm(h[0], g1) + torch.bmm(h[1], g2)).float() / self.store_scale
-            del h
+        compact = (gpu.nvidia_arch(dev) is not None and not wts.requires_grad
+                   and not torch.are_deterministic_algorithms_enabled()
+                   and os.getenv("CELERIS_CLASS_COMPACT", "1") != "0")
+        _class_numerator(acc["numer"], wts, wnm, E2, g1, g2, mc, self.store_scale, compact=compact)
+        del wts, g1, g2
         add_matmul(acc["dm2"], wnm.to(self._mdt), c2all.reshape(n, -1).to(self._mdt))
         acc["sumx2"] += x2.sum(0)
         acc["pop"] += wnm.view(K, R, n).sum((1, 2)).to(acc["pop"].dtype)

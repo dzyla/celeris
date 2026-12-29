@@ -808,6 +808,40 @@ class PackedSpectra:
         return ok
 
     # ------------------------------------------------------------------ read
+    def _resident_read(self, idx: torch.Tensor, dev: torch.device | str, b: int, n_k: int) -> torch.Tensor | None:
+        """Single GPU, every requested shell local. No packed batch temporary."""
+        from . import splat
+        _, lo, hi, values, scales = self.shards[0]
+        target = torch.device(dev)
+        if (not gpu.uses_cuda(values.device) or target.type != values.device.type or lo != 0 or hi != self.N
+                or not values.is_contiguous() or values.requires_grad
+                or (scales is not None and (not scales.is_contiguous() or scales.requires_grad))
+                or (scales is None and not 1e-30 < self.scale_ < 1e30)
+                or self.F_mem >= 2**31 or not 0 < b * (b // 2 + 1) <= 65535 * 256):
+            return None
+        target = gpu._index(target)
+        if target != values.device or not gpu.sm80_or_newer(target) or not splat.enabled(values):
+            return None
+        # Raw loads need validated row addresses. idx is already on the host.
+        if idx.ndim != 1 or int(idx.min()) < 0 or int(idx.max()) >= self.N:
+            return None
+        c = self._consts(target)
+        try:
+            # Cache the most recent box. Changing a band's radius only
+            # changes the cutoff in this table. Missing cells map past the disc.
+            packed = c.get("packed")
+            if packed is None or packed.numel() != b * (b // 2 + 1):
+                sel, flat = self._posb("cpu", b, self.F_mem)
+                layout = torch.full((b * (b // 2 + 1),), self.F_mem, dtype=torch.int32)
+                layout[flat] = torch.arange(self.F_mem, dtype=torch.int32) if sel is None else sel.int()
+                packed = c["packed"] = layout.to(target)
+            return splat.read_spectra(values, scales, c["sh"], idx, packed, n_k, b, self.scale_)
+        except gpu.OutOfMemoryError:
+            raise
+        except Exception as exc:
+            gpu.kernel_fallback("packed spectrum read", exc)
+            return None
+
     def get(self, idx: torch.Tensor, dev, b: int, kmax: float | None = None) -> torch.Tensor:
         """Spectra (n, b, b//2+1) complex64 on dev of particles idx: the stored frequencies with |k| <= kmax (cycles per
         box; None: all) that lie in box b (cropped or zero-padded), unscaled, zeros elsewhere."""
@@ -815,6 +849,13 @@ class PackedSpectra:
             raise self.write_error
         idx = torch.as_tensor(idx).long().cpu()
         n = len(idx)
+        lim = (b // 2) * math.sqrt(2) + 1 if b < self.b else None
+        k = kmax if lim is None else (lim if kmax is None else min(kmax, lim))
+        n_k = self.count(k)
+        if n and n_k and n_k <= self.F_mem and len(self.shards) == 1 and gpu.uses_cuda(self.shards[0][3].device):
+            direct = self._resident_read(idx, dev, b, n_k)
+            if direct is not None:
+                return direct
         if n > 2 and self._run(idx) is None:
             # a few ascending runs (a block of an active set: chunks of consecutive rows): each read as a run - a
             # contiguous, pinned copy - instead of a row-by-row gather on the host
@@ -822,9 +863,6 @@ class PackedSpectra:
             if len(cut) <= 16:
                 ends = [0] + cut + [n]
                 return torch.cat([self.get(idx[i:j], dev, b, kmax) for i, j in zip(ends[:-1], ends[1:])])
-        lim = (b // 2) * math.sqrt(2) + 1 if b < self.b else None
-        k = kmax if lim is None else (lim if kmax is None else min(kmax, lim))
-        n_k = self.count(k)
         n1 = min(n_k, self.F_mem)
         q = torch.empty((n, n_k, 2), dtype=self.dt, device=dev)
         sc = torch.empty((n, self.nsh), device=dev) if self.bits == 8 else None
@@ -867,6 +905,22 @@ class PackedSpectra:
         out = torch.zeros((n, b * (b // 2 + 1)), dtype=torch.complex64, device=dev)
         out[:, flat] = v if sel is None else v[:, sel]
         return out.view(n, b, b // 2 + 1)
+
+    def local_reader(self, dev: torch.device | str, budget: float) -> PackedSpectra:
+        """For repeated reads after loading, copy a small single-device store once to a peer."""
+        import copy
+
+        if self.disk is not None or len(self.shards) != 1 or self.mem_bytes > budget:
+            return self
+        source, lo, hi, values, scales = self.shards[0]
+        if source == dev or not gpu.is_gpu(source):
+            return self
+        reader = copy.copy(self)
+        try:
+            reader.shards = [(dev, lo, hi, values.to(dev), None if scales is None else scales.to(dev))]
+        except gpu.OutOfMemoryError:
+            return self
+        return reader
 
     def on_gpu(self) -> bool:
         """Whether any of the memory tier lies on a GPU (mem "gpu" / "shards")."""

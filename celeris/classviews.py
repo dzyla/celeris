@@ -109,8 +109,72 @@ def angular_shares(vol, apix: float, lowpass_a: float = 18.0, step_deg: float = 
     return (y * y).sum((-1, -2)).cpu().numpy().astype(np.float64)
 
 
+def _shift_indices(b: int, s: int, dev: torch.device | str) -> torch.Tensor:
+    """Flat unshifted FFT indices in the centred search window, including clipped edges."""
+    centre = b // 2
+    axis = torch.arange(b)[centre - s:centre + s + 1]
+    axis = (axis - centre) % b
+    return (axis[:, None] * b + axis).flatten().to(dev)
+
+
+def _shift_screen(
+    P: torch.Tensor, C: torch.Tensor, radius: int,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor] | None:
+    """Prepare spatial dot products for the small, fixed report shift window."""
+    from . import gpu
+    from .engine import gpu_free
+    b = P.shape[-1]
+    if (b != 128 or radius != 4 or not 1 <= len(C) <= 32 or not 512 <= len(P) <= 2048
+            or P.dtype != torch.float32 or C.dtype != torch.float32 or P.requires_grad or C.requires_grad
+            or torch.are_deterministic_algorithms_enabled() or torch.is_autocast_enabled()
+            or torch.get_float32_matmul_precision() != "highest"):
+        return None
+    if not gpu.sm80_or_newer(P.device) or gpu_free(P.device) < 1 << 30:
+        return None
+    # Circular translations of each rotated class, in _shift_indices order.
+    axis = torch.arange(b, device=P.device)
+    offsets = torch.arange(-radius, radius + 1, device=P.device)
+    src = (axis[None, :] - offsets[:, None]) % b
+    take = (src[:, None, :, None] * b + src[None, :, None, :]).flatten()
+    return P.flatten(1).t(), take, P.norm(dim=(-1, -2)).amax()
+
+
+def _screened_scores(
+    screen: tuple[torch.Tensor, torch.Tensor, torch.Tensor], PF: torch.Tensor, rotated: torch.Tensor,
+    shifts: torch.Tensor, best: torch.Tensor,
+) -> torch.Tensor | None:
+    """Discard distant candidates, then score the contenders with the usual inverse FFT."""
+    projections, take, max_norm = screen
+    b, K = rotated.shape[-1], len(rotated)
+    shifted = rotated.flatten(1).index_select(1, take).reshape(-1, b * b)
+    approx = (shifted @ projections).view(K, -1, len(PF)).amax(1)
+    del shifted
+    # 128² FP32 additions give gamma_n < 0.001. Allow four times that
+    # times the norm product for dot and FFT roundoff. Both sides of a
+    # comparison with the spatial maximum can round in opposite directions.
+    margin = 0.004 * max_norm * rotated.norm(dim=(-1, -2))[:, None]
+    cutoff = torch.maximum(best[:, None] - margin, approx.amax(1, keepdim=True) - 2 * margin)
+    keep = (~(approx < cutoff)).nonzero()
+    if len(keep) > approx.numel() // 4:
+        return None  # dense ties, e.g. nearly spherical maps
+    scores = torch.full_like(approx, -torch.inf)
+    R = torch.fft.rfft2(rotated)
+    for start in range(0, len(keep), 512):
+        rows, cols = keep[start:start + 512].unbind(1)
+        # Tiny cuFFT batches can select a different transform and round
+        # differently. Pad the work only, never the list of candidates.
+        pad = max(0, 64 - len(rows))
+        ri, ci = (F.pad(rows, (0, pad)), F.pad(cols, (0, pad))) if pad else (rows, cols)
+        prod = PF.index_select(0, ci) * R.index_select(0, ri).conj()
+        cc = torch.fft.irfft2(prod, s=(b, b))
+        scores[rows, cols] = cc[:len(rows)].flatten(1).index_select(1, shifts).amax(1)
+        del prod, cc
+    return scores
+
+
 def match(vol, apix: float, classes, capix: float, step_deg: float = 4.0, psi_step_deg: float = 5.0,
-          lowpass_a: float = 18.0, max_shift_px: int = 4, radius: float = 0.45, dev=None, nonradial: bool = False) -> dict:
+          lowpass_a: float = 18.0, max_shift_px: int = 4, radius: float = 0.45, dev=None, nonradial: bool = False,
+          *, _report=False) -> dict:
     """Each class average against the map's projections (directions about step_deg apart, in-plane angle every
     psi_step_deg, shifts up to +-max_shift_px): normalised correlation of the low-passed, masked images. Returns cc,
     rot / tilt (RELION, deg: the projection's direction), psi (deg), direction (K, 3) unit view vectors. nonradial:
@@ -136,23 +200,44 @@ def match(vol, apix: float, classes, capix: float, step_deg: float = 4.0, psi_st
         ang = dict(ang_proj_all=(yP * yP).sum((-1, -2)), ang_class=(yC * yC).sum((-1, -2)))
         del yP, yC
         P, C = _without_radial(P), _without_radial(C)
+    screen = _shift_screen(P, C, max_shift_px) if _report else None
     PF = torch.fft.rfft2(P)
+    del P, A
     K = len(C)
     best = torch.full((K,), -2.0, device=dev)
     bj = torch.zeros(K, dtype=torch.long, device=dev)
     bpsi = torch.zeros(K, device=dev)
-    s = max_shift_px
-    for a in torch.arange(0.0, 360.0, psi_step_deg):
-        th = math.radians(float(a))
-        M = torch.tensor([[math.cos(th), -math.sin(th), 0.0], [math.sin(th), math.cos(th), 0.0]], device=dev)
+    shifts = _shift_indices(b, max_shift_px, dev)
+    angles = torch.arange(0.0, 360.0, psi_step_deg)
+    matrices = []
+    for th in map(math.radians, angles.tolist()):
+        matrices.append([[math.cos(th), -math.sin(th), 0.0], [math.sin(th), math.cos(th), 0.0]])
+    for a, M in zip(angles.to(dev).unbind(), torch.tensor(matrices, device=dev).unbind()):
         g = F.affine_grid(M[None].expand(K, 2, 3), (K, 1, b, b), align_corners=False)
-        R = torch.fft.rfft2(F.grid_sample(C[:, None], g, align_corners=False)[:, 0])
-        for k in range(K):
-            cc = torch.fft.fftshift(torch.fft.irfft2(PF * R[k].conj(), s=(b, b)), dim=(-2, -1))
-            cc = cc[:, b // 2 - s:b // 2 + s + 1, b // 2 - s:b // 2 + s + 1].amax((-1, -2))
-            val, j = cc.max(0)
-            if val > best[k]:
-                best[k], bj[k], bpsi[k] = val, j, a
+        rotated = F.grid_sample(C[:, None], g, align_corners=False)[:, 0]
+        scores = None
+        if screen is not None:
+            try:
+                scores = _screened_scores(screen, PF, rotated, shifts, best)
+            except gpu.OutOfMemoryError:
+                screen = None
+            if screen is None:
+                gpu.release_after_oom()
+        if scores is None:
+            R = torch.fft.rfft2(rotated)
+            del rotated
+            rows = []
+            for k in range(K):
+                cc = torch.fft.irfft2(PF * R[k].conj(), s=(b, b))
+                rows.append(cc.flatten(1).index_select(1, shifts).amax(1))
+                del cc
+            scores = torch.stack(rows)
+        # Compare on device once per angle. Strict improvement keeps the first angle on ties.
+        val, j = scores.max(1)
+        better = val > best
+        best = torch.where(better, val, best)
+        bj = torch.where(better, j, bj)
+        bpsi = torch.where(better, a, bpsi)
     j = bj.cpu()
     r_, t_ = rot[j].numpy(), tilt[j].numpy()
     d = np.stack([np.sin(np.radians(t_)) * np.cos(np.radians(r_)), np.sin(np.radians(t_)) * np.sin(np.radians(r_)),
