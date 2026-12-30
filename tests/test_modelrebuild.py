@@ -38,7 +38,8 @@ def _ca(eng, a, b):
     return [eng.T.res_atoms[i]["CA"] for i in range(a, b + 1)]
 
 
-def _settle(eng, timeout=120.0):
+# (the timeout is a hang guard: it returns once settled; GitHub's 4-core runners took longer than 180 s)
+def _settle(eng, timeout=900.0):
     import time
     t0 = time.perf_counter()
     while time.perf_counter() - t0 < timeout:

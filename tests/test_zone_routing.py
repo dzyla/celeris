@@ -36,7 +36,8 @@ def engine(case):
     return mz.ZoneEngine(m, v, APIX, o, RES, 10.0, device=torch.device("cpu"), log=SILENT)
 
 
-def _settle(eng, timeout=120.0):
+# (the timeout is a hang guard: it returns once settled; GitHub's 4-core runners took longer than 180 s)
+def _settle(eng, timeout=900.0):
     import time
     lv, t0 = eng.live, time.perf_counter()
     while time.perf_counter() - t0 < timeout:

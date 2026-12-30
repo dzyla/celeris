@@ -33,7 +33,8 @@ def case():
     return m, v, o
 
 
-def settle(eng, timeout=120.0):
+# (the timeout is a hang guard: it returns once settled; GitHub's 4-core runners took longer than 180 s)
+def settle(eng, timeout=900.0):
     t0 = time.perf_counter()
     while time.perf_counter() - t0 < timeout:
         f = eng.live_frame(0)
