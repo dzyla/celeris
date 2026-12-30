@@ -12,6 +12,8 @@ import pytest
 from celeris import selfupdate as su
 from test_selfupdate import PYPROJECT, _finish, _updates, flow, g, repo  # noqa: F401
 
+HANG_S = 300.0     # a hang guard: the waits return as soon as the other update gets there (15 s ran out on a 4-core runner)
+
 
 @pytest.mark.parametrize("owner, contender", [("cli", "cli"), ("cli", "dashboard"), ("dashboard", "cli")])
 def test_checkout_update_refuses_a_concurrent_update(flow, monkeypatch, capsys, owner, contender):
@@ -26,7 +28,7 @@ def test_checkout_update_refuses_a_concurrent_update(flow, monkeypatch, capsys, 
     def pull(inst):
         if not pulling.is_set():
             pulling.set()
-            assert proceed.wait(15)
+            assert proceed.wait(HANG_S)
         return real_pull(inst)
 
     monkeypatch.setattr(su, "pull", pull)
@@ -36,7 +38,7 @@ def test_checkout_update_refuses_a_concurrent_update(flow, monkeypatch, capsys, 
         if owner == "dashboard":
             assert dashboard.begin()[0]
         try:
-            assert pulling.wait(15)
+            assert pulling.wait(HANG_S)
             if contender == "cli":
                 refused, message = su.cli(["--yes"]) == 1, capsys.readouterr().out
             else:
@@ -47,7 +49,7 @@ def test_checkout_update_refuses_a_concurrent_update(flow, monkeypatch, capsys, 
         finally:
             proceed.set()
             if future:
-                assert future.result(timeout=15) == 0
+                assert future.result(timeout=HANG_S) == 0
             _finish(dashboard)
     assert repo.head() == new
 

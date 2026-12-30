@@ -16,6 +16,8 @@ from fastapi.testclient import TestClient
 from celeris import deeppick, webapp
 from test_live_deeppick import _mic, _mics, _project, _reuse, _trained
 
+HANG_S = 300.0     # a hang guard: the waits return as soon as the work ends (GitHub's 4-core runners are slower)
+
 
 def test_deeppick_single_arrival_after_batch(tmp_path, monkeypatch):
     p, _, mc, _, _ = _project(tmp_path, 3)
@@ -67,7 +69,7 @@ finite.progress({loop:{it:2, n:7, label:'micrographs picked'}, t:Date.now()/1000
 assert.match($('#rsteps').innerHTML, /2 of 7/);
 assert.match($('#reta').textContent, /left/);
 """
-    subprocess.run(["node"], input=script, text=True, encoding="utf-8", check=True, timeout=20)
+    subprocess.run(["node"], input=script, text=True, encoding="utf-8", check=True, timeout=HANG_S)
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
@@ -99,7 +101,7 @@ const micsOf = async () => ({status:'running', rows:data, total:9, family:{pick:
   assert.match($('#mpn').textContent, /2 micrographs picked.*Waiting for new micrographs/);
 })().catch(e => {console.error(e);process.exitCode=1;});
 """
-    subprocess.run(["node"], input=script, text=True, encoding="utf-8", check=True, timeout=20)
+    subprocess.run(["node"], input=script, text=True, encoding="utf-8", check=True, timeout=HANG_S)
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
@@ -125,7 +127,7 @@ assert.deepEqual(homes, [true]);
 drawProjectList({_etag: 'e1', root: 'r'});                       // the same answer again: not drawn again
 assert.deepEqual(homes, [true]);
 """
-    subprocess.run(["node"], input=script, text=True, encoding="utf-8", check=True, timeout=20)
+    subprocess.run(["node"], input=script, text=True, encoding="utf-8", check=True, timeout=HANG_S)
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
@@ -154,4 +156,4 @@ assert.ok(twoDLeft(h2, 40) < left);
 assert.equal(twoDLeft([], 40), null);
 assert.equal(twoDLeft(h, 16), null);
 """
-    subprocess.run(["node"], input=script, text=True, encoding="utf-8", check=True, timeout=20)
+    subprocess.run(["node"], input=script, text=True, encoding="utf-8", check=True, timeout=HANG_S)

@@ -11,6 +11,8 @@ import os
 
 from celeris.project import Project
 
+HANG_S = 600.0     # a hang guard: the waits return as soon as the work ends (4-core runners are slower)
+
 
 def _make(root, i, q, bar):
     p = Project(root)
@@ -28,7 +30,7 @@ def test_concurrent_new_job(tmp_path):
     for p in ps:
         p.start()
     for p in ps:
-        p.join(60)
+        p.join(HANG_S)
     assert all(p.exitcode == 0 for p in ps), [p.exitcode for p in ps]
     ids = sorted(q.get() for _ in range(80))
     assert ids == list(range(1, 81)), ids
@@ -54,7 +56,7 @@ def test_inputs_added_at_once_are_both_kept(tmp_path):
     time.sleep(0.5)                                          # (add_inputs waits for the lock meanwhile)
     c.commit()
     c.close()
-    th.join(60)
+    th.join(HANG_S)
     assert not th.is_alive()
     assert set(p.job(x.id).inputs) >= {a.id, b.id}, p.job(x.id).inputs
 

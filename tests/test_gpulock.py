@@ -26,6 +26,8 @@ from celeris.project import Project
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FAKE = os.path.join(REPO, "tests", "fake_gpu")
 UU = ["GPU-aaaaaaaa-0000", "GPU-bbbbbbbb-1111", "GPU-cccccccc-2222"]
+HANG_S = 600.0     # a hang guard: the waits below return as soon as the claimers / job processes get there
+BOUND_S = 30.0     # `bounded`: a wait the code should never make fails after this (6 s left 3 s of slack on a 4-core runner)
 
 
 @pytest.fixture(autouse=True)
@@ -126,6 +128,7 @@ def claim(led, name, gpus=(0,), limit=1, root="/p/A", every=False, job_id=None, 
 CLAIMER = """
 import os, sys, time
 from celeris import gpulock
+gpulock.GATE_WAIT_S = 600.0     # (a hang guard here: twelve claimers at once on a 4-core runner queued at the gate past its 10 s)
 led = gpulock.ledger()
 limit, want = int(sys.argv[1]), [int(x) for x in sys.argv[2].split(",")]
 open(sys.argv[3], "w").close()
@@ -149,7 +152,7 @@ def _racers(tmp_path, n, limit, want="0", hold_s="4"):
         procs.append(subprocess.Popen([sys.executable, "-c", NV + CLAIMER, str(limit), want, str(r), str(go), hold_s],
                                       stdout=subprocess.PIPE, text=True))
     t0 = time.time()
-    while not all(r.exists() for r in ready) and time.time() - t0 < 60:
+    while not all(r.exists() for r in ready) and time.time() - t0 < HANG_S:
         time.sleep(0.02)
     go.write_text("", encoding="utf-8")
     out = [p.stdout.readline().strip() for p in procs]
@@ -225,8 +228,8 @@ def test_several_gpus_all_or_none_no_deadlock(tmp_path, env):
         time.sleep(0.02)
     t0 = time.time()
     go.write_text("", encoding="utf-8")
-    out = [p.communicate(timeout=60)[0].strip() for _, p in procs]
-    assert time.time() - t0 < 60 and "WON" in out and set(out) <= {"WON", "LOST"}
+    out = [p.communicate(timeout=HANG_S)[0].strip() for _, p in procs]
+    assert time.time() - t0 < HANG_S and "WON" in out and set(out) <= {"WON", "LOST"}
     assert claim(led, "after", gpus=(0, 1), every=True, ticket=False)[0] is not None
 
 
@@ -291,7 +294,7 @@ _, st = os.waitpid(pid, 0)
 print("child exit", os.waitstatus_to_exitcode(st), flush=True)
 hold.release()
 """
-    out = subprocess.run([sys.executable, "-c", NV + code], capture_output=True, text=True, timeout=60)
+    out = subprocess.run([sys.executable, "-c", NV + code], capture_output=True, text=True, timeout=HANG_S)
     assert "child exit 0" in out.stdout, out.stdout + out.stderr
 
 
@@ -390,11 +393,11 @@ def test_adopt_and_handed_over_never_wipe_the_record(env, monkeypatch):
         parent_done.set()
     tq = threading.Thread(target=queue, name="queue")
     tq.start()
-    assert truncated.wait(5.0)
+    assert truncated.wait(HANG_S)
     tj = threading.Thread(target=gpulock.adopt, name="job")
     tj.start()
-    tq.join(10)
-    tj.join(10)
+    tq.join(HANG_S)
+    tj.join(HANG_S)
     monkeypatch.setattr(gpulock, "_read", real_read)
     try:
         recs = [real_read(fd) for fd in copies]
@@ -452,7 +455,7 @@ go.set()
 _, st = os.waitpid(pid, 0)
 print("child exit", os.waitstatus_to_exitcode(st), flush=True)
 """
-    out = subprocess.run([sys.executable, "-c", NV + code], capture_output=True, text=True, timeout=60)
+    out = subprocess.run([sys.executable, "-c", NV + code], capture_output=True, text=True, timeout=HANG_S)
     assert "child exit 0" in out.stdout, out.stdout + out.stderr
 
 
@@ -524,7 +527,7 @@ def test_two_threads_asking_for_one_gpu_share_the_hold(env, monkeypatch):
     for t in ts:
         t.start()
     for t in ts:
-        t.join(20)
+        t.join(HANG_S)
     got = list(out.values())
     assert not any(isinstance(x, Exception) for x in got), got
     assert sum(isinstance(x, gpulock.Hold) for x in got) == 1 and sum(x is None for x in got) == 1, got
@@ -703,7 +706,7 @@ def _start_waiter(child="none", main="main"):
                          start_new_session=True)
     try:
         t0, why = time.time(), ""
-        while time.time() - t0 < 60:
+        while time.time() - t0 < HANG_S:
             r, why = claim(led, "probe", gpus=(1,), root="/p/P", ticket=False)
             if r is not None:                    # (its ticket is not there yet)
                 r.release()
@@ -742,7 +745,7 @@ def test_a_stopped_waiter_keeps_no_gpus(env, sig, child):
     try:
         assert any(n.startswith("proc") for n in os.listdir(tdir))
         p.send_signal(getattr(signal, sig))
-        assert p.wait(timeout=30) == -getattr(signal, sig)    # (ended by the signal, as before)
+        assert p.wait(timeout=HANG_S) == -getattr(signal, sig)    # (ended by the signal, as before)
         if sig == "SIGTERM":
             assert not os.listdir(tdir)                        # its handler removed the ticket
         h, why = claim(led, "probe", gpus=(1,), root="/p/P", ticket=False)
@@ -763,7 +766,7 @@ def test_a_wait_in_a_thread_ends_with_its_program(env, main):
     led, p, tdir = _start_waiter(main=main)
     try:
         p.send_signal(signal.SIGTERM)
-        assert p.wait(timeout=30) == 3                         # the program's own exit
+        assert p.wait(timeout=HANG_S) == 3                         # the program's own exit
         assert not os.listdir(tdir)
         h, why = claim(led, "probe", gpus=(1,), root="/p/P", ticket=False)
         assert h is not None, why
@@ -793,7 +796,7 @@ def test_a_ticket_counts_only_while_its_process_lives(env):
         tickets += [("procreused-1-0", me, 1, ns), ("proczombie-1-0", zombie.pid, gpulock.proc_start(zombie.pid), ns)]
     zombie.stdin.close()                         # (it ends; not reaped until zombie.wait())
     t0 = time.time()
-    while linux and gpulock.proc_alive(zombie.pid) and time.time() - t0 < 30:
+    while linux and gpulock.proc_alive(zombie.pid) and time.time() - t0 < HANG_S:
         time.sleep(0.02)
     try:
         for name, pid, start, pns in tickets:
@@ -832,7 +835,7 @@ if pid == 0:
 os.waitpid(pid, 0)
 print(json.dumps(dict(file=os.path.exists(os.path.join(led.dir, "tickets", "waits")))), flush=True)
 """
-    out = subprocess.run([sys.executable, "-c", NV + code], capture_output=True, text=True, timeout=60)
+    out = subprocess.run([sys.executable, "-c", NV + code], capture_output=True, text=True, timeout=HANG_S)
     lines = [json.loads(x) for x in out.stdout.splitlines() if x.startswith("{")]
     assert lines == [dict(own=[], waits=[]), dict(file=True)], out.stderr
 
@@ -1039,7 +1042,7 @@ def _job(p, type_="Refine3D", label="", status="queued", **params):
     return p.job(j.id)
 
 
-def _wait(cond, s=60.0):
+def _wait(cond, s=HANG_S):
     t0 = time.time()
     while time.time() - t0 < s:
         if cond():
@@ -1055,6 +1058,13 @@ def fake_job(monkeypatch):
 
 def _held(gi=0):
     return gpulock.ledger().snapshot()["gpus"][gi]["holders"]
+
+
+def _held_yet(gi=0):
+    """_held for a wait: [] while the snapshot has no rows yet (the fake nvidia-smi did not answer in its 8 s on a loaded
+    runner), so the wait asks again instead of ending in an IndexError."""
+    gpus = gpulock.ledger().snapshot()["gpus"]
+    return gpus[gi]["holders"] if len(gpus) > gi else []
 
 
 def test_two_projects_one_gpu_the_second_waits_and_says_for_what(tmp_path, env, fake_job):
@@ -1101,7 +1111,7 @@ def test_stop_releases_the_slot(tmp_path, env, fake_job):
     assert _wait(lambda: os.path.exists(os.path.join(a.job(j.id).path, "job_env.json")))
     assert _held()
     scheduler.stop(a, j, grace=5)
-    proc.wait(timeout=30)
+    proc.wait(timeout=HANG_S)
     assert _wait(lambda: not _held())
 
 
@@ -1270,7 +1280,7 @@ def test_inline_run_waits_for_its_slot(tmp_path, env, monkeypatch, capsys):
     assert "waiting for a GPU slot" in said[0] and "project other job 007" in said[0]
     assert a.job(j.id).status == "queued" and not during
     blocker.release()
-    t.join(30)
+    t.join(HANG_S)
     assert during == [1] and a.job(j.id).status == "finished" and not _held()
     assert any("got GPU 0" in x for x in said)
 
@@ -1346,12 +1356,12 @@ def test_dashboard_runs_the_queue_on_the_ledger(tmp_path, env, fake_job, monkeyp
     ca = TestClient(webapp.create(str(tmp_path / "wa"), project_dir=a.root))
     cb = None
     try:
-        assert _wait(lambda: a.job(ja.id).status in ("running", "finished") and _held())
+        assert _wait(lambda: a.job(ja.id).status in ("running", "finished") and _held_yet())
         # B's dashboard only once A's job holds GPU 0: both started together, B's queue could take the GPU first on a
         # loaded machine - its 0 s job then ran and finished, A's waited, and B's card never said it waited (the wait
         # below timed out after 300 s in four of five full runs on a cluster node)
         cb = TestClient(webapp.create(str(tmp_path / "wb"), project_dir=b.root))
-        assert _wait(lambda: "gpu_wait" in b.summary_of(jb), 120), (b.job(jb.id).status, b.summary_of(jb), _held())
+        assert _wait(lambda: "gpu_wait" in b.summary_of(jb)), (b.job(jb.id).status, b.summary_of(jb), _held())
         assert _wait(lambda: "gpu_wait" in ([x for x in cb.get("/api/project").json()["jobs"] if x["id"] == jb.id][0]["summary"]))
         m = cb.get("/api/project/machine").json()
         locks = m["locks"]
@@ -1365,7 +1375,7 @@ def test_dashboard_runs_the_queue_on_the_ledger(tmp_path, env, fake_job, monkeyp
         mon = ca.get("/api/project/monitor?brief=1").json()["last"]["gpus"][0]["slots"]
         assert mon["used"] >= 1
         open(release, "w").close()
-        assert _wait(lambda: b.job(jb.id).status == "finished", 90)   # it runs when A's ends, on nobody's order but the ledger's
+        assert _wait(lambda: b.job(jb.id).status == "finished")   # it runs when A's ends, on nobody's order but the ledger's
     finally:
         open(release, "w").close()
         ca.close()
@@ -1454,7 +1464,7 @@ def test_a_request_never_waits_on_its_own_process(env, monkeypatch):
 @pytest.fixture
 def bounded(monkeypatch):
     """A wait that the code under test should never make is bounded: a regression fails (GpuBusy) instead of hanging."""
-    monkeypatch.setattr(gpulock, "process_wait_s", 6.0)
+    monkeypatch.setattr(gpulock, "process_wait_s", BOUND_S)
 
 
 def test_automatic_device_choice_keeps_to_the_gpus_held(env, monkeypatch, bounded):
@@ -1488,7 +1498,7 @@ def test_more_gpus_while_holding_some_never_waits(env, monkeypatch, bounded):
     t0 = time.time()
     with pytest.raises(gpulock.GpuBusy, match="holds GPU 2"):
         gpulock.process_hold(uuids=[UU[0], UU[2]], log=lambda *a: None)
-    assert time.time() - t0 < 3 and len(led._tickets) == 1          # (only the older one's)
+    assert time.time() - t0 < BOUND_S / 2 and len(led._tickets) == 1   # (only the older one's)
     gpulock.release_process_holds()
     for k in list(led._tickets):
         led.drop_ticket(k)
@@ -1503,7 +1513,7 @@ def test_candidates_count_the_gpus_held(env, monkeypatch, bounded):
     gpulock.process_hold(uuids=[UU[2]], log=lambda *a: None, timeout=1.0)
     t0 = time.time()
     h = gpulock.process_hold(candidates=UU[:3], count=2, log=lambda *a: None)
-    assert h is not None and h.gpus == [0] and time.time() - t0 < 3
+    assert h is not None and h.gpus == [0] and time.time() - t0 < BOUND_S / 2
     assert sorted(gpulock.held_numbers()) == [0, 2]
     gpulock.release_process_holds()
     busy.release()
@@ -1667,7 +1677,7 @@ def test_a_hold_taken_meanwhile_stops_the_wait(env, monkeypatch, bounded):
     t0 = time.time()
     with pytest.raises(gpulock.GpuBusy, match="holds GPU 2"):
         gpulock.process_hold(uuids=[UU[0]], log=lambda *a: None)
-    assert took and took[0] is not None and time.time() - t0 < 3 and not led._tickets
+    assert took and took[0] is not None and time.time() - t0 < BOUND_S / 2 and not led._tickets
     gpulock.release_process_holds()
     busy.release()
 
@@ -1996,7 +2006,7 @@ def test_mcp_movie_runs_hold_their_gpu(env, monkeypatch, bounded, tmp_path):
     monkeypatch.setattr(pipeline, "run", run)
     monkeypatch.setattr(mcp_server, "_project", a)
     key = mcp_server._background(a, [j])
-    mcp_server._bg[key]["thread"].join(30)
+    mcp_server._bg[key]["thread"].join(HANG_S)
     assert mcp_server._bg[key]["error"] is None, mcp_server._bg[key]["error"]
     assert seen["held"] and seen["chain"] is not None
     assert not gpulock.held_numbers()                    # (given back when the run ended)

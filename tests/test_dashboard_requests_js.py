@@ -15,6 +15,7 @@ import pytest
 WEB = Path(__file__).resolve().parents[1] / "celeris" / "web"
 NODE = shutil.which("node")
 pytestmark = pytest.mark.skipif(NODE is None, reason="needs node")
+HANG_S = 300.0     # a hang guard: node returns once the script ends (10 s ran out on a 4-core runner)
 DASH = (WEB / "dash.js").read_text(encoding="utf-8")
 SELECTOR = DASH[:DASH.index("const file =")]
 API = DASH[DASH.index("async function api("):DASH.index("function taskNote(")]
@@ -30,7 +31,7 @@ def _run(source, body):
     })().then(x => console.log(JSON.stringify(x)), e => { console.error(e); process.exitCode = 1; });
     """
     # through stdin, not `node -e`: a whole page script is past Windows' 32,767-character command line (WinError 206)
-    result = subprocess.run([NODE, "-"], input=script, capture_output=True, text=True, encoding="utf-8", timeout=10)
+    result = subprocess.run([NODE, "-"], input=script, capture_output=True, text=True, encoding="utf-8", timeout=HANG_S)
     assert result.returncode == 0, result.stderr
     assert result.stdout, "handler never completed"
     return json.loads(result.stdout)

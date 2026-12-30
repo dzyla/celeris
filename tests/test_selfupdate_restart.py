@@ -20,6 +20,8 @@ import pytest
 from celeris import selfupdate as su
 from test_selfupdate import FAKE, REPO, Repo, Web, _fill, _finish, _free_port, _updates, _wait, client, flow, g, repo  # noqa: F401
 
+HANG_S = 600.0     # a hang guard: the waits below return as soon as the dashboard / process gets there
+
 UPDATE_JS = os.path.join(REPO, "celeris", "web", "update.js")
 
 
@@ -29,13 +31,14 @@ def _write(path, text):
         f.write(text)
 
 
-def _hashed(w: su.CodeWatch, s=10.0):
+def _hashed(w: su.CodeWatch, s=HANG_S):
     assert _wait(lambda: len(w.hashes) == len(w.files), s), "the start's hashes"
 
 
 @pytest.fixture(autouse=True)
 def _every_call(monkeypatch):
     monkeypatch.setattr(su, "CODE_CHECK_S", 0.0)              # (the page's rate limit: every call looks here)
+
 
 
 # ------------------------------------------------------------------------------------------------- the fingerprint
@@ -302,7 +305,7 @@ def test_cli_entry_points():
     from celeris import webapp
     assert webapp.main.__code__.co_varnames[:1] == ("argv",)
     r = subprocess.run([sys.executable, "-m", "celeris.webapp", "restart", "--help"], capture_output=True, text=True,
-                       env=dict(os.environ, PYTHONPATH=REPO), timeout=60)
+                       env=dict(os.environ, PYTHONPATH=REPO), timeout=HANG_S)
     assert r.returncode == 0 and "celeris web restart" in r.stdout and "--port" in r.stdout
 
 
@@ -319,7 +322,7 @@ def test_a_zombie_main_thread_beside_a_running_thread_is_alive_to_the_guard():
     p = subprocess.Popen([sys.executable, "-c", code])
     try:
         t0 = time.monotonic()
-        while time.monotonic() - t0 < 20 and (_rescue.proc_start(p.pid) or ("?",))[0] != "Z":
+        while time.monotonic() - t0 < HANG_S and (_rescue.proc_start(p.pid) or ("?",))[0] != "Z":
             time.sleep(0.05)
         st = _rescue.proc_start(p.pid)
         assert st is not None and st[0] == "Z", st
@@ -354,7 +357,7 @@ def test_real_dashboard_sees_an_edit_and_restarts_onto_it(tmp_path, monkeypatch)
             text = f.read()
         with open(p, "w", encoding="utf-8") as f:
             f.write(text.replace("    return r\n", '    @r.get("/edited")\n    def edited():\n        return dict(yes=True)\n\n    return r\n'))
-        assert _wait(lambda: (web.get("/api/project/update").get("notice") or {}).get("kind") == "restart", 20)
+        assert _wait(lambda: (web.get("/api/project/update").get("notice") or {}).get("kind") == "restart", HANG_S)
         n = web.get("/api/project/update")["notice"]
         assert n["files"] == ["selfupdate_api.py"] and not n["commit_moved"] and n["n_loaded"] == 1
         with pytest.raises(Exception):
@@ -362,7 +365,8 @@ def test_real_dashboard_sees_an_edit_and_restarts_onto_it(tmp_path, monkeypatch)
         monkeypatch.setenv("CELERIS_CONFIG_DIR", str(conf))          # (this account's dashboards: the scratch config's)
         monkeypatch.setenv("CELERIS_WEB_NO_PASSWORD", "1")
         boot0 = web.get("/api/project/update/boot")
-        assert su.cli_restart(["--timeout", "180"]) == 0, open(tmp_path / "dash.log", encoding="utf-8").read()[-3000:]
+        # (--timeout: how long the command waits for the restarted dashboard - a hang guard; 180 s ran out on a 4-core runner)
+        assert su.cli_restart(["--timeout", str(HANG_S)]) == 0, open(tmp_path / "dash.log", encoding="utf-8").read()[-3000:]
         b = web.get("/api/project/update/boot")
         assert b["boot"] != boot0["boot"] and b["pid"] == boot0["pid"] == dash.pid and dash.poll() is None
         assert web.get("/api/project/update/edited") == dict(yes=True)                       # the edit runs now
@@ -370,7 +374,7 @@ def test_real_dashboard_sees_an_edit_and_restarts_onto_it(tmp_path, monkeypatch)
         assert d["notice"] is None and d["restarted"]["kind"] == "restart" and d["restarted"]["files_changed"] == 1
         assert d["restarted"]["from_commit"] == d["restarted"]["to_commit"] == repo.head()
         hist = su._rescue.read_history(repo.clone)["entries"]
-        assert hist[-1]["what"] == "restart" and _wait(lambda: su._rescue.read_history(repo.clone)["entries"][-1]["result"] == "started", 60)
+        assert hist[-1]["what"] == "restart" and _wait(lambda: su._rescue.read_history(repo.clone)["entries"][-1]["result"] == "started", HANG_S)
     finally:
         dash.terminate()
         try:
@@ -440,7 +444,7 @@ def test_update_js_reloads_on_a_new_process_but_not_over_an_open_dialog(tmp_path
     h = tmp_path / "harness.js"
     h.write_text(NODE_HARNESS, encoding="utf-8")
     r = subprocess.run(["node", str(h), UPDATE_JS, json.dumps(dict(boot0=100.5, boot1=200.25, dialog=dialog))], capture_output=True,
-                       text=True, timeout=60, encoding="utf-8")
+                       text=True, timeout=HANG_S, encoding="utf-8")
     assert r.returncode == 0, r.stderr
     out = json.loads(r.stdout)
     assert out["same_boot_reloads"] == 0

@@ -31,6 +31,7 @@ from celeris import empiar as emp
 from celeris import jobinputs, jobs, scheduler
 from celeris.project import Project
 
+HANG_S = 600.0     # a hang guard: the waits below return as soon as the download / thread / job process gets there
 EID = "10204"
 INFO = {f"EMPIAR-{EID}": {
     "title": "A fake beta-galactosidase entry", "entry_doi": "10.6019/EMPIAR-10204", "dataset_size": "5 MB",
@@ -417,7 +418,7 @@ def test_stop_and_resume_fetches_only_the_rest(server, tmp_path):
     while (server.served < 700_000 or recorded() < 300_000 or not partial()) and time.time() < end:
         time.sleep(0.01)
     stop.set()
-    t.join(30)
+    t.join(HANG_S)
     assert out.get("stopped")
     parts = list((tmp_path / "d").rglob("*.part.json"))
     assert parts, "the segments' record stays"
@@ -464,7 +465,7 @@ def test_a_resume_fetches_again_bytes_its_record_counts_but_the_disk_lost(server
     while time.time() < end and max((sg[2] for sg in side().get("segments", [])), default=0) < 200_000:
         time.sleep(0.01)
     stop.set()
-    t.join(30)
+    t.join(HANG_S)
     assert out.get("stopped")
     rec = side()
     a, e, n = max(rec["segments"], key=lambda sg: sg[2])
@@ -712,7 +713,7 @@ def test_stop_and_resume_a_job_process(server, tmp_path):
     j = scheduler.queue_job(p, "DownloadEMPIAR", {}, dict(entry="10204", files="data/*.tif", connections=2))
     proc = scheduler.start(p, j.id, device="cpu")
     t0 = time.time()
-    while time.time() - t0 < 60:
+    while time.time() - t0 < HANG_S:
         d = p.summary_of(j).get("download") or {}
         if d.get("bytes_done", 0) > 300_000:
             break
@@ -720,7 +721,7 @@ def test_stop_and_resume_a_job_process(server, tmp_path):
     else:
         raise AssertionError(open(scheduler.process_log(p.job(j.id)), encoding="utf-8").read()[-2000:])
     scheduler.stop(p, j.id)
-    proc.wait(30)
+    proc.wait(HANG_S)
     j = p.job(j.id)
     assert j.status == "cancelled" and scheduler.resumable(p, j)
     assert list(tmp_path.joinpath("prj", "downloads").rglob("*.part.json"))
@@ -1309,7 +1310,7 @@ def test_a_restart_with_one_connection_does_not_wait_for_itself(server, tmp_path
             out["stopped"] = True
     t = threading.Thread(target=go, daemon=True)
     t.start()
-    t.join(30)
+    t.join(HANG_S)
     stop.set()
     assert "r" in out, "the download did not end"
     assert not out["r"]["errors"], out["r"]["errors"]
@@ -1374,7 +1375,8 @@ def test_no_file_time_is_set_back(server, tmp_path, monkeypatch):
     t = time.time_ns()
     d = tmp_path / "d"
     r, _ = _run(server, d, files=["data/*.tif"], connections=4)
-    assert not r["errors"] and not [x for x in touched if str(d) in x], touched
+    # (the download's lock is renewed every LOCK_BEAT_S - 60 s - by design: a slow runner's download outlasts that)
+    assert not r["errors"] and not [x for x in touched if str(d) in x and os.path.basename(x) != emp.LOCK], touched
     rec = json.loads((d / ".verified.json").read_text())
     for k in ("data/m000.tif", "data/m001.tif"):
         st = os.stat(d / k)
@@ -1400,7 +1402,8 @@ def test_aspera_sets_no_file_time_back(server, tmp_path, monkeypatch):
     d = tmp_path / "d"
     r, _ = _run(server, d, files=["data/*.tif"], method="aspera", ascp=ascp, aspera_key=key)
     assert not r["errors"], r["errors"]
-    assert not [x for x in touched if str(d) in x], touched
+    # (the download's lock is renewed every LOCK_BEAT_S - 60 s - by design: a slow runner's download outlasts that)
+    assert not [x for x in touched if str(d) in x and os.path.basename(x) != emp.LOCK], touched
     rec = json.loads((d / ".verified.json").read_text())
     assert all(rec[k][3] == emp.SETTLED and rec[k][1] == os.stat(d / k).st_mtime_ns
                for k in ("data/m000.tif", "data/m001.tif")), rec
@@ -1496,7 +1499,7 @@ def test_a_check_runs_once_and_not_after_a_stop(tmp_path, monkeypatch):
     s.put("first", str(p))
     s.put("second", str(p))
     t0 = time.time()
-    while not ran and time.time() - t0 < 5:
+    while not ran and time.time() - t0 < HANG_S:
         time.sleep(0.01)
     time.sleep(0.2)                                               # (the second is queued in the pool behind the first)
     stop.set()
@@ -1536,7 +1539,7 @@ def test_every_check_runs_though_object_ids_are_reused(tmp_path, monkeypatch):
     for k in range(200):                                          # (each made after the last one's check: freed)
         s.put(object(), str(p))                                   # (referenced by the scheduler alone)
         t0 = time.time()
-        while len(ran) <= k and time.time() - t0 < 2:
+        while len(ran) <= k and time.time() - t0 < HANG_S:
             time.sleep(0.001)
         if len(ran) <= k:
             break
@@ -1608,7 +1611,7 @@ def test_a_clock_step_back_does_not_hold_the_checks(tmp_path, monkeypatch):
     fake.offset = -3600.0
     t = threading.Thread(target=s.close, daemon=True)
     t.start()
-    t.join(5)
+    t.join(HANG_S)
     assert not t.is_alive() and ran == ["a"]
 
 
@@ -1663,7 +1666,7 @@ def test_a_clock_step_during_put_waits_no_longer_than_the_cap(tmp_path, monkeypa
     s.put("a", str(p))
     t = threading.Thread(target=s.close, daemon=True)
     t.start()
-    t.join(5)
+    t.join(HANG_S)
     assert not t.is_alive() and ran == ["a"]
 
 
@@ -1759,18 +1762,18 @@ def test_a_checkpoint_taken_before_a_reset_is_never_published_after_it(server, t
     def slow(path, text):
         if path.endswith(".part.json") and not entered.is_set():
             entered.set()
-            go.wait(5)
+            go.wait(HANG_S)
         return real(path, text)
     monkeypatch.setattr(emp, "_durable", slow)
     a = threading.Thread(target=f.save, kwargs=dict(force=True))
     a.start()
-    assert entered.wait(5)
+    assert entered.wait(HANG_S)
     b = threading.Thread(target=f.reset_single, args=(f.gen,))
     b.start()
     b.join(0.5)
     go.set()
-    a.join(5)
-    b.join(5)
+    a.join(HANG_S)
+    b.join(HANG_S)
     monkeypatch.setattr(emp, "_durable", real)
     r, _ = _run(server, d, files=["data/blob.bin"], connections=2)
     assert not r["errors"] and (d / "data" / "blob.bin").read_bytes() == body
@@ -1961,7 +1964,7 @@ def test_two_entries_claim_one_empty_folder_at_once(tmp_path, monkeypatch):
     for t in ts:
         t.start()
     for t in ts:
-        t.join(10)
+        t.join(HANG_S)
     assert sorted(out.values()) == ["ok", "refused"], out
 
 
@@ -1979,14 +1982,14 @@ def test_a_folder_being_written_is_refused_to_a_second_download(server, tmp_path
     t = threading.Thread(target=first)
     t.start()
     t0 = time.time()
-    while server.served < 100_000 and time.time() - t0 < 20:
+    while server.served < 100_000 and time.time() - t0 < HANG_S:
         time.sleep(0.01)
     try:
         with pytest.raises(emp.DownloadError, match="another download"):
             _run(server, d, files=["data/*.tif"])
     finally:
         stop.set()
-        t.join(30)
+        t.join(HANG_S)
     server.delay = 0.0
     r, _ = _run(server, d, files=["data/*.tif"])
     assert not r["errors"] and (d / "data" / "m000.tif").read_bytes() == server.body["data/m000.tif"]
@@ -2030,7 +2033,7 @@ def _bounded(server, dest, **k):
             out["e"] = e
     t = threading.Thread(target=go, daemon=True)
     t.start()
-    t.join(30)
+    t.join(HANG_S)
     if t.is_alive():
         stop.set()
         t.join(10)
@@ -2113,8 +2116,8 @@ def test_an_ended_lock_taken_over_by_two_starts_has_one_holder(tmp_path, monkeyp
     monkeypatch.setattr(emp.os, "rename", rename)
     a = threading.Thread(target=start, args=("A",), name="A")
     a.start()
-    a.join(20)
-    threads[0].join(20)
+    a.join(HANG_S)
+    threads[0].join(HANG_S)
     monkeypatch.setattr(emp.os, "rename", real_rename)
     assert "A" in out and "B_refused" in out and "B" not in out, out
     assert emp._read_json(lock) == out["A"][1]
@@ -2161,20 +2164,20 @@ def test_a_lock_set_aside_while_a_third_start_takes_the_folder_has_one_holder(tm
     b = threading.Thread(target=start, args=("B",))
     b.start()
     t0 = time.time()
-    while emp._read_json(lock) is None and time.time() - t0 < 5:
+    while emp._read_json(lock) is None and time.time() - t0 < HANG_S:
         time.sleep(0.001)
     aside = lock + ".A"
     os.rename(lock, aside)                                            # (A sets B's lock aside, C starts meanwhile)
     c = threading.Thread(target=start, args=("C",))
     c.start()
     t0 = time.time()
-    while emp._read_json(lock) is None and time.time() - t0 < 5:
+    while emp._read_json(lock) is None and time.time() - t0 < HANG_S:
         time.sleep(0.001)
     with contextlib.suppress(OSError):
         os.link(aside, lock)                                          # (A's put-back: C's lock is there)
     os.remove(aside)
-    b.join(10)
-    c.join(10)
+    b.join(HANG_S)
+    c.join(HANG_S)
     held = [n for n in "BC" if n in out]
     assert len(held) == 1 and f"{'C' if held == ['B'] else 'B'}_refused" in out, out
     assert emp._read_json(lock) == out[held[0]][1]
@@ -2220,11 +2223,11 @@ def test_a_download_whose_folder_was_taken_over_stops(server, tmp_path, monkeypa
     t = threading.Thread(target=go)
     t.start()
     t0 = time.time()
-    while server.served < 100_000 and time.time() - t0 < 20:
+    while server.served < 100_000 and time.time() - t0 < HANG_S:
         time.sleep(0.01)
     with open(d / emp.LOCK, "w", encoding="utf-8") as fh:
         json.dump(dict(host="elsewhere", pid=1, start=1, entry=EID, time=2.0), fh)
-    t.join(30)
+    t.join(HANG_S)
     assert isinstance(out.get("e"), emp.DownloadError) and "took this folder over" in str(out["e"]), out
     assert emp._read_json(str(d / emp.LOCK))["host"] == "elsewhere"   # (not removed: it is the other's)
 
@@ -2360,10 +2363,10 @@ def test_a_download_whose_lock_is_gone_stops_and_writes_no_record(server, tmp_pa
     t = threading.Thread(target=go)
     t.start()
     t0 = time.time()
-    while server.served < 100_000 and time.time() - t0 < 20:
+    while server.served < 100_000 and time.time() - t0 < HANG_S:
         time.sleep(0.01)
     os.remove(d / emp.LOCK)
-    t.join(30)
+    t.join(HANG_S)
     assert isinstance(out.get("e"), emp.DownloadError), out
     assert not (d / emp.LOCK).exists()
     f = emp._File(emp.Item("data/x.bin", False, 8, False), str(d), EID)

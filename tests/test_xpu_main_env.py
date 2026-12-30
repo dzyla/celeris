@@ -17,6 +17,8 @@ import pytest
 from celeris import gpu, gpulock, monitor, scheduler
 from test_gpulock import env  # noqa: F401 - the fake machine of test_gpulock (three NVIDIA cards)
 
+HANG_S = 600.0     # a hang guard: the waits return as soon as the work ends (GitHub's 4-core runners are slower)
+
 ARC = dict(index=0, name="Fake Arc", uuid="arc-0", total_gb=30.0, free_gb=29.0)
 
 
@@ -105,7 +107,7 @@ def test_an_xpu_build_holds_its_intel_cards_in_the_ledger(intel, tmp_path):
         a.set_status(k, "queued", {})
         assert scheduler.claim_job(a, a.job(k.id), [0, 1]) is None          # its card is held: the second job waits
         proc = scheduler.start(a, j, gpus=placed.gpus, hold=placed.hold)
-        proc.wait(timeout=60)
+        proc.wait(timeout=HANG_S)
     finally:
         scheduler.sys.executable = real
     with open(f"{a.job(j.id).path}/job_env.json", encoding="utf-8") as f:

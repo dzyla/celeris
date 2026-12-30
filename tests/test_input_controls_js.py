@@ -14,6 +14,7 @@ import pytest
 JS = Path(__file__).resolve().parents[1] / "celeris" / "web" / "inputs.js"
 NODE = shutil.which("node")
 pytestmark = pytest.mark.skipif(NODE is None, reason="needs node")
+HANG_S = 300.0     # a hang guard: node returns as soon as the script ends (slow 4-core runners)
 
 
 def run(body):
@@ -29,7 +30,7 @@ vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), context);
 const result = vm.runInContext(process.argv[2], context);
 process.stdout.write(JSON.stringify(result));
 """
-    r = subprocess.run([NODE, "-e", src, str(JS), body], capture_output=True, text=True, timeout=10, encoding="utf-8")
+    r = subprocess.run([NODE, "-e", src, str(JS), body], capture_output=True, text=True, timeout=HANG_S, encoding="utf-8")
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
 

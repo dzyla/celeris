@@ -270,7 +270,9 @@ def test_a_live_session_on_a_lane_is_one_submission_per_stage(tmp_path, monkeypa
     monkeypatch.setattr(L.select, "_collection_over", lambda t: True)       # the collection is over: every job ends
     _until(p, lambda: all(p.job(j.id).status == "finished" for j in (mc, pk, ex, c2)), timeout=HANG_S,
            what="the movie chain and 2D to end")
-    sels.append(_selection(p, ex, "last"))
+    assert [_done(p, j) for j in (mc, pk, ex)] == [len(p.movies())] * 3, LOG[-30:]   # (their rows kept as they ended:
+    sels.append(_selection(p, ex, "last"))                          # test_a_job_ended_on_the_node_keeps_its_rows_there)
+    assert p.summary_of(sels[-1])["particles"] == PER * len(p.movies())
     _until(p, lambda: p.job(rf.id).status == "finished", timeout=HANG_S, what="the refinement to end")
     assert all(p.done(p.job(j.id), int(m)) for j in (mc, pk, ex) for m in p.movies()["id"])   # every movie, every job
     assert _submissions(tmp_path) == 3, _records(tmp_path)
@@ -578,6 +580,45 @@ def test_the_inbox_carries_the_continuous_2d_cap(tmp_path):
     p.update_params(p.job(c2.id), live_cap=20000)                       # the stage's subset_cap changed
     assert cluster.feed(p, p.job(mc.id), group, force=True) and ib.merge()
     assert node.job(c2.id).params.get("live_cap") == 20000
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cluster lanes are not offered on Windows (docs/portability.md)")
+def test_a_job_ended_on_the_node_keeps_its_rows_there(tmp_path, monkeypatch):
+    """A job of the submission has ended on the node (no longer its own there: its report lists the job's rows) while
+    the dashboard still has it running (it has not taken the end in, so it leaves those rows out): the inbox must not
+    tell the node they are gone. It did, the node deleted them from its copy, and the next copy took them out of the
+    catalog: on a loaded machine a Live session's movie chain ended with its Extract's particles at 0 (the last
+    selection empty) and its MotionCtf submitted again for movies it had done."""
+    import shutil
+    from celeris import pipeline as pl
+    p, imp, folder, rng, (mc, pk, ex) = _session(tmp_path, refine=False)
+    chain = [mc.id, pk.id, ex.id]
+    for j in (mc, pk, ex):                                              # running here, in one submission
+        p.set_status(p.job(j.id), "running", {})
+        p.update_params(p.job(j.id), cluster_head=mc.id, cluster_chain=chain, cluster_id="7", live=True)
+    d = cluster.cluster_dir(p.job(mc.id))
+    os.makedirs(d, exist_ok=True)
+    node_db = str(tmp_path / "node.db")
+    shutil.copyfile(os.path.join(p.root, "project.db"), node_db)
+    monkeypatch.setenv("CELERIS_CATALOG", node_db)                     # (the node's own copy, as cluster.run_node)
+    monkeypatch.setenv("CELERIS_CATALOG_ROOT", p.root)
+    node = Project(p.root)
+    monkeypatch.delenv("CELERIS_CATALOG")
+    monkeypatch.delenv("CELERIS_CATALOG_ROOT")
+    assert node.remote and node.db_path == node_db
+    for m in node.movies()["id"]:                                       # the node's MotionCtf did every movie, then
+        path = node.job(mc.id).per_movie("Micrographs", node.movie(int(m)), ".mrc")   # ended there
+        node.write_mrc(path, np.zeros((8, 8), np.float32), 1.0)
+        node.add_micrograph(node.job(mc.id), int(m), path, 1.0, (8, 8))
+    with node._db() as c:
+        c.execute("UPDATE jobs SET status='finished' WHERE id=?", (mc.id,))
+    ib = cluster._Inbox(node, d, chain, log=lambda *a: None)
+    ib.ack()                                                            # (its rows in the report now)
+    assert len(pl._done_ids(p, p.job(mc.id))) == 0                      # (not taken in here yet)
+    group = [p.job(i) for i in chain]
+    if cluster.feed(p, p.job(mc.id), group, force=True):
+        assert ib.merge()
+    assert len(pl._done_ids(node, node.job(mc.id))) == len(p.movies()) == 3
 
 
 @pytest.fixture

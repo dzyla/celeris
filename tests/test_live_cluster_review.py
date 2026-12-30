@@ -13,6 +13,8 @@ import os
 
 from celeris import livesession as L
 
+HANG_S = 300.0     # a hang guard: the waits below return as soon as the thread / process gets there
+
 from test_live_control import _session
 
 
@@ -76,7 +78,7 @@ def test_a_worker_failure_stops_the_others_while_the_caller_writes(monkeypatch):
         with lock:
             started.append((time.monotonic(), x))
         if x == 1:
-            first_done.wait(10)
+            first_done.wait(HANG_S)
             with lock:
                 failed_at.append(time.monotonic())
             raise RuntimeError("boom on 1")
@@ -181,11 +183,20 @@ def test_the_node_sampler_counts_a_child_that_ended_between_samples(tmp_path):
     s = monitor.NodeSampler(str(tmp_path / "resources.json"), interval=60)
     child = subprocess.Popen([sys.executable, "-c", "import time\nt = time.process_time()\n"
                               "while time.process_time() - t < 1.2: pass"])
+
+    def cpu_s(pid):                                  # (the child's own CPU time so far: /proc/<pid>/stat utime + stime)
+        f = open(f"/proc/{pid}/stat", encoding="utf-8").read().rsplit(")", 1)[1].split()
+        return (int(f[11]) + int(f[12])) / os.sysconf("SC_CLK_TCK")
     time.sleep(0.6)
+    c0, t0 = cpu_s(child.pid), time.monotonic()
     s.sample()                                       # the child counted with ~0.5 s
     child.wait()                                     # it used ~0.7 s more, ended and was reaped
     last = s.sample()
-    assert last["job_cores"] > 0.5, last          # (~1 core: the child spun ~0.7 s of ~0.7 s)
+    # (~1 core on a quiet machine: the child spun ~0.7 s of ~0.7 s; on a loaded runner it got a share of a core - 0.06
+    # read against a fixed 0.5 - so the bound is half of the cores it really had between the samples; a reaped child
+    # dropped from the sum read 0)
+    had = (1.2 - c0) / (time.monotonic() - t0)
+    assert last["job_cores"] > 0.5 * had, (last, had)
 
 
 def test_a_split_submission_gives_back_the_jobs_it_does_not_send(tmp_path, monkeypatch):
@@ -253,7 +264,7 @@ def test_one_process_follows_the_cluster_jobs_at_a_time(tmp_path, monkeypatch):
     p = Project(str(tmp_path / "prj"))
     inside = tmp_path / "inside"
     other = subprocess.Popen([sys.executable, "-c", f"""
-import time
+import os, time
 from celeris import cluster
 from celeris.project import Project
 p = Project({p.root!r})
@@ -261,14 +272,16 @@ cluster._groups = lambda project: {{1: ["x"]}}
 cluster._detached = lambda project: {{}}
 def slow(*a):
     open({str(inside)!r}, "w").close()
-    time.sleep(4)
+    t = time.time()                                  # (held until the test has polled: a fixed 4 s was a bet)
+    while not os.path.exists({str(inside) + ".release"!r}) and time.time() - t < {HANG_S}:
+        time.sleep(0.05)
     return {{}}
 cluster._poll = slow
 cluster.poll(p, force=True, log=lambda *a: None)
 """], cwd=os.getcwd())
     try:
         t0 = time.time()
-        while not inside.exists() and time.time() - t0 < 30:
+        while not inside.exists() and time.time() - t0 < HANG_S:
             time.sleep(0.05)
         assert inside.exists(), "the other process's poll did not start"
         f = os.path.join(p.root, ".cluster_follower.json")
@@ -280,5 +293,6 @@ cluster.poll(p, force=True, log=lambda *a: None)
         monkeypatch.setattr(cluster, "_poll", lambda *a: ran.append(1) or {"x": "running"})
         assert cluster.poll(p, force=True, log=lambda *a: None) == {} and not ran     # (it still polls)
     finally:
-        other.wait(30)
+        open(str(inside) + ".release", "w").close()
+        other.wait(HANG_S)
     assert cluster.poll(p, force=True, log=lambda *a: None) == {"x": "running"} and ran == [1]

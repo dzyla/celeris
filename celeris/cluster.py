@@ -854,7 +854,12 @@ def feed(project: Project, head: Job, group: list[Job], lane: dict | None = None
                     rows = c.execute(f"SELECT {', '.join(cols)} FROM {t} WHERE job_id=?", (int(jid),)).fetchall()
                     replace.append((t, int(jid)))
                 send.setdefault(t, (cols, []))[1].extend(rows)
-            for jid in set(hv) - set(mine[t]):     # (every row of it gone here)
+            for jid in set(hv) - set(mine[t]) - {str(i) for i in own}:     # (every row of it gone here)
+                # (not a job still running here in this submission: one that has ended on the node is no longer the
+                # node's own there, so its report lists that job's rows while this catalog leaves them out until it
+                # takes the end in. Sent as gone, the node deleted every row of the job from its copy and the next
+                # copy took them out here: a Live movie chain on a lane ended with its Extract's particles at 0 and
+                # its MotionCtf submitted again for movies it had done - tests/test_live_cluster.py, loaded machine)
                 replace.append((t, int(jid)))
         hm = have.get("movies") or [0, 0.0, 0]
         mcols = [r[1] for r in c.execute("PRAGMA table_info(movies)")]

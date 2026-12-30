@@ -29,6 +29,7 @@ import pytest
 from celeris import _rescue
 from celeris import selfupdate as su
 
+HANG_S = 600.0     # a hang guard: the waits return as soon as the dashboard or job gets there (4-core runners are slower)
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FAKE = os.path.join(REPO, "tests", "fake_gpu")
 RESCUE = os.path.join(REPO, "celeris", "_rescue.py")
@@ -105,6 +106,13 @@ def repo(tmp_path, monkeypatch):
     monkeypatch.setenv("CELERIS_CACHE_DIR", str(tmp_path / "cache"))      # (verify_code's and the guard's folders)
     for k in ("CELERIS_UPDATE_CHECK", "CELERIS_UPDATE_AUTO", "CELERIS_UPDATE_EVERY_S", "CELERIS_UPDATE_AUTO_WAIT_H"):
         monkeypatch.delenv(k, raising=False)
+    # origin is a local folder here: its ls-remote answers at once on a quiet machine, and 15 s (the network's limit) ran
+    # out on a loaded runner - "offline", nothing pulled (a test of the limit itself sets its own). The same for the
+    # fetch and the local git commands (T_LOCAL, bound as the default of _run / _git): "differs" for "behind".
+    monkeypatch.setattr(su, "T_REMOTE", HANG_S)
+    monkeypatch.setattr(su, "T_FETCH", HANG_S)
+    monkeypatch.setattr(su._run, "__defaults__", tuple(HANG_S if d == su.T_LOCAL else d for d in su._run.__defaults__))
+    monkeypatch.setitem(su._git.__kwdefaults__, "timeout", HANG_S)
     return Repo(tmp_path)
 
 
@@ -431,7 +439,8 @@ def flow(repo, tmp_path, monkeypatch):
     return repo, done, str(tmp_path / "w")
 
 
-IMPORT_CHECK_S = 60.0          # _imports' stand-in for verify_code: one new process importing the clone's celeris
+IMPORT_CHECK_S = HANG_S        # _imports' stand-in for verify_code: one new process importing the clone's celeris (60 s
+                               # ran out on a 4-core runner: the stand-in failed with no words, "does not load" missing)
 
 
 def _finish(u, s=None):
@@ -993,7 +1002,7 @@ class Web:
         self.base, self.headers = f"http://127.0.0.1:{port}", headers or {}
 
     def get(self, path):
-        with urllib.request.urlopen(urllib.request.Request(self.base + path, headers=self.headers), timeout=20) as r:
+        with urllib.request.urlopen(urllib.request.Request(self.base + path, headers=self.headers), timeout=HANG_S) as r:
             return json.load(r)
 
     def post(self, path, body=None, headers=None):
@@ -1002,7 +1011,7 @@ class Web:
         with urllib.request.urlopen(rq, timeout=120) as r:
             return json.load(r)
 
-    def wait_up(self, s=120):
+    def wait_up(self, s=HANG_S):
         t0 = time.time()
         while time.time() - t0 < s:
             try:
@@ -1045,7 +1054,8 @@ def _proc_state(pid):
         return None
 
 
-def _update_and_wait(web, boot, s=240):
+def _update_and_wait(web, boot, s=2 * HANG_S):     # (the update: remote, fetch, pull, code checks, restart -
+                                                    # 240 s ran out on a 4-core runner)
     web.post("/api/project/update/run", dict(confirm=True), headers={"X-Celeris-Update": "1"})
     t0 = time.time()
     while time.time() - t0 < s:
@@ -1103,8 +1113,8 @@ def test_real_restart_with_a_running_job_in_the_ledger(tmp_path, monkeypatch):
         rq = urllib.request.Request(f"http://127.0.0.1:{port}/login", data=b"password=sesame&next=/project", method="POST",
                                     headers={"X-Celeris-Client": "test"})
         opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())
-        opener.open(rq, timeout=20)
-        assert _wait(lambda: os.path.exists(os.path.join(prj.job(job.id).path, "job_env.json")), 90), open(tmp_path / "dash.log", encoding="utf-8").read()[-2000:]
+        opener.open(rq, timeout=HANG_S)
+        assert _wait(lambda: os.path.exists(os.path.join(prj.job(job.id).path, "job_env.json")), HANG_S), open(tmp_path / "dash.log", encoding="utf-8").read()[-2000:]
         pid_job = int(prj.job(job.id).params["run_pid"])
         assert _proc_state(pid_job) in ("S", "R")
         holders = gpulock.ledger().snapshot()["gpus"][0]["holders"]
@@ -1127,7 +1137,7 @@ def test_real_restart_with_a_running_job_in_the_ledger(tmp_path, monkeypatch):
         def ticked():
             with open(os.path.join(prj.root, "live.json"), encoding="utf-8") as f:
                 return json.load(f).get("ticked") or 0
-        assert _wait(lambda: ticked() > d["boot"], 40), "the live session did not tick after the restart"
+        assert _wait(lambda: ticked() > d["boot"], HANG_S), "the live session did not tick after the restart"
 
         assert dash.poll() is None and d["version"]["commit"] == new and repo.head() == new              # the same process object: exec
         assert d["restarted"]["from_commit"] == head0 and d["restarted"]["to_commit"] == new
@@ -1135,11 +1145,11 @@ def test_real_restart_with_a_running_job_in_the_ledger(tmp_path, monkeypatch):
         assert _cmdline(dash.pid)[1:] == cmd0[1:]                                                        # argv, so password file, workdir, project, port
         assert os.path.isabs(_cmdline(dash.pid)[0].decode())
         assert b"\0" not in pwfile.read_bytes() and web.wait_up()
-        with opener.open(f"http://127.0.0.1:{port}/api/project/update", timeout=20) as r:                # the login still holds
+        with opener.open(f"http://127.0.0.1:{port}/api/project/update", timeout=HANG_S) as r:              # the login still holds
             assert r.status == 200
         no = urllib.request.Request(f"http://127.0.0.1:{port}/api/project/update")
         with pytest.raises(urllib.error.HTTPError) as e:
-            urllib.request.urlopen(no, timeout=20)
+            urllib.request.urlopen(no, timeout=HANG_S)
         assert e.value.code == 401                                                                       # and the password still applies
         assert web.get("/api/project/queue")["n_gpus"] == 2                                              # (the project is open)
 
@@ -1151,14 +1161,14 @@ def test_real_restart_with_a_running_job_in_the_ledger(tmp_path, monkeypatch):
 
         after = prj.new_job("Sharpen", dict(sleep_s=0, gpus="1"), [], "")                                # a job queued now: new code
         prj.set_status(after, "queued", {})
-        assert _wait(lambda: prj.job(after.id).status == "finished", 90), open(tmp_path / "dash.log", encoding="utf-8").read()[-2000:]
+        assert _wait(lambda: prj.job(after.id).status == "finished", HANG_S), open(tmp_path / "dash.log", encoding="utf-8").read()[-2000:]
         with open(os.path.join(prj.job(after.id).path, "job.json"), encoding="utf-8") as f:
             assert new[:7] in json.load(f)["celeris"]
 
         os.killpg(pid_job, signal.SIGKILL)                                                               # a job's end after the exec
-        assert _wait(lambda: _proc_state(pid_job) is None, 20), f"zombie? {_proc_state(pid_job)}"
-        assert _wait(lambda: prj.job(job.id).status == "failed", 30)
-        assert _wait(lambda: not gpulock.ledger().snapshot()["gpus"][0]["holders"], 10)
+        assert _wait(lambda: _proc_state(pid_job) is None, HANG_S), f"zombie? {_proc_state(pid_job)}"
+        assert _wait(lambda: prj.job(job.id).status == "failed", HANG_S)
+        assert _wait(lambda: not gpulock.ledger().snapshot()["gpus"][0]["holders"], HANG_S)
     finally:
         if pid_job:
             try:
@@ -1519,6 +1529,8 @@ def test_verify_serves_the_page_and_checks_its_scripts(tmp_path, monkeypatch):
     monkeypatch.setenv("CELERIS_CACHE_DIR", str(tmp_path / "cache"))
     monkeypatch.setattr(su, "package_root", lambda: str(tree))
     monkeypatch.setattr(su, "VERIFY_AGAIN_S", 0.0)
+    monkeypatch.setattr(su, "T_VERIFY", HANG_S)     # (a hang guard here: each check serves the dashboard of the code and
+    #                                                 reads its pages - 180 s ran out twice on a 4-core runner)
     write(str(tmp_path / "here" / "celeris" / "__init__.py"), BAD_INIT)     # (a celeris folder where the dashboard was started:
     monkeypatch.chdir(tmp_path / "here")                                    # not what is checked)
     ok, text = su.verify_code()
@@ -1783,7 +1795,7 @@ def test_real_guard_puts_back_a_dashboard_that_crashes_or_hangs(tmp_path):
             def put_back():
                 e = _rescue.read_history(repo.clone)["entries"]
                 return e and e[-1].get("to") == bad and "running" in e[-1]
-            assert _wait(put_back, 240), logtail()
+            assert _wait(put_back, HANG_S), logtail()      # (240 s ran out in a CPU shard that took 1 h)
             e = _rescue.read_history(repo.clone)["entries"][-1]
             assert e["result"] == "put_back" and e["running"] is True and e["new_pid"] and e["from"] == head0, e
             assert ("the dashboard process ended" if kind == "crash" else f"no answer on port {port}") in e["words"], e["words"]
@@ -1800,7 +1812,7 @@ def test_real_guard_puts_back_a_dashboard_that_crashes_or_hangs(tmp_path):
             assert n["kind"] == "failed" and n["result"] == "put_back" and n["to"] == bad and n["back"] == head0, n
             assert d["restarted"]["recovered"] == e["id"]
             boot = d["boot"]
-            assert _wait(lambda: not os.listdir(guards), 30)                   # the guard ended and cleaned up
+            assert _wait(lambda: not os.listdir(guards), HANG_S)                 # the guard ended and cleaned up
             with open(f"/proc/{watched}/cmdline", "rb") as f:                 # the old command line, password file and all
                 assert [x.decode() for x in f.read().split(b"\0")[1:-1]] == argv
         r = _rescue_cli(repo)
@@ -1809,10 +1821,10 @@ def test_real_guard_puts_back_a_dashboard_that_crashes_or_hangs(tmp_path):
         good = _push_fault(repo, "none", "the fix: webapp.py as before")
         web.post("/api/project/update/check")
         web.post("/api/project/update/run", dict(confirm=True))
-        assert _wait(lambda: (lambda d: d.get("boot", boot) != boot)(_state(web)), 240), logtail()
+        assert _wait(lambda: (lambda d: d.get("boot", boot) != boot)(_state(web)), HANG_S), logtail()
         d = web.wait_up()
         assert d["version"]["commit"] == good and repo.head() == good and _rescue.alive(watched) and d["notice"] is None
-        assert _wait(lambda: _rescue.read_history(repo.clone)["entries"][-1]["result"] == "started", 90), _rescue.read_history(repo.clone)
+        assert _wait(lambda: _rescue.read_history(repo.clone)["entries"][-1]["result"] == "started", HANG_S), _rescue.read_history(repo.clone)
         assert good in [x["commit"] for x in _rescue.read_history(repo.clone)["good"]]
     finally:
         _teardown(pids, repo, guards)
